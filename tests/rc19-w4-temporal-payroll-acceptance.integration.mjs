@@ -1,0 +1,488 @@
+import assert from 'node:assert/strict'
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { createClient } from '@supabase/supabase-js'
+import { Pool } from 'pg'
+import { createAuthIdentity, isAuthBusinessIdentityConsistent, mapAuthIdentityToBusinessUser } from '../lib/auth/authIdentity.ts'
+import { createWorkforceActualHandler } from '../lib/server/workforceActualHandler.ts'
+import { createWorkforcePayrollHandler } from '../lib/server/workforcePayrollHandler.ts'
+import { createSupabaseShiftRepository } from '../lib/services/supabaseShiftService.ts'
+import { normalizeScheduleImportResult } from '../lib/utils/scheduleImportPreview.ts'
+import { parseScheduleRows } from '../lib/utils/excelUtils.ts'
+
+const reviewedApplicationSha = '028d369e63e584743f12e03a6ffff1ae19f2e9eb'
+const required = name => {
+  const value = process.env[name]?.trim()
+  assert.ok(value, `TEMPORAL_PAYROLL_REQUIRED_ENV_${name}`)
+  return value
+}
+const requireOk = (result, operation) => {
+  if (result?.error) throw new Error(`${operation}:${result.error.code ?? 'ERROR'}`)
+  assert.notEqual(result?.data, null, `${operation}:EMPTY_RESULT`)
+  return result.data
+}
+
+function readbackUrl() {
+  const raw = required('RC19_W4_RUNTIME_DATABASE_URL')
+  const url = new URL(raw)
+  assert.ok(['127.0.0.1', 'localhost', '::1'].includes(url.hostname), 'DATABASE_URL_NOT_DISPOSABLE_LOOPBACK')
+  assert.equal(url.port, '55432', 'DATABASE_URL_NOT_DISPOSABLE_PORT')
+  assert.equal(url.pathname, '/postgres', 'DATABASE_URL_DATABASE_MISMATCH')
+  assert.equal(url.username, 'postgres', 'DATABASE_URL_ROLE_MISMATCH')
+  assert.ok(url.password, 'DATABASE_URL_PASSWORD_REQUIRED')
+  return raw
+}
+
+function apiRequest(path, token, body) {
+  return new Request(`http://127.0.0.1${path}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Origin: 'http://127.0.0.1',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  })
+}
+
+async function responseBody(response, operation, status = 200) {
+  const body = await response.json()
+  assert.equal(response.status, status, `${operation}:HTTP_${response.status}:${body?.error?.code ?? ''}`)
+  return body
+}
+
+async function seedActor(service, runtimeUrl, anonKey, name, permission, operationalRoles = []) {
+  const authUserId = randomUUID()
+  const businessUserId = `tpay_${randomUUID().replaceAll('-', '').slice(0, 24)}`
+  const email = `${businessUserId}@example.test`
+  const password = `${randomUUID()}Aa9!`
+  const created = await service.auth.admin.createUser({
+    id: authUserId,
+    email,
+    password,
+    email_confirm: true,
+    app_metadata: { system_permission: permission, business_user_id: businessUserId },
+    user_metadata: { full_name: `Temporal Payroll ${name}` },
+  })
+  assert.ifError(created.error)
+  const inserted = await service.from('business_users').insert({
+    id: businessUserId,
+    auth_user_id: authUserId,
+    email,
+    full_name: `Temporal Payroll ${name}`,
+    role: permission === 'member' ? 'staff' : permission,
+    system_permission: permission,
+    operational_roles: operationalRoles,
+    status: 'active',
+    account_status: 'active',
+    email_verified: true,
+    auth_provider: 'email',
+  }).select('id,auth_user_id,email,full_name,role,system_permission,operational_roles,status,account_status,email_verified,auth_provider,join_date,created_at,updated_at').single()
+  if (inserted.error) {
+    await service.auth.admin.deleteUser(authUserId)
+    assert.ifError(inserted.error)
+  }
+
+  const sessionClient = createClient(runtimeUrl, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  })
+  const signedIn = await sessionClient.auth.signInWithPassword({ email, password })
+  assert.ifError(signedIn.error)
+  const token = signedIn.data.session?.access_token
+  assert.ok(token, `${name}:GOTRUE_SESSION_REQUIRED`)
+  const verified = await sessionClient.auth.getUser(token)
+  assert.ifError(verified.error)
+  const identity = createAuthIdentity(verified.data.user)
+  assert.ok(identity, `${name}:AUTH_IDENTITY_REQUIRED`)
+  assert.equal(identity.business_user_id, businessUserId)
+  assert.equal(identity.system_permission, permission)
+  assert.ok(isAuthBusinessIdentityConsistent(identity, inserted.data))
+  assert.ok(mapAuthIdentityToBusinessUser(identity, [inserted.data]))
+  return { authUserId, businessUserId, email, permission, client: sessionClient, token }
+}
+
+async function directRead(pool, marker, segmentIds, periodId) {
+  const query = await pool.query(`
+    select a.id as segment_id, a.staff_id, a.review_status, a.version as segment_version,
+      extract(epoch from (date_trunc('second', a.actual_end_at) - date_trunc('second', a.actual_start_at)))::integer as persisted_worked_seconds,
+      d.state as payroll_decision_state, d.preapproved_by, d.confirmed_by, d.segment_version as decision_segment_version,
+      count(l.id)::integer as payroll_line_count,
+      max(l.actual_seconds)::integer as payroll_actual_seconds,
+      max(l.payable_seconds)::integer as payroll_payable_seconds,
+      max(l.gross_vnd)::bigint as payroll_gross_vnd
+    from public.workforce_actual_segments a
+    left join public.workforce_payroll_segment_decisions d on d.segment_id = a.id
+    left join public.workforce_payroll_lines l on l.segment_id = a.id and l.period_id = $2
+    where a.id = any($1::text[])
+    group by a.id, d.state, d.preapproved_by, d.confirmed_by, d.segment_version
+    order by a.id
+  `, [segmentIds, periodId])
+  assert.equal(query.rows.length, segmentIds.length, 'DIRECT_POSTGRES_SEGMENT_READBACK_COUNT')
+  const markerRead = await pool.query(
+    'select marker from public.rc19_w4_application_runtime_probe where marker = $1', [marker],
+  )
+  assert.equal(markerRead.rows.length, 1, 'DIRECT_POSTGRES_RUNTIME_MARKER_MISMATCH')
+  return query.rows
+}
+
+test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval eligibility', async () => {
+  assert.equal(required('RC19_W4_TEMPORAL_APPLICATION_SHA'), reviewedApplicationSha,
+    'REVIEWED_APPLICATION_SHA_MISMATCH')
+  const runtimeUrl = required('RC19_W4_RUNTIME_URL')
+  const runtime = new URL(runtimeUrl)
+  assert.equal(runtime.protocol, 'http:')
+  assert.ok(['127.0.0.1', 'localhost', '::1'].includes(runtime.hostname), 'RUNTIME_URL_NOT_DISPOSABLE_LOOPBACK')
+  assert.equal(runtime.port, '55421', 'RUNTIME_URL_NOT_APPROVED_TEST_PORT')
+  const databaseContainer = required('RC19_W4_RUNTIME_DATABASE_CONTAINER')
+  assert.match(databaseContainer, /^supabase_db_rc19-w4-[0-9]+-[0-9]+$/u, 'DATABASE_CONTAINER_NOT_MARKED_DISPOSABLE')
+  const marker = required('RC19_W4_RUNTIME_DATABASE_MARKER')
+  assert.match(marker, /^RC19_W4_APPLICATION_[0-9]+_[0-9]+$/u, 'DATABASE_MARKER_INVALID')
+  const anonKey = required('RC19_W4_RUNTIME_ANON_KEY')
+  const serviceKey = required('RC19_W4_RUNTIME_SERVICE_ROLE_KEY')
+  const evidenceDir = required('RC19_W4_TEMPORAL_EVIDENCE_DIR')
+  const pool = new Pool({ connectionString: readbackUrl(), max: 2 })
+
+  try {
+    const runtimeDb = await pool.query('select current_database() as database, current_setting(\'server_version_num\')::integer as version_num')
+    assert.equal(runtimeDb.rows[0]?.database, 'postgres', 'DATABASE_IDENTITY_MISMATCH')
+    assert.equal(Math.trunc(runtimeDb.rows[0]?.version_num / 10000), 17, 'POSTGRES_17_REQUIRED')
+    const markerRows = await pool.query(
+      'select marker from public.rc19_w4_application_runtime_probe where marker = $1', [marker],
+    )
+    assert.equal(markerRows.rows.length, 1, 'DIRECT_POSTGRES_RUNTIME_MARKER_MISMATCH')
+
+    const service = createClient(runtimeUrl, serviceKey, {
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    })
+    const postgrestMarker = requireOk(await service.from('rc19_w4_application_runtime_probe')
+      .select('marker').eq('marker', marker), 'POSTGREST_RUNTIME_MARKER_READBACK')
+    assert.equal(postgrestMarker.length, 1, 'POSTGREST_DATABASE_IDENTITY_MISMATCH')
+
+    const [creator, administrator, leader, member] = await Promise.all([
+      seedActor(service, runtimeUrl, anonKey, 'FixtureAdmin', 'admin'),
+      seedActor(service, runtimeUrl, anonKey, 'PayrollAdmin', 'admin'),
+      seedActor(service, runtimeUrl, anonKey, 'PayrollLeader', 'leader'),
+      seedActor(service, runtimeUrl, anonKey, 'Worker', 'member', ['technical']),
+    ])
+    const sessions = new Map([creator, administrator, leader, member].map(actor => [actor.token, actor.client]))
+    const resolveUser = async request => {
+      const token = request.headers.get('authorization')?.replace(/^Bearer\s+/iu, '')
+      if (!token) return null
+      const auth = createClient(runtimeUrl, anonKey, {
+        auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+      })
+      const verified = await auth.auth.getUser(token)
+      if (verified.error || !verified.data.user) return null
+      const identity = createAuthIdentity(verified.data.user)
+      if (!identity) return null
+      const persisted = await service.from('business_users')
+        .select('id,auth_user_id,email,full_name,role,system_permission,operational_roles,status,account_status,archived_at,deleted_at,join_date,created_at,updated_at')
+        .eq('id', identity.business_user_id).maybeSingle()
+      if (persisted.error || !persisted.data || !isAuthBusinessIdentityConsistent(identity, persisted.data)
+        || !mapAuthIdentityToBusinessUser(identity, [persisted.data])) return null
+      return { id: identity.auth_user_id, email: identity.email,
+        systemPermission: identity.system_permission, businessUserId: identity.business_user_id }
+    }
+    const createScopeClient = request => {
+      const token = request.headers.get('authorization')?.replace(/^Bearer\s+/iu, '')
+      const client = token ? sessions.get(token) : null
+      assert.ok(client, 'AUTHENTICATED_GOTRUE_SESSION_REQUIRED')
+      return client
+    }
+
+    const brandId = `brand_tpay_${randomUUID().replaceAll('-', '').slice(0, 20)}`
+    const brandName = `Temporal Payroll ${marker}`
+    requireOk(await service.from('brands').insert({ id: brandId, name: brandName, status: 'active' })
+      .select('id').single(), 'SYNTHETIC_BRAND_CREATE')
+    const platformId = `platform_tpay_${randomUUID().replaceAll('-', '').slice(0, 18)}`
+    const platformName = `Temporal Payroll ${marker}`
+    requireOk(await service.from('platforms').insert({ id: platformId, name: platformName, status: 'active' })
+      .select('id').single(), 'SYNTHETIC_PLATFORM_CREATE')
+
+    const scopeStart = new Date(Date.now() - 60_000).toISOString()
+    for (const scopeKey of ['shifts.manage', 'staff.manage', 'workforce.read']) {
+      requireOk(await administrator.client.rpc('rc19_set_leader_brand_scope', {
+        p_user_id: leader.businessUserId, p_brand_id: brandId, p_scope_key: scopeKey,
+        p_enabled: true, p_expected_version: 0, p_valid_from: scopeStart, p_valid_until: null,
+        p_reason: 'Temporal Payroll isolated acceptance scope',
+      }), `LEADER_SCOPE_GRANT_${scopeKey}`)
+    }
+
+    const latestBusinessDateParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date()).map(part => [part.type, part.value]))
+    const latestBusinessDate = `${latestBusinessDateParts.year}-${latestBusinessDateParts.month}-${latestBusinessDateParts.day}`
+    const candidateDate = await pool.query(`
+      select d::date::text as date
+      from generate_series(date '2026-11-10', $1::date, interval '1 day') d
+      where not exists (
+        select 1 from public.workforce_payroll_periods p
+        where p.period_start = d::date and p.period_end = d::date
+      )
+      order by d desc limit 1
+    `, [latestBusinessDate])
+    assert.ok(candidateDate.rows[0]?.date, 'NO_UNUSED_TEMPORAL_PAYROLL_PERIOD_DATE')
+    const shiftDate = candidateDate.rows[0].date
+    const parsed = normalizeScheduleImportResult(parseScheduleRows([{
+      Date: shiftDate,
+      Time: '00:00 - 23:59',
+      Brand: brandName,
+      Platform: platformName,
+      'Shift title': `Temporal payroll ${marker}`,
+      'Execution Source': 'Internal',
+      Host: '',
+      Support: '',
+      Technical: 'Synthetic technical worker',
+      'Host count': 0,
+      'Support count': 0,
+      'Technical count': 1,
+    }], {
+      brands: new Map([[brandName, brandId]]),
+      platforms: new Map([[platformName, platformId]]),
+      campaigns: new Map(),
+    }))
+    assert.equal(parsed.errors.length, 0, 'SHIFT_FIXTURE_PARSE_FAILED')
+    assert.equal(parsed.validShifts.length, 1, 'SHIFT_FIXTURE_CARDINALITY_MISMATCH')
+    const shiftRepository = createSupabaseShiftRepository(creator.client)
+    const shift = await shiftRepository.create(parsed.validShifts[0])
+    assert.ok(shift.id, 'SHIFT_FIXTURE_CREATE_FAILED')
+    const staffingSegments = requireOk(await service.from('shift_staffing_segments')
+      .select('id,shift_id,segment_index,start_at,end_at').eq('shift_id', shift.id), 'STAFFING_SEGMENT_FIXTURE_READBACK')
+    assert.equal(staffingSegments.length, 1, 'SINGLE_ASSIGNED_SEGMENT_REQUIRED')
+    const staffingSegment = staffingSegments[0]
+    const shiftVersion = requireOk(await service.from('shifts').select('version').eq('id', shift.id).single(),
+      'SHIFT_VERSION_READBACK')
+    const assignment = requireOk(await creator.client.rpc('manual_assign_shift_staff_to_segment', {
+      p_shift_id: shift.id,
+      p_user_id: member.businessUserId,
+      p_role: 'technical',
+      p_notes: 'Temporal Payroll synthetic fixture assignment',
+      p_expected_version: shiftVersion.version,
+      p_staffing_segment_id: staffingSegment.id,
+    }), 'SEGMENT_ASSIGNMENT_FIXTURE_CREATE')
+
+    const shiftNow = await shiftRepository.getById(shift.id)
+    assert.ok(shiftNow, 'SHIFT_FIXTURE_READ_FAILED')
+    let transitioned = await shiftRepository.update(shift.id, { status: 'preparing' }, false, shiftNow.version)
+    assert.ok(transitioned, 'SHIFT_FIXTURE_PREPARING_FAILED')
+    transitioned = await shiftRepository.update(shift.id, { status: 'live' }, false, transitioned.version)
+    assert.ok(transitioned, 'SHIFT_FIXTURE_LIVE_FAILED')
+    transitioned = await shiftRepository.update(shift.id, { status: 'completed' }, false, transitioned.version)
+    assert.ok(transitioned, 'SHIFT_FIXTURE_COMPLETION_FAILED')
+
+    const startMoment = new Date(`${shiftDate}T00:00:00+07:00`).toISOString()
+    const endMoment = new Date(`${shiftDate}T23:59:00+07:00`).toISOString()
+    requireOk(await service.from('self_attendance_events').insert([
+      { request_id: randomUUID(), shift_id: shift.id, staff_id: member.businessUserId,
+        operational_role: 'technical', event_kind: 'check_in', recorded_at: startMoment,
+        verification_status: 'pending_verification', evidence_note: 'Synthetic isolated technical attendance fixture' },
+      { request_id: randomUUID(), shift_id: shift.id, staff_id: member.businessUserId,
+        operational_role: 'technical', event_kind: 'check_out', recorded_at: endMoment,
+        verification_status: 'pending_verification', evidence_note: 'Synthetic isolated technical attendance fixture' },
+    ]).select('id,event_kind'), 'SYNTHETIC_ATTENDANCE_FIXTURE_CREATE')
+
+    const report = requireOk(await creator.client.rpc('create_report', { p_data: {
+      shift_id: shift.id, dashboard_platform: 'other', revenue: 0, orders: 0,
+      normalized_metrics: { synthetic_temporal_payroll_fixture: true },
+    } }), 'SYNTHETIC_REPORT_CREATE')
+    const checksum = createHash('sha256').update(`synthetic temporal payroll KV ${marker}`).digest('hex')
+    requireOk(await creator.client.rpc('upsert_live_report_image_with_storage_metadata', { p_data: {
+      report_id: report.id,
+      category: 'key_visual',
+      file_url: 'https://temporal-payroll.example.test/synthetic-kv.jpg',
+      file_name: 'synthetic-kv.jpg',
+      mime_type: 'image/jpeg',
+      size_bytes: 1,
+      is_cover: true,
+      provider: 'google_drive',
+      external_file_id: `synthetic-tpay-kv-${marker}`,
+      external_parent_id: `synthetic-tpay-parent-${marker}`,
+      checksum_sha256: checksum,
+    } }), 'SYNTHETIC_VISIBILITY_KV_FIXTURE_CREATE')
+    const reportVersion = requireOk(await service.from('reports').select('version_number')
+      .eq('id', report.id).single(), 'SYNTHETIC_REPORT_VERSION_READBACK')
+    requireOk(await creator.client.rpc('update_report', {
+      p_report_id: report.id,
+      p_patch: { status: 'confirmed', metrics_confirmed: true,
+        confirmed_at: new Date().toISOString(), confirmed_by: creator.businessUserId },
+      p_expected_version: Number(reportVersion.version_number),
+      p_reason: 'Synthetic report fixture for Temporal Payroll acceptance',
+      p_event: 'confirm',
+    }), 'SYNTHETIC_REPORT_CONFIRM')
+
+    const actualHandler = createWorkforceActualHandler({
+      client: () => service,
+      resolveUser,
+      isEnabled: () => true,
+      isPayrollEnabled: () => true,
+      createScopeClient,
+    })
+    const payrollHandler = createWorkforcePayrollHandler({
+      createClient: () => service,
+      createSessionClient: async () => administrator.client,
+      resolveUser,
+      isEnabled: () => true,
+    })
+    const actorResults = []
+    const secondCases = [1, 59, 60, 61, 14205]
+    const intervals = []
+    let offset = 0
+    for (const seconds of secondCases.slice(0, 4)) {
+      const start = Date.parse(`${shiftDate}T00:00:00+07:00`) + offset * 1000
+      intervals.push({ seconds, start: new Date(start).toISOString(), end: new Date(start + seconds * 1000).toISOString() })
+      offset += seconds
+    }
+    intervals.push({ seconds: 14205,
+      start: new Date(`${shiftDate}T10:03:27+07:00`).toISOString(),
+      end: new Date(`${shiftDate}T14:00:12+07:00`).toISOString() })
+    assert.equal((Date.parse(intervals[4].end) - Date.parse(intervals[4].start)) / 1000, 14205,
+      'EXACT_10_03_27_TO_14_00_12_INTERVAL_MISMATCH')
+
+    const actualRows = []
+    for (const interval of intervals) {
+      const recorded = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
+        action: 'record', shift_id: shift.id, staff_id: member.businessUserId,
+        operational_role: 'technical', assignment_id: assignment.id,
+        event_kind: 'worked', coverage_kind: 'planned',
+        actual_start_at: interval.start, actual_end_at: interval.end,
+        evidence_note: `Synthetic approved work interval ${interval.seconds} seconds`,
+      }))
+      const recordedBody = await responseBody(recorded, `ACTUAL_RECORD_${interval.seconds}`, 201)
+      assert.equal(recordedBody.segment.review_status, 'draft')
+      const reviewer = interval.seconds === 59 || interval.seconds === 61 ? administrator : leader
+      const reviewed = await actualHandler.POST(apiRequest('/api/workforce/actual', reviewer.token, {
+        action: 'review', segment_id: recordedBody.segment.id,
+        expected_version: recordedBody.segment.version, decision: 'approved',
+        review_note: `Approved exact ${interval.seconds}-second synthetic worked interval`,
+      }))
+      const reviewedBody = await responseBody(reviewed, `ACTUAL_REVIEW_${interval.seconds}`)
+      const expectedDecision = reviewer.permission === 'leader' ? 'pending_admin_confirmation' : 'admin_confirmed'
+      assert.equal(reviewedBody.segment.review_status, 'approved')
+      assert.equal(reviewedBody.segment.payroll_decision.state, expectedDecision)
+      actualRows.push({ seconds: interval.seconds, interval, id: recordedBody.segment.id,
+        version: reviewedBody.segment.version, reviewer: reviewer.permission,
+        decision: reviewedBody.segment.payroll_decision })
+      actorResults.push({ interval_seconds: interval.seconds, creator_business_user_id: creator.businessUserId,
+        reviewer_business_user_id: reviewer.businessUserId, reviewer_role: reviewer.permission,
+        actual_segment_id: recordedBody.segment.id, actual_review_status: reviewedBody.segment.review_status,
+        payroll_decision_state: reviewedBody.segment.payroll_decision.state })
+    }
+
+    const rateResponse = await payrollHandler.POST(apiRequest('/api/workforce/payroll', administrator.token, {
+      action: 'register_rate', staff_id: member.businessUserId, operational_role: 'technical',
+      effective_from: shiftDate, effective_through: null, vnd_per_hour: 360000,
+      overtime_multiplier_basis_points: 10000, approval_note: 'Synthetic exact-second acceptance rate',
+    }))
+    const rateBody = await responseBody(rateResponse, 'APPROVED_RATE_CREATE', 201)
+    const periodResponse = await payrollHandler.POST(apiRequest('/api/workforce/payroll', administrator.token, {
+      action: 'create_period', period_start: shiftDate, period_end: shiftDate,
+    }))
+    const periodBody = await responseBody(periodResponse, 'PAYROLL_PERIOD_CREATE', 201)
+    const periodId = periodBody.period.id
+    assert.ok(periodId, 'PAYROLL_PERIOD_ID_REQUIRED')
+
+    const beforeLeaderConfirm = await directRead(pool, marker, actualRows.map(row => row.id), periodId)
+    const beforeById = new Map(beforeLeaderConfirm.map(row => [row.segment_id, row]))
+    for (const row of actualRows) {
+      const persisted = beforeById.get(row.id)
+      assert.equal(persisted.persisted_worked_seconds, row.seconds, `PREPAYROLL_WORKED_SECONDS_${row.seconds}`)
+      assert.equal(persisted.review_status, 'approved')
+      const state = row.reviewer === 'leader' ? 'pending_admin_confirmation' : 'admin_confirmed'
+      assert.equal(persisted.payroll_decision_state, state, `PREPAYROLL_DECISION_${row.seconds}`)
+      assert.equal(persisted.payroll_line_count, 0, `PREMATURE_PAYROLL_LINE_${row.seconds}`)
+      if (row.reviewer === 'leader') {
+        assert.equal(persisted.preapproved_by, leader.businessUserId)
+        assert.equal(persisted.confirmed_by, null)
+      } else {
+        assert.equal(persisted.confirmed_by, administrator.businessUserId)
+      }
+    }
+
+    const leaderAttempt = await actualHandler.POST(apiRequest('/api/workforce/actual', leader.token, {
+      action: 'confirm_payroll', segment_id: actualRows[0].id,
+      expected_version: actualRows[0].decision.version,
+      idempotency_key: randomUUID(), reason: 'Leader cannot perform Admin Payroll confirmation',
+    }))
+    await responseBody(leaderAttempt, 'LEADER_PAYROLL_CONFIRM_DENIAL', 403)
+
+    const firstCalcResponse = await payrollHandler.POST(apiRequest('/api/workforce/payroll', administrator.token, {
+      action: 'auto_calculate_draft', period_id: periodId,
+    }))
+    await responseBody(firstCalcResponse, 'PRECONFIRM_PAYROLL_CALCULATION', 201)
+    const beforeConfirmLines = await directRead(pool, marker, actualRows.map(row => row.id), periodId)
+    const beforeLineIds = beforeConfirmLines.filter(row => row.payroll_line_count > 0).map(row => row.segment_id).sort()
+    const expectedBefore = actualRows.filter(row => row.reviewer === 'admin').map(row => row.id).sort()
+    assert.deepEqual(beforeLineIds, expectedBefore, 'LEADER_PREAPPROVAL_MUST_NOT_BE_PAYROLL_ELIGIBLE')
+
+    for (const row of actualRows.filter(item => item.reviewer === 'leader')) {
+      const confirmation = await actualHandler.POST(apiRequest('/api/workforce/actual', administrator.token, {
+        action: 'confirm_payroll', segment_id: row.id,
+        expected_version: row.decision.version,
+        idempotency_key: randomUUID(),
+        reason: `Admin confirms Leader preapproval for ${row.seconds}-second interval`,
+      }))
+      const confirmationBody = await responseBody(confirmation, `ADMIN_CONFIRMS_LEADER_${row.seconds}`)
+      assert.equal(confirmationBody.decision.state, 'admin_confirmed')
+    }
+
+    const finalCalcResponse = await payrollHandler.POST(apiRequest('/api/workforce/payroll', administrator.token, {
+      action: 'auto_calculate_draft', period_id: periodId,
+    }))
+    await responseBody(finalCalcResponse, 'FINAL_PAYROLL_CALCULATION', 201)
+    const finalReadback = await directRead(pool, marker, actualRows.map(row => row.id), periodId)
+    const finalById = new Map(finalReadback.map(row => [row.segment_id, row]))
+    const actualVsExpected = []
+    for (const row of actualRows) {
+      const persisted = finalById.get(row.id)
+      assert.equal(persisted.persisted_worked_seconds, row.seconds, `FINAL_WORKED_SECONDS_${row.seconds}`)
+      assert.equal(persisted.review_status, 'approved')
+      assert.equal(persisted.payroll_decision_state, 'admin_confirmed', `FINAL_DECISION_${row.seconds}`)
+      assert.equal(persisted.confirmed_by, administrator.businessUserId, `FINAL_CONFIRMED_BY_${row.seconds}`)
+      assert.equal(persisted.payroll_line_count, 1, `FINAL_PAYROLL_LINE_COUNT_${row.seconds}`)
+      assert.equal(persisted.payroll_actual_seconds, row.seconds, `PAYROLL_ACTUAL_SECONDS_${row.seconds}`)
+      assert.equal(persisted.payroll_payable_seconds, row.seconds, `PAYROLL_PAYABLE_SECONDS_${row.seconds}`)
+      assert.equal(Number(persisted.payroll_gross_vnd), row.seconds * 100, `PAYROLL_GROSS_VND_${row.seconds}`)
+      actualVsExpected.push({ expected_seconds: row.seconds, persisted_worked_seconds: persisted.persisted_worked_seconds,
+        payroll_actual_seconds: persisted.payroll_actual_seconds,
+        payroll_payable_seconds: persisted.payroll_payable_seconds,
+        expected_gross_vnd: row.seconds * 100, payroll_gross_vnd: Number(persisted.payroll_gross_vnd),
+        payroll_decision_state: persisted.payroll_decision_state, line_count: persisted.payroll_line_count })
+    }
+
+    const evidence = {
+      schema: 'rc19-w4-temporal-payroll-a1-a3/v1',
+      status: 'PASS',
+      source_application_sha: reviewedApplicationSha,
+      runtime: { marker, database: runtimeDb.rows[0].database, postgres_version_num: runtimeDb.rows[0].version_num,
+        database_container: databaseContainer, application_sha_verified: true },
+      actor_business_user_ids: {
+        fixture_admin: creator.businessUserId, approving_admin: administrator.businessUserId,
+        leader: leader.businessUserId, member: member.businessUserId,
+      },
+      fixture_ids: { brand_id: brandId, shift_id: shift.id, staffing_segment_id: staffingSegment.id,
+        registration_id: assignment.id, report_id: report.id, rate_card_id: rateBody.rate.id, payroll_period_id: periodId },
+      actual_segments: actorResults,
+      expected_vs_actual: actualVsExpected,
+      a3: {
+        leader_preapproval_state_before_admin: 'pending_admin_confirmation',
+        leader_confirmation_attempt_http_status: 403,
+        lines_before_admin_confirmation_for_leader_segments: 0,
+        leader_to_admin_confirmation_state_after: 'admin_confirmed',
+        admin_direct_approval_state: 'admin_confirmed',
+        final_payroll_eligible_lines: actualRows.length,
+      },
+      synthetic_storage_note: 'Synthetic report/KV fixture only; no Google Drive provider acceptance is claimed.',
+      credentials_included: false,
+    }
+    mkdirSync(evidenceDir, { recursive: true })
+    const evidencePath = join(evidenceDir, `rc19-w4-temporal-payroll-${marker}.json`)
+    writeFileSync(evidencePath, `${JSON.stringify(evidence, null, 2)}\n`, { flag: 'wx' })
+    console.log(`RC19_W4_TEMPORAL_PAYROLL_EVIDENCE=${evidencePath}`)
+    console.log(`RC19_W4_TEMPORAL_PAYROLL_RESULT=${JSON.stringify({ status: 'PASS', source_application_sha: reviewedApplicationSha,
+      runtime_marker: marker, seconds: actualVsExpected })}`)
+  } finally {
+    await pool.end()
+  }
+})
