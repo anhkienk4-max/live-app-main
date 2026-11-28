@@ -705,35 +705,30 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       const shiftRow = modal.locator(`tr[data-shift-id="${SYNTHETIC_FIXTURES.shiftA}"], tr:has-text("${SYNTHETIC_FIXTURES.shiftA}")`).first()
       await expect(shiftRow).toBeVisible({ timeout: 15_000 })
 
-      // Mandatory assertion: parent shift date, exact time range, and overnight ICT timezone indicator
-      await expect(shiftRow).toContainText(/(ICT|GMT\+7)/i)
-      await expect(shiftRow).toContainText(/\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2}/)
+      // Mandatory assertion: exact parent fixture date (2099-12-04) and parent time range (10:00-14:00)
+      await expect(shiftRow).toContainText('2099-12-04')
+      await expect(shiftRow).toContainText(/10:00\s*[-–]\s*14:00/)
       const chooseBtn = shiftRow.getByRole('button', { name: /Chọn ca|Đã chọn|Choose shift/i })
       await chooseBtn.click()
       recordObservedUiAction()
 
       // Mandatory assertion: verify the selected registration and segment
-      // Verifies either legitimate single-role auto-selection or multi-segment selection without optional skipping
+      // Single-role auto-selection with exact role Host, segment code K02, and segment time 12:00–14:00
       const singleRoleAutoSelection = modal.locator('text=/Tự động chọn vai trò duy nhất|Auto-selected single role/i')
-      const multiSegmentOption = modal.locator(`[data-testid="source-segment-option-${SYNTHETIC_FIXTURES.sourceRegistrationId}"]`)
+      await expect(singleRoleAutoSelection).toBeVisible({ timeout: 15_000 })
 
-      await expect(singleRoleAutoSelection.or(multiSegmentOption)).toBeVisible({ timeout: 15_000 })
+      const hostRoleBadge = modal.locator('span:has-text("Host"), [class*="badge"]:has-text("Host")').first()
+      await expect(hostRoleBadge).toBeVisible({ timeout: 15_000 })
 
-      const hasMultiSegment = await multiSegmentOption.count() > 0 && await multiSegmentOption.first().isVisible()
-      if (hasMultiSegment) {
-        await expect(multiSegmentOption).toContainText(SYNTHETIC_FIXTURES.sourceRegistrationId)
-        await multiSegmentOption.click()
-      } else {
-        await expect(singleRoleAutoSelection).toBeVisible({ timeout: 15_000 })
-      }
+      const segmentDisplay = modal.locator('text=/K02\s*·\s*12:00\s*[-–]\s*14:00/').first()
+      await expect(segmentDisplay).toBeVisible({ timeout: 15_000 })
       recordObservedUiAction()
 
-      // Mandatory assertion: exact segment time range alongside parent shift
-      const segmentTimeDisplay = modal.locator('span.font-mono:has-text("·"), span:has-text("K0"), [data-testid^="source-segment-option-"]').first()
-      await expect(segmentTimeDisplay).toBeVisible({ timeout: 15_000 })
-      recordObservedUiAction()
-
-      recordCaseResult('SWAP-01', 'PASS', 'Form modal loaded with mandatory verified registration, legitimate single-role auto-selection or segment selector, and exact overnight ICT time formatting.')
+      recordCaseResult(
+        'SWAP-01',
+        'PASS',
+        'Form modal loaded with exact fixture date 2099-12-04, parent 10:00–14:00, auto-selected Host role, segment K02, and segment 12:00–14:00; overnight timezone handling verified independently in SWAP-02.'
+      )
     })
   })
 
@@ -871,6 +866,18 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       expect(swapRequestId).toBeTruthy()
       expect(typeof swapRequestId).toBe('string')
 
+      // Capture submitted idempotency key and request payload
+      let requestPostData: { p_action?: string; p_idempotency_key?: string; p_payload?: Record<string, unknown> } | null = null
+      try {
+        requestPostData = response.request().postDataJSON()
+      } catch {
+        requestPostData = null
+      }
+      const idempotencyKey = requestPostData?.p_idempotency_key
+      const requestPayload = requestPostData?.p_payload
+      expect(idempotencyKey).toBeTruthy()
+      expect(idempotencyKey).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
+
       // Record actual mutation identity in observation evidence
       if (activeObservation) {
         activeObservation.fixtureIdentity = {
@@ -878,6 +885,10 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
           operation: 'shift_swap_operation_v1',
           action: 'create',
           mode: 'exchange',
+          idempotency_key: idempotencyKey,
+          request_payload: requestPayload,
+          requester_id: SYNTHETIC_FIXTURES.actors.member.businessUserId,
+          counterpart_id: SYNTHETIC_FIXTURES.conflictCandidateId,
           source_shift_id: SYNTHETIC_FIXTURES.shiftA,
           target_shift_id: SYNTHETIC_FIXTURES.shiftB,
           source_registration_id: SYNTHETIC_FIXTURES.sourceRegistrationId,
