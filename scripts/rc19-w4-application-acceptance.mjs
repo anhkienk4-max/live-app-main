@@ -98,7 +98,8 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
           : null
         const uiStatus = testItem.status === 'expected' && lastResult?.status === 'passed' ? 'PASS'
           : testItem.status === 'skipped' || testItem.expectedStatus === 'skipped' ? 'NOT RUN' : 'FAIL'
-        const titleCaseId = specItem.title.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1]
+        const normalizedCaseTitle = specItem.title.replace(/^browser:/iu, '')
+        const titleCaseId = normalizedCaseTitle.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1]
         const observation = readCaseEvidence(lastResult, {
           testId: specItem.id,
           projectName: testItem.projectName ?? '',

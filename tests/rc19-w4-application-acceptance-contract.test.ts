@@ -32,6 +32,8 @@ test('application acceptance runs actor-backed Agency, Workforce and receipt cas
   assert.match(entrypoint, /const shiftIdFor = value => value\.shiftId \?\? value\.shift\?\.id/u)
   assert.match(entrypoint, /actual_report_ids:/u)
   assert.match(browserAcceptance, /reports-search-filter/u)
+  assert.equal(browserAcceptance.split('name: /^(Yêu cầu đổi ca|Swap Requests)$/u').length - 1, 2,
+    'SWAP browser flows must target the create-request button, not the exchange filter tab')
   assert.match(browserAcceptance, /reportSearch\.fill\(SYNTHETIC_FIXTURES\.reportId\)/u)
   assert.match(browserAcceptance, /getByRole\('button', \{ name: 'Chế độ bảng' \}\)\.click\(\)[\s\S]*?reports_view=table/u)
   assert.match(browserAcceptance, /view_mode: activeObservation\.viewMode \?\? null/u)
@@ -123,6 +125,7 @@ test('application acceptance runs actor-backed Agency, Workforce and receipt cas
   assert.match(entrypoint, /authenticated-browser'[\s\S]*status: 'NOT RUN'/u)
   assert.doesNotMatch(entrypoint, /AGENCY_FIXTURE_PROVISIONING_NOT_IMPLEMENTED/u)
   assert.doesNotMatch(entrypoint, /BROWSER_UAT_REQUIRES_SEPARATE_REVIEWED_APP_RUNTIME/u)
+  assert.match(entrypoint, /specItem\.title\.replace\(\/\^browser:\/iu, ''\)/u)
 })
 
 test('bounded SWAP and Temporal Payroll batch requires persisted payload identity and actual application provenance', () => {

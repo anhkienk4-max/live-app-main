@@ -150,6 +150,8 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
   const serviceKey = required('RC19_W4_RUNTIME_SERVICE_ROLE_KEY')
   const evidenceDir = required('RC19_W4_TEMPORAL_EVIDENCE_DIR')
   const pool = new Pool({ connectionString: readbackUrl(), max: 2 })
+  let executionStage = 'verify_runtime_identity'
+  let actorIdentities = {}
 
   try {
     const runtimeDb = await pool.query('select current_database() as database, current_setting(\'server_version_num\')::integer as version_num')
@@ -173,6 +175,11 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
       seedActor(service, runtimeUrl, anonKey, 'PayrollLeader', 'leader'),
       seedActor(service, runtimeUrl, anonKey, 'Worker', 'member', ['technical']),
     ])
+    actorIdentities = {
+      fixture_admin: creator.businessUserId, approving_admin: administrator.businessUserId,
+      leader: leader.businessUserId, member: member.businessUserId,
+    }
+    executionStage = 'provision_scoped_fixtures'
     const sessions = new Map([creator, administrator, leader, member].map(actor => [actor.token, actor.client]))
     const resolveUser = async request => {
       const token = request.headers.get('authorization')?.replace(/^Bearer\s+/iu, '')
@@ -348,6 +355,7 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
       'EXACT_10_03_27_TO_14_00_12_INTERVAL_MISMATCH')
 
     const actualRows = []
+    executionStage = 'record_and_approve_actual_work'
     for (const interval of intervals) {
       const recorded = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
         action: 'record', shift_id: shift.id, staff_id: member.businessUserId,
@@ -377,6 +385,7 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
         payroll_decision_state: reviewedBody.segment.payroll_decision.state })
     }
 
+    executionStage = 'create_rate_and_payroll_period'
     const rateResponse = await payrollHandler.POST(apiRequest('/api/workforce/payroll', administrator.token, {
       action: 'register_rate', staff_id: member.businessUserId, operational_role: 'technical',
       effective_from: shiftDate, effective_through: null, vnd_per_hour: 360000,
@@ -390,6 +399,7 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
     const periodId = periodBody.period.id
     assert.ok(periodId, 'PAYROLL_PERIOD_ID_REQUIRED')
 
+    executionStage = 'readback_and_authorization_assertions'
     const beforeLeaderConfirm = await directRead(pool, marker, actualRows.map(row => row.id), periodId)
     const beforeById = new Map(beforeLeaderConfirm.map(row => [row.segment_id, row]))
     for (const row of actualRows) {
@@ -422,6 +432,7 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
       assert.equal(persisted.payroll_line_count, 0, `LEADER_DENIAL_CREATED_PAYROLL_LINE_${row.seconds}`)
     }
 
+    executionStage = 'payroll_eligibility_and_admin_confirmation'
     const firstCalcResponse = await payrollHandler.POST(apiRequest('/api/workforce/payroll', administrator.token, {
       action: 'auto_calculate_draft', period_id: periodId,
     }))
@@ -466,6 +477,7 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
         payroll_decision_state: persisted.payroll_decision_state, line_count: persisted.payroll_line_count })
     }
 
+    executionStage = 'write_acceptance_evidence'
     const evidence = {
       schema: 'rc19-w4-temporal-payroll-a1-a3/v1',
       status: 'PASS',
@@ -537,6 +549,35 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
     console.log(`RC19_W4_TEMPORAL_PAYROLL_EVIDENCE=${evidencePath}`)
     console.log(`RC19_W4_TEMPORAL_PAYROLL_RESULT=${JSON.stringify({ status: 'PASS', source_application_sha: actualApplicationSha,
       runtime_marker: marker, seconds: actualVsExpected })}`)
+  } catch (error) {
+    const rawMessage = error instanceof Error ? error.message : String(error)
+    const failureCode = rawMessage.match(/\b[A-Z][A-Z0-9_]{2,100}\b/u)?.[0] ?? 'TEMPORAL_PAYROLL_ASSERTION_FAILED'
+    const sanitizedMessage = rawMessage
+      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/giu, '[synthetic-email]')
+      .replace(/Bearer\s+\S+/giu, 'Bearer [redacted]')
+      .replace(/https?:\/\/[^\s)]+/giu, '[url]')
+      .replace(/\beyJ[A-Za-z0-9_-]{20,}(?:\.[A-Za-z0-9_-]+){0,2}/gu, '[token]')
+      .slice(0, 500)
+    mkdirSync(evidenceDir, { recursive: true })
+    const failureEvidencePath = join(evidenceDir, `rc19-w4-temporal-payroll-${marker}.json`)
+    writeFileSync(failureEvidencePath, `${JSON.stringify({
+      schema: 'rc19-w4-temporal-payroll-a1-a3/v1',
+      status: 'FAIL',
+      source_application_sha: actualApplicationSha,
+      source_application_sha_method: 'git rev-parse HEAD in the reviewed application checkout',
+      test_module: { path: 'tests/rc19-w4-temporal-payroll-acceptance.integration.mjs',
+        digest_algorithm: 'sha256', sha256: testModuleSha256 },
+      runtime: { marker, database_container: databaseContainer, application_sha_verified: true },
+      actor_business_user_ids: actorIdentities,
+      failed_stage: executionStage,
+      failure_code: failureCode,
+      sanitized_failure: sanitizedMessage,
+      credentials_included: false,
+    }, null, 2)}\n`, { flag: 'wx' })
+    console.log(`RC19_W4_TEMPORAL_PAYROLL_EVIDENCE=${failureEvidencePath}`)
+    console.log(`RC19_W4_TEMPORAL_PAYROLL_RESULT=${JSON.stringify({ status: 'FAIL', source_application_sha: actualApplicationSha,
+      runtime_marker: marker, failed_stage: executionStage, failure_code: failureCode })}`)
+    throw error
   } finally {
     await pool.end()
   }

@@ -737,7 +737,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await page.goto('/swaps')
       await page.waitForLoadState('domcontentloaded')
 
-      const createSwapBtn = page.getByRole('button', { name: /Tạo yêu cầu|Đổi ca|PASS/i }).first()
+      const createSwapBtn = page.getByRole('button', { name: /^(Yêu cầu đổi ca|Swap Requests)$/u }).first()
       await expect(createSwapBtn).toBeVisible({ timeout: 15_000 })
       await createSwapBtn.click()
 
@@ -802,7 +802,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await page.goto('/swaps')
       await page.waitForLoadState('domcontentloaded')
 
-      const createSwapBtn = page.getByRole('button', { name: /Tạo yêu cầu|Đổi ca|PASS/i }).first()
+      const createSwapBtn = page.getByRole('button', { name: /^(Yêu cầu đổi ca|Swap Requests)$/u }).first()
       await expect(createSwapBtn).toBeVisible({ timeout: 15_000 })
       await createSwapBtn.click()
 

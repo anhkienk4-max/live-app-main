@@ -927,12 +927,20 @@ jobs:
               error_code="TEMPORAL_PAYROLL_TEST_FAILED"
               if grep -q 'POSTGRES_17_REQUIRED' "$temporal_log"; then error_code="TEMPORAL_PAYROLL_POSTGRES_VERSION_MISMATCH"; fi
               if grep -q 'CHECKED_OUT_APPLICATION_SOURCE_MISMATCH' "$temporal_log"; then error_code="TEMPORAL_PAYROLL_APPLICATION_PROVENANCE_MISMATCH"; fi
+              evidence_file="$(find "$temporal_dir" -maxdepth 1 -type f -name 'rc19-w4-temporal-payroll-*.json' -print -quit)"
+              if [[ -n "$evidence_file" ]]; then
+                cp "$evidence_file" "$RUNNER_TEMP/rc19-w4-app-artifact/temporal-payroll.json"
+                error_code="$(jq -r '.failure_code // "TEMPORAL_PAYROLL_TEST_FAILED"' "$evidence_file")"
+                jq -r '"Temporal failure detail: stage=" + (.failed_stage // "unresolved") + "; code=" + (.failure_code // "unresolved") + "; detail=" + (.sanitized_failure // "unavailable")' \
+                  "$evidence_file" >> "$GITHUB_STEP_SUMMARY"
+              else
               jq -n --arg status "$temporal_status" --arg code "$error_code" \
                 --arg application_sha "$EXPECTED_APPLICATION_SHA" \
                 --arg runtime_marker "$RC19_W4_RUNTIME_DATABASE_MARKER" \
                 --arg test_module_sha256 "$(sha256sum tests/rc19-w4-temporal-payroll-acceptance.integration.mjs | cut -d' ' -f1)" \
                 '{schema:"rc19-w4-temporal-payroll-a1-a3/v1",status:$status,code:$code,source_application_sha:$application_sha,runtime_marker:$runtime_marker,test_module_sha256:$test_module_sha256,raw_test_log_in_artifact:false}' \
                 > "$RUNNER_TEMP/rc19-w4-app-artifact/temporal-payroll.json"
+              fi
             fi
             jq --arg status "$temporal_status" --argjson exit_code "$temporal_exit" \
               '.steps.temporal_payroll={status:$status,exit_code:$exit_code,evidence:"temporal-payroll.json"}' \
