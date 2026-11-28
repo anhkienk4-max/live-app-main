@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
 import { Pool } from 'pg'
 import { createAuthIdentity, isAuthBusinessIdentityConsistent, mapAuthIdentityToBusinessUser } from '../lib/auth/authIdentity.ts'
@@ -13,6 +14,7 @@ import { normalizeScheduleImportResult } from '../lib/utils/scheduleImportPrevie
 import { parseScheduleRows } from '../lib/utils/excelUtils.ts'
 
 const reviewedApplicationSha = '028d369e63e584743f12e03a6ffff1ae19f2e9eb'
+const testModuleSha256 = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex')
 const required = name => {
   const value = process.env[name]?.trim()
   assert.ok(value, `TEMPORAL_PAYROLL_REQUIRED_ENV_${name}`)
@@ -406,6 +408,14 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
       idempotency_key: randomUUID(), reason: 'Leader cannot perform Admin Payroll confirmation',
     }))
     await responseBody(leaderAttempt, 'LEADER_PAYROLL_CONFIRM_DENIAL', 403)
+    const afterLeaderDeniedReadback = await directRead(pool, marker, actualRows.map(row => row.id), periodId)
+    const afterDeniedById = new Map(afterLeaderDeniedReadback.map(row => [row.segment_id, row]))
+    for (const row of actualRows) {
+      const persisted = afterDeniedById.get(row.id)
+      const expectedState = row.reviewer === 'leader' ? 'pending_admin_confirmation' : 'admin_confirmed'
+      assert.equal(persisted.payroll_decision_state, expectedState, `LEADER_DENIAL_PERSISTED_STATE_${row.seconds}`)
+      assert.equal(persisted.payroll_line_count, 0, `LEADER_DENIAL_CREATED_PAYROLL_LINE_${row.seconds}`)
+    }
 
     const firstCalcResponse = await payrollHandler.POST(apiRequest('/api/workforce/payroll', administrator.token, {
       action: 'auto_calculate_draft', period_id: periodId,
@@ -455,6 +465,11 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
       schema: 'rc19-w4-temporal-payroll-a1-a3/v1',
       status: 'PASS',
       source_application_sha: reviewedApplicationSha,
+      test_module: {
+        path: 'tests/rc19-w4-temporal-payroll-acceptance.integration.mjs',
+        digest_algorithm: 'sha256',
+        sha256: testModuleSha256,
+      },
       runtime: { marker, database: runtimeDb.rows[0].database, postgres_version_num: runtimeDb.rows[0].version_num,
         database_container: databaseContainer, application_sha_verified: true },
       actor_business_user_ids: {
@@ -465,6 +480,40 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
         registration_id: assignment.id, report_id: report.id, rate_card_id: rateBody.rate.id, payroll_period_id: periodId },
       actual_segments: actorResults,
       expected_vs_actual: actualVsExpected,
+      approval_transitions: actualRows.map(row => ({
+        segment_id: row.id,
+        worked_seconds: row.seconds,
+        from: 'draft',
+        action: 'review approved',
+        actor_business_user_id: row.reviewer === 'leader' ? leader.businessUserId : administrator.businessUserId,
+        actor_role: row.reviewer,
+        resulting_state: row.reviewer === 'leader' ? 'pending_admin_confirmation' : 'admin_confirmed',
+      })).concat(actualRows.filter(row => row.reviewer === 'leader').map(row => ({
+        segment_id: row.id,
+        worked_seconds: row.seconds,
+        from: 'pending_admin_confirmation',
+        action: 'confirm_payroll',
+        actor_business_user_id: administrator.businessUserId,
+        actor_role: 'admin',
+        resulting_state: 'admin_confirmed',
+      }))),
+      independent_postgres_readback: {
+        mechanism: 'node-postgres Pool on the marked disposable runtime database',
+        runtime_marker: marker,
+        before_payroll_calculation: beforeLeaderConfirm,
+        after_leader_confirmation_denial: afterLeaderDeniedReadback,
+        eligibility_before_admin_confirmation: beforeConfirmLines,
+        after_admin_confirmation_and_recalculation: finalReadback,
+      },
+      negative_authorization: {
+        actor_business_user_id: leader.businessUserId,
+        actor_role: 'leader',
+        operation: 'confirm_payroll',
+        http_status: leaderAttempt.status,
+        expected_http_status: 403,
+        persisted_state_unchanged: true,
+        readback: afterLeaderDeniedReadback,
+      },
       a3: {
         leader_preapproval_state_before_admin: 'pending_admin_confirmation',
         leader_confirmation_attempt_http_status: 403,
