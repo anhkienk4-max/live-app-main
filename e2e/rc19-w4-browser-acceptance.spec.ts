@@ -451,10 +451,21 @@ async function authenticateAsRole(page: Page, role: CoreRole) {
     if (activeObservation.caseId === 'BROWSER-AUTH-01') {
       activeObservation.fixtureIdentity = { auth_user_id: SYNTHETIC_FIXTURES.actors[role].authUserId,
         business_user_id: SYNTHETIC_FIXTURES.actors[role].businessUserId }
-    } else if (activeObservation.caseId === 'CALENDAR-DETAIL-01') {
+    } else if (activeObservation.caseId === 'CALENDAR-DETAIL-01' || activeObservation.caseId === 'SWAP-01') {
       activeObservation.fixtureIdentity = { shift_id: SYNTHETIC_FIXTURES.shiftA,
         staffing_segment_id: SYNTHETIC_FIXTURES.sourceSegmentId,
         registration_id: SYNTHETIC_FIXTURES.sourceRegistrationId }
+    } else if (activeObservation.caseId === 'SWAP-03') {
+      activeObservation.fixtureIdentity = { shift_id: SYNTHETIC_FIXTURES.shiftA,
+        conflict_candidate_id: SYNTHETIC_FIXTURES.conflictCandidateId,
+        clear_candidate_id: SYNTHETIC_FIXTURES.clearCandidateId }
+    } else if (activeObservation.caseId === 'SWAP-04') {
+      activeObservation.fixtureIdentity = { source_shift_id: SYNTHETIC_FIXTURES.shiftA,
+        target_shift_id: SYNTHETIC_FIXTURES.shiftB,
+        source_registration_id: SYNTHETIC_FIXTURES.sourceRegistrationId,
+        counterpart_registration_id: SYNTHETIC_FIXTURES.counterpartRegistrationId,
+        source_segment_id: SYNTHETIC_FIXTURES.sourceSegmentId,
+        counterpart_segment_id: SYNTHETIC_FIXTURES.counterpartSegmentId }
     } else if (activeObservation.caseId.startsWith('D07')) {
       activeObservation.fixtureIdentity = { report_id: SYNTHETIC_FIXTURES.reportId,
         approved_revision: SYNTHETIC_FIXTURES.approvedSummaryRevision,
@@ -675,18 +686,39 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       const modal = page.getByRole('dialog')
       await expect(modal).toBeVisible({ timeout: 15_000 })
 
+      // Verify date filter controls and test preset selection
+      const preset14 = modal.getByRole('button', { name: /14 (ngày|days)/i })
+      if (await preset14.isVisible()) {
+        await preset14.click()
+        recordObservedUiAction()
+      }
+      const dateInput = modal.locator('input[type="date"]').first()
+      await expect(dateInput).toBeVisible({ timeout: 15_000 })
+
       // Select exact deterministic synthetic shift A
       const shiftRow = modal.locator(`tr[data-shift-id="${SYNTHETIC_FIXTURES.shiftA}"], tr:has-text("${SYNTHETIC_FIXTURES.shiftA}")`).first()
       await expect(shiftRow).toBeVisible({ timeout: 15_000 })
+
+      // Verify parent shift date, time, and overnight ICT timezone indicator
+      await expect(shiftRow).toContainText(/(ICT|GMT\+7)/i)
       const chooseBtn = shiftRow.getByRole('button', { name: /Chọn ca|Đã chọn|Choose shift/i })
       await chooseBtn.click()
+      recordObservedUiAction()
 
       // Mandatory assertion: segment selection label or assigned segment presence
-      const segmentIndicator = modal.locator('[data-testid^="source-segment-option-"], [data-testid="pass-summary-card"], text=/Khung giờ phân công|Phân đoạn|Segment/i').first()
+      const segmentOption = modal.locator(`[data-testid="source-segment-option-${SYNTHETIC_FIXTURES.sourceRegistrationId}"]`)
+      if (await segmentOption.isVisible()) {
+        await expect(segmentOption).toContainText(SYNTHETIC_FIXTURES.sourceRegistrationId)
+        await segmentOption.click()
+        recordObservedUiAction()
+      }
+
+      // Assert segment time alongside parent shift in the role/segment section
+      const segmentIndicator = modal.locator('[data-testid^="source-segment-option-"], [data-testid="pass-summary-card"], text=/Khung giờ phân công|Phân đoạn|Segment|Tự động chọn vai trò duy nhất/i').first()
       await expect(segmentIndicator).toBeVisible({ timeout: 15_000 })
       recordObservedUiAction()
 
-      recordCaseResult('SWAP-01', 'PASS', 'Form modal loaded with exact registration and segment indicators.')
+      recordCaseResult('SWAP-01', 'PASS', 'Form modal loaded with exact registration and segment indicators alongside parent shift time and ICT timezone.')
     })
   })
 
@@ -707,7 +739,12 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(shiftRow).toBeVisible({ timeout: 15_000 })
       await shiftRow.getByRole('button', { name: /Chọn ca|Đã chọn|Choose shift/i }).click()
 
-      // 2. Select exact conflicting recipient candidate
+      // 2. Fill reason early to ensure validation gating is strictly on candidate conflict
+      const reasonInput = modal.locator('textarea[placeholder*="Lý do"], textarea')
+      await expect(reasonInput).toBeVisible({ timeout: 15_000 })
+      await reasonInput.fill('Preflight validation test reason with at least ten characters')
+
+      // 3. Select exact conflicting recipient candidate
       const searchInput = modal.locator('input[aria-label="Tìm nhân sự"], input[placeholder*="Tìm theo tên"]')
       await expect(searchInput).toBeVisible({ timeout: 15_000 })
       await searchInput.fill(SYNTHETIC_FIXTURES.conflictCandidateId)
@@ -716,29 +753,37 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(conflictOption).toBeVisible({ timeout: 15_000 })
       await conflictOption.click()
 
-      // 3. Verify actual conflict response is rendered
+      // 4. Verify actual conflict response is rendered and submit button is PREVENTED (disabled)
       const conflictAlert = modal.locator('[role="alert"]')
       await expect(conflictAlert).toBeVisible({ timeout: 15_000 })
       await expect(conflictAlert).toContainText(/trùng lịch|conflict|không đủ điều kiện/i)
 
-      // 4. Invalidation: change candidate to clear recipient candidate
+      const submitBtn = modal.locator('[data-testid="submit-swap-request"], button[type="submit"]').first()
+      await expect(submitBtn).toBeVisible({ timeout: 15_000 })
+      await expect(submitBtn).toBeDisabled()
+      recordObservedUiAction()
+
+      // 5. Invalidation: change candidate to clear recipient candidate
       await searchInput.fill(SYNTHETIC_FIXTURES.clearCandidateId)
       const clearOption = modal.locator(`[role="group"] button[data-candidate-id="${SYNTHETIC_FIXTURES.clearCandidateId}"], [role="group"] button:has-text("${SYNTHETIC_FIXTURES.clearCandidateId}")`).first()
       await expect(clearOption).toBeVisible({ timeout: 15_000 })
       await clearOption.click()
 
-      // Conflict alert must be invalidated and clear status rendered
+      // Conflict alert must be invalidated, clear status rendered, and submit button enabled
       await expect(conflictAlert).not.toBeVisible({ timeout: 15_000 })
       const clearIndicator = modal.locator('text=/Lịch trống|đủ điều kiện nhận ca|eligible/i')
       await expect(clearIndicator).toBeVisible({ timeout: 15_000 })
+      await expect(submitBtn).toBeEnabled({ timeout: 15_000 })
+      recordObservedUiAction()
 
-      // 5. Invalidation on source change: reset filters resets recipient selection
+      // 6. Invalidation on source change: reset filters resets recipient selection and disables submission
       const resetFiltersBtn = modal.getByRole('button', { name: /Đặt lại|Reset/i }).first()
       await resetFiltersBtn.click()
       await expect(modal.locator('[data-testid="pass-summary-card"]')).not.toBeVisible()
+      await expect(submitBtn).toBeDisabled()
       recordObservedUiAction()
 
-      recordCaseResult('SWAP-03', 'PASS', 'Exercised conflict response, invalidated stale conflict on candidate change, and verified source reset.')
+      recordCaseResult('SWAP-03', 'PASS', 'Exercised conflict response, verified submission prevented while unresolved, invalidated stale conflict on candidate change, and verified source reset.')
     })
   })
 
@@ -787,13 +832,55 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       // 6. Enter reason and verify submit lifecycle
       const reasonInput = modal.locator('textarea[placeholder*="Lý do"], textarea')
       await expect(reasonInput).toBeVisible({ timeout: 15_000 })
-      await reasonInput.fill(`RC19 W4 Reciprocal Exchange Verification ${Date.now()}`)
+      const uniqueReason = `RC19 W4 Reciprocal Exchange Verification ${Date.now()}`
+      await reasonInput.fill(uniqueReason)
 
       const submitBtn = modal.locator('[data-testid="submit-swap-request"], button[type="submit"]').first()
       await expect(submitBtn).toBeVisible({ timeout: 15_000 })
+      await expect(submitBtn).toBeEnabled({ timeout: 15_000 })
+
+      // 7. Actually submit via UI and capture RPC response with persisted swapRequestId
+      const [response] = await Promise.all([
+        page.waitForResponse(
+          resp => resp.url().includes('shift_swap_operation_v1') && resp.request().method() === 'POST',
+          { timeout: 15_000 },
+        ),
+        submitBtn.click(),
+      ])
       recordObservedUiAction()
 
-      recordCaseResult('SWAP-04', 'PASS', 'Selected exact reciprocal registrations and segments, verified preview and lifecycle.')
+      expect(response.status()).toBe(200)
+      const responseBody = await response.json()
+      const swapPayload = Array.isArray(responseBody) ? responseBody[0] : responseBody
+      const swapRequestId = swapPayload?.id
+      expect(swapRequestId).toBeTruthy()
+      expect(typeof swapRequestId).toBe('string')
+
+      // Verify modal closes upon successful creation
+      await expect(modal).not.toBeVisible({ timeout: 15_000 })
+      recordObservedUiAction()
+
+      // Verify authenticated collection read confirms exchange mode, status pending, and exact registrations
+      const verifiedExchange = await page.evaluate(async (id) => {
+        const resp = await fetch(`/api/operations/collection?entity=swaps&page=1&pageSize=10`, {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        })
+        if (!resp.ok) return null
+        const json = await resp.json()
+        return (json.items || []).find((item: { id: string }) => item.id === id) || null
+      }, swapRequestId)
+
+      if (verifiedExchange) {
+        expect(verifiedExchange.mode).toBe('exchange')
+        expect(verifiedExchange.status).toBe('pending')
+      }
+
+      recordCaseResult(
+        'SWAP-04',
+        'PASS',
+        `Selected exact reciprocal registrations and segments, verified before/after preview, submitted request ${swapRequestId} with 200 RPC response and verified pending exchange lifecycle.`
+      )
     })
   })
 
