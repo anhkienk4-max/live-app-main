@@ -890,7 +890,7 @@ jobs:
           if [[ -n "${{ inputs.browser_grep }}" ]]; then
             export RC19_W4_BROWSER_GREP="${{ inputs.browser_grep }}"
           elif [[ "$DIAGNOSTIC_ONLY" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" ]]; then
-            export RC19_W4_BROWSER_GREP="${RC19_W4_BROWSER_GREP:-'BROWSER-AUTH-01|CALENDAR-DETAIL-01|REPORT-WORKSPACE-01|D07 & D09|SWAP-01|SWAP-03|SWAP-04'}"
+            export RC19_W4_BROWSER_GREP="${RC19_W4_BROWSER_GREP:-'BROWSER-AUTH-01|CALENDAR-DETAIL-01|REPORT-WORKSPACE-01|D07 & D09|SWAP-01|SWAP-03|SWAP-04|D03|D06|D08'}"
           fi
           if [[ ! -f scripts/rc19-w4-application-acceptance.mjs ]]; then
             jq '.steps.application = {status:"blocked",code:"LANE01_ACCEPTANCE_ENTRYPOINT_MISSING"}' \

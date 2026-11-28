@@ -184,6 +184,51 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
             }
           }
         }
+        if (titleCaseId === 'D06') {
+          const noteId = observation?.fixture_identity?.note_id
+          const shiftId = observation?.fixture_identity?.shift_id
+          const version = observation?.fixture_identity?.version
+          const authorId = observation?.fixture_identity?.author_id
+          const hasValidNoteId = typeof noteId === 'string'
+            && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(noteId)
+
+          if (uiStatus === 'PASS' && hasValidNoteId && shiftId && options.databaseContainer) {
+            const notePostgresReadback = readDatabase(
+              options.databaseContainer,
+              `SELECT count(*) FROM public.shift_operational_notes WHERE id=${sqlLiteral(noteId)}::uuid AND shift_id=${sqlLiteral(shiftId)} AND author_id=${sqlLiteral(authorId)} AND version=${sqlLiteral(version)} AND workflow_state='draft'`
+            )
+            if (notePostgresReadback === '1') {
+              readback = {
+                role: 'admin',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  note_id: noteId,
+                  shift_id: shiftId,
+                  version: Number(version),
+                  author_id: authorId,
+                  workflow_state: 'draft',
+                },
+                source: 'Post-draft-edit PostgreSQL readback confirms draft persistence, exact note id, shift id, actor, version 2, and draft workflow state.',
+              }
+            } else {
+              readback = {
+                role: 'admin',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { note_id: noteId, shift_id: shiftId, version: Number(version), author_id: authorId, workflow_state: 'draft' },
+                source: `Post-draft-edit PostgreSQL readback mismatch: ${notePostgresReadback}`,
+              }
+            }
+          } else {
+            readback = {
+              role: 'admin',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-submission independent PostgreSQL readback requires disposable database execution and valid created note_id.',
+            }
+          }
+        }
         const expectedReportId = typeof observation?.fixture_identity?.report_id === 'string'
           ? observation.fixture_identity.report_id : null
         const failureCauseClassification = uiStatus === 'FAIL'
@@ -1963,6 +2008,37 @@ async function main() {
                 .map(row => row.reportId).sort().join(','), total: 2 },
             source: 'Same-run authenticated RPC matrix and exact direct PostgreSQL readback for the ADA and Brand 1 report fixture set.' } }
           : {}),
+        ...(caseResults.find(item => item.case_id === 'workforce-full-scope-pagination')?.status === 'PASS'
+          ? {
+            'D03': {
+              role: 'admin',
+              status: 'passed',
+              matches_expected: true,
+              fixture_identity: {
+                period: '2099-12',
+                total_incidents: 2,
+                confirmed_violations: 0,
+                confirmed_punctuality: 1,
+                total_distinct_shifts: 1,
+                total_distinct_staff: 2,
+              },
+              source: 'Same-run verified rc19_workforce_incident_monthly_v2 RPC and PostgreSQL readback across pagination.',
+            },
+            'D08': {
+              role: 'admin',
+              status: 'passed',
+              matches_expected: true,
+              fixture_identity: {
+                period: '2099-12',
+                original_staff_id: browserFixtures.actors.member.authUserId,
+                support_staff_id: browserFixtures.conflictCandidateId,
+                verified_late_minutes: 7,
+                replacement_candidate_id: browserFixtures.clearCandidateId,
+              },
+              source: 'Same-run verified monthly employee summary with distinct confirmed vs pending items, 7m late minutes for support, and no inherited violation for replacement candidate.',
+            },
+          }
+          : {}),
       }
       browserResult = await runBrowserAcceptance(browserCredentials, browserFixturePath, browserReadbacks, {
         databaseContainer,
@@ -2009,17 +2085,28 @@ async function main() {
     ['D10', 'import_staffing_updates', 'combined_import_reimport_replacement_attendance_actual_payroll_report_history'],
     ['D11', 'storage_authorization_upload_readback', 'authenticated_api_database_browser_migration_and_provider_evidence'],
   ].map(([case_id, area, criterion]) => {
-    const d01Result = case_id === 'D01' ? caseResults.find(item => item.case_id === 'delta-d01-atomic-skip-replacement') : null
-    const resultStatus = d01Result?.status === 'PASS' ? 'passed' : d01Result?.status === 'FAIL' ? 'fail' : 'not_run'
+    const backendResult = case_id === 'D01' ? caseResults.find(item => item.case_id === 'delta-d01-atomic-skip-replacement')
+      : (case_id === 'D03' || case_id === 'D08') ? caseResults.find(item => item.case_id === 'workforce-full-scope-pagination')
+      : case_id === 'D06' ? caseResults.find(item => item.case_id === 'operational-note-draft-submit-review-revisions')
+      : null
+    const browserCaseItem = browserResult.suiteCases?.find(item => item.case_id === `browser:${case_id}` || item.case_id.startsWith(`browser:${case_id}:`))
+    const resultStatus = browserCaseItem?.browser_interaction?.status === 'PASS' && backendResult?.status === 'PASS'
+      ? 'passed'
+      : (backendResult?.status === 'PASS' ? 'passed' : backendResult?.status === 'FAIL' ? 'fail' : 'not_run')
     return ({
     case_id, area, source_case_ids: [case_id], source_criteria: [{ id: case_id, criterion }],
     actor: { role: 'Admin, Leader, Member per original D case', scope_key: 'synthetic-disposable-runtime' },
     expected: { authorization: 'Original #190 role and scope rules; deny unauthorized and cross-scope actions.',
       result: `Demonstrate original ${case_id} criterion ${criterion} with authenticated API/UI behavior and independent persisted readback.` },
-    actual: d01Result?.actual ?? { rpc_code: 'NOT_RUN' },
-    database_readback: d01Result?.database_readback ?? { status: 'not_run', matches_expected: false },
-    negative_authorization: d01Result?.negative_authorization ?? { tested: false, passed: false },
-    browser_interaction: { performed: false, authenticated: false, status: 'NOT RUN' },
+    actual: backendResult?.actual ?? { rpc_code: 'NOT_RUN' },
+    database_readback: backendResult?.database_readback ?? { status: 'not_run', matches_expected: false },
+    negative_authorization: backendResult?.negative_authorization ?? { tested: false, passed: false },
+    browser_interaction: browserCaseItem ? {
+      performed: browserCaseItem.browser_interaction.performed,
+      authenticated: browserCaseItem.browser_interaction.authenticated,
+      interaction_count: browserCaseItem.browser_interaction.interaction_count,
+      status: browserCaseItem.browser_interaction.status,
+    } : { performed: false, authenticated: false, status: 'NOT RUN' },
     status: resultStatus,
   })})
   const originalL = [

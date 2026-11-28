@@ -18,6 +18,18 @@ export interface ShiftIncidentRecord extends ShiftIncidentV1 {
   updatedAt?: string | null
 }
 
+export interface StaffIncidentItem {
+  incidentId: string
+  shiftId: string
+  staffingSegmentId: string | null
+  role: string
+  businessDate: string
+  type: string
+  reviewState: string
+  verifiedLateMinutes: number | null
+  version: number
+}
+
 export interface StaffIncidentSummary {
   staffId: string
   staffName: string
@@ -39,6 +51,7 @@ export interface StaffIncidentSummary {
   verifiedLateMinutes: number
   unknownDurationCount: number
   distinctShifts: number
+  items?: StaffIncidentItem[]
 }
 
 export interface WorkforceIncidentSummary {
@@ -377,9 +390,21 @@ export const shiftIncidentService = {
       }
     }
 
-    // Set distinct shifts per staff
+    // Set distinct shifts per staff and items
     for (const [sId, summ] of staffMap.entries()) {
-      summ.distinctShifts = new Set(filtered.filter(i => i.originalStaffId === sId).map(i => i.shiftId)).size
+      const staffIncidents = filtered.filter(i => i.originalStaffId === sId)
+      summ.distinctShifts = new Set(staffIncidents.map(i => i.shiftId)).size
+      summ.items = staffIncidents.map(i => ({
+        incidentId: i.id,
+        shiftId: i.shiftId,
+        staffingSegmentId: i.staffingSegmentId || null,
+        role: i.role,
+        businessDate: i.businessDate,
+        type: i.incidentType,
+        reviewState: i.reviewState,
+        verifiedLateMinutes: i.verifiedLateMinutes ?? null,
+        version: i.version || 1,
+      }))
     }
 
     return Promise.resolve({
@@ -430,6 +455,7 @@ export function mapMonthlyResponseToWorkforceIncidentSummary(
   const staffSummaries: StaffIncidentSummary[] = data.staff.map(s => ({
     staffId: s.staff_id,
     staffName: s.staff_id,
+    role: s.items?.[0]?.role ?? undefined,
     totalIncidents: s.incident_count,
     skipCount: s.confirmed_skip_count,
     absentCount: s.confirmed_absent_count,
@@ -445,6 +471,17 @@ export function mapMonthlyResponseToWorkforceIncidentSummary(
     verifiedLateMinutes: s.verified_late_minutes_total,
     unknownDurationCount: s.unknown_late_minutes_count,
     distinctShifts: s.distinct_shift_count,
+    items: s.items?.map(item => ({
+      incidentId: item.incidentId,
+      shiftId: item.shiftId,
+      staffingSegmentId: item.staffingSegmentId,
+      role: item.role,
+      businessDate: item.businessDate,
+      type: item.type,
+      reviewState: item.reviewState,
+      verifiedLateMinutes: item.verifiedLateMinutes,
+      version: item.version,
+    })) ?? [],
   }))
 
   return {
