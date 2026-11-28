@@ -920,7 +920,11 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(reportSearch).toBeVisible({ timeout: 20_000 })
       await reportSearch.fill(SYNTHETIC_FIXTURES.reportId)
       await page.getByTestId('reports-apply-filters').click()
-      const viewDetailBtn = page.getByTestId(`report-view-${SYNTHETIC_FIXTURES.reportId}`)
+      // The responsive table renders desktop and mobile action controls in
+      // parallel. Only one is visible at a time, so constrain the locator to
+      // the control the user can actually activate.
+      const viewDetailBtn = page.locator(`[data-testid="report-view-${SYNTHETIC_FIXTURES.reportId}"]:visible`)
+      await expect(viewDetailBtn).toHaveCount(1, { timeout: 20_000 })
       await expect(viewDetailBtn).toBeVisible({ timeout: 20_000 })
       await viewDetailBtn.click()
 

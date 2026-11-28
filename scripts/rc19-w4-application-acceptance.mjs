@@ -88,11 +88,11 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
         const lastResult = testItem.results?.at(-1)
         const failureText = (lastResult?.errors ?? []).map(error => String(error?.message ?? '')).join('\n').toLowerCase()
         const failureClass = lastResult?.status === 'failed'
-          ? failureText.includes('timeout') ? 'TIMEOUT'
-            : failureText.includes('to be visible') || failureText.includes('not visible') ? 'VISIBILITY_ASSERTION'
-              : failureText.includes('to have url') || failureText.includes('navigation') ? 'NAVIGATION_ASSERTION'
-                : failureText.includes('401') || failureText.includes('403') || failureText.includes('unauthorized') ? 'AUTHORIZATION'
-                  : failureText.includes('strict mode violation') || failureText.includes('resolved to') ? 'LOCATOR_AMBIGUITY'
+          ? failureText.includes('strict mode violation') || failureText.includes('resolved to') ? 'LOCATOR_AMBIGUITY'
+            : failureText.includes('timeout') ? 'TIMEOUT'
+              : failureText.includes('to be visible') || failureText.includes('not visible') ? 'VISIBILITY_ASSERTION'
+                : failureText.includes('to have url') || failureText.includes('navigation') ? 'NAVIGATION_ASSERTION'
+                  : failureText.includes('401') || failureText.includes('403') || failureText.includes('unauthorized') ? 'AUTHORIZATION'
                     : 'BROWSER_ASSERTION'
           : null
         const uiStatus = testItem.status === 'expected' && lastResult?.status === 'passed' ? 'PASS'
@@ -134,7 +134,8 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                 : matchingReportRead.status !== 200 || matchingReportRead.total === 0
                   || !matchingReportRead.rowIds.includes(expectedReportId)
                   ? 'APPLICATION_REPORT_QUERY_OR_AUTHORIZED_SCOPE'
-                  : observation?.view_mode !== 'table' ? 'TEST_VIEW_MODE_LOCATOR_MISMATCH'
+                  : failureClass === 'LOCATOR_AMBIGUITY' ? 'TEST_DUPLICATE_RESPONSIVE_LOCATOR'
+                    : observation?.view_mode !== 'table' ? 'TEST_VIEW_MODE_LOCATOR_MISMATCH'
                     : 'APPLICATION_REPORT_DETAIL_RENDER_OR_LOCATOR'
               : failureClass === 'TIMEOUT' ? 'BROWSER_ACTION_OR_APPLICATION_READINESS_TIMEOUT'
                 : 'APPLICATION_OR_BROWSER_ASSERTION_REQUIRES_CASE_EVIDENCE'
@@ -1094,7 +1095,29 @@ async function main() {
         || memberAda.rows[0]?.shift_id !== memberAgencyFixture.shiftId
         || memberOtherAgency.total !== 0 || memberOtherAgency.rows.length !== 0
         || memberObligations.total !== 1 || memberObligations.rows[0]?.shift?.id !== memberAgencyFixture.shiftId) {
-        stop('AGENCY_REPORT_ROLE_BRAND_SCOPE_MISMATCH')
+        stop('AGENCY_REPORT_ROLE_BRAND_SCOPE_MISMATCH', {
+          expected: {
+            leader_ada_total: 2,
+            leader_wrong_brand_total: 0,
+            leader_brand_obligations_total: leaderBrandRows.length,
+            member_ada_total: 1,
+            member_other_agency_total: 0,
+            member_obligations_total: 1,
+            member_shift_id: memberAgencyFixture.shiftId,
+          },
+          actual: {
+            leader_ada: { total: leaderAda.total ?? null, row_ids: (leaderAda.rows ?? []).map(row => row.id ?? null).sort() },
+            leader_wrong_brand: { total: leaderWrongBrand.total ?? null, row_ids: (leaderWrongBrand.rows ?? []).map(row => row.id ?? null).sort() },
+            leader_brand_obligations: { total: leaderQueue.total ?? null,
+              shift_ids: (leaderQueue.rows ?? []).map(row => row.shift?.id ?? null).sort() },
+            member_ada: { total: memberAda.total ?? null,
+              shift_ids: (memberAda.rows ?? []).map(row => row.shift_id ?? null).sort() },
+            member_other_agency: { total: memberOtherAgency.total ?? null,
+              row_ids: (memberOtherAgency.rows ?? []).map(row => row.id ?? null).sort() },
+            member_obligations: { total: memberObligations.total ?? null,
+              shift_ids: (memberObligations.rows ?? []).map(row => row.shift?.id ?? null).sort() },
+          },
+        })
       }
       for (const [actor, rpc] of [[admin, 'get_report_list_with_history'], [admin, 'get_report_obligation_page']]) {
         const invalid = await actor.client.rpc(rpc, { p_page: 1, p_page_size: 10, p_filters: { agencyCodes: ['other'] } })
