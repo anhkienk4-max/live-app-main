@@ -4,6 +4,7 @@ import test from 'node:test'
 
 const entrypoint = readFileSync(new URL('../scripts/rc19-w4-application-acceptance.mjs', import.meta.url), 'utf8')
 const browserAcceptance = readFileSync(new URL('../e2e/rc19-w4-browser-acceptance.spec.ts', import.meta.url), 'utf8')
+const reportDetailModal = readFileSync(new URL('../components/features/reports/ReportDetailModal.tsx', import.meta.url), 'utf8')
 const hostedPlaywrightConfig = readFileSync(new URL('../playwright.rc19-w4-hosted-acceptance.config.ts', import.meta.url), 'utf8')
 const browserEvidence = readFileSync(new URL('../scripts/rc19-w4-browser-evidence.mjs', import.meta.url), 'utf8')
 const fixtureManifest = JSON.parse(readFileSync(new URL('../docs/rc19/W4_EXECUTABLE_ACCEPTANCE_FIXTURE_MANIFEST.json', import.meta.url), 'utf8')) as {
@@ -145,7 +146,7 @@ test('D07 diagnostic captures actual snapshot API results and report-history RPC
   assert.match(browserAcceptance, /\/api\/reports\/revision-snapshots/u)
   assert.match(browserAcceptance, /reportRevisionHistory\.snapshotApi\.responses\.push/u)
   assert.match(browserAcceptance, /reportIdMatchesFixture/u)
-  assert.match(browserAcceptance, /report-versions-tab/u)
+  assert.match(reportDetailModal, /data-testid="report-versions-tab"/u)
   assert.match(browserAcceptance, /visibleVersions:\s*visibleHistoryVersions/u)
   assert.match(browserAcceptance, /renderedRevisionSelectors/u)
 })
