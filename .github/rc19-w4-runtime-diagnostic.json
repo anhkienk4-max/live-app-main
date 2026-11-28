@@ -1,8 +1,8 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "0137c741953bf9ac85f03f9357053f8e123e2c71",
-  "harness_sha": "f1c73b8cf29de2d9b64e02d27e793c123e1aae4c",
+  "application_sha": "028d369e63e584743f12e03a6ffff1ae19f2e9eb",
+  "harness_sha": "c5b6dd4ae0bc622e034598eca8c5b87d882a7fb2",
   "browser_uat_requested": true,
-  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-28-50"
+  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-28-51"
 }
