@@ -903,6 +903,22 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('D07 & D09: Report External Preview verifies approved revisions A and B, historical immutability, privacy, and delayed response isolation', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
+      const reportRevisionHistoryRpc: Array<{ status: number; versions?: number[]; errorCode?: string }> = []
+      page.on('response', async response => {
+        const pathname = new URL(response.url()).pathname
+        if (!pathname.endsWith('/rpc/get_report_revisions')) return
+        const payload: unknown = await response.json().catch(() => null)
+        if (Array.isArray(payload)) {
+          reportRevisionHistoryRpc.push({
+            status: response.status(),
+            versions: payload.map(row => Number((row as { version?: unknown }).version)).filter(Number.isFinite),
+          })
+          return
+        }
+        const errorCode = payload && typeof payload === 'object' && 'code' in payload
+          && typeof payload.code === 'string' ? payload.code : undefined
+        reportRevisionHistoryRpc.push({ status: response.status(), errorCode })
+      })
       await page.goto('/reports')
       // Authenticated dashboard pages may keep background requests active;
       // wait for the actual report action below instead of global network idle.
@@ -944,8 +960,16 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(approvedSummaryBox).toBeVisible({ timeout: 15_000 })
       const revisionA = dialog.getByTestId(`revision-selector-v${SYNTHETIC_FIXTURES.approvedSummaryRevision}`)
       const revisionB = dialog.getByTestId(`revision-selector-v${SYNTHETIC_FIXTURES.approvedSummaryRevisionB}`)
-      await expect(revisionA).toBeVisible({ timeout: 15_000 })
-      await expect(revisionB).toBeVisible({ timeout: 15_000 })
+      const expectRevisionButton = async (locator: typeof revisionA) => {
+        try {
+          await expect(locator).toBeVisible({ timeout: 15_000 })
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : String(error)
+          throw new Error(`${detail}\nREPORT_REVISION_HISTORY_RPC=${JSON.stringify(reportRevisionHistoryRpc)}`)
+        }
+      }
+      await expectRevisionButton(revisionA)
+      await expectRevisionButton(revisionB)
       // Hold the first authenticated revision-A response, render approved B,
       // then release A and prove the late response cannot replace the projection.
       let releaseRevisionA: (() => void) | undefined
