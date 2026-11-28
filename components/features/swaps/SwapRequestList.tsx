@@ -213,7 +213,7 @@ export function SwapRequestList() {
         {(['replacement', 'exchange'] as const).map(value => <button type="button" key={value} aria-pressed={scope === 'mine' && mineMode === value} onClick={() => { setScope('mine'); setMineMode(value); setFilters(initialFilters); setPage(1) }} className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-xs ${scope === 'mine' && mineMode === value ? 'border-violet-600 font-semibold text-violet-700' : 'border-transparent text-slate-500'}`}>{value === 'replacement' ? copy('PASS của tôi', 'My Pass') : copy('Đổi ca của tôi', 'My Exchange')}</button>)}
         <button type="button" aria-pressed={scope === 'forMe'} onClick={() => selectScope('forMe')} className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-xs ${scope === 'forMe' ? 'border-emerald-600 font-semibold text-emerald-700' : 'border-transparent text-slate-500'}`}>{copy('Gửi cho tôi', 'For me')} <strong>{counts.forMe??0}</strong></button>
       </nav>
-      {currentUser && hasPermission(currentUser, 'swaps.request') && <Button size="sm" className="mr-1 shrink-0" onClick={openForm}><Plus className="mr-1.5 h-4 w-4" />{t('swapsTitle')}</Button>}
+      {currentUser && hasPermission(currentUser, 'swaps.request') && <Button size="sm" data-testid="create-swap-btn" className="mr-1 shrink-0" onClick={openForm}><Plus className="mr-1.5 h-4 w-4" />{t('swapsTitle')}</Button>}
     </div>
 
     <section className="rounded-lg border border-slate-200 bg-white p-3">

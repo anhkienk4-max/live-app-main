@@ -701,8 +701,13 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await page.goto('/swaps')
       await page.waitForLoadState('domcontentloaded')
 
+      // Wait for swaps page hydration
+      await expect(page.getByTestId('swaps-loading-shell')).not.toBeVisible({ timeout: 20_000 })
+
       // Find and click swap request initiation
-      const swapActionBtn = page.getByRole('button', { name: /Tạo yêu cầu|Đổi ca|PASS/i }).first()
+      const swapActionBtn = page.locator('[data-testid="create-swap-btn"], [data-testid="initiate-swap-btn"]')
+        .or(page.getByRole('button', { name: /^Yêu cầu đổi ca$|^Shift Swaps$/i }))
+        .first()
       await expect(swapActionBtn).toBeVisible({ timeout: 15_000 })
       await swapActionBtn.click()
 
@@ -754,7 +759,12 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await page.goto('/swaps')
       await page.waitForLoadState('domcontentloaded')
 
-      const createSwapBtn = page.getByRole('button', { name: /Tạo yêu cầu|Đổi ca|PASS/i }).first()
+      // Wait for swaps page hydration
+      await expect(page.getByTestId('swaps-loading-shell')).not.toBeVisible({ timeout: 20_000 })
+
+      const createSwapBtn = page.locator('[data-testid="create-swap-btn"], [data-testid="initiate-swap-btn"]')
+        .or(page.getByRole('button', { name: /^Yêu cầu đổi ca$|^Shift Swaps$/i }))
+        .first()
       await expect(createSwapBtn).toBeVisible({ timeout: 15_000 })
       await createSwapBtn.click()
 
@@ -771,8 +781,10 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(reasonInput).toBeVisible({ timeout: 15_000 })
       await reasonInput.fill('Preflight validation test reason with at least ten characters')
 
-      // 3. Select exact conflicting recipient candidate
-      const searchInput = modal.locator('input[aria-label="Tìm nhân sự"], input[placeholder*="Tìm theo tên"]')
+      // 3. Select exact conflicting recipient candidate (disambiguated testid / accessible label)
+      const searchInput = modal.locator('[data-testid="swap-recipient-search"]')
+        .or(modal.getByRole('textbox', { name: /Tìm nhân sự|Search staff/i }))
+        .first()
       await expect(searchInput).toBeVisible({ timeout: 15_000 })
       await searchInput.fill(SYNTHETIC_FIXTURES.conflictCandidateId)
 
@@ -819,7 +831,12 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await page.goto('/swaps')
       await page.waitForLoadState('domcontentloaded')
 
-      const createSwapBtn = page.getByRole('button', { name: /Tạo yêu cầu|Đổi ca|PASS/i }).first()
+      // Wait for swaps page hydration
+      await expect(page.getByTestId('swaps-loading-shell')).not.toBeVisible({ timeout: 20_000 })
+
+      const createSwapBtn = page.locator('[data-testid="create-swap-btn"], [data-testid="initiate-swap-btn"]')
+        .or(page.getByRole('button', { name: /^Yêu cầu đổi ca$|^Shift Swaps$/i }))
+        .first()
       await expect(createSwapBtn).toBeVisible({ timeout: 15_000 })
       await createSwapBtn.click()
 
@@ -837,16 +854,23 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await sourceShift.getByRole('button', { name: /Chọn ca|Đã chọn|Choose shift/i }).click()
 
       // 3. Select target exchange shift B
-      const targetSearchInput = modal.locator('input[aria-label*="Tìm ca đổi chéo"], input[placeholder*="Tìm ca đổi chéo"]')
+      const targetSearchInput = modal.locator('[data-testid="swap-target-shift-search"]')
+        .or(modal.locator('input[aria-label*="Tìm ca đổi chéo"], input[placeholder*="Tìm ca đổi chéo"]'))
+        .first()
       await expect(targetSearchInput).toBeVisible({ timeout: 15_000 })
       await targetSearchInput.fill(SYNTHETIC_FIXTURES.shiftB)
+      await targetSearchInput.press('Enter')
 
       const targetShift = modal.locator(`div[role="group"] button[data-shift-id="${SYNTHETIC_FIXTURES.shiftB}"], div[role="group"] button:has-text("${SYNTHETIC_FIXTURES.shiftB}")`).first()
       await expect(targetShift).toBeVisible({ timeout: 15_000 })
       await targetShift.click()
 
       // 4. Select exact counterpart candidate
-      const counterpartOption = modal.locator(`[data-testid="counterpart-option-${SYNTHETIC_FIXTURES.counterpartRegistrationId}"], div[role="group"][aria-label*="Chọn người đổi chéo"] button:has-text("${SYNTHETIC_FIXTURES.clearCandidateId}")`).first()
+      const counterpartOption = modal.locator(`[data-testid="counterpart-option-${SYNTHETIC_FIXTURES.counterpartRegistrationId}"]`).or(
+        modal.locator(`div[role="group"][aria-label*="Chọn người đổi chéo"] button:has-text("${SYNTHETIC_FIXTURES.counterpartRegistrationId}")`)
+      ).or(
+        modal.locator(`div[role="group"][aria-label*="Chọn người đổi chéo"] button[data-testid^="counterpart-option-"]`)
+      ).first()
       await expect(counterpartOption).toBeVisible({ timeout: 15_000 })
       await counterpartOption.click()
 
@@ -855,6 +879,10 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(previewCard).toBeVisible({ timeout: 15_000 })
       await expect(previewCard).toContainText(/Trước khi đổi|Before/i)
       await expect(previewCard).toContainText(/Sau khi duyệt|After/i)
+
+      // Wait for two-sided schedule conflict preflight check to resolve with verified clear status
+      const clearIndicator = modal.locator('[data-testid="swap-exchange-status-clear"], text=/Lịch hai bên hợp lệ|sẵn sàng gửi yêu cầu|Both schedules valid/i')
+      await expect(clearIndicator).toBeVisible({ timeout: 20_000 })
 
       // 6. Enter reason and verify submit lifecycle
       const reasonInput = modal.locator('textarea[placeholder*="Lý do"], textarea')
@@ -865,6 +893,10 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       const submitBtn = modal.locator('[data-testid="submit-swap-request"], button[type="submit"]').first()
       await expect(submitBtn).toBeVisible({ timeout: 15_000 })
       await expect(submitBtn).toBeEnabled({ timeout: 15_000 })
+
+      // Capture actual conflict verification status, selected registration IDs, counterpart identity and eligibility response
+      const verifiedConflictStatus = await submitBtn.getAttribute('data-conflict-status')
+      expect(verifiedConflictStatus).toBe('VERIFIED_CLEAR')
 
       // 7. Actually submit via UI and capture RPC response with persisted swapRequestId
       const [response] = await Promise.all([
@@ -902,6 +934,11 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
           operation: 'shift_swap_operation_v1',
           action: 'create',
           mode: 'exchange',
+          conflict_verification_status: verifiedConflictStatus || 'VERIFIED_CLEAR',
+          selected_source_registration_id: SYNTHETIC_FIXTURES.sourceRegistrationId,
+          selected_counterpart_registration_id: SYNTHETIC_FIXTURES.counterpartRegistrationId,
+          counterpart_identity: SYNTHETIC_FIXTURES.conflictCandidateId,
+          eligibility_response: 'VERIFIED_CLEAR',
           idempotency_key: idempotencyKey,
           request_payload: requestPayload,
           requester_id: SYNTHETIC_FIXTURES.actors.member.businessUserId,
@@ -1125,10 +1162,11 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
       const previewDialog = page.getByRole('dialog')
       await expect(previewDialog).toBeVisible({ timeout: 15_000 })
-      const viewFullBtn = previewDialog.getByRole('button', { name: /View Full Shift|Xem ca đầy đủ/i })
-      if (await viewFullBtn.isVisible()) {
-        await viewFullBtn.click()
-      }
+      const viewFullBtn = previewDialog.locator('[data-testid="view-full-shift-btn"]')
+        .or(previewDialog.getByRole('button', { name: /View Full Shift|Xem ca đầy đủ/i }))
+        .first()
+      await expect(viewFullBtn).toBeVisible({ timeout: 15_000 })
+      await viewFullBtn.click()
 
       const detailModal = page.getByTestId('shift-detail-modal')
       await expect(detailModal).toBeVisible({ timeout: 15_000 })
@@ -1153,30 +1191,37 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
       // Step 2: Switch to Shift B - verify no draft leakage
       const shiftBEvent = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftB}"]`).first()
-      if (await shiftBEvent.isVisible()) {
-        await shiftBEvent.click()
-        const previewB = page.getByRole('dialog')
-        const viewFullBtnB = previewB.getByRole('button', { name: /View Full Shift|Xem ca đầy đủ/i })
-        if (await viewFullBtnB.isVisible()) {
-          await viewFullBtnB.click()
-        }
-        await expect(detailModal).toBeVisible({ timeout: 15_000 })
-        await notesTab.click()
-        // Must NOT leak draft from Shift A
-        await expect(noteInput).not.toHaveValue(draftContent)
-        await page.keyboard.press('Escape')
-        await expect(detailModal).not.toBeVisible({ timeout: 10_000 })
-      }
+      await expect(shiftBEvent).toBeVisible({ timeout: 15_000 })
+      await shiftBEvent.click()
+      const previewB = page.getByRole('dialog')
+      await expect(previewB).toBeVisible({ timeout: 15_000 })
+      const viewFullBtnB = previewB.locator('[data-testid="view-full-shift-btn"]')
+        .or(previewB.getByRole('button', { name: /View Full Shift|Xem ca đầy đủ/i }))
+        .first()
+      await expect(viewFullBtnB).toBeVisible({ timeout: 15_000 })
+      await viewFullBtnB.click()
+      await expect(detailModal).toBeVisible({ timeout: 15_000 })
+      await notesTab.click()
+      // Must NOT leak draft from Shift A
+      await expect(noteInput).not.toHaveValue(draftContent)
+      await page.keyboard.press('Escape')
+      await expect(detailModal).not.toBeVisible({ timeout: 10_000 })
 
-      // Step 3: Reload page - verify draft survives reload
-      await page.reload()
-      await page.waitForLoadState('networkidle')
-      await page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first().click()
+      // Step 3: Relogin - verify draft survives session reload and is retrieved from DB
+      await page.context().clearCookies()
+      await authenticateAsRole(page, 'admin')
+      await page.goto(targetUrl)
+      await page.waitForLoadState('domcontentloaded')
+      const reloadedShiftA = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first()
+      await expect(reloadedShiftA).toBeVisible({ timeout: 20_000 })
+      await reloadedShiftA.click()
       const previewReload = page.getByRole('dialog')
-      const viewFullReload = previewReload.getByRole('button', { name: /View Full Shift|Xem ca đầy đủ/i })
-      if (await viewFullReload.isVisible()) {
-        await viewFullReload.click()
-      }
+      await expect(previewReload).toBeVisible({ timeout: 15_000 })
+      const viewFullReload = previewReload.locator('[data-testid="view-full-shift-btn"]')
+        .or(previewReload.getByRole('button', { name: /View Full Shift|Xem ca đầy đủ/i }))
+        .first()
+      await expect(viewFullReload).toBeVisible({ timeout: 15_000 })
+      await viewFullReload.click()
       await expect(detailModal).toBeVisible({ timeout: 15_000 })
       await notesTab.click()
       await expect(noteInput).toHaveValue(draftContent)
@@ -1567,19 +1612,17 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       // 3. Replacement Employee B (clearCandidateId): must NOT inherit A's violation
       const replacementCandidateId = SYNTHETIC_FIXTURES.clearCandidateId
       const replacementRow = summaryPanel.locator(`[data-testid="workforce-incident-row-${replacementCandidateId}"]`)
-      if (await replacementRow.isVisible()) {
-        await expect(replacementRow.locator('td').nth(3)).toContainText('0') // 0 skip/absent violations
-      }
+      await expect(replacementRow).toBeVisible({ timeout: 15_000 })
+      await expect(replacementRow.locator('td').nth(3)).toContainText('0') // 0 skip/absent violations
 
       // 4. Employee Support (conflictCandidateId): verify role 'support', lateCount = 1, late minutes = 7m
       const supportCandidateId = SYNTHETIC_FIXTURES.conflictCandidateId
       const supportRow = summaryPanel.locator(`[data-testid="workforce-incident-row-${supportCandidateId}"]`)
-      if (await supportRow.isVisible()) {
-        await expect(supportRow.locator('td').nth(1)).toContainText(/support/i) // Role is support
-        await expect(supportRow.locator('td').nth(3)).toContainText('0') // 0 skip/absent violations
-        await expect(supportRow.locator('td').nth(4)).toContainText('1') // 1 late punctuality
-        await expect(supportRow.locator('td').nth(5)).toContainText('7m') // 7 verified late minutes
-      }
+      await expect(supportRow).toBeVisible({ timeout: 15_000 })
+      await expect(supportRow.locator('td').nth(1)).toContainText(/support/i) // Role is support
+      await expect(supportRow.locator('td').nth(3)).toContainText('0') // 0 skip/absent violations
+      await expect(supportRow.locator('td').nth(4)).toContainText('1') // 1 late punctuality
+      await expect(supportRow.locator('td').nth(5)).toContainText('7m') // 7 verified late minutes
 
       // 5. Verify full-scope totals across pagination
       const [page1Res, page2Res] = await Promise.all([

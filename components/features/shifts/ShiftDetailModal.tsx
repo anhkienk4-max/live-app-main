@@ -1663,7 +1663,7 @@ export function ShiftDetailModal({
                       </div>
                     )}
                     {canRequestSwap && myRegistration && (
-                      <Card><CardContent className="pt-5 flex justify-end"><Button variant="outline" onClick={() => setShowSwapDialog(true)}>Đổi ca</Button></CardContent></Card>
+                      <Card><CardContent className="pt-5 flex justify-end"><Button variant="outline" data-testid="initiate-swap-btn" onClick={() => setShowSwapDialog(true)}>Đổi ca</Button></CardContent></Card>
                     )}
                     {canRequestSwap && myRegistration && (
                       <SwapRequestDialog open={showSwapDialog} onOpenChange={setShowSwapDialog} sourceShift={shift} sourceRegistration={myRegistration} shifts={allShifts || []} users={users} currentUser={currentUser!} onSuccess={loadStaffing} />
