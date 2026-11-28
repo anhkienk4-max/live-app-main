@@ -32,7 +32,7 @@ jobs:
       - name: Verify exact application and reusable harness pins
         id: reviewed
         env:
-          PINNED_HARNESS_SHA: c5b6dd4ae0bc622e034598eca8c5b87d882a7fb2
+          PINNED_HARNESS_SHA: 8462f018cf664e60c696a419398c9d2c0633416e
         run: |
           set -euo pipefail
           marker=.github/rc19-w4-runtime-diagnostic.json
@@ -60,10 +60,13 @@ jobs:
     name: Call exact-SHA bounded disposable runtime diagnostic
     needs: verify-diagnostic-pins
     if: github.ref == 'refs/heads/integration/rc19-w4-codex02'
-    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@c5b6dd4ae0bc622e034598eca8c5b87d882a7fb2
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@8462f018cf664e60c696a419398c9d2c0633416e
     with:
-      harness_sha: c5b6dd4ae0bc622e034598eca8c5b87d882a7fb2
+      harness_sha: 8462f018cf664e60c696a419398c9d2c0633416e
       application_sha: ${{ needs.verify-diagnostic-pins.outputs.application_sha }}
       run_browser_uat: ${{ fromJSON(needs.verify-diagnostic-pins.outputs.browser_uat) }}
       diagnostic_only: true
       diagnostic_browser_uat: true
+      diagnostic_realtime: false
+      browser_grep: 'SWAP-01|SWAP-03|SWAP-04'
+      targeted_batch: SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3
