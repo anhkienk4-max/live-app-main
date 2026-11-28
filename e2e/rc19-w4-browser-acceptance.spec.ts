@@ -1000,6 +1000,14 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 15_000 })
 
+      // The external summary controls are rendered in the full detail modal's
+      // Insights tab. Opening the modal from the report action menu starts on
+      // Overview, so reach the controls through the same visible tab a user
+      // would use before checking revisions or privacy behavior.
+      const insightsTab = dialog.getByRole('tab', { name: /Insights|Phân tích/i })
+      await expect(insightsTab).toBeVisible({ timeout: 15_000 })
+      await insightsTab.click()
+
       const externalAudienceBtn = dialog.getByTestId('preview-audience-external-btn')
       await expect(externalAudienceBtn).toBeVisible({ timeout: 15_000 })
       const internalWorkflowRequests: string[] = []

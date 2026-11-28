@@ -1247,19 +1247,35 @@ export function ShiftDetailModal({
                     </section>
 
                     {/* Staffing Segments View (if present) */}
-                    {activeShift.staffing_segments && activeShift.staffing_segments.length > 0 ? (
-                      <section className="rounded-lg border bg-white p-4 shadow-sm space-y-3" data-testid="shift-detail-segments-section">
-                        <div className="flex items-center justify-between border-b pb-2">
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                            <Layers className="h-3.5 w-3.5 text-indigo-600" />
-                            {language === 'vi' ? 'Khung giờ chi tiết (Staffing Segments)' : 'Staffing Segments'}
-                          </h3>
-                          <Badge variant="outline" className="border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-semibold">
-                            {activeShift.staffing_segments.length} {language === 'vi' ? 'khung giờ' : 'segments'}
-                          </Badge>
-                        </div>
-                        <div className="divide-y divide-slate-100 space-y-3 pt-1">
-                          {activeShift.staffing_segments.map(seg => {
+                    {(() => {
+                      const displaySegments = (activeShift.staffing_segments && activeShift.staffing_segments.length > 0)
+                        ? activeShift.staffing_segments
+                        : (activeShift.persisted_staffing_segments?.map(seg => persistedSegmentToDraft(seg, activeShift.timezone)) ?? [])
+                      if (displaySegments.length === 0) {
+                        return (
+                          <section className="rounded-lg border border-dashed border-slate-200 bg-slate-50/50 p-3 text-xs text-slate-500">
+                            <div className="flex items-center justify-between">
+                              <span>Ca đơn (Toàn bộ khung giờ {activeShift.start_time} – {activeShift.end_time})</span>
+                              {canEdit && (
+                                <span className="text-indigo-600 font-medium">Bấm &quot;Sửa ca&quot; để thêm khung giờ (segments)</span>
+                              )}
+                            </div>
+                          </section>
+                        )
+                      }
+                      return (
+                        <section className="rounded-lg border bg-white p-4 shadow-sm space-y-3" data-testid="shift-detail-segments-section">
+                          <div className="flex items-center justify-between border-b pb-2">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                              <Layers className="h-3.5 w-3.5 text-indigo-600" />
+                              {language === 'vi' ? 'Khung giờ chi tiết (Staffing Segments)' : 'Staffing Segments'}
+                            </h3>
+                            <Badge variant="outline" className="border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-semibold">
+                              {displaySegments.length} {language === 'vi' ? 'khung giờ' : 'segments'}
+                            </Badge>
+                          </div>
+                          <div className="divide-y divide-slate-100 space-y-3 pt-1">
+                            {displaySegments.map(seg => {
                             const segDuration = resolveShiftDateTime('2000-01-01', seg.start_time, seg.end_time)?.durationMinutes ?? 0
                             return (
                               <div key={seg.segment_index} className="pt-2.5 first:pt-0" data-testid={`detail-segment-row-${seg.segment_index}`}>
@@ -1315,18 +1331,10 @@ export function ShiftDetailModal({
                               </div>
                             )
                           })}
-                        </div>
-                      </section>
-                    ) : (
-                      <section className="rounded-lg border border-dashed border-slate-200 bg-slate-50/50 p-3 text-xs text-slate-500">
-                        <div className="flex items-center justify-between">
-                          <span>Ca đơn (Toàn bộ khung giờ {activeShift.start_time} – {activeShift.end_time})</span>
-                          {canEdit && (
-                            <span className="text-indigo-600 font-medium">Bấm &quot;Sửa ca&quot; để thêm khung giờ (segments)</span>
-                          )}
-                        </div>
-                      </section>
-                    )}
+                            </div>
+                          </section>
+                        )
+                      })()}
 
                     <section className="rounded-lg border bg-white p-4 shadow-sm">
                       <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">{t('productNotes')}</h3>

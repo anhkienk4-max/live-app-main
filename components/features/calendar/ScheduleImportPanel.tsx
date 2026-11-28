@@ -2158,6 +2158,41 @@ function ImportCompletionCard({
           </div>
         )}
 
+        {persistedCount > 0 && (() => {
+          const firstImportedRow = completed.rows.find(row => row.status === 'imported' || row.status === 'warning')
+          const importedDate = firstImportedRow?.normalized_values?.date
+          const importedShiftId = firstImportedRow?.resulting_shift_id
+          if (!importedDate) return null
+          return (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3" data-testid="schedule-import-view-calendar-banner">
+              <div>
+                <p className="text-xs font-semibold text-indigo-950">
+                  {language === 'vi' ? 'Xem ca vừa import trên Lịch' : 'View imported shifts in Calendar'}
+                </p>
+                <p className="text-[11px] text-indigo-700">
+                  {language === 'vi'
+                    ? `Chuyển ngay tới ngày ${importedDate} để kiểm tra ca và khung giờ chi tiết.`
+                    : `Navigate to ${importedDate} to review the shift and detailed segments.`}
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                data-testid="view-imported-shifts-action"
+                className="border-indigo-300 bg-white text-indigo-900 hover:bg-indigo-100"
+                onClick={() => {
+                  const targetUrl = importedShiftId
+                    ? `/calendar?tab=calendar&calendar_date=${importedDate}&shift_id=${importedShiftId}`
+                    : `/calendar?tab=calendar&calendar_date=${importedDate}`
+                  window.location.assign(targetUrl)
+                }}
+              >
+                {language === 'vi' ? 'Xem trên Lịch →' : 'View in Calendar →'}
+              </Button>
+            </div>
+          )
+        })()}
+
         {persistedCount === 0 && <p className="text-sm text-muted-foreground">{t('importNothingPersisted')}</p>}
         {notImportedRows.length > 0 && <section data-testid="schedule-import-not-imported-rows" className="space-y-3"><h3 className="text-sm font-semibold">{t('notImported')} ({notImportedRows.length})</h3>{duplicateRows.length > 0 && <details className="overflow-hidden rounded-lg border"><summary className="cursor-pointer bg-muted/30 px-3 py-2 text-sm font-medium">{t('importDuplicateSkipped')} ({duplicateRows.length})</summary><div className="max-h-[300px] overflow-auto"><table className="w-full text-left text-xs"><thead><tr><th className="p-2">{t('importSourceRow')}</th><th className="p-2">{t('shiftDetail')}</th><th className="p-2">{t('reason')}</th></tr></thead><tbody>{duplicateRows.map(row=><tr key={row.id} className="border-t"><td className="p-2">{row.source_row_number}</td><td className="p-2">{row.normalized_values.title || row.normalized_values.brand_name}<p className="text-muted-foreground">{row.normalized_values.date} · {row.normalized_values.start_time} – {row.normalized_values.end_time}</p>{row.duplicate_of_shift_id && <p>{row.duplicate_of_shift_id}</p>}</td><td className="p-2">{row.normalized_values.warnings.join('; ') || t('importDuplicate')}</td></tr>)}</tbody></table></div></details>}</section>}
 
