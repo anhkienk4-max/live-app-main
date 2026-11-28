@@ -1593,7 +1593,7 @@ async function main() {
       const rejectedRequest = await requireNoError(await memberSupport.client.rpc('shift_swap_operation_v1', {
         p_action: 'create', p_request_id: null, p_payload: supportRequestPayload, p_idempotency_key: randomUUID(),
       }).single(), 'SWAP_REJECTION_REQUEST_CREATE_FAILED')
-      const rejected = await requireNoError(await memberUnassigned.client.rpc('shift_swap_operation_v1', {
+      const rejected = await requireNoError(await memberBrowserCandidate.client.rpc('shift_swap_operation_v1', {
         p_action: 'respond_reject', p_request_id: rejectedRequest.id,
         p_payload: { expected_version: rejectedRequest.version, notes: 'Synthetic candidate rejection' },
         p_idempotency_key: randomUUID(),

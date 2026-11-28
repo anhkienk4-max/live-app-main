@@ -903,28 +903,46 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('D07 & D09: Report External Preview verifies approved revisions A and B, historical immutability, privacy, and delayed response isolation', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
-      const reportRevisionHistoryRpc: {
-        requestCount: number
-        responses: Array<{ status: number; versions?: number[]; errorCode?: string }>
-        requestFailures: string[]
-      } = { requestCount: 0, responses: [], requestFailures: [] }
+      const reportRevisionHistory: {
+        rpc: {
+          requestCount: number
+          responses: Array<{ status: number; versions?: number[]; errorCode?: string }>
+          requestFailures: string[]
+        }
+        snapshotApi: {
+          requestCount: number
+          responses: Array<{ status: number; kind?: string; revisionVersion?: number; audience?: string; reportIdMatchesFixture?: boolean; errorCode?: string }>
+          requestFailures: string[]
+        }
+      } = {
+        rpc: { requestCount: 0, responses: [], requestFailures: [] },
+        snapshotApi: { requestCount: 0, responses: [], requestFailures: [] },
+      }
       const isReportRevisionHistoryRpc = (url: string) => {
         try { return new URL(url).pathname.endsWith('/rpc/get_report_revisions') }
         catch { return false }
       }
+      const isReportRevisionSnapshotApi = (url: string) => {
+        try { return new URL(url).pathname === '/api/reports/revision-snapshots' }
+        catch { return false }
+      }
       page.on('request', request => {
-        if (isReportRevisionHistoryRpc(request.url())) reportRevisionHistoryRpc.requestCount += 1
+        if (isReportRevisionHistoryRpc(request.url())) reportRevisionHistory.rpc.requestCount += 1
+        if (isReportRevisionSnapshotApi(request.url())) reportRevisionHistory.snapshotApi.requestCount += 1
       })
       page.on('requestfailed', request => {
-        if (!isReportRevisionHistoryRpc(request.url())) return
         const errorText = request.failure()?.errorText ?? 'request failed without a network error code'
-        reportRevisionHistoryRpc.requestFailures.push(errorText.match(/net::ERR_[A-Z_]+/u)?.[0] ?? 'REQUEST_FAILED')
+        const errorCode = errorText.match(/net::ERR_[A-Z_]+/u)?.[0] ?? 'REQUEST_FAILED'
+        if (isReportRevisionHistoryRpc(request.url())) reportRevisionHistory.rpc.requestFailures.push(errorCode)
+        if (isReportRevisionSnapshotApi(request.url())) reportRevisionHistory.snapshotApi.requestFailures.push(errorCode)
       })
       page.on('response', async response => {
-        if (!isReportRevisionHistoryRpc(response.url())) return
+        const isRpc = isReportRevisionHistoryRpc(response.url())
+        const isSnapshotApi = isReportRevisionSnapshotApi(response.url())
+        if (!isRpc && !isSnapshotApi) return
         const payload: unknown = await response.json().catch(() => null)
-        if (Array.isArray(payload)) {
-          reportRevisionHistoryRpc.responses.push({
+        if (isRpc && Array.isArray(payload)) {
+          reportRevisionHistory.rpc.responses.push({
             status: response.status(),
             versions: payload.map(row => Number((row as { version?: unknown }).version)).filter(Number.isFinite),
           })
@@ -932,7 +950,23 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
         }
         const errorCode = payload && typeof payload === 'object' && 'code' in payload
           && typeof payload.code === 'string' ? payload.code : undefined
-        reportRevisionHistoryRpc.responses.push({ status: response.status(), errorCode })
+        if (isSnapshotApi) {
+          const data = payload && typeof payload === 'object' && 'data' in payload
+            && payload.data && typeof payload.data === 'object'
+            ? payload.data as Record<string, unknown> : undefined
+          reportRevisionHistory.snapshotApi.responses.push({
+            status: response.status(),
+            kind: typeof data?.kind === 'string' ? data.kind : undefined,
+            revisionVersion: typeof data?.revisionVersion === 'number' ? data.revisionVersion : undefined,
+            audience: typeof data?.audience === 'string' ? data.audience : undefined,
+            reportIdMatchesFixture: data?.reportId === SYNTHETIC_FIXTURES.reportId,
+            errorCode: payload && typeof payload === 'object' && 'error' in payload
+              && payload.error && typeof payload.error === 'object' && 'code' in payload.error
+              && typeof payload.error.code === 'string' ? payload.error.code : errorCode,
+          })
+          return
+        }
+        reportRevisionHistory.rpc.responses.push({ status: response.status(), errorCode })
       })
       await page.goto('/reports')
       // Authenticated dashboard pages may keep background requests active;
@@ -985,7 +1019,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
               .map(element => (element as HTMLElement).dataset.testid)
               .filter((testId): testId is string => typeof testId === 'string'))
           throw new Error(`${detail}\nREPORT_REVISION_HISTORY_RPC=${JSON.stringify({
-            ...reportRevisionHistoryRpc,
+            ...reportRevisionHistory,
             renderedRevisionSelectors,
           })}`)
         }

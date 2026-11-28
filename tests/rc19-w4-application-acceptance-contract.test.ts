@@ -125,9 +125,9 @@ test('application acceptance runs actor-backed Agency, Workforce and receipt cas
 })
 
 test('D07 diagnostic distinguishes revision RPC request, failure, response, and rendered selector state', () => {
-  assert.match(browserAcceptance, /reportRevisionHistoryRpc\.requestCount\s*\+=\s*1/u)
+  assert.match(browserAcceptance, /reportRevisionHistory\.rpc\.requestCount\s*\+=\s*1/u)
   assert.match(browserAcceptance, /page\.on\('requestfailed'/u)
-  assert.match(browserAcceptance, /reportRevisionHistoryRpc\.responses\.push/u)
+  assert.match(browserAcceptance, /reportRevisionHistory\.rpc\.responses\.push/u)
   assert.match(browserAcceptance, /renderedRevisionSelectors/u)
 })
 
@@ -136,4 +136,14 @@ test('PASS/Swap rejection lifecycle uses a clear candidate after the PASS candid
   assert.ok(rejectionFixture, 'support rejection fixture is present')
   assert.match(rejectionFixture, /replacement_staff_id:\s*memberBrowserCandidate\.id/u)
   assert.doesNotMatch(rejectionFixture, /replacement_staff_id:\s*memberUnassigned\.id/u)
+  const rejectionResponse = entrypoint.match(/const rejected = await requireNoError\([\s\S]*?SWAP_CANDIDATE_REJECTION_FAILED/u)?.[0]
+  assert.ok(rejectionResponse, 'candidate rejection action is present')
+  assert.match(rejectionResponse, /memberBrowserCandidate\.client\.rpc/u)
+})
+
+test('D07 diagnostic captures actual snapshot API results and report-history RPC observations', () => {
+  assert.match(browserAcceptance, /\/api\/reports\/revision-snapshots/u)
+  assert.match(browserAcceptance, /reportRevisionHistory\.snapshotApi\.responses\.push/u)
+  assert.match(browserAcceptance, /reportIdMatchesFixture/u)
+  assert.match(browserAcceptance, /renderedRevisionSelectors/u)
 })
