@@ -800,7 +800,7 @@ export function ReportDetailModal({
             <TabsTrigger value="insights">{t('reportInsights')}</TabsTrigger>
             <TabsTrigger value="details">{t('reportDetails')}</TabsTrigger>
             <TabsTrigger value="images">{t('reportImages')}</TabsTrigger>
-            <TabsTrigger value="versions">{t('reportVersions')}</TabsTrigger>
+            <TabsTrigger value="versions" data-testid="report-versions-tab">{t('reportVersions')}</TabsTrigger>
           </TabsList>
           </div>
 

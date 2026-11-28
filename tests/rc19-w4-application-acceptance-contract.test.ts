@@ -145,5 +145,7 @@ test('D07 diagnostic captures actual snapshot API results and report-history RPC
   assert.match(browserAcceptance, /\/api\/reports\/revision-snapshots/u)
   assert.match(browserAcceptance, /reportRevisionHistory\.snapshotApi\.responses\.push/u)
   assert.match(browserAcceptance, /reportIdMatchesFixture/u)
+  assert.match(browserAcceptance, /report-versions-tab/u)
+  assert.match(browserAcceptance, /visibleVersions:\s*visibleHistoryVersions/u)
   assert.match(browserAcceptance, /renderedRevisionSelectors/u)
 })

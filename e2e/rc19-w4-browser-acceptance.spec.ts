@@ -1018,9 +1018,20 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
             .evaluateAll(elements => elements
               .map(element => (element as HTMLElement).dataset.testid)
               .filter((testId): testId is string => typeof testId === 'string'))
+          await dialog.getByTestId('report-versions-tab').click().catch(() => undefined)
+          const historyAlertText = (await dialog.getByRole('alert').allTextContents().catch(() => [])).join(' ')
+          const historyAlertCode = historyAlertText.match(/\b(?:HTTP_\d{3}|[A-Z][A-Z0-9_]{2,})\b/u)?.[0] ?? null
+          const historyVersions = await dialog.locator('[role="tabpanel"]').last().innerText().catch(() => '')
+          const visibleHistoryVersions = [...historyVersions.matchAll(/(?:Version|Phiên bản)\s+(\d+)/giu)]
+            .map(match => Number(match[1]))
           throw new Error(`${detail}\nREPORT_REVISION_HISTORY_RPC=${JSON.stringify({
             ...reportRevisionHistory,
             renderedRevisionSelectors,
+            historyTab: {
+              alertVisible: historyAlertText.length > 0,
+              alertCode: historyAlertCode,
+              visibleVersions: visibleHistoryVersions,
+            },
           })}`)
         }
       }
