@@ -60,7 +60,7 @@ jobs:
     name: Call exact-SHA bounded disposable runtime diagnostic
     needs: verify-diagnostic-pins
     if: github.ref == 'refs/heads/integration/rc19-w4-codex02'
-    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@3c70059f21fb1f3b747788c39a46cd56e16062db
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@8ffd67a7a3800f10ed67d7a7a629112751a3605d
     with:
       harness_sha: 3c70059f21fb1f3b747788c39a46cd56e16062db
       application_sha: ${{ needs.verify-diagnostic-pins.outputs.application_sha }}
