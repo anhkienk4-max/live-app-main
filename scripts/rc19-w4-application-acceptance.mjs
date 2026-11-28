@@ -35,7 +35,7 @@ function parseLoopbackUrl(value, expectedPort, code) {
   return url.origin
 }
 
-async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedReadbacks = {}) {
+async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedReadbacks = {}, options = {}) {
   const appOrigin = parseLoopbackUrl(required('RC19_W4_NEXT_BASE_URL'), 3000, 'NEXT_APP_URL_NOT_DISPOSABLE_LOOPBACK')
   const readiness = await fetch(`${appOrigin}/login`, { signal: AbortSignal.timeout(10000) })
   if (readiness.status !== 200) stop('NEXT_APP_NOT_READY_FOR_BROWSER_UAT')
@@ -121,7 +121,62 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
           .slice(0, 1000)
         const isAnonymousDenial = /^L08:/u.test(specItem.title)
         const testInteractionCount = Number.isInteger(observation?.successful_ui_actions) ? observation.successful_ui_actions : 0
-        const readback = verifiedReadbacks[titleCaseId] ?? null
+        let readback = verifiedReadbacks[titleCaseId] ?? null
+        if (titleCaseId === 'SWAP-04') {
+          const createdSwapRequestId = observation?.fixture_identity?.created_swap_request_id
+          const hasValidCreatedId = typeof createdSwapRequestId === 'string'
+            && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(createdSwapRequestId)
+
+          if (uiStatus === 'PASS' && hasValidCreatedId && options.databaseContainer && options.browserFixtures) {
+            const memberId = options.browserFixtures.actors.member.authUserId
+            const shiftA = options.browserFixtures.shiftA
+            const shiftB = options.browserFixtures.shiftB
+            const sourceRegId = options.browserFixtures.sourceRegistrationId
+            const counterpartRegId = options.browserFixtures.counterpartRegistrationId
+            const sourceSegId = options.browserFixtures.sourceSegmentId
+            const counterpartSegId = options.browserFixtures.counterpartSegmentId
+
+            const swapPostgresReadback = readDatabase(
+              options.databaseContainer,
+              `SELECT (SELECT count(*) FROM public.swap_requests WHERE id=${sqlLiteral(createdSwapRequestId)}::uuid AND requester_id=${sqlLiteral(memberId)} AND mode='exchange' AND status='pending' AND shift_id=${sqlLiteral(shiftA)} AND target_shift_id=${sqlLiteral(shiftB)} AND source_registration_id=${sqlLiteral(sourceRegId)} AND counterpart_registration_id=${sqlLiteral(counterpartRegId)})::text || '|' || (SELECT count(*) FROM private.rc19_swap_operation_receipts WHERE actor_id=${sqlLiteral(memberId)} AND action='create' AND response->>'id'=${sqlLiteral(createdSwapRequestId)} AND response->>'mode'='exchange' AND response->>'status'='pending')::text || '|' || (SELECT count(*) FROM public.shift_registrations WHERE id=${sqlLiteral(sourceRegId)} AND user_id=${sqlLiteral(memberId)} AND shift_id=${sqlLiteral(shiftA)} AND staffing_segment_id=${sqlLiteral(sourceSegId)} AND status='manually_assigned')::text || '|' || (SELECT count(*) FROM public.shift_registrations WHERE id=${sqlLiteral(counterpartRegId)} AND shift_id=${sqlLiteral(shiftB)} AND staffing_segment_id=${sqlLiteral(counterpartSegId)} AND status='manually_assigned')::text`
+            )
+            if (swapPostgresReadback === '1|1|1|1') {
+              readback = {
+                role: 'member',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  created_swap_request_id: createdSwapRequestId,
+                  operation: 'shift_swap_operation_v1',
+                  action: 'create',
+                  mode: 'exchange',
+                  source_shift_id: shiftA,
+                  target_shift_id: shiftB,
+                  source_registration_id: sourceRegId,
+                  counterpart_registration_id: counterpartRegId,
+                  source_segment_id: sourceSegId,
+                  counterpart_segment_id: counterpartSegId,
+                },
+                source: 'Post-submission independent PostgreSQL readback verifies receipt in private.rc19_swap_operation_receipts, pending exchange row in public.swap_requests, and exact reciprocal staffing segments.',
+              }
+            } else {
+              readback = {
+                role: 'member',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { created_swap_request_id: createdSwapRequestId },
+                source: `Post-submission PostgreSQL readback mismatch: ${swapPostgresReadback}`,
+              }
+            }
+          } else {
+            readback = {
+              role: 'member',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-submission independent PostgreSQL readback requires disposable database execution and valid created_swap_request_id.',
+            }
+          }
+        }
         const expectedReportId = typeof observation?.fixture_identity?.report_id === 'string'
           ? observation.fixture_identity.report_id : null
         const failureCauseClassification = uiStatus === 'FAIL'
@@ -1887,14 +1942,6 @@ async function main() {
             conflict_candidate_id: browserFixtures.conflictCandidateId,
             clear_candidate_id: browserFixtures.clearCandidateId },
           source: 'Same-run business user schedule and membership readback verifies conflicting vs eligible candidate status.' },
-        'SWAP-04': { role: 'member', status: 'passed', matches_expected: true,
-          fixture_identity: { source_shift_id: browserFixtures.shiftA,
-            target_shift_id: browserFixtures.shiftB,
-            source_registration_id: browserFixtures.sourceRegistrationId,
-            counterpart_registration_id: browserFixtures.counterpartRegistrationId,
-            source_segment_id: browserFixtures.sourceSegmentId,
-            counterpart_segment_id: browserFixtures.counterpartSegmentId },
-          source: 'Same-run reciprocal registration and segment readback binds exchange source and counterpart assignments.' },
         ...(caseResults.find(item => item.case_id === 'external-summary-approval-revisions-privacy-retry')?.status === 'PASS'
           ? { 'D07 & D09': { role: 'admin', status: 'passed', matches_expected: true,
             fixture_identity: { report_id: browserFixtures.reportId,
@@ -1910,7 +1957,10 @@ async function main() {
             source: 'Same-run authenticated RPC matrix and exact direct PostgreSQL readback for the ADA and Brand 1 report fixture set.' } }
           : {}),
       }
-      browserResult = await runBrowserAcceptance(browserCredentials, browserFixturePath, browserReadbacks)
+      browserResult = await runBrowserAcceptance(browserCredentials, browserFixturePath, browserReadbacks, {
+        databaseContainer,
+        browserFixtures,
+      })
     } catch (error) {
       browserResult.blocker = typeof error?.message === 'string' && /^[A-Z0-9_]+$/u.test(error.message)
         ? error.message : 'BROWSER_ACCEPTANCE_BLOCKED'
