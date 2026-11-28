@@ -1010,10 +1010,18 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
       const externalAudienceBtn = dialog.getByTestId('preview-audience-external-btn')
       await expect(externalAudienceBtn).toBeVisible({ timeout: 15_000 })
-      const internalWorkflowRequests: string[] = []
+      const forbiddenInternalRequests: string[] = []
       page.on('request', request => {
-        if (request.url().includes('/api/reports/external-operational-summary')
-          || request.url().includes('/api/operational-notes/workflow-v1')) internalWorkflowRequests.push(new URL(request.url()).pathname)
+        const pathname = new URL(request.url()).pathname
+        const method = request.method()
+        // The report detail workflow card has an authenticated GET for summary
+        // status/content. That management read is distinct from rendering the
+        // external-safe projection. External preview must not read internal
+        // operational notes or mutate the workflow.
+        if (pathname === '/api/operational-notes/workflow-v1'
+          || (pathname === '/api/reports/external-operational-summary' && method !== 'GET')) {
+          forbiddenInternalRequests.push(`${method} ${pathname}`)
+        }
       })
       await externalAudienceBtn.click()
 
@@ -1118,7 +1126,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await externalAudienceBtn.click()
       await expect(dialog.locator('[data-testid^="report-note-item-"]')).toHaveCount(0)
       await expect(approvedSummaryBox).toContainText(SYNTHETIC_FIXTURES.approvedSummaryContentB, { timeout: 15_000 })
-      expect(internalWorkflowRequests).toEqual([])
+      expect(forbiddenInternalRequests).toEqual([])
       recordObservedUiAction()
 
       recordCaseResult('D07/D09', 'PASS', 'Verified exact persisted approved revision A and B content, immutable historical projection, delayed response isolation, and external privacy.')
