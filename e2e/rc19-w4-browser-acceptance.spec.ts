@@ -985,13 +985,17 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(reportSearch).toBeVisible({ timeout: 20_000 })
       await reportSearch.fill(SYNTHETIC_FIXTURES.reportId)
       await page.getByTestId('reports-apply-filters').click()
-      // The responsive table renders desktop and mobile action controls in
-      // parallel. Only one is visible at a time, so constrain the locator to
-      // the control the user can actually activate.
-      const viewDetailBtn = page.locator(`[data-testid="report-view-${SYNTHETIC_FIXTURES.reportId}"]:visible`)
-      await expect(viewDetailBtn).toHaveCount(1, { timeout: 20_000 })
-      await expect(viewDetailBtn).toBeVisible({ timeout: 20_000 })
-      await viewDetailBtn.click()
+      // This synthetic report is a draft. Its primary button opens the edit
+      // form, while the row action menu opens the full report detail that
+      // owns the immutable revision selectors under test.
+      const reportActions = page.locator(
+        `[data-testid="report-action-menu-${SYNTHETIC_FIXTURES.reportId}"]:visible`,
+      )
+      await expect(reportActions).toHaveCount(1, { timeout: 20_000 })
+      await reportActions.click()
+      const fullDetailsAction = page.getByRole('menuitem', { name: 'Xem bản đầy đủ' })
+      await expect(fullDetailsAction).toBeVisible({ timeout: 10_000 })
+      await fullDetailsAction.click()
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 15_000 })
