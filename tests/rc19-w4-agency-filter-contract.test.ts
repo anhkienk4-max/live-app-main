@@ -62,3 +62,9 @@ test('Agency filtering is carried into authenticated RPCs before server paginati
   assert.ok(migration.indexOf("'agencyCodes'" ) < migration.indexOf('), stats as'),
     'queue Agency predicate must execute in the matching relation before aggregate count and page selection')
 })
+
+test('hosted Agency fixture readback compares text identifiers without UUID casts', async () => {
+  const script = await import('node:fs/promises').then(fs => fs.readFile(
+    new URL('../scripts/rc19-w4-application-acceptance.mjs', import.meta.url), 'utf8'))
+  assert.match(script, /SELECT count\(\*\) FROM public\.shifts s JOIN public\.reports r ON r\.shift_id=s\.id WHERE s\.id IN \(\$\{agencyFilterRows\.map\(row => sqlLiteral\(row\.shiftId\)\)\.join\(','\)\}\)[\s\S]*r\.id IN \(\$\{agencyFilterReportRows\.map\(row => sqlLiteral\(row\.reportId\)\)\.join\(','\)\}\)/)
+})

@@ -1129,7 +1129,7 @@ async function main() {
         if (!invalid.error || !/LIST_FILTER_INVALID/u.test(String(invalid.error.message))) stop('AGENCY_REPORT_INVALID_ENUM_NOT_REJECTED')
       }
       const persistedCodes = readDatabase(databaseContainer,
-        `SELECT count(*) FROM public.shifts s JOIN public.reports r ON r.shift_id=s.id WHERE s.id IN (${agencyFilterRows.map(row => `${sqlLiteral(row.shiftId)}::uuid`).join(',')}) AND s.agency_code IN ('ada','snap','live_ai') AND r.id IN (${agencyFilterReportRows.map(row => `${sqlLiteral(row.reportId)}::uuid`).join(',')})`)
+        `SELECT count(*) FROM public.shifts s JOIN public.reports r ON r.shift_id=s.id WHERE s.id IN (${agencyFilterRows.map(row => sqlLiteral(row.shiftId)).join(',')}) AND s.agency_code IN ('ada','snap','live_ai') AND r.id IN (${agencyFilterReportRows.map(row => sqlLiteral(row.reportId)).join(',')})`)
       if (persistedCodes !== '12') stop('AGENCY_REPORT_POSTGRES_FIXTURE_READBACK_MISMATCH')
       const historicalFixture = agencyFilterReportRows.find(row => row.agencyCode === 'snap' && row.brandId === brandIds[1])
       if (!historicalFixture) stop('AGENCY_REPORT_HISTORICAL_FIXTURE_MISSING')

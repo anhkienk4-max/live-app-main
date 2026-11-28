@@ -313,7 +313,10 @@ export function ReportDetailModal({
   const [revisionReloadKey, setRevisionReloadKey] = React.useState(0)
   React.useEffect(() => {
     let active = true
-    if (open && !report.revisions) {
+    if (open && (!report.revisions || report.revisions.length === 0)) {
+      // Reports loaded from the workspace commonly carry an empty revisions
+      // array. Treat that as an unloaded history projection and fetch the
+      // authoritative revisions before the notes panel builds its selector.
       void reportService.getReportRevisions(report.id).then(revisions => {
         if (active) {
           setLoadedRevisions(revisions)
