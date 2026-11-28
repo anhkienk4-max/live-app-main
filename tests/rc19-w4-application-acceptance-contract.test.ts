@@ -123,3 +123,17 @@ test('application acceptance runs actor-backed Agency, Workforce and receipt cas
   assert.doesNotMatch(entrypoint, /AGENCY_FIXTURE_PROVISIONING_NOT_IMPLEMENTED/u)
   assert.doesNotMatch(entrypoint, /BROWSER_UAT_REQUIRES_SEPARATE_REVIEWED_APP_RUNTIME/u)
 })
+
+test('D07 diagnostic distinguishes revision RPC request, failure, response, and rendered selector state', () => {
+  assert.match(browserAcceptance, /reportRevisionHistoryRpc\.requestCount\s*\+=\s*1/u)
+  assert.match(browserAcceptance, /page\.on\('requestfailed'/u)
+  assert.match(browserAcceptance, /reportRevisionHistoryRpc\.responses\.push/u)
+  assert.match(browserAcceptance, /renderedRevisionSelectors/u)
+})
+
+test('PASS/Swap rejection lifecycle uses a clear candidate after the PASS candidate is assigned', () => {
+  const rejectionFixture = entrypoint.match(/const supportRequestPayload = \{[\s\S]*?\n      \}/u)?.[0]
+  assert.ok(rejectionFixture, 'support rejection fixture is present')
+  assert.match(rejectionFixture, /replacement_staff_id:\s*memberBrowserCandidate\.id/u)
+  assert.doesNotMatch(rejectionFixture, /replacement_staff_id:\s*memberUnassigned\.id/u)
+})

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
   ReportExternalProjectionSchema,
   ReportRevisionSnapshotResponseSchema,
 } from '../lib/types/reportRevisionSnapshot.ts'
+
+const reviewComponent = readFileSync(new URL('../components/features/reports/ReportOperationalNotesReview.tsx', import.meta.url), 'utf8')
 
 test('historical revision A preserves approved summary A even when current workflow approves summary B', () => {
   // Revision A snapshot with approved summary A
@@ -78,6 +81,11 @@ test('historical revision A preserves approved summary A even when current workf
   } else {
     assert.fail('Audience must be external')
   }
+})
+
+test('external preview renders approved summary only from the selected immutable revision projection', () => {
+  assert.match(reviewComponent, /externalProjection\.operationalSummary\?\.content\s*&&/u)
+  assert.doesNotMatch(reviewComponent, /workflowSummary\?\.workflowState\s*===\s*'approved'[\s\S]{0,120}\{workflowSummary\.content\}/u)
 })
 
 test('correction-requested revision omits unapproved summary content while prior revisions remain intact', () => {

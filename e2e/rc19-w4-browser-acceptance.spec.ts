@@ -903,13 +903,28 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('D07 & D09: Report External Preview verifies approved revisions A and B, historical immutability, privacy, and delayed response isolation', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
-      const reportRevisionHistoryRpc: Array<{ status: number; versions?: number[]; errorCode?: string }> = []
+      const reportRevisionHistoryRpc: {
+        requestCount: number
+        responses: Array<{ status: number; versions?: number[]; errorCode?: string }>
+        requestFailures: string[]
+      } = { requestCount: 0, responses: [], requestFailures: [] }
+      const isReportRevisionHistoryRpc = (url: string) => {
+        try { return new URL(url).pathname.endsWith('/rpc/get_report_revisions') }
+        catch { return false }
+      }
+      page.on('request', request => {
+        if (isReportRevisionHistoryRpc(request.url())) reportRevisionHistoryRpc.requestCount += 1
+      })
+      page.on('requestfailed', request => {
+        if (!isReportRevisionHistoryRpc(request.url())) return
+        const errorText = request.failure()?.errorText ?? 'request failed without a network error code'
+        reportRevisionHistoryRpc.requestFailures.push(errorText.match(/net::ERR_[A-Z_]+/u)?.[0] ?? 'REQUEST_FAILED')
+      })
       page.on('response', async response => {
-        const pathname = new URL(response.url()).pathname
-        if (!pathname.endsWith('/rpc/get_report_revisions')) return
+        if (!isReportRevisionHistoryRpc(response.url())) return
         const payload: unknown = await response.json().catch(() => null)
         if (Array.isArray(payload)) {
-          reportRevisionHistoryRpc.push({
+          reportRevisionHistoryRpc.responses.push({
             status: response.status(),
             versions: payload.map(row => Number((row as { version?: unknown }).version)).filter(Number.isFinite),
           })
@@ -917,7 +932,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
         }
         const errorCode = payload && typeof payload === 'object' && 'code' in payload
           && typeof payload.code === 'string' ? payload.code : undefined
-        reportRevisionHistoryRpc.push({ status: response.status(), errorCode })
+        reportRevisionHistoryRpc.responses.push({ status: response.status(), errorCode })
       })
       await page.goto('/reports')
       // Authenticated dashboard pages may keep background requests active;
@@ -965,7 +980,14 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
           await expect(locator).toBeVisible({ timeout: 15_000 })
         } catch (error) {
           const detail = error instanceof Error ? error.message : String(error)
-          throw new Error(`${detail}\nREPORT_REVISION_HISTORY_RPC=${JSON.stringify(reportRevisionHistoryRpc)}`)
+          const renderedRevisionSelectors = await dialog.locator('[data-testid^="revision-selector-v"]')
+            .evaluateAll(elements => elements
+              .map(element => (element as HTMLElement).dataset.testid)
+              .filter((testId): testId is string => typeof testId === 'string'))
+          throw new Error(`${detail}\nREPORT_REVISION_HISTORY_RPC=${JSON.stringify({
+            ...reportRevisionHistoryRpc,
+            renderedRevisionSelectors,
+          })}`)
         }
       }
       await expectRevisionButton(revisionA)

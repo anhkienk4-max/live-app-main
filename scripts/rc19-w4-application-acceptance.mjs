@@ -1585,7 +1585,11 @@ async function main() {
       const supportSource = assignments.find(row => row.user_id === memberSupport.id)
       const supportRequestPayload = { source_registration_id: supportSource.id, mode: 'replacement',
         reason: 'RC19 candidate rejection fixture', target_shift_id: null,
-        replacement_staff_id: memberUnassigned.id, counterpart_registration_id: null, notes: 'Reject then cancel fixture' }
+        // The earlier PASS lifecycle has already assigned memberUnassigned to
+        // this same shift. Keep rejection/cancellation on an independently
+        // clear synthetic candidate so the fixture does not violate the
+        // database's same-shift multi-role invariant before the action runs.
+        replacement_staff_id: memberBrowserCandidate.id, counterpart_registration_id: null, notes: 'Reject then cancel fixture' }
       const rejectedRequest = await requireNoError(await memberSupport.client.rpc('shift_swap_operation_v1', {
         p_action: 'create', p_request_id: null, p_payload: supportRequestPayload, p_idempotency_key: randomUUID(),
       }).single(), 'SWAP_REJECTION_REQUEST_CREATE_FAILED')
