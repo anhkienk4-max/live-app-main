@@ -313,10 +313,10 @@ export function ReportDetailModal({
   const [revisionReloadKey, setRevisionReloadKey] = React.useState(0)
   React.useEffect(() => {
     let active = true
-    if (open && (!report.revisions || report.revisions.length === 0)) {
-      // Reports loaded from the workspace commonly carry an empty revisions
-      // array. Treat that as an unloaded history projection and fetch the
-      // authoritative revisions before the notes panel builds its selector.
+    if (open) {
+      // Workspace report rows can carry a partial, stale, or empty revision
+      // projection. Refresh from the authorized RPC so historical selectors
+      // use the complete report history before rendering.
       void reportService.getReportRevisions(report.id).then(revisions => {
         if (active) {
           setLoadedRevisions(revisions)
@@ -327,7 +327,7 @@ export function ReportDetailModal({
       })
     }
     return () => { active = false }
-  }, [open, report.id, report.revisions, revisionReloadKey])
+  }, [open, report.id, revisionReloadKey])
   const uploadInputRef = React.useRef<HTMLInputElement>(null)
   const dashboardImage = images.find(image => image.image_type === 'dashboard')
   React.useEffect(() => { if (open) void reportImageService.getByReport(report.id).then(setImages) }, [open, report.id])
