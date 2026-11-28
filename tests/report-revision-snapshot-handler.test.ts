@@ -19,9 +19,9 @@ const externalProjection = {
   status: 'draft',
   metrics: {
     revenue: 100,
-    orders: 1,
-    peakViewer: 10,
-    averageViewer: 5,
+    orders: null,
+    peakViewer: null,
+    averageViewer: null,
     gmv: null,
     viewers: null,
     productClicks: null,

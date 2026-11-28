@@ -111,6 +111,39 @@ test('correction-requested revision omits unapproved summary content while prior
   assert.equal(parseRev2.data.operationalSummary, null, 'Correction-requested revision must have null operationalSummary')
 })
 
+test('draft external projections preserve missing nullable report metrics', () => {
+  const draftProjection = {
+    schemaVersion: 1,
+    reportId: 'rep-draft-001',
+    revisionVersion: 0,
+    status: 'draft',
+    metrics: {
+      revenue: null,
+      orders: null,
+      peakViewer: null,
+      averageViewer: null,
+      gmv: null,
+      viewers: null,
+      productClicks: null,
+      ctr: null,
+      cvr: null,
+      averageOrderValue: null,
+      liveDurationMinutes: null,
+      dashboardPlatform: 'other',
+    },
+    operationalSummary: null,
+  }
+
+  const parsed = ReportExternalProjectionSchema.safeParse(draftProjection)
+  assert.ok(parsed.success, 'A valid draft projection may have no submitted metrics')
+  if (parsed.success) {
+    assert.equal(parsed.data.metrics.revenue, null)
+    assert.equal(parsed.data.metrics.orders, null)
+    assert.equal(parsed.data.metrics.peakViewer, null)
+    assert.equal(parsed.data.metrics.averageViewer, null)
+  }
+})
+
 test('missing projection fails closed when audience is external', () => {
   const invalidExternalResponse = {
     kind: 'revision',

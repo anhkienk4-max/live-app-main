@@ -56,3 +56,25 @@ export function classifyBrowserCase({ uiPassed, skipped, observation, readback, 
   }
   return 'PASS'
 }
+
+export function classifyBrowserFailure({ caseId, failureClass, observation, expectedReportId }) {
+  if (!observation) return 'TEST_OR_REPORTER_EVIDENCE_MISSING'
+  if (caseId.startsWith('D07')) {
+    const matchingReportRead = expectedReportId
+      ? (observation.collection_reads ?? []).find(read => read.entity === 'reports' && read.search === expectedReportId)
+      : null
+    if (!matchingReportRead) return 'TEST_FILTER_NOT_OBSERVED_IN_REPORT_QUERY'
+    if (matchingReportRead.status !== 200 || matchingReportRead.total === 0
+      || !matchingReportRead.row_ids?.includes(expectedReportId)) {
+      return 'APPLICATION_REPORT_QUERY_OR_AUTHORIZED_SCOPE'
+    }
+    if (failureClass === 'LOCATOR_AMBIGUITY') return 'TEST_DUPLICATE_RESPONSIVE_LOCATOR'
+    const failure = String(observation.failure ?? '')
+    if (/report-view-|reports_view=table/iu.test(failure)) return 'TEST_VIEW_MODE_LOCATOR_MISMATCH'
+    if ((observation.responses ?? []).some(response => response.route === '/api/reports/revision-snapshots'
+      && response.status >= 500)) return 'APPLICATION_EXTERNAL_REVISION_SNAPSHOT'
+    return 'APPLICATION_REPORT_DETAIL_RENDER_OR_LOCATOR'
+  }
+  if (failureClass === 'TIMEOUT') return 'BROWSER_ACTION_OR_APPLICATION_READINESS_TIMEOUT'
+  return 'APPLICATION_OR_BROWSER_ASSERTION_REQUIRES_CASE_EVIDENCE'
+}

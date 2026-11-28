@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { classifyBrowserCase, readCaseEvidence, readCaseEvidenceAttempts, BROWSER_CASE_EVIDENCE_ATTACHMENT } from '../scripts/rc19-w4-browser-evidence.mjs'
+import { classifyBrowserCase, classifyBrowserFailure, readCaseEvidence, readCaseEvidenceAttempts, BROWSER_CASE_EVIDENCE_ATTACHMENT } from '../scripts/rc19-w4-browser-evidence.mjs'
 
 const identity = {
   testId: 'spec-42', projectName: 'hosted-chromium', attempt: 0,
@@ -65,4 +65,21 @@ test('a UI pass without matching independent fixture readback stays blocked', ()
     readback: { status: 'passed', matches_expected: true, fixture_identity: { shift_id: 'shift-B' } } }), 'BLOCKED')
   assert.equal(classifyBrowserCase({ uiPassed: false, skipped: false, observation, actorMatches: true,
     readback: null }), 'FAIL')
+})
+
+test('D07 classifies the observed revision endpoint failure instead of an unrelated view-mode value', () => {
+  const observation = {
+    view_mode: 'cards',
+    failure: "toBeVisible failed for getByTestId('report-approved-external-summary')",
+    collection_reads: [{ entity: 'reports', search: 'report-expected', status: 200,
+      total: 1, row_ids: ['report-expected'] }],
+    responses: [{ route: '/api/reports/revision-snapshots', status: 200 },
+      { route: '/api/reports/external-operational-summary', status: 200 },
+      { route: '/api/reports/revision-snapshots', status: 502 }],
+  }
+  assert.equal(classifyBrowserFailure({ caseId: 'D07', failureClass: 'TIMEOUT', observation,
+    expectedReportId: 'report-expected' }), 'APPLICATION_EXTERNAL_REVISION_SNAPSHOT')
+  assert.equal(classifyBrowserFailure({ caseId: 'D07', failureClass: 'TIMEOUT',
+    observation: { ...observation, failure: 'failed while selecting report-view-123' },
+    expectedReportId: 'report-expected' }), 'TEST_VIEW_MODE_LOCATOR_MISMATCH')
 })

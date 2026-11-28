@@ -73,10 +73,10 @@ export function ReportOperationalNotesReview({
     revisionVersion: number
     status: string
     metrics: {
-      revenue: number
-      orders: number
-      peakViewer: number
-      averageViewer: number
+      revenue: number | null
+      orders: number | null
+      peakViewer: number | null
+      averageViewer: number | null
       gmv?: number | null
       viewers?: number | null
       productClicks?: number | null
@@ -984,25 +984,26 @@ export function ReportOperationalNotesReview({
               <div className="bg-white p-2 rounded border border-emerald-100 text-center">
                 <span className="text-[10px] text-muted-foreground block">{isVi ? 'Doanh thu' : 'Revenue'}</span>
                 <span className="font-semibold text-emerald-900 text-xs">
-                  {externalProjection.metrics.revenue.toLocaleString()} ₫
+                  {externalProjection.metrics.revenue === null
+                    ? '—' : `${externalProjection.metrics.revenue.toLocaleString()} ₫`}
                 </span>
               </div>
               <div className="bg-white p-2 rounded border border-emerald-100 text-center">
                 <span className="text-[10px] text-muted-foreground block">{isVi ? 'Đơn hàng' : 'Orders'}</span>
                 <span className="font-semibold text-emerald-900 text-xs">
-                  {externalProjection.metrics.orders}
+                  {externalProjection.metrics.orders ?? '—'}
                 </span>
               </div>
               <div className="bg-white p-2 rounded border border-emerald-100 text-center">
                 <span className="text-[10px] text-muted-foreground block">{isVi ? 'Mắt xem cao nhất' : 'Peak Viewers'}</span>
                 <span className="font-semibold text-emerald-900 text-xs">
-                  {externalProjection.metrics.peakViewer}
+                  {externalProjection.metrics.peakViewer ?? '—'}
                 </span>
               </div>
               <div className="bg-white p-2 rounded border border-emerald-100 text-center">
                 <span className="text-[10px] text-muted-foreground block">{isVi ? 'Mắt xem TB' : 'Avg Viewers'}</span>
                 <span className="font-semibold text-emerald-900 text-xs">
-                  {externalProjection.metrics.averageViewer}
+                  {externalProjection.metrics.averageViewer ?? '—'}
                 </span>
               </div>
             </div>

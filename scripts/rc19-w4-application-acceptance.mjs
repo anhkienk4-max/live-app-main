@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createClient } from '@supabase/supabase-js'
-import { classifyBrowserCase, readCaseEvidence, readCaseEvidenceAttempts } from './rc19-w4-browser-evidence.mjs'
+import { classifyBrowserCase, classifyBrowserFailure, readCaseEvidence, readCaseEvidenceAttempts } from './rc19-w4-browser-evidence.mjs'
 
 const schema = 'rc19-w4-application-acceptance/v2'
 const root = process.cwd()
@@ -124,21 +124,15 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
         const readback = verifiedReadbacks[titleCaseId] ?? null
         const expectedReportId = typeof observation?.fixture_identity?.report_id === 'string'
           ? observation.fixture_identity.report_id : null
-        const matchingReportRead = expectedReportId
-          ? (observation?.collection_reads ?? []).find(read => read.entity === 'reports' && read.search === expectedReportId)
+        const failureCauseClassification = uiStatus === 'FAIL'
+          ? classifyBrowserFailure({ caseId: titleCaseId ?? '', failureClass,
+            observation: observation ? {
+              ...observation,
+              collection_reads: (observation.collection_reads ?? []).map(read => ({
+                ...read, row_ids: read.rowIds,
+              })),
+            } : null, expectedReportId })
           : null
-        const failureCauseClassification = uiStatus !== 'FAIL' ? null
-          : !observation ? 'TEST_OR_REPORTER_EVIDENCE_MISSING'
-            : titleCaseId === 'D07' || specItem.title.startsWith('D07')
-              ? !matchingReportRead ? 'TEST_FILTER_NOT_OBSERVED_IN_REPORT_QUERY'
-                : matchingReportRead.status !== 200 || matchingReportRead.total === 0
-                  || !matchingReportRead.rowIds.includes(expectedReportId)
-                  ? 'APPLICATION_REPORT_QUERY_OR_AUTHORIZED_SCOPE'
-                  : failureClass === 'LOCATOR_AMBIGUITY' ? 'TEST_DUPLICATE_RESPONSIVE_LOCATOR'
-                    : observation?.view_mode !== 'table' ? 'TEST_VIEW_MODE_LOCATOR_MISMATCH'
-                    : 'APPLICATION_REPORT_DETAIL_RENDER_OR_LOCATOR'
-              : failureClass === 'TIMEOUT' ? 'BROWSER_ACTION_OR_APPLICATION_READINESS_TIMEOUT'
-                : 'APPLICATION_OR_BROWSER_ASSERTION_REQUIRES_CASE_EVIDENCE'
         const authenticatedActor = observation?.authenticated === true
           && typeof observation?.auth_user_id === 'string' && observation.auth_user_id === observation?.business_user_id
         const authenticatedRoleMatches = readback?.role === observation?.role
@@ -622,6 +616,17 @@ async function main() {
     })
     await requireNoError(scope, 'LEADER_SCOPE_FIXTURE_CREATE_FAILED')
   }
+  const leaderReportReadScope = await admin.client.rpc('rc19_set_leader_brand_scope', {
+    p_user_id: leader.id,
+    p_brand_id: brandIds[0],
+    p_scope_key: 'reports.read',
+    p_enabled: true,
+    p_expected_version: 0,
+    p_valid_from: new Date(Date.now() - 5000).toISOString(),
+    p_valid_until: null,
+    p_reason: 'Disposable Agency Reports acceptance fixture',
+  })
+  await requireNoError(leaderReportReadScope, 'LEADER_REPORT_READ_SCOPE_FIXTURE_FAILED')
   const swapApprovalScope = await admin.client.rpc('rc19_set_leader_brand_scope', {
     p_user_id: leader.id, p_brand_id: brandIds[0], p_scope_key: 'shifts.manage', p_enabled: true,
     p_expected_version: 0, p_valid_from: new Date(Date.now() - 5000).toISOString(),

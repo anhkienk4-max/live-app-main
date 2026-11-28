@@ -5,6 +5,7 @@ import test from 'node:test'
 const entrypoint = readFileSync(new URL('../scripts/rc19-w4-application-acceptance.mjs', import.meta.url), 'utf8')
 const browserAcceptance = readFileSync(new URL('../e2e/rc19-w4-browser-acceptance.spec.ts', import.meta.url), 'utf8')
 const hostedPlaywrightConfig = readFileSync(new URL('../playwright.rc19-w4-hosted-acceptance.config.ts', import.meta.url), 'utf8')
+const browserEvidence = readFileSync(new URL('../scripts/rc19-w4-browser-evidence.mjs', import.meta.url), 'utf8')
 const fixtureManifest = JSON.parse(readFileSync(new URL('../docs/rc19/W4_EXECUTABLE_ACCEPTANCE_FIXTURE_MANIFEST.json', import.meta.url), 'utf8')) as {
   schema: string
   credentials_included: boolean
@@ -38,6 +39,8 @@ test('application acceptance runs actor-backed Agency, Workforce and receipt cas
   assert.match(entrypoint, /browserSourceSegment = storedSegments\.find\(row => row\.shift_id === browserShiftA && row\.segment_index === 2\)/u)
   assert.match(entrypoint, /Promise\.all\(\[invoke\(\), invoke\(\)\]\)/u)
   assert.match(entrypoint, /E2E_ADMIN_EMAIL: byRole\.admin\.email/u)
+  assert.match(entrypoint, /p_scope_key: 'reports\.read'[\s\S]*?LEADER_REPORT_READ_SCOPE_FIXTURE_FAILED/u,
+    'Leader Agency Reports acceptance requires the scoped report read capability')
   assert.match(entrypoint, /authenticated-browser/u)
   assert.match(hostedPlaywrightConfig, /baseURL: process\.env\.RC19_W4_NEXT_BASE_URL/u)
   assert.doesNotMatch(hostedPlaywrightConfig, /webServer:/u)
@@ -79,7 +82,8 @@ test('application acceptance runs actor-backed Agency, Workforce and receipt cas
   assert.match(browserAcceptance, /Hold the first authenticated revision-A response/u)
   assert.match(browserAcceptance, /await expect\.poll\(\(\) => heldRevisionA, \{ timeout: 20_000 \}\)\.toBe\(true\)/u)
   assert.match(browserAcceptance, /data-testid="report-view-\$\{SYNTHETIC_FIXTURES\.reportId\}"\]:visible/u)
-  assert.match(entrypoint, /TEST_DUPLICATE_RESPONSIVE_LOCATOR/u)
+  assert.match(entrypoint, /classifyBrowserFailure/u)
+  assert.match(browserEvidence, /TEST_DUPLICATE_RESPONSIVE_LOCATOR/u)
   assert.match(browserAcceptance, /approvedSummaryContentB/u)
   assert.match(browserAcceptance, /historical-revision-immutable-notice/u)
   assert.doesNotMatch(browserAcceptance, /revisionAHeld/u)
