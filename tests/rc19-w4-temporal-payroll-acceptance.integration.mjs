@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -130,8 +131,12 @@ async function directRead(pool, marker, segmentIds, periodId) {
 }
 
 test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval eligibility', async () => {
-  assert.equal(required('RC19_W4_TEMPORAL_APPLICATION_SHA'), reviewedApplicationSha,
-    'REVIEWED_APPLICATION_SHA_MISMATCH')
+  const actualApplicationSha = execFileSync('git', ['rev-parse', 'HEAD'], {
+    cwd: process.cwd(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim()
+  assert.equal(actualApplicationSha, reviewedApplicationSha, 'CHECKED_OUT_APPLICATION_SOURCE_MISMATCH')
+  assert.equal(required('RC19_W4_TEMPORAL_APPLICATION_SHA'), actualApplicationSha,
+    'RUNTIME_APPLICATION_SHA_DOES_NOT_MATCH_CHECKED_OUT_SOURCE')
   const runtimeUrl = required('RC19_W4_RUNTIME_URL')
   const runtime = new URL(runtimeUrl)
   assert.equal(runtime.protocol, 'http:')
@@ -464,7 +469,8 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
     const evidence = {
       schema: 'rc19-w4-temporal-payroll-a1-a3/v1',
       status: 'PASS',
-      source_application_sha: reviewedApplicationSha,
+      source_application_sha: actualApplicationSha,
+      source_application_sha_method: 'git rev-parse HEAD in the reviewed application checkout',
       test_module: {
         path: 'tests/rc19-w4-temporal-payroll-acceptance.integration.mjs',
         digest_algorithm: 'sha256',
@@ -529,7 +535,7 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
     const evidencePath = join(evidenceDir, `rc19-w4-temporal-payroll-${marker}.json`)
     writeFileSync(evidencePath, `${JSON.stringify(evidence, null, 2)}\n`, { flag: 'wx' })
     console.log(`RC19_W4_TEMPORAL_PAYROLL_EVIDENCE=${evidencePath}`)
-    console.log(`RC19_W4_TEMPORAL_PAYROLL_RESULT=${JSON.stringify({ status: 'PASS', source_application_sha: reviewedApplicationSha,
+    console.log(`RC19_W4_TEMPORAL_PAYROLL_RESULT=${JSON.stringify({ status: 'PASS', source_application_sha: actualApplicationSha,
       runtime_marker: marker, seconds: actualVsExpected })}`)
   } finally {
     await pool.end()

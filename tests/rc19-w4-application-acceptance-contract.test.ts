@@ -125,6 +125,17 @@ test('application acceptance runs actor-backed Agency, Workforce and receipt cas
   assert.doesNotMatch(entrypoint, /BROWSER_UAT_REQUIRES_SEPARATE_REVIEWED_APP_RUNTIME/u)
 })
 
+test('bounded SWAP and Temporal Payroll batch requires persisted payload identity and actual application provenance', () => {
+  assert.match(entrypoint, /isDeepStrictEqual\(submittedPayload, persistedPayload\)/u)
+  assert.match(entrypoint, /request_payload: persistedPayload/u)
+  assert.match(entrypoint, /TARGETED_ACCEPTANCE_BATCH_REQUIRES_BOUNDED_BROWSER_DIAGNOSTIC/u)
+  assert.match(entrypoint, /NOT_EXECUTED_OUTSIDE_TARGET_BATCH/u)
+  const temporal = readFileSync(new URL('../tests/rc19-w4-temporal-payroll-acceptance.integration.mjs', import.meta.url), 'utf8')
+  assert.match(temporal, /execFileSync\('git', \['rev-parse', 'HEAD'\]/u)
+  assert.match(temporal, /CHECKED_OUT_APPLICATION_SOURCE_MISMATCH/u)
+  assert.match(temporal, /source_application_sha_method/u)
+})
+
 test('D07 diagnostic distinguishes revision RPC request, failure, response, and rendered selector state', () => {
   assert.match(browserAcceptance, /reportRevisionHistory\.rpc\.requestCount\s*\+=\s*1/u)
   assert.match(browserAcceptance, /page\.on\('requestfailed'/u)
