@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "main",
-    "head": "6ee310bb4c3e2d538f062100670115797cb15411",
+    "head": "866955f641e90dba901b68e9d54df5020e7626da",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -653,5 +653,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-11-28T15:17:12Z"
+  "synced_at": "2026-11-28T15:37:24Z"
 }
