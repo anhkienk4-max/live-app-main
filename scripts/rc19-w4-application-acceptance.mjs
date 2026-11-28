@@ -124,10 +124,14 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
         let readback = verifiedReadbacks[titleCaseId] ?? null
         if (titleCaseId === 'SWAP-04') {
           const createdSwapRequestId = observation?.fixture_identity?.created_swap_request_id
+          const idempotencyKey = observation?.fixture_identity?.idempotency_key
+          const counterpartId = observation?.fixture_identity?.counterpart_id || options.browserFixtures?.conflictCandidateId
           const hasValidCreatedId = typeof createdSwapRequestId === 'string'
             && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(createdSwapRequestId)
+          const hasValidIdempotencyKey = typeof idempotencyKey === 'string'
+            && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idempotencyKey)
 
-          if (uiStatus === 'PASS' && hasValidCreatedId && options.databaseContainer && options.browserFixtures) {
+          if (uiStatus === 'PASS' && hasValidCreatedId && hasValidIdempotencyKey && options.databaseContainer && options.browserFixtures) {
             const memberId = options.browserFixtures.actors.member.authUserId
             const shiftA = options.browserFixtures.shiftA
             const shiftB = options.browserFixtures.shiftB
@@ -138,7 +142,7 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
 
             const swapPostgresReadback = readDatabase(
               options.databaseContainer,
-              `SELECT (SELECT count(*) FROM public.swap_requests WHERE id=${sqlLiteral(createdSwapRequestId)}::uuid AND requester_id=${sqlLiteral(memberId)} AND mode='exchange' AND status='pending' AND shift_id=${sqlLiteral(shiftA)} AND target_shift_id=${sqlLiteral(shiftB)} AND source_registration_id=${sqlLiteral(sourceRegId)} AND counterpart_registration_id=${sqlLiteral(counterpartRegId)})::text || '|' || (SELECT count(*) FROM private.rc19_swap_operation_receipts WHERE actor_id=${sqlLiteral(memberId)} AND action='create' AND response->>'id'=${sqlLiteral(createdSwapRequestId)} AND response->>'mode'='exchange' AND response->>'status'='pending')::text || '|' || (SELECT count(*) FROM public.shift_registrations WHERE id=${sqlLiteral(sourceRegId)} AND user_id=${sqlLiteral(memberId)} AND shift_id=${sqlLiteral(shiftA)} AND staffing_segment_id=${sqlLiteral(sourceSegId)} AND status='manually_assigned')::text || '|' || (SELECT count(*) FROM public.shift_registrations WHERE id=${sqlLiteral(counterpartRegId)} AND shift_id=${sqlLiteral(shiftB)} AND staffing_segment_id=${sqlLiteral(counterpartSegId)} AND status='manually_assigned')::text`
+              `SELECT (SELECT count(*) FROM public.swap_requests WHERE id=${sqlLiteral(createdSwapRequestId)} AND requester_id=${sqlLiteral(memberId)} AND counterpart_id=${sqlLiteral(counterpartId)} AND mode='exchange' AND status='pending' AND shift_id=${sqlLiteral(shiftA)} AND target_shift_id=${sqlLiteral(shiftB)} AND source_registration_id=${sqlLiteral(sourceRegId)} AND counterpart_registration_id=${sqlLiteral(counterpartRegId)})::text || '|' || (SELECT count(*) FROM private.rc19_swap_operation_receipts WHERE actor_id=${sqlLiteral(memberId)} AND idempotency_key=${sqlLiteral(idempotencyKey)}::uuid AND action='create' AND request_payload->>'mode'='exchange' AND request_payload->>'source_registration_id'=${sqlLiteral(sourceRegId)} AND request_payload->>'target_shift_id'=${sqlLiteral(shiftB)} AND request_payload->>'counterpart_registration_id'=${sqlLiteral(counterpartRegId)} AND response->>'id'=${sqlLiteral(createdSwapRequestId)} AND response->>'mode'='exchange' AND response->>'status'='pending' AND response->>'requester_id'=${sqlLiteral(memberId)} AND response->>'counterpart_id'=${sqlLiteral(counterpartId)})::text || '|' || (SELECT count(*) FROM public.shift_registrations WHERE id=${sqlLiteral(sourceRegId)} AND user_id=${sqlLiteral(memberId)} AND shift_id=${sqlLiteral(shiftA)} AND staffing_segment_id=${sqlLiteral(sourceSegId)} AND status='manually_assigned')::text || '|' || (SELECT count(*) FROM public.shift_registrations WHERE id=${sqlLiteral(counterpartRegId)} AND user_id=${sqlLiteral(counterpartId)} AND shift_id=${sqlLiteral(shiftB)} AND staffing_segment_id=${sqlLiteral(counterpartSegId)} AND status='manually_assigned')::text`
             )
             if (swapPostgresReadback === '1|1|1|1') {
               readback = {
@@ -147,9 +151,12 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                 matches_expected: true,
                 fixture_identity: {
                   created_swap_request_id: createdSwapRequestId,
+                  idempotency_key: idempotencyKey,
                   operation: 'shift_swap_operation_v1',
                   action: 'create',
                   mode: 'exchange',
+                  requester_id: memberId,
+                  counterpart_id: counterpartId,
                   source_shift_id: shiftA,
                   target_shift_id: shiftB,
                   source_registration_id: sourceRegId,
@@ -157,14 +164,14 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                   source_segment_id: sourceSegId,
                   counterpart_segment_id: counterpartSegId,
                 },
-                source: 'Post-submission independent PostgreSQL readback verifies receipt in private.rc19_swap_operation_receipts, pending exchange row in public.swap_requests, and exact reciprocal staffing segments.',
+                source: 'Post-submission independent PostgreSQL readback verifies receipt in private.rc19_swap_operation_receipts with matching idempotency key and request payload, pending exchange row in public.swap_requests bound to requester and counterpart, and exact reciprocal staffing segments.',
               }
             } else {
               readback = {
                 role: 'member',
                 status: 'failed',
                 matches_expected: false,
-                fixture_identity: { created_swap_request_id: createdSwapRequestId },
+                fixture_identity: { created_swap_request_id: createdSwapRequestId, idempotency_key: idempotencyKey },
                 source: `Post-submission PostgreSQL readback mismatch: ${swapPostgresReadback}`,
               }
             }
@@ -173,7 +180,7 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
               role: 'member',
               status: 'not_asserted_by_browser_suite',
               matches_expected: false,
-              source: 'Post-submission independent PostgreSQL readback requires disposable database execution and valid created_swap_request_id.',
+              source: 'Post-submission independent PostgreSQL readback requires disposable database execution, valid created_swap_request_id, and valid submitted idempotency_key.',
             }
           }
         }
