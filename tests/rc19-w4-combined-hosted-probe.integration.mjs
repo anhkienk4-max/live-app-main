@@ -34,7 +34,7 @@ const utcIso = value => {
 }
 const requireOk = (result, operation) => {
   if (result?.error) throw new Error(`${operation}:${result.error.code ?? 'ERROR'}`)
-  assert.notEqual(result?.data, null, `${operation}:EMPTY_RESULT`)
+  assert.ok(result?.data !== null && result?.data !== undefined, `${operation}:EMPTY_RESULT`)
   return result.data
 }
 
@@ -66,14 +66,21 @@ function createReadOnlyPostgres(databaseContainer) {
         const value = params[Number(index) - 1]
         return Array.isArray(value) ? 'ARRAY[' + value.map(quote).join(',') + ']' : quote(value)
       })
-      const output = execFileSync('docker', [
-        'exec', '-i', databaseContainer, 'psql', '-X', '-U', 'postgres', '-d', 'postgres',
-        '-v', 'ON_ERROR_STOP=1', '-Atq',
-      ], {
-        input: "BEGIN READ ONLY; SELECT COALESCE(json_agg(row_to_json(q)), '[]'::json)::text FROM (" + sql + ") q; COMMIT;",
-        encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 30000,
-      }).trim()
-      const rows = JSON.parse(output)
+      let output
+      try {
+        output = execFileSync('docker', [
+          'exec', '-i', databaseContainer, 'psql', '-X', '-U', 'postgres', '-d', 'postgres',
+          '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose', '-Atq',
+        ], {
+          input: "BEGIN READ ONLY; SELECT COALESCE(json_agg(row_to_json(q)), '[]'::json)::text FROM (" + sql + ") q; COMMIT;",
+          encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 30000,
+        }).trim()
+      } catch (error) {
+        const sqlstate = String(error?.stderr ?? '').match(/(?:ERROR|FATAL):\s+([0-9A-Z]{5}):/u)?.[1]
+        throw new Error(sqlstate ? 'POSTGRES_READBACK_SQLSTATE:' + sqlstate : 'POSTGRES_READBACK_COMMAND_FAILED')
+      }
+      let rows
+      try { rows = JSON.parse(output) } catch { throw new Error('POSTGRES_READBACK_JSON_INVALID') }
       assert.ok(Array.isArray(rows), 'POSTGRES_READBACK_ROWS_REQUIRED')
       return { rows }
     },
@@ -364,6 +371,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
   const evidenceDir = required('RC19_W4_TEMPORAL_EVIDENCE_DIR')
   const pool = createReadOnlyPostgres(databaseContainer)
   let executionStage = 'verify_runtime_identity'
+  let assignmentSubstage = 'NOT_STARTED'
   let actorIdentities = {}
 
   try {
@@ -611,8 +619,10 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     }), 'SEGMENT_ASSIGNMENT_FIXTURE_CREATE')
 
     executionStage = 'multi_segment_concurrent_assignment_and_stale_rollback'
+    assignmentSubstage = 'K02_VERSION'
     const shiftBeforeK02 = requireOk(await service.from('shifts').select('version').eq('id', shift.id).single(),
       'K02_PRECONCURRENCY_SHIFT_VERSION')
+    assignmentSubstage = 'K02_CONCURRENT_RPC'
     const k02Requests = await Promise.all([0, 1].map(attempt => creator.client.rpc('manual_assign_shift_staff_to_segment', {
       p_shift_id: shift.id, p_user_id: segmentMember.businessUserId, p_role: 'technical',
       p_notes: `Combined K02 concurrent assignment ${attempt}`,
@@ -625,27 +635,32 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     const k02Loser = k02Requests.find(result => result.error)?.error
     assert.equal(k02Loser?.code, 'P0001', `COMBINED_K02_CONCURRENCY_WRONG_SQLSTATE:${k02Loser?.code ?? 'NONE'}`)
     assert.equal(k02Loser?.message, 'STALE_WRITE', 'COMBINED_K02_CONCURRENCY_NOT_STALE_WRITE')
+    assignmentSubstage = 'K02_POSTGRES_READBACK'
     const k02AssignmentPg = await pool.query(`select r.id,r.shift_id,r.user_id,r.operational_role,
       r.staffing_segment_id,r.status,r.version,s.segment_index from public.shift_registrations r
       join public.shift_staffing_segments s on s.id=r.staffing_segment_id and s.shift_id=r.shift_id
       where r.shift_id=$1 and r.staffing_segment_id=$2 order by r.id`, [shift.id, secondStaffingSegment.id])
     assert.equal(k02AssignmentPg.rows.length, 1, 'COMBINED_K02_DUPLICATE_ASSIGNMENT')
-    assert.equal(k02AssignmentPg.rows[0].user_id, segmentMember.businessUserId)
-    assert.equal(Number(k02AssignmentPg.rows[0].segment_index), 2)
+    assert.equal(k02AssignmentPg.rows[0].user_id, segmentMember.businessUserId, 'COMBINED_K02_ACTOR_MISMATCH')
+    assert.equal(Number(k02AssignmentPg.rows[0].segment_index), 2, 'COMBINED_K02_SEGMENT_INDEX_MISMATCH')
+    assignmentSubstage = 'K01_K02_LINK_READBACK'
     const linkedAssignmentsPg = await pool.query(`select r.id,r.user_id,r.staffing_segment_id,s.segment_index
       from public.shift_registrations r join public.shift_staffing_segments s
         on s.id=r.staffing_segment_id and s.shift_id=r.shift_id
       where r.shift_id=$1 and r.status in ('approved','manually_assigned') order by s.segment_index,r.id`,
     [shift.id])
     assert.equal(linkedAssignmentsPg.rows.length, 2, 'COMBINED_MULTI_SEGMENT_ASSIGNMENT_COUNT')
-    assert.deepEqual(linkedAssignmentsPg.rows.map(row => Number(row.segment_index)), [1, 2])
+    assert.deepEqual(linkedAssignmentsPg.rows.map(row => Number(row.segment_index)), [1, 2], 'COMBINED_K01_K02_SEGMENT_ORDER_MISMATCH')
     assert.deepEqual(linkedAssignmentsPg.rows.map(row => row.staffing_segment_id),
       [staffingSegment.id, secondStaffingSegment.id], 'COMBINED_ASSIGNMENT_SEGMENT_LINK_MISMATCH')
+    assignmentSubstage = 'K03_VERSION'
     const beforeK03Assignment = requireOk(await service.from('shifts').select('version').eq('id', shift.id).single(),
       'K03_PREASSIGNMENT_VERSION')
     // Repeat same segment is denied without changing the roster; a distinct
     // non-overlapping segment for the same worker is a valid assignment.
+    assignmentSubstage = 'K01_DUPLICATE_SNAPSHOT'
     const duplicateBefore = await readAssignmentState()
+    assignmentSubstage = 'K01_DUPLICATE_RPC'
     const duplicateK01 = await creator.client.rpc('manual_assign_shift_staff_to_segment',{
       p_shift_id: shift.id,p_user_id:member.businessUserId,p_role:'technical',
       p_notes:'Combined duplicate K01 denial',p_expected_version:beforeK03Assignment.version,
@@ -653,23 +668,28 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     })
     assert.equal(duplicateK01.error?.code,'23505','COMBINED_DUPLICATE_K01_SQLSTATE')
     assert.equal(duplicateK01.error?.message,'ALREADY_REGISTERED','COMBINED_DUPLICATE_K01_REASON')
+    assignmentSubstage = 'K01_DUPLICATE_UNCHANGED'
     assert.deepEqual(await readAssignmentState(),duplicateBefore,'COMBINED_DUPLICATE_K01_MUTATED')
+    assignmentSubstage = 'K03_ASSIGNMENT_RPC'
     const k03Assignment = requireOk(await creator.client.rpc('manual_assign_shift_staff_to_segment', {
       p_shift_id: shift.id, p_user_id: member.businessUserId, p_role: 'technical',
       p_notes: 'Combined K03 valid segment assignment', p_expected_version: beforeK03Assignment.version,
       p_staffing_segment_id: thirdStaffingSegment.id,
     }), 'COMBINED_K03_ASSIGNMENT')
+    assignmentSubstage = 'ALL_SEGMENTS_POSTGRES_READBACK'
     const allSegmentAssignmentsPg = await pool.query(`select r.id,r.user_id,r.staffing_segment_id,s.segment_index
       from public.shift_registrations r join public.shift_staffing_segments s
         on s.id=r.staffing_segment_id and s.shift_id=r.shift_id
       where r.shift_id=$1 and r.status in ('approved','manually_assigned') order by s.segment_index,r.id`, [shift.id])
     assert.equal(allSegmentAssignmentsPg.rows.length, 3, 'COMBINED_ALL_SEGMENTS_MUST_BE_ASSIGNED')
-    assert.deepEqual(allSegmentAssignmentsPg.rows.map(row => Number(row.segment_index)), [1, 2, 3])
+    assert.deepEqual(allSegmentAssignmentsPg.rows.map(row => Number(row.segment_index)), [1, 2, 3], 'COMBINED_ALL_SEGMENT_ORDER_MISMATCH')
     assert.deepEqual(allSegmentAssignmentsPg.rows.map(row => row.staffing_segment_id),
       staffingSegments.map(segment => segment.id), 'COMBINED_ALL_SEGMENT_ASSIGNMENT_LINK_MISMATCH')
     assert.deepEqual(allSegmentAssignmentsPg.rows.map(row => row.user_id),
       [member.businessUserId, segmentMember.businessUserId, member.businessUserId], 'COMBINED_SEGMENT_ACTOR_MISMATCH')
+    assignmentSubstage = 'K03_STALE_SNAPSHOT'
     const assignmentsBeforeStale = await readAssignmentState()
+    assignmentSubstage = 'K03_STALE_RPC'
     const staleK03 = await creator.client.rpc('manual_assign_shift_staff_to_segment', {
       p_shift_id: shift.id, p_user_id: replacementMember.businessUserId, p_role: 'technical',
       p_notes: 'Combined stale K03 write must leave roster unchanged',
@@ -678,9 +698,11 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.ok(staleK03.error, 'COMBINED_STALE_ASSIGNMENT_WRITE_ALLOWED')
     assert.equal(staleK03.error.code, 'P0001', `COMBINED_STALE_K03_WRONG_SQLSTATE:${staleK03.error.code}`)
     assert.equal(staleK03.error.message, 'STALE_WRITE', 'COMBINED_STALE_K03_REASON')
+    assignmentSubstage = 'K03_STALE_UNCHANGED'
     const assignmentsAfterStale = await readAssignmentState()
     assert.deepEqual(assignmentsAfterStale, assignmentsBeforeStale,
       'COMBINED_STALE_ASSIGNMENT_CHANGED_ROSTER_OR_VERSION')
+    assignmentSubstage = 'ASSIGNMENT_EVIDENCE'
     const assignmentEvidence = { imported_segment_postgres_readback: segmentPgReadback.rows,
       k02_concurrent_results: k02Requests.map(result => ({
         status: result.error ? 'REJECTED' : 'COMMITTED', error_code: result.error?.code ?? null, error_message: result.error?.message ?? null,
@@ -694,10 +716,13 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         after_sha256: createHash('sha256').update(JSON.stringify(assignmentsAfterStale)).digest('hex'),
         unchanged: true } }
 
+    assignmentSubstage = 'SHIFT_READ_BEFORE_TRANSITION'
     const shiftNow = await shiftRepository.getById(shift.id)
     assert.ok(shiftNow, 'SHIFT_FIXTURE_READ_FAILED')
+    assignmentSubstage = 'SHIFT_PREPARE_TRANSITION'
     let transitioned = await shiftRepository.update(shift.id, { status: 'preparing' }, false, shiftNow.version)
     assert.ok(transitioned, 'SHIFT_FIXTURE_PREPARING_FAILED')
+    assignmentSubstage = 'SHIFT_LIVE_TRANSITION'
     transitioned = await shiftRepository.update(shift.id, { status: 'live' }, false, transitioned.version)
     assert.ok(transitioned, 'SHIFT_FIXTURE_LIVE_FAILED')
     executionStage = 'authenticated_calendar_and_live_monitoring'
@@ -1353,6 +1378,13 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       `${JSON.stringify(evidence, null, 2)}\n`, { flag: 'wx' })
   } catch (error) {
     console.error(`A2_FAILURE_STAGE=${executionStage}`)
+    if (executionStage === 'multi_segment_concurrent_assignment_and_stale_rollback') {
+      // Fixed-vocabulary diagnostic only. Do not expose raw SQL or fixture values.
+      const safeCode = String(error?.message ?? '').match(/\b((?:COMBINED|SHIFT|SEGMENT|POSTGRES)_[A-Z0-9_]{3,110}(?::[0-9A-Z]{5})?)\b/u)?.[1]
+      const kind = ['AssertionError','TypeError','ReferenceError','SyntaxError','RangeError'].includes(error?.name)
+        ? error.name.toUpperCase() : 'OTHER'
+      console.error(safeCode ?? `COMBINED_ASSIGNMENT_${assignmentSubstage}_${kind}`)
+    }
     throw error
   } finally {
     await pool.end()
