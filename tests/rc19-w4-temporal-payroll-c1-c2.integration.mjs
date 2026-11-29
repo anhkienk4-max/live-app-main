@@ -402,13 +402,16 @@ test('RC19 W4 C1/C2: payroll rate, lock and own-payslip authorization', async ()
     }), 'C1_CREATE_PERIOD', 201)
     const periodId = period.period.id
     await responseBody(await postPayroll(administrator, { action: 'auto_calculate_draft', period_id: periodId }), 'C1_CALCULATE', 201)
-    await responseBody(await postPayroll(administrator, { action: 'auto_calculate_draft', period_id: periodId }), 'C1_RETRY', 201)
     const readLines = async () => (await pool.query(`select id, period_id, segment_id, staff_id, rate_card_id,
       actual_seconds, payable_seconds, gross_vnd, adjustment_vnd, net_vnd, version
       from public.workforce_payroll_lines where period_id = $1 and segment_id = $2 and voided_at is null`,
     [periodId, created.segment.id])).rows
     const lines = await readLines()
-    assert.equal(lines.length, 1, 'C1_RETRY_DUPLICATE_LINE')
+    assert.equal(lines.length, 1, 'C1_INITIAL_LINE_COUNT')
+    const retry = await responseBody(await postPayroll(administrator, { action: 'auto_calculate_draft', period_id: periodId }), 'C1_RETRY', 200)
+    assert.equal(retry.prepared_count, 0, 'C1_RETRY_INSERTED_LINE')
+    assert.equal(retry.recalculated_count, 0, 'C1_RETRY_RECALCULATED_LINE')
+    assert.deepEqual(await readLines(), lines, 'C1_RETRY_MUTATED_OR_DUPLICATED_LINE')
     assert.equal(lines[0].rate_card_id, rate.rate.id)
     assert.notEqual(lines[0].rate_card_id, priorRate.rate.id, 'C1_EXPIRED_RATE_SELECTED')
     assert.equal(lines[0].actual_seconds, 7200)

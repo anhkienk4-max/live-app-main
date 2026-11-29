@@ -312,6 +312,8 @@ test('RC19 W4 A2: overnight ICT and simultaneous independent technical staff', a
     const endMoment = new Date(Date.parse(`${shiftDate}T22:00:00+07:00`) + 4 * 3600000 + 300000).toISOString()
     await seedTemporalAttendanceFixture({ service, databaseContainer, marker, shiftId: shift.id,
       staffId: member.businessUserId, assignmentId: assignment.id, start: startMoment, end: endMoment })
+    await seedTemporalAttendanceFixture({ service, databaseContainer, marker, shiftId: shift.id,
+      staffId: coworker.businessUserId, assignmentId: coworkerAssignment.id, start: startMoment, end: endMoment })
 
     const report = requireOk(await creator.client.rpc('create_report', { p_data: {
       shift_id: shift.id, dashboard_platform: 'other', revenue: 0, orders: 0,

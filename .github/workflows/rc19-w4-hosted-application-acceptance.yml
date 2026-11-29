@@ -139,7 +139,7 @@ jobs:
           install -D tests/rc19-w4-temporal-payroll-acceptance.integration.mjs \
             "$app_dir/tests/rc19-w4-temporal-payroll-acceptance.integration.mjs"
           install -D tests/rc19-w4-temporal-agency-fixture.mjs "$app_dir/tests/rc19-w4-temporal-agency-fixture.mjs"
-          if [[ "${{ inputs.targeted_batch }}" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" ]]; then
+          if [[ "${{ inputs.targeted_batch }}" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" || "${{ inputs.targeted_batch }}" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" ]]; then
             for probe in a2 a2-overnight b1-b2 c1-c2; do
               install -D "tests/rc19-w4-temporal-payroll-$probe.integration.mjs" "$app_dir/tests/rc19-w4-temporal-payroll-$probe.integration.mjs"
             done
@@ -911,7 +911,7 @@ jobs:
             > "$RUNNER_TEMP/rc19-w4-app-artifact/next.json"
           mv "$RUNNER_TEMP/rc19-w4-app-artifact/next.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
 
-          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" ]]; then
+          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "false" && "$DIAGNOSTIC_BROWSER_UAT" == "false" && -z "$REQUESTED_BROWSER_GREP" ]] || {
               echo "::error::Temporal probes require bounded non-browser diagnostic mode"; exit 1;
             }
@@ -919,7 +919,13 @@ jobs:
             probe_status=PASS
             probe_results="$RUNNER_TEMP/rc19-w4-temporal-probe-results"
             mkdir -p "$probe_results"
-            for probe in acceptance a2 a2-overnight b1-b2 c1-c2; do
+            probes=(acceptance a2 a2-overnight b1-b2 c1-c2)
+            if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" ]]; then
+              probes=(a2-overnight c1-c2)
+            fi
+            result_files=()
+            for probe in "${probes[@]}"; do
+              result_files+=("$probe_results/$probe.json")
               export RC19_W4_TEMPORAL_EVIDENCE_DIR="$probe_results/$probe"
               mkdir -p "$RC19_W4_TEMPORAL_EVIDENCE_DIR"
               module="$PWD/tests/rc19-w4-temporal-payroll-$probe.integration.mjs"
@@ -960,7 +966,7 @@ jobs:
               fi
               jq -r '"Temporal probe " + .probe + ": " + .status + " (exit " + (.exit_code|tostring) + ")"' "$probe_results/$probe.json" >> "$GITHUB_STEP_SUMMARY"
             done
-            jq -s '.' "$probe_results/acceptance.json" "$probe_results/a2.json" "$probe_results/a2-overnight.json" "$probe_results/b1-b2.json" "$probe_results/c1-c2.json" > "$probe_results/all.json"
+            jq -s '.' "${result_files[@]}" > "$probe_results/all.json"
             jq --arg status "$probe_status" --slurpfile probes "$probe_results/all.json" '
               .scope="temporal-payroll-partial-probes" | .strict_acceptance=false | .browser_uat_requested=false |
               .steps.temporal_payroll_probes={status:$status,scope:"partial_probes_not_full_02_09",lane01_source_sha:"28c0d0d843db9906d05a474d962253c3f02b7a95",probes:$probes[0]} |
