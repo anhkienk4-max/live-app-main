@@ -217,6 +217,13 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
     assert.equal(identity.rows[0]?.marker, runtime.marker, 'KAO_POSTGRES_MARKER_MISMATCH')
     const restMarker = noError(await service.from('rc19_w4_application_runtime_probe').select('marker').eq('marker', runtime.marker), 'KAO_POSTGREST_MARKER')
     assert.equal(restMarker.length, 1, 'KAO_POSTGREST_MARKER_MISMATCH')
+    const migrationReceipt = await pg.query(`
+      SELECT count(*)::integer AS count
+      FROM supabase_migrations.schema_migrations
+      WHERE version = '20261129130000'
+    `)
+    assert.equal(migrationReceipt.rows[0]?.count, 1, 'KAO_REPAIR_MIGRATION_LEDGER_RECEIPT_REQUIRED')
+    evidence.migration_receipt = { version: '20261129130000', count: migrationReceipt.rows[0].count }
 
     const admin = await createActor(service, runtime, 'admin', 'Admin')
     const unauthorized = await createActor(service, runtime, 'leader', 'Leader')

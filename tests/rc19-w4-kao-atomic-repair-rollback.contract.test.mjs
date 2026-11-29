@@ -40,6 +40,7 @@ test('PG17 acceptance uses authenticated RPC mutations and independent PostgreSQ
   assert.match(acceptance, /rc19_w4_rollback_kao_schedule_repair_v1/iu)
   assert.match(acceptance, /new Client\(\{ connectionString: runtime\.databaseUrl/iu)
   assert.match(acceptance, /BEGIN READ ONLY/iu)
+  assert.match(acceptance, /KAO_REPAIR_MIGRATION_LEDGER_RECEIPT_REQUIRED/iu)
   assert.match(acceptance, /repair_after_parent/iu)
   assert.match(acceptance, /rollback_after_parent/iu)
   assert.match(acceptance, /rollback_after_segment_delete/iu)
