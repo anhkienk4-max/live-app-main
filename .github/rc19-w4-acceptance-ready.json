@@ -1,8 +1,8 @@
 {
-  "application_sha": "679756ddf483935ac946998154b095b644af2bc5",
-  "harness_sha": "3c4377c65b6d5dc7b6aa4fbc81959b8dd9095585",
+  "application_sha": "67e6f06d4a86fec8ae78599c9b265563f6e5d794",
+  "harness_sha": "8e6ee0bb292b4ccaf2378f4659ffba675238d8ec",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "browser-d08-detail-original-subject",
-  "browser_grep": "D08-DETAIL",
+  "diagnostic_batch": "browser-d04-manager-fresh-document",
+  "browser_grep": "D04-MANAGER",
   "reviewed": true
 }
