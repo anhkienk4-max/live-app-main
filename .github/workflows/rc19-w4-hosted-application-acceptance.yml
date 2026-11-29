@@ -1191,7 +1191,7 @@ jobs:
           log, exit_code, digest, output = sys.argv[1:]
           raw = Path(log).read_text(errors="replace")
           stage = re.search(r"A2_FAILURE_STAGE=([a-z_]{1,80})", raw)
-          browser_stages = re.findall(r"COMBINED_BROWSER_STAGE=([a-z_]{1,80})", raw)
+          browser_stages = re.findall(r"COMBINED_BROWSER_STAGE=([a-z0-9_]{1,80})", raw)
           browser_kind = re.search(r"COMBINED_BROWSER_FAILURE_KIND=(TIMEOUT|ASSERTION|OTHER)", raw)
           excluded = {"A2_FAILURE_STAGE","COMBINED_BROWSER_STAGE","COMBINED_BROWSER_FAILURE_KIND"}
           codes = [c for c in re.findall(r"\b((?:COMBINED|A2|SHIFT|SYNTHETIC|SEGMENT|LEADER|PAYROLL|WORKFORCE|POSTGRES|AUTHENTICATED|DATABASE|RUNTIME)_[A-Z0-9_]{3,110}(?::(?:HTTP_[0-9]{3}(?::[A-Z0-9_]{0,80})?|[0-9A-Z]{5}))?)\b", raw) if c not in excluded]
