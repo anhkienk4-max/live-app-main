@@ -23,7 +23,7 @@ const required = name => {
   return value
 }
 const requireOk = (result, operation) => {
-  if (result?.error) throw new Error(`${operation}:${result.error.code ?? 'ERROR'}`)
+  if (result?.error) throw new Error(`${operation}:${result.error.code ?? 'ERROR'}${result.error.message ? `:${result.error.message}` : ''}`)
   assert.notEqual(result?.data, null, `${operation}:EMPTY_RESULT`)
   return result.data
 }
@@ -251,7 +251,7 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     const shiftDate = candidateDate.rows[0].date
     const parsed = normalizeScheduleImportResult(parseScheduleRows([{
       Date: shiftDate,
-      Time: '00:00 - 23:59',
+      Time: '07:00 - 09:00',
       Brand: brandName,
       Platform: platformName,
       'Shift title': `Temporal payroll ${marker}`,
