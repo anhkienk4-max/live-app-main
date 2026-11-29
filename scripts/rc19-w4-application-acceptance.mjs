@@ -231,10 +231,10 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
           const hasValidNoteId = typeof noteId === 'string'
             && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(noteId)
 
-          if (uiStatus === 'PASS' && hasValidNoteId && shiftId && options.databaseContainer) {
+          if (uiStatus === 'PASS' && hasValidNoteId && shiftId && Number.isInteger(Number(version)) && options.databaseContainer) {
             const notePostgresReadback = readDatabase(
               options.databaseContainer,
-              `SELECT count(*) FROM public.shift_operational_notes WHERE id=${sqlLiteral(noteId)}::uuid AND shift_id=${sqlLiteral(shiftId)} AND author_id=${sqlLiteral(authorId)} AND version=${sqlLiteral(version)} AND workflow_state='draft'`
+              `SELECT count(*) FROM public.shift_operational_notes WHERE id=${sqlLiteral(noteId)} AND shift_id=${sqlLiteral(shiftId)} AND author_id=${sqlLiteral(authorId)} AND version=${Number(version)} AND workflow_state='draft'`
             )
             if (notePostgresReadback === '1') {
               readback = {
