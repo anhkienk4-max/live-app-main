@@ -11,9 +11,9 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 150,
+    "canonical_migration_count": 151,
     "duplicate_versions": 0,
-    "delta_migration_count": 1,
+    "delta_migration_count": 2,
     "delta_migrations": [
       {
         "version": "20261129074442",
@@ -27,6 +27,22 @@
         ],
         "transactional": true,
         "historical_file_modified": false
+      },
+      {
+        "version": "20261129130000",
+        "file": "supabase/migrations/20261129130000_rc19_w4_kao_atomic_repair_rollback.sql",
+        "size_bytes": 27113,
+        "git_blob": "0624b57b9bbc1ca2431130cdac9baf2e4764c4de",
+        "sha256": "72951e3b031bc294238b80f8bf9d21a2224c9ee24a5900bdce9d57f820f61715",
+        "dependencies_before": [
+          "20261124120000_rc19_w4_import_staffing_integrity",
+          "20261125042647_rc19_w4_delta_d_atomic_replacement",
+          "20261125175702_rc19_w4_delta_d_note_workflow_v1"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "runtime_gate": "marked disposable PostgreSQL 17 only; marker is checked by both mutation RPCs after hosted caller creates it",
+        "acceptance": "Authenticated Admin repair/replay/rollback, dependency denial, concurrency, fault rollback and independent PostgreSQL readback."
       }
     ]
   },
