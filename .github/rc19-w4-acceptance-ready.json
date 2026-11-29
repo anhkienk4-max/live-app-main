@@ -1,6 +1,6 @@
 {
   "application_sha": "a81337eff20ab8fe2e0f7b598190d40382b23c3c",
-  "harness_sha": "3a207f619bd6a9842a6addb8dd95cf7923cf6b7a",
+  "harness_sha": "0f6634c461d6545827c0d450b04ea6cc13b24b82",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
   "diagnostic_batch": "browser-d04-d05-canonical-incident-concurrency",
   "browser_grep": "D04|D05",
