@@ -11,9 +11,9 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 151,
+    "canonical_migration_count": 152,
     "duplicate_versions": 0,
-    "delta_migration_count": 2,
+    "delta_migration_count": 3,
     "delta_migrations": [
       {
         "version": "20261129074442",
@@ -43,6 +43,20 @@
         "historical_file_modified": false,
         "runtime_gate": "marked disposable PostgreSQL 17 only; marker is checked by both mutation RPCs after hosted caller creates it",
         "acceptance": "Authenticated Admin repair/replay/rollback, dependency denial, concurrency, fault rollback and independent PostgreSQL readback."
+      },
+      {
+        "version": "20261129140000",
+        "file": "supabase/migrations/20261129140000_rc19_w4_segment_assignment_conflict.sql",
+        "size_bytes": 4571,
+        "git_blob": "d450362fd4685a3e543d9eb3f76fff2795514d9b",
+        "sha256": "677dc55e104629d5f794f5c29949da90f1b81489dbc6bbe9717ec5dc4ecc71c9",
+        "dependencies_before": [
+          "20261109100000_rc19_c511_persisted_staffing_segments",
+          "20261115130000_rc19_w4_segmented_manual_assignment"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Manual assignment of same staff and role in distinct non-overlapping segments; duplicate and cross-parent conflict rejection."
       }
     ]
   },

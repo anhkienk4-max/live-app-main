@@ -1111,6 +1111,7 @@ jobs:
                 ($m.k02_assignment_postgres_readback|length)==1 and
                 ($m.k02_concurrent_results|sort_by(.status))==[{status:"COMMITTED",error_code:null,error_message:null},{status:"REJECTED",error_code:"P0001",error_message:"STALE_WRITE"}] and
                 $m.k03_assignment_id==$m.all_segment_assignments_postgres_readback[2].id and
+                $m.duplicate_k01_denial=={error_code:"23505",error_message:"ALREADY_REGISTERED",unchanged:true} and
                 $m.stale_k03_write.error_code=="P0001" and $m.stale_k03_write.error_message=="STALE_WRITE" and $m.stale_k03_write.unchanged==true and
                 ($m.stale_k03_write.before_sha256|test("^[a-f0-9]{64}$")) and $m.stale_k03_write.before_sha256==$m.stale_k03_write.after_sha256) and
               (.negative_authorization.cross_segment_attendance_denial as $d |

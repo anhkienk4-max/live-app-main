@@ -643,6 +643,17 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       [staffingSegment.id, secondStaffingSegment.id], 'COMBINED_ASSIGNMENT_SEGMENT_LINK_MISMATCH')
     const beforeK03Assignment = requireOk(await service.from('shifts').select('version').eq('id', shift.id).single(),
       'K03_PREASSIGNMENT_VERSION')
+    // Repeat same segment is denied without changing the roster; a distinct
+    // non-overlapping segment for the same worker is a valid assignment.
+    const duplicateBefore = await readAssignmentState()
+    const duplicateK01 = await creator.client.rpc('manual_assign_shift_staff_to_segment',{
+      p_shift_id: shift.id,p_user_id:member.businessUserId,p_role:'technical',
+      p_notes:'Combined duplicate K01 denial',p_expected_version:beforeK03Assignment.version,
+      p_staffing_segment_id:staffingSegment.id,
+    })
+    assert.equal(duplicateK01.error?.code,'23505','COMBINED_DUPLICATE_K01_SQLSTATE')
+    assert.equal(duplicateK01.error?.message,'ALREADY_REGISTERED','COMBINED_DUPLICATE_K01_REASON')
+    assert.deepEqual(await readAssignmentState(),duplicateBefore,'COMBINED_DUPLICATE_K01_MUTATED')
     const k03Assignment = requireOk(await creator.client.rpc('manual_assign_shift_staff_to_segment', {
       p_shift_id: shift.id, p_user_id: member.businessUserId, p_role: 'technical',
       p_notes: 'Combined K03 valid segment assignment', p_expected_version: beforeK03Assignment.version,
@@ -677,6 +688,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       linked_assignments_postgres_readback: linkedAssignmentsPg.rows,
       all_segment_assignments_postgres_readback: allSegmentAssignmentsPg.rows,
       k03_assignment_id: k03Assignment.id,
+      duplicate_k01_denial: {error_code:duplicateK01.error.code,error_message:duplicateK01.error.message,unchanged:true},
       stale_k03_write: { error_code: staleK03.error.code, error_message: staleK03.error.message,
         before_sha256: createHash('sha256').update(JSON.stringify(assignmentsBeforeStale)).digest('hex'),
         after_sha256: createHash('sha256').update(JSON.stringify(assignmentsAfterStale)).digest('hex'),
