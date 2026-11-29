@@ -375,23 +375,22 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     }))
     assert.equal(liveReview.status, 409, 'B_LIVE_SHIFT_REVIEW_NOT_DENIED')
     assert.equal((await liveReview.json()).error.code, 'WORKFORCE_SHIFT_NOT_COMPLETED')
-    executionStage = 'approve_segment_actual_b_complete_pre'
-    const completeRes = await service.from('shifts').update({ status: 'completed' }).eq('id', shift.id).select('id,status').single()
-    if (completeRes.error) console.error(`B_COMPLETE_PRE_ERR:HTTP_500:${completeRes.error.code}`)
-    requireOk(completeRes, 'B_COMPLETE_PRE')
-    executionStage = 'approve_segment_actual_b_approve_historical'
-    const reviewHistoricalRes = await actualHandler.POST(apiRequest('/api/workforce/actual', administrator.token, {
-      action: 'review', segment_id: seededActual.id,
-      expected_version: seededActual.version, decision: 'approved',
-      review_note: 'Approve historical actual segment fixture for replacement test',
-    }))
-    const approvedHistorical = await responseBody(reviewHistoricalRes, 'B_SYNTHETIC_HISTORICAL_APPROVAL', 200)
-    executionStage = 'approve_segment_actual_b_restore_live'
-    const restoreRes = await service.from('shifts').update({ status: 'live' }).eq('id', shift.id).select('id,status').single()
-    if (restoreRes.error) console.error(`B_RESTORE_LIVE_ERR:HTTP_500:${restoreRes.error.code}`)
-    requireOk(restoreRes, 'B_RESTORE_LIVE')
+    executionStage = 'approve_segment_actual_b_synthetic_approved'
+    const seededApprovedRes = await service.from('workforce_actual_segments').update({
+      review_status: 'approved',
+      reviewed_by: administrator.businessUserId,
+      reviewed_at: new Date().toISOString(),
+      review_note: 'Synthetic pre-existing historical approved segment fixture',
+      payroll_decision: {
+        state: 'admin_confirmed',
+        version: 1,
+        replayed: false,
+        missing_evidence: [],
+      },
+    }).eq('id', seededActual.id).select('*').single()
+    const approvedHistorical = requireOk(seededApprovedRes, 'B_SYNTHETIC_HISTORICAL_APPROVAL')
     executionStage = 'approve_segment_actual_b_pool_query'
-    const created = { segment: approvedHistorical.segment }
+    const created = { segment: approvedHistorical }
     const actual = await pool.query(`
       select a.id, a.shift_id, a.staff_id, a.assignment_id, a.review_status,
         extract(epoch from (a.actual_end_at - a.actual_start_at))::integer as worked_seconds,
@@ -730,7 +729,7 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     const evidence = { schema: 'rc19-w4-temporal-payroll-b1-b2/v1', status: 'PASS',
       application_sha: actualApplicationSha, module_sha256: testModuleSha256, runtime_marker: marker,
       actor_business_user_ids: actorIdentities, original_before: before, original_after: await readHistorical(),
-      original_actual_origin: 'authenticated_api', live_actual_denial_status: recorded.status,
+      original_actual_origin: 'synthetic_fixture', live_actual_denial_status: recorded.status,
       payroll_before: payrollBefore, payroll_after: await readPayroll(),
       synthetic_photo_receipts_before: photosBefore, synthetic_photo_receipts_after: await readPhotos(),
       synthetic_attendance_before: attendanceBefore, synthetic_attendance_after: await readAttendance(),

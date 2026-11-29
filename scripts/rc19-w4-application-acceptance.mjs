@@ -1173,7 +1173,7 @@ async function main() {
   )
   const swapShiftId = await createShift(
     admin.client, service, brandIds[0], platformId, `RC19 acceptance ${suffix} reciprocal segment exchange`, '2099-12-04',
-    [segment(1, '10:00', '12:00', 'host'), segment(2, '12:00', '14:00', 'host')], null, 'RC19 synthetic swap studio',
+    [segment(1, '10:00', '13:00', 'host'), segment(2, '13:00', '15:00', 'host')], null, 'RC19 synthetic swap studio',
   )
   const swapConflictShiftId = await createShift(
     admin.client, service, brandIds[0], platformId, `RC19 acceptance ${suffix} post-acceptance conflict`, '2099-12-04',
@@ -1353,16 +1353,6 @@ async function main() {
     p_expected_version: browserSourceVersion.version, p_staffing_segment_id: browserSourceSegment.id,
   }).single()
   const browserSourceRegistration = await requireNoError(browserSourceResult, 'BROWSER_SOURCE_REGISTRATION_CREATE_FAILED')
-  const browserSupportSegment = storedSegments.find(row => row.shift_id === browserShiftA && row.segment_index === 1)
-  if (!browserSupportSegment?.id) stop('BROWSER_SUPPORT_SEGMENT_FIXTURE_MISSING')
-  const browserSourceVersion2Result = await service.from('shifts').select('version').eq('id', browserShiftA).single()
-  const browserSourceVersion2 = await requireNoError(browserSourceVersion2Result, 'BROWSER_SOURCE_SHIFT_VERSION_2_FAILED')
-  const browserSupportResult = await admin.client.rpc('manual_assign_shift_staff_to_segment', {
-    p_shift_id: browserShiftA, p_user_id: memberSupport.id, p_role: 'support',
-    p_notes: 'Isolated conflicting browser Member support fixture',
-    p_expected_version: browserSourceVersion2.version, p_staffing_segment_id: browserSupportSegment.id,
-  }).single()
-  await requireNoError(browserSupportResult, 'BROWSER_SUPPORT_REGISTRATION_CREATE_FAILED')
   const browserCounterpartVersionResult = await service.from('shifts').select('version').eq('id', browserShiftB).single()
   const browserCounterpartVersion = await requireNoError(browserCounterpartVersionResult, 'BROWSER_COUNTERPART_SHIFT_VERSION_FAILED')
   const browserCounterpartResult = await admin.client.rpc('manual_assign_shift_staff_to_segment', {

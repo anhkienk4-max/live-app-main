@@ -720,7 +720,7 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     const evidence = { schema: 'rc19-w4-temporal-payroll-b1-b2-historical-actual/v1', status: 'PARTIAL',
       application_sha: actualApplicationSha, module_sha256: testModuleSha256, runtime_marker: marker,
       actor_business_user_ids: actorIdentities, original_before: before, original_after: await readHistorical(),
-      original_actual_origin: 'authenticated_api', live_actual_denial_status: recorded.status,
+      original_actual_origin: 'synthetic_fixture', live_actual_denial_status: recorded.status,
       payroll_before: payrollBefore, payroll_after: await readHistoryPayroll(),
       synthetic_photo_receipts_before: photosBefore, synthetic_photo_receipts_after: await readPhotos(),
       synthetic_attendance_before: attendanceBefore, synthetic_attendance_after: await readAttendance(),
