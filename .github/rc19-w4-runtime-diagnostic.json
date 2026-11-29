@@ -1,8 +1,9 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "957463a184ab5d31093fce10c8d4bf6f80b94ea7",
-  "harness_sha": "abeca8c1a69e16d55e4e871270c60d32f44e02b3",
+  "application_sha": "5c7fadd6fe9f165ddaa3153becc1ccda89b17000",
+  "harness_sha": "501ca775dbc147f6ba038083801a0cb7ddef04da",
   "browser_uat_requested": false,
-  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-29-kao-canonical-rpc-95"
+  "targeted_batch": "TEMPORAL_PAYROLL_PARTIAL_PROBES",
+  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-29-temporal-b1-b2-92"
 }
