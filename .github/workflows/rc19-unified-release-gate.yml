@@ -126,6 +126,9 @@ jobs:
       - name: Validate canonical project memory
         run: pnpm run memory:validate
 
+      - name: Verify pinned RC19 historical migration source inventory (offline only)
+        run: node scripts/verify-rc19-w4-historical-upgrade-inventory.mjs
+
       - name: RBAC API negative authorization and resolver tests
         run: |
           node --import ./tests/typescript-alias-loader.mjs --test \
