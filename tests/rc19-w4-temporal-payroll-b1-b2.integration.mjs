@@ -627,6 +627,35 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     const completed2 = await shiftRepository.update(shift2.id, { status: 'completed' }, false, s2.version)
     assert.ok(completed2, 'B2_COMPLETE_SHIFT_FAILED')
 
+    const report2 = requireOk(await creator.client.rpc('create_report', { p_data: {
+      shift_id: shift2.id, dashboard_platform: 'other', revenue: 0, orders: 0,
+      normalized_metrics: { synthetic_temporal_payroll_b2_fixture: true },
+    } }), 'B2_SYNTHETIC_REPORT_CREATE')
+    const checksum2 = createHash('sha256').update(`synthetic temporal payroll KV B2 ${marker}`).digest('hex')
+    requireOk(await creator.client.rpc('upsert_live_report_image_with_storage_metadata', { p_data: {
+      report_id: report2.id,
+      category: 'key_visual',
+      file_url: 'https://temporal-payroll.example.test/synthetic-b2-kv.jpg',
+      file_name: 'synthetic-b2-kv.jpg',
+      mime_type: 'image/jpeg',
+      size_bytes: 1,
+      is_cover: true,
+      provider: 'google_drive',
+      external_file_id: `synthetic-tpay-b2-kv-${marker}`,
+      external_parent_id: `synthetic-tpay-b2-parent-${marker}`,
+      checksum_sha256: checksum2,
+    } }), 'B2_SYNTHETIC_VISIBILITY_KV_FIXTURE_CREATE')
+    const report2Version = requireOk(await service.from('reports').select('version_number')
+      .eq('id', report2.id).single(), 'B2_SYNTHETIC_REPORT_VERSION_READBACK')
+    requireOk(await creator.client.rpc('update_report', {
+      p_report_id: report2.id,
+      p_patch: { status: 'confirmed', metrics_confirmed: true,
+        confirmed_at: new Date().toISOString(), confirmed_by: creator.businessUserId },
+      p_expected_version: Number(report2Version.version_number),
+      p_reason: 'Synthetic report fixture for Temporal Payroll B2 acceptance',
+      p_event: 'confirm',
+    }), 'B2_SYNTHETIC_REPORT_CONFIRM')
+
     await seedTemporalAttendanceFixture({ service, databaseContainer, marker, shiftId: shift2.id,
       staffId: member.businessUserId, assignmentId: assignment2.id,
       start: new Date(`${shiftDate}T10:00:00+07:00`).toISOString(),
@@ -656,6 +685,7 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     }))
     const originalB2Approved = await responseBody(reviewedOriginalB2, 'B2_ORIGINAL_STAFF_REVIEW', 200)
     assert.equal(originalB2Approved.segment.review_status, 'approved')
+    assert.equal(originalB2Approved.segment.payroll_decision.state, 'admin_confirmed')
 
     // Authenticated recording for replacement staff
     const replacementB2Actual = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
@@ -674,6 +704,7 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     }))
     const replacementB2Approved = await responseBody(reviewedReplacementB2, 'B2_REPLACEMENT_REVIEW', 200)
     assert.equal(replacementB2Approved.segment.review_status, 'approved')
+    assert.equal(replacementB2Approved.segment.payroll_decision.state, 'admin_confirmed')
 
     // Independent PostgreSQL readback for B2 segments
     const b2Rows = await pool.query(`select id, staff_id, assignment_id, review_status,
@@ -681,6 +712,19 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
       from public.workforce_actual_segments where shift_id=$1 order by staff_id`, [shift2.id])
     assert.equal(b2Rows.rows.length, 2, 'B2_SEGMENT_CARDINALITY')
     assert.ok(b2Rows.rows.every(r => r.review_status === 'approved' && r.worked_seconds === 3600))
+
+    await responseBody(await postPayroll({ action: 'auto_calculate_draft', period_id: period.period.id }), 'B2_POST_REPLACEMENT_PAYROLL', 201)
+    const b2Lines = await pool.query(`select id, segment_id, staff_id, payable_seconds, net_vnd
+      from public.workforce_payroll_lines
+      where period_id=$1 and segment_id in ($2, $3) and voided_at is null order by staff_id`,
+      [period.period.id, originalB2Body.segment.id, replacementB2Body.segment.id])
+    assert.equal(b2Lines.rows.length, 2, 'B2_PAYROLL_LINE_CARDINALITY')
+    for (const [staffId, segmentId] of [[member.businessUserId, originalB2Body.segment.id], [replacement.businessUserId, replacementB2Body.segment.id]]) {
+      const matching = b2Lines.rows.filter(line => line.staff_id === staffId && line.segment_id === segmentId)
+      assert.equal(matching.length, 1, 'B2_DUPLICATE_OR_MISSING_PAYROLL_LINE')
+      assert.equal(matching[0].payable_seconds, 3600)
+      assert.equal(Number(matching[0].net_vnd), 360000)
+    }
 
     mkdirSync(evidenceDir, { recursive: true })
     const evidence = { schema: 'rc19-w4-temporal-payroll-b1-b2/v1', status: 'PASS',
@@ -700,6 +744,7 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
         original_segment: originalB2Approved.segment,
         replacement_segment: replacementB2Approved.segment,
         postgres_readback: b2Rows.rows,
+        payroll_lines: b2Lines.rows,
       },
       provider_acceptance: 'NOT_RUN_SYNTHETIC_RECEIPTS_ONLY',
       replacement_registration_id: replacementResult.registration.id, replacement_actual: replacementRows.rows[0],
