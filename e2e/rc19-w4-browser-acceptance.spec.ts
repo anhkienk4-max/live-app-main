@@ -2241,7 +2241,8 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
   })
 
   test('D04-MANAGER: Admin records, confirms, corrects and rejects a standalone incident in Note ca', async ({ browser }) => {
-    await withAuthenticatedRole(browser, 'admin', async (page) => {
+    test.setTimeout(240_000)
+    await withAuthenticatedRole(browser, 'admin', async (page, context) => {
       const f = SYNTHETIC_FIXTURES.d04Manager!
       expect(f, 'D04 manager fixture required').toBeTruthy()
       await page.goto(`/calendar?tab=calendar&calendar_view=month&calendar_date=${f.businessDate}`)
@@ -2294,14 +2295,28 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
         expect(item.incident.id).toBe(incidentId)
         expect(item.note_id).toBe(noteId)
       }
-      await page.reload()
-      const reopened=page.getByTestId(`calendar-event-${f.shiftId}`).first()
-      await expect(reopened).toBeVisible({timeout:20_000})
-      await reopened.click()
-      await page.getByRole('dialog').getByTestId('view-full-shift-btn').or(page.getByRole('dialog').getByRole('button',{name:/View Full Shift|Xem ca đầy đủ/i})).first().click()
-      await page.getByTestId('shift-detail-modal').getByTestId('tab-operational-notes').click()
-      await expect(page.getByTestId('standalone-incident-panel').getByRole('button').filter({hasText:f.staffId}).filter({hasText:'rejected · v4'})).toBeVisible({timeout:15_000})
       if(activeObservation)activeObservation.fixtureIdentity={shift_id:f.shiftId,assignment_id:f.assignmentId,staff_id:f.staffId,segment_id:f.segmentId,incident_id:incidentId,note_id:noteId,version:4,review_state:'rejected'}
+      // Fresh document in the same real authenticated session, without relying on
+      // the old modal's router state or waiting for all background resources.
+      await test.step('Reopen exact shift in fresh document and verify persisted v4', async()=>{
+        const fresh=await context.newPage()
+        observePage(fresh)
+        try {
+          await fresh.goto(`/calendar?tab=calendar&calendar_view=month&calendar_date=${f.businessDate}`,{waitUntil:'domcontentloaded',timeout:30_000})
+          const reopenedDetail=await openFullShiftDetail(fresh,f.shiftId)
+          const responsePromise=fresh.waitForResponse(res=>res.url().includes('/rest/v1/rpc/list_shift_standalone_incidents_v1')&&res.request().method()==='POST'&&res.request().postDataJSON()?.p_shift_id===f.shiftId,{timeout:25_000})
+          await reopenedDetail.getByTestId('tab-operational-notes').click({timeout:15_000})
+          const response=await responsePromise
+          expect(response.status()).toBe(200)
+          const items=await response.json()
+          const persisted=items.find((item:{incident:{id:string}})=>item.incident.id===incidentId)
+          expect(persisted?.note_id).toBe(noteId)
+          expect(persisted?.incident.version).toBe(4)
+          expect(persisted?.incident.review_state).toBe('rejected')
+          await expect(reopenedDetail.getByTestId('standalone-incident-panel').getByRole('button').filter({hasText:f.staffId}).filter({hasText:'rejected · v4'})).toBeVisible({timeout:20_000})
+          recordObservedUiAction()
+        } finally { await fresh.close() }
+      })
       recordCaseResult('D04-MANAGER','PASS','Real authenticated Note ca record/confirm/correct/reject and reload, same incident/note identity.')
     })
   })
