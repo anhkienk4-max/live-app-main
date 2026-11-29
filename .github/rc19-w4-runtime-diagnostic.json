@@ -1,9 +1,9 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "8103c5a1459fc662606970f631a896706433b615",
-  "harness_sha": "1033e6eda7cbcbb46ee7a501874f148f261c4e39",
-  "browser_uat_requested": true,
-  "targeted_batch": "COMBINED_LIFECYCLE_SCOPED_ONLY",
-  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-29-combined-108"
+  "application_sha": "60286f06670fca9d3d1155c59d03f0d6ef712312",
+  "harness_sha": "e33714bbf8b45952cd4fde73dea15d1779815003",
+  "browser_uat_requested": false,
+  "targeted_batch": "TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY",
+  "diagnostic_id": "RC19-W4-D05-locked-history-2026-11-30"
 }
