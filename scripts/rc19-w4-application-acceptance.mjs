@@ -615,7 +615,12 @@ async function main() {
   if (sha !== validateSha(expectedSha())) stop('APPLICATION_SHA_MISMATCH')
   const targetedBatch = process.env.RC19_W4_TARGETED_BATCH?.trim() ?? ''
   const targetSwapPayrollBatch = ['SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3', 'SWAP_BROWSER_ONLY'].includes(targetedBatch)
-  if (targetedBatch && !targetSwapPayrollBatch) stop('TARGETED_ACCEPTANCE_BATCH_INVALID')
+  const targetLifecycle = targetedBatch === 'SWAP_LIFECYCLE_TEMPORAL_A1_A3'
+  if (targetedBatch && !targetSwapPayrollBatch && !targetLifecycle) stop('TARGETED_ACCEPTANCE_BATCH_INVALID')
+  if (targetLifecycle && (process.env.RC19_W4_DIAGNOSTIC_ONLY !== 'true'
+    || process.env.RC19_W4_RUN_BROWSER_UAT?.trim().toLowerCase() !== 'false')) {
+    stop('LIFECYCLE_BATCH_REQUIRES_BOUNDED_NON_BROWSER_DIAGNOSTIC')
+  }
   if (targetSwapPayrollBatch && (process.env.RC19_W4_DIAGNOSTIC_ONLY !== 'true'
     || process.env.RC19_W4_RUN_BROWSER_UAT?.trim().toLowerCase() !== 'true')) {
     stop('TARGETED_ACCEPTANCE_BATCH_REQUIRES_BOUNDED_BROWSER_DIAGNOSTIC')
@@ -1070,7 +1075,7 @@ async function main() {
   }
   async function executeCase(caseId, actor, expected, run) {
     const startedAt = new Date().toISOString()
-    if (targetSwapPayrollBatch) {
+    if (targetSwapPayrollBatch || (targetLifecycle && caseId !== 'pass-swap-same-key-concurrency-and-replay')) {
       caseResults.push({ case_id: caseId, actor, expected,
         actual: { rpc_code: 'NOT_EXECUTED_OUTSIDE_TARGET_BATCH' },
         database_readback: { status: 'not_run', matches_expected: false },

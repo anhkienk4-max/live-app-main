@@ -906,12 +906,12 @@ jobs:
           mv "$RUNNER_TEMP/rc19-w4-app-artifact/next.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
 
           temporal_status="NOT_RUN"
-          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_A1_A3_ONLY" ]]; then
+          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_A1_A3_ONLY" || "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "false" && "$DIAGNOSTIC_BROWSER_UAT" == "false" && -z "$REQUESTED_BROWSER_GREP" ]] || {
               echo "::error::Temporal-only execution requires bounded non-browser diagnostic mode"; exit 1;
             }
           fi
-          if [[ "$TARGETED_BATCH" == "SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_A1_A3_ONLY" ]]; then
+          if [[ "$TARGETED_BATCH" == "SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_A1_A3_ONLY" || "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
             temporal_dir="$RUNNER_TEMP/rc19-w4-temporal-evidence"
             temporal_log="$RUNNER_TEMP/rc19-w4-temporal-payroll.tap"
             mkdir -p "$temporal_dir"
@@ -943,11 +943,27 @@ jobs:
                 jq -r '"Temporal failure detail: stage=" + (.failed_stage // "unresolved") + "; code=" + (.failure_code // "unresolved") + "; detail=" + (.sanitized_failure // "unavailable")' \
                   "$evidence_file" >> "$GITHUB_STEP_SUMMARY"
               else
+              # Export only a whitelisted module identifier, never raw logs or environment values.
+              missing_module="$(python3 - "$temporal_log" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          raw = Path(sys.argv[1]).read_text(errors="replace")
+          match = re.search(r"Cannot find (?:package|module) ['\"]([^'\"]+)['\"]", raw)
+          value = match.group(1) if match else ""
+          if "/rc19-w4-application/" in value:
+              value = value.split("/rc19-w4-application/", 1)[1]
+          if value.startswith("/") or not re.fullmatch(r"[@A-Za-z0-9_./-]{1,180}", value):
+              value = ""
+          print(value or "unresolved")
+          PY
+          )"
               jq -n --arg status "$temporal_status" --arg code "$error_code" \
+                --arg missing_module "$missing_module" \
                 --arg application_sha "$EXPECTED_APPLICATION_SHA" \
                 --arg runtime_marker "$RC19_W4_RUNTIME_DATABASE_MARKER" \
                 --arg test_module_sha256 "$(sha256sum tests/rc19-w4-temporal-payroll-acceptance.integration.mjs | cut -d' ' -f1)" \
-                '{schema:"rc19-w4-temporal-payroll-a1-a3/v1",status:$status,code:$code,source_application_sha:$application_sha,runtime_marker:$runtime_marker,test_module_sha256:$test_module_sha256,raw_test_log_in_artifact:false}' \
+                '{schema:"rc19-w4-temporal-payroll-a1-a3/v1",status:$status,code:$code,missing_module:$missing_module,source_application_sha:$application_sha,runtime_marker:$runtime_marker,test_module_sha256:$test_module_sha256,raw_test_log_in_artifact:false}' \
                 > "$RUNNER_TEMP/rc19-w4-app-artifact/temporal-payroll.json"
               fi
             fi
@@ -996,7 +1012,9 @@ jobs:
           elif [[ "$DIAGNOSTIC_ONLY" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" ]]; then
             export RC19_W4_BROWSER_GREP="${RC19_W4_BROWSER_GREP:-'BROWSER-AUTH-01|CALENDAR-DETAIL-01|REPORT-WORKSPACE-01|D07 & D09|SWAP-01|SWAP-03|SWAP-04'}"
           fi
-          if [[ -n "$TARGETED_BATCH" ]]; then
+          if [[ "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
+            [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "false" && "$DIAGNOSTIC_BROWSER_UAT" == "false" && -z "$REQUESTED_BROWSER_GREP" ]] || exit 1
+          elif [[ -n "$TARGETED_BATCH" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" ]] || {
               echo "::error::A targeted batch is forbidden outside the bounded browser diagnostic"; exit 1;
             }
@@ -1067,7 +1085,17 @@ jobs:
               if [[ -n "$TARGETED_BATCH" ]]; then exit 1; fi
               exit 0
             }
-            if [[ -n "$TARGETED_BATCH" ]]; then
+            if [[ "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
+              lifecycle_status="FAIL"
+              if jq -e '
+                ["pass-swap-same-key-concurrency-and-replay","pass-swap-concurrent-create-replay","pass-swap-reauthenticated-replay","pass-swap-payload-action-actor-binding","pass-swap-cross-agency-and-clear-preflight","pass-swap-stale-version-and-candidate-acceptance","pass-swap-leader-approval-exact-segment-pass","pass-swap-reciprocal-segment-exchange","pass-swap-candidate-rejection-and-requester-cancellation","pass-swap-approval-conflict-invalidation","pass-swap-revoked-membership-replay"] as $ids |
+                .cases as $cases |
+                all($ids[]; . as $id | ([$cases[] | select(.case_id == $id and .status == "PASS" and .database_readback.status == "passed" and .database_readback.matches_expected == true)] | length) == 1)
+              ' "$report" >/dev/null; then lifecycle_status="PASS"; fi
+              jq --arg status "$lifecycle_status" '.steps.swap_lifecycle={status:$status,required_case_count:11,scope:"bounded_backend_lifecycle_no_browser"}' \
+                "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/lifecycle-target.json"
+              mv "$RUNNER_TEMP/rc19-w4-app-artifact/lifecycle-target.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+            elif [[ -n "$TARGETED_BATCH" ]]; then
               if jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" '
                 .application_sha == $sha and .runtime_database_marker == $marker and
                 .browser_uat.ran == true and .browser_uat.passed == true and
@@ -1150,7 +1178,9 @@ jobs:
                 end
               ' "$report" | tee -a "$GITHUB_STEP_SUMMARY"
             fi
-            if [[ -n "$TARGETED_BATCH" && "$target_browser_status" != "PASS" ]]; then exit 1; fi
+            if [[ "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
+              [[ "$lifecycle_status" == "PASS" && "$temporal_status" == "PASS" ]] || exit 1
+            elif [[ -n "$TARGETED_BATCH" && "$target_browser_status" != "PASS" ]]; then exit 1; fi
             if [[ "$TARGETED_BATCH" == "SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3" && "$temporal_status" != "PASS" ]]; then exit 1; fi
             exit 0
           fi
