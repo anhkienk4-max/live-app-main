@@ -3,6 +3,6 @@
   "reviewed": true,
   "application_sha": "957463a184ab5d31093fce10c8d4bf6f80b94ea7",
   "harness_sha": "abeca8c1a69e16d55e4e871270c60d32f44e02b3",
-  "browser_uat_requested": true,
-  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-29-combined-segment-conflict-94"
+  "browser_uat_requested": false,
+  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-29-kao-canonical-rpc-95"
 }
