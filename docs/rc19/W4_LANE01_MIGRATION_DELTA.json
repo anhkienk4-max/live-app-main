@@ -1,0 +1,59 @@
+{
+  "schema": "rc19-w4-lane01-migration-delta/v1",
+  "scope": "source reconciliation only; not historical upgrade or runtime receipt proof",
+  "source_head_before_delta": "2e9d03b0a51a8724a36031eb163d87cbe1a1748b",
+  "base_inventory": {
+    "commit": "443346caa5ac57ec050ebc4e84a7ed3c8d4e6214",
+    "file": "docs/rc19/W4_INCREMENTAL_MIGRATION_INVENTORY.json",
+    "sha256": "122f0b72df7a2063b504fa372c712b0510b1aaf27154e7c5389aaa4d7adedb20",
+    "canonical_migration_count": 149,
+    "incremental_migration_count": 17,
+    "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
+  },
+  "current_lane_source": {
+    "canonical_migration_count": 151,
+    "duplicate_versions": 0,
+    "delta_migration_count": 2,
+    "delta_migrations": [
+      {
+        "version": "20261129074442",
+        "file": "supabase/migrations/20261129074442_rc19_w4_historical_replacement_actuals.sql",
+        "size_bytes": 4787,
+        "git_blob": "a0e4c610f80ec496460a720dc5a71e58822a8667",
+        "sha256": "10bc9e5d795c923bd64e711e19052be5f8440fb5b11d7aec7651d9af6cc3bc98",
+        "dependencies_before": [
+          "20261124104803_rc19_w4_actual_assignment_evidence",
+          "20261125042647_rc19_w4_delta_d_atomic_replacement"
+        ],
+        "transactional": true,
+        "historical_file_modified": false
+      },
+      {
+        "version": "20261129130000",
+        "file": "supabase/migrations/20261129130000_rc19_w4_kao_atomic_repair_rollback.sql",
+        "size_bytes": 27113,
+        "git_blob": "0624b57b9bbc1ca2431130cdac9baf2e4764c4de",
+        "sha256": "72951e3b031bc294238b80f8bf9d21a2224c9ee24a5900bdce9d57f820f61715",
+        "dependencies_before": [
+          "20261124120000_rc19_w4_import_staffing_integrity",
+          "20261125042647_rc19_w4_delta_d_atomic_replacement",
+          "20261125175702_rc19_w4_delta_d_note_workflow_v1"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "runtime_gate": "marked disposable PostgreSQL 17 only; marker is checked by both mutation RPCs after hosted caller creates it",
+        "acceptance": "Authenticated Admin repair/replay/rollback, dependency denial, concurrency, fault rollback and independent PostgreSQL readback."
+      }
+    ]
+  },
+  "database_evidence": {
+    "runtime_receipt": "NOT_RUN",
+    "catalog_parity": "NOT_RUN",
+    "historical_upgrade": "BLOCKED",
+    "blockers": [
+      "authorized historical clone identity and baseline not available in this workspace",
+      "prior GoTrue SQLSTATE 42703 has not been independently reproduced or root-caused",
+      "historical receipt hash divergence remains unresolved"
+    ]
+  }
+}
