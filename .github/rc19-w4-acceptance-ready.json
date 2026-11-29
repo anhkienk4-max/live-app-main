@@ -1,8 +1,8 @@
 {
   "application_sha": "73c51a461f7f6c4439f397a457ee3ba57a1740e8",
-  "harness_sha": "a459253720d83cb8f69edafd64e74bfa52e41412",
+  "harness_sha": "2d88aff799d871982331ea4477f6102a1fdbe92b",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "browser-d07-d09-nonempty-report-payload-privacy",
-  "browser_grep": "D07-D09-PRIVACY",
+  "diagnostic_batch": "browser-d04-manager-d07-d09-privacy-combined",
+  "browser_grep": "D04-MANAGER|D07-D09-PRIVACY",
   "reviewed": true
 }
