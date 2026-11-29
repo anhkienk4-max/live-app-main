@@ -1206,7 +1206,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     executionStage = 'read_approved_segment_actual'
     const actual = await pool.query(`
       select a.id, a.shift_id, a.staff_id, a.assignment_id, a.review_status,
-        extract(epoch from (a.actual_end_at - a.actual_start_at))::integer as worked_seconds,
+        extract(epoch from (date_trunc('second',a.actual_end_at)-date_trunc('second',a.actual_start_at)))::integer as worked_seconds,
         r.staffing_segment_id, s.segment_index,
         (select count(*)::integer from public.workforce_payroll_lines l where l.segment_id = a.id) as line_count
       from public.workforce_actual_segments a
@@ -1253,7 +1253,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       'REPLACEMENT_ASSIGNMENT')
     const linkedActualReadback = await pool.query(`select a.id,a.shift_id,a.staff_id,a.assignment_id,
       a.actual_start_at,a.actual_end_at,a.review_status,
-      extract(epoch from (a.actual_end_at-a.actual_start_at))::integer as worked_seconds,
+      extract(epoch from (date_trunc('second',a.actual_end_at)-date_trunc('second',a.actual_start_at)))::integer as worked_seconds,
+      extract(epoch from (a.actual_end_at-a.actual_start_at))::text as raw_elapsed_seconds,
       r.status as registration_status,r.user_id as registration_user_id,
       r.staffing_segment_id,s.segment_index
       from public.workforce_actual_segments a
@@ -1283,6 +1284,14 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       && Date.parse(newReplacementActual.actual_end_at) >= Date.parse(event.recorded_at)),
     'COMBINED_REPLACEMENT_ATTENDANCE_OUTSIDE_ACTUAL')
     assert.ok(linkedActualReadback.rows.every(actual => actual.review_status === 'approved'))
+    // RC19 C5.15 contract: independently truncate each endpoint, not the elapsed interval.
+    // Keep the original microsecond timestamps and raw elapsed value for diagnosis.
+    const endpointReadback=linkedActualReadback.rows.map(actual=>{
+      const expectedSeconds=Math.floor(Date.parse(actual.actual_end_at)/1000)-Math.floor(Date.parse(actual.actual_start_at)/1000)
+      assert.equal(actual.worked_seconds,expectedSeconds,'COMBINED_ENDPOINT_SECOND_CONTRACT_MISMATCH')
+      return {actual_id:actual.id,assignment_id:actual.assignment_id,raw_elapsed_seconds:actual.raw_elapsed_seconds,
+        start_at:actual.actual_start_at,end_at:actual.actual_end_at,expected_seconds:expectedSeconds}
+    })
     const combinedWorkedSeconds = linkedActualReadback.rows.reduce((sum, actual) => sum + actual.worked_seconds, 0)
 
     const actualIds=linkedActualReadback.rows.map(row=>row.id)
@@ -1421,7 +1430,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       assert.equal(line.segment_index, actualRow.segment_index)
       assert.equal(line.actual_seconds, actualRow.worked_seconds)
       assert.equal(line.payable_seconds, actualRow.worked_seconds)
-      assert.ok(Number(line.gross_vnd) > 0, 'COMBINED_PAYROLL_AMOUNT_MISSING')
+      assert.equal(Number(line.gross_vnd), actualRow.worked_seconds*100, 'COMBINED_PAYROLL_EXACT_GROSS_MISMATCH')
       assert.equal(Number(line.adjustment_vnd), 0)
       assert.equal(Number(line.net_vnd), Number(line.gross_vnd))
     }
@@ -1542,6 +1551,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       multi_segment_assignment: assignmentEvidence,
       replacement_lifecycle: replacementLifecycleEvidence,
       linked_actual_postgres_readback: linkedActualReadback.rows,
+      endpoint_precision_readback:endpointReadback,
       attendance: { authenticated_actions: ['check_in', 'check_out'], relogin_readback_count: 2,
         photo_adapter: 'synthetic-disposable-only', postgres_readback: attendancePgReadback },
       browser: browserEvidence.observations,

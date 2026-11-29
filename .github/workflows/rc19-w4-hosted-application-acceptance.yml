@@ -1145,6 +1145,10 @@ jobs:
               .application_sha==$sha and .runtime_marker==$marker and .module_sha256==$digest and
               (.steps | keys | sort)==(["import","calendar_browser","staffing","assignment","authenticated_attendance","actual_work","approval","payroll","reporting","live_monitoring","multi_segment_assignment","replacement_lifecycle","replacement_rollback"]|sort) and
               ([.steps[]]|all(.=="PASS")) and (.limitations|length)>0 and
+              (.endpoint_precision_readback as $e | .linked_actual_postgres_readback as $a | .payroll_postgres_readback.lines as $l |
+                ($e|length)==3 and ($e|map(.actual_id)|sort)==($a|map(.id)|sort) and
+                all($e[]; . as $r | ($a|map(select(.id==$r.actual_id and .assignment_id==$r.assignment_id and .worked_seconds==$r.expected_seconds))|length)==1 and
+                  ($l|map(select(.segment_id==$r.actual_id and .actual_seconds==$r.expected_seconds and .payable_seconds==$r.expected_seconds and (.gross_vnd|tonumber)==($r.expected_seconds*100)))|length)==1)) and
               (.note_report_history as $n |
                 $n.note_version==1 and $n.note_replay_same==true and
                 $n.incident_id==.replacement_lifecycle.postgres_readback.incident_id and $n.report_id==.report_postgres_readback.id and
