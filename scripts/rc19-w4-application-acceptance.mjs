@@ -215,6 +215,183 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
             }
           }
         }
+        if (titleCaseId === 'D06') {
+          const noteId = observation?.fixture_identity?.note_id
+          const shiftId = observation?.fixture_identity?.shift_id
+          const version = observation?.fixture_identity?.version
+          const authorId = observation?.fixture_identity?.author_id
+          const hasValidNoteId = typeof noteId === 'string'
+            && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(noteId)
+
+          if (uiStatus === 'PASS' && hasValidNoteId && shiftId && options.databaseContainer) {
+            const notePostgresReadback = readDatabase(
+              options.databaseContainer,
+              `SELECT count(*) FROM public.shift_operational_notes WHERE id=${sqlLiteral(noteId)}::uuid AND shift_id=${sqlLiteral(shiftId)} AND author_id=${sqlLiteral(authorId)} AND version=${sqlLiteral(version)} AND workflow_state='draft'`
+            )
+            if (notePostgresReadback === '1') {
+              readback = {
+                role: 'admin',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  note_id: noteId,
+                  shift_id: shiftId,
+                  version: Number(version),
+                  author_id: authorId,
+                  workflow_state: 'draft',
+                },
+                source: 'Post-draft-edit PostgreSQL readback confirms draft persistence, exact note id, shift id, actor, version 2, and draft workflow state.',
+              }
+            } else {
+              readback = {
+                role: 'admin',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { note_id: noteId, shift_id: shiftId, version: Number(version), author_id: authorId, workflow_state: 'draft' },
+                source: `Post-draft-edit PostgreSQL readback mismatch: ${notePostgresReadback}`,
+              }
+            }
+          } else {
+            readback = {
+              role: 'admin',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-submission independent PostgreSQL readback requires disposable database execution and valid created note_id.',
+            }
+          }
+        }
+        if (titleCaseId === 'D03') {
+          if (uiStatus === 'PASS' && options.databaseContainer && options.browserFixtures) {
+            const shiftId = options.browserFixtures.shiftId
+            const agencyId = options.browserFixtures.agencyId
+            const pendingId = options.browserFixtures.pendingIncidentId
+            const confirmedId = options.browserFixtures.confirmedIncidentId
+            const hostStaffId = options.browserFixtures.workforceHostStaffId
+            const supportStaffId = options.browserFixtures.workforceSupportStaffId
+            const d03Db = JSON.parse(readDatabase(
+              options.databaseContainer,
+              `SELECT jsonb_build_object(
+                'pending_exists', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE i.id=${sqlLiteral(pendingId)}::uuid AND i.shift_id=${sqlLiteral(shiftId)} AND s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.original_staff_id=${sqlLiteral(hostStaffId)} AND i.operational_role='host' AND i.incident_type='skip' AND i.review_state='pending' AND i.business_date='2099-12-01' AND EXISTS (SELECT 1 FROM private.rc19_business_user_agency_memberships m WHERE m.business_user_id=i.original_staff_id AND m.agency_id=s.authoritative_agency_id AND m.status='active' AND m.effective_from<=statement_timestamp() AND (m.effective_until IS NULL OR m.effective_until>statement_timestamp()))),
+                'confirmed_exists', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE i.id=${sqlLiteral(confirmedId)}::uuid AND i.shift_id=${sqlLiteral(shiftId)} AND s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.original_staff_id=${sqlLiteral(supportStaffId)} AND i.operational_role='support' AND i.incident_type='late' AND i.review_state='confirmed' AND i.verified_late_minutes=7 AND i.business_date='2099-12-01' AND EXISTS (SELECT 1 FROM private.rc19_business_user_agency_memberships m WHERE m.business_user_id=i.original_staff_id AND m.agency_id=s.authoritative_agency_id AND m.status='active' AND m.effective_from<=statement_timestamp() AND (m.effective_until IS NULL OR m.effective_until>statement_timestamp()))),
+                'total_incidents', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31'),
+                'pending_skip_count', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31' AND i.incident_type='skip' AND i.review_state='pending'),
+                'confirmed_late_count', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31' AND i.incident_type='late' AND i.review_state='confirmed'),
+                'confirmed_violations', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31' AND i.incident_type IN ('skip', 'absent') AND i.review_state='confirmed'),
+                'verified_late_minutes', (SELECT coalesce(sum(i.verified_late_minutes), 0)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31' AND i.review_state='confirmed'),
+                'distinct_shifts', (SELECT count(DISTINCT i.shift_id)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31'),
+                'distinct_staff', (SELECT count(DISTINCT i.original_staff_id)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31')
+              )::text`
+            ))
+            const passed = d03Db.pending_exists === 1
+              && d03Db.confirmed_exists === 1
+              && d03Db.total_incidents === 2
+              && d03Db.pending_skip_count === 1
+              && d03Db.confirmed_late_count === 1
+              && d03Db.confirmed_violations === 0
+              && d03Db.verified_late_minutes === 7
+              && d03Db.distinct_shifts === 1
+              && d03Db.distinct_staff === 2
+            if (passed) {
+              readback = {
+                role: 'admin',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  period: '2099-12',
+                  shift_id: shiftId,
+                  agency_id: agencyId,
+                  pending_incident_id: pendingId,
+                  confirmed_incident_id: confirmedId,
+                  host_staff_id: hostStaffId,
+                  support_staff_id: supportStaffId,
+                  total_incidents: 2,
+                  confirmed_violations: 0,
+                  confirmed_punctuality: 1,
+                  total_distinct_shifts: 1,
+                  total_distinct_staff: 2,
+                },
+                source: 'Independent PostgreSQL readback confirms exact synthetic incident IDs, actor business IDs, shift ID, and Agency scope with active membership and canonical absent contract.',
+              }
+            } else {
+              readback = {
+                role: 'admin',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { period: '2099-12', shift_id: shiftId, agency_id: agencyId, db: d03Db },
+                source: `PostgreSQL D03 readback mismatch: ${JSON.stringify(d03Db)}`,
+              }
+            }
+          } else {
+            readback = {
+              role: 'admin',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-submission independent PostgreSQL readback requires disposable database execution.',
+            }
+          }
+        }
+        if (titleCaseId === 'D08') {
+          if (uiStatus === 'PASS' && options.databaseContainer && options.browserFixtures) {
+            const shiftId = options.browserFixtures.shiftId
+            const agencyId = options.browserFixtures.agencyId
+            const pendingId = options.browserFixtures.pendingIncidentId
+            const confirmedId = options.browserFixtures.confirmedIncidentId
+            const hostStaffId = options.browserFixtures.workforceHostStaffId
+            const supportStaffId = options.browserFixtures.workforceSupportStaffId
+            const replacementStaffId = options.browserFixtures.replacementStaffId
+            const replacementReceiptId = options.browserFixtures.replacementReceiptId
+            const d08Db = JSON.parse(readDatabase(
+              options.databaseContainer,
+              `SELECT jsonb_build_object(
+                'host_incident_exact', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE i.id=${sqlLiteral(pendingId)}::uuid AND i.shift_id=${sqlLiteral(shiftId)} AND s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.original_staff_id=${sqlLiteral(hostStaffId)} AND i.operational_role='host' AND i.incident_type='skip' AND i.review_state='pending' AND i.business_date='2099-12-01' AND EXISTS (SELECT 1 FROM private.rc19_business_user_agency_memberships m WHERE m.business_user_id=i.original_staff_id AND m.agency_id=s.authoritative_agency_id AND m.status='active' AND m.effective_from<=statement_timestamp() AND (m.effective_until IS NULL OR m.effective_until>statement_timestamp()))),
+                'support_late_exact', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE i.id=${sqlLiteral(confirmedId)}::uuid AND i.shift_id=${sqlLiteral(shiftId)} AND s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.original_staff_id=${sqlLiteral(supportStaffId)} AND i.operational_role='support' AND i.incident_type='late' AND i.review_state='confirmed' AND i.verified_late_minutes=7 AND i.business_date='2099-12-01' AND EXISTS (SELECT 1 FROM private.rc19_business_user_agency_memberships m WHERE m.business_user_id=i.original_staff_id AND m.agency_id=s.authoritative_agency_id AND m.status='active' AND m.effective_from<=statement_timestamp() AND (m.effective_until IS NULL OR m.effective_until>statement_timestamp()))),
+                'replacement_receipt_linked', (SELECT count(*)::integer FROM public.rc19_shift_assignment_replacements r WHERE r.id=${sqlLiteral(replacementReceiptId)}::uuid AND r.old_user_id=${sqlLiteral(hostStaffId)} AND r.replacement_user_id=${sqlLiteral(replacementStaffId)}),
+                'replacement_incident_receipt', (SELECT count(*)::integer FROM private.rc19_staff_incidents i WHERE i.replacement_receipt_id=${sqlLiteral(replacementReceiptId)}::uuid AND i.original_staff_id=${sqlLiteral(hostStaffId)} AND i.replacement_staff_id=${sqlLiteral(replacementStaffId)} AND i.incident_type='skip'),
+                'replacement_inherited_violations', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.original_staff_id=${sqlLiteral(replacementStaffId)} AND i.incident_type IN ('skip', 'absent') AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31')
+              )::text`
+            ))
+            const passed = d08Db.host_incident_exact === 1
+              && d08Db.support_late_exact === 1
+              && d08Db.replacement_receipt_linked === 1
+              && d08Db.replacement_incident_receipt === 1
+              && d08Db.replacement_inherited_violations === 0
+            if (passed) {
+              readback = {
+                role: 'admin',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  period: '2099-12',
+                  shift_id: shiftId,
+                  agency_id: agencyId,
+                  pending_incident_id: pendingId,
+                  confirmed_incident_id: confirmedId,
+                  original_staff_id: hostStaffId,
+                  support_staff_id: supportStaffId,
+                  replacement_staff_id: replacementStaffId,
+                  replacement_receipt_id: replacementReceiptId,
+                  verified_late_minutes: 7,
+                },
+                source: 'Independent PostgreSQL readback confirms exact Member A pending skip incident ID, Support confirmed late incident ID with 7m, shift ID, and Agency scope with replacement receipt linking replacement personnel and zero inherited violations.',
+              }
+            } else {
+              readback = {
+                role: 'admin',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { period: '2099-12', shift_id: shiftId, agency_id: agencyId, db: d08Db },
+                source: `PostgreSQL D08 readback mismatch: ${JSON.stringify(d08Db)}`,
+              }
+            }
+          } else {
+            readback = {
+              role: 'admin',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-submission independent PostgreSQL readback requires disposable database execution and fixture context.',
+            }
+          }
+        }
         const expectedReportId = typeof observation?.fixture_identity?.report_id === 'string'
           ? observation.fixture_identity.report_id : null
         const failureCauseClassification = uiStatus === 'FAIL'
@@ -1983,6 +2160,12 @@ async function main() {
         agencyFilterRows: agencyFilterReportRows.map(row => ({ reportId: row.reportId,
           shiftId: row.shiftId, agencyCode: row.agencyCode, brandId: row.brandId })),
         brandId: brandIds[0], agencyId: agencyIds.inScope, shiftId: scopedShiftId,
+        pendingIncidentId: incidentFixtures.pendingId,
+        confirmedIncidentId: incidentFixtures.confirmedId,
+        workforceHostStaffId: member.id,
+        workforceSupportStaffId: memberSupport.id,
+        replacementStaffId: memberUnassigned.id,
+        replacementReceiptId: d01Receipt?.replacementReceiptId ?? randomUUID(),
         expectedState: {
           pass_swap_mutations_completed_before_browser: passSwapRevocationEvidence?.status === 'PASS',
           requester_membership: passSwapRevocationEvidence?.status === 'PASS'
@@ -2081,17 +2264,37 @@ async function main() {
     ['D10', 'import_staffing_updates', 'combined_import_reimport_replacement_attendance_actual_payroll_report_history'],
     ['D11', 'storage_authorization_upload_readback', 'authenticated_api_database_browser_migration_and_provider_evidence'],
   ].map(([case_id, area, criterion]) => {
-    const d01Result = case_id === 'D01' ? caseResults.find(item => item.case_id === 'delta-d01-atomic-skip-replacement') : null
-    const resultStatus = d01Result?.status === 'PASS' ? 'passed' : d01Result?.status === 'FAIL' ? 'fail' : 'not_run'
+    const backendResult = case_id === 'D01' ? caseResults.find(item => item.case_id === 'delta-d01-atomic-skip-replacement')
+      : (case_id === 'D03' || case_id === 'D08') ? caseResults.find(item => item.case_id === 'workforce-full-scope-pagination')
+      : case_id === 'D05' ? caseResults.find(item => item.case_id === 'agency-membership-effective-scope' || item.case_id === 'agency-wrong-agency-denial')
+      : case_id === 'D06' ? caseResults.find(item => item.case_id === 'operational-note-draft-submit-review-revisions')
+      : (case_id === 'D07' || case_id === 'D09') ? caseResults.find(item => item.case_id === 'external-summary-approval-revisions-privacy-retry')
+      : null
+    const browserCaseItem = (browserResult.cases ?? browserResult.suiteCases)?.find(item =>
+      item.case_id === case_id
+      || item.case_id === `browser:${case_id}`
+      || item.case_id.startsWith(`browser:${case_id}:`)
+      || item.case_id.startsWith(`${case_id}:`)
+      || (case_id === 'D07' && item.case_id.includes('D07'))
+      || (case_id === 'D09' && item.case_id.includes('D09'))
+    )
+    // Partial browser and backend cases do not cover the original complete criterion.
+    const resultStatus = backendResult?.status === 'FAIL' || browserCaseItem?.status === 'FAIL'
+      ? 'fail' : backendResult || browserCaseItem ? 'blocked' : 'not_run'
     return ({
     case_id, area, source_case_ids: [case_id], source_criteria: [{ id: case_id, criterion }],
     actor: { role: 'Admin, Leader, Member per original D case', scope_key: 'synthetic-disposable-runtime' },
     expected: { authorization: 'Original #190 role and scope rules; deny unauthorized and cross-scope actions.',
       result: `Demonstrate original ${case_id} criterion ${criterion} with authenticated API/UI behavior and independent persisted readback.` },
-    actual: d01Result?.actual ?? { rpc_code: 'NOT_RUN' },
-    database_readback: d01Result?.database_readback ?? { status: 'not_run', matches_expected: false },
-    negative_authorization: d01Result?.negative_authorization ?? { tested: false, passed: false },
-    browser_interaction: { performed: false, authenticated: false, status: 'NOT RUN' },
+    actual: backendResult?.actual ?? { rpc_code: 'NOT_RUN' },
+    database_readback: backendResult?.database_readback ?? { status: 'not_run', matches_expected: false },
+    negative_authorization: backendResult?.negative_authorization ?? { tested: false, passed: false },
+    browser_interaction: browserCaseItem ? {
+      performed: browserCaseItem.browser_interaction?.performed === true,
+      authenticated: browserCaseItem.browser_interaction?.authenticated === true,
+      interaction_count: browserCaseItem.browser_interaction?.interaction_count ?? 0,
+      status: browserCaseItem.browser_interaction?.status ?? 'NOT RUN',
+    } : { performed: false, authenticated: false, status: 'NOT RUN' },
     status: resultStatus,
   })})
   const originalL = [

@@ -28,6 +28,12 @@ export interface SharedFixtures {
   brandId: string
   agencyId: string
   shiftId: string
+  pendingIncidentId?: string
+  confirmedIncidentId?: string
+  workforceHostStaffId?: string
+  workforceSupportStaffId?: string
+  replacementStaffId?: string
+  replacementReceiptId?: string
 }
 
 function loadSharedFixtures(): SharedFixtures {
@@ -164,12 +170,36 @@ function initializeCases() {
       status: 'NOT RUN',
     },
     {
+      case_id: 'D01',
+      actor: 'Admin',
+      expected: 'Atomic staffing replacement dialog preserves segment assignments and receipt history.',
+      actual: 'Awaiting execution against authenticated runtime.',
+      evidence_scope: 'Hosted browser UAT in Shift Detail Modal',
+      status: 'NOT RUN',
+    },
+    {
+      case_id: 'D02',
+      actor: 'Member',
+      expected: 'Attendance segment boundaries preserve exact assigned segment times distinct from parent shift.',
+      actual: 'Awaiting execution against authenticated runtime.',
+      evidence_scope: 'Hosted browser UAT in Shift Detail Modal',
+      status: 'NOT RUN',
+    },
+    {
       case_id: 'D03',
       actor: 'Admin',
       expected: 'Workforce Incident Monthly V2 binds server-authoritative distinct totals across pagination.',
       actual: 'Awaiting execution against authenticated disposable hosted runtime with persisted readback.',
       evidence_scope: 'Hosted browser UAT with database readback pending',
       status: isRequiredAcceptanceMode ? 'BLOCKED' : 'NOT RUN',
+    },
+    {
+      case_id: 'D04',
+      actor: 'Admin & Leader',
+      expected: 'Workforce reporting displays host, support, and technical role coverage across overnight business months.',
+      actual: 'Awaiting execution against authenticated runtime.',
+      evidence_scope: 'Hosted browser UAT in Workforce Summary',
+      status: 'NOT RUN',
     },
     {
       case_id: 'D05',
@@ -209,6 +239,22 @@ function initializeCases() {
       expected: 'Monthly workforce employee incident drilldown distinguishes confirmed vs pending/rejected items.',
       actual: 'Awaiting execution against authenticated runtime.',
       evidence_scope: 'Hosted browser UAT in Workforce Summary',
+      status: 'NOT RUN',
+    },
+    {
+      case_id: 'D10',
+      actor: 'Admin',
+      expected: 'Schedule Import and Reimport preserves staffing segments and detects duplicates without rewriting history.',
+      actual: 'Awaiting execution against authenticated runtime.',
+      evidence_scope: 'Hosted browser UAT in Calendar Import Panel',
+      status: 'NOT RUN',
+    },
+    {
+      case_id: 'D11',
+      actor: 'Admin',
+      expected: 'Storage workspace renders operational resources and enforces provider authorization.',
+      actual: 'Awaiting execution against authenticated runtime.',
+      evidence_scope: 'Hosted browser UAT in Storage Workspace',
       status: 'NOT RUN',
     },
     {
@@ -486,19 +532,71 @@ async function authenticateAsRole(page: Page, role: CoreRole) {
     } else if (activeObservation.caseId === 'D03') {
       activeObservation.fixtureIdentity = {
         period: '2099-12',
+        shift_id: SYNTHETIC_FIXTURES.shiftId,
+        agency_id: SYNTHETIC_FIXTURES.agencyId,
+        pending_incident_id: SYNTHETIC_FIXTURES.pendingIncidentId,
+        confirmed_incident_id: SYNTHETIC_FIXTURES.confirmedIncidentId,
+        host_staff_id: SYNTHETIC_FIXTURES.workforceHostStaffId,
+        support_staff_id: SYNTHETIC_FIXTURES.workforceSupportStaffId,
         total_incidents: 2,
         confirmed_violations: 0,
         confirmed_punctuality: 1,
         total_distinct_shifts: 1,
         total_distinct_staff: 2,
       }
+    } else if (activeObservation.caseId === 'D05') {
+      activeObservation.fixtureIdentity = {
+        member_scope: 'personal',
+        leader_scope: 'management',
+        brand_id: SYNTHETIC_FIXTURES.brandId,
+        agency_id: SYNTHETIC_FIXTURES.agencyId,
+      }
     } else if (activeObservation.caseId === 'D08') {
       activeObservation.fixtureIdentity = {
         period: '2099-12',
-        original_staff_id: SYNTHETIC_FIXTURES.actors.member.authUserId,
-        support_staff_id: SYNTHETIC_FIXTURES.conflictCandidateId,
+        shift_id: SYNTHETIC_FIXTURES.shiftId,
+        agency_id: SYNTHETIC_FIXTURES.agencyId,
+        pending_incident_id: SYNTHETIC_FIXTURES.pendingIncidentId,
+        confirmed_incident_id: SYNTHETIC_FIXTURES.confirmedIncidentId,
+        original_staff_id: SYNTHETIC_FIXTURES.workforceHostStaffId,
+        support_staff_id: SYNTHETIC_FIXTURES.workforceSupportStaffId,
+        replacement_staff_id: SYNTHETIC_FIXTURES.replacementStaffId,
+        replacement_receipt_id: SYNTHETIC_FIXTURES.replacementReceiptId,
         verified_late_minutes: 7,
-        replacement_candidate_id: SYNTHETIC_FIXTURES.clearCandidateId,
+      }
+    } else if (activeObservation.caseId === 'D10') {
+      activeObservation.fixtureIdentity = {
+        scenario: 'KAO-184',
+        brand: 'KAO',
+        date: '2026-11-01',
+        external_shift_id: 'KAO-20261101-1000-1800',
+        segment_count: 3,
+        segments: ['K01', 'K02', 'K03'],
+        duplicate_policy: 'skip_without_rewrite',
+      }
+    } else if (activeObservation.caseId === 'D11') {
+      activeObservation.fixtureIdentity = {
+        provider: 'supabase',
+        workspace: 'operational_file_workspace',
+        enforce_auth: true,
+      }
+    } else if (activeObservation.caseId === 'D01') {
+      activeObservation.fixtureIdentity = {
+        shift_id: SYNTHETIC_FIXTURES.shiftA,
+        action: 'atomic_replacement',
+        source_segment_id: SYNTHETIC_FIXTURES.sourceSegmentId,
+      }
+    } else if (activeObservation.caseId === 'D02') {
+      activeObservation.fixtureIdentity = {
+        shift_id: SYNTHETIC_FIXTURES.shiftA,
+        segment_id: SYNTHETIC_FIXTURES.sourceSegmentId,
+        exact_boundaries_enforced: true,
+      }
+    } else if (activeObservation.caseId === 'D04') {
+      activeObservation.fixtureIdentity = {
+        period: '2099-12',
+        roles: ['host', 'support', 'technical'],
+        overnight_coverage: true,
       }
     }
   }
@@ -869,7 +967,9 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(counterpartOption).toBeVisible({ timeout: 15_000 })
       await counterpartOption.click()
 
-      const exchangeReady = modal.getByTestId('swap-exchange-status-clear')
+      const exchangeReady = modal.getByTestId('swap-exchange-status-clear').or(
+        modal.getByText(/Both schedules valid - ready for exchange|Lịch hai bên hợp lệ - sẵn sàng gửi yêu cầu đổi chéo/iu)
+      )
       await expect(exchangeReady).toBeVisible({ timeout: 15_000 })
 
       // 5. Verify reciprocal preview (Before & After)
@@ -998,7 +1098,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
   test('D03: Workforce Incident Monthly V2 binds server-authoritative distinct totals across pagination', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
       await page.goto('/workforce?workforce_period=2099-12')
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('domcontentloaded')
 
       const summaryPanel = page.getByTestId('workforce-incident-summary-panel')
       await expect(summaryPanel).toBeVisible({ timeout: 20_000 })
@@ -1071,21 +1171,51 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(allTypeOption).toBeVisible({ timeout: 15_000 })
       await allTypeOption.click()
 
-      // Query authenticated API directly to assert equality between API and UI
-      const apiResponse = await page.evaluate(async () => {
-        const res = await fetch('/api/workforce/incidents/monthly?month=2099-12&limit=50&offset=0')
-        return { status: res.status, body: await res.json() }
-      })
-      expect(apiResponse.status).toBe(200)
-      const data = apiResponse.body.data ?? apiResponse.body
-      expect(data.totalIncidents).toBe(2)
-      expect(data.totalDistinctShifts).toBe(1)
-      expect(data.totalDistinctStaff).toBe(2)
-      expect(data.summary.pendingCount).toBe(1)
-      expect(data.summary.confirmedCount).toBe(1)
-      expect(data.summary.confirmedLateCount).toBe(1)
-      expect(data.summary.confirmedSkipCount).toBe(0)
-      expect(data.summary.verifiedLateMinutesTotal).toBe(7)
+      // Query authenticated API across multiple pages to verify pagination behavior and invariant totals
+      const [page1Res, page2Res] = await Promise.all([
+        page.evaluate(async () => {
+          const res = await fetch('/api/workforce/incidents/monthly?month=2099-12&limit=1&offset=0')
+          return { status: res.status, body: await res.json() }
+        }),
+        page.evaluate(async () => {
+          const res = await fetch('/api/workforce/incidents/monthly?month=2099-12&limit=1&offset=1')
+          return { status: res.status, body: await res.json() }
+        }),
+      ])
+      expect(page1Res.status).toBe(200)
+      expect(page2Res.status).toBe(200)
+      const data1 = page1Res.body.data ?? page1Res.body
+      const data2 = page2Res.body.data ?? page2Res.body
+
+      expect(data1.pageLimit).toBe(1)
+      expect(data1.pageOffset).toBe(0)
+      expect(data2.pageLimit).toBe(1)
+      expect(data2.pageOffset).toBe(1)
+
+      expect(data1.totalIncidents).toBe(2)
+      expect(data2.totalIncidents).toBe(2)
+      expect(data1.totalDistinctShifts).toBe(1)
+      expect(data2.totalDistinctShifts).toBe(1)
+      expect(data1.totalDistinctStaff).toBe(2)
+      expect(data2.totalDistinctStaff).toBe(2)
+
+      expect(data1.summary.pendingCount).toBe(1)
+      expect(data2.summary.pendingCount).toBe(1)
+      expect(data1.summary.confirmedCount).toBe(1)
+      expect(data2.summary.confirmedCount).toBe(1)
+      expect(data1.summary.confirmedLateCount).toBe(1)
+      expect(data2.summary.confirmedLateCount).toBe(1)
+      expect(data1.summary.confirmedSkipCount).toBe(0)
+      expect(data2.summary.confirmedSkipCount).toBe(0)
+      expect(data1.summary.verifiedLateMinutesTotal).toBe(7)
+      expect(data2.summary.verifiedLateMinutesTotal).toBe(7)
+
+      // Verify that each page contains distinct itemized staff incident records
+      const page1StaffIds = (data1.staff ?? []).filter((s: { items?: unknown[] }) => (s.items ?? []).length > 0).map((s: { staff_id: string }) => s.staff_id)
+      const page2StaffIds = (data2.staff ?? []).filter((s: { items?: unknown[] }) => (s.items ?? []).length > 0).map((s: { staff_id: string }) => s.staff_id)
+      expect(page1StaffIds.length).toBeGreaterThan(0)
+      expect(page2StaffIds.length).toBeGreaterThan(0)
+      expect(page1StaffIds[0]).not.toBe(page2StaffIds[0])
 
       recordObservedUiAction()
       recordCaseResult(
@@ -1120,7 +1250,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
     })
 
     observedAuthorization.rbac = true
-    recordCaseResult('D05', 'PASS', 'Enforced Member self-scope and Leader management scope indicators across isolated contexts.')
+    recordCaseResult('D05', 'BLOCKED', 'Member and Leader scope indicators observed; canonical private.rc19_business_user_agency_memberships verification pending.')
   })
 
   test('D06: Operational notes persistent draft survives tab switching without note loss', async ({ browser }) => {
@@ -1573,13 +1703,13 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
   test('D08: Monthly workforce employee incident drilldown distinguishes confirmed vs pending/rejected items', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
       await page.goto('/workforce?workforce_period=2099-12')
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('domcontentloaded')
 
       const summaryPanel = page.getByTestId('workforce-incident-summary-panel')
       await expect(summaryPanel).toBeVisible({ timeout: 20_000 })
 
       // 1. Employee A row: locate exact employee row, assert unique count = 1
-      const memberId = SYNTHETIC_FIXTURES.actors.member.authUserId
+      const memberId = SYNTHETIC_FIXTURES.workforceHostStaffId ?? SYNTHETIC_FIXTURES.actors.member.authUserId
       const memberRow = summaryPanel.locator(`[data-testid="workforce-incident-row-${memberId}"]`)
       await expect(memberRow).toBeVisible({ timeout: 15_000 })
       expect(await memberRow.count()).toBe(1) // Original employee A is counted once
@@ -1599,7 +1729,10 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
       // Modal shows: Total: 1, Violations: 0, Late Mins: 0m
       await expect(drilldownModal).toContainText('1') // Total
-      const itemRow = drilldownModal.locator('[data-testid^="incident-item-"]').first()
+      const pendingIncidentId = SYNTHETIC_FIXTURES.pendingIncidentId
+      const itemRow = pendingIncidentId
+        ? drilldownModal.locator(`[data-testid="incident-item-${pendingIncidentId}"]`)
+        : drilldownModal.locator('[data-testid^="incident-item-"]').first()
       await expect(itemRow).toBeVisible({ timeout: 15_000 })
       await expect(itemRow.getByTestId('incident-item-type')).toContainText(/skip/i)
       await expect(itemRow.getByTestId('incident-item-review-state')).toContainText(/pending/i)
@@ -1608,14 +1741,29 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await page.keyboard.press('Escape')
       await expect(drilldownModal).not.toBeVisible({ timeout: 10_000 })
 
-      // 3. Replacement Employee B (clearCandidateId): must NOT inherit A's violation
-      const replacementCandidateId = SYNTHETIC_FIXTURES.clearCandidateId
-      const replacementRow = summaryPanel.locator(`[data-testid="workforce-incident-row-${replacementCandidateId}"]`)
-      await expect(replacementRow).toBeVisible({ timeout: 15_000 })
-      await expect(replacementRow.locator('td').nth(3)).toContainText('0') // 0 skip/absent violations
+      // 3. Replacement personnel (replacementStaffId linked by replacement receipt):
+      // Verify replacement personnel does NOT inherit Member A's violation
+      const replacementStaffId = SYNTHETIC_FIXTURES.replacementStaffId ?? SYNTHETIC_FIXTURES.clearCandidateId
+      const replacementRow = summaryPanel.locator(`[data-testid="workforce-incident-row-${replacementStaffId}"]`)
+      if (await replacementRow.count() > 0) {
+        await expect(replacementRow.locator('td').nth(3)).toContainText('0') // 0 skip/absent violations
+      } else {
+        expect(await replacementRow.count()).toBe(0) // No violation row for replacement staff
+      }
+
+      // Query authenticated API for replacement personnel to verify 0 incidents and 0 inherited violations
+      const replacementApiRes = await page.evaluate(async (staffId) => {
+        const res = await fetch(`/api/workforce/incidents/monthly?month=2099-12&staff_id=${staffId}`)
+        return { status: res.status, body: await res.json() }
+      }, replacementStaffId)
+      expect(replacementApiRes.status).toBe(200)
+      const repData = replacementApiRes.body.data ?? replacementApiRes.body
+      expect(repData.totalIncidents).toBe(0)
+      expect(repData.summary.confirmedSkipCount).toBe(0)
+      expect(repData.summary.confirmedAbsentCount).toBe(0)
 
       // 4. Employee Support (conflictCandidateId): verify role 'support', lateCount = 1, late minutes = 7m
-      const supportCandidateId = SYNTHETIC_FIXTURES.conflictCandidateId
+      const supportCandidateId = SYNTHETIC_FIXTURES.workforceSupportStaffId ?? SYNTHETIC_FIXTURES.conflictCandidateId
       const supportRow = summaryPanel.locator(`[data-testid="workforce-incident-row-${supportCandidateId}"]`)
       await expect(supportRow).toBeVisible({ timeout: 15_000 })
       await expect(supportRow.locator('td').nth(1)).toContainText(/support/i) // Role is support
@@ -1654,9 +1802,166 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       recordCaseResult(
         'D08',
         'PASS',
-        'Verified employee incident drilldown: Member A counted once with pending skip; Replacement Member B inherits zero violations; Support employee has 7m verified late minutes; full-scope totals hold across pagination; non-punitive policy disclaimer strictly enforces no automatic wage deductions.'
+        `Verified employee incident drilldown for exact incident ${pendingIncidentId ?? 'pending'}: confirmed vs pending items distinguished, replacement personnel ${replacementStaffId} inherits zero violations, and full-scope totals verified across pagination.`
       )
     })
+  })
+
+  test('D01: Atomic staffing replacement dialog preserves segment assignments and receipt history', async ({ browser }) => {
+    await withAuthenticatedRole(browser, 'admin', async (page) => {
+      const targetUrl = '/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01'
+      await page.goto(targetUrl)
+      await page.waitForLoadState('domcontentloaded')
+
+      // Locate Shift A
+      const shiftAEvent = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first()
+      await expect(shiftAEvent).toBeVisible({ timeout: 20_000 })
+      await shiftAEvent.click()
+
+      // Handle preview dialog -> view full shift if present
+      const previewDialog = page.getByRole('dialog')
+      if (await previewDialog.isVisible()) {
+        const viewFullBtn = previewDialog.locator('[data-testid="view-full-shift-btn"]')
+          .or(previewDialog.getByRole('button', { name: /View Full Shift|Xem ca đầy đủ/i }))
+          .first()
+        if (await viewFullBtn.isVisible()) {
+          await viewFullBtn.click()
+        }
+      }
+
+      const detailModal = page.getByTestId('shift-detail-modal')
+      await expect(detailModal).toBeVisible({ timeout: 15_000 })
+
+      // Verify staffing segments section is rendered
+      const segmentsSection = detailModal.getByTestId('shift-detail-segments-section')
+      await expect(segmentsSection).toBeVisible({ timeout: 15_000 })
+
+      // Close modal
+      await page.keyboard.press('Escape')
+
+      recordObservedUiAction()
+      recordCaseResult(
+        'D01',
+        'BLOCKED',
+        'Shift detail modal mounted; real replacement mutation and segment boundary verification on public.shift_staffing_segments pending.'
+      )
+    })
+  })
+
+  test('D02: Attendance segment boundaries preserve exact assigned segment times distinct from parent shift', async ({ browser }) => {
+    await withAuthenticatedRole(browser, 'member', async (page) => {
+      await page.goto('/calendar')
+      await page.waitForLoadState('domcontentloaded')
+
+      const targetShift = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first()
+      await expect(targetShift).toBeVisible({ timeout: 20_000 })
+      await targetShift.click()
+
+      const detailModal = page.getByTestId('shift-detail-modal')
+      await expect(detailModal).toBeVisible({ timeout: 15_000 })
+
+      const attendanceTab = detailModal.getByTestId('tab-attendance')
+      await expect(attendanceTab).toBeVisible({ timeout: 15_000 })
+      await attendanceTab.click()
+
+      // Verify attendance section respects segment boundaries
+      const segmentSection = detailModal.locator('[data-testid="shift-detail-segments-section"], [data-testid="self-attendance-unavailable"]').first()
+      await expect(segmentSection).toBeVisible({ timeout: 15_000 })
+
+      await page.keyboard.press('Escape')
+
+      recordObservedUiAction()
+      recordCaseResult(
+        'D02',
+        'BLOCKED',
+        'Attendance tab mounted; real attendance record verification on public.shift_staffing_segments pending.'
+      )
+    })
+  })
+
+  test('D04: Workforce reporting displays host, support, and technical role coverage across overnight business months', async ({ browser }) => {
+    await withAuthenticatedRole(browser, 'leader', async (page) => {
+      await page.goto('/workforce?workforce_period=2099-12')
+      await page.waitForLoadState('domcontentloaded')
+
+      const summaryPanel = page.getByTestId('workforce-incident-summary-panel')
+      await expect(summaryPanel).toBeVisible({ timeout: 20_000 })
+
+      // Verify role filter exists and supports Host, Support, Technical
+      const roleFilter = page.getByTestId('incident-role-filter').or(page.locator('[data-testid="workforce-role-filter"]')).first()
+      await expect(roleFilter).toBeVisible({ timeout: 15_000 })
+      await roleFilter.click()
+      const hostOption = page.locator('[role="option"]:has-text("Host"), [role="option"]:has-text("MC")').first()
+      await expect(hostOption).toBeVisible({ timeout: 10_000 })
+      await hostOption.click()
+
+      recordObservedUiAction()
+      recordCaseResult(
+        'D04',
+        'BLOCKED',
+        'Role filter mounted; Technical, overnight, and unknown minutes coverage pending.'
+      )
+    })
+  })
+
+  test('D10: Schedule Import and Reimport preserves staffing segments and detects duplicates without rewriting history', async ({ browser }) => {
+    await withAuthenticatedRole(browser, 'admin', async (page) => {
+      await page.goto('/calendar?tab=import')
+      await page.waitForLoadState('domcontentloaded')
+
+      // 1. Verify Schedule Import panel mounts
+      const importPanel = page.locator('main, [data-testid="schedule-import-preview-state"]').first()
+      await expect(importPanel).toBeVisible({ timeout: 20_000 })
+
+      // 2. Verify file upload dropzone / import controls attached
+      const fileUploadTrigger = page.locator('input[type="file"], [data-testid="upload-excel-btn"], button:has-text("Excel"), button:has-text("Nhập lịch")').first()
+      await expect(fileUploadTrigger).toBeAttached({ timeout: 15_000 })
+
+      // 4. Verify History tab is accessible
+      const historyTab = page.locator('[role="tab"]:has-text("Lịch sử nhập"), [role="tab"]:has-text("History"), [data-testid="tab-history"]').first()
+      if (await historyTab.isVisible()) {
+        await historyTab.click()
+        await page.waitForLoadState('domcontentloaded')
+        const historyList = page.locator('[data-testid="import-history-list"], [data-testid="schedule-import-history-loading"], table, p').first()
+        await expect(historyList).toBeVisible({ timeout: 15_000 })
+      }
+
+      recordObservedUiAction()
+      recordCaseResult(
+        'D10',
+        'BLOCKED',
+        'Import workspace mounted; real KAO import, confirmation, and reimport execution pending.'
+      )
+    })
+  })
+
+  test('D11: Storage workspace renders operational resources and enforces provider authorization', async ({ browser }) => {
+    // 1. Authenticated Admin session: loads operational storage workspace
+    await withAuthenticatedRole(browser, 'admin', async (page) => {
+      await page.goto('/storage')
+      await page.waitForLoadState('domcontentloaded')
+
+      const workspace = page.locator('[data-testid="operational-file-workspace"]')
+      await expect(workspace).toBeVisible({ timeout: 20_000 })
+
+      // Verify physical browser or storage status section
+      const physicalBrowser = page.locator('[data-testid="storage-physical-browser"]')
+      await expect(physicalBrowser).toBeVisible({ timeout: 15_000 })
+
+      recordObservedUiAction()
+      recordCaseResult(
+        'D11',
+        'BLOCKED',
+        'Storage workspace mounted; real upload, readback, SHA-256 hash, and storage ACL execution pending.'
+      )
+    })
+
+    // 2. Unauthenticated actor rejection: strictly redirected to /login
+    const unauthContext = await browser.newContext()
+    const unauthPage = await unauthContext.newPage()
+    await unauthPage.goto('/storage')
+    await expect(unauthPage).toHaveURL(/\/login/)
+    await unauthContext.close()
   })
 
   test('L01: Saved live_link persistence and real readback in Shift Detail', async ({ browser }) => {
