@@ -18,7 +18,7 @@ import { createSelfAttendancePhotoGetHandler, createSelfAttendancePhotoPostHandl
 import { requirePermission } from '../lib/server/authGuards.ts'
 import { createSupabaseShiftRepository } from '../lib/services/supabaseShiftService.ts'
 import { createSupabaseScheduleImportPort } from '../lib/services/supabaseScheduleImportService.ts'
-import { summarizeImportResult } from '../lib/utils/scheduleImportBatch.ts'
+import { classifyRowOutcome, summarizeImportResult } from '../lib/utils/scheduleImportBatch.ts'
 import { normalizeScheduleImportResult } from '../lib/utils/scheduleImportPreview.ts'
 import { parseScheduleRows } from '../lib/utils/excelUtils.ts'
 
@@ -535,11 +535,17 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     const imported = await shiftRepository.createFromImport(batch.id, batchRows[0].source_row_number, parsed.validShifts[0])
     assert.ok(imported.shift?.id, 'COMBINED_IMPORT_CONFIRM_FAILED')
     const shift = imported.shift
-    const importReadback = await pool.query(`select b.outcome, b.shift_id, s.brand_id from public.schedule_import_batch_rows b join public.shifts s on s.id=b.shift_id where b.batch_id=$1 and b.row_number=$2`, [batch.id, String(batchRows[0].source_row_number)])
+    const importReadback = await pool.query(`select b.outcome, b.shift_id, s.brand_id, b.source_row->'warnings' as warnings from public.schedule_import_batch_rows b join public.shifts s on s.id=b.shift_id where b.batch_id=$1 and b.row_number=$2`, [batch.id, String(batchRows[0].source_row_number)])
     assert.equal(importReadback.rows.length, 1, 'COMBINED_IMPORT_RECEIPT_CARDINALITY')
     assert.equal(importReadback.rows[0].shift_id, shift.id, 'COMBINED_IMPORT_RECEIPT_SHIFT_MISMATCH')
     assert.equal(importReadback.rows[0].brand_id, brandId, 'COMBINED_IMPORT_BRAND_MISMATCH')
-    assert.equal(importReadback.rows[0].outcome, 'imported', 'COMBINED_IMPORT_RECEIPT_OUTCOME')
+    // A runtime crossing ICT midnight is a canonical successful warning import.
+    // Derive the exact outcome from the reviewed preview, then independently
+    // verify both receipt outcome and stored warnings; do not accept any outcome.
+    const expectedImportOutcome=classifyRowOutcome(parsed.rows[0])
+    assert.ok(['imported','warning'].includes(expectedImportOutcome),'COMBINED_IMPORT_PREVIEW_NOT_IMPORTABLE')
+    assert.equal(importReadback.rows[0].outcome, expectedImportOutcome, 'COMBINED_IMPORT_RECEIPT_OUTCOME')
+    assert.deepEqual(importReadback.rows[0].warnings,parsed.rows[0].row.warnings,'COMBINED_IMPORT_RECEIPT_WARNINGS')
     executionStage = 'confirm_import_batch'
     const confirmedBatch = await importPort.markBatchStatus(batch.id, 'confirmed')
     assert.equal(confirmedBatch?.status, 'confirmed', 'COMBINED_IMPORT_BATCH_NOT_CONFIRMED')
@@ -1431,6 +1437,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
           actor_id: registration.user_id,
         })), actor_id: member.businessUserId, brand_id: brandId, agency_id: agencyId },
       import_postgres_readback: importReadback.rows[0],
+      import_outcome_contract:{expected:expectedImportOutcome,preview_warnings:parsed.rows[0].row.warnings},
       import_confirmation_and_reimport: reimportEvidence,
       scope_and_version_denials: scopeEvidence,
       payroll_evidence_gate:evidenceGate,
@@ -1460,7 +1467,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     console.error(`A2_FAILURE_STAGE=${executionStage}`)
     // Scalar-only diagnostics: no raw errors, response bodies, tokens or actor objects.
     const safeScalar=value=>value===null||typeof value==='boolean'||(typeof value==='number'&&Number.isFinite(value))||
-      (typeof value==='string'&&(/^[A-Z][A-Z0-9_:]{2,120}$/u.test(value)||['approved','draft','admin_confirmed'].includes(value)))?value:null
+      (typeof value==='string'&&(/^[A-Z][A-Z0-9_:]{2,120}$/u.test(value)||['approved','draft','admin_confirmed','imported','warning','duplicate_skipped'].includes(value)))?value:null
     const location=String(error?.stack??'').match(/rc19-w4-combined-hosted-probe\.integration\.mjs:(\d+):(\d+)/u)
     const assertionCode=String(error?.message??'').match(/\b(?:COMBINED|A2|WORKFORCE|SHIFT|POSTGRES)_[A-Z0-9_]{3,110}(?::[A-Z0-9_]{3,100}){0,2}\b/u)?.[0]??null
     console.error('COMBINED_FAILURE_DIAGNOSTIC '+JSON.stringify({stage:executionStage,

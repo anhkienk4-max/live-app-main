@@ -1141,6 +1141,9 @@ jobs:
               (.steps | keys | sort)==(["import","calendar_browser","staffing","assignment","authenticated_attendance","actual_work","approval","payroll","reporting","live_monitoring","multi_segment_assignment","replacement_lifecycle","replacement_rollback"]|sort) and
               ([.steps[]]|all(.=="PASS")) and (.limitations|length)>0 and
               (.attendance.postgres_readback|length)==2 and (.browser|length)>0 and ([.browser[]]|all(.==true)) and
+              (.import_outcome_contract as $c | .import_postgres_readback as $r |
+                $r.outcome==$c.expected and $r.warnings==$c.preview_warnings and
+                $c.expected==(if ($c.preview_warnings|length)>0 then "warning" else "imported" end)) and
               (.import_confirmation_and_reimport as $r | $r.original_batch.status=="confirmed" and $r.duplicate_batch.status=="confirmed" and
                 $r.original_batch.imported_rows==1 and $r.duplicate_batch.duplicate_rows==1 and
                 $r.original_shift_id==.fixture.shift_id and $r.duplicate_shift_id==.fixture.shift_id and
