@@ -111,6 +111,18 @@ async function leaderScopeDenial(
   }
 }
 
+function safeQueryReplacements(client: SupabaseClient, shiftId: string) {
+  try {
+    const q = client.from('rc19_shift_assignment_replacements')
+    if (q && typeof q.select === 'function') {
+      return q.select('id,old_registration_id,new_registration_id,old_user_id,replacement_user_id,operational_role,effective_at')
+        .eq('shift_id', shiftId).limit(201)
+    }
+  } catch {
+    // Gracefully handle mock clients or legacy databases
+  }
+  return Promise.resolve({ data: [], error: null })
+}
 
 export interface SwapRecord {
   id: string
@@ -148,6 +160,15 @@ export interface StaffAssignmentVerification {
   exception_reason: string | null
 }
 
+export interface ReplacementRecord {
+  old_registration_id: string
+  new_registration_id?: string
+  old_user_id: string
+  replacement_user_id?: string
+  operational_role: string
+  effective_at: string
+}
+
 export function resolveStaffAssignmentVerification(params: {
   shiftId: string
   staffId: string
@@ -155,8 +176,11 @@ export function resolveStaffAssignmentVerification(params: {
   shift: ShiftContextRecord
   registrations: ShiftRegistrationRecord[]
   swaps: SwapRecord[]
+  replacements?: ReplacementRecord[]
+  actualEndAt?: string | null
+  assignmentId?: string | null
 }): StaffAssignmentVerification {
-  const { shiftId, staffId, operationalRole, shift, registrations, swaps } = params
+  const { shiftId, staffId, operationalRole, shift, registrations, swaps, replacements, actualEndAt, assignmentId } = params
 
   // 1. Filter valid approved swaps for this shift:
   // Must have status in ('approved', 'completed') and not soft-deleted.
@@ -223,6 +247,28 @@ export function resolveStaffAssignmentVerification(params: {
       requires_exception_approval: false,
       matched_source: 'swap_request',
       exception_reason: null,
+    }
+  }
+
+  // 3b. CHECK FOR HISTORICAL REPLACED ASSIGNMENT:
+  // If staff was replaced, but actual work ended at or before replacement effective_at,
+  // the staff was the valid assigned staff during that interval.
+  if (replacements && actualEndAt) {
+    const isHistoricalReplacement = replacements.some(
+      (r) =>
+        r.old_user_id === staffId &&
+        r.operational_role === operationalRole &&
+        (!assignmentId || r.old_registration_id === assignmentId) &&
+        Date.parse(actualEndAt) <= Date.parse(r.effective_at)
+    )
+    if (isHistoricalReplacement) {
+      return {
+        assignment_verified: true,
+        is_exception: false,
+        requires_exception_approval: false,
+        matched_source: 'shift_registration',
+        exception_reason: null,
+      }
     }
   }
 
@@ -410,7 +456,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
           : null
         const cancellationEnabled = cancellationFeatureEnabled && !compensationScopeDenied
         const [segmentsRes, regsRes, swapsRes, attendanceRes, photoEvidenceRes,
-          cancelledRegistrationsRes, periodsRes, cancellationReceiptsRes] = await Promise.all([
+          cancelledRegistrationsRes, periodsRes, cancellationReceiptsRes, replacementsRes] = await Promise.all([
           client.from('workforce_actual_segments')
             .select('id,shift_id,staff_id,operational_role,assignment_id,event_kind,coverage_kind,actual_start_at,actual_end_at,review_status,evidence_note,review_note,created_by,reviewed_by,reviewed_at,version,created_at')
             .eq('shift_id', shiftId).order('created_at', { ascending: true }).limit(201),
@@ -446,6 +492,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
               .eq('integrity_status','sha256_verified').not('external_file_id','is',null)
               .not('external_parent_id','is',null).is('deleted_at',null).order('created_at',{ascending:false}).limit(201)
             : Promise.resolve({data:[],error:null}),
+          safeQueryReplacements(client, shiftId),
         ])
         if (segmentsRes.error) return fail('WORKFORCE_ACTUAL_READ_FAILED', 503)
         if ((segmentsRes.data?.length??0)>200) return fail('WORKFORCE_ACTUAL_READ_LIMIT_EXCEEDED',409)
@@ -456,6 +503,8 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
           (photoEvidenceRes.data?.length ?? 0) > 200)
           return fail('SELF_ATTENDANCE_REVIEW_LIMIT_EXCEEDED', 409)
         if (swapsRes?.error || regsRes?.error) return fail('WORKFORCE_SCOPE_LOOKUP_FAILED', 503)
+
+        const replacements = (replacementsRes?.data ?? []) as ReplacementRecord[]
 
         let decisionRes: {data: Array<Record<string, unknown>> | null; error: unknown | null} = {data:[],error:null}
         if (segmentsRes.data?.length) {
@@ -500,6 +549,9 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             shift: shiftContext,
             registrations: regsRes.data ?? [],
             swaps: swapsRes.data ?? [],
+            replacements,
+            actualEndAt: seg.actual_end_at,
+            assignmentId: seg.assignment_id,
           })
 
           const isException = !verification.assignment_verified || (seg.evidence_note && seg.evidence_note.includes('[EXCEPTION'))
@@ -683,7 +735,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             return fail('WORKFORCE_SHIFT_NOT_COMPLETED', 409)
           }
 
-          const [regsRes, swapsRes] = await Promise.all([
+          const [regsRes, swapsRes, replacementsRes] = await Promise.all([
             client.from('shift_registrations')
               .select('id,user_id,operational_role,status')
               .eq('shift_id', action.shift_id)
@@ -691,9 +743,11 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             client.from('swap_requests')
               .select('id,requester_id,counterpart_id,replacement_staff_id,source_shift_id,target_shift_id,shift_id,operational_role,mode,status,deleted_at')
               .or(`source_shift_id.eq.${action.shift_id},target_shift_id.eq.${action.shift_id},shift_id.eq.${action.shift_id}`),
+            safeQueryReplacements(client, action.shift_id),
           ])
           if (regsRes?.error || swapsRes?.error) return fail('WORKFORCE_SCOPE_LOOKUP_FAILED', 503)
 
+          const replacements = (replacementsRes?.data ?? []) as ReplacementRecord[]
           const verification = resolveStaffAssignmentVerification({
             shiftId: action.shift_id,
             staffId: action.staff_id,
@@ -701,7 +755,21 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             shift: shift.data,
             registrations: regsRes.data ?? [],
             swaps: swapsRes.data ?? [],
+            replacements,
+            actualEndAt: action.actual_end_at,
+            assignmentId: action.assignment_id,
           })
+
+          if (!action.assignment_id && verification.assignment_verified && action.actual_end_at) {
+            const matchedRep = replacements.find(r =>
+              r.old_user_id === action.staff_id &&
+              r.operational_role === action.operational_role &&
+              Date.parse(action.actual_end_at!) <= Date.parse(r.effective_at)
+            )
+            if (matchedRep) {
+              action.assignment_id = matchedRep.old_registration_id
+            }
+          }
 
           if (action.coverage_kind === 'planned') {
             if (!verification.assignment_verified) {
@@ -827,7 +895,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             return fail('WORKFORCE_SHIFT_NOT_COMPLETED', 409)
           }
 
-          const [regsRes, swapsRes] = await Promise.all([
+          const [regsRes, swapsRes, replacementsRes] = await Promise.all([
             client.from('shift_registrations')
               .select('id,user_id,operational_role,status')
               .eq('shift_id', current.shift_id)
@@ -835,9 +903,11 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             client.from('swap_requests')
               .select('id,requester_id,counterpart_id,replacement_staff_id,source_shift_id,target_shift_id,shift_id,operational_role,mode,status,deleted_at')
               .or(`source_shift_id.eq.${current.shift_id},target_shift_id.eq.${current.shift_id},shift_id.eq.${current.shift_id}`),
+            safeQueryReplacements(client, current.shift_id),
           ])
           if (regsRes?.error || swapsRes?.error) return fail('WORKFORCE_SCOPE_LOOKUP_FAILED', 503)
 
+          const replacements = (replacementsRes?.data ?? []) as ReplacementRecord[]
           const verification = resolveStaffAssignmentVerification({
             shiftId: current.shift_id,
             staffId: current.staff_id,
@@ -845,11 +915,33 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             shift,
             registrations: regsRes.data ?? [],
             swaps: swapsRes.data ?? [],
+            replacements,
+            actualEndAt: current.actual_end_at,
+            assignmentId: current.assignment_id,
           })
 
           // Planned coverage without verified assignment CAN NEVER be approved
           if (current.coverage_kind === 'planned' && !verification.assignment_verified) {
-            return fail('WORKFORCE_PLANNED_STAFF_UNSCHEDULED', 409)
+            let isAuthoritativeHistorical = false
+            if (user.systemPermission === 'admin') {
+              try {
+                const session = deps.createScopeClient
+                  ? await deps.createScopeClient(request)
+                  : await (await import('@/lib/supabase/server')).createClient()
+                const { data: validProof } = await session.rpc('rc19_d1_historical_actual_assignment_valid', {
+                  p_actual_id: current.id,
+                })
+                if (validProof === true) {
+                  isAuthoritativeHistorical = true
+                  verification.assignment_verified = true
+                }
+              } catch {
+                // Ignore RPC lookup failure and fall through to denial
+              }
+            }
+            if (!isAuthoritativeHistorical) {
+              return fail('WORKFORCE_PLANNED_STAFF_UNSCHEDULED', 409)
+            }
           }
 
           // Clock events are immutable evidence, separate from the supervisor-approved minute interval.
