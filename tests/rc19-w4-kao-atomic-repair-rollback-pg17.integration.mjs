@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { test } from 'node:test'
-import { Client } from 'pg'
 import { createClient } from '@supabase/supabase-js'
 
 const sourcePath = 'tests/rc19-w4-kao-atomic-repair-rollback-pg17.integration.mjs'
@@ -13,6 +12,38 @@ const run = (command, args, options = {}) => execFileSync(command, args, {
   encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...options,
 }).trim()
 const sha256 = value => createHash('sha256').update(value).digest('hex')
+const exactSourceHash = path => {
+  const bytes = readFileSync(path)
+  const committed = execFileSync('git', ['show', `HEAD:${path}`], { stdio: ['ignore','pipe','pipe'] })
+  assert.ok(bytes.equals(committed), 'KAO_EXECUTED_SOURCE_DIFFERS_FROM_COMMIT')
+  return sha256(bytes)
+}
+
+function createReadOnlyPostgres(runtime) {
+  // Same job-local Docker/psql readback transport as the existing Combined probe.
+  assert.match(runtime.container, /^supabase_db_rc19-w4-[0-9]+-[0-9]+$/u)
+  const quote = value => {
+    assert.equal(typeof value, 'string', 'KAO_READBACK_PARAMETER_TYPE')
+    assert.match(value, /^[A-Za-z0-9_-]+$/u, 'KAO_READBACK_PARAMETER_INVALID')
+    return "'" + value + "'"
+  }
+  return {
+    async query(statement, params = []) {
+      assert.match(statement.trim(), /^select\s/iu, 'KAO_READBACK_SELECT_REQUIRED')
+      const sql = statement.replace(/\$(\d+)/gu, (_, index) => quote(params[Number(index) - 1]))
+      const output = execFileSync('docker', [
+        'exec', '-i', runtime.container, 'psql', '-X', '-U', 'postgres', '-d', 'postgres',
+        '-v', 'ON_ERROR_STOP=1', '-Atq',
+      ], {
+        input: "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SELECT COALESCE(json_agg(row_to_json(q)), '[]'::json)::text FROM (" + sql + ") q; COMMIT;",
+        encoding: 'utf8', stdio: ['pipe','pipe','pipe'], timeout: 30000,
+      }).trim()
+      const rows = JSON.parse(output)
+      assert.ok(Array.isArray(rows), 'KAO_READBACK_ROWS_REQUIRED')
+      return { rows }
+    },
+  }
+}
 const required = name => {
   const value = process.env[name]?.trim()
   assert.ok(value, `KAO_REQUIRED_ENV_${name}`)
@@ -134,28 +165,30 @@ function mutationPayload(fixture, runtime, key, expectedVersion = fixture.versio
 }
 
 async function snapshot(client, fixture) {
-  await client.query('BEGIN READ ONLY')
-  try {
-    const identity = await client.query(`
-      SELECT current_database() AS database, current_setting('server_version_num')::integer AS server_version_num,
-             (SELECT marker FROM public.rc19_w4_application_runtime_probe WHERE marker=$1) AS marker
-    `, [process.env.RC19_W4_RUNTIME_DATABASE_MARKER])
-    assert.equal(identity.rows[0]?.database, 'postgres', 'KAO_READBACK_DATABASE_IDENTITY_MISMATCH')
-    assert.equal(Math.trunc(identity.rows[0]?.server_version_num / 10000), 17, 'KAO_READBACK_POSTGRES_17_REQUIRED')
-    assert.equal(identity.rows[0]?.marker, process.env.RC19_W4_RUNTIME_DATABASE_MARKER, 'KAO_READBACK_MARKER_MISMATCH')
-    const parent = await client.query('SELECT to_jsonb(s) AS row FROM public.shifts s WHERE s.id=$1', [fixture.shiftId])
-    const segments = await client.query('SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY segment_index,id),\'[]\'::jsonb) AS rows FROM public.shift_staffing_segments s WHERE shift_id=$1', [fixture.shiftId])
-    const receipts = await client.query('SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY created_at,id),\'[]\'::jsonb) AS rows FROM private.rc19_w4_kao_repair_receipts r WHERE shift_id=$1', [fixture.shiftId])
-    const dependencies = await client.query('SELECT private.rc19_w4_kao_dependency_snapshot($1) AS value', [fixture.shiftId])
-    const source = await client.query('SELECT b.status AS batch_status,b.total_rows,b.imported_rows,r.row_number,r.outcome,r.source_row FROM public.schedule_import_batches b JOIN public.schedule_import_batch_rows r ON r.batch_id=b.id WHERE b.id=$1 AND r.row_number=2', [fixture.batchId])
-    return {
-      identity: identity.rows[0], parent: parent.rows[0]?.row ?? null,
-      segments: segments.rows[0]?.rows ?? [], receipts: receipts.rows[0]?.rows ?? [],
-      dependencies: dependencies.rows[0]?.value ?? null, source: source.rows[0] ?? null,
-    }
-  } finally {
-    await client.query('ROLLBACK')
-  }
+  // One SQL statement and transaction snapshot for every parent, child, dependency and source value.
+  const observed = await client.query(`
+    SELECT jsonb_build_object(
+      'identity', jsonb_build_object('database',current_database(),
+        'server_version_num',current_setting('server_version_num')::integer,
+        'marker',(SELECT marker FROM public.rc19_w4_application_runtime_probe WHERE marker=$1)),
+      'parent',(SELECT to_jsonb(s) FROM public.shifts s WHERE s.id=$2),
+      'segments',(SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY s.segment_index,s.id),'[]'::jsonb)
+        FROM public.shift_staffing_segments s WHERE s.shift_id=$2),
+      'receipts',(SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.created_at,r.id),'[]'::jsonb)
+        FROM private.rc19_w4_kao_repair_receipts r WHERE r.shift_id=$2),
+      'dependencies',private.rc19_w4_kao_dependency_snapshot($2),
+      'source',(SELECT jsonb_build_object('batch_status',b.status,'total_rows',b.total_rows,
+        'imported_rows',b.imported_rows,'row_number',r.row_number,'outcome',r.outcome,'source_row',r.source_row)
+        FROM public.schedule_import_batches b JOIN public.schedule_import_batch_rows r ON r.batch_id=b.id
+        WHERE b.id=$3 AND r.row_number=2)
+    ) AS snapshot
+  `, [process.env.RC19_W4_RUNTIME_DATABASE_MARKER, fixture.shiftId, fixture.batchId])
+  assert.equal(observed.rows.length,1,'KAO_SNAPSHOT_CARDINALITY')
+  const state = observed.rows[0].snapshot
+  assert.equal(state.identity.database,'postgres','KAO_READBACK_DATABASE_IDENTITY_MISMATCH')
+  assert.equal(Math.trunc(state.identity.server_version_num / 10000),17,'KAO_READBACK_POSTGRES_17_REQUIRED')
+  assert.equal(state.identity.marker,process.env.RC19_W4_RUNTIME_DATABASE_MARKER,'KAO_READBACK_MARKER_MISMATCH')
+  return state
 }
 
 async function expectRpcFailure(actor, functionName, args, code, operation) {
@@ -178,16 +211,14 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
 
   const runtime = runtimeConfiguration()
   const applicationSha = run('git', ['rev-parse', 'HEAD'])
-  const migrationSha256 = sha256(run('git', ['show', `HEAD:${migrationPath}`]))
-  const moduleSha256 = sha256(run('git', ['show', `HEAD:${sourcePath}`]))
+  const migrationSha256 = exactSourceHash(migrationPath)
+  const moduleSha256 = exactSourceHash(sourcePath)
   const expectedSha = process.env.RC19_W4_APPLICATION_SHA?.trim()
     ?? process.env.RC19_W4_TEMPORAL_APPLICATION_SHA?.trim()
   assert.ok(expectedSha, 'KAO_REVIEWED_APPLICATION_SHA_REQUIRED')
   assert.equal(applicationSha, expectedSha, 'KAO_CHECKED_OUT_APPLICATION_SHA_MISMATCH')
 
-  const pg = new Client({ connectionString: runtime.databaseUrl, connectionTimeoutMillis: 5000,
-    application_name: 'rc19-w4-kao-repair-rollback-acceptance' })
-  await pg.connect()
+  const pg = createReadOnlyPostgres(runtime)
   const service = createClient(runtime.apiUrl, runtime.serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
   })
@@ -195,7 +226,7 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
     suite: 'rc19-w4-kao-atomic-repair-rollback-pg17', status: 'RUNNING',
     application_sha: applicationSha, test_module_sha256: moduleSha256,
     migration_sha256: migrationSha256, runtime_marker: runtime.marker,
-    database_container: runtime.container, actors: {}, fixtures: {}, cases: [],
+    database_container: runtime.container, credentials_included: false, actors: {}, fixtures: {}, cases: [],
   }
   const capture = async (id, operation) => {
     try {
@@ -470,6 +501,6 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
     }
     assert.equal(evidence.status, 'PASS', 'KAO_REPAIR_ROLLBACK_ACCEPTANCE_FAILED')
   } finally {
-    await pg.end()
+    // No persistent database client: each readback is a closed, read-only psql transaction.
   }
 })
