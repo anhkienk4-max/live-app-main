@@ -2621,6 +2621,95 @@ async function main() {
     negative_authorization: { tested: false, passed: false },
     evidence_scope: 'Issue #93 Owner clarification approves Daily 2-hour and Campaign 24-hour request timing, but leaves expiry and post-start behavior pending; no transition policy is inferred.',
     started_at: new Date().toISOString(), completed_at: new Date().toISOString(), status: 'BLOCKED' })
+  await executeCase('delta-d04-standalone-incident-workflow', 'Authenticated Admin and scoped actors',
+    'Actual record/review/correction without replacement for all operational roles, overnight business date, unknown late minutes, immutable notes, idempotency and no roster/payroll changes.', async () => {
+      const clock = JSON.parse(readDatabase(databaseContainer, `SELECT json_build_object('date',((statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-1)::text,'now',statement_timestamp())::text`))
+      const shiftId = await createShift(admin.client,service,brandIds[0],platformId,
+        `RC19 acceptance ${suffix} standalone D04`,clock.date,
+        [{...segment(1,'22:00','02:00','host'),required_support_count:1,required_technical_count:1}],null,null,
+        {startTime:'22:00',endTime:'02:00',requiredHostCount:1,requiredSupportCount:1,requiredTechnicalCount:1,manualFixture})
+      const bound = readDatabase(databaseContainer,`WITH bound AS (UPDATE public.shifts SET authoritative_agency_id=${sqlLiteral(agencyIds.inScope)}
+        WHERE id=${sqlLiteral(shiftId)} AND status='scheduled' AND status_mode='manual' RETURNING id) SELECT count(*) FROM bound`)
+      if(bound!=='1') stop('D04_STANDALONE_AGENCY_BIND_FAILED')
+      const segments = await requireNoError(await service.from('shift_staffing_segments').select('id,start_at,end_at').eq('shift_id',shiftId),'D04_STANDALONE_SEGMENTS_FAILED')
+      if(segments.length!==1) stop('D04_STANDALONE_SEGMENT_CARDINALITY')
+      const seg=segments[0]
+      const observed=new Date(Date.parse(seg.start_at)+5*60_000).toISOString()
+      if(Date.parse(observed)>Date.parse(clock.now)) stop('D04_STANDALONE_OBSERVED_FUTURE')
+      const assignments=[]
+      for(const [actor,role,type] of [[member,'host','late'],[memberSupport,'support','absent'],[leader,'technical','late']]){
+        const version=await requireNoError(await service.from('shifts').select('version').eq('id',shiftId).single(),'D04_STANDALONE_SHIFT_VERSION')
+        const registration=await requireNoError(await admin.client.rpc('manual_assign_shift_staff_to_segment',{
+          p_shift_id:shiftId,p_staffing_segment_id:seg.id,p_user_id:actor.id,p_role:role,p_expected_version:version.version,p_notes:'Synthetic standalone incident fixture'
+        }).single(),'D04_STANDALONE_ASSIGN_FAILED')
+        if(registration.user_id!==actor.id||registration.staffing_segment_id!==seg.id||registration.operational_role!==role) stop('D04_STANDALONE_ASSIGN_MISMATCH')
+        assignments.push({actor,role,type,registration})
+      }
+      const snapshot=()=>readDatabase(databaseContainer,`SELECT jsonb_build_object(
+        'shift',(SELECT to_jsonb(s) FROM public.shifts s WHERE id=${sqlLiteral(shiftId)}),
+        'registrations',(SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY id),'[]') FROM public.shift_registrations r WHERE shift_id=${sqlLiteral(shiftId)}),
+        'actual',(SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY id),'[]') FROM public.workforce_actual_segments a WHERE shift_id=${sqlLiteral(shiftId)}),
+        'payroll',(SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY p.id),'[]') FROM public.workforce_payroll_lines p JOIN public.workforce_actual_segments a ON a.id=p.segment_id WHERE a.shift_id=${sqlLiteral(shiftId)}),
+        'photos',(SELECT count(*) FROM public.self_attendance_photo_evidence WHERE shift_id=${sqlLiteral(shiftId)}))::text`)
+      const before=snapshot()
+      const call=(actor,args)=>actor.client.rpc('mutate_staff_incident_v1',args)
+      const deny=(result,code,reason)=>{if(result.error?.code!==code || !String(result.error.message).includes(reason)) stop('D04_STANDALONE_DENIAL_MISMATCH')}
+      const rows=[]
+      for(const item of assignments){
+        const args={p_action:'record',p_shift_id:shiftId,p_registration_id:item.registration.id,p_incident_id:null,p_expected_version:null,
+          p_incident_type:item.type,p_reason:'Synthetic manager observation, not an automatic photo inference',p_effective_at:observed,p_idempotency_key:randomUUID()}
+        deny(await call(member,args),'42501','INCIDENT_MANAGER_REQUIRED')
+        deny(await call(leaderOtherBrand,args),'42501','INCIDENT_SHIFT_SCOPE_DENIED')
+        const recorded=await requireNoError(await call(admin,args),'D04_STANDALONE_RECORD_FAILED')
+        const event=recorded.incident
+        if(!event?.id||!recorded.note_id||event.original_registration_id!==item.registration.id||event.original_staff_id!==item.actor.id
+          ||event.staffing_segment_id!==seg.id||event.operational_role!==item.role||event.business_date!==clock.date
+          ||event.review_state!=='pending'||event.verified_late_minutes!==null||event.version!==1) stop('D04_STANDALONE_RECORD_MISMATCH')
+        const replay=await requireNoError(await call(admin,args),'D04_STANDALONE_REPLAY_FAILED')
+        if(replay.replayed!==true||replay.incident.id!==event.id||replay.note_id!==recorded.note_id) stop('D04_STANDALONE_REPLAY_MISMATCH')
+        deny(await call(admin,{...args,p_reason:'Changed payload'}),'23505','IDEMPOTENCY_KEY_REUSED')
+        deny(await call(admin,{...args,p_idempotency_key:randomUUID(),p_incident_type:item.type==='absent'?'skip':item.type}),'23505','INCIDENT_ALREADY_RECORDED')
+        const review={...args,p_action:'confirm',p_incident_id:event.id,p_expected_version:1,p_incident_type:null,p_effective_at:null,
+          p_reason:'Synthetic authorized review; verified arrival minutes unavailable',p_idempotency_key:randomUUID()}
+        const confirmed=await requireNoError(await call(admin,review),'D04_STANDALONE_CONFIRM_FAILED')
+        if(confirmed.incident.review_state!=='confirmed'||confirmed.incident.version!==2||confirmed.incident.verified_late_minutes!==null) stop('D04_STANDALONE_CONFIRM_MISMATCH')
+        deny(await call(admin,{...review,p_idempotency_key:randomUUID()}),'40001','INCIDENT_VERSION_CONFLICT')
+        let expectedVersion=2,expectedState='confirmed',expectedType=item.type
+        if(item.role==='host'){
+          const corrected=await requireNoError(await call(admin,{...review,p_action:'correct',p_expected_version:2,p_incident_type:'late',
+            p_reason:'Synthetic correction requires another review',p_idempotency_key:randomUUID()}),'D04_STANDALONE_CORRECT_FAILED')
+          if(corrected.incident.review_state!=='corrected'||corrected.incident.version!==3) stop('D04_STANDALONE_CORRECT_MISMATCH')
+          const rejected=await requireNoError(await call(admin,{...review,p_action:'reject',p_expected_version:3,p_idempotency_key:randomUUID()}),'D04_STANDALONE_REJECT_FAILED')
+          if(rejected.incident.review_state!=='rejected'||rejected.incident.version!==4) stop('D04_STANDALONE_REJECT_MISMATCH')
+          expectedVersion=4;expectedState='rejected'
+        }
+        rows.push({id:event.id,noteId:recorded.note_id,role:item.role,staffId:item.actor.id,assignmentId:item.registration.id,expectedVersion,expectedState,expectedType})
+      }
+      const after=snapshot()
+      if(before!==after) stop('D04_STANDALONE_ROSTER_ACTUAL_PAYROLL_CHANGED')
+      const listed=await requireNoError(await admin.client.rpc('list_shift_standalone_incidents_v1',{p_shift_id:shiftId}),'D04_STANDALONE_LIST_FAILED')
+      if(listed.length!==3) stop('D04_STANDALONE_LIST_MISMATCH')
+      const unauthorized=await member.client.rpc('list_shift_standalone_incidents_v1',{p_shift_id:shiftId})
+      deny(unauthorized,'42501','INCIDENT_MANAGER_REQUIRED')
+      for(const row of rows){
+        const persisted=JSON.parse(readDatabase(databaseContainer,`SELECT jsonb_build_object(
+          'version',i.version,'state',i.review_state,'type',i.incident_type,'staff',i.original_staff_id,'assignment',i.original_registration_id,
+          'role',i.operational_role,'date',i.business_date,'late',i.verified_late_minutes,'replacement',i.replacement_registration_id,
+          'note_count',(SELECT count(*) FROM public.shift_operational_notes n WHERE n.id=${sqlLiteral(row.noteId)} AND n.canonical_incident_id=i.id AND n.shift_id=i.shift_id AND n.note='Staff event recorded for authorized review.'),
+          'revision_count',(SELECT count(*) FROM private.rc19_standalone_incident_revisions rev WHERE rev.incident_id=i.id),
+          'first_state',(SELECT snapshot->>'review_state' FROM private.rc19_standalone_incident_revisions WHERE incident_id=i.id AND version=1),
+          'overnight',(s.end_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date>i.business_date)::text
+          FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE i.id=${sqlLiteral(row.id)}::uuid`))
+        if(persisted.version!==row.expectedVersion||persisted.state!==row.expectedState||persisted.type!==row.expectedType
+          ||persisted.staff!==row.staffId||persisted.assignment!==row.assignmentId||persisted.role!==row.role||persisted.date!==clock.date
+          ||persisted.late!==null||persisted.replacement!==null||persisted.note_count!==1||persisted.revision_count!==row.expectedVersion
+          ||persisted.first_state!=='pending'||persisted.overnight!==true) stop('D04_STANDALONE_EXACT_POSTGRES_MISMATCH')
+      }
+      return {actual:{rpc_code:'D04_STANDALONE_OK',diagnostics:{roles:rows.map(row=>row.role),exact_rows:rows.length,
+        confirmed:rows.filter(row=>row.expectedState==='confirmed').length,rejected:rows.filter(row=>row.expectedState==='rejected').length,
+        unknown_late_minutes:true,roster_actual_payroll_unchanged:before===after,overnight_business_date:clock.date}},
+        database_readback:{status:'passed',matches_expected:true},negative_authorization:{tested:true,passed:true}}
+    })
   await executeCase('external-summary-approval-revisions-privacy-retry', 'Member submitter and Admin reviewer',
     'Authenticated draft/submit/approve calls create replay receipts, immutable approved revision data and an external projection without personnel details.', async () => {
       const externalActor = memberSupport

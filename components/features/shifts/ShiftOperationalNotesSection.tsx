@@ -8,6 +8,7 @@ import type {
   ShiftRegistration,
   User,
 } from '@/lib/types/database.types'
+import { StandaloneIncidentPanel } from '@/components/features/shifts/StandaloneIncidentPanel'
 import { shiftNoteService } from '@/lib/services/shiftNoteService'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -73,8 +74,8 @@ const CATEGORY_TEMPLATES: CategoryTemplate[] = [
     labelEn: 'Attendance',
     icon: Clock,
     colorClass: 'border-amber-200 bg-amber-50 text-amber-800',
-    defaultTextVi: 'Nhân sự đi trễ 15 phút do sự cố giao thông.',
-    defaultTextEn: 'Staff arrived 15 minutes late due to traffic.',
+    defaultTextVi: 'Ghi rõ sự kiện, thời điểm quan sát và thông tin đã xác minh.',
+    defaultTextEn: 'Record the event, observed time and verified facts.',
   },
   {
     category: 'swap',
@@ -731,6 +732,7 @@ export function ShiftOperationalNotesSection({
 
   return (
     <div className="space-y-4" data-testid="shift-operational-notes-section">
+      {isLeaderOrAdmin && currentUser && <StandaloneIncidentPanel key={shift.id+':'+currentUser.id} shiftId={shift.id} registrations={registrations} onChanged={()=>{void loadNotes()}} />}
       {schemaUnavailable ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900" data-testid="shift-notes-schema-unavailable">
           <div className="flex items-center gap-2 font-semibold">
