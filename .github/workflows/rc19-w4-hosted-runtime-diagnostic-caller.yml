@@ -33,7 +33,7 @@ jobs:
       - name: Verify exact application and reusable harness pins
         id: reviewed
         env:
-          PINNED_HARNESS_SHA: e33714bbf8b45952cd4fde73dea15d1779815003
+          PINNED_HARNESS_SHA: 66ec049cb69cd2da9f702b59fdb9fdea8c1f8752
         run: |
           set -euo pipefail
           marker=.github/rc19-w4-runtime-diagnostic.json
@@ -63,9 +63,9 @@ jobs:
     name: Call exact-SHA bounded disposable runtime diagnostic
     needs: verify-diagnostic-pins
     if: github.ref == 'refs/heads/integration/rc19-w4-codex02'
-    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@e33714bbf8b45952cd4fde73dea15d1779815003
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@66ec049cb69cd2da9f702b59fdb9fdea8c1f8752
     with:
-      harness_sha: e33714bbf8b45952cd4fde73dea15d1779815003
+      harness_sha: 66ec049cb69cd2da9f702b59fdb9fdea8c1f8752
       application_sha: ${{ needs.verify-diagnostic-pins.outputs.application_sha }}
       run_browser_uat: ${{ fromJSON(needs.verify-diagnostic-pins.outputs.browser_uat) }}
       diagnostic_only: true
