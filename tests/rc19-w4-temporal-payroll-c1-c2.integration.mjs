@@ -452,6 +452,10 @@ test('RC19 W4 C1/C2: payroll rate, lock and own-payslip authorization', async ()
     const lockedLines = await readLines()
     const forbiddenRecalc = await postPayroll(administrator, { action: 'auto_calculate_draft', period_id: periodId })
     assert.equal(forbiddenRecalc.status, 409, 'C1_LOCKED_RECALC_MUST_FAIL')
+    const lockedVoid = await postPayroll(administrator, { action: 'void_line', period_id: periodId,
+      line_id: lockedLines[0].id, expected_version: lockedLines[0].version,
+      request_id: randomUUID(), reason: 'Synthetic locked payroll line must remain immutable' })
+    assert.equal(lockedVoid.status, 409, 'C1_LOCKED_VOID_MUST_FAIL')
     assert.deepEqual(await readLines(), lockedLines, 'C1_LOCKED_PAYROLL_CHANGED')
     const payslip = createMyPayslipHandler({ createClient: () => service, resolveUser, isEnabled: () => true })
     const getPayslip = (actor, query = '') => payslip.GET(new Request(`http://127.0.0.1/api/workforce/my-payslip${query}`, {
@@ -480,6 +484,12 @@ test('RC19 W4 C1/C2: payroll rate, lock and own-payslip authorization', async ()
     assert.ok([401, 403].includes(anonymous.status), 'C2_ANONYMOUS_PAYSLIP_NOT_DENIED')
     const leaderMutation = await postPayroll(leader, { action: 'auto_calculate_draft', period_id: periodId })
     assert.equal(leaderMutation.status, 403, 'C2_UNGRANTED_LEADER_MUTATION_NOT_DENIED')
+    const memberRead = await getPayroll(member)
+    assert.equal(memberRead.status, 403, 'C2_MEMBER_PAYROLL_READ_NOT_DENIED')
+    const selfRate = await postPayroll(creator, { action: 'register_rate', staff_id: creator.businessUserId,
+      operational_role: 'technical', effective_from: shiftDate, effective_through: null, vnd_per_hour: 360000,
+      overtime_multiplier_basis_points: 10000, approval_note: 'Synthetic self approval must be denied' })
+    assert.equal(selfRate.status, 403, 'C2_ADMIN_SELF_RATE_APPROVAL_NOT_DENIED')
     mkdirSync(evidenceDir, { recursive: true })
     const evidence = { schema: 'rc19-w4-temporal-payroll-c1-c2/v1', status: 'PASS',
       application_sha: actualApplicationSha, module_sha256: testModuleSha256, runtime_marker: marker,
@@ -488,8 +498,10 @@ test('RC19 W4 C1/C2: payroll rate, lock and own-payslip authorization', async ()
       retry_recalculation_count: retry.recalculated_count,
       postgres_readback: { initial_lines: initialLines, period: lockedPeriod.rows[0], lines: lockedLines },
       negative_authorization: { forged_owner_status: forged.status, member_payroll_status: memberAdmin.status,
-        leader_payroll_status: leaderRead.status, leader_mutation_status: leaderMutation.status,
-        anonymous_status: anonymous.status, locked_recalculation_status: forbiddenRecalc.status }, credentials_included: false }
+        member_payroll_read_status: memberRead.status, leader_payroll_status: leaderRead.status,
+        leader_mutation_status: leaderMutation.status, self_rate_status: selfRate.status,
+        anonymous_status: anonymous.status, locked_recalculation_status: forbiddenRecalc.status,
+        locked_void_status: lockedVoid.status }, credentials_included: false }
     writeFileSync(join(evidenceDir, `rc19-w4-temporal-payroll-c1-c2-${marker}.json`),
       `${JSON.stringify(evidence, null, 2)}\n`, { flag: 'wx' })
   } catch (error) {
