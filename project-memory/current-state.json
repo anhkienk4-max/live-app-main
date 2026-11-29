@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "main",
-    "head": "0f1478d4f01565a51dfed87b8a29a73d492c66d9",
+    "head": "51f617ce91af1ce119d4b2a0e41679bb261a6014",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -132,9 +132,9 @@
         "lib": 311,
         "scripts": 200,
         "supabase": 177,
-        "tests": 439
+        "tests": 440
       },
-      "total": 1431
+      "total": 1432
     },
     "tests": {
       "files": [
@@ -653,5 +653,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-11-29T08:47:37Z"
+  "synced_at": "2026-11-29T08:51:18Z"
 }
