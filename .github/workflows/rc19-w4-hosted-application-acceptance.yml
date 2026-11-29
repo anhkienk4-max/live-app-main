@@ -144,6 +144,9 @@ jobs:
               install -D "tests/rc19-w4-temporal-payroll-$probe.integration.mjs" "$app_dir/tests/rc19-w4-temporal-payroll-$probe.integration.mjs"
             done
           fi
+          if [[ "${{ inputs.targeted_batch }}" == "COMBINED_LIFECYCLE_SCOPED_ONLY" ]]; then
+            install -D tests/rc19-w4-combined-hosted-probe.integration.mjs "$app_dir/tests/rc19-w4-combined-hosted-probe.integration.mjs"
+          fi
           [[ "$(git -C "$app_dir" rev-parse HEAD)" == "$EXPECTED_APPLICATION_SHA" ]]
 
       - name: Install checksum-pinned Supabase CLI 3.4.0
@@ -977,6 +980,55 @@ jobs:
             mv "$probe_results/final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
             [[ "$probe_status" == "PASS" ]]
             exit $?
+          fi
+
+          if [[ "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" ]]; then
+            [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" && -z "$REQUESTED_BROWSER_GREP" ]] || {
+              echo "::error::Combined scoped probe requires bounded browser diagnostic mode"; exit 1;
+            }
+            export RC19_W4_TEMPORAL_APPLICATION_SHA="$EXPECTED_APPLICATION_SHA"
+            export RC19_W4_TEMPORAL_EVIDENCE_DIR="$RUNNER_TEMP/rc19-w4-combined-evidence"
+            mkdir -p "$RC19_W4_TEMPORAL_EVIDENCE_DIR"
+            module="$PWD/tests/rc19-w4-combined-hosted-probe.integration.mjs"
+            module_hash="$(sha256sum "$module" | cut -d' ' -f1)"
+            log="$RUNNER_TEMP/rc19-w4-combined.tap"
+            probe_exit=0
+            pnpm exec node --import "$PWD/tests/typescript-alias-loader.mjs" --test --test-isolation=none --test-reporter=tap "$module" > "$log" 2>&1 || probe_exit=$?
+            evidence="$(find "$RC19_W4_TEMPORAL_EVIDENCE_DIR" -maxdepth 1 -type f -name 'rc19-w4-combined-lifecycle-*.json' -print -quit)"
+            if [[ "$probe_exit" -eq 0 && -n "$evidence" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" '
+              .schema=="rc19-w4-combined-lifecycle/v2" and .status=="SCOPED_PASS" and .credentials_included==false and
+              .application_sha==$sha and .runtime_marker==$marker and .module_sha256==$digest and
+              (.steps | keys | sort)==(["import","calendar_browser","staffing","assignment","authenticated_attendance","actual_work","approval","payroll","reporting","live_monitoring"]|sort) and
+              ([.steps[]]|all(.=="PASS")) and (.limitations|length)>0 and
+              (.attendance.postgres_readback|length)==2 and (.browser|length)>0 and ([.browser[]]|all(.==true))
+            ' "$evidence" >/dev/null; then
+              jq --slurpfile evidence "$evidence" --arg hash "$module_hash" '
+                .scope="combined-lifecycle-scoped-diagnostic" | .strict_acceptance=false | .browser_uat_requested=true |
+                .steps.combined_lifecycle={status:"SCOPED_PASS",full_06_05:false,source_sha:"4381142b3fbd4274040b8461beab2182d0a8e3f4",module_sha256:$hash,evidence:$evidence[0]} |
+                .steps.application={status:"not_run",reason:"COMBINED_SCOPED_ONLY"}
+              ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-combined-final.json"
+              mv "$RUNNER_TEMP/rc19-w4-combined-final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+              echo "Combined lifecycle: SCOPED_PASS (not full 06.05)" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            python3 - "$log" "$probe_exit" "$module_hash" "$RUNNER_TEMP/rc19-w4-combined-failure.json" <<'PY'
+          import json, re, sys
+          from pathlib import Path
+          log, exit_code, digest, output = sys.argv[1:]
+          raw = Path(log).read_text(errors="replace")
+          stage = re.search(r"A2_FAILURE_STAGE=([a-z_]{1,80})", raw)
+          code = re.search(r"\b((?:COMBINED|A2|SHIFT|SYNTHETIC|SEGMENT|LEADER|PAYROLL|WORKFORCE|POSTGRES|AUTHENTICATED|DATABASE|RUNTIME)_[A-Z0-9_]{3,110}(?::(?:HTTP_[0-9]{3}(?::[A-Z0-9_]{0,80})?|[0-9A-Z]{5}))?)\b", raw)
+          result = {"status":"FAIL","full_06_05":False,"source_sha":"4381142b3fbd4274040b8461beab2182d0a8e3f4","exit_code":int(exit_code),"module_sha256":digest,"failure_stage":stage.group(1) if stage else "unresolved","safe_error_code":code.group(1) if code else ("ERR_MODULE_NOT_FOUND" if "ERR_MODULE_NOT_FOUND" in raw else "UNRESOLVED"),"raw_log_in_artifact":False}
+          Path(output).write_text(json.dumps(result))
+          PY
+            jq --slurpfile failure "$RUNNER_TEMP/rc19-w4-combined-failure.json" '
+              .scope="combined-lifecycle-scoped-diagnostic" | .strict_acceptance=false | .browser_uat_requested=true |
+              .steps.combined_lifecycle=$failure[0] |
+              .steps.application={status:"not_run",reason:"COMBINED_SCOPED_ONLY"}
+            ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-combined-final.json"
+            mv "$RUNNER_TEMP/rc19-w4-combined-final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+            echo "Combined lifecycle: FAIL; see sanitized stage/code" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
 
           temporal_status="NOT_RUN"
