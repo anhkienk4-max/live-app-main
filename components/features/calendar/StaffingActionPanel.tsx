@@ -34,8 +34,8 @@ const roles: OperationalRole[] = ['host', 'support', 'technical']
 const candidatePageSize = 20
 const availabilityLabels: Record<CandidateViewRow['availability'], string> = {
   available: 'Không có lịch xung đột tại thời điểm kiểm tra',
-  conflict: 'Trùng ca khác',
-  already_on_shift: 'Đã đăng ký/phân công trong ca',
+  conflict: 'Trùng thời gian làm việc',
+  already_on_shift: 'Đã đăng ký/phân công hoặc không đủ điều kiện trong ca',
   unchecked: 'Chưa kiểm tra lịch (chế độ mock)',
 }
 const staffingSegmentLabel = (segment: ShiftStaffingSegmentOption) =>
@@ -112,9 +112,17 @@ export function StaffingActionPanel({ shift, users, onUpdated }: Props) {
     return () => { active = false }
   }, [ownerKey, canAssign, shift.id, segmentKey, readRevision])
 
+  const allSegments = segmentSnapshot?.key === segmentKey ? segmentSnapshot.items : []
+  const roleSegments = allSegments.filter(segment => (role === 'host' ? segment.required_host_count
+    : role === 'support' ? segment.required_support_count : segment.required_technical_count) > 0)
+  const selectedSegment = roleSegments.length === 1 ? roleSegments[0] : roleSegments.find(segment => segment.id === staffingSegmentId)
+  const segmentReadReady = getAuthMode() === 'mock' || segmentSnapshot?.key === segmentKey
+  const segmentReadFailed = segmentError?.key === segmentKey
+  const selectedSegmentId = selectedSegment?.id
+  const candidateSegmentReady = segmentReadReady && !segmentReadFailed && (allSegments.length === 0 || Boolean(selectedSegmentId))
   const normalizedSearch = debouncedSearch
   const searchSettled = normalizedSearch === search.trim()
-  const candidateKey = `${scope}:${shift.version ?? 'no-version'}:${role}:${normalizedSearch}:${candidatePage}`
+  const candidateKey = JSON.stringify([scope, shift.version ?? null, role, selectedSegmentId ?? null, candidateSegmentReady, normalizedSearch, candidatePage, readRevision])
   const hasCurrentSnapshot = snapshot?.scope === scope && snapshot.version === shift.version
   const rows = React.useMemo(() => hasCurrentSnapshot ? snapshot!.rows : [], [hasCurrentSnapshot, snapshot])
 
@@ -131,9 +139,9 @@ export function StaffingActionPanel({ shift, users, onUpdated }: Props) {
   }, [ownerKey, canAssign, hasCurrentSnapshot, shift, role, users, rows, normalizedSearch, candidatePage, candidateKey])
 
   React.useEffect(() => {
-    if (!ownerKey || !canAssign || !hasCurrentSnapshot || getAuthMode() !== 'supabase') return
+    if (!ownerKey || !canAssign || !hasCurrentSnapshot || !candidateSegmentReady || getAuthMode() !== 'supabase') return
     let active = true
-    void readStaffingCandidates({ shiftId: shift.id, role, search: normalizedSearch, page: candidatePage, pageSize: candidatePageSize })
+    void readStaffingCandidates({ shiftId: shift.id, staffingSegmentId: selectedSegmentId, role, search: normalizedSearch, page: candidatePage, pageSize: candidatePageSize })
         .then(result => {
           if (!active) return
           setCandidateSnapshot({ key: candidateKey, total: result.total,
@@ -154,22 +162,23 @@ export function StaffingActionPanel({ shift, users, onUpdated }: Props) {
           }
         })
     return () => { active = false }
-  }, [ownerKey, canAssign, hasCurrentSnapshot, shift, rows, role, users, normalizedSearch, candidatePage, candidateKey])
+  }, [ownerKey, canAssign, hasCurrentSnapshot, candidateSegmentReady, selectedSegmentId, shift, rows, role, users, normalizedSearch, candidatePage, candidateKey])
 
   if (!canAssign && !canReview) return null
 
   const capacities = getShiftRoleCapacities(shift, rows)
-  const currentCapacity = capacities.find(item => item.role === role)
+  const currentCapacity = selectedSegment ? (() => {
+    const required = role === 'host' ? selectedSegment.required_host_count
+      : role === 'support' ? selectedSegment.required_support_count : selectedSegment.required_technical_count
+    const scoped = rows.filter(reg => reg.staffing_segment_id === selectedSegment.id && reg.operational_role === role)
+    const approved = scoped.filter(reg => reg.status === 'approved' || reg.status === 'manually_assigned').length
+    const pending = scoped.filter(reg => reg.status === 'pending').length
+    return { role, required, approved, pending, remaining: Math.max(0, required - approved) }
+  })() : capacities.find(item => item.role === role)
   const pending = rows.filter(reg => reg.status === 'pending')
   const assigned = rows.filter(reg => reg.status === 'approved' || reg.status === 'manually_assigned')
   const candidateData = getAuthMode() === 'mock' ? mockCandidateSnapshot : (candidateSnapshot?.key === candidateKey ? candidateSnapshot : null)
   const candidate = candidateData?.items.find(item => item.user_id === userId && item.availableForAssignment)
-  const allSegments = segmentSnapshot?.key === segmentKey ? segmentSnapshot.items : []
-  const roleSegments = allSegments.filter(segment => (role === 'host' ? segment.required_host_count
-    : role === 'support' ? segment.required_support_count : segment.required_technical_count) > 0)
-  const selectedSegment = roleSegments.length === 1 ? roleSegments[0] : roleSegments.find(segment => segment.id === staffingSegmentId)
-  const segmentReadReady = getAuthMode() === 'mock' || segmentSnapshot?.key === segmentKey
-  const segmentReadFailed = segmentError?.key === segmentKey
 
   // CRITICAL FIX: Voluntary registration cutoff (shift.registration_locked) MUST NOT block Admin/Leader manual assignment.
   const canStartAssignment = canAssign && searchSettled && hasCurrentSnapshot && candidateData && versionReady &&
@@ -384,7 +393,7 @@ export function StaffingActionPanel({ shift, users, onUpdated }: Props) {
           {getAuthMode() === 'supabase' && allSegments.length > 0 && roleSegments.length === 0 && <p role="alert" className="text-xs text-red-700">Không có phân đoạn nào định biên vai trò đã chọn.</p>}
           {getAuthMode() === 'supabase' && roleSegments.length === 1 && <p className="text-xs text-slate-600">Phân đoạn phù hợp: {staffingSegmentLabel(roleSegments[0])}</p>}
           {getAuthMode() === 'supabase' && roleSegments.length > 1 && <label className="block text-xs">Phân đoạn phân công
-            <select aria-label="Chọn phân đoạn phân công" className="mt-1 w-full rounded border bg-white p-2 text-sm" value={staffingSegmentId} onChange={event => { setStaffingSegmentId(event.target.value); setDecision(null) }}>
+            <select aria-label="Chọn phân đoạn phân công" className="mt-1 w-full rounded border bg-white p-2 text-sm" value={staffingSegmentId} onChange={event => { setStaffingSegmentId(event.target.value); setCandidatePage(1); setUserId(''); setDecision(null) }}>
               <option value="">Chọn phân đoạn phù hợp…</option>
               {roleSegments.map(segment => <option key={segment.id} value={segment.id}>{staffingSegmentLabel(segment)}</option>)}
             </select>
