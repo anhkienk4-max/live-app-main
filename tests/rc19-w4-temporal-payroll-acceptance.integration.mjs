@@ -1,3 +1,4 @@
+// Integration fixture adaptation of ec83a1a954e016e6c6d47ccc2296c9867add51d5; canonical Agency seed and independent historical date only.
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -6,6 +7,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
+import { seedTemporalAgencyFixture } from './rc19-w4-temporal-agency-fixture.mjs'
 import { createAuthIdentity, isAuthBusinessIdentityConsistent, mapAuthIdentityToBusinessUser } from '../lib/auth/authIdentity.ts'
 import { createWorkforceActualHandler } from '../lib/server/workforceActualHandler.ts'
 import { createWorkforcePayrollHandler } from '../lib/server/workforcePayrollHandler.ts'
@@ -261,7 +263,7 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
     const latestBusinessDate = `${latestBusinessDateParts.year}-${latestBusinessDateParts.month}-${latestBusinessDateParts.day}`
     const candidateDate = await pool.query(`
       select d::date::text as date
-      from generate_series(date '2026-11-10', $1::date, interval '1 day') d
+      from generate_series(date '2026-11-10', $1::date - interval '1 day', interval '1 day') d
       where not exists (
         select 1 from public.workforce_payroll_periods p
         where p.period_start = d::date and p.period_end = d::date
@@ -297,6 +299,8 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
     const shiftRepository = createSupabaseShiftRepository(creator.client)
     const shift = await shiftRepository.create(parsed.validShifts[0])
     assert.ok(shift.id, 'SHIFT_FIXTURE_CREATE_FAILED')
+    seedTemporalAgencyFixture({ databaseContainer, marker, shiftId: shift.id, brandId, shiftDate,
+      actorIds: [leader.businessUserId, member.businessUserId] })
     const staffingSegments = requireOk(await service.from('shift_staffing_segments')
       .select('id,shift_id,segment_index,start_at,end_at').eq('shift_id', shift.id), 'STAFFING_SEGMENT_FIXTURE_READBACK')
     assert.equal(staffingSegments.length, 1, 'SINGLE_ASSIGNED_SEGMENT_REQUIRED')

@@ -138,6 +138,12 @@ jobs:
           install -D playwright.rc19-w4-hosted-acceptance.config.ts "$app_dir/playwright.rc19-w4-hosted-acceptance.config.ts"
           install -D tests/rc19-w4-temporal-payroll-acceptance.integration.mjs \
             "$app_dir/tests/rc19-w4-temporal-payroll-acceptance.integration.mjs"
+          install -D tests/rc19-w4-temporal-agency-fixture.mjs "$app_dir/tests/rc19-w4-temporal-agency-fixture.mjs"
+          if [[ "${{ inputs.targeted_batch }}" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" ]]; then
+            for probe in a2 b1-b2 c1-c2; do
+              install -D "tests/rc19-w4-temporal-payroll-$probe.integration.mjs" "$app_dir/tests/rc19-w4-temporal-payroll-$probe.integration.mjs"
+            done
+          fi
           [[ "$(git -C "$app_dir" rev-parse HEAD)" == "$EXPECTED_APPLICATION_SHA" ]]
 
       - name: Install checksum-pinned Supabase CLI 3.4.0
@@ -904,6 +910,66 @@ jobs:
             "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" \
             > "$RUNNER_TEMP/rc19-w4-app-artifact/next.json"
           mv "$RUNNER_TEMP/rc19-w4-app-artifact/next.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+
+          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" ]]; then
+            [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "false" && "$DIAGNOSTIC_BROWSER_UAT" == "false" && -z "$REQUESTED_BROWSER_GREP" ]] || {
+              echo "::error::Temporal probes require bounded non-browser diagnostic mode"; exit 1;
+            }
+            export RC19_W4_TEMPORAL_APPLICATION_SHA="$EXPECTED_APPLICATION_SHA"
+            probe_status=PASS
+            probe_results="$RUNNER_TEMP/rc19-w4-temporal-probe-results"
+            mkdir -p "$probe_results"
+            for probe in acceptance a2 b1-b2 c1-c2; do
+              export RC19_W4_TEMPORAL_EVIDENCE_DIR="$probe_results/$probe"
+              mkdir -p "$RC19_W4_TEMPORAL_EVIDENCE_DIR"
+              module="$PWD/tests/rc19-w4-temporal-payroll-$probe.integration.mjs"
+              module_hash="$(sha256sum "$module" | cut -d' ' -f1)"
+              log="$probe_results/$probe.tap"
+              probe_exit=0
+              pnpm exec node --import "$PWD/tests/typescript-alias-loader.mjs" --test --test-isolation=none --test-reporter=tap "$module" > "$log" 2>&1 || probe_exit=$?
+              evidence="$(find "$RC19_W4_TEMPORAL_EVIDENCE_DIR" -maxdepth 1 -type f -name 'rc19-w4-temporal-payroll-*.json' -print -quit)"
+              if [[ "$probe_exit" -eq 0 && -n "$evidence" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" '
+                .status == "PASS" and .credentials_included == false and
+                (.application_sha // .source_application_sha) == $sha and
+                (.runtime_marker // .runtime.marker) == $marker and
+                (.module_sha256 // .test_module.sha256) == $digest
+              ' "$evidence" >/dev/null; then
+                jq -n --arg probe "$probe" --arg digest "$module_hash" --slurpfile evidence "$evidence" '{probe:$probe,status:"PASS",exit_code:0,module_sha256:$digest,evidence:$evidence[0]}' > "$probe_results/$probe.json"
+              else
+                probe_status=FAIL
+                python3 - "$log" "$probe" "$module_hash" "$probe_exit" "$probe_results/$probe.json" <<'PY'
+          import json, re, sys
+          from pathlib import Path
+          log, probe, digest, exit_code, output = sys.argv[1:]
+          raw = Path(log).read_text(errors="replace")
+          stage = re.search(r"(?:A2|B1_B2|C1_C2)_FAILURE_STAGE=([a-z_]{1,80})", raw)
+          code = re.search(r"\b([A-Z][A-Z0-9_]{5,100}:(?:HTTP_[0-9]{3}(?::[A-Z0-9_]{0,80})?|[0-9A-Z]{5}))\b", raw)
+          result = {"probe": probe, "status": "FAIL", "exit_code": int(exit_code), "module_sha256": digest,
+                    "failure_stage": stage.group(1) if stage else "unresolved",
+                    "safe_error_code": code.group(1) if code else ("ERR_MODULE_NOT_FOUND" if "ERR_MODULE_NOT_FOUND" in raw else "UNRESOLVED"),
+                    "raw_log_in_artifact": False}
+          Path(output).write_text(json.dumps(result))
+          PY
+                if [[ -n "$evidence" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" '
+                  .credentials_included == false and (.application_sha // .source_application_sha) == $sha and
+                  (.runtime_marker // .runtime.marker) == $marker and (.module_sha256 // .test_module.sha256) == $digest
+                ' "$evidence" >/dev/null; then
+                  jq --slurpfile evidence "$evidence" '.evidence=$evidence[0]' "$probe_results/$probe.json" > "$probe_results/$probe.tmp"
+                  mv "$probe_results/$probe.tmp" "$probe_results/$probe.json"
+                fi
+              fi
+              jq -r '"Temporal probe " + .probe + ": " + .status + " (exit " + (.exit_code|tostring) + ")"' "$probe_results/$probe.json" >> "$GITHUB_STEP_SUMMARY"
+            done
+            jq -s '.' "$probe_results/acceptance.json" "$probe_results/a2.json" "$probe_results/b1-b2.json" "$probe_results/c1-c2.json" > "$probe_results/all.json"
+            jq --arg status "$probe_status" --slurpfile probes "$probe_results/all.json" '
+              .scope="temporal-payroll-partial-probes" | .strict_acceptance=false | .browser_uat_requested=false |
+              .steps.temporal_payroll_probes={status:$status,scope:"partial_probes_not_full_02_09",lane01_source_sha:"753a2fe9a010946a2576cfb56015ec741d72b9db",probes:$probes[0]} |
+              .steps.application={status:"not_run",reason:"TEMPORAL_PROBES_ONLY"}
+            ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$probe_results/final.json"
+            mv "$probe_results/final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+            [[ "$probe_status" == "PASS" ]]
+            exit $?
+          fi
 
           temporal_status="NOT_RUN"
           if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_A1_A3_ONLY" || "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
