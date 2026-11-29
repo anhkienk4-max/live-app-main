@@ -139,8 +139,8 @@ jobs:
           install -D tests/rc19-w4-temporal-payroll-acceptance.integration.mjs \
             "$app_dir/tests/rc19-w4-temporal-payroll-acceptance.integration.mjs"
           install -D tests/rc19-w4-temporal-agency-fixture.mjs "$app_dir/tests/rc19-w4-temporal-agency-fixture.mjs"
-          if [[ "${{ inputs.targeted_batch }}" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" || "${{ inputs.targeted_batch }}" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" ]]; then
-            for probe in a2 a2-overnight b1-b2 c1-c2; do
+          if [[ "${{ inputs.targeted_batch }}" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" || "${{ inputs.targeted_batch }}" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" || "${{ inputs.targeted_batch }}" == "TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY" ]]; then
+            for probe in a2 a2-overnight b1-b2 c1-c2 a2-cohost c1-c2-changed-rate; do
               install -D "tests/rc19-w4-temporal-payroll-$probe.integration.mjs" "$app_dir/tests/rc19-w4-temporal-payroll-$probe.integration.mjs"
             done
           fi
@@ -911,7 +911,7 @@ jobs:
             > "$RUNNER_TEMP/rc19-w4-app-artifact/next.json"
           mv "$RUNNER_TEMP/rc19-w4-app-artifact/next.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
 
-          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" ]]; then
+          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "false" && "$DIAGNOSTIC_BROWSER_UAT" == "false" && -z "$REQUESTED_BROWSER_GREP" ]] || {
               echo "::error::Temporal probes require bounded non-browser diagnostic mode"; exit 1;
             }
@@ -922,6 +922,8 @@ jobs:
             probes=(acceptance a2 a2-overnight b1-b2 c1-c2)
             if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" ]]; then
               probes=(a2-overnight c1-c2)
+            elif [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY" ]]; then
+              probes=(a2-cohost c1-c2-changed-rate)
             fi
             result_files=()
             for probe in "${probes[@]}"; do
@@ -969,7 +971,7 @@ jobs:
             jq -s '.' "${result_files[@]}" > "$probe_results/all.json"
             jq --arg status "$probe_status" --slurpfile probes "$probe_results/all.json" '
               .scope="temporal-payroll-partial-probes" | .strict_acceptance=false | .browser_uat_requested=false |
-              .steps.temporal_payroll_probes={status:$status,scope:"partial_probes_not_full_02_09",lane01_source_sha:"28c0d0d843db9906d05a474d962253c3f02b7a95",probes:$probes[0]} |
+              .steps.temporal_payroll_probes={status:$status,scope:"partial_probes_not_full_02_09",lane01_source_sha:"64bc294ba76835223c19d74ad3e8edc0263191f5",probes:$probes[0]} |
               .steps.application={status:"not_run",reason:"TEMPORAL_PROBES_ONLY"}
             ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$probe_results/final.json"
             mv "$probe_results/final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
