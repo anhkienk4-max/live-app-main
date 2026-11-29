@@ -291,6 +291,14 @@ function initializeCases() {
       status: 'NOT RUN',
     },
     {
+      case_id: 'D07-D09-PRIVACY',
+      actor: 'Admin',
+      expected: 'Actual authenticated snapshot HTTP responses hide nonempty internal note and incident fields in both approved revisions.',
+      actual: 'Awaiting execution.',
+      evidence_scope: 'Authenticated browser HTTP and independent PostgreSQL',
+      status: 'NOT RUN',
+    },
+    {
       case_id: 'D07/D09',
       actor: 'Admin / External Viewer',
       expected: 'Report External Preview respects revision immutability and withholds internal notes and personnel identity.',
@@ -402,7 +410,7 @@ function initializeCases() {
 }
 
 function caseIdFromTitle(title: string) {
-  return title.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D04-MANAGER|D08-DETAIL|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1] ?? title.slice(0, 100)
+  return title.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D04-MANAGER|D08-DETAIL|D07-D09-PRIVACY|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1] ?? title.slice(0, 100)
 }
 
 function routePath(value: string) {
@@ -530,7 +538,7 @@ test.afterEach(async ({ page }, testInfo) => {
     })
   }
   if (testInfo.status === 'failed' || testInfo.status === 'timedOut' || testInfo.status === 'interrupted') {
-    const match = testInfo.title.match(/^(SWAP-\d+|D04-MANAGER|D08-DETAIL|D\d+(?:\/D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+)/)
+    const match = testInfo.title.match(/^(SWAP-\d+|D04-MANAGER|D08-DETAIL|D07-D09-PRIVACY|D\d+(?:\/D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+)/)
     if (match) {
       const caseId = match[1]
       recordCaseResult(
@@ -1554,6 +1562,61 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
         'PASS',
         `Verified operational notes persistent draft lifecycle: real draft ${noteId} persisted to DB, survives tab switch and page reload, rejects stale version conflict with 409, and successfully updates to version 2.`
       )
+    })
+  })
+
+  test('D07-D09-PRIVACY: authenticated external snapshot payload excludes internal personnel content', async ({ browser }) => {
+    await withAuthenticatedRole(browser,'admin',async page=>{
+      const f=SYNTHETIC_FIXTURES
+      const read=async(audience:'internal'|'external',revision?:number)=>page.evaluate(async({reportId,audience,revision})=>{
+        const query=new URLSearchParams({report_id:reportId,audience})
+        if(revision!==undefined)query.set('revision_version',String(revision))
+        const response=await fetch('/api/reports/revision-snapshots?'+query.toString(),{cache:'no-store'})
+        return {status:response.status,body:await response.json(),cacheControl:response.headers.get('cache-control')}
+      },{reportId:f.reportId,audience,revision})
+      const sensitive=new Set<string>()
+      let noteCount=0,incidentCount=0
+      for(const revision of [f.approvedSummaryRevision,f.approvedSummaryRevisionB]){
+        const internal=await read('internal',revision)
+        expect(internal.status).toBe(200)
+        expect(internal.body.data.kind).toBe('revision')
+        expect(internal.body.data.reportId).toBe(f.reportId)
+        expect(internal.body.data.revisionVersion).toBe(revision)
+        const source=internal.body.data.sourceSnapshot
+        expect(source.notes.length).toBeGreaterThan(0)
+        expect(source.incidents.length).toBeGreaterThan(0)
+        noteCount+=source.notes.length
+        incidentCount+=source.incidents.length
+        for(const n of source.notes){for(const v of [n.noteId,n.authorId,n.affectedUserId,n.canonicalIncidentId,n.note])if(typeof v==='string'&&v.length>=8)sensitive.add(v)}
+        for(const i of source.incidents){for(const v of [i.incidentId,i.originalStaffId,i.replacementStaffId,i.originalRegistrationId,i.replacementRegistrationId,i.reason,i.evidenceReferenceId])if(typeof v==='string'&&v.length>=8)sensitive.add(v)}
+        recordObservedUiAction()
+      }
+      expect(sensitive.size).toBeGreaterThan(0)
+      for(const [revision,content] of [[f.approvedSummaryRevision,f.approvedSummaryContent],[f.approvedSummaryRevisionB,f.approvedSummaryContentB]] as const){
+        const external=await read('external',revision)
+        expect(external.status).toBe(200)
+        expect(external.cacheControl).toContain('no-store')
+        const data=external.body.data
+        expect(data.audience).toBe('external')
+        expect(data.reportId).toBe(f.reportId)
+        expect(data.revisionVersion).toBe(revision)
+        expect(Object.keys(data).sort()).toEqual(['audience','createdAt','externalProjection','kind','reportId','revisionId','revisionVersion'].sort())
+        expect(data.externalProjection.operationalSummary.content).toBe(content)
+        expect(Object.keys(data.externalProjection).sort()).toEqual(['schemaVersion','reportId','revisionVersion','status','metrics','operationalSummary'].sort())
+        expect(Object.keys(data.externalProjection.operationalSummary).sort()).toEqual(['content','version'])
+        const serialized=JSON.stringify(external.body)
+        for(const value of sensitive)expect(serialized.includes(value),'External response contains a private source field value').toBe(false)
+        recordObservedUiAction()
+      }
+      const current=await read('external')
+      expect(current.status).toBe(200)
+      expect(current.body.data.kind).toBe('preview')
+      expect(current.body.data.externalProjection.operationalSummary.content).toBe(f.approvedSummaryContentB)
+      expect(Object.keys(current.body.data).sort()).toEqual(['audience','currentVersion','externalProjection','kind','reportId','shiftId'].sort())
+      for(const value of sensitive)expect(JSON.stringify(current.body).includes(value),'External preview contains private source field value').toBe(false)
+      recordObservedUiAction()
+      if(activeObservation)activeObservation.fixtureIdentity={report_id:f.reportId,approved_revision:f.approvedSummaryRevision,approved_revision_b:f.approvedSummaryRevisionB,internal_note_count:noteCount,internal_incident_count:incidentCount}
+      recordCaseResult('D07-D09-PRIVACY','PASS','Authenticated HTTP payload: two nonempty internal sources, immutable external A/B and current B without sensitive source values.')
     })
   })
 

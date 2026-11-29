@@ -107,7 +107,7 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
         const uiStatus = testItem.status === 'expected' && lastResult?.status === 'passed' ? 'PASS'
           : testItem.status === 'skipped' || testItem.expectedStatus === 'skipped' ? 'NOT RUN' : 'FAIL'
         const normalizedCaseTitle = specItem.title.replace(/^browser:/iu, '')
-        const titleCaseId = normalizedCaseTitle.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D04-MANAGER|D08-DETAIL|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1]
+        const titleCaseId = normalizedCaseTitle.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D04-MANAGER|D08-DETAIL|D07-D09-PRIVACY|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1]
         const observation = readCaseEvidence(lastResult, {
           testId: specItem.id,
           projectName: testItem.projectName ?? '',
@@ -620,6 +620,26 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
               matches_expected: false,
               source: 'Post-execution independent PostgreSQL readback requires overnight Technical incident fixture context.',
             }
+          }
+        }
+        if(titleCaseId==='D07-D09-PRIVACY'){
+          const f=options.browserFixtures
+          if(uiStatus==='PASS'&&f&&options.databaseContainer){
+            const q=sqlLiteral(f.reportId)
+            const rows=JSON.parse(readDatabase(options.databaseContainer,`SELECT coalesce(jsonb_agg(jsonb_build_object('version',revision_version,'source',source_snapshot,'external',external_projection) ORDER BY revision_version),'[]')::text FROM private.rc19_report_revision_sources WHERE report_id=${q} AND revision_version IN (${Number(f.approvedSummaryRevision)},${Number(f.approvedSummaryRevisionB)})`))
+            let notes=0,incidents=0
+            const sensitive=new Set()
+            for(const row of rows){
+              notes+=row.source?.notes?.length??0
+              incidents+=row.source?.incidents?.length??0
+              for(const n of row.source?.notes??[])for(const v of [n.noteId,n.authorId,n.affectedUserId,n.canonicalIncidentId,n.note])if(typeof v==='string'&&v.length>=8)sensitive.add(v)
+              for(const i of row.source?.incidents??[])for(const v of [i.incidentId,i.originalStaffId,i.replacementStaffId,i.originalRegistrationId,i.replacementRegistrationId,i.reason,i.evidenceReferenceId])if(typeof v==='string'&&v.length>=8)sensitive.add(v)
+            }
+            const ok=rows.length===2&&rows.every(row=>row.source?.notes?.length>0&&row.source?.incidents?.length>0&&row.external&&!Object.hasOwn(row.external,'sourceSnapshot'))
+              &&rows[0].version===f.approvedSummaryRevision&&rows[1].version===f.approvedSummaryRevisionB
+              &&rows[0].external.operationalSummary?.content===f.approvedSummaryContent&&rows[1].external.operationalSummary?.content===f.approvedSummaryContentB
+              &&rows.every(row=>[...sensitive].every(value=>!JSON.stringify(row.external).includes(value)))
+            readback={role:'admin',status:ok?'passed':'failed',matches_expected:ok,fixture_identity:{report_id:f.reportId,approved_revision:f.approvedSummaryRevision,approved_revision_b:f.approvedSummaryRevisionB,internal_note_count:notes,internal_incident_count:incidents},source:'Independent nonempty internal source snapshots and persisted external projection A/B exact content and no private values.'}
           }
         }
         if(titleCaseId==='D08-DETAIL'){
