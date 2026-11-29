@@ -1,8 +1,8 @@
 {
-  "application_sha": "67e6f06d4a86fec8ae78599c9b265563f6e5d794",
-  "harness_sha": "8e6ee0bb292b4ccaf2378f4659ffba675238d8ec",
+  "application_sha": "73c51a461f7f6c4439f397a457ee3ba57a1740e8",
+  "harness_sha": "a459253720d83cb8f69edafd64e74bfa52e41412",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "browser-d04-manager-fresh-document",
-  "browser_grep": "D04-MANAGER",
+  "diagnostic_batch": "browser-d07-d09-nonempty-report-payload-privacy",
+  "browser_grep": "D07-D09-PRIVACY",
   "reviewed": true
 }
