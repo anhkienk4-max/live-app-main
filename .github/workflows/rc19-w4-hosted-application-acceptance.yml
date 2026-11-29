@@ -1149,7 +1149,7 @@ jobs:
                 ($g.before_report|length)==3 and ($g.after_report|length)==3 and
                 ($g.before_report|all(.state=="payroll_hold" and (.missing_evidence|index("final_report"))!=null and (.missing_evidence|index("visibility_kv"))!=null)) and
                 ($g.after_report|all(.state=="admin_confirmed" and .missing_evidence==[])) and
-                ($g.after_report|map(.segment_id)|sort)==([.actual_postgres_readback.id]+[.replacement_lifecycle.actual_readback[].id]|sort) and
+                ($g.after_report|map(.segment_id)|sort)==(.linked_actual_postgres_readback|map(.id)|sort) and
                 ($g.before_report|map(.segment_id)|sort)==($g.after_report|map(.segment_id)|sort) and
                 ($g.confirmations|map(.segment_id)|sort)==($g.after_report|map(.segment_id)|sort)) and
               (.multi_segment_assignment as $m |
