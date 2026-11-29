@@ -1,6 +1,6 @@
 {
-  "application_sha": "5c7fadd6fe9f165ddaa3153becc1ccda89b17000",
-  "harness_sha": "501ca775dbc147f6ba038083801a0cb7ddef04da",
+  "application_sha": "81e39754a259ff4fccfff75e10d674147d41f0e1",
+  "harness_sha": "9b0d2d6f8d771b432e25b1b804c23e581229557a",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
   "diagnostic_batch": "first-four-authenticated-browser-cases",
   "reviewed": true
