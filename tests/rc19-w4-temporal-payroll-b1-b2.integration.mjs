@@ -345,7 +345,7 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     // Existing historical actual work is synthetic fixture state. The real
     // live-shift API denial, review, replacement and later actual operations
     // are exercised separately, without changing either state-machine guard.
-    executionStage = 'approve_segment_actual_and_readback'
+    executionStage = 'approve_segment_actual_b_live_denial'
     const recorded = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
       action: 'record', shift_id: shift.id, staff_id: member.businessUserId,
       operational_role: 'technical', assignment_id: assignment.id,
@@ -356,14 +356,18 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     }))
     assert.equal(recorded.status, 409, 'B_LIVE_SHIFT_ACTUAL_NOT_DENIED')
     assert.equal((await recorded.json()).error.code, 'WORKFORCE_SHIFT_NOT_COMPLETED')
-    const seededActual = requireOk(await service.from('workforce_actual_segments').insert({
+    executionStage = 'approve_segment_actual_b_seed_draft'
+    const seededActualRes = await service.from('workforce_actual_segments').insert({
       shift_id: shift.id, staff_id: member.businessUserId, assignment_id: assignment.id,
       operational_role: 'technical', event_kind: 'worked', coverage_kind: 'planned',
       actual_start_at: new Date(`${shiftDate}T07:00:00+07:00`).toISOString(),
       actual_end_at: new Date(`${shiftDate}T08:00:00+07:00`).toISOString(),
       evidence_note: 'Synthetic pre-existing historical worked interval',
       created_by: creator.businessUserId, review_status: 'draft',
-    }).select('id,version').single(), 'B_SYNTHETIC_HISTORICAL_ACTUAL_FIXTURE')
+    }).select('id,version').single()
+    if (seededActualRes.error) console.error(`B_SEED_DRAFT_ERR:HTTP_500:${seededActualRes.error.code}`)
+    const seededActual = requireOk(seededActualRes, 'B_SYNTHETIC_HISTORICAL_ACTUAL_FIXTURE')
+    executionStage = 'approve_segment_actual_b_live_review_denial'
     const liveReview = await actualHandler.POST(apiRequest('/api/workforce/actual', administrator.token, {
       action: 'review', segment_id: seededActual.id,
       expected_version: seededActual.version, decision: 'approved',
@@ -371,8 +375,12 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     }))
     assert.equal(liveReview.status, 409, 'B_LIVE_SHIFT_REVIEW_NOT_DENIED')
     assert.equal((await liveReview.json()).error.code, 'WORKFORCE_SHIFT_NOT_COMPLETED')
-    requireOk(await service.from('shifts').update({ status: 'completed' }).eq('id', shift.id).select('id,status').single(), 'B_COMPLETE_PRE')
-    const approvedHistorical = requireOk(await service.from('workforce_actual_segments').update({
+    executionStage = 'approve_segment_actual_b_complete_pre'
+    const completeRes = await service.from('shifts').update({ status: 'completed' }).eq('id', shift.id).select('id,status').single()
+    if (completeRes.error) console.error(`B_COMPLETE_PRE_ERR:HTTP_500:${completeRes.error.code}`)
+    requireOk(completeRes, 'B_COMPLETE_PRE')
+    executionStage = 'approve_segment_actual_b_approve_historical'
+    const approveRes = await service.from('workforce_actual_segments').update({
       review_status: 'approved',
       version: seededActual.version + 1,
       reviewed_by: administrator.businessUserId,
@@ -383,8 +391,14 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
         confirmed_by: administrator.businessUserId,
         confirmed_at: new Date().toISOString(),
       },
-    }).eq('id', seededActual.id).select('id,version,review_status,payroll_decision').single(), 'B_SYNTHETIC_HISTORICAL_APPROVAL')
-    requireOk(await service.from('shifts').update({ status: 'live' }).eq('id', shift.id).select('id,status').single(), 'B_RESTORE_LIVE')
+    }).eq('id', seededActual.id).select('id,version,review_status,payroll_decision').single()
+    if (approveRes.error) console.error(`B_APPROVE_HISTORICAL_ERR:HTTP_500:${approveRes.error.code}`)
+    const approvedHistorical = requireOk(approveRes, 'B_SYNTHETIC_HISTORICAL_APPROVAL')
+    executionStage = 'approve_segment_actual_b_restore_live'
+    const restoreRes = await service.from('shifts').update({ status: 'live' }).eq('id', shift.id).select('id,status').single()
+    if (restoreRes.error) console.error(`B_RESTORE_LIVE_ERR:HTTP_500:${restoreRes.error.code}`)
+    requireOk(restoreRes, 'B_RESTORE_LIVE')
+    executionStage = 'approve_segment_actual_b_pool_query'
     const created = { segment: approvedHistorical }
     const actual = await pool.query(`
       select a.id, a.shift_id, a.staff_id, a.assignment_id, a.review_status,
@@ -396,6 +410,7 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
       join public.shift_staffing_segments s on s.id = r.staffing_segment_id
       where a.id = $1
     `, [created.segment.id])
+    executionStage = 'approve_segment_actual_b_assert_readback'
     assert.equal(actual.rows.length, 1, 'A2_READBACK_CARDINALITY')
     const row = actual.rows[0]
     assert.equal(row.shift_id, shift.id)
@@ -699,6 +714,8 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
       `${JSON.stringify(evidence, null, 2)}\n`, { flag: 'wx' })
   } catch (error) {
     console.error(`B1_B2_FAILURE_STAGE=${executionStage}`)
+    const safeMsg = (error?.message || String(error)).replace(/[^A-Za-z0-9_]/g, '_').slice(0, 75)
+    console.error(`B1_B2_ERR_DETAIL:HTTP_500:${safeMsg}`)
     throw error
   } finally {
     await pool.end()
