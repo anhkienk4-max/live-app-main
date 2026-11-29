@@ -14,7 +14,7 @@ import { createSupabaseShiftRepository } from '../lib/services/supabaseShiftServ
 import { normalizeScheduleImportResult } from '../lib/utils/scheduleImportPreview.ts'
 import { parseScheduleRows } from '../lib/utils/excelUtils.ts'
 
-const reviewedApplicationSha = '028d369e63e584743f12e03a6ffff1ae19f2e9eb'
+const reviewedApplicationSha = '41a9a960c9b6170f8ef16b88be021ea3e1f70ccb'
 const testModuleSha256 = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex')
 const required = name => {
   const value = process.env[name]?.trim()
@@ -248,10 +248,14 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
       'Execution Source': 'Internal',
       Host: '',
       Support: '',
-      Technical: 'Synthetic technical worker',
+      Technical: 'K01: Synthetic technical worker',
       'Host count': 0,
       'Support count': 0,
       'Technical count': 1,
+      custom_fields: {
+        'Khung nhân sự': 'K01 00:00 - 23:59 H0 T0 KT1',
+        'Số khung': '1',
+      },
     }], {
       brands: new Map([[brandName, brandId]]),
       platforms: new Map([[platformName, platformId]]),

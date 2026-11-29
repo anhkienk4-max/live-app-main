@@ -170,9 +170,9 @@ export function SwapRequestFormModal({ open, onOpenChange, brands, platforms, on
   }, [open, sourceId])
 
   React.useEffect(() => {
-    if (!open || mode !== 'exchange' || !selectedTarget || !role) return
+    if (!open || mode !== 'exchange' || !targetId || !role) return
     let active = true
-    void shiftRegistrationService.getExchangeCandidates(selectedTarget.id, role).then(items => {
+    void shiftRegistrationService.getExchangeCandidates(targetId, role).then(items => {
       if (active) setCounterpartSnapshot({
         key: counterpartKey,
         items: items.filter(item => item.user_id !== owner && item.registration_id !== (effectiveSourceRegistrationId ?? '')),
@@ -182,18 +182,18 @@ export function SwapRequestFormModal({ open, onOpenChange, brands, platforms, on
       if (active) setCounterpartSnapshot({ key: counterpartKey, items: [], error: error instanceof Error ? error.message : 'CANDIDATE_LOAD_FAILED' })
     })
     return () => { active = false }
-  }, [open, mode, selectedTarget, role, counterpartKey, owner, effectiveSourceRegistrationId])
+  }, [open, mode, targetId, role, counterpartKey, owner, effectiveSourceRegistrationId])
 
   // The server returns only a generic conflict result, not another employee's schedule.
   React.useEffect(() => {
-    if (!open || mode !== 'exchange' || !effectiveSourceRegistrationId || !selectedTarget || !counterpartId) return
+    if (!open || mode !== 'exchange' || !effectiveSourceRegistrationId || !targetId || !counterpartId) return
     const counterpartCandidate = counterparts?.items.find(item => item.registration_id === counterpartId)
     if (!counterpartCandidate) return
     let active = true
     void swapRequestService.verifyConflict({
       sourceRegistrationId: effectiveSourceRegistrationId,
       mode: 'exchange',
-      targetShiftId: selectedTarget.id,
+      targetShiftId: targetId,
       counterpartRegistrationId: counterpartCandidate.registration_id,
     }).then(status => {
       if (active) setExchangeConflictSnapshot({ key: exchangeConflictKey, status, reason: status === 'CONFLICT' ? copy('Một bên bị trùng lịch hoặc không đủ điều kiện đổi ca', 'A participant has a schedule conflict or is not eligible') : null, error: null })
@@ -201,7 +201,7 @@ export function SwapRequestFormModal({ open, onOpenChange, brands, platforms, on
       if (active) setExchangeConflictSnapshot({ key: exchangeConflictKey, status: 'FAILED', reason: null, error: copy('Không thể xác minh điều kiện đổi ca, vui lòng thử lại', 'Exchange eligibility could not be verified; please retry') })
     })
     return () => { active = false }
-  }, [open, mode, effectiveSourceRegistrationId, selectedTarget, counterpartId, counterparts, exchangeConflictKey, copy])
+  }, [open, mode, effectiveSourceRegistrationId, targetId, counterpartId, counterparts?.items, exchangeConflictKey, copy])
 
   const clearSource = () => {
     setSourceId('')
@@ -381,6 +381,7 @@ export function SwapRequestFormModal({ open, onOpenChange, brands, platforms, on
             {/* Search input */}
             <div className="flex gap-2">
               <Input
+                data-testid="swap-source-shift-search"
                 aria-label={copy('Tìm ca', 'Search shifts')}
                 value={sourceSearchDraft}
                 onChange={event => setSourceSearchDraft(event.target.value)}
@@ -626,6 +627,7 @@ export function SwapRequestFormModal({ open, onOpenChange, brands, platforms, on
                 <div className="space-y-2.5">
                   <div className="flex gap-2">
                     <Input
+                      data-testid="swap-recipient-search"
                       aria-label={copy('Tìm nhân sự', 'Search staff')}
                       value={staffSearch}
                       onChange={event => setStaffSearch(event.target.value)}
@@ -798,6 +800,7 @@ export function SwapRequestFormModal({ open, onOpenChange, brands, platforms, on
                 <div className="space-y-2.5">
                   <div className="flex gap-2">
                     <Input
+                      data-testid="swap-target-shift-search"
                       aria-label={copy('Tìm ca đổi chéo', 'Search exchange shifts')}
                       value={targetSearchDraft}
                       onChange={event => setTargetSearchDraft(event.target.value)}
@@ -1008,13 +1011,13 @@ export function SwapRequestFormModal({ open, onOpenChange, brands, platforms, on
                         </div>
                       )}
                       {exchangeCheckStatus === 'CONFLICT' && exchangeConflict?.reason && (
-                        <div role="alert" className="p-2.5 rounded-md bg-destructive/10 border border-destructive/20 text-xs text-destructive flex items-center gap-2 font-medium">
+                        <div data-testid="swap-exchange-status-conflict" role="alert" className="p-2.5 rounded-md bg-destructive/10 border border-destructive/20 text-xs text-destructive flex items-center gap-2 font-medium">
                           <AlertCircle className="h-4 w-4 shrink-0" />
                           <span>{exchangeConflict.reason}</span>
                         </div>
                       )}
                       {(exchangeCheckStatus === 'UNKNOWN' || exchangeCheckStatus === 'FAILED') && (
-                        <div role="alert" className="p-2.5 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2 font-medium">
+                        <div data-testid="swap-exchange-status-failed" role="alert" className="p-2.5 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2 font-medium">
                           <div className="flex items-center gap-2">
                             <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
                             <span>{exchangeConflict?.error || copy('Chưa thể xác minh lịch ca; vui lòng thử lại hoặc liên hệ Quản lý/Leader để xác nhận trước khi gửi.', 'Schedule could not be verified; please retry or contact Manager/Leader to verify before submitting.')}</span>
@@ -1032,7 +1035,7 @@ export function SwapRequestFormModal({ open, onOpenChange, brands, platforms, on
                         </div>
                       )}
                       {exchangeCheckStatus === 'VERIFIED_CLEAR' && (
-                        <div className="p-2 rounded-md bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2 font-medium">
+                        <div data-testid="swap-exchange-status-clear" className="p-2 rounded-md bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2 font-medium">
                           <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                           <span>{copy('Lịch hai bên hợp lệ - sẵn sàng gửi yêu cầu đổi chéo', 'Both schedules valid - ready for exchange')}</span>
                         </div>
@@ -1079,6 +1082,7 @@ export function SwapRequestFormModal({ open, onOpenChange, brands, platforms, on
               type="submit"
               size="sm"
               data-testid="submit-swap-request"
+              data-conflict-status={exchangeCheckStatus}
               disabled={busy || !sourceRegistration || !validCandidate || reason.trim().length < 10 || Boolean(timingValidation && !timingValidation.allowed)}
               className="font-medium"
             >
