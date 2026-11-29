@@ -976,7 +976,7 @@ jobs:
             [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" ]] || {
               echo "::error::A targeted batch is forbidden outside the bounded browser diagnostic"; exit 1;
             }
-            [[ "$TARGETED_BATCH" == "SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3" ]] || {
+            [[ "$TARGETED_BATCH" == "SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3" || "$TARGETED_BATCH" == "SWAP_BROWSER_ONLY" ]] || {
               echo "::error::Unknown targeted acceptance batch"; exit 1;
             }
             [[ "$REQUESTED_BROWSER_GREP" == 'SWAP-01|SWAP-03|SWAP-04' ]] || {
@@ -1015,7 +1015,7 @@ jobs:
                 "$RUNNER_TEMP/rc19-w4-app-artifact/diagnostic-failed.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               echo "::warning::The bounded diagnostic entrypoint failed with $failure_code; sanitized runtime evidence is retained."
               echo "Application diagnostic code: $failure_code" >> "$GITHUB_STEP_SUMMARY"
-              if [[ "$TARGETED_BATCH" == "SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3" ]]; then exit 1; fi
+              if [[ -n "$TARGETED_BATCH" ]]; then exit 1; fi
               exit 0
             fi
             jq '.steps.application = {status:"failed",code:"LANE01_ACCEPTANCE_FAILED"}' \
@@ -1040,10 +1040,10 @@ jobs:
               jq --argjson requested "$RUN_BROWSER_UAT" '.scope="application-runtime-diagnostic" | .strict_acceptance=false | .browser_uat_requested=$requested' \
                 "$RUNNER_TEMP/rc19-w4-app-artifact/diagnostic-invalid.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               echo "::warning::The diagnostic report did not prove exact-SHA Auth and canonical identity; strict acceptance remains unrun."
-              if [[ "$TARGETED_BATCH" == "SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3" ]]; then exit 1; fi
+              if [[ -n "$TARGETED_BATCH" ]]; then exit 1; fi
               exit 0
             }
-            if [[ "$TARGETED_BATCH" == "SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3" ]]; then
+            if [[ -n "$TARGETED_BATCH" ]]; then
               if jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" '
                 .application_sha == $sha and .runtime_database_marker == $marker and
                 .browser_uat.ran == true and .browser_uat.passed == true and
@@ -1126,7 +1126,8 @@ jobs:
                 end
               ' "$report" | tee -a "$GITHUB_STEP_SUMMARY"
             fi
-            if [[ "$temporal_status" != "PASS" || "$target_browser_status" != "PASS" ]]; then exit 1; fi
+            if [[ -n "$TARGETED_BATCH" && "$target_browser_status" != "PASS" ]]; then exit 1; fi
+            if [[ "$TARGETED_BATCH" == "SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3" && "$temporal_status" != "PASS" ]]; then exit 1; fi
             exit 0
           fi
           jq --arg browser_requested "$RUN_BROWSER_UAT" -e '

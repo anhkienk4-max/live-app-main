@@ -127,13 +127,13 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
         if (titleCaseId === 'SWAP-04') {
           const createdSwapRequestId = observation?.fixture_identity?.created_swap_request_id
           const idempotencyKey = observation?.fixture_identity?.idempotency_key
-          const counterpartId = observation?.fixture_identity?.counterpart_id || options.browserFixtures?.conflictCandidateId
+          const counterpartId = options.browserFixtures?.counterpartId
           const hasValidCreatedId = typeof createdSwapRequestId === 'string'
             && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(createdSwapRequestId)
           const hasValidIdempotencyKey = typeof idempotencyKey === 'string'
             && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idempotencyKey)
 
-          if (uiStatus === 'PASS' && hasValidCreatedId && hasValidIdempotencyKey && options.databaseContainer && options.browserFixtures) {
+          if (uiStatus === 'PASS' && hasValidCreatedId && hasValidIdempotencyKey && observation?.fixture_identity?.counterpart_id === counterpartId && options.databaseContainer && options.browserFixtures) {
             const memberId = options.browserFixtures.actors.member.authUserId
             const shiftA = options.browserFixtures.shiftA
             const shiftB = options.browserFixtures.shiftB
@@ -607,7 +607,7 @@ async function main() {
   const sha = validateSha(candidateSha())
   if (sha !== validateSha(expectedSha())) stop('APPLICATION_SHA_MISMATCH')
   const targetedBatch = process.env.RC19_W4_TARGETED_BATCH?.trim() ?? ''
-  const targetSwapPayrollBatch = targetedBatch === 'SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3'
+  const targetSwapPayrollBatch = ['SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3', 'SWAP_BROWSER_ONLY'].includes(targetedBatch)
   if (targetedBatch && !targetSwapPayrollBatch) stop('TARGETED_ACCEPTANCE_BATCH_INVALID')
   if (targetSwapPayrollBatch && (process.env.RC19_W4_DIAGNOSTIC_ONLY !== 'true'
     || process.env.RC19_W4_RUN_BROWSER_UAT?.trim().toLowerCase() !== 'true')) {
@@ -952,14 +952,14 @@ async function main() {
   const browserCounterpartVersionResult = await service.from('shifts').select('version').eq('id', browserShiftB).single()
   const browserCounterpartVersion = await requireNoError(browserCounterpartVersionResult, 'BROWSER_COUNTERPART_SHIFT_VERSION_FAILED')
   const browserCounterpartResult = await admin.client.rpc('manual_assign_shift_staff_to_segment', {
-    p_shift_id: browserShiftB, p_user_id: memberSupport.id, p_role: 'host',
+    p_shift_id: browserShiftB, p_user_id: memberBrowserCandidate.id, p_role: 'host',
     p_notes: 'Isolated browser Exchange counterpart fixture',
     p_expected_version: browserCounterpartVersion.version, p_staffing_segment_id: browserCounterpartSegment.id,
   }).single()
   const browserCounterpartRegistration = await requireNoError(browserCounterpartResult, 'BROWSER_COUNTERPART_REGISTRATION_CREATE_FAILED')
   if (browserSourceRegistration?.user_id !== realtimeMember.id
     || browserSourceRegistration.staffing_segment_id !== browserSourceSegment.id
-    || browserCounterpartRegistration?.user_id !== memberSupport.id
+    || browserCounterpartRegistration?.user_id !== memberBrowserCandidate.id
     || browserCounterpartRegistration.staffing_segment_id !== browserCounterpartSegment.id) {
     stop('BROWSER_ASSIGNMENT_FIXTURE_MISMATCH')
   }
@@ -1067,7 +1067,7 @@ async function main() {
         actual: { rpc_code: 'NOT_EXECUTED_OUTSIDE_TARGET_BATCH' },
         database_readback: { status: 'not_run', matches_expected: false },
         negative_authorization: { tested: false, passed: false },
-        evidence_scope: 'Excluded from the bounded SWAP browser and Temporal Payroll A1/A3 batch.',
+        evidence_scope: 'Excluded from the explicitly bounded acceptance batch.',
         started_at: startedAt, completed_at: startedAt, status: 'NOT RUN' })
       return
     }
@@ -1921,7 +1921,7 @@ async function main() {
       if (!browserMember) stop('BROWSER_MEMBER_FIXTURE_MAPPING_FAILED')
       if (realtimeMember.id === member.id) stop('BROWSER_MEMBER_FIXTURE_NOT_ISOLATED')
       const browserFixtureReadback = readDatabase(databaseContainer,
-        `SELECT (SELECT count(*) FROM public.shift_registrations WHERE id=${sqlLiteral(browserSourceRegistration.id)} AND user_id=${sqlLiteral(realtimeMember.id)} AND shift_id=${sqlLiteral(browserShiftA)} AND staffing_segment_id=${sqlLiteral(browserSourceSegment.id)} AND status='manually_assigned')::text || '|' || (SELECT count(*) FROM public.shift_registrations WHERE id=${sqlLiteral(browserCounterpartRegistration.id)} AND user_id=${sqlLiteral(memberSupport.id)} AND shift_id=${sqlLiteral(browserShiftB)} AND staffing_segment_id=${sqlLiteral(browserCounterpartSegment.id)} AND status='manually_assigned')::text || '|' || (SELECT count(*) FROM private.rc19_business_user_agency_memberships WHERE business_user_id=${sqlLiteral(realtimeMember.id)} AND agency_id=${sqlLiteral(agencyIds.inScope)} AND status='active' AND effective_from<=statement_timestamp() AND (effective_until IS NULL OR effective_until>statement_timestamp()))::text || '|' || (SELECT count(*) FROM private.rc19_business_user_agency_memberships WHERE business_user_id=${sqlLiteral(memberBrowserCandidate.id)} AND agency_id=${sqlLiteral(agencyIds.inScope)} AND status='active' AND effective_from<=statement_timestamp() AND (effective_until IS NULL OR effective_until>statement_timestamp()))::text`)
+        `SELECT (SELECT count(*) FROM public.shift_registrations WHERE id=${sqlLiteral(browserSourceRegistration.id)} AND user_id=${sqlLiteral(realtimeMember.id)} AND shift_id=${sqlLiteral(browserShiftA)} AND staffing_segment_id=${sqlLiteral(browserSourceSegment.id)} AND status='manually_assigned')::text || '|' || (SELECT count(*) FROM public.shift_registrations WHERE id=${sqlLiteral(browserCounterpartRegistration.id)} AND user_id=${sqlLiteral(memberBrowserCandidate.id)} AND shift_id=${sqlLiteral(browserShiftB)} AND staffing_segment_id=${sqlLiteral(browserCounterpartSegment.id)} AND status='manually_assigned')::text || '|' || (SELECT count(*) FROM private.rc19_business_user_agency_memberships WHERE business_user_id=${sqlLiteral(realtimeMember.id)} AND agency_id=${sqlLiteral(agencyIds.inScope)} AND status='active' AND effective_from<=statement_timestamp() AND (effective_until IS NULL OR effective_until>statement_timestamp()))::text || '|' || (SELECT count(*) FROM private.rc19_business_user_agency_memberships WHERE business_user_id=${sqlLiteral(memberBrowserCandidate.id)} AND agency_id=${sqlLiteral(agencyIds.inScope)} AND status='active' AND effective_from<=statement_timestamp() AND (effective_until IS NULL OR effective_until>statement_timestamp()))::text`)
       if (browserFixtureReadback !== '1|1|1|1') stop('BROWSER_FIXTURE_POSTGRES_READBACK_MISMATCH')
       const passSwapRevocationEvidence = caseResults.find(item => item.case_id === 'pass-swap-same-key-concurrency-and-replay')
       const externalRevisionReadback = browserSummaryFixture
@@ -1941,6 +1941,7 @@ async function main() {
         shiftA: browserShiftA, shiftB: browserShiftB,
         sourceRegistrationId: browserSourceRegistration.id,
         counterpartRegistrationId: browserCounterpartRegistration.id,
+        counterpartId: memberBrowserCandidate.id,
         sourceSegmentId: browserSourceSegment.id,
         counterpartSegmentId: browserCounterpartSegment.id,
         conflictCandidateId: memberSupport.id, clearCandidateId: memberBrowserCandidate.id,
