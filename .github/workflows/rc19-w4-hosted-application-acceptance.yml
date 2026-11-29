@@ -75,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$TARGETED_BATCH" in
-            ""|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY) ;;
+            ""|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
             *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
           esac
           [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
@@ -811,29 +811,37 @@ jobs:
           rm -f "$RUNNER_TEMP/rc19-w4-storage-probe.txt" "$RUNNER_TEMP/storage-readback.txt"
 
       - name: Execute authenticated segment staffing acceptance
-        if: inputs.targeted_batch == 'SEGMENT_STAFFING_SCOPED_ONLY'
+        if: inputs.targeted_batch == 'SEGMENT_STAFFING_SCOPED_ONLY' || inputs.targeted_batch == 'SEGMENT_STAFFING_FAILED_FOUR_ONLY'
         working-directory: rc19-w4-application
         env:
           EXPECTED_APPLICATION_SHA: ${{ inputs.application_sha }}
           DIAGNOSTIC_ONLY: ${{ inputs.diagnostic_only }}
+          TARGETED_BATCH: ${{ inputs.targeted_batch }}
         run: |
           set -euo pipefail
           [[ "$DIAGNOSTIC_ONLY" == true ]]
           [[ "$(git rev-parse HEAD)" == "$EXPECTED_APPLICATION_SHA" ]]
           export RC19_W4_SEGMENT_STAFFING_EVIDENCE="$RUNNER_TEMP/rc19-w4-segment-staffing.json"
+          if [[ "$TARGETED_BATCH" == "SEGMENT_STAFFING_FAILED_FOUR_ONLY" ]]; then
+            export RC19_W4_SEGMENT_STAFFING_CASES='SEG-03,SEG-08,SEG-REASSIGN,SEG-CANDIDATE'
+          else
+            unset RC19_W4_SEGMENT_STAFFING_CASES
+          fi
           module=tests/rc19-w4-segment-staffing-runtime.integration.mjs
           module_hash="$(sha256sum "$module" | cut -d' ' -f1)"
           log="$RUNNER_TEMP/rc19-w4-segment-staffing.log"
           probe_exit=0
           pnpm exec node --import "$PWD/tests/typescript-alias-loader.mjs" "$module" > "$log" 2>&1 || probe_exit=$?
           python3 - "$RC19_W4_SEGMENT_STAFFING_EVIDENCE" "$log" "$probe_exit" "$EXPECTED_APPLICATION_SHA" "$RC19_W4_RUNTIME_DATABASE_MARKER" "$module_hash" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" <<'PY'
-          import json, re, sys
+          import json, os, re, sys
           from pathlib import Path
           report, log, result, sha, marker, digest, artifact = sys.argv[1:]
           expected = set('SEG-01 SEG-02 SEG-03 SEG-APPROVE SEG-04 SEG-05-AGENCY SEG-05-BRAND SEG-06 SEG-07 SEG-08 SEG-REASSIGN SEG-09 SEG-CANDIDATE SEG-10'.split())
+          if os.environ.get('TARGETED_BATCH')=='SEGMENT_STAFFING_FAILED_FOUR_ONLY':
+              expected=set('SEG-03 SEG-08 SEG-REASSIGN SEG-CANDIDATE'.split())
           evidence = json.loads(Path(report).read_text()) if Path(report).exists() else None
           passed = bool(evidence and int(result)==0 and evidence.get('sourceSha')==sha and evidence.get('runtimeMarker')==marker and evidence.get('moduleSha256')==digest and
-              len(evidence.get('cases',[]))==14 and {c['id'] for c in evidence['cases']}==expected and all(c['status']=='PASS' for c in evidence['cases']))
+              len(evidence.get('cases',[]))==len(expected) and {c['id'] for c in evidence['cases']}==expected and all(c['status']=='PASS' for c in evidence['cases']) and all(c['status']=='PASS' for c in evidence.get('setupCases',[])))
           data=json.loads(Path(artifact).read_text())
           data.update(scope='segment-staffing-scoped-diagnostic', strict_acceptance=False, browser_uat_requested=False)
           entry={'status':'SCOPED_PASS' if passed else 'FAIL','exit_code':int(result),'full_checklist_closure':False,'module_sha256':digest,'raw_log_in_artifact':False}
@@ -846,13 +854,13 @@ jobs:
               codes=re.findall(r'\b(?:SEGMENT|HISTORY|TEMPORAL|POSTGRES|DATABASE|RUNTIME|SIGN_IN)_[A-Z0-9_]{3,100}(?::[A-Z0-9_]{3,100}){0,2}\b',raw)
               entry.update(failure_stage='fixture_setup',safe_error_code=diagnostic.get('code') or diagnostic.get('sql_reason') or (codes[0] if codes else 'STAFFING_SETUP_FAILED'),cases=[{'id':i,'status':'NOT RUN'} for i in sorted(expected)])
           data['steps']['segment_staffing']=entry
-          data['steps']['application']={'status':'not_run','reason':'SEGMENT_STAFFING_SCOPED_ONLY'}
+          data['steps']['application']={'status':'not_run','reason':os.environ['TARGETED_BATCH']}
           Path(artifact).write_text(json.dumps(data))
           sys.exit(0 if passed else 1)
           PY
 
       - name: Build and start Next.js against the marked disposable runtime
-        if: inputs.targeted_batch != 'SEGMENT_STAFFING_SCOPED_ONLY'
+        if: inputs.targeted_batch != 'SEGMENT_STAFFING_SCOPED_ONLY' && inputs.targeted_batch != 'SEGMENT_STAFFING_FAILED_FOUR_ONLY'
         working-directory: rc19-w4-application
         env:
           # Workforce D-cases must exercise the real feature-gated UI on the

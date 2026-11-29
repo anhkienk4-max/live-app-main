@@ -111,7 +111,7 @@ export async function buildSegmentStaffingFixture({pool,marker,sourceSha}) {
  const mainRows=requireOk(await service.from('shift_staffing_segments').select('id,segment_index').eq('shift_id',main.id).order('segment_index'),'SEGMENT_IDENTITIES')
  assert.deepEqual(mainRows.map(r=>r.segment_index),[1,2,3])
  const overlapRows=requireOk(await service.from('shift_staffing_segments').select('id').eq('shift_id',overlapParent.id),'SEGMENT_OVERLAP_IDENTITY')
- const overlapCreate={p_data:data(`seg_overlap_invalid_${randomUUID().replaceAll('-','')}`),p_segments:[segment(1,'10:00','12:00'),segment(2,'11:00','14:00')]}
+ const overlapCreate={p_data:data(`seg_overlap_invalid_${randomUUID().replaceAll('-','')}`,dateAt(2)),p_segments:[segment(1,'10:00','12:00'),segment(2,'11:00','14:00')]}
  // Completed historical control uses real record/review/payroll APIs; synthetic
  // receipts are labelled and never counted as provider or normal camera proof.
  const history=await create(`seg_history_${randomUUID().replaceAll('-','')}`,historyDate,'10:00','11:00',[segment(1,'10:00','11:00')])

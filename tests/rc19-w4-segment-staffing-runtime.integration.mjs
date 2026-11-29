@@ -53,17 +53,25 @@ const pool={
  },
  async end(){},
 }
-const cases=[]
+const allCaseIds=['SEG-01','SEG-02','SEG-03','SEG-APPROVE','SEG-04','SEG-05-AGENCY','SEG-05-BRAND','SEG-06','SEG-07','SEG-08','SEG-REASSIGN','SEG-09','SEG-CANDIDATE','SEG-10']
+const requested=process.env.RC19_W4_SEGMENT_STAFFING_CASES?.split(',')??allCaseIds
+assert.ok(requested.length>0&&new Set(requested).size===requested.length&&requested.every(id=>allCaseIds.includes(id)),'INVALID_SEGMENT_CASE_SELECTOR')
+const selected=new Set(requested)
+const setupCaseIds=new Set(['SEG-01','SEG-APPROVE','SEG-06'])
+const cases=[],setupCases=[]
 let setupStage='runtime_identity'
 const ok = r => { if(r?.error) throw new Error('RPC_FAILED:'+(r.error.code??'UNKNOWN'));assert.ok(r?.data!==null&&r?.data!==undefined,'RPC_EMPTY_RESULT');return r.data }
 const rows=async()=> (await pool.query(`select id,shift_id,staffing_segment_id,user_id,operational_role,status,version
  from public.shift_registrations where shift_id=any($1::text[]) order by id`,[f.shiftIds])).rows
 const assignmentState=async()=>({registrations:await rows(),parent:(await pool.query('select id,version,registration_locked,required_host_count,required_support_count,required_technical_count from public.shifts where id=$1',[f.shiftId])).rows})
-const run=async(id,fn)=>{try{const evidence=await fn();cases.push({id,status:'PASS',evidence})}catch(e){
+const run=async(id,fn)=>{
+ if(!selected.has(id)&&!setupCaseIds.has(id))return
+ const resultCases=selected.has(id)?cases:setupCases
+ try{const evidence=await fn();resultCases.push({id,status:'PASS',evidence})}catch(e){
  const safe=String(e?.message??'').match(/^(?:RPC_FAILED|POSTGRES_READBACK_SQLSTATE):[0-9A-Z_]{3,20}$|^[A-Z][A-Z0-9_]{3,100}$/u)?.[0]
- const scalar=v=>v===null||typeof v==='boolean'||(typeof v==='number'&&Number.isFinite(v))||(typeof v==='string'&&(/^[A-Z][A-Z0-9_]{2,100}$/u.test(v)||['approved','pending','cancelled','available','removed','manually_assigned'].includes(v)))?v:null
+ const scalar=v=>v===null||typeof v==='boolean'||(typeof v==='number'&&Number.isFinite(v))||(typeof v==='string'&&(/^[A-Z][A-Z0-9_]{2,100}$/u.test(v)||/^[0-9A-Z]{5}$/u.test(v)||['approved','pending','cancelled','available','removed','manually_assigned'].includes(v)))?v:null
  const location=String(e?.stack??'').match(/rc19-w4-segment-staffing-runtime\.integration\.mjs:(\d+):(\d+)/u)
- cases.push({id,status:'FAIL',error:safe??(e?.name==='AssertionError'?'ASSERTION_FAILED':'UNEXPECTED_ERROR'),diagnostic:{kind:['AssertionError','TypeError','Error'].includes(e?.name)?e.name:'OTHER',expected:scalar(e?.expected),actual:scalar(e?.actual),operator:/^[A-Za-z]{2,30}$/u.test(e?.operator??'')?e.operator:null,module_line:location?Number(location[1]):null}})
+ resultCases.push({id,status:'FAIL',error:safe??(e?.name==='AssertionError'?'ASSERTION_FAILED':'UNEXPECTED_ERROR'),diagnostic:{kind:['AssertionError','TypeError','Error'].includes(e?.name)?e.name:'OTHER',expected:scalar(e?.expected),actual:scalar(e?.actual),operator:/^[A-Za-z]{2,30}$/u.test(e?.operator??'')?e.operator:null,module_line:location?Number(location[1]):null}})
 }}
 const denied=async(client,name,args,codes)=>{const r=await client.rpc(name,args);assert.ok(r.error,'EXPECTED_DENIAL');assert.ok(codes.some(c=>r.error.message.includes(c)||r.error.code===c),`${name}:${r.error.code}:${r.error.message}`);return {code:r.error.code,message:r.error.message}}
 const actors={}
@@ -147,11 +155,18 @@ try {
    ok(await actors.admin.rpc('manual_assign_shift_staff_to_segment',{p_shift_id:f.shiftId,p_user_id:f.actors.support.businessUserId,p_role:'support',p_notes:'Synthetic fill capacity before cancellation',p_expected_version:v,p_staffing_segment_id:segmentId}))
   }
   assert.equal((await pool.query('select registration_locked from shifts where id=$1',[f.shiftId])).rows[0].registration_locked,true,'FULL_ROSTER_LOCK_REQUIRED')
-  assert.ok(one);const r=(await rows()).find(r=>r.id===one.id);ok(await actors.member.rpc('cancel_own_shift_registration',{p_registration_id:r.id,p_notes:'synthetic cancellation',p_expected_version:r.version}));
+  assert.ok(one);const r=(await rows()).find(r=>r.id===one.id)
+  const lockedBefore=await assignmentState()
+  const lockedDenial=await denied(actors.member,'cancel_own_shift_registration',{p_registration_id:r.id,p_notes:'Must deny while fully locked',p_expected_version:r.version},['CANCELLATION_CLOSED'])
+  assert.deepEqual(await assignmentState(),lockedBefore,'LOCKED_CANCEL_MUST_NOT_MUTATE')
+  const supportK01=(await rows()).find(x=>x.staffing_segment_id===f.k01&&x.operational_role==='support'&&x.status==='manually_assigned');assert.ok(supportK01)
+  ok(await actors.admin.rpc('remove_shift_staffing',{p_registration_id:supportK01.id,p_notes:'Authorized synthetic staffing removal to reopen registration',p_expected_version:supportK01.version}))
+  assert.equal((await pool.query('select registration_locked from shifts where id=$1',[f.shiftId])).rows[0].registration_locked,false,'MANAGER_REMOVAL_MUST_UNLOCK')
+  ok(await actors.member.rpc('cancel_own_shift_registration',{p_registration_id:r.id,p_notes:'synthetic cancellation',p_expected_version:r.version}));
   const after=await rows();assert.equal(after.find(x=>x.id===r.id).status,'cancelled');assert.equal(after.filter(x=>x.staffing_segment_id===f.k01&&x.operational_role==='host'&&['approved','manually_assigned'].includes(x.status)).length,0)
   const supports=after.filter(x=>x.user_id===f.actors.support.businessUserId&&x.operational_role==='support'&&x.status==='manually_assigned')
-  assert.deepEqual(supports.map(x=>x.staffing_segment_id).sort(),[f.k01,f.k02,f.k03].sort(),'CANCELLATION_MUST_PRESERVE_SUPPORT_ASSIGNMENTS')
-  assert.equal((await pool.query('select registration_locked from shifts where id=$1',[f.shiftId])).rows[0].registration_locked,false);return after
+  assert.deepEqual(supports.map(x=>x.staffing_segment_id).sort(),[f.k02,f.k03].sort(),'CANCELLATION_MUST_PRESERVE_OTHER_SUPPORT_ASSIGNMENTS')
+  assert.equal((await pool.query('select registration_locked from shifts where id=$1',[f.shiftId])).rows[0].registration_locked,false);assert.equal(after.find(x=>x.id===supportK01.id).status,'removed');return {lockedDenial,managerRemovedSupportId:supportK01.id,after}
  })
  await run('SEG-REASSIGN',async()=>{
   const old=(await rows()).find(r=>r.user_id===f.actors.second.businessUserId&&r.staffing_segment_id===f.k02&&r.status==='manually_assigned');assert.ok(old)
@@ -162,7 +177,7 @@ try {
    p_role:'host',p_expected_shift_version:shift.version,p_expected_registration_version:old.version,p_effective_at:effectiveAt,
    p_reason:'synthetic segment integrity',p_is_emergency:false,p_idempotency_key:randomUUID()}))
   const persisted=await rows();assert.equal(persisted.find(r=>r.id===old.id).status,'removed')
-  const active=persisted.filter(r=>r.staffing_segment_id===f.k02&&['approved','manually_assigned'].includes(r.status));assert.equal(active.length,1);assert.equal(active[0].user_id,f.actors.member.businessUserId)
+  const active=persisted.filter(r=>r.staffing_segment_id===f.k02&&r.operational_role==='host'&&['approved','manually_assigned'].includes(r.status));assert.equal(active.length,1);assert.equal(active[0].user_id,f.actors.member.businessUserId)
   return {replacementId:result.replacement_id,old:old.id,active}
  })
  // Pre-existing isolated history must be supplied; zero history cannot pass preservation.
@@ -183,10 +198,10 @@ try {
   assert.equal(persisted.staffing_segment_id,null);assert.equal(persisted.user_id,f.actors.third.businessUserId)
   const e=await denied(actors.third,'register_for_shift',{p_shift_id:f.legacyShiftId,p_role:'host'},['ALREADY_REGISTERED']);return {persisted,denial:e}
  })
- writeFileSync(required('RC19_W4_SEGMENT_STAFFING_EVIDENCE'),JSON.stringify({schema:'rc19-w4-segment-staffing/v1',sourceSha,moduleSha256,runtimeMarker:marker,identity,actors:Object.fromEntries(Object.entries(f.actors).map(([n,a])=>[n,{authUserId:a.authUserId,businessUserId:a.businessUserId}])),fixture:{shiftId:f.shiftId,k01:f.k01,k02:f.k02,k03:f.k03,overlapParentShiftId:f.overlapParentShiftId,overlapParentSegmentId:f.overlapParentSegmentId},cases},null,2),{mode:0o600})
- const expected=['SEG-01','SEG-02','SEG-03','SEG-APPROVE','SEG-04','SEG-05-AGENCY','SEG-05-BRAND','SEG-06','SEG-07','SEG-08','SEG-REASSIGN','SEG-09','SEG-CANDIDATE','SEG-10']
+ writeFileSync(required('RC19_W4_SEGMENT_STAFFING_EVIDENCE'),JSON.stringify({schema:'rc19-w4-segment-staffing/v1',sourceSha,moduleSha256,runtimeMarker:marker,identity,actors:Object.fromEntries(Object.entries(f.actors).map(([n,a])=>[n,{authUserId:a.authUserId,businessUserId:a.businessUserId}])),fixture:{shiftId:f.shiftId,k01:f.k01,k02:f.k02,k03:f.k03,overlapParentShiftId:f.overlapParentShiftId,overlapParentSegmentId:f.overlapParentSegmentId},selectedCaseIds:requested,setupCases,cases},null,2),{mode:0o600})
+ const expected=requested
  assert.deepEqual(cases.map(c=>c.id).sort(),expected.sort(),'SEGMENT_CASE_CARDINALITY_MISMATCH')
- assert.ok(cases.every(c=>c.status==='PASS'),'SEGMENT_STAFFING_ACCEPTANCE_FAILED_SEE_EVIDENCE')
+ assert.ok([...setupCases,...cases].every(c=>c.status==='PASS'),'SEGMENT_STAFFING_ACCEPTANCE_FAILED_SEE_EVIDENCE')
 } catch(e) {
  const scalar=v=>v===null||typeof v==='boolean'||(typeof v==='number'&&Number.isFinite(v))||(typeof v==='string'&&/^[A-Z][A-Z0-9_]{2,100}$/u.test(v))?v:null
  const location=String(e?.stack??'').match(/rc19-w4-segment-staffing-(fixture\.mjs|runtime\.integration\.mjs):(\d+):(\d+)/u)
