@@ -32,7 +32,7 @@ on:
         default: false
         type: boolean
       browser_grep:
-        description: Bounded diagnostic Playwright grep; approved SWAP or D01/D02 fixture regression only
+        description: Bounded diagnostic Playwright grep; approved SWAP, D01/D02 fixture or D03/D08 neutrality regression only
         required: false
         type: string
       targeted_batch:
@@ -1359,7 +1359,7 @@ jobs:
               echo "::error::A targeted browser selector is allowed only in the separately requested diagnostic mode"; exit 1;
             }
             case "$REQUESTED_BROWSER_GREP" in
-              'SWAP-01|SWAP-03|SWAP-04'|'D01|D02') ;;
+              'SWAP-01|SWAP-03|SWAP-04'|'D01|D02'|'D03|D08') ;;
               *) echo "::error::Browser selector is outside the reviewed diagnostic allowlist"; exit 1 ;;
             esac
             export RC19_W4_BROWSER_GREP="$REQUESTED_BROWSER_GREP"
@@ -1411,7 +1411,7 @@ jobs:
                 "$RUNNER_TEMP/rc19-w4-app-artifact/diagnostic-failed.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               echo "::warning::The bounded diagnostic entrypoint failed with $failure_code; sanitized runtime evidence is retained."
               echo "Application diagnostic code: $failure_code" >> "$GITHUB_STEP_SUMMARY"
-              if [[ -n "$TARGETED_BATCH" || "$REQUESTED_BROWSER_GREP" == 'D01|D02' ]]; then exit 1; fi
+              if [[ -n "$TARGETED_BATCH" || "$REQUESTED_BROWSER_GREP" == 'D01|D02' || "$REQUESTED_BROWSER_GREP" == 'D03|D08' ]]; then exit 1; fi
               exit 0
             fi
             jq '.steps.application = {status:"failed",code:"LANE01_ACCEPTANCE_FAILED"}' \
@@ -1436,7 +1436,7 @@ jobs:
               jq --argjson requested "$RUN_BROWSER_UAT" '.scope="application-runtime-diagnostic" | .strict_acceptance=false | .browser_uat_requested=$requested' \
                 "$RUNNER_TEMP/rc19-w4-app-artifact/diagnostic-invalid.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               echo "::warning::The diagnostic report did not prove exact-SHA Auth and canonical identity; strict acceptance remains unrun."
-              if [[ -n "$TARGETED_BATCH" || "$REQUESTED_BROWSER_GREP" == 'D01|D02' ]]; then exit 1; fi
+              if [[ -n "$TARGETED_BATCH" || "$REQUESTED_BROWSER_GREP" == 'D01|D02' || "$REQUESTED_BROWSER_GREP" == 'D03|D08' ]]; then exit 1; fi
               exit 0
             }
             if [[ "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
@@ -1549,6 +1549,28 @@ jobs:
                 "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d01-d02-target.json"
               mv "$RUNNER_TEMP/rc19-w4-app-artifact/d01-d02-target.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               [[ "$fixture_status" == "SCOPED_PASS" ]] || exit 1
+            fi
+            if [[ "$REQUESTED_BROWSER_GREP" == 'D03|D08' ]]; then
+              neutrality_status="FAIL"
+              if jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" '
+                .application_sha == $sha and .runtime_database_marker == $marker and
+                .database_binding.runtime_marker_match == true and .database_binding.application_target_match == true and
+                .browser_uat.ran == true and .browser_uat.passed == true and .browser_uat.authenticated == true and
+                .browser_uat.expected == 2 and .browser_uat.failed == 0 and .browser_uat.skipped == 0 and .browser_uat.flaky == 0 and
+                ([.browser_cases[].case_id] | sort) == ["D03","D08"] and
+                all(.browser_cases[]; .status == "PASS" and .browser_interaction.authenticated == true and
+                  .browser_interaction.interaction_count > 0 and .database_readback.status == "passed" and .database_readback.matches_expected == true) and
+                ([.cases[] | select(.case_id == "delta-d03-d08-pass-swap-no-automatic-penalty" and .status == "PASS" and
+                  .actual.rpc_code == "D03_D08_NEUTRALITY_OK" and
+                  .actual.diagnostics.completed_requests == 2 and .actual.diagnostics.before == .actual.diagnostics.after and
+                  .actual.diagnostics.before.incident_count == 2 and .actual.diagnostics.before.photo_count == 0 and
+                  .database_readback.status == "passed" and .database_readback.matches_expected == true and
+                  .negative_authorization.tested == true and .negative_authorization.passed == true)] | length) == 1
+              ' "$report" >/dev/null; then neutrality_status="SCOPED_PASS"; fi
+              jq --arg status "$neutrality_status" '.steps.target_browser={status:$status,required_cases:["D03","D08"],required_backend:"delta-d03-d08-pass-swap-no-automatic-penalty",full_06_03:false,evidence_source:"lane01-acceptance.json"}' \
+                "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d03-d08-target.json"
+              mv "$RUNNER_TEMP/rc19-w4-app-artifact/d03-d08-target.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+              [[ "$neutrality_status" == "SCOPED_PASS" ]] || exit 1
             fi
             if [[ "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
               [[ "$lifecycle_status" == "PASS" && "$temporal_status" == "PASS" ]] || exit 1
