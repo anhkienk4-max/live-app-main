@@ -389,14 +389,9 @@ test('RC19 W4 C1/C2: payroll rate, lock and own-payslip authorization', async ()
     const priorDay = new Date(Date.parse(`${shiftDate}T00:00:00Z`) - 86400000).toISOString().slice(0, 10)
     const priorRate = await responseBody(await postPayroll(administrator, {
       action: 'register_rate', staff_id: member.businessUserId, operational_role: 'technical',
-      effective_from: priorDay, effective_through: priorDay, vnd_per_hour: 180000,
-      overtime_multiplier_basis_points: 10000, approval_note: 'Synthetic expired historical rate card',
+      effective_from: priorDay, effective_through: null, vnd_per_hour: 180000,
+      overtime_multiplier_basis_points: 10000, approval_note: 'Synthetic initial effective rate card',
     }), 'C1_REGISTER_PRIOR_RATE', 201)
-    const rate = await responseBody(await postPayroll(administrator, {
-      action: 'register_rate', staff_id: member.businessUserId, operational_role: 'technical',
-      effective_from: shiftDate, effective_through: null, vnd_per_hour: 360000,
-      overtime_multiplier_basis_points: 10000, approval_note: 'Synthetic payroll acceptance effective rate',
-    }), 'C1_REGISTER_RATE', 201)
     const period = await responseBody(await postPayroll(administrator, {
       action: 'create_period', period_start: shiftDate, period_end: shiftDate,
     }), 'C1_CREATE_PERIOD', 201)
@@ -407,25 +402,45 @@ test('RC19 W4 C1/C2: payroll rate, lock and own-payslip authorization', async ()
       actual_seconds, payable_seconds, gross_vnd, adjustment_vnd, net_vnd, version
       from public.workforce_payroll_lines where period_id = $1 and segment_id = $2 and voided_at is null`,
     [periodId, created.segment.id])).rows
+    const initialLines = await readLines()
+    assert.equal(initialLines.length, 1, 'C1_RETRY_DUPLICATE_LINE')
+    assert.equal(initialLines[0].rate_card_id, priorRate.rate.id)
+    assert.equal(initialLines[0].actual_seconds, 7200)
+    assert.equal(initialLines[0].payable_seconds, 7200)
+    assert.equal(Number(initialLines[0].gross_vnd), 360000)
+    assert.equal(Number(initialLines[0].adjustment_vnd), 0)
+    assert.equal(Number(initialLines[0].net_vnd), 360000)
+    const rate = await responseBody(await postPayroll(administrator, {
+      action: 'register_rate', staff_id: member.businessUserId, operational_role: 'technical',
+      effective_from: shiftDate, effective_through: null, vnd_per_hour: 360000,
+      overtime_multiplier_basis_points: 10000, approval_note: 'Synthetic replacement effective rate',
+    }), 'C1_REGISTER_CHANGED_RATE', 201)
+    const preview = await responseBody(await postPayroll(administrator, {
+      action: 'preview_recalculation', period_id: periodId,
+    }), 'C1_RECALCULATION_PREVIEW')
+    assert.equal(preview.summary.changedLinesCount, 1, 'C1_CHANGED_RATE_NOT_DETECTED')
+    assert.deepEqual(await readLines(), initialLines, 'C1_PREVIEW_MUTATED_LINE')
+    const recalcKey = randomUUID()
+    const recalc = await responseBody(await postPayroll(administrator, {
+      action: 'recalculate_draft', period_id: periodId, request_id: recalcKey,
+      reason: 'Synthetic recalculation after effective rate change',
+    }), 'C1_RECALCULATE_CHANGED')
+    assert.equal(recalc.recalculated_count, 1)
     const lines = await readLines()
-    assert.equal(lines.length, 1, 'C1_RETRY_DUPLICATE_LINE')
+    assert.equal(lines.length, 1, 'C1_RECALC_DUPLICATE_LINE')
+    assert.equal(lines[0].id, initialLines[0].id)
     assert.equal(lines[0].rate_card_id, rate.rate.id)
-    assert.notEqual(lines[0].rate_card_id, priorRate.rate.id, 'C1_EXPIRED_RATE_SELECTED')
     assert.equal(lines[0].actual_seconds, 7200)
     assert.equal(lines[0].payable_seconds, 7200)
     assert.equal(Number(lines[0].gross_vnd), 720000)
     assert.equal(Number(lines[0].adjustment_vnd), 0)
     assert.equal(Number(lines[0].net_vnd), 720000)
-    const preview = await responseBody(await postPayroll(administrator, {
-      action: 'preview_recalculation', period_id: periodId,
-    }), 'C1_RECALCULATION_PREVIEW')
-    assert.equal(preview.summary.changedLinesCount, 0, 'C1_UNEXPECTED_RATE_CHANGE')
-    const recalc = await responseBody(await postPayroll(administrator, {
-      action: 'recalculate_draft', period_id: periodId, request_id: randomUUID(),
-      reason: 'Synthetic recalculation with unchanged effective rate',
-    }), 'C1_RECALCULATE_UNCHANGED')
-    assert.equal(recalc.recalculated_count, 0)
-    assert.deepEqual(await readLines(), lines, 'C1_UNCHANGED_RECALC_MUTATED_LINE')
+    const retry = await responseBody(await postPayroll(administrator, {
+      action: 'recalculate_draft', period_id: periodId, request_id: recalcKey,
+      reason: 'Synthetic recalculation after effective rate change',
+    }), 'C1_RECALCULATE_RETRY')
+    assert.equal(retry.recalculated_count, 0)
+    assert.deepEqual(await readLines(), lines, 'C1_RETRY_MUTATED_LINE')
     for (const [actor, from, to] of [[creator, 'draft', 'reviewed'], [administrator, 'reviewed', 'confirmed'],
       [creator, 'confirmed', 'payroll_ready'], [administrator, 'payroll_ready', 'locked']]) {
       await responseBody(await postPayroll(actor, { action: 'transition', period_id: periodId,
@@ -469,8 +484,9 @@ test('RC19 W4 C1/C2: payroll rate, lock and own-payslip authorization', async ()
     const evidence = { schema: 'rc19-w4-temporal-payroll-c1-c2/v1', status: 'PASS',
       application_sha: actualApplicationSha, module_sha256: testModuleSha256, runtime_marker: marker,
       actor_business_user_ids: actorIdentities, period_id: periodId, rate_card_id: rate.rate.id,
-      expired_rate_card_id: priorRate.rate.id, unchanged_recalculation_count: recalc.recalculated_count,
-      postgres_readback: { period: lockedPeriod.rows[0], lines: lockedLines },
+      previous_rate_card_id: priorRate.rate.id, recalculation_count: recalc.recalculated_count,
+      retry_recalculation_count: retry.recalculated_count,
+      postgres_readback: { initial_lines: initialLines, period: lockedPeriod.rows[0], lines: lockedLines },
       negative_authorization: { forged_owner_status: forged.status, member_payroll_status: memberAdmin.status,
         leader_payroll_status: leaderRead.status, leader_mutation_status: leaderMutation.status,
         anonymous_status: anonymous.status, locked_recalculation_status: forbiddenRecalc.status }, credentials_included: false }
