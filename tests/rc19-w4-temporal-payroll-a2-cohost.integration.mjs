@@ -372,6 +372,21 @@ test('RC19 W4 A2: overnight ICT and simultaneous independent co-hosts', async ()
     assert.equal(new Date(staffingSegment.end_at).toISOString(), overnightEnd, 'A2_OVERNIGHT_SEGMENT_END')
     const businessDate = await pool.query('select date::text as date from public.shifts where id=$1', [shift.id])
     assert.equal(businessDate.rows[0]?.date, shiftDate, 'A2_OVERNIGHT_BUSINESS_DATE')
+    const attemptInterval = (start, end) => actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
+      action: 'record', shift_id: shift.id, staff_id: member.businessUserId,
+      operational_role: 'host', assignment_id: assignment.id, event_kind: 'worked', coverage_kind: 'planned',
+      actual_start_at: start, actual_end_at: end, evidence_note: 'Synthetic overnight boundary validation',
+    }))
+    const beforeStart = await attemptInterval(new Date(Date.parse(overnightStart) - 1000).toISOString(),
+      new Date(Date.parse(overnightStart) + 1800000).toISOString())
+    assert.equal(beforeStart.status, 409, 'A2_OVERNIGHT_BEFORE_START_NOT_DENIED')
+    assert.equal((await beforeStart.json()).error.code, 'WORKFORCE_ACTUAL_CONFLICT_OR_INVALID')
+    const afterEnd = await attemptInterval(new Date(Date.parse(overnightEnd) - 1800000).toISOString(),
+      new Date(Date.parse(overnightEnd) + 1000).toISOString())
+    assert.equal(afterEnd.status, 409, 'A2_OVERNIGHT_AFTER_END_NOT_DENIED')
+    assert.equal((await afterEnd.json()).error.code, 'WORKFORCE_ACTUAL_CONFLICT_OR_INVALID')
+    const rejectedReadback = await pool.query('select count(*)::integer as count from public.workforce_actual_segments where assignment_id=$1', [assignment.id])
+    assert.equal(rejectedReadback.rows[0].count, 0, 'A2_OVERNIGHT_REJECTED_INTERVAL_PERSISTED')
     executionStage = 'approve_segment_actual_and_readback'
     const recorded = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
       action: 'record', shift_id: shift.id, staff_id: member.businessUserId,
@@ -410,6 +425,11 @@ test('RC19 W4 A2: overnight ICT and simultaneous independent co-hosts', async ()
     assert.equal(row.worked_seconds, 14400, 'A2_OVERNIGHT_EXACT_SECONDS')
     assert.equal(row.review_status, 'approved')
     assert.equal(row.line_count, 0, 'A2_APPROVAL_DOES_NOT_CREATE_PAYROLL')
+    const overlap = await attemptInterval(overnightStart, overnightEnd)
+    assert.equal(overlap.status, 409, 'A2_SAME_HOST_OVERLAP_NOT_DENIED')
+    assert.equal((await overlap.json()).error.code, 'WORKFORCE_APPROVED_STAFF_OVERLAP')
+    const overlapReadback = await pool.query('select count(*)::integer as count from public.workforce_actual_segments where assignment_id=$1', [assignment.id])
+    assert.equal(overlapReadback.rows[0].count, 1, 'A2_OVERLAP_PERSISTED')
     const coworkerRecord = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
       action: 'record', shift_id: shift.id, staff_id: coworker.businessUserId, operational_role: 'host',
       assignment_id: coworkerAssignment.id, event_kind: 'worked', coverage_kind: 'planned',
@@ -459,7 +479,10 @@ test('RC19 W4 A2: overnight ICT and simultaneous independent co-hosts', async ()
       expected: { business_date: shiftDate, worked_seconds: 14400, payroll_lines_before_calculation: 0 },
       postgres_readback: row, coworker_postgres_readback: coworkerReadback.rows[0],
       payroll_postgres_readback: payrollRows.rows, segment_start: overnightStart, segment_end: overnightEnd,
-      synthetic_photo_reviews: 4, provider_acceptance: 'NOT_RUN_SYNTHETIC_RECEIPTS_ONLY', credentials_included: false }
+      boundary_denials: { before_start_status: beforeStart.status, after_end_status: afterEnd.status,
+        same_host_overlap_status: overlap.status, rejected_rows: rejectedReadback.rows[0].count,
+        rows_after_overlap: overlapReadback.rows[0].count }, synthetic_photo_reviews: 4,
+      provider_acceptance: 'NOT_RUN_SYNTHETIC_RECEIPTS_ONLY', credentials_included: false }
     writeFileSync(join(evidenceDir, `rc19-w4-temporal-payroll-a2-cohost-${marker}.json`),
       `${JSON.stringify(evidence, null, 2)}\n`, { flag: 'wx' })
   } catch (error) {
