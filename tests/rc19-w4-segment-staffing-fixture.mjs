@@ -77,8 +77,8 @@ export async function buildSegmentStaffingFixture({pool,marker,sourceSha}) {
  assert.equal(requireOk(await service.from('rc19_w4_application_runtime_probe').select('marker').eq('marker',marker),'POSTGREST_IDENTITY').length,1)
  const settings=(await pool.query('select require_registration_approval from public.system_settings limit 1')).rows[0]
  assert.equal(settings?.require_registration_approval,true,'SEGMENT_APPROVAL_MODE_REQUIRED')
- const names={admin:'admin',reviewer:'admin',member:'member',second:'member',third:'member',wrongAgency:'member',wrongBrandLeader:'leader'}
- const actors=Object.fromEntries(await Promise.all(Object.entries(names).map(async([n,p])=>[n,await seedActor(service,runtimeUrl,anonKey,`Segment_${n}`,p,p==='member'?['host']:[])])))
+ const names={admin:'admin',reviewer:'admin',member:'member',second:'member',third:'member',support:'member',wrongAgency:'member',wrongBrandLeader:'leader'}
+ const actors=Object.fromEntries(await Promise.all(Object.entries(names).map(async([n,p])=>[n,await seedActor(service,runtimeUrl,anonKey,`Segment_${n}`,p,p==='member'?[n==='support'?'support':'host']:[])])))
  const creator=actors.admin, administrator=actors.reviewer, member=actors.member
  const brandId=`brand_tpay_${randomUUID().replaceAll('-','').slice(0,20)}`
  const otherBrandId=`brand_tpay_${randomUUID().replaceAll('-','').slice(0,20)}`
@@ -96,7 +96,7 @@ export async function buildSegmentStaffingFixture({pool,marker,sourceSha}) {
  const mainData=data(`seg_main_${randomUUID().replaceAll('-','')}`)
  const mainSegments=[segment(1,'10:00','11:00'),segment(2,'11:00','16:00'),segment(3,'16:00','18:00')]
  const main=requireOk(await creator.client.rpc('create_shift_with_staffing_segments',{p_data:mainData,p_segments:mainSegments}),'SEGMENT_PARENT_CREATE')
- const eligible=[member,actors.second,actors.third,actors.wrongBrandLeader].map(a=>a.businessUserId)
+ const eligible=[member,actors.second,actors.third,actors.support,actors.wrongBrandLeader].map(a=>a.businessUserId)
  const agencyId=seedTemporalAgencyFixture({databaseContainer,marker,shiftId:main.id,brandId,shiftDate:dateAt(0),actorIds:eligible})
  const create=async(title,day,start,end,segments)=>{
   const d=data(title,day,start,end)
