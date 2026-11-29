@@ -116,6 +116,8 @@ export function StaffIncidentHistoryPanel({
   const [incidents, setIncidents] = React.useState<ShiftIncidentRecord[]>([])
   const [loading, setLoading] = React.useState(true)
   const [schemaUnavailable, setSchemaUnavailable] = React.useState(false)
+  const [loadFailed, setLoadFailed] = React.useState(false)
+  const requestSequence = React.useRef(0)
 
   // Scope check: member can only view their own history. Admin & leader can view team members.
   const isSelf = currentUser?.id === targetUserId
@@ -128,6 +130,10 @@ export function StaffIncidentHistoryPanel({
   const isAccessAllowed = isSelf || isPrivileged
 
   const loadIncidents = React.useCallback(async () => {
+    const sequence = ++requestSequence.current
+    setIncidents([])
+    setSchemaUnavailable(false)
+    setLoadFailed(false)
     if (!isAccessAllowed || !targetUserId) {
       setLoading(false)
       return
@@ -135,26 +141,23 @@ export function StaffIncidentHistoryPanel({
     setLoading(true)
     try {
       const data = await shiftIncidentService.getIncidentsForStaff(targetUserId)
-      setIncidents(data)
-      setSchemaUnavailable(false)
+      if (sequence === requestSequence.current) setIncidents(data)
     } catch (err: unknown) {
-      if (
-        err instanceof Error &&
-        (err.message.includes('SCHEMA_NOT_DEPLOYED') ||
-          (err as { code?: string }).code === 'SCHEMA_NOT_DEPLOYED')
-      ) {
+      if (sequence !== requestSequence.current) return
+      if (err instanceof Error && (err as { code?: string }).code === 'SCHEMA_NOT_DEPLOYED') {
         setSchemaUnavailable(true)
       } else {
-        setIncidents([])
+        setLoadFailed(true)
       }
     } finally {
-      setLoading(false)
+      if (sequence === requestSequence.current) setLoading(false)
     }
   }, [isAccessAllowed, targetUserId])
 
   React.useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load of staff incidents
     void loadIncidents()
+    return () => { requestSequence.current++ }
   }, [loadIncidents])
 
   if (!isAccessAllowed) {
@@ -235,6 +238,10 @@ export function StaffIncidentHistoryPanel({
       ) : loading ? (
         <div className="text-center py-6 text-xs text-muted-foreground">
           {isVi ? 'Đang tải lịch sử sự cố...' : 'Loading incident history...'}
+        </div>
+      ) : loadFailed ? (
+        <div role="alert" data-testid="staff-incident-read-failed" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          {isVi ? 'Không thể đọc lịch sử sự cố hoặc bạn không có quyền. Vui lòng tải lại.' : 'Incident history could not be read or access was denied. Please retry.'}
         </div>
       ) : incidents.length === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-xs text-muted-foreground">

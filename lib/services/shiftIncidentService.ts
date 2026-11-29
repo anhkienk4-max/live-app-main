@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { getAuthMode } from '@/lib/auth/authMode'
 import { createClient } from '@/lib/supabase/client'
 import type { ShiftIncidentV1 } from '@/lib/types/shiftIncidentContract'
@@ -173,60 +174,83 @@ let inMemoryIncidents: ShiftIncidentRecord[] = [
   },
 ]
 
+const staffIncidentHistoryRow = z.object({
+  id: z.string().uuid(), shift_id: z.string().min(1), shift_title: z.string().nullable(),
+  business_date: z.string().date(), brand_id: z.string().nullable(), brand_name: z.string().nullable(),
+  agency_id: z.string().uuid().nullable(), platform: z.string().nullable(),
+  staffing_segment_id: z.string().nullable(), original_registration_id: z.string().min(1),
+  original_staff_id: z.string().min(1), original_staff_name: z.string().nullable(),
+  replacement_registration_id: z.string().nullable(), replacement_staff_id: z.string().nullable(),
+  replacement_staff_name: z.string().nullable(), role: z.enum(['host','support','technical']),
+  incident_type: z.enum(['skip','absent','authorized_absence','late','early_leave','approved_pass','approved_swap','planned_reassignment','other']),
+  review_state: z.enum(['pending','confirmed','rejected','corrected']),
+  verified_late_minutes: z.number().int().nonnegative().nullable(),
+  reason: z.string(), version: z.number().int().positive(), created_at: z.string(), updated_at: z.string(),
+}).strict()
+const staffIncidentHistoryPage = z.object({
+  items: z.array(staffIncidentHistoryRow).max(100), has_more: z.boolean(),
+}).strict()
+
+export function parseStaffIncidentHistoryPage(data: unknown, staffId: string): { items: ShiftIncidentRecord[]; hasMore: boolean } {
+  const result = staffIncidentHistoryPage.safeParse(data)
+  if (!result.success || result.data.items.some(row => row.original_staff_id !== staffId
+      || ((row.incident_type !== 'late' || row.review_state !== 'confirmed') && row.verified_late_minutes !== null))
+      || (result.data.has_more && result.data.items.length !== 100)) {
+    throw new ShiftIncidentServiceError('INCIDENT_HISTORY_RESPONSE_INVALID', 'READ_FAILED')
+  }
+  return { hasMore: result.data.has_more, items: result.data.items.map(row => ({
+    id: row.id, shiftId: row.shift_id, shiftTitle: row.shift_title, shiftDate: row.business_date,
+    businessDate: row.business_date, brandId: row.brand_id, brandName: row.brand_name,
+    agencyId: row.agency_id, platform: row.platform, staffingSegmentId: row.staffing_segment_id,
+    originalRegistrationId: row.original_registration_id, originalStaffId: row.original_staff_id,
+    originalStaffName: row.original_staff_name, replacementRegistrationId: row.replacement_registration_id,
+    replacementStaffId: row.replacement_staff_id, replacementStaffName: row.replacement_staff_name,
+    role: row.role, incidentType: row.incident_type, reviewState: row.review_state,
+    verifiedLateMinutes: row.verified_late_minutes, reason: row.reason, version: row.version,
+    createdAt: row.created_at, updatedAt: row.updated_at,
+  })) }
+}
+
 export const shiftIncidentService = {
   async getIncidentsForStaff(staffId: string): Promise<ShiftIncidentRecord[]> {
     if (!staffId) return []
 
     if (getAuthMode() === 'supabase') {
       const client = createClient()
-      const { data, error } = await client
-        .from('shift_incidents')
-        .select('*')
-        .or(`original_staff_id.eq.${staffId},replacement_staff_id.eq.${staffId}`)
-        .order('business_date', { ascending: false })
-
-      if (error) {
-        const isMissingRelation =
-          error.code === '42P01' ||
-          error.message?.includes('relation "public.shift_incidents" does not exist') ||
-          error.message?.includes('shift_incidents')
-        throw new ShiftIncidentServiceError(
-          isMissingRelation
-            ? 'SCHEMA_NOT_DEPLOYED: Tính năng Sự cố ca trực chưa được triển khai trên môi trường này.'
-            : `SHIFT_INCIDENTS_READ_FAILED: ${error.message}`,
-          isMissingRelation ? 'SCHEMA_NOT_DEPLOYED' : 'READ_FAILED',
-        )
+      const records: ShiftIncidentRecord[] = []
+      const seen = new Set<string>()
+      let beforeDate: string | null = null
+      let beforeId: string | null = null
+      for (let pageIndex = 0; pageIndex < 100; pageIndex++) {
+        const { data, error } = await client.rpc('rc19_staff_incident_history_v1', {
+          p_staff_id: staffId, p_limit: 100, p_before_date: beforeDate, p_before_id: beforeId,
+        })
+        if (error) {
+          const unavailable = error.code === '42883' || error.code === 'PGRST202'
+          throw new ShiftIncidentServiceError(
+            unavailable ? 'SCHEMA_NOT_DEPLOYED: Tính năng Sự cố ca trực chưa được triển khai.'
+              : 'SHIFT_INCIDENTS_READ_FAILED: ' + error.code,
+            unavailable ? 'SCHEMA_NOT_DEPLOYED' : error.code || 'READ_FAILED',
+          )
+        }
+        const page = parseStaffIncidentHistoryPage(data, staffId)
+        for (const row of page.items) {
+          if (seen.has(row.id)) throw new ShiftIncidentServiceError('INCIDENT_HISTORY_CURSOR_INVALID', 'READ_FAILED')
+          seen.add(row.id)
+          records.push(row)
+        }
+        if (!page.hasMore) return records
+        const last = page.items.at(-1)
+        if (!last) throw new ShiftIncidentServiceError('INCIDENT_HISTORY_CURSOR_INVALID', 'READ_FAILED')
+        beforeDate = last.businessDate
+        beforeId = last.id
       }
-
-      return (data ?? []).map(row => ({
-        id: row.id,
-        shiftId: row.shift_id,
-        shiftDate: row.business_date,
-        brandName: row.brand_name,
-        platform: row.platform,
-        staffingSegmentId: row.staffing_segment_id,
-        originalRegistrationId: row.original_registration_id,
-        originalStaffId: row.original_staff_id,
-        originalStaffName: row.original_staff_name,
-        replacementRegistrationId: row.replacement_registration_id,
-        replacementStaffId: row.replacement_staff_id,
-        replacementStaffName: row.replacement_staff_name,
-        role: row.role,
-        businessDate: row.business_date,
-        incidentType: row.incident_type,
-        reviewState: row.review_state,
-        verifiedLateMinutes: row.verified_late_minutes,
-        reason: row.reason,
-        evidenceReferenceId: row.evidence_reference_id,
-        version: row.version ?? 1,
-        createdAt: row.created_at,
-        updatedAt: row.updated_at,
-      }))
+      throw new ShiftIncidentServiceError('INCIDENT_HISTORY_PAGE_LIMIT_EXCEEDED', 'READ_FAILED')
     }
 
     return Promise.resolve(
       inMemoryIncidents.filter(
-        inc => inc.originalStaffId === staffId || inc.replacementStaffId === staffId,
+        inc => inc.originalStaffId === staffId,
       ),
     )
   },
@@ -283,7 +307,7 @@ export const shiftIncidentService = {
       if (inc.businessDate && !inc.businessDate.startsWith(targetMonth)) {
         return false
       }
-      if (params?.employeeId && inc.originalStaffId !== params.employeeId && inc.replacementStaffId !== params.employeeId) {
+      if (params?.employeeId && inc.originalStaffId !== params.employeeId) {
         return false
       }
       if (params?.role && inc.role !== params.role) {

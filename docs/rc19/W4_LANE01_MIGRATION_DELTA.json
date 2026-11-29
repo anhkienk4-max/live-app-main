@@ -11,9 +11,9 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 153,
+    "canonical_migration_count": 154,
     "duplicate_versions": 0,
-    "delta_migration_count": 4,
+    "delta_migration_count": 5,
     "delta_migrations": [
       {
         "version": "20261129074442",
@@ -70,6 +70,21 @@
         ],
         "transactional": true,
         "historical_file_modified": false
+      },
+      {
+        "version": "20261130100000",
+        "file": "supabase/migrations/20261130100000_rc19_w4_staff_incident_history.sql",
+        "size_bytes": 4091,
+        "git_blob": "cb90a29bb0ca0e8386fef1607804725fd1b19ab2",
+        "sha256": "ae38a272308df807a299587f743b8623680b97dfee55689be6af5867e97caed0",
+        "dependencies_before": [
+          "20261125042222_rc19_w4_delta_d_incident_foundation",
+          "20261126130000_rc19_w4_canonical_agency_membership",
+          "20261127090000_rc19_w4_workforce_monthly_full_scope_totals"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "D08/D09 original-subject history and scoped authenticated read; hosted runtime pending"
       }
     ]
   },
