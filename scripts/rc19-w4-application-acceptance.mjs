@@ -2472,6 +2472,14 @@ async function main() {
           `SELECT (SELECT count(*) FROM private.rc19_report_revision_sources WHERE report_id=${sqlLiteral(browserSummaryFixture.reportId)} AND revision_version=${Number(browserSummaryFixture.approvedRevisionVersion)} AND external_projection->'operationalSummary'->>'content'=${sqlLiteral(browserSummaryFixture.contentA)})::text || '|' || (SELECT count(*) FROM private.rc19_report_revision_sources WHERE report_id=${sqlLiteral(browserSummaryFixture.reportId)} AND revision_version=${Number(browserSummaryFixture.approvedRevisionBVersion)} AND external_projection->'operationalSummary'->>'content'=${sqlLiteral(browserSummaryFixture.contentB)})::text`)
         : 'NOT RUN - external summary is outside targeted batch'
       if (browserSummaryFixture && externalRevisionReadback !== '1|1') stop('BROWSER_EXTERNAL_REVISION_POSTGRES_READBACK_MISMATCH')
+      const bindShiftAgency = shiftId => {
+        if (readDatabase(databaseContainer,
+          `UPDATE public.shifts SET authoritative_agency_id=${sqlLiteral(agencyIds.inScope)} WHERE id=${sqlLiteral(shiftId)}; SELECT count(*) FROM public.shifts WHERE id=${sqlLiteral(shiftId)} AND authoritative_agency_id=${sqlLiteral(agencyIds.inScope)}::uuid;`
+        ) !== '1') {
+          stop('SHIFT_AUTHORITATIVE_AGENCY_BIND_FAILED')
+        }
+      }
+
       // --- D01 browser shift fixture: isolated yesterday shift for authenticated browser POST /api/staffing/replacements/incident-v1 ---
       const d01BrowserShiftId = await createShift(
         admin.client, service, brandIds[0], platformId,
@@ -2479,6 +2487,7 @@ async function main() {
         [segment(1, '15:00', '16:00', 'host'), segment(2, '16:00', '17:00', 'host'), segment(3, '17:00', '18:00', 'host')],
         null, null, { startTime: '15:00', endTime: '18:00', requiredHostCount: 1, requiredSupportCount: 0, requiredTechnicalCount: 0 },
       )
+      bindShiftAgency(d01BrowserShiftId)
       const d01BrowserSegsRes = await service.from('shift_staffing_segments')
         .select('id,segment_index,start_at,end_at').eq('shift_id', d01BrowserShiftId).order('segment_index')
       const d01BrowserSegs = await requireNoError(d01BrowserSegsRes, 'D01_BROWSER_SEGMENTS_READ_FAILED')
@@ -2524,6 +2533,7 @@ async function main() {
         null, null,
         { startTime: d02Clock.k01_start, endTime: d02Clock.k03_end, requiredHostCount: 1, requiredSupportCount: 1, requiredTechnicalCount: 0 },
       )
+      bindShiftAgency(d02ShiftId)
       const d02Segs = await requireNoError(
         await service.from('shift_staffing_segments').select('id,segment_index,start_time,end_time,start_at,end_at').eq('shift_id', d02ShiftId).order('segment_index'),
         'D02_SEGMENTS_READ_FAILED',
@@ -2581,6 +2591,7 @@ async function main() {
         null, null,
         { startTime: '22:00', endTime: '02:00', requiredHostCount: 0, requiredSupportCount: 0, requiredTechnicalCount: 1 },
       )
+      bindShiftAgency(d04OvernightShiftId)
       const d04Segs = await requireNoError(
         await service.from('shift_staffing_segments').select('id,segment_index').eq('shift_id', d04OvernightShiftId),
         'D04_OVERNIGHT_SEGMENTS_FAILED',
@@ -2640,6 +2651,7 @@ async function main() {
         'D10_IMPORT_RECONCILE1_FAILED',
       )
       if (d10ImportRes?.outcome !== 'imported' || !d10ImportRes?.shift_id) stop('D10_IMPORT_OUTCOME_MISMATCH')
+      bindShiftAgency(d10ImportRes.shift_id)
       await requireNoError(
         await admin.client.rpc('confirm_schedule_import_batch', { p_batch_id: d10Batch1.id }).single(),
         'D10_IMPORT_BATCH1_CONFIRM_FAILED',
