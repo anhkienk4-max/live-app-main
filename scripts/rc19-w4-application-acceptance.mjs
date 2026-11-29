@@ -739,7 +739,11 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
             const d11Db = JSON.parse(readDatabase(
               options.databaseContainer,
               `SELECT jsonb_build_object(
-                'storage_object_exact', (SELECT count(*)::integer FROM storage.objects o WHERE o.bucket_id=${sqlLiteral(d11.bucket)} AND o.name=${sqlLiteral(d11.objectPath)}),
+                'storage_object_exact', (SELECT count(*)::integer FROM storage.objects o JOIN storage.buckets b ON b.id=o.bucket_id WHERE o.bucket_id=${sqlLiteral(d11.bucket)} AND o.name=${sqlLiteral(d11.objectPath)} AND b.public=false AND (o.metadata->>'size')::bigint=${Number(d11.byteLength)}),
+                'canonical_registry_exact',(SELECT count(*)::integer FROM public.storage_resources WHERE id=${sqlLiteral(resourceId)} AND provider='google_drive' AND canonical_id=${sqlLiteral(obs.canonical_id)} AND canonical_url=${sqlLiteral(obs.canonical_url)} AND visibility='granted_users' AND resource_type='guideline'),
+                'brand_scope_exact',(SELECT count(*)::integer FROM public.storage_resource_scopes WHERE resource_id=${sqlLiteral(resourceId)} AND brand_id=${sqlLiteral(options.browserFixtures.brandId)}),
+                'duplicate_registry_count',(SELECT count(*)::integer FROM public.storage_resources WHERE provider='google_drive' AND canonical_id=${sqlLiteral(obs.canonical_id)}),
+                'denied_attendance_rows',(SELECT count(*)::integer FROM public.storage_resources WHERE provider='google_drive' AND canonical_id IN (${sqlLiteral(obs.canonical_id+'_public')},${sqlLiteral(obs.canonical_id+'_brand')})),
                 'resource_exact', (SELECT count(*)::integer FROM public.storage_resources r WHERE r.id=${sqlLiteral(resourceId)} AND r.visibility='granted_users'),
                 'grant_revoked', (SELECT count(*)::integer FROM public.storage_resource_user_grants g WHERE g.resource_id=${sqlLiteral(resourceId)} AND g.user_id=${sqlLiteral(grantedMemberId)} AND g.revoked_at IS NOT NULL)
               )::text`
@@ -747,6 +751,9 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
             const passed = d11Db.storage_object_exact === 1
               && d11Db.resource_exact === 1
               && d11Db.grant_revoked === 1
+              && d11Db.canonical_registry_exact===1 && d11Db.brand_scope_exact===1 && d11Db.duplicate_registry_count===1 && d11Db.denied_attendance_rows===0
+              && d11.memberReadDenied===true && d11.leaderReadDenied===true
+              && obs.private_attendance_create_denied===true && obs.duplicate_registry_denied===true && obs.public_redirect_denied===true
               && d11.readbackSha256Match === true
               && d11.anonReadDenied === true
             if (passed) {
@@ -763,6 +770,14 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                   resource_id: resourceId,
                   granted_member_id: grantedMemberId,
                   grant_revoked: true,
+                  canonical_id:obs.canonical_id,
+                  canonical_url:obs.canonical_url,
+                  brand_id:options.browserFixtures.brandId,
+                  member_raw_read_denied:d11.memberReadDenied,
+                  leader_raw_read_denied:d11.leaderReadDenied,
+                  private_attendance_create_denied:true,
+                  duplicate_registry_denied:true,
+                  public_redirect_denied:true,
                 },
                 source: 'Independent PostgreSQL readback confirms Supabase Storage object persistence with byte-exact SHA-256 readback and unauthenticated denial, plus Storage Resource Registry create/member-deny/grant/revoke ACL enforcement (external Google Drive G11 is not claimed).',
               }
@@ -3299,6 +3314,13 @@ async function main() {
       })
       const d11AnonDenied = [400, 401, 403, 404].includes(d11AnonRead.status)
       if (!d11AnonDenied) stop('D11_STORAGE_ANON_NOT_DENIED')
+      // Physical storage and external registry are distinct contracts. This private
+      // disposable bucket has no grants to either ordinary authenticated actor.
+      const rawMember=await realtimeMember.client.storage.from(d11Bucket).download(d11ObjectPath)
+      const rawLeader=await leader.client.storage.from(d11Bucket).download(d11ObjectPath)
+      const d11MemberReadDenied=Boolean(rawMember.error&&!rawMember.data)
+      const d11LeaderReadDenied=Boolean(rawLeader.error&&!rawLeader.data)
+      if(process.env.RC19_W4_BROWSER_GREP?.includes('D11')&&(!d11MemberReadDenied||!d11LeaderReadDenied))stop('D11_PRIVATE_STORAGE_AUTHENTICATED_READ_LEAK')
 
       // --- CALENDAR-STAFFING-01 fixture: open segmented shift for StaffingActionPanel approval, quota, candidate availability, and cancellation ---
       const staffingBrowserTitle = `RC19 staffing panel ${suffix.slice(0, 8)}`
@@ -3435,6 +3457,8 @@ async function main() {
           readbackSha256Match: d11ReadbackSha256 === d11ExpectedSha256,
           anonDenialStatus: d11AnonRead.status,
           anonReadDenied: d11AnonDenied,
+          memberReadDenied:d11MemberReadDenied,
+          leaderReadDenied:d11LeaderReadDenied,
         },
         staffingBrowser: {
           shiftId: staffingBrowserShiftId,

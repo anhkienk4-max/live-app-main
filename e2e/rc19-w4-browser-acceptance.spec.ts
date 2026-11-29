@@ -87,6 +87,8 @@ export interface SharedFixtures {
     readbackSha256Match: boolean
     anonDenialStatus: number
     anonReadDenied: boolean
+    memberReadDenied: boolean
+    leaderReadDenied: boolean
   }
   staffingBrowser?: {
     shiftId: string
@@ -2445,12 +2447,15 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
   })
 
   test('D11: Storage workspace renders operational resources and enforces provider authorization', async ({ browser }) => {
+    test.setTimeout(360_000)
     const d11 = SYNTHETIC_FIXTURES.d11Storage
     expect(d11, 'd11Storage fixture must be provided').toBeTruthy()
     expect(d11!.uploadStatus).toBe(200)
     expect(d11!.readbackStatus).toBe(200)
     expect(d11!.readbackSha256Match).toBe(true)
     expect(d11!.anonReadDenied).toBe(true)
+    expect(d11!.memberReadDenied).toBe(true)
+    expect(d11!.leaderReadDenied).toBe(true)
 
     const memberId = SYNTHETIC_FIXTURES.actors.member.businessUserId
     const canonicalId = `rc19_d11_${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`
@@ -2481,6 +2486,31 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       expect(createRes.status, `D11 resource create failed: ${JSON.stringify(createRes.body)}`).toBe(201)
       resourceId = String(createRes.body?.resource?.id ?? '')
       expect(resourceId).toBeTruthy()
+      // An Admin may register a guideline, but cannot publish or brand-share
+      // personal attendance evidence. These are registry-only synthetic IDs.
+      const privateDenials=await adminPage.evaluate(async({canonicalId,brandId,shiftId,staffId})=>{
+        const attempt=async(suffix:string,visibility:string,scope:Record<string,string>)=>{
+          const id=canonicalId+suffix
+          const res=await fetch('/api/storage-resources',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+            action:'create',provider:'google_drive',canonical_id:id,canonical_url:'https://drive.google.com/file/d/'+id+'/view',
+            title:'Synthetic denied private attendance evidence',resource_type:'attendance_evidence',visibility,scope
+          })})
+          return {status:res.status,error:(await res.json()).error}
+        }
+        return [await attempt('_public','public',{shift_id:shiftId,staff_id:staffId}),await attempt('_brand','owner_only',{brand_id:brandId,shift_id:shiftId,staff_id:staffId})]
+      },{canonicalId,brandId:SYNTHETIC_FIXTURES.brandId,shiftId:SYNTHETIC_FIXTURES.shiftA,staffId:memberId})
+      expect(privateDenials).toEqual([{status:400,error:'ATTENDANCE_RESOURCE_SCOPE_PRIVATE'},{status:400,error:'ATTENDANCE_RESOURCE_SCOPE_PRIVATE'}])
+      recordObservedUiAction()
+      const duplicate=await adminPage.evaluate(async({canonicalId,canonicalUrl,brandId})=>{
+        const res=await fetch('/api/storage-resources',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+          action:'create',provider:'google_drive',canonical_id:canonicalId,canonical_url:canonicalUrl,title:'Synthetic duplicate registry',
+          resource_type:'guideline',visibility:'granted_users',scope:{brand_id:brandId}
+        })})
+        return {status:res.status,body:await res.json()}
+      },{canonicalId,canonicalUrl,brandId:SYNTHETIC_FIXTURES.brandId})
+      expect(duplicate.status).toBe(409)
+      expect(duplicate.body.resource_id).toBe(resourceId)
+      recordObservedUiAction()
     })
 
     // 2. Member cannot create storage resources (403) and cannot read ungranted granted_users resource
@@ -2573,8 +2603,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
     await withAuthenticatedRole(browser, 'admin', async (adminPage) => {
       await adminPage.goto('/storage')
       await adminPage.waitForLoadState('domcontentloaded')
-      await adminPage.reload()
-      await adminPage.waitForLoadState('domcontentloaded')
+      await adminPage.goto('/storage',{waitUntil:'domcontentloaded',timeout:30_000})
       const workspace = adminPage.locator('[data-testid="operational-file-workspace"]')
       await expect(workspace).toBeVisible({ timeout: 20_000 })
       const physicalBrowser = adminPage.locator('[data-testid="storage-physical-browser"]')
@@ -2590,6 +2619,14 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
           resource_id: resourceId,
           granted_member_id: memberId,
           grant_revoked: true,
+          canonical_id:canonicalId,
+          canonical_url:canonicalUrl,
+          brand_id:SYNTHETIC_FIXTURES.brandId,
+          member_raw_read_denied:d11!.memberReadDenied,
+          leader_raw_read_denied:d11!.leaderReadDenied,
+          private_attendance_create_denied:true,
+          duplicate_registry_denied:true,
+          public_redirect_denied:false,
         }
       }
       recordObservedUiAction()
@@ -2600,6 +2637,10 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
     const unauthPage = await unauthContext.newPage()
     await unauthPage.goto('/storage')
     await expect(unauthPage).toHaveURL(/\/login/)
+    const publicResponse=await unauthPage.request.get('/api/public/storage-resources/'+resourceId,{maxRedirects:0})
+    expect(publicResponse.status()).toBe(404)
+    expect(publicResponse.headers()['location']).toBeUndefined()
+    if(activeObservation?.fixtureIdentity)activeObservation.fixtureIdentity.public_redirect_denied=true
     await unauthContext.close()
 
     observedAuthorization.rbac = true
