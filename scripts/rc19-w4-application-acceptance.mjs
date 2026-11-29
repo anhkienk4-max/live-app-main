@@ -2619,9 +2619,18 @@ async function main() {
       const d10ShiftDate = '2099-10-15'
       const d10SourceName = `KAO-184-acceptance-${suffix.slice(0, 8)}`
       const d10Studio = `Studio KAO-${suffix.slice(0, 6)}`
+      const d10Brand = await requireNoError(
+        await service.from('brands').select('name').eq('id', brandIds[0]).single(),
+        'D10_BRAND_LOOKUP_FAILED',
+      )
+      const d10Platform = await requireNoError(
+        await service.from('platforms').select('name').eq('id', platformId).single(),
+        'D10_PLATFORM_LOOKUP_FAILED',
+      )
       const d10RowSnapshot = {
         row_number: 1, date: d10ShiftDate, start_time: '08:00', end_time: '22:00',
-        brand_id: brandIds[0], platform_id: platformId, studio: d10Studio,
+        brand_id: brandIds[0], brand_name: d10Brand.name,
+        platform_id: platformId, platform_name: d10Platform.name, studio: d10Studio,
         title: `KAO Mega Day ${suffix.slice(0, 6)}`, required_host_count: 2, required_support_count: 1, required_technical_count: 0,
       }
       const d10SegmentsPayload = [
