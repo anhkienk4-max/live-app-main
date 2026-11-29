@@ -60,7 +60,9 @@ const rows=async()=> (await pool.query(`select id,shift_id,staffing_segment_id,u
 const assignmentState=async()=>({registrations:await rows(),parent:(await pool.query('select id,version,registration_locked,required_host_count,required_support_count,required_technical_count from public.shifts where id=$1',[f.shiftId])).rows})
 const run=async(id,fn)=>{try{const evidence=await fn();cases.push({id,status:'PASS',evidence})}catch(e){
  const safe=String(e?.message??'').match(/^(?:RPC_FAILED|POSTGRES_READBACK_SQLSTATE):[0-9A-Z_]{3,20}$|^[A-Z][A-Z0-9_]{3,100}$/u)?.[0]
- cases.push({id,status:'FAIL',error:safe??(e?.name==='AssertionError'?'ASSERTION_FAILED':'UNEXPECTED_ERROR')})
+ const scalar=v=>v===null||typeof v==='boolean'||(typeof v==='number'&&Number.isFinite(v))||(typeof v==='string'&&(/^[A-Z][A-Z0-9_]{2,100}$/u.test(v)||['approved','pending','cancelled','available','removed','manually_assigned'].includes(v)))?v:null
+ const location=String(e?.stack??'').match(/rc19-w4-segment-staffing-runtime\.integration\.mjs:(\d+):(\d+)/u)
+ cases.push({id,status:'FAIL',error:safe??(e?.name==='AssertionError'?'ASSERTION_FAILED':'UNEXPECTED_ERROR'),diagnostic:{kind:['AssertionError','TypeError','Error'].includes(e?.name)?e.name:'OTHER',expected:scalar(e?.expected),actual:scalar(e?.actual),operator:/^[A-Za-z]{2,30}$/u.test(e?.operator??'')?e.operator:null,module_line:location?Number(location[1]):null}})
 }}
 const denied=async(client,name,args,codes)=>{const r=await client.rpc(name,args);assert.ok(r.error,'EXPECTED_DENIAL');assert.ok(codes.some(c=>r.error.message.includes(c)||r.error.code===c),`${name}:${r.error.code}:${r.error.message}`);return {code:r.error.code,message:r.error.message}}
 const actors={}
