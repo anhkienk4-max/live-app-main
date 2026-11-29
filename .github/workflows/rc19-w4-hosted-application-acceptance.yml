@@ -75,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$TARGETED_BATCH" in
-            ""|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
+            ""|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
             *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
           esac
           [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
@@ -1275,13 +1275,14 @@ jobs:
           fi
 
           temporal_status="NOT_RUN"
-          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_A1_A3_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY" || "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
+          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_A1_A3_ONLY" || "${TARGETED_BATCH}" == "TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY" || "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "false" && "$DIAGNOSTIC_BROWSER_UAT" == "false" && -z "$REQUESTED_BROWSER_GREP" ]] || {
               echo "::error::Temporal-only execution requires bounded non-browser diagnostic mode"; exit 1;
             }
           fi
-          if [[ "$TARGETED_BATCH" == "SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_A1_A3_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY" || "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
-            if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY" ]]; then export RC19_W4_TEMPORAL_FRACTIONAL_ENDPOINTS=true; fi
+          if [[ "$TARGETED_BATCH" == "SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_A1_A3_ONLY" || "${TARGETED_BATCH}" == "TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY" || "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
+            if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY" ]]; then export RC19_W4_TEMPORAL_FRACTIONAL_ENDPOINTS=true; fi
+            if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY" ]]; then export RC19_W4_TEMPORAL_EXPORT_RECONCILIATION=true; fi
             temporal_dir="$RUNNER_TEMP/rc19-w4-temporal-evidence"
             temporal_log="$RUNNER_TEMP/rc19-w4-temporal-payroll.tap"
             mkdir -p "$temporal_dir"
@@ -1346,7 +1347,7 @@ jobs:
             echo "Temporal Payroll A1/A3: $temporal_status (exit $temporal_exit); raw test log omitted." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY" ]]; then
+          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY" ]]; then
             if [[ "$temporal_status" == "PASS" ]]; then
               jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" '
                 .status=="PASS" and .source_application_sha==$sha and .runtime.marker==$marker and .runtime.application_sha_verified==true and
@@ -1358,7 +1359,21 @@ jobs:
                   .expected_seconds==.payroll_payable_seconds and .payroll_gross_vnd==(.expected_seconds*100) and .line_count==1 and .payroll_decision_state=="admin_confirmed")
               ' "$RUNNER_TEMP/rc19-w4-app-artifact/temporal-payroll.json" >/dev/null || temporal_status="FAIL"
             fi
-            jq --arg status "$temporal_status" '.scope="temporal-payroll-fractional-endpoints-diagnostic" | .strict_acceptance=false | .browser_uat_requested=false | .steps.temporal_payroll.status=$status | .steps.application={status:"not_run",reason:"TEMPORAL_FRACTIONAL_ENDPOINTS_ONLY"}' \
+            if [[ "$temporal_status" == "PASS" && "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY" ]]; then
+              jq -e '
+                .export_reconciliation as $e |
+                $e.period_id==.fixture_ids.payroll_period_id and $e.locked_status=="locked" and $e.line_count==5 and
+                ($e.matched_lines|length)==5 and ($e.matched_lines|map(.line_id)|unique|length)==5 and
+                ($e.matched_lines|map(.segment_id)|sort)==(.actual_segments|map(.actual_segment_id)|sort) and
+                ($e.matched_lines|map(.payable_seconds)|sort)==[1,59,60,61,14205] and
+                all($e.matched_lines[]; .actual_seconds==.payable_seconds and .rate_vnd_per_hour==360000 and
+                  .net_vnd==(.payable_seconds*100) and .net_vnd==.payslip_net_vnd and .net_vnd==.csv_net_vnd) and
+                $e.total_net_vnd==($e.matched_lines|map(.net_vnd)|add) and $e.total_net_vnd==$e.payslip_total_net_vnd and $e.total_net_vnd==$e.csv_total_net_vnd and
+                ($e.csv_sha256|test("^[a-f0-9]{64}$")) and $e.draft_export_status==409 and $e.forged_owner_status==400 and
+                $e.member_export_status==403 and $e.leader_export_status==403 and ($e.anonymous_export_status==401 or $e.anonymous_export_status==403) and $e.locked_lines_unchanged==true
+              ' "$RUNNER_TEMP/rc19-w4-app-artifact/temporal-payroll.json" >/dev/null || temporal_status="FAIL"
+            fi
+            jq --arg status "$temporal_status" --arg batch "$TARGETED_BATCH" '.scope=(if $batch=="TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY" then "temporal-payroll-locked-payslip-csv-reconciliation" else "temporal-payroll-fractional-endpoints-diagnostic" end) | .strict_acceptance=false | .browser_uat_requested=false | .steps.temporal_payroll.status=$status | .steps.application={status:"not_run",reason:$batch}' \
               "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/temporal-fractional-final.json"
             mv "$RUNNER_TEMP/rc19-w4-app-artifact/temporal-fractional-final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
             [[ "$temporal_status" == "PASS" ]] || exit 1

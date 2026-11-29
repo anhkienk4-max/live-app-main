@@ -11,6 +11,7 @@ import { seedTemporalAgencyFixture, seedTemporalAttendanceFixture } from './rc19
 import { createAuthIdentity, isAuthBusinessIdentityConsistent, mapAuthIdentityToBusinessUser } from '../lib/auth/authIdentity.ts'
 import { createWorkforceActualHandler } from '../lib/server/workforceActualHandler.ts'
 import { createWorkforcePayrollHandler } from '../lib/server/workforcePayrollHandler.ts'
+import { createMyPayslipHandler } from '../lib/server/myPayslipHandler.ts'
 import { createSupabaseShiftRepository } from '../lib/services/supabaseShiftService.ts'
 import { normalizeScheduleImportResult } from '../lib/utils/scheduleImportPreview.ts'
 import { parseScheduleRows } from '../lib/utils/excelUtils.ts'
@@ -526,6 +527,110 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
         payroll_decision_state: persisted.payroll_decision_state, line_count: persisted.payroll_line_count })
     }
 
+    const exportReconciliationMode=process.env.RC19_W4_TEMPORAL_EXPORT_RECONCILIATION==='true'
+    let exportReconciliation=null
+    if(exportReconciliationMode){
+      executionStage='locked_payslip_csv_reconciliation'
+      const getPayroll=(actor,extra='')=>payrollHandler.GET(new Request('http://127.0.0.1/api/workforce/payroll?period_id='+periodId+extra,{headers:actor?{Authorization:'Bearer '+actor.token}:{}}))
+      const payslip=createMyPayslipHandler({createClient:()=>service,resolveUser,isEnabled:()=>true})
+      const getPayslip=(actor,extra='')=>payslip.GET(new Request('http://127.0.0.1/api/workforce/my-payslip?year='+shiftDate.slice(0,4)+extra,{headers:actor?{Authorization:'Bearer '+actor.token}:{}}))
+      const readLines=async()=> (await pool.query('select id,period_id,segment_id,staff_id,operational_role,rate_card_id,actual_minutes,payable_minutes,overtime_minutes,actual_seconds,payable_seconds,overtime_seconds,rate_vnd_per_hour,overtime_multiplier_basis_points,gross_vnd,adjustment_vnd,net_vnd,calculation_version,version from public.workforce_payroll_lines where period_id=$1 and voided_at is null order by segment_id',[periodId])).rows
+      const beforeLock=await readLines()
+      assert.equal(beforeLock.length,actualRows.length,'TEMPORAL_EXPORT_LINE_CARDINALITY')
+      const draftExport=await getPayroll(administrator,'&export=csv')
+      assert.equal(draftExport.status,409,'TEMPORAL_DRAFT_CSV_NOT_DENIED')
+      const draftPayslip=await responseBody(await getPayslip(member),'TEMPORAL_DRAFT_PAYSLIP')
+      assert.ok(draftPayslip.statements.every(x=>x.period_id!==periodId),'TEMPORAL_DRAFT_PAYSLIP_LEAK')
+      for(const [actor,from,to] of [[creator,'draft','reviewed'],[administrator,'reviewed','confirmed'],[creator,'confirmed','payroll_ready'],[administrator,'payroll_ready','locked']]){
+        await responseBody(await payrollHandler.POST(apiRequest('/api/workforce/payroll',actor.token,{action:'transition',period_id:periodId,expected_status:from,target_status:to,reason:'Synthetic exact-second export acceptance'})),'TEMPORAL_EXPORT_TRANSITION_'+to)
+      }
+      const locked=(await pool.query('select id,status,locked_at from public.workforce_payroll_periods where id=$1',[periodId])).rows
+      assert.equal(locked.length,1)
+      assert.equal(locked[0].status,'locked')
+      assert.ok(locked[0].locked_at)
+      const persisted=await readLines()
+      assert.deepEqual(persisted,beforeLock,'TEMPORAL_LOCK_MUTATED_LINES')
+      const own=await responseBody(await getPayslip(member),'TEMPORAL_LOCKED_PAYSLIP')
+      assert.equal(own.scope,'own_locked_only')
+      const statement=own.statements.find(x=>x.period_id===periodId)
+      assert.ok(statement,'TEMPORAL_LOCKED_PAYSLIP_MISSING')
+      assert.equal(statement.status,'locked')
+      assert.equal(statement.lines.length,persisted.length)
+      assert.equal(statement.compensation_adjustments.length,0)
+      const exportResponse=await getPayroll(administrator,'&export=csv')
+      assert.equal(exportResponse.status,200)
+      assert.match(exportResponse.headers.get('content-type')??'',/^text\/csv/u)
+      assert.match(exportResponse.headers.get('content-disposition')??'',/^attachment; filename="payroll-/u)
+      assert.equal(exportResponse.headers.get('cache-control'),'no-store')
+      const bytes=Buffer.from(await exportResponse.arrayBuffer())
+      assert.deepEqual([...bytes.subarray(0,3)],[239,187,191])
+      // CSV contract quotes every cell and escapes quotes by doubling. This
+      // parser handles commas, doubled quotes and CRLF inside quoted fields.
+      const input=bytes.subarray(3).toString('utf8'), records=[]
+      let cursor=0
+      const token=/"((?:[^"]|"")*)"(,|\r\n)/uy
+      let cells=[]
+      while(cursor<input.length){
+        token.lastIndex=cursor
+        const match=token.exec(input)
+        assert.ok(match,'TEMPORAL_CSV_INVALID_QUOTED_CELL')
+        cells.push(match[1].replaceAll('""','"'))
+        cursor=token.lastIndex
+        if(match[2]==='\r\n'){records.push(cells);cells=[]}
+      }
+      assert.equal(cells.length,0)
+      const columns=records.shift()
+      assert.ok(columns)
+      assert.equal(new Set(columns).size,columns.length)
+      assert.equal(records.length,persisted.length)
+      const csvRows=records.map(row=>{assert.equal(row.length,columns.length);return Object.fromEntries(columns.map((key,i)=>[key,row[i]]))})
+      const numericFields=['actual_minutes','payable_minutes','overtime_minutes','actual_seconds','payable_seconds','overtime_seconds','rate_vnd_per_hour','overtime_multiplier_basis_points','gross_vnd','adjustment_vnd','net_vnd']
+      const matched=[]
+      for(const line of persisted){
+        const personal=statement.lines.filter(x=>x.line_id===line.id)
+        const exported=csvRows.filter(x=>x.segment_id===line.segment_id)
+        assert.equal(personal.length,1)
+        assert.equal(exported.length,1)
+        const p=personal[0],e=exported[0]
+        assert.equal(p.shift_id,shift.id)
+        assert.equal(p.operational_role,line.operational_role)
+        assert.equal(p.attendance_review,'approved')
+        assert.equal(e.staff_id,line.staff_id)
+        assert.equal(e.operational_role,line.operational_role)
+        assert.equal(e.calculation_version,line.calculation_version)
+        assert.equal(e.adjustment_type,'payroll_line')
+        assert.equal(e.source_case_id,'')
+        assert.equal(line.rate_card_id,rateBody.rate.id)
+        const actual=actualRows.find(x=>x.id===line.segment_id)
+        assert.ok(actual)
+        assert.equal(Date.parse(p.actual_start_at),Date.parse(actual.interval.start))
+        assert.equal(Date.parse(p.actual_end_at),Date.parse(actual.interval.end))
+        for(const key of numericFields){
+          assert.ok(Number.isSafeInteger(Number(line[key])),'TEMPORAL_EXPORT_UNSAFE_NUMBER')
+          assert.equal(p[key],Number(line[key]),'TEMPORAL_PAYSLIP_FIELD_'+key)
+          assert.equal(e[key],String(line[key]),'TEMPORAL_CSV_FIELD_'+key)
+        }
+        matched.push({line_id:line.id,segment_id:line.segment_id,actual_seconds:Number(line.actual_seconds),payable_seconds:Number(line.payable_seconds),rate_vnd_per_hour:Number(line.rate_vnd_per_hour),net_vnd:Number(line.net_vnd),payslip_net_vnd:p.net_vnd,csv_net_vnd:Number(e.net_vnd)})
+      }
+      const total=matched.reduce((sum,x)=>sum+x.net_vnd,0)
+      assert.equal(statement.total_net_vnd,total)
+      assert.equal(csvRows.reduce((sum,x)=>sum+Number(x.net_vnd),0),total)
+      const forged=await getPayslip(member,'&staff_id='+creator.businessUserId)
+      assert.equal(forged.status,400)
+      const memberExport=await getPayroll(member,'&export=csv'),leaderExport=await getPayroll(leader,'&export=csv'),anonExport=await getPayroll(null,'&export=csv')
+      assert.equal(memberExport.status,403)
+      assert.equal(leaderExport.status,403)
+      assert.ok([401,403].includes(anonExport.status))
+      const retryExport=await getPayroll(administrator,'&export=csv')
+      assert.equal(retryExport.status,200)
+      assert.deepEqual(Buffer.from(await retryExport.arrayBuffer()),bytes,'TEMPORAL_LOCKED_EXPORT_BYTES_CHANGED')
+      assert.deepEqual(await readLines(),persisted,'TEMPORAL_EXPORT_MUTATED_LOCKED_LINES')
+      exportReconciliation={period_id:periodId,locked_status:locked[0].status,line_count:persisted.length,matched_lines:matched,
+        total_net_vnd:total,payslip_total_net_vnd:statement.total_net_vnd,csv_total_net_vnd:csvRows.reduce((sum,x)=>sum+Number(x.net_vnd),0),
+        csv_sha256:createHash('sha256').update(bytes).digest('hex'),draft_export_status:draftExport.status,forged_owner_status:forged.status,
+        member_export_status:memberExport.status,leader_export_status:leaderExport.status,anonymous_export_status:anonExport.status,locked_lines_unchanged:true}
+    }
+
     executionStage = 'write_acceptance_evidence'
     const evidence = {
       schema: 'rc19-w4-temporal-payroll-a1-a3/v1',
@@ -549,6 +654,7 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
       expected_vs_actual: actualVsExpected,
       fractional_endpoint_mode:fractionalEndpointMode,
       endpoint_precision: endpointPrecision,
+      export_reconciliation:exportReconciliation,
       approval_transitions: actualRows.map(row => ({
         segment_id: row.id,
         worked_seconds: row.seconds,
