@@ -118,7 +118,7 @@ export async function buildSegmentStaffingFixture({pool,marker,sourceSha}) {
  const historySegments=requireOk(await service.from('shift_staffing_segments').select('id').eq('shift_id',history.id),'HISTORY_SEGMENT')
  const historyVersion=requireOk(await service.from('shifts').select('version').eq('id',history.id).single(),'HISTORY_VERSION')
  const assignment=requireOk(await creator.client.rpc('manual_assign_shift_staff_to_segment',{p_shift_id:history.id,p_user_id:member.businessUserId,p_role:'host',p_notes:'Synthetic historical preservation control',p_expected_version:historyVersion.version,p_staffing_segment_id:historySegments[0].id}),'HISTORY_ASSIGNMENT')
- const repo=createSupabaseShiftRepository(()=>creator.client,{mode:'database'})
+ const repo=createSupabaseShiftRepository(creator.client,{routingMode:'database'})
  let h=await repo.getById(history.id)
  for(const status of ['preparing','live']) {h=await repo.update(history.id,{status},false,h.version);assert.ok(h,'HISTORY_TRANSITION')}
  const historyStart=new Date(`${historyDate}T10:00:00+07:00`).toISOString(),historyEnd=new Date(`${historyDate}T11:00:00+07:00`).toISOString()
