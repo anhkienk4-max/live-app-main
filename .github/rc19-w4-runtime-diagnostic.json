@@ -1,9 +1,9 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "15834d98686f7316a6cf5f742f0fa3e51664b59d",
-  "harness_sha": "cca64c65789ed1469a4c58e105514eeba43c2dd3",
+  "application_sha": "f2482f0f5f3c6a0019ef64236b2bde3fe71386d3",
+  "harness_sha": "317e1e3c8b1d704c600362fe48c241fed3a98f08",
   "browser_uat_requested": false,
-  "targeted_batch": "TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY",
-  "diagnostic_id": "RC19-W4-A1-A3-fractional-endpoints-2026-11-30"
+  "targeted_batch": "TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY",
+  "diagnostic_id": "RC19-W4-A1-A3-locked-payslip-csv-2026-11-30"
 }
