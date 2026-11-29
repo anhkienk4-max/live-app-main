@@ -54,6 +54,7 @@ const pool={
  async end(){},
 }
 const cases=[]
+let setupStage='runtime_identity'
 const ok = r => { if(r?.error) throw new Error('RPC_FAILED:'+(r.error.code??'UNKNOWN'));assert.ok(r?.data!==null&&r?.data!==undefined,'RPC_EMPTY_RESULT');return r.data }
 const rows=async()=> (await pool.query(`select id,shift_id,staffing_segment_id,user_id,operational_role,status,version
  from public.shift_registrations where shift_id=any($1::text[]) order by id`,[f.shiftIds])).rows
@@ -75,8 +76,10 @@ try {
  const identity=(await pool.query("select current_database() db,current_setting('server_version_num')::int version")).rows[0]
  assert.ok(identity.version>=170000&&identity.version<180000,'PG17_REQUIRED')
  assert.equal((await pool.query('select marker from public.rc19_w4_application_runtime_probe where marker=$1',[marker])).rowCount,1)
+ setupStage='fixture_builder'
  f=process.env.RC19_W4_SEGMENT_STAFFING_FIXTURE ? JSON.parse(readFileSync(process.env.RC19_W4_SEGMENT_STAFFING_FIXTURE,'utf8')) : await buildSegmentStaffingFixture({pool,marker,sourceSha})
  assert.equal(f.runtimeMarker,marker);assert.equal(f.sourceSha,sourceSha,'FIXTURE_APPLICATION_SOURCE_MISMATCH')
+ setupStage='actor_authentication'
  for (const [name,a] of Object.entries(f.actors)) {
   const c=createClient(runtime,required('RC19_W4_RUNTIME_ANON_KEY'),{auth:{persistSession:false,autoRefreshToken:false}})
   ok(await c.auth.signInWithPassword({email:a.email,password:a.password}))
@@ -93,6 +96,7 @@ try {
  assert.deepEqual(Object.keys(f.actors).sort(),['admin','member','second','third','wrongAgency','wrongBrandLeader'].sort(),'ACTOR_CARDINALITY_REQUIRED')
  assert.ok(f.overlapParentSegmentId&&f.overlapParentShiftId&&f.overlapParentShiftId!==f.shiftId,'CANONICAL_OVERLAP_PARENT_REQUIRED')
  assert.ok(f.shiftIds.includes(f.overlapParentShiftId)&&f.shiftIds.includes(f.legacyShiftId),'FIXTURE_READBACK_SCOPE_INCOMPLETE')
+ setupStage='business_cases'
  const beforeHistory=f.history?.assignmentIds?.length ? await historyRead():null
  let one,three
  await run('SEG-01',async()=>{
@@ -181,4 +185,12 @@ try {
  const expected=['SEG-01','SEG-02','SEG-03','SEG-APPROVE','SEG-04','SEG-05-AGENCY','SEG-05-BRAND','SEG-06','SEG-07','SEG-08','SEG-REASSIGN','SEG-09','SEG-CANDIDATE','SEG-10']
  assert.deepEqual(cases.map(c=>c.id).sort(),expected.sort(),'SEGMENT_CASE_CARDINALITY_MISMATCH')
  assert.ok(cases.every(c=>c.status==='PASS'),'SEGMENT_STAFFING_ACCEPTANCE_FAILED_SEE_EVIDENCE')
+} catch(e) {
+ const scalar=v=>v===null||typeof v==='boolean'||(typeof v==='number'&&Number.isFinite(v))||(typeof v==='string'&&/^[A-Z][A-Z0-9_]{2,100}$/u.test(v))?v:null
+ const location=String(e?.stack??'').match(/rc19-w4-segment-staffing-(fixture\.mjs|runtime\.integration\.mjs):(\d+):(\d+)/u)
+ const safeCode=String(e?.message??'').match(/\b(?:SEGMENT|HISTORY|TEMPORAL|POSTGRES|DATABASE|RUNTIME)_[A-Z0-9_]{3,100}(?::[A-Z0-9_]{3,100}){0,2}\b/u)?.[0]??null
+ const sqlReason=String(e?.stderr??'').match(/\b(?:RC19|TEMPORAL|SHIFT|STAFFING|WORKFORCE|AGENCY)_[A-Z0-9_]{3,100}\b/u)?.[0]??null
+ const diagnostic={stage:setupStage,kind:['AssertionError','TypeError','Error'].includes(e?.name)?e.name:'OTHER',code:safeCode,sql_reason:sqlReason,expected:scalar(e?.expected),actual:scalar(e?.actual),module_file:location?location[1]:null,module_line:location?Number(location[2]):null}
+ console.error('SEGMENT_SETUP_DIAGNOSTIC '+JSON.stringify(diagnostic))
+ throw e
 } finally {for(const c of Object.values(actors))await c.auth.signOut();await pool.end()}
