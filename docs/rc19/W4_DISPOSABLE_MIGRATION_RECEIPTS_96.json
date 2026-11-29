@@ -1,0 +1,44 @@
+{
+  "schema": "rc19-w4-migration-runtime-reconciliation/v1",
+  "scope": "fresh marked disposable PG17 receipts only",
+  "source_application_sha": "a6a805aad1ee9f9ac219743324d88d916bc9fb68",
+  "harness_sha": "0a88a474f599952f21ae806e535d17f63066726e",
+  "run_url": "https://github.com/anhkienk4-max/live-app-main/actions/runs/46269491184",
+  "artifact_id": 15313358793,
+  "runtime_marker": "RC19_W4_APPLICATION_46269491184_1",
+  "postgres_version": "17.12",
+  "canonical_source_hash_matches": 153,
+  "canonical_receipts_verified": 153,
+  "total_receipts_including_disposable_bridges": 156,
+  "duplicate_versions": 0,
+  "forward_migrations": [
+    {
+      "version": "20261129074442",
+      "filename": "20261129074442_rc19_w4_historical_replacement_actuals.sql",
+      "sha256": "10bc9e5d795c923bd64e711e19052be5f8440fb5b11d7aec7651d9af6cc3bc98"
+    },
+    {
+      "version": "20261129130000",
+      "filename": "20261129130000_rc19_w4_kao_atomic_repair_rollback.sql",
+      "sha256": "72951e3b031bc294238b80f8bf9d21a2224c9ee24a5900bdce9d57f820f61715"
+    },
+    {
+      "version": "20261129140000",
+      "filename": "20261129140000_rc19_w4_segment_assignment_conflict.sql",
+      "sha256": "677dc55e104629d5f794f5c29949da90f1b81489dbc6bbe9717ec5dc4ecc71c9"
+    },
+    {
+      "version": "20261129160000",
+      "filename": "20261129160000_rc19_w4_segment_staffing_lifecycle.sql",
+      "sha256": "823dafaccefe9f7c339155ff7bb2df6bece45ec0a9299e3802af8439abd3e813"
+    }
+  ],
+  "historical_upgrade": "BLOCKED",
+  "historical_catalog_parity": "NOT_RUN",
+  "production_authorized": false,
+  "retained_limitations": [
+    "No authorized historical baseline; no historical ledger hash discrepancy resolution implied.",
+    "Three disposable baseline bridge receipts are excluded from canonical migration proof.",
+    "Combined business acceptance failed independently at authenticated attendance; migration receipts remain separately scoped."
+  ]
+}

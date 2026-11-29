@@ -6,18 +6,33 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const manifest = JSON.parse(readFileSync(resolve(root, 'docs/rc19/W4_INCREMENTAL_MIGRATION_INVENTORY.json'), 'utf8'))
+const manifestBytes = readFileSync(resolve(root, 'docs/rc19/W4_INCREMENTAL_MIGRATION_INVENTORY.json'))
+const manifest = JSON.parse(manifestBytes)
+const delta = process.argv.includes('--with-lane-delta') ? JSON.parse(readFileSync(resolve(root,'docs/rc19/W4_LANE01_MIGRATION_DELTA.json'),'utf8')) : null
+let reviewedRows=manifest.incremental_migrations
+if(delta){
+ assert.equal(delta.schema,'rc19-w4-lane01-migration-delta/v1')
+ assert.equal(createHash('sha256').update(manifestBytes).digest('hex'),delta.base_inventory.sha256,'DELTA_BASE_INVENTORY_HASH_MISMATCH')
+ assert.equal(delta.base_inventory.canonical_migration_count,manifest.canonical_count)
+ assert.equal(delta.current_lane_source.delta_migrations.length,delta.current_lane_source.delta_migration_count)
+ reviewedRows=[...reviewedRows,...delta.current_lane_source.delta_migrations]
+ assert.equal(new Set(reviewedRows.map(r=>r.version)).size,reviewedRows.length,'DELTA_DUPLICATE_VERSION')
+ for(const row of delta.current_lane_source.delta_migrations)for(const dep of row.dependencies_before){
+  assert.ok(dep.slice(0,14)<row.version,'DELTA_DEPENDENCY_ORDER_INVALID')
+  assert.ok(readdirSync(resolve(root,'supabase/migrations')).some(f=>f.startsWith(dep+'.')),'DELTA_DEPENDENCY_MISSING')
+ }
+}
 assert.equal(manifest.schema, 'rc19-w4-incremental-migration-inventory/v1')
 assert.equal(manifest.historical_upgrade_status, 'BLOCKED')
 const filenames = readdirSync(resolve(root, 'supabase/migrations')).filter(name => /^\d{14}_.*\.sql$/u.test(name)).sort()
 const versions = filenames.map(name => name.slice(0, 14))
 assert.equal(new Set(versions).size, versions.length, 'DUPLICATE_CANONICAL_MIGRATION_VERSION')
 for (const bridge of manifest.disposable_bridge_versions) assert.ok(!versions.includes(bridge), 'DISPOSABLE_BRIDGE_IN_CANONICAL_TREE')
-assert.equal(filenames.length, manifest.canonical_count, 'CANONICAL_MIGRATION_COUNT_CHANGED_REVIEW_REQUIRED')
+assert.equal(filenames.length, delta ? delta.current_lane_source.canonical_migration_count : manifest.canonical_count, 'CANONICAL_MIGRATION_COUNT_CHANGED_REVIEW_REQUIRED')
 assert.equal(manifest.fresh_receipt_count, manifest.canonical_count + manifest.disposable_bridge_versions.length)
 const incremental = filenames.filter(name => name.slice(0, 14) > manifest.historical_cutoff)
-assert.deepEqual(incremental.map(name => 'supabase/migrations/' + name), manifest.incremental_migrations.map(row => row.file), 'INCREMENTAL_INVENTORY_CHANGED_REVIEW_REQUIRED')
-for (const row of manifest.incremental_migrations) {
+assert.deepEqual(incremental.map(name => 'supabase/migrations/' + name), reviewedRows.map(row => row.file), 'INCREMENTAL_INVENTORY_CHANGED_REVIEW_REQUIRED')
+for (const row of reviewedRows) {
   assert.equal(row.version, row.file.split('/').at(-1).slice(0,14))
   const data = readFileSync(resolve(root, row.file))
   assert.equal(data.byteLength, row.size_bytes, 'MIGRATION_SIZE_MISMATCH:' + row.version)

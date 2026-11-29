@@ -32,7 +32,7 @@ const makeFixture = t => {
   }
   const save = () => writeFileSync(join(root, 'docs/rc19/W4_INCREMENTAL_MIGRATION_INVENTORY.json'), JSON.stringify(manifest))
   save()
-  return { file, manifest, save, run: () => spawnSync(process.execPath, [script], { encoding: 'utf8', timeout: 10000 }) }
+  return { root, file, manifest, save, run: (args=[]) => spawnSync(process.execPath, [script,...args], { encoding: 'utf8', timeout: 10000 }) }
 }
 const deny = (f, code) => { const r = f.run(); assert.equal(r.status, 1, r.stderr); assert.match(r.stderr, new RegExp(code)) }
 test('valid inventory passes without claiming historical or production acceptance', t => {
@@ -47,3 +47,13 @@ test('unreviewed extra migration fails', t => { const f = makeFixture(t); writeF
 test('disposable bridge contamination has its own diagnostic', t => { const f = makeFixture(t); writeFileSync(f.file(bridge + '_bridge.sql'), sql); deny(f, 'DISPOSABLE_BRIDGE_IN_CANONICAL_TREE') })
 test('wrong git blob fails even with correct content hash', t => { const f = makeFixture(t); f.manifest.incremental_migrations[0].git_blob = '0'.repeat(40); f.save(); deny(f, 'MIGRATION_GIT_BLOB_MISMATCH') })
 test('same-count replacement of reviewed filename fails', t => { const f = makeFixture(t); unlinkSync(f.file(next)); writeFileSync(f.file('20261124093722_renamed.sql'), sql); deny(f, 'INCREMENTAL_INVENTORY_CHANGED') })
+
+test('reviewed forward delta extends inventory while preserving base hash and refusing extras',t=>{
+ const f=makeFixture(t), file='20261129160000_reviewed.sql'
+ writeFileSync(f.file(file),sql)
+ const row={...f.manifest.incremental_migrations[0],version:file.slice(0,14),file:'supabase/migrations/'+file,dependencies_before:[next.slice(0,-4)]}
+ const delta={schema:'rc19-w4-lane01-migration-delta/v1',base_inventory:{sha256:createHash('sha256').update(JSON.stringify(f.manifest)).digest('hex'),canonical_migration_count:2},current_lane_source:{canonical_migration_count:3,delta_migration_count:1,delta_migrations:[row]}}
+ const save=()=>writeFileSync(join(f.root,'docs/rc19/W4_LANE01_MIGRATION_DELTA.json'),JSON.stringify(delta))
+ save();let r=f.run(['--with-lane-delta']);assert.equal(r.status,0,r.stderr)
+ delta.base_inventory.sha256='0'.repeat(64);save();r=f.run(['--with-lane-delta']);assert.equal(r.status,1);assert.match(r.stderr,/DELTA_BASE_INVENTORY_HASH_MISMATCH/)
+})

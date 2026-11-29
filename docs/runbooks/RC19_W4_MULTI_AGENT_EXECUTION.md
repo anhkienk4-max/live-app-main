@@ -8,13 +8,11 @@ Read AGENTS.md, this runbook, Master Issue #80 and relevant canonical project-me
 
 | Lane | Current responsibility | Write boundary |
 | --- | --- | --- |
-| Codex 01 | 02.09 Temporal Payroll; remaining B1/B2 replacement lifecycle and uncovered criteria | `codex/rc19-w4-lane01-business-acceptance`; owned backend/acceptance files |
-| Codex 02 | 06.05 Combined ABCD executable lifecycle | `integration/rc19-w4-codex02`; combined runner and its focused tests |
-| Antigravity | 04.05 Actual Browser UAT, 06.03 D01–D11; complete real scenarios | `feat/rc19-w4-pass-swap-acceptance`; owned browser and D-case harness changes |
-| Integration/reviewer (ChatGPT or Owner-designated integrator) | Independent source/evidence review, selective handoff integration, hosted CI orchestration, Master reconciliation | Shared CI caller, harness pins/markers, reviewed test adaptations and coordination records |
+| Codex 01 | Segment Staffing, Combined Lifecycle, migration integrity and release candidate integration; shared CI orchestration | Existing Lane01 and integration branches; exact-SHA selective integration |
+| Antigravity | Payroll B1/B2 and actual Browser/D01–D11 acceptance | Existing frontend/acceptance branch; coordinate integration conflicts |
 | Owner | Business policy, authorization, final release decision | Explicit approval required for policy changes and Production actions |
 
-Codex02 and integration share a remote branch but NOT file ownership: communicate expected file list, fetch before commit/push, preserve all concurrent commits. Antigravity must coordinate its D-case runner changes before integration. No parallel edits to the same file without an explicit handoff. Do not create additional lanes or duplicate an active assignment. Current lane ownership does not automatically transfer historical workstreams or permission to alter canonical memory.
+Owner update: only Codex01 and Antigravity remain active coding agents. Codex01 owns the existing `integration/rc19-w4-codex02` branch and shared orchestration; its name is retained. Fetch before commit/push and preserve any concurrent remote commits. Antigravity must coordinate its D-case runner changes before integration. No parallel edits to the same file without an explicit handoff. Do not create additional lanes or duplicate an active assignment. Current lane ownership does not automatically transfer historical workstreams or permission to alter canonical memory.
 
 ## 2. Execution loop: implement → verify → push → review → hosted evidence
 

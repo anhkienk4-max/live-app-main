@@ -964,11 +964,11 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       assert.ok(replacementVersion > liveLinkVersion, 'COMBINED_REPLACEMENT_VERSION_NOT_ADVANCED')
       replacementLifecycleEvidence.old_attendance_postgres_readback = oldK02AttendancePg.rows
       replacementLifecycleEvidence.committed_shift_version = replacementVersion
-      await verifyAttendanceWindow(replacementMember, replacement.registration.id, secondStaffingSegment, 'check_in', 'NEW_K02_CHECK_IN')
+      await verifyAttendanceWindow(replacementMember, replacement.registration.id, {...secondStaffingSegment,start_at:replacementRow.effective_at}, 'check_in', 'NEW_K02_CHECK_IN')
       const newK02CheckIn = await submitCombinedAttendance(photoAdapter.post, replacementMember, shift.id,
         replacement.registration.id, 'check_in')
       assert.equal(newK02CheckIn.response.status, 200, 'COMBINED_REPLACEMENT_K02_CHECK_IN_FAILED')
-      await verifyAttendanceWindow(replacementMember, replacement.registration.id, secondStaffingSegment, 'check_out', 'NEW_K02_CHECK_OUT')
+      await verifyAttendanceWindow(replacementMember, replacement.registration.id, {...secondStaffingSegment,start_at:replacementRow.effective_at}, 'check_out', 'NEW_K02_CHECK_OUT')
       const newK02CheckOut = await submitCombinedAttendance(photoAdapter.post, replacementMember, shift.id,
         replacement.registration.id, 'check_out')
       assert.equal(newK02CheckOut.response.status, 200, 'COMBINED_REPLACEMENT_K02_CHECK_OUT_FAILED')
