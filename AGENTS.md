@@ -100,3 +100,15 @@ and generated Markdown are projections or navigation aids and are never the sour
 - Run `npm run memory:sync` when objective repository facts changed.
 - Update canonical memory records only for verified facts or explicitly decided business rules.
 - Validate that no business decision was invented or changed by automation.
+
+<!-- BEGIN:rc19-w4-multi-agent-execution -->
+## RC19 W4 multi-agent execution and acceptance (2026-11-29)
+
+For current RC19 W4 tasks, read [the mandatory multi-agent execution runbook](docs/runbooks/RC19_W4_MULTI_AGENT_EXECUTION.md) and the latest [Master Issue #80](https://github.com/anhkienk4-max/live-app-main/issues/80) comments before writing. The current Owner-approved three-lane allocation supersedes older standby/ownership notes for these tasks only; all Git/DB/release safety and canonical business rules above remain in force.
+
+- Codex01 owns Temporal Payroll; Codex02 owns executable Combined ABCD; Antigravity owns actual Browser/D-case acceptance; integration owns reviewed harness/caller changes, hosted execution and evidence reconciliation. Respect explicit file ownership, especially on the shared integration branch.
+- Missing permanent runtime does not block writing and pushing source-validated executable tests. Continue independent work; report precise blockers, not a global HOLD.
+- Never manufacture PASS: actual authorized actions, matching independent readback and complete criterion coverage are required. UI/table/bucket existence, synthetic fixture creation, source checks and hardcoded/default evidence do not prove business acceptance.
+- Preserve passed scoped evidence, run targeted unfinished/affected cases only during diagnostics, and re-run required final exact-SHA gates. No false checklist promotion.
+- Commit/push small reviewed checkpoints; provide exact remote SHA, changed paths, test results, run/artifact provenance and remaining criteria. No force push, blind merge, canonical memory overwrite, additional backup, or Production action outside existing Owner authorization.
+<!-- END:rc19-w4-multi-agent-execution -->
