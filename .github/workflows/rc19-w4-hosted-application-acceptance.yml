@@ -117,7 +117,7 @@ jobs:
           set -euo pipefail
           corepack enable
           corepack prepare pnpm@10.26.0 --activate
-          pnpm install --frozen-lockfile
+          pnpm install --frozen-lockfile --prod=false
 
       - name: Stage exact harness acceptance files in reviewed application checkout
         env:
@@ -918,8 +918,9 @@ jobs:
             export RC19_W4_TEMPORAL_APPLICATION_SHA="$EXPECTED_APPLICATION_SHA"
             export RC19_W4_TEMPORAL_EVIDENCE_DIR="$temporal_dir"
             set +e
-            node --import ./tests/typescript-alias-loader.mjs --test --test-reporter=tap \
-              tests/rc19-w4-temporal-payroll-acceptance.integration.mjs > "$temporal_log" 2>&1
+            # Keep loader resolution inside the reviewed application checkout; avoid child-runner cwd drift.
+            pnpm exec node --import "$PWD/tests/typescript-alias-loader.mjs" --test --test-isolation=none --test-reporter=tap \
+              "$PWD/tests/rc19-w4-temporal-payroll-acceptance.integration.mjs" > "$temporal_log" 2>&1
             temporal_exit=$?
             set -e
             if [[ "$temporal_exit" -eq 0 ]]; then
