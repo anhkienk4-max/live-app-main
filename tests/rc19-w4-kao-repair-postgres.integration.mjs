@@ -39,10 +39,12 @@ test('RC19 W4 07.04: independently read the marked KAO repair fixture from PG17'
       expected_version: Number(process.env.RC19_W4_KAO_EXPECTED_VERSION),
     }
     const result = assessKaoRepair(snapshot, approved, 'repair', target)
-    assert.deepEqual(result, { status: 'SNAPSHOT_MATCH_ONLY', errors: [], production_authorized: false })
+    assert.equal(result.status, 'BLOCKED', 'KAO_REPAIR_MUST_WAIT_FOR_COMPLETE_DEPENDENCY_GRAPH')
+    assert.ok(result.errors.includes('DEPENDENCY_INVENTORY_UNVERIFIED'))
+    assert.equal(result.production_authorized, false)
     assert.deepEqual(Object.keys(snapshot.dependencies).sort(), [...DEPENDENCIES].sort())
     assert.equal(snapshot.marker, runtime.marker)
-    process.stdout.write(`${JSON.stringify({ case: '07.04.snapshot', status: result.status, database: snapshot.database, marker: snapshot.marker, fixture: target, actor_id: snapshot.actor.id, source_sha256: snapshot.source_sha256, dependencies: snapshot.dependencies })}\n`)
+    process.stdout.write(`${JSON.stringify({ case: '07.04.snapshot', status: 'BLOCKED', reason: snapshot.dependency_inventory_blocker, scope: snapshot.dependency_inventory_scope, database: snapshot.database, marker: snapshot.marker, fixture: target, actor_id: snapshot.actor.id, source_sha256: snapshot.source_sha256, dependencies: snapshot.dependencies })}\n`)
   } finally {
     await runtime.client.end()
   }

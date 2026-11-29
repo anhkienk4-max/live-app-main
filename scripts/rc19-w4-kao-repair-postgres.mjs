@@ -77,7 +77,16 @@ async function countShiftReferences(client, targetId) {
     else other += value
   }
   grouped.other_references = other
-  return { complete: true, grouped, observed }
+  // This catalog scan finds direct shift_id references. It does not yet walk all
+  // indirect foreign-key descendants (for example report_revision -> report),
+  // so it must never authorize an update or rollback.
+  return {
+    complete: false,
+    blocker: 'INDIRECT_DEPENDENCY_GRAPH_NOT_VERIFIED',
+    scope: 'direct_shift_id_columns_only',
+    grouped,
+    observed,
+  }
 }
 
 export async function collectKaoRepairSnapshot({ client, marker, actorId, target, sourceSha256 }) {
@@ -164,6 +173,8 @@ export async function collectKaoRepairSnapshot({ client, marker, actorId, target
       segments: segmentResult.rows,
       collision_count: Number(collisionResult.rows[0].count),
       dependency_inventory_complete: dep.complete,
+      dependency_inventory_blocker: dep.blocker,
+      dependency_inventory_scope: dep.scope,
       dependency_observed_tables: dep.observed,
       dependencies: dep.grouped,
     }
