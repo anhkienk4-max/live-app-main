@@ -1135,7 +1135,9 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     }))
     const approved = await responseBody(reviewed, 'A2_ADMIN_REVIEW')
     assert.equal(approved.segment.review_status, 'approved')
-    assert.equal(approved.segment.payroll_decision.state, 'admin_confirmed')
+    assert.equal(approved.segment.payroll_decision.state, 'payroll_hold','COMBINED_MISSING_REPORT_MUST_HOLD_PAYROLL')
+    assert.ok(approved.segment.payroll_decision.missing_evidence.includes('final_report'),'COMBINED_FINAL_REPORT_HOLD_REQUIRED')
+    assert.ok(approved.segment.payroll_decision.missing_evidence.includes('visibility_kv'),'COMBINED_KV_HOLD_REQUIRED')
     executionStage = 'read_approved_segment_actual'
     const actual = await pool.query(`
       select a.id, a.shift_id, a.staff_id, a.assignment_id, a.review_status,
@@ -1218,6 +1220,11 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.ok(linkedActualReadback.rows.every(actual => actual.review_status === 'approved'))
     const combinedWorkedSeconds = linkedActualReadback.rows.reduce((sum, actual) => sum + actual.worked_seconds, 0)
 
+    const actualIds=linkedActualReadback.rows.map(row=>row.id)
+    const beforeReportDecisions=(await pool.query('select segment_id,state,missing_evidence,version from public.workforce_payroll_segment_decisions where segment_id=any($1::text[]) order by segment_id',[actualIds])).rows
+    assert.equal(beforeReportDecisions.length,3,'COMBINED_HOLD_DECISION_CARDINALITY')
+    assert.ok(beforeReportDecisions.every(row=>row.state==='payroll_hold'&&row.missing_evidence.includes('final_report')&&row.missing_evidence.includes('visibility_kv')),'COMBINED_MANDATORY_REPORT_EVIDENCE_HOLD')
+
     const report = requireOk(await creator.client.rpc('create_report', { p_data: {
       shift_id: shift.id, dashboard_platform: 'other', revenue: 0, orders: 0,
       normalized_metrics: { synthetic_temporal_payroll_fixture: true,
@@ -1259,6 +1266,20 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.equal(reportReadback.rows[0].normalized_metrics.combined_actual_worked_seconds, combinedWorkedSeconds,
       'COMBINED_REPORT_ACTUAL_LINK_MISMATCH')
     assert.equal(reportReadback.rows[0].confirmed_revision_count, 1, 'COMBINED_REPORT_REVISION_MISMATCH')
+
+    executionStage='admin_confirm_after_report_evidence'
+    const confirmations=[]
+    for(const id of actualIds){
+      const decision=(await pool.query('select version from public.workforce_payroll_segment_decisions where segment_id=$1',[id])).rows[0]
+      const confirmation=await responseBody(await actualHandler.POST(apiRequest('/api/workforce/actual',administrator.token,{
+        action:'confirm_payroll',segment_id:id,expected_version:decision.version,idempotency_key:randomUUID(),reason:'Admin confirms after linked Final Report and KV evidence'})),'COMBINED_CONFIRM_AFTER_REPORT')
+      assert.equal(confirmation.decision.state,'admin_confirmed','COMBINED_REPORT_EVIDENCE_CONFIRMATION_REQUIRED')
+      assert.deepEqual(confirmation.decision.missing_evidence,[],'COMBINED_REPORT_EVIDENCE_STILL_MISSING')
+      confirmations.push({segment_id:id,state:confirmation.decision.state,version:confirmation.decision.version})
+    }
+    const afterReportDecisions=(await pool.query('select segment_id,state,missing_evidence,version from public.workforce_payroll_segment_decisions where segment_id=any($1::text[]) order by segment_id',[actualIds])).rows
+    assert.equal(afterReportDecisions.length,3);assert.ok(afterReportDecisions.every(row=>row.state==='admin_confirmed'&&row.missing_evidence.length===0),'COMBINED_CONFIRMED_DECISION_READBACK')
+    const evidenceGate={before_report:beforeReportDecisions,report_id:report.id,confirmations,after_report:afterReportDecisions}
 
     executionStage = 'payroll_calculation_and_lock'
     const payroll = createWorkforcePayrollHandler({ createClient: () => service,
@@ -1412,6 +1433,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       import_postgres_readback: importReadback.rows[0],
       import_confirmation_and_reimport: reimportEvidence,
       scope_and_version_denials: scopeEvidence,
+      payroll_evidence_gate:evidenceGate,
       report_postgres_readback: reportReadback.rows[0], payroll_postgres_readback: { period: lockedPeriod.rows[0], lines },
       multi_segment_assignment: assignmentEvidence,
       replacement_lifecycle: replacementLifecycleEvidence,
