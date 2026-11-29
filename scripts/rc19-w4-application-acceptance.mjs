@@ -1041,7 +1041,7 @@ function seedSyntheticAgencyFixtures(databaseContainer, marker, actors, shifts) 
     lines.push(`UPDATE public.shifts SET authoritative_agency_id=${sqlLiteral(agencyId)} WHERE id=${sqlLiteral(fixture.shiftId)}`)
   }
   lines.push(`UPDATE public.shifts SET authoritative_agency_id=${sqlLiteral(agencyIds.outOfScope)} WHERE id=${sqlLiteral(shifts.outOfScope)}`)
-  lines.push(`UPDATE public.shifts SET authoritative_agency_id=${sqlLiteral(agencyIds.inScope)} WHERE id=${sqlLiteral(shifts.d01)}`)
+  lines.push(`UPDATE public.shifts SET authoritative_agency_id=${sqlLiteral(agencyIds.inScope)}, status='scheduled', status_mode='manual' WHERE id=${sqlLiteral(shifts.d01)}`)
   // D01 is a historical emergency replacement at the previous day's segment boundary.
   // Keep this synthetic membership effective before that timestamp so the production
   // temporal-membership trigger evaluates the fixture actor as a valid original subject.
@@ -2562,9 +2562,10 @@ async function main() {
           `SELECT (SELECT count(*) FROM private.rc19_report_revision_sources WHERE report_id=${sqlLiteral(browserSummaryFixture.reportId)} AND revision_version=${Number(browserSummaryFixture.approvedRevisionVersion)} AND external_projection->'operationalSummary'->>'content'=${sqlLiteral(browserSummaryFixture.contentA)})::text || '|' || (SELECT count(*) FROM private.rc19_report_revision_sources WHERE report_id=${sqlLiteral(browserSummaryFixture.reportId)} AND revision_version=${Number(browserSummaryFixture.approvedRevisionBVersion)} AND external_projection->'operationalSummary'->>'content'=${sqlLiteral(browserSummaryFixture.contentB)})::text`)
         : 'NOT RUN - external summary is outside targeted batch'
       if (browserSummaryFixture && externalRevisionReadback !== '1|1') stop('BROWSER_EXTERNAL_REVISION_POSTGRES_READBACK_MISMATCH')
-      const bindShiftAgency = shiftId => {
+      const bindShiftAgency = (shiftId, lockManualStatus = false) => {
+        const statusClause = lockManualStatus ? `, status='scheduled', status_mode='manual'` : ''
         if (readDatabase(databaseContainer,
-          `UPDATE public.shifts SET authoritative_agency_id=${sqlLiteral(agencyIds.inScope)} WHERE id=${sqlLiteral(shiftId)}; SELECT count(*) FROM public.shifts WHERE id=${sqlLiteral(shiftId)} AND authoritative_agency_id=${sqlLiteral(agencyIds.inScope)}::uuid;`
+          `UPDATE public.shifts SET authoritative_agency_id=${sqlLiteral(agencyIds.inScope)}${statusClause} WHERE id=${sqlLiteral(shiftId)}; SELECT count(*) FROM public.shifts WHERE id=${sqlLiteral(shiftId)} AND authoritative_agency_id=${sqlLiteral(agencyIds.inScope)}::uuid;`
         ) !== '1') {
           stop('SHIFT_AUTHORITATIVE_AGENCY_BIND_FAILED')
         }
@@ -2577,7 +2578,7 @@ async function main() {
         [segment(1, '15:00', '16:00', 'host'), segment(2, '16:00', '17:00', 'host'), segment(3, '17:00', '18:00', 'host')],
         null, null, { startTime: '15:00', endTime: '18:00', requiredHostCount: 1, requiredSupportCount: 0, requiredTechnicalCount: 0 },
       )
-      bindShiftAgency(d01BrowserShiftId)
+      bindShiftAgency(d01BrowserShiftId, true)
       const d01BrowserSegsRes = await service.from('shift_staffing_segments')
         .select('id,segment_index,start_at,end_at').eq('shift_id', d01BrowserShiftId).order('segment_index')
       const d01BrowserSegs = await requireNoError(d01BrowserSegsRes, 'D01_BROWSER_SEGMENTS_READ_FAILED')
@@ -2623,7 +2624,7 @@ async function main() {
         null, null,
         { startTime: d02Clock.k01_start, endTime: d02Clock.k03_end, requiredHostCount: 1, requiredSupportCount: 1, requiredTechnicalCount: 0 },
       )
-      bindShiftAgency(d02ShiftId)
+      bindShiftAgency(d02ShiftId, true)
       const d02Segs = await requireNoError(
         await service.from('shift_staffing_segments').select('id,segment_index,start_at,end_at').eq('shift_id', d02ShiftId).order('segment_index'),
         'D02_SEGMENTS_READ_FAILED',
