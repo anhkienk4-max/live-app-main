@@ -1,8 +1,8 @@
 {
-  "application_sha": "bbaa8edaa34950a7a51ec67f51a99827162270a6",
-  "harness_sha": "ec59e429b3ec25291f9a4a8e52921cbd72d957b9",
+  "application_sha": "c50a0e28318a6b6b823ba3dcaafd915cb7937178",
+  "harness_sha": "3a207f619bd6a9842a6addb8dd95cf7923cf6b7a",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "browser-d04-standalone-incident-workflow",
-  "browser_grep": "D04",
+  "diagnostic_batch": "browser-d04-d05-canonical-incident-concurrency",
+  "browser_grep": "D04|D05",
   "reviewed": true
 }
