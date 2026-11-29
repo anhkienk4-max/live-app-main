@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "main",
-    "head": "24ca411d635d9f814e187a2266dc727719457298",
+    "head": "4a6229293d62deb397ae360611a290115a1fb8b6",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -131,10 +131,10 @@
         "components": 201,
         "lib": 311,
         "scripts": 201,
-        "supabase": 179,
+        "supabase": 180,
         "tests": 446
       },
-      "total": 1441
+      "total": 1442
     },
     "tests": {
       "files": [
@@ -640,9 +640,10 @@
         "supabase/migrations/20261128100000_rc19_w4_reports_agency_code_filter.sql",
         "supabase/migrations/20261128120757_rc19_w4_fix_swap_receipt_replay_actor_binding.sql",
         "supabase/migrations/20261129074442_rc19_w4_historical_replacement_actuals.sql",
-        "supabase/migrations/20261129130000_rc19_w4_kao_atomic_repair_rollback.sql"
+        "supabase/migrations/20261129130000_rc19_w4_kao_atomic_repair_rollback.sql",
+        "supabase/migrations/20261129140000_rc19_w4_segment_assignment_conflict.sql"
       ],
-      "count": 151
+      "count": 152
     }
   },
   "verification": {
@@ -656,5 +657,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-11-29T12:27:53Z"
+  "synced_at": "2026-11-29T13:26:30Z"
 }
