@@ -70,8 +70,15 @@ jobs:
         env:
           EXPECTED_HARNESS_SHA: ${{ inputs.harness_sha }}
           EXPECTED_APPLICATION_SHA: ${{ inputs.application_sha }}
+          TARGETED_BATCH: ${{ inputs.targeted_batch }}
+          DIAGNOSTIC_ONLY: ${{ inputs.diagnostic_only }}
         run: |
           set -euo pipefail
+          case "$TARGETED_BATCH" in
+            ""|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY) ;;
+            *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
+          esac
+          [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
           harness_sha="$(git rev-parse HEAD)"
           valid_sha() { [[ ${#1} -eq 40 && "$1" != *[!0-9a-f]* ]]; }
           valid_sha "$EXPECTED_HARNESS_SHA"
@@ -122,6 +129,7 @@ jobs:
       - name: Stage exact harness acceptance files in reviewed application checkout
         env:
           EXPECTED_HARNESS_SHA: ${{ inputs.harness_sha }}
+          TARGETED_BATCH: ${{ inputs.targeted_batch }}
           EXPECTED_APPLICATION_SHA: ${{ inputs.application_sha }}
         run: |
           set -euo pipefail
@@ -139,12 +147,12 @@ jobs:
           install -D tests/rc19-w4-temporal-payroll-acceptance.integration.mjs \
             "$app_dir/tests/rc19-w4-temporal-payroll-acceptance.integration.mjs"
           install -D tests/rc19-w4-temporal-agency-fixture.mjs "$app_dir/tests/rc19-w4-temporal-agency-fixture.mjs"
-          if [[ "${{ inputs.targeted_batch }}" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" || "${{ inputs.targeted_batch }}" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" || "${{ inputs.targeted_batch }}" == "TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY" ]]; then
+          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY" ]]; then
             for probe in a2 a2-overnight b1-b2 c1-c2 a2-cohost c1-c2-changed-rate; do
               install -D "tests/rc19-w4-temporal-payroll-$probe.integration.mjs" "$app_dir/tests/rc19-w4-temporal-payroll-$probe.integration.mjs"
             done
           fi
-          if [[ "${{ inputs.targeted_batch }}" == "COMBINED_LIFECYCLE_SCOPED_ONLY" ]]; then
+          if [[ "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" ]]; then
             install -D tests/rc19-w4-combined-hosted-probe.integration.mjs "$app_dir/tests/rc19-w4-combined-hosted-probe.integration.mjs"
           fi
           [[ "$(git -C "$app_dir" rev-parse HEAD)" == "$EXPECTED_APPLICATION_SHA" ]]
