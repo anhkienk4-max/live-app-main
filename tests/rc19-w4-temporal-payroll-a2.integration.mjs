@@ -213,11 +213,11 @@ test('RC19 W4 A2: approved actual time is bound to the assigned segment', async 
     }
 
     const brandId = `brand_tpay_${randomUUID().replaceAll('-', '').slice(0, 20)}`
-    const brandName = `Temporal Payroll ${marker}`
+    const brandName = `Temporal Payroll A2 ${marker}`
     requireOk(await service.from('brands').insert({ id: brandId, name: brandName, status: 'active' })
       .select('id').single(), 'SYNTHETIC_BRAND_CREATE')
     const platformId = `platform_tpay_${randomUUID().replaceAll('-', '').slice(0, 18)}`
-    const platformName = `Temporal Payroll ${marker}`
+    const platformName = `Temporal Payroll A2 ${marker}`
     requireOk(await service.from('platforms').insert({ id: platformId, name: platformName, status: 'active' })
       .select('id').single(), 'SYNTHETIC_PLATFORM_CREATE')
 
