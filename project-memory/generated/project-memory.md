@@ -2,12 +2,12 @@
 
 <!-- GENERATED FILE. Do not edit. Source records are the JSON files in this directory. -->
 
-Generated at: 2026-11-29T06:02:15Z
+Generated at: 2026-11-29T06:25:50Z
 
 ## Repository
 
 - Canonical source branch: `main`
-- Snapshot HEAD: `19f3aca965a32bd8eb0897dc58a1be850e00c49d`
+- Snapshot HEAD: `f03143f377bd93f831f8a8af26074ec00b1980cc`
 - origin/main: `9b5f3889b243f9ee795e4466a18f24cd896c162f`
 - Base: `origin/main` at `73b1999ea07cbc227d1bd4052088cc6c6f4cc8e5`
 
@@ -21,7 +21,7 @@ Generated at: 2026-11-29T06:02:15Z
 ## Inventory
 
 - Routes: 95
-- Source files in tracked inventory roots: 1418
+- Source files in tracked inventory roots: 1420
 - Tests: 346
 - Migrations: 149
 
