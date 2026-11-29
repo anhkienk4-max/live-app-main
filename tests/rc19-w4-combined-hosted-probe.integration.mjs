@@ -1454,6 +1454,16 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     const lockedRecalc = await postPayroll(administrator, { action: 'auto_calculate_draft', period_id: periodId })
     assert.equal(lockedRecalc.status, 409, 'COMBINED_LOCKED_RECALC_NOT_DENIED')
     assert.deepEqual(await readLines(), lines, 'COMBINED_LOCKED_PAYROLL_CHANGED')
+    let browserPayroll=null
+    if(process.env.RC19_W4_COMBINED_PAYSLIP_BROWSER==='true'){
+      executionStage='browser_payroll_payslip_csv'
+      const {executeCombinedPayrollBrowser}=await import('./rc19-w4-combined-payroll-browser.mjs')
+      browserPayroll=await executeCombinedPayrollBrowser({appOrigin:required('RC19_W4_NEXT_BASE_URL'),
+        applicationSha:actualApplicationSha,marker,pool,admin:administrator,member,outsider,leader,
+        periodId,shiftId:shift.id,shiftDate,shiftTitle:shift.title,stage:value=>{executionStage=value}})
+      assert.deepEqual(await readLines(),lines,'COMBINED_BROWSER_EXPORT_CHANGED_LOCKED_LINES')
+    }
+
     const replacedRegistrationIds = new Set([replacementLifecycleEvidence.postgres_readback.old_registration_id,
       replacementLifecycleEvidence.postgres_readback.new_registration_id])
     replacementLifecycleEvidence.actual_readback = linkedActualReadback.rows
@@ -1532,7 +1542,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       steps: { import: 'PASS', calendar_browser: 'PASS', staffing: 'PASS', assignment: 'PASS',
         authenticated_attendance: 'PASS', actual_work: 'PASS', approval: 'PASS', payroll: 'PASS',
         reporting: 'PASS', live_monitoring: 'PASS', multi_segment_assignment: 'PASS',
-        replacement_lifecycle: 'PASS', replacement_rollback: 'PASS' },
+        replacement_lifecycle: 'PASS', replacement_rollback: 'PASS', ...(browserPayroll?{payslip:'PASS',browser_csv:'PASS'}:{}) },
       application_sha: actualApplicationSha, module_sha256: testModuleSha256,
       runtime_marker: marker, actor_business_user_ids: actorIdentities,
       fixture: { batch_id: batch.id, shift_id: shift.id, segment_id: staffingSegment.id,
@@ -1556,6 +1566,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         photo_adapter: 'synthetic-disposable-only', postgres_readback: attendancePgReadback },
       browser: browserEvidence.observations,
       browser_execution:browserEvidence.execution,
+      browser_payroll:browserPayroll,
       live_monitoring_postgres_readback: { before_denial: liveLinkPgReadback.rows[0],
         after_unassigned_mutation_denial: afterDeniedLiveMutation.rows[0] },
       negative_authorization: { unassigned_calendar_and_live: browserEvidence.observations.unassigned_calendar_denied
