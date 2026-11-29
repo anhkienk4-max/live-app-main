@@ -1,9 +1,9 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "00d2a53a72d14fd45ae9220fca431dba092bea07",
-  "harness_sha": "121acd2e25f62a549e9cd6d73dbb8ae12a7d0bd8",
+  "application_sha": "a77021531d78a6c48fc8ab895773259b711bd4c8",
+  "harness_sha": "87bf546b4c857f1bd3a4a5ceb69539c8fa3a6908",
   "browser_uat_requested": false,
-  "targeted_batch": "TEMPORAL_PAYROLL_PARTIAL_PROBES",
-  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-29-temporal-b1-b2-98"
+  "targeted_batch": "SEGMENT_STAFFING_SCOPED_ONLY",
+  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-29-staffing-103"
 }
