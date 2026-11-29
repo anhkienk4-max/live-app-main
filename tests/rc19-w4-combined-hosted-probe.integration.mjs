@@ -27,6 +27,11 @@ const required = name => {
   assert.ok(value, `TEMPORAL_PAYROLL_REQUIRED_ENV_${name}`)
   return value
 }
+const utcIso = value => {
+  const parsed = new Date(value)
+  assert.ok(Number.isFinite(parsed.getTime()), 'COMBINED_TIMESTAMP_INVALID')
+  return parsed.toISOString()
+}
 const requireOk = (result, operation) => {
   if (result?.error) throw new Error(`${operation}:${result.error.code ?? 'ERROR'}`)
   assert.notEqual(result?.data, null, `${operation}:EMPTY_RESULT`)
@@ -553,7 +558,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         [{business_user_id:actor.businessUserId,agency_id:expectedAgency}])
 
     const staffingSegments = requireOk(await service.from('shift_staffing_segments')
-      .select('id,shift_id,segment_index,start_at,end_at').eq('shift_id', shift.id), 'STAFFING_SEGMENT_FIXTURE_READBACK')
+      .select('id,shift_id,segment_index,start_at,end_at').eq('shift_id', shift.id)
+      .order('segment_index', { ascending: true }), 'STAFFING_SEGMENT_FIXTURE_READBACK')
     assert.equal(staffingSegments.length, 3, 'COMBINED_THREE_SEGMENTS_REQUIRED')
     const [staffingSegment, secondStaffingSegment, thirdStaffingSegment] = staffingSegments
     assert.deepEqual(staffingSegments.map(segment => segment.segment_index), [1, 2, 3],
@@ -562,8 +568,9 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       from public.shift_staffing_segments where shift_id=$1 order by segment_index`, [shift.id])
     assert.equal(segmentPgReadback.rows.length, 3, 'COMBINED_SEGMENT_POSTGRES_CARDINALITY')
     assert.deepEqual(segmentPgReadback.rows.map(segment => Number(segment.segment_index)), [1, 2, 3])
-    assert.deepEqual(segmentPgReadback.rows.map(segment => [segment.start_at, segment.end_at]),
-      staffingSegments.map(segment => [segment.start_at, segment.end_at]), 'COMBINED_SEGMENT_POSTGRES_MISMATCH')
+    assert.deepEqual(segmentPgReadback.rows.map(segment => [utcIso(segment.start_at), utcIso(segment.end_at)]),
+      staffingSegments.map(segment => [utcIso(segment.start_at), utcIso(segment.end_at)]),
+      'COMBINED_SEGMENT_POSTGRES_MISMATCH')
     const shiftVersion = requireOk(await service.from('shifts').select('version').eq('id', shift.id).single(),
       'SHIFT_VERSION_READBACK')
     executionStage = 'cross_agency_assignment_denial'
@@ -681,8 +688,10 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       const k02Assignment = k02AssignmentPg.rows[0]
       const wrongSegmentAttendance = await submitCombinedAttendance(photoAdapter.post, member, shift.id,
         k02Assignment.id, 'check_in')
-      assert.notEqual(wrongSegmentAttendance.response.status, 200,
-        'COMBINED_CROSS_SEGMENT_ATTENDANCE_ALLOWED')
+      assert.equal(wrongSegmentAttendance.response.status, 403,
+        'COMBINED_CROSS_SEGMENT_ATTENDANCE_STATUS_MISMATCH')
+      assert.equal(wrongSegmentAttendance.body?.error?.code, 'ATTENDANCE_PHOTO_SHIFT_NOT_ELIGIBLE',
+        'COMBINED_CROSS_SEGMENT_ATTENDANCE_ERROR_MISMATCH')
       const deniedSegmentRows = await pool.query(`select
         (select count(*)::integer from public.self_attendance_events where request_id=$1::uuid) as events,
         (select count(*)::integer from public.self_attendance_photo_evidence where request_id=$1::uuid) as photos`,
@@ -693,7 +702,9 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         error_code: wrongSegmentAttendance.body?.error?.code ?? null,
         request_id: wrongSegmentAttendance.requestId, postgres_readback: deniedSegmentRows.rows[0] }
       const deniedOutsider = await submitCombinedAttendance(photoAdapter.post, outsider, shift.id, assignment.id, 'check_in')
-      assert.notEqual(deniedOutsider.response.status, 200, 'COMBINED_UNASSIGNED_ATTENDANCE_ALLOWED')
+      assert.equal(deniedOutsider.response.status, 403, 'COMBINED_UNASSIGNED_ATTENDANCE_STATUS_MISMATCH')
+      assert.equal(deniedOutsider.body?.error?.code, 'ATTENDANCE_PHOTO_SHIFT_NOT_ELIGIBLE',
+        'COMBINED_UNASSIGNED_ATTENDANCE_ERROR_MISMATCH')
       attendanceDenial = { http_status: deniedOutsider.response.status,
         error_code: deniedOutsider.body?.error?.code ?? null }
       const checkIn = await submitCombinedAttendance(photoAdapter.post, member, shift.id, assignment.id, 'check_in')
