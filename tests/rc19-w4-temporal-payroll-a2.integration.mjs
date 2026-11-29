@@ -1,3 +1,4 @@
+// Integration fixture adaptation of 753a2fe9a010946a2576cfb56015ec741d72b9db; canonical Agency seed and independent historical date only.
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -6,6 +7,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
+import { seedTemporalAgencyFixture, seedTemporalAttendanceFixture } from './rc19-w4-temporal-agency-fixture.mjs'
 import { createAuthIdentity, isAuthBusinessIdentityConsistent, mapAuthIdentityToBusinessUser } from '../lib/auth/authIdentity.ts'
 import { createWorkforceActualHandler } from '../lib/server/workforceActualHandler.ts'
 import { createSupabaseShiftRepository } from '../lib/services/supabaseShiftService.ts'
@@ -236,7 +238,7 @@ test('RC19 W4 A2: approved actual time is bound to the assigned segment', async 
     const latestBusinessDate = `${latestBusinessDateParts.year}-${latestBusinessDateParts.month}-${latestBusinessDateParts.day}`
     const candidateDate = await pool.query(`
       select d::date::text as date
-      from generate_series(date '2026-11-10', $1::date, interval '1 day') d
+      from generate_series(date '2026-11-10', $1::date - interval '2 day', interval '1 day') d
       where not exists (
         select 1 from public.workforce_payroll_periods p
         where p.period_start = d::date and p.period_end = d::date
@@ -272,6 +274,8 @@ test('RC19 W4 A2: approved actual time is bound to the assigned segment', async 
     const shiftRepository = createSupabaseShiftRepository(creator.client)
     const shift = await shiftRepository.create(parsed.validShifts[0])
     assert.ok(shift.id, 'SHIFT_FIXTURE_CREATE_FAILED')
+    seedTemporalAgencyFixture({ databaseContainer, marker, shiftId: shift.id, brandId, shiftDate,
+      actorIds: [leader.businessUserId, member.businessUserId] })
     const staffingSegments = requireOk(await service.from('shift_staffing_segments')
       .select('id,shift_id,segment_index,start_at,end_at').eq('shift_id', shift.id), 'STAFFING_SEGMENT_FIXTURE_READBACK')
     assert.equal(staffingSegments.length, 1, 'SINGLE_ASSIGNED_SEGMENT_REQUIRED')
@@ -298,14 +302,8 @@ test('RC19 W4 A2: approved actual time is bound to the assigned segment', async 
 
     const startMoment = new Date(`${shiftDate}T06:43:00+07:00`).toISOString()
     const endMoment = new Date(`${shiftDate}T09:05:00+07:00`).toISOString()
-    requireOk(await service.from('self_attendance_events').insert([
-      { request_id: randomUUID(), shift_id: shift.id, staff_id: member.businessUserId,
-        operational_role: 'technical', event_kind: 'check_in', recorded_at: startMoment,
-        verification_status: 'pending_verification', evidence_note: 'Synthetic isolated technical attendance fixture' },
-      { request_id: randomUUID(), shift_id: shift.id, staff_id: member.businessUserId,
-        operational_role: 'technical', event_kind: 'check_out', recorded_at: endMoment,
-        verification_status: 'pending_verification', evidence_note: 'Synthetic isolated technical attendance fixture' },
-    ]).select('id,event_kind'), 'SYNTHETIC_ATTENDANCE_FIXTURE_CREATE')
+    await seedTemporalAttendanceFixture({ service, databaseContainer, marker, shiftId: shift.id,
+      staffId: member.businessUserId, assignmentId: assignment.id, start: startMoment, end: endMoment })
 
     const report = requireOk(await creator.client.rpc('create_report', { p_data: {
       shift_id: shift.id, dashboard_platform: 'other', revenue: 0, orders: 0,
@@ -343,6 +341,24 @@ test('RC19 W4 A2: approved actual time is bound to the assigned segment', async 
       isPayrollEnabled: () => true,
       createScopeClient,
     })
+    executionStage = 'segment_boundary_denials'
+    const attemptOutsideSegment = async (start, end) => actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
+      action: 'record', shift_id: shift.id, staff_id: member.businessUserId,
+      operational_role: 'technical', assignment_id: assignment.id,
+      event_kind: 'worked', coverage_kind: 'planned',
+      actual_start_at: new Date(`${shiftDate}T${start}+07:00`).toISOString(),
+      actual_end_at: new Date(`${shiftDate}T${end}+07:00`).toISOString(),
+      evidence_note: 'Synthetic segment boundary denial acceptance',
+    }))
+    const beforeBoundary = await pool.query('select count(*)::integer as count from public.workforce_actual_segments where assignment_id=$1', [assignment.id])
+    const earlyBoundary = await attemptOutsideSegment('06:59:59', '07:30:00')
+    assert.equal(earlyBoundary.status, 409, 'A2_EARLY_SEGMENT_BOUNDARY_NOT_DENIED')
+    assert.equal((await earlyBoundary.json()).error.code, 'WORKFORCE_ACTUAL_CONFLICT_OR_INVALID')
+    const lateBoundary = await attemptOutsideSegment('08:30:00', '09:00:01')
+    assert.equal(lateBoundary.status, 409, 'A2_LATE_SEGMENT_BOUNDARY_NOT_DENIED')
+    assert.equal((await lateBoundary.json()).error.code, 'WORKFORCE_ACTUAL_CONFLICT_OR_INVALID')
+    const afterBoundary = await pool.query('select count(*)::integer as count from public.workforce_actual_segments where assignment_id=$1', [assignment.id])
+    assert.deepEqual(afterBoundary.rows, beforeBoundary.rows, 'A2_REJECTED_BOUNDARY_PERSISTED')
     executionStage = 'approve_segment_actual_and_readback'
     const recorded = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
       action: 'record', shift_id: shift.id, staff_id: member.businessUserId,
@@ -386,7 +402,9 @@ test('RC19 W4 A2: approved actual time is bound to the assigned segment', async 
       application_sha: actualApplicationSha, module_sha256: testModuleSha256,
       runtime_marker: marker, actor_business_user_ids: actorIdentities,
       expected: { worked_seconds: 7200, payroll_lines_before_calculation: 0 },
-      postgres_readback: row, credentials_included: false }
+      postgres_readback: row, boundary_denials: { before_segment_status: earlyBoundary.status,
+        after_segment_status: lateBoundary.status, rows_before: beforeBoundary.rows[0].count,
+        rows_after: afterBoundary.rows[0].count }, credentials_included: false }
     writeFileSync(join(evidenceDir, `rc19-w4-temporal-payroll-a2-${marker}.json`),
       `${JSON.stringify(evidence, null, 2)}\n`, { flag: 'wx' })
   } catch (error) {

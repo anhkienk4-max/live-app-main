@@ -1,3 +1,4 @@
+// Integration fixture adaptation of 753a2fe9a010946a2576cfb56015ec741d72b9db; canonical Agency seed and independent historical date only.
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -6,8 +7,10 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
+import { seedTemporalAgencyFixture, seedTemporalAttendanceFixture } from './rc19-w4-temporal-agency-fixture.mjs'
 import { createAuthIdentity, isAuthBusinessIdentityConsistent, mapAuthIdentityToBusinessUser } from '../lib/auth/authIdentity.ts'
 import { createWorkforceActualHandler } from '../lib/server/workforceActualHandler.ts'
+import { createWorkforcePayrollHandler } from '../lib/server/workforcePayrollHandler.ts'
 import { createSupabaseShiftRepository } from '../lib/services/supabaseShiftService.ts'
 import { normalizeScheduleImportResult } from '../lib/utils/scheduleImportPreview.ts'
 import { parseScheduleRows } from '../lib/utils/excelUtils.ts'
@@ -237,7 +240,7 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     const latestBusinessDate = `${latestBusinessDateParts.year}-${latestBusinessDateParts.month}-${latestBusinessDateParts.day}`
     const candidateDate = await pool.query(`
       select d::date::text as date
-      from generate_series(date '2026-11-10', $1::date, interval '1 day') d
+      from generate_series(date '2026-11-10', $1::date - interval '3 day', interval '1 day') d
       where d::date < $1::date and not exists (
         select 1 from public.workforce_payroll_periods p
         where p.period_start = d::date and p.period_end = d::date
@@ -273,6 +276,8 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     const shiftRepository = createSupabaseShiftRepository(creator.client)
     const shift = await shiftRepository.create(parsed.validShifts[0])
     assert.ok(shift.id, 'SHIFT_FIXTURE_CREATE_FAILED')
+    seedTemporalAgencyFixture({ databaseContainer, marker, shiftId: shift.id, brandId, shiftDate,
+      actorIds: [leader.businessUserId, member.businessUserId, replacement.businessUserId] })
     const staffingSegments = requireOk(await service.from('shift_staffing_segments')
       .select('id,shift_id,segment_index,start_at,end_at').eq('shift_id', shift.id), 'STAFFING_SEGMENT_FIXTURE_READBACK')
     assert.equal(staffingSegments.length, 1, 'SINGLE_ASSIGNED_SEGMENT_REQUIRED')
@@ -297,14 +302,9 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
 
     const startMoment = new Date(`${shiftDate}T06:43:00+07:00`).toISOString()
     const endMoment = new Date(`${shiftDate}T09:05:00+07:00`).toISOString()
-    requireOk(await service.from('self_attendance_events').insert([
-      { request_id: randomUUID(), shift_id: shift.id, staff_id: member.businessUserId,
-        operational_role: 'technical', event_kind: 'check_in', recorded_at: startMoment,
-        verification_status: 'pending_verification', evidence_note: 'Synthetic isolated technical attendance fixture' },
-      { request_id: randomUUID(), shift_id: shift.id, staff_id: member.businessUserId,
-        operational_role: 'technical', event_kind: 'check_out', recorded_at: endMoment,
-        verification_status: 'pending_verification', evidence_note: 'Synthetic isolated technical attendance fixture' },
-    ]).select('id,event_kind'), 'SYNTHETIC_ATTENDANCE_FIXTURE_CREATE')
+    const attendanceFixture = await seedTemporalAttendanceFixture({ service, databaseContainer, marker, shiftId: shift.id,
+      staffId: member.businessUserId, assignmentId: assignment.id, start: startMoment, end: endMoment })
+    const photoChecksum = attendanceFixture.checksum
 
     const report = requireOk(await creator.client.rpc('create_report', { p_data: {
       shift_id: shift.id, dashboard_platform: 'other', revenue: 0, orders: 0,
@@ -342,6 +342,9 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
       isPayrollEnabled: () => true,
       createScopeClient,
     })
+    // This deliberately exercises the live replacement workflow. The current
+    // actual handler requires a completed shift, while replacement rejects a
+    // completed shift. Preserve the expected 201 below to expose that conflict.
     executionStage = 'approve_segment_actual_and_readback'
     const recorded = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
       action: 'record', shift_id: shift.id, staff_id: member.businessUserId,
@@ -381,6 +384,31 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     assert.equal(row.review_status, 'approved')
     assert.equal(row.line_count, 0, 'A2_APPROVAL_DOES_NOT_CREATE_PAYROLL')
     executionStage = 'partial_replacement_and_historical_readback'
+    const payroll = createWorkforcePayrollHandler({ createClient: () => service,
+      createSessionClient: async () => administrator.client, resolveUser, isEnabled: () => true })
+    const postPayroll = body => payroll.POST(apiRequest('/api/workforce/payroll', administrator.token, body))
+    const rate = await responseBody(await postPayroll({ action: 'register_rate', staff_id: member.businessUserId,
+      operational_role: 'technical', effective_from: shiftDate, effective_through: null,
+      vnd_per_hour: 360000, overtime_multiplier_basis_points: 10000,
+      approval_note: 'Synthetic pre-replacement effective payroll rate' }), 'B_RATE', 201)
+    const period = await responseBody(await postPayroll({ action: 'create_period', period_start: shiftDate,
+      period_end: shiftDate }), 'B_PERIOD', 201)
+    await responseBody(await postPayroll({ action: 'auto_calculate_draft', period_id: period.period.id }), 'B_PRE_REPLACEMENT_PAYROLL', 201)
+    const readPayroll = async () => (await pool.query(`select id, period_id, segment_id, staff_id, rate_card_id,
+      actual_seconds, payable_seconds, gross_vnd, adjustment_vnd, net_vnd, version
+      from public.workforce_payroll_lines where segment_id=$1 and voided_at is null`, [created.segment.id])).rows
+    const payrollBefore = await readPayroll()
+    assert.equal(payrollBefore.length, 1, 'B_EXISTING_PAYROLL_REFERENCE_REQUIRED')
+    assert.equal(payrollBefore[0].rate_card_id, rate.rate.id)
+    assert.equal(payrollBefore[0].payable_seconds, 3600)
+    assert.equal(Number(payrollBefore[0].net_vnd), 360000)
+    const readPhotos = async () => (await pool.query(`select request_id, shift_id, staff_id, assignment_id,
+      event_kind, checksum_sha256, external_file_id, external_parent_id
+      from public.self_attendance_photo_evidence where shift_id=$1 and staff_id=$2 order by event_kind`,
+    [shift.id, member.businessUserId])).rows
+    const photosBefore = await readPhotos()
+    assert.equal(photosBefore.length, 2, 'B_TWO_PHOTO_RECEIPTS_REQUIRED')
+    assert.ok(photosBefore.every(photo => photo.assignment_id === assignment.id && photo.checksum_sha256 === photoChecksum))
     const readHistorical = async () => (await pool.query(`select a.id, a.assignment_id, a.staff_id,
       a.actual_start_at, a.actual_end_at, a.review_status, a.version,
       (select count(*)::integer from public.self_attendance_events e where e.shift_id=a.shift_id and e.staff_id=a.staff_id) as attendance_count,
@@ -389,6 +417,7 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     const before = await readHistorical()
     assert.equal(before.length, 1)
     assert.equal(before[0].attendance_count, 2)
+    assert.equal(before[0].payroll_reference_count, 1)
     const currentShift = requireOk(await service.from('shifts').select('version').eq('id', shift.id).single(), 'B_SHIFT_VERSION')
     const currentRegistration = requireOk(await service.from('shift_registrations').select('version').eq('id', assignment.id).single(), 'B_REGISTRATION_VERSION')
     const replacementResult = requireOk(await creator.client.rpc('replace_shift_assignment_with_incident_v1', {
@@ -425,10 +454,31 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     assert.equal(replacementRows.rows[0].worked_seconds, 3600)
     assert.equal(replacementRows.rows[0].review_status, 'approved')
     assert.deepEqual(await readHistorical(), before, 'B_HISTORY_CHANGED_AFTER_REPLACEMENT_APPROVAL')
+    assert.deepEqual(await readPayroll(), payrollBefore, 'B_PREEXISTING_PAYROLL_REFERENCE_CHANGED')
+    assert.deepEqual(await readPhotos(), photosBefore, 'B_ORIGINAL_PHOTO_EVIDENCE_CHANGED')
+    await responseBody(await postPayroll({ action: 'register_rate', staff_id: replacement.businessUserId,
+      operational_role: 'technical', effective_from: shiftDate, effective_through: null,
+      vnd_per_hour: 360000, overtime_multiplier_basis_points: 10000,
+      approval_note: 'Synthetic replacement worker effective rate' }), 'B_REPLACEMENT_RATE', 201)
+    await responseBody(await postPayroll({ action: 'auto_calculate_draft', period_id: period.period.id }), 'B_POST_REPLACEMENT_PAYROLL', 201)
+    const bothLines = await pool.query(`select id, segment_id, staff_id, payable_seconds, net_vnd
+      from public.workforce_payroll_lines where period_id=$1 and voided_at is null order by staff_id`, [period.period.id])
+    assert.equal(bothLines.rows.length, 2, 'B_PAYROLL_LINE_CARDINALITY')
+    for (const [staffId, segmentId] of [[member.businessUserId, created.segment.id], [replacement.businessUserId, replacementBody.segment.id]]) {
+      const matching = bothLines.rows.filter(line => line.staff_id === staffId && line.segment_id === segmentId)
+      assert.equal(matching.length, 1, 'B_DUPLICATE_OR_MISSING_PAYROLL_LINE')
+      assert.equal(matching[0].payable_seconds, 3600)
+      assert.equal(Number(matching[0].net_vnd), 360000)
+    }
+    assert.deepEqual(await readPayroll(), payrollBefore, 'B_PAYROLL_HISTORY_CHANGED_AFTER_RECALCULATION')
     mkdirSync(evidenceDir, { recursive: true })
     const evidence = { schema: 'rc19-w4-temporal-payroll-b1-b2/v1', status: 'PASS',
       application_sha: actualApplicationSha, module_sha256: testModuleSha256, runtime_marker: marker,
       actor_business_user_ids: actorIdentities, original_before: before, original_after: await readHistorical(),
+      payroll_before: payrollBefore, payroll_after: await readPayroll(),
+      synthetic_photo_receipts_before: photosBefore, synthetic_photo_receipts_after: await readPhotos(),
+      independently_read_payroll_lines: bothLines.rows,
+      provider_acceptance: 'NOT_RUN_SYNTHETIC_RECEIPTS_ONLY',
       replacement_registration_id: replacementResult.registration.id, replacement_actual: replacementRows.rows[0],
       credentials_included: false }
     writeFileSync(join(evidenceDir, `rc19-w4-temporal-payroll-b1-b2-${marker}.json`),
