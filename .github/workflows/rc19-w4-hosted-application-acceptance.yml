@@ -1004,7 +1004,15 @@ jobs:
               (.import_confirmation_and_reimport as $r | $r.original_batch.status=="confirmed" and $r.duplicate_batch.status=="confirmed" and
                 $r.original_batch.imported_rows==1 and $r.duplicate_batch.duplicate_rows==1 and
                 $r.original_shift_id==.fixture.shift_id and $r.duplicate_shift_id==.fixture.shift_id and
-                $r.foreign_actor_denied_sqlstate=="42501" and ($r.before_sha256|test("^[a-f0-9]{64}$")) and $r.before_sha256==$r.after_sha256)
+                $r.foreign_actor_denied_sqlstate=="42501" and ($r.before_sha256|test("^[a-f0-9]{64}$")) and $r.before_sha256==$r.after_sha256) and
+              (.scope_and_version_denials as $s | $s.target_agency_id==.fixture.agency_id and $s.other_agency_id!=$s.target_agency_id and
+                $s.other_brand_id!=.fixture.brand_id and $s.other_leader_brand_ids==[$s.other_brand_id] and
+                ($s.membership_readback|length)==4 and $s.cross_agency_assignment.sqlstate=="42501" and
+                $s.cross_agency_assignment.before==$s.cross_agency_assignment.after and
+                $s.wrong_brand_review.http_status==403 and $s.wrong_brand_review.error_code=="WORKFORCE_LEADER_SCOPE_DENIED" and
+                $s.stale_version_review.http_status==409 and $s.stale_version_review.error_code=="WORKFORCE_ACTUAL_STALE_OR_LOCKED" and
+                $s.self_review.http_status==403 and $s.self_review.error_code=="WORKFORCE_SELF_REVIEW_BLOCKED" and
+                ($s.draft_before_sha256|test("^[a-f0-9]{64}$")) and $s.draft_before_sha256==$s.draft_after_sha256)
             ' "$evidence" >/dev/null; then
               jq --slurpfile evidence "$evidence" --arg hash "$module_hash" '
                 .scope="combined-lifecycle-scoped-diagnostic" | .strict_acceptance=false | .browser_uat_requested=true |

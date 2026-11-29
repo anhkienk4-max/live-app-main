@@ -368,19 +368,21 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       .select('marker').eq('marker', marker), 'POSTGREST_RUNTIME_MARKER_READBACK')
     assert.equal(postgrestMarker.length, 1, 'POSTGREST_DATABASE_IDENTITY_MISMATCH')
 
-    const [creator, administrator, leader, member, outsider] = await Promise.all([
+    const [creator, administrator, leader, member, outsider, otherLeader] = await Promise.all([
       seedActor(service, runtimeUrl, anonKey, 'FixtureAdmin', 'admin'),
       seedActor(service, runtimeUrl, anonKey, 'PayrollAdmin', 'admin'),
       seedActor(service, runtimeUrl, anonKey, 'PayrollLeader', 'leader'),
       seedActor(service, runtimeUrl, anonKey, 'Worker', 'member', ['technical']),
       seedActor(service, runtimeUrl, anonKey, 'UnassignedWorker', 'member', ['technical']),
+      seedActor(service, runtimeUrl, anonKey, 'OtherBrandLeader', 'leader'),
     ])
     actorIdentities = {
       fixture_admin: creator.businessUserId, approving_admin: administrator.businessUserId,
       leader: leader.businessUserId, member: member.businessUserId, outsider: outsider.businessUserId,
+      other_brand_leader: otherLeader.businessUserId,
     }
     executionStage = 'provision_scoped_fixtures'
-    const sessions = new Map([creator, administrator, leader, member, outsider].map(actor => [actor.token, actor.client]))
+    const sessions = new Map([creator, administrator, leader, member, outsider, otherLeader].map(actor => [actor.token, actor.client]))
     const resolveUser = async request => {
       const token = request.headers.get('authorization')?.replace(/^Bearer\s+/iu, '')
       if (!token) return null
@@ -444,7 +446,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         where p.period_start <= $1::date and p.period_end >= $1::date) as available
     `, [shiftDate])
     assert.equal(unusedPayrollDate.rows[0]?.available, true, 'NO_UNUSED_PAYROLL_PERIOD_DATE_FOR_CURRENT_SHIFT')
-    const parsed = normalizeScheduleImportResult(parseScheduleRows([{
+    const sourceRow = {
       Date: shiftDate,
       Time: `${localTime(startParts)} - ${localTime(endParts)}`,
       Brand: brandName,
@@ -461,7 +463,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         'Khung nhân sự': `K01 ${localTime(startParts)} - ${localTime(endParts)} H0 T0 KT1`,
         'Số khung': '1',
       },
-    }], {
+    }
+    const parsed = normalizeScheduleImportResult(parseScheduleRows([sourceRow], {
       brands: new Map([[brandName, brandId]]),
       platforms: new Map([[platformName, platformId]]),
       campaigns: new Map(),
@@ -493,14 +496,71 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.ok(confirmedBatchPg[0].confirmed_at, 'COMBINED_IMPORT_CONFIRM_TIMESTAMP_MISSING')
     assert.equal(confirmedBatchPg[0].imported_rows, 1)
     assert.equal(confirmedBatchPg[0].retryable_rows, 0)
-    seedTemporalAgencyFixture({ databaseContainer, marker, shiftId: shift.id, brandId, shiftDate,
+    const agencyId = seedTemporalAgencyFixture({ databaseContainer, marker, shiftId: shift.id, brandId, shiftDate,
       actorIds: [leader.businessUserId, member.businessUserId] })
+    executionStage = 'provision_independent_brand_agency_scope'
+    const otherBrandId = `brand_tpay_${randomUUID().replaceAll('-', '').slice(0, 20)}`
+    const otherBrandName = `Combined other brand ${marker}`
+    requireOk(await service.from('brands').insert({ id: otherBrandId, name: otherBrandName, status: 'active' })
+      .select('id').single(), 'COMBINED_OTHER_BRAND_CREATE')
+    const otherParsed = normalizeScheduleImportResult(parseScheduleRows([{
+      ...sourceRow, Brand: otherBrandName, 'Shift title': `Combined alternate scope ${marker}`,
+    }], { brands: new Map([[otherBrandName, otherBrandId]]), platforms: new Map([[platformName, platformId]]), campaigns: new Map() }))
+    assert.equal(otherParsed.errors.length, 0)
+    assert.equal(otherParsed.validShifts.length, 1)
+    const otherBatch = await importPort.createBatch({ source: 'google_sheets', sourceName: `Combined other scope ${marker}`,
+      createdBy: creator.businessUserId, summary: summarizeImportResult(otherParsed), previewRows: otherParsed.rows.map(row => row.row) })
+    const otherRows = await importPort.listBatchRows(otherBatch.id)
+    assert.equal(otherRows.length, 1)
+    const otherImported = await shiftRepository.createFromImport(otherBatch.id, otherRows[0].source_row_number, otherParsed.validShifts[0])
+    assert.ok(otherImported.shift?.id)
+    assert.notEqual(otherImported.shift.id, shift.id)
+    assert.equal((await importPort.markBatchStatus(otherBatch.id, 'confirmed'))?.status, 'confirmed')
+    const otherAgencyId = seedTemporalAgencyFixture({ databaseContainer, marker, shiftId: otherImported.shift.id,
+      brandId: otherBrandId, shiftDate, actorIds: [otherLeader.businessUserId, outsider.businessUserId] })
+    assert.notEqual(otherAgencyId, agencyId)
+    for (const scopeKey of ['shifts.manage', 'staff.manage', 'workforce.read']) {
+      requireOk(await administrator.client.rpc('rc19_set_leader_brand_scope', {
+        p_user_id: otherLeader.businessUserId, p_brand_id: otherBrandId, p_scope_key: scopeKey,
+        p_enabled: true, p_expected_version: 0, p_valid_from: scopeStart, p_valid_until: null,
+        p_reason: 'Combined separate brand acceptance scope',
+      }), 'COMBINED_OTHER_BRAND_SCOPE_GRANT_' + scopeKey)
+    }
+    const otherScopes = requireOk(await otherLeader.client.rpc('rc19_current_leader_brand_ids', { p_scope_key: 'staff.manage' }),
+      'COMBINED_OTHER_BRAND_SCOPE_READBACK')
+    assert.deepEqual(otherScopes, [otherBrandId], 'COMBINED_OTHER_BRAND_SCOPE_NOT_ISOLATED')
+    const agencyReadback = (await pool.query(`select business_user_id,agency_id from private.rc19_business_user_agency_memberships
+      where business_user_id=any($1) and status='active' and effective_from<=statement_timestamp()
+      and (effective_until is null or effective_until>statement_timestamp()) order by business_user_id`,
+      [[leader.businessUserId,member.businessUserId,otherLeader.businessUserId,outsider.businessUserId]])).rows
+    assert.equal(agencyReadback.length, 4)
+    for (const [actor, expectedAgency] of [[leader,agencyId],[member,agencyId],[otherLeader,otherAgencyId],[outsider,otherAgencyId]])
+      assert.deepEqual(agencyReadback.filter(row=>row.business_user_id===actor.businessUserId),
+        [{business_user_id:actor.businessUserId,agency_id:expectedAgency}])
+
     const staffingSegments = requireOk(await service.from('shift_staffing_segments')
       .select('id,shift_id,segment_index,start_at,end_at').eq('shift_id', shift.id), 'STAFFING_SEGMENT_FIXTURE_READBACK')
     assert.equal(staffingSegments.length, 1, 'SINGLE_ASSIGNED_SEGMENT_REQUIRED')
     const staffingSegment = staffingSegments[0]
     const shiftVersion = requireOk(await service.from('shifts').select('version').eq('id', shift.id).single(),
       'SHIFT_VERSION_READBACK')
+    executionStage = 'cross_agency_assignment_denial'
+    const readAssignmentState = async () => (await pool.query(`select s.version,
+      (select count(*)::integer from public.shift_registrations r where r.shift_id=s.id) as registration_count,
+      (select coalesce(jsonb_agg(to_jsonb(r) order by r.id),'[]'::jsonb) from public.shift_registrations r where r.shift_id=s.id) as registrations
+      from public.shifts s where s.id=$1`, [shift.id])).rows
+    const beforeAgencyDenial = await readAssignmentState()
+    assert.equal(beforeAgencyDenial.length, 1)
+    assert.equal(beforeAgencyDenial[0].registration_count, 0)
+    const deniedAgency = await creator.client.rpc('manual_assign_shift_staff_to_segment', {
+      p_shift_id: shift.id, p_user_id: outsider.businessUserId, p_role: 'technical',
+      p_notes: 'Synthetic cross-agency denial', p_expected_version: shiftVersion.version,
+      p_staffing_segment_id: staffingSegment.id,
+    })
+    assert.equal(deniedAgency.error?.code, '42501', 'COMBINED_CROSS_AGENCY_ASSIGNMENT_NOT_DENIED')
+    assert.match(deniedAgency.error?.message ?? '', /RC19_AGENCY_CANDIDATE_MEMBERSHIP_REQUIRED/u)
+    const afterAgencyDenial = await readAssignmentState()
+    assert.deepEqual(afterAgencyDenial, beforeAgencyDenial, 'COMBINED_CROSS_AGENCY_ASSIGNMENT_MUTATED')
     const assignment = requireOk(await creator.client.rpc('manual_assign_shift_staff_to_segment', {
       p_shift_id: shift.id,
       p_user_id: member.businessUserId,
@@ -704,6 +764,39 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       evidence_note: 'Synthetic segment worked time excluding preparation',
     }))
     const created = await responseBody(recorded, 'A2_RECORD', 201)
+    executionStage = 'actual_review_scope_and_version_denials'
+    const readDraft = async () => (await pool.query('select to_jsonb(a) as actual from public.workforce_actual_segments a where a.id=$1', [created.segment.id])).rows
+    const beforeReviewDenials = await readDraft()
+    assert.equal(beforeReviewDenials.length, 1)
+    assert.equal(beforeReviewDenials[0].actual.review_status, 'draft')
+    const attemptReview = async (actor, version) => {
+      const response = await actualHandler.POST(apiRequest('/api/workforce/actual', actor.token, {
+        action: 'review', segment_id: created.segment.id, expected_version: version,
+        decision: 'approved', review_note: 'Synthetic review denial acceptance',
+      }))
+      const body = await response.json()
+      return { http_status: response.status, error_code: body?.error?.code ?? null }
+    }
+    const wrongBrand = await attemptReview(otherLeader, created.segment.version)
+    assert.deepEqual(wrongBrand, {http_status:403,error_code:'WORKFORCE_LEADER_SCOPE_DENIED'}, 'COMBINED_WRONG_BRAND_REVIEW_NOT_DENIED')
+    assert.deepEqual(await readDraft(), beforeReviewDenials, 'COMBINED_WRONG_BRAND_REVIEW_MUTATED')
+    const staleVersion = await attemptReview(administrator, created.segment.version + 1)
+    assert.deepEqual(staleVersion, {http_status:409,error_code:'WORKFORCE_ACTUAL_STALE_OR_LOCKED'}, 'COMBINED_STALE_REVIEW_NOT_DENIED')
+    assert.deepEqual(await readDraft(), beforeReviewDenials, 'COMBINED_STALE_REVIEW_MUTATED')
+    const selfReview = await attemptReview(creator, created.segment.version)
+    assert.deepEqual(selfReview, {http_status:403,error_code:'WORKFORCE_SELF_REVIEW_BLOCKED'}, 'COMBINED_SELF_REVIEW_NOT_DENIED')
+    const afterReviewDenials = await readDraft()
+    assert.deepEqual(afterReviewDenials, beforeReviewDenials, 'COMBINED_SELF_REVIEW_MUTATED')
+    const scopeEvidence = {
+      target_agency_id: agencyId, other_agency_id: otherAgencyId, other_brand_id: otherBrandId,
+      other_leader_brand_ids: otherScopes, membership_readback: agencyReadback,
+      cross_agency_assignment: {sqlstate: deniedAgency.error.code,
+        before: beforeAgencyDenial[0], after: afterAgencyDenial[0]},
+      wrong_brand_review: wrongBrand, stale_version_review: staleVersion, self_review: selfReview,
+      draft_before_sha256: createHash('sha256').update(JSON.stringify(beforeReviewDenials)).digest('hex'),
+      draft_after_sha256: createHash('sha256').update(JSON.stringify(afterReviewDenials)).digest('hex'),
+    }
+    executionStage = 'approve_segment_actual_and_readback'
     const reviewed = await actualHandler.POST(apiRequest('/api/workforce/actual', administrator.token, {
       action: 'review', segment_id: created.segment.id,
       expected_version: created.segment.version, decision: 'approved',
@@ -855,9 +948,10 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         reporting: 'PASS', live_monitoring: 'PASS' },
       application_sha: actualApplicationSha, module_sha256: testModuleSha256,
       runtime_marker: marker, actor_business_user_ids: actorIdentities,
-      fixture: { batch_id: batch.id, shift_id: shift.id, segment_id: staffingSegment.id, assignment_id: assignment.id, actor_id: member.businessUserId, brand_id: brandId },
+      fixture: { batch_id: batch.id, shift_id: shift.id, segment_id: staffingSegment.id, assignment_id: assignment.id, actor_id: member.businessUserId, brand_id: brandId, agency_id: agencyId },
       import_postgres_readback: importReadback.rows[0],
       import_confirmation_and_reimport: reimportEvidence,
+      scope_and_version_denials: scopeEvidence,
       report_postgres_readback: reportReadback.rows[0], payroll_postgres_readback: { period: lockedPeriod.rows[0], line: lines[0] },
       attendance: { authenticated_actions: ['check_in', 'check_out'], relogin_readback_count: 2,
         photo_adapter: 'synthetic-disposable-only', postgres_readback: attendancePgReadback },
