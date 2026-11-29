@@ -251,7 +251,7 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     const shiftDate = candidateDate.rows[0].date
     const parsed = normalizeScheduleImportResult(parseScheduleRows([{
       Date: shiftDate,
-      Time: '07:00 - 09:00',
+      Time: '00:00 - 23:59',
       Brand: brandName,
       Platform: platformName,
       'Shift title': `Temporal payroll ${marker}`,
@@ -342,10 +342,9 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
       isPayrollEnabled: () => true,
       createScopeClient,
     })
-    // Existing historical actual work is synthetic fixture state. The real
-    // live-shift API denial, review, replacement and later actual operations
-    // are exercised separately, without changing either state-machine guard.
-    executionStage = 'approve_segment_actual_b_live_denial'
+    // A draft actual is retained as isolated synthetic historical evidence.
+    // It is not API-reviewed and it is not counted as normal-workflow proof.
+    executionStage = 'approve_segment_actual_and_readback'
     const recorded = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
       action: 'record', shift_id: shift.id, staff_id: member.businessUserId,
       operational_role: 'technical', assignment_id: assignment.id,
@@ -356,56 +355,32 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     }))
     assert.equal(recorded.status, 409, 'B_LIVE_SHIFT_ACTUAL_NOT_DENIED')
     assert.equal((await recorded.json()).error.code, 'WORKFORCE_SHIFT_NOT_COMPLETED')
-    executionStage = 'approve_segment_actual_b_seed_draft'
-    const seededActualRes = await service.from('workforce_actual_segments').insert({
+    const seededActual = requireOk(await service.from('workforce_actual_segments').insert({
       shift_id: shift.id, staff_id: member.businessUserId, assignment_id: assignment.id,
       operational_role: 'technical', event_kind: 'worked', coverage_kind: 'planned',
       actual_start_at: new Date(`${shiftDate}T07:00:00+07:00`).toISOString(),
-      actual_end_at: new Date(`${shiftDate}T08:00:00+07:00`).toISOString(),
-      evidence_note: 'Synthetic pre-existing historical worked interval',
+      actual_end_at: new Date(`${shiftDate}T07:30:00+07:00`).toISOString(),
+      evidence_note: `[SYNTHETIC_HISTORY_FIXTURE:${marker}] pre-existing historical worked interval`,
       created_by: creator.businessUserId, review_status: 'draft',
-    }).select('id,version').single()
-    if (seededActualRes.error) console.error(`B_SEED_DRAFT_ERR:HTTP_500:${seededActualRes.error.code}`)
-    const seededActual = requireOk(seededActualRes, 'B_SYNTHETIC_HISTORICAL_ACTUAL_FIXTURE')
-    executionStage = 'approve_segment_actual_b_live_review_denial'
-    const liveReview = await actualHandler.POST(apiRequest('/api/workforce/actual', administrator.token, {
-      action: 'review', segment_id: seededActual.id,
-      expected_version: seededActual.version, decision: 'approved',
-      review_note: 'Live shift review denial check',
+    }).select('id,version').single(), 'B_SYNTHETIC_HISTORICAL_ACTUAL_FIXTURE')
+    const created = { segment: seededActual }
+    const precompletionReviewProbe = requireOk(await service.from('workforce_actual_segments').insert({
+      shift_id: shift.id, staff_id: member.businessUserId, assignment_id: assignment.id,
+      operational_role: 'technical', event_kind: 'no_show', coverage_kind: 'planned',
+      actual_start_at: null, actual_end_at: null,
+      evidence_note: `[SYNTHETIC_COMPLETION_GUARD:${marker}] review must wait for completion`,
+      created_by: creator.businessUserId, review_status: 'draft',
+    }).select('id,version').single(), 'B_SYNTHETIC_PRECOMPLETION_REVIEW_PROBE')
+    const prematureReview = await actualHandler.POST(apiRequest('/api/workforce/actual', administrator.token, {
+      action: 'review', segment_id: precompletionReviewProbe.id,
+      expected_version: precompletionReviewProbe.version, decision: 'approved',
+      review_note: 'Verify review is denied before shift completion',
     }))
-    assert.equal(liveReview.status, 409, 'B_LIVE_SHIFT_REVIEW_NOT_DENIED')
-    assert.equal((await liveReview.json()).error.code, 'WORKFORCE_SHIFT_NOT_COMPLETED')
-    executionStage = 'approve_segment_actual_b_synthetic_approved'
-    const seededApprovedRes = await service.from('workforce_actual_segments').update({
-      review_status: 'approved',
-      reviewed_by: administrator.businessUserId,
-      reviewed_at: new Date().toISOString(),
-      review_note: 'Synthetic pre-existing historical approved segment fixture',
-    }).eq('id', seededActual.id).select('*').single()
-    const approvedHistorical = requireOk(seededApprovedRes, 'B_SYNTHETIC_HISTORICAL_APPROVAL')
-    requireOk(await service.from('workforce_payroll_segment_decisions').insert({
-      segment_id: seededActual.id,
-      state: 'admin_confirmed',
-      reviewed_by: administrator.businessUserId,
-      confirmed_by: administrator.businessUserId,
-      confirmed_at: new Date().toISOString(),
-      reason: 'Synthetic pre-existing historical approved segment decision',
-      missing_evidence: [],
-      segment_version: approvedHistorical.version,
-    }), 'B_SYNTHETIC_HISTORICAL_DECISION')
-    requireOk(await service.from('workforce_payroll_segment_decision_events').insert({
-      segment_id: seededActual.id,
-      actor_id: administrator.businessUserId,
-      actor_role: 'admin',
-      action: 'admin_direct_confirm',
-      from_state: null,
-      to_state: 'admin_confirmed',
-      reason: 'Synthetic pre-existing historical approved segment decision',
-      missing_evidence: [],
-      version: 1,
-    }), 'B_SYNTHETIC_HISTORICAL_DECISION_EVENT')
-    executionStage = 'approve_segment_actual_b_pool_query'
-    const created = { segment: approvedHistorical }
+    assert.equal(prematureReview.status, 409, 'B_REVIEW_COMPLETION_GUARD_NOT_ENFORCED')
+    assert.equal((await prematureReview.json()).error.code, 'WORKFORCE_SHIFT_NOT_COMPLETED')
+    const prematureReviewReadback = await pool.query('select review_status from public.workforce_actual_segments where id=$1',
+      [precompletionReviewProbe.id])
+    assert.equal(prematureReviewReadback.rows[0]?.review_status, 'draft', 'B_PREMATURE_REVIEW_MUTATED_STATE')
     const actual = await pool.query(`
       select a.id, a.shift_id, a.staff_id, a.assignment_id, a.review_status,
         extract(epoch from (a.actual_end_at - a.actual_start_at))::integer as worked_seconds,
@@ -416,7 +391,6 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
       join public.shift_staffing_segments s on s.id = r.staffing_segment_id
       where a.id = $1
     `, [created.segment.id])
-    executionStage = 'approve_segment_actual_b_assert_readback'
     assert.equal(actual.rows.length, 1, 'A2_READBACK_CARDINALITY')
     const row = actual.rows[0]
     assert.equal(row.shift_id, shift.id)
@@ -424,9 +398,9 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     assert.equal(row.assignment_id, assignment.id)
     assert.equal(row.staffing_segment_id, staffingSegment.id)
     assert.equal(row.segment_index, 1)
-    assert.equal(row.worked_seconds, 3600, 'B_ORIGINAL_SECONDS')
-    assert.equal(row.review_status, 'approved')
-    assert.equal(row.line_count, 0, 'A2_APPROVAL_DOES_NOT_CREATE_PAYROLL')
+    assert.equal(row.worked_seconds, 1800, 'B_SYNTHETIC_HISTORY_SECONDS')
+    assert.equal(row.review_status, 'draft')
+    assert.equal(row.line_count, 0, 'B_SYNTHETIC_LINE_NOT_YET_CREATED')
     executionStage = 'partial_replacement_and_historical_readback'
     const payroll = createWorkforcePayrollHandler({ createClient: () => service,
       createSessionClient: async () => administrator.client, resolveUser, isEnabled: () => true })
@@ -437,15 +411,101 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
       approval_note: 'Synthetic pre-replacement effective payroll rate' }), 'B_RATE', 201)
     const period = await responseBody(await postPayroll({ action: 'create_period', period_start: shiftDate,
       period_end: shiftDate }), 'B_PERIOD', 201)
-    await responseBody(await postPayroll({ action: 'auto_calculate_draft', period_id: period.period.id }), 'B_PRE_REPLACEMENT_PAYROLL', 201)
+
+    // Historical payroll preservation control: use a distinct, completed
+    // synthetic shift and real Admin APIs so every payroll database guard stays
+    // enabled. This control does not model pre-paid payroll on the replaced shift.
+    const historyTitle = `Temporal payroll history control ${marker}`
+    const historyParsed = normalizeScheduleImportResult(parseScheduleRows([{
+      Date: shiftDate, Time: '10:00 - 11:00', Brand: brandName, Platform: platformName,
+      'Shift title': historyTitle, 'Execution Source': 'Internal', Host: '', Support: '',
+      Technical: 'K01: Synthetic technical worker', 'Host count': 0, 'Support count': 0,
+      'Technical count': 1,
+      custom_fields: { 'Khung nhân sự': 'K01 10:00 - 11:00 H0 T0 KT1', 'Số khung': '1' },
+    }], { brands: new Map([[brandName, brandId]]), platforms: new Map([[platformName, platformId]]), campaigns: new Map() }))
+    assert.equal(historyParsed.errors.length, 0, 'B_HISTORY_FIXTURE_PARSE_FAILED')
+    assert.equal(historyParsed.validShifts.length, 1, 'B_HISTORY_FIXTURE_CARDINALITY')
+    const historyShift = await shiftRepository.create(historyParsed.validShifts[0])
+    assert.ok(historyShift.id, 'B_HISTORY_FIXTURE_SHIFT_CREATE')
+    seedTemporalAgencyFixture({ databaseContainer, marker, shiftId: historyShift.id, brandId, shiftDate,
+      actorIds: [leader.businessUserId, member.businessUserId, replacement.businessUserId] })
+    const historySegments = requireOk(await service.from('shift_staffing_segments')
+      .select('id,segment_index').eq('shift_id', historyShift.id), 'B_HISTORY_SEGMENT_READBACK')
+    assert.equal(historySegments.length, 1)
+    const historyVersion = requireOk(await service.from('shifts').select('version').eq('id', historyShift.id).single(),
+      'B_HISTORY_SHIFT_VERSION')
+    const historyAssignment = requireOk(await creator.client.rpc('manual_assign_shift_staff_to_segment', {
+      p_shift_id: historyShift.id, p_user_id: member.businessUserId, p_role: 'technical',
+      p_notes: 'Synthetic payroll preservation control assignment', p_expected_version: historyVersion.version,
+      p_staffing_segment_id: historySegments[0].id,
+    }), 'B_HISTORY_ASSIGNMENT')
+    const historyInitial = await shiftRepository.getById(historyShift.id)
+    assert.ok(historyInitial)
+    let historyTransition = await shiftRepository.update(historyShift.id, { status: 'preparing' }, false, historyInitial.version)
+    assert.ok(historyTransition)
+    historyTransition = await shiftRepository.update(historyShift.id, { status: 'live' }, false, historyTransition.version)
+    assert.ok(historyTransition)
+    const historyStart = new Date(`${shiftDate}T10:00:00+07:00`).toISOString()
+    const historyEnd = new Date(`${shiftDate}T11:00:00+07:00`).toISOString()
+    await seedTemporalAttendanceFixture({ service, databaseContainer, marker, shiftId: historyShift.id,
+      staffId: member.businessUserId, assignmentId: historyAssignment.id, start: historyStart, end: historyEnd })
+    const historyLive = await shiftRepository.getById(historyShift.id)
+    assert.ok(historyLive)
+    const historyCompleted = await shiftRepository.update(historyShift.id, { status: 'completed' }, false, historyLive.version)
+    assert.ok(historyCompleted, 'B_HISTORY_FIXTURE_COMPLETION')
+    const historyReport = requireOk(await creator.client.rpc('create_report', { p_data: {
+      shift_id: historyShift.id, dashboard_platform: 'other', revenue: 0, orders: 0,
+      normalized_metrics: { synthetic_payroll_preservation_control: marker },
+    } }), 'B_HISTORY_REPORT_CREATE')
+    requireOk(await creator.client.rpc('upsert_live_report_image_with_storage_metadata', { p_data: {
+      report_id: historyReport.id, category: 'key_visual',
+      file_url: 'https://temporal-payroll.example.test/synthetic-history-kv.jpg',
+      file_name: 'synthetic-history-kv.jpg', mime_type: 'image/jpeg', size_bytes: 1, is_cover: true,
+      provider: 'google_drive', external_file_id: `synthetic-history-kv-${marker}`,
+      external_parent_id: `synthetic-history-parent-${marker}`,
+      checksum_sha256: createHash('sha256').update(`synthetic history KV ${marker}`).digest('hex'),
+    } }), 'B_HISTORY_REPORT_IMAGE')
+    const historyReportVersion = requireOk(await service.from('reports').select('version_number')
+      .eq('id', historyReport.id).single(), 'B_HISTORY_REPORT_VERSION')
+    requireOk(await creator.client.rpc('update_report', {
+      p_report_id: historyReport.id,
+      p_patch: { status: 'confirmed', metrics_confirmed: true,
+        confirmed_at: new Date().toISOString(), confirmed_by: creator.businessUserId },
+      p_expected_version: Number(historyReportVersion.version_number),
+      p_reason: 'Synthetic completed payroll preservation fixture', p_event: 'confirm',
+    }), 'B_HISTORY_REPORT_CONFIRM')
+    const historyActualResponse = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
+      action: 'record', shift_id: historyShift.id, staff_id: member.businessUserId,
+      operational_role: 'technical', assignment_id: historyAssignment.id,
+      event_kind: 'worked', coverage_kind: 'planned', actual_start_at: historyStart,
+      actual_end_at: historyEnd, evidence_note: 'Synthetic completed payroll history control actual',
+    }))
+    const historyActualBody = await responseBody(historyActualResponse, 'B_HISTORY_ACTUAL_CREATE', 201)
+    const historyReviewed = await actualHandler.POST(apiRequest('/api/workforce/actual', administrator.token, {
+      action: 'review', segment_id: historyActualBody.segment.id,
+      expected_version: historyActualBody.segment.version, decision: 'approved',
+      review_note: 'Approve isolated synthetic historical payroll control actual',
+    }))
+    const historyReviewedBody = await responseBody(historyReviewed, 'B_HISTORY_ACTUAL_REVIEW')
+    assert.equal(historyReviewedBody.segment.review_status, 'approved')
+    assert.equal(historyReviewedBody.segment.payroll_decision.state, 'admin_confirmed')
+    await responseBody(await postPayroll({ action: 'auto_calculate_draft', period_id: period.period.id }),
+      'B_HISTORY_PAYROLL_CALCULATE', 201)
+    const readHistoryPayroll = async () => (await pool.query(`select id,period_id,segment_id,staff_id,rate_card_id,
+      actual_seconds,payable_seconds,gross_vnd,adjustment_vnd,net_vnd,version
+      from public.workforce_payroll_lines where segment_id=$1 and voided_at is null`, [historyActualBody.segment.id])).rows
+    const payrollBefore = await readHistoryPayroll()
+    assert.equal(payrollBefore.length, 1, 'B_HISTORY_PAYROLL_REFERENCE_REQUIRED')
+    assert.equal(payrollBefore[0].staff_id, member.businessUserId)
+    assert.equal(payrollBefore[0].rate_card_id, rate.rate.id)
+    assert.equal(payrollBefore[0].actual_seconds, 3600)
+    assert.equal(payrollBefore[0].payable_seconds, 3600)
+    assert.equal(Number(payrollBefore[0].net_vnd), 360000)
+
     const readPayroll = async () => (await pool.query(`select id, period_id, segment_id, staff_id, rate_card_id,
       actual_seconds, payable_seconds, gross_vnd, adjustment_vnd, net_vnd, version
       from public.workforce_payroll_lines where segment_id=$1 and voided_at is null`, [created.segment.id])).rows
-    const payrollBefore = await readPayroll()
-    assert.equal(payrollBefore.length, 1, 'B_EXISTING_PAYROLL_REFERENCE_REQUIRED')
-    assert.equal(payrollBefore[0].rate_card_id, rate.rate.id)
-    assert.equal(payrollBefore[0].payable_seconds, 3600)
-    assert.equal(Number(payrollBefore[0].net_vnd), 360000)
+    assert.deepEqual(await readPayroll(), [], 'B_NO_TARGET_SHIFT_PAYROLL_BEFORE_COMPLETION')
     const readPhotos = async () => (await pool.query(`select request_id, shift_id, staff_id, assignment_id,
       event_kind, checksum_sha256, external_file_id, external_parent_id
       from public.self_attendance_photo_evidence where shift_id=$1 and staff_id=$2 order by event_kind`,
@@ -467,7 +527,7 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     const before = await readHistorical()
     assert.equal(before.length, 1)
     assert.equal(before[0].attendance_count, 2)
-    assert.equal(before[0].payroll_reference_count, 1)
+    assert.equal(before[0].payroll_reference_count, 0, 'B_TARGET_FIXTURE_MUST_NOT_PRETEND_TO_HAVE_HISTORY')
     const currentShift = requireOk(await service.from('shifts').select('version').eq('id', shift.id).single(), 'B_SHIFT_VERSION')
     const currentRegistration = requireOk(await service.from('shift_registrations').select('version').eq('id', assignment.id).single(), 'B_REGISTRATION_VERSION')
     const replacementKey = randomUUID()
@@ -534,6 +594,68 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
       from public.rc19_shift_assignment_replacements where actor_business_user_id=$1 and idempotency_key=$2::uuid`,
     [creator.businessUserId, completedKey])
     assert.equal(completedReceipts.rows[0].count, 0, 'B_COMPLETED_DENIAL_CREATED_RECEIPT')
+    executionStage = 'record_original_historical_actual_after_replacement'
+    const originalHistoricalInterval = {
+      action: 'record', shift_id: shift.id, staff_id: member.businessUserId,
+      operational_role: 'technical', assignment_id: assignment.id,
+      event_kind: 'worked', coverage_kind: 'planned',
+      actual_start_at: new Date(`${shiftDate}T07:30:00+07:00`).toISOString(),
+      actual_end_at: new Date(`${shiftDate}T08:00:00+07:00`).toISOString(),
+      evidence_note: 'Original employee verified historical work before handover',
+    }
+    const invalidHistoricalCases = [
+      ['wrong-staff', { ...originalHistoricalInterval, staff_id: replacement.businessUserId }],
+      ['wrong-role', { ...originalHistoricalInterval, operational_role: 'host' }],
+      ['wrong-assignment', { ...originalHistoricalInterval, assignment_id: replacementResult.registration.id }],
+      ['wrong-shift', { ...originalHistoricalInterval, shift_id: `missing_${randomUUID()}` }],
+      ['beyond-handover', { ...originalHistoricalInterval,
+        actual_start_at: new Date(`${shiftDate}T07:45:00+07:00`).toISOString(),
+        actual_end_at: new Date(`${shiftDate}T08:15:00+07:00`).toISOString() }],
+      ['overlap-existing', { ...originalHistoricalInterval,
+        actual_start_at: new Date(`${shiftDate}T07:15:00+07:00`).toISOString(),
+        actual_end_at: new Date(`${shiftDate}T07:45:00+07:00`).toISOString() }],
+    ]
+    const invalidHistoricalResults = []
+    for (const [caseId, payload] of invalidHistoricalCases) {
+      const response = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, payload))
+      const body = await response.json()
+      assert.equal(response.status, 409, `B_HISTORICAL_${caseId.toUpperCase()}_NOT_DENIED`)
+      invalidHistoricalResults.push({ case_id: caseId, status: response.status, error: body.error?.code })
+    }
+    const leaderHistoricalAttempt = await actualHandler.POST(apiRequest('/api/workforce/actual', leader.token,
+      originalHistoricalInterval))
+    assert.equal(leaderHistoricalAttempt.status, 403, 'B_LEADER_HISTORICAL_ACTUAL_NOT_DENIED')
+    const recordedOriginal = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token,
+      originalHistoricalInterval))
+    const recordedOriginalBody = await responseBody(recordedOriginal, 'B_RECORD_ORIGINAL_HISTORICAL_ACTUAL', 201)
+    assert.equal(recordedOriginalBody.coverage_verification.matched_source, 'replacement_receipt')
+    const duplicateHistorical = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token,
+      originalHistoricalInterval))
+    assert.equal(duplicateHistorical.status, 409, 'B_HISTORICAL_DUPLICATE_NOT_DENIED')
+    assert.equal((await duplicateHistorical.json()).error.code, 'WORKFORCE_HISTORICAL_ACTUAL_OVERLAP')
+    const reviewedOriginal = await actualHandler.POST(apiRequest('/api/workforce/actual', administrator.token, {
+      action: 'review', segment_id: recordedOriginalBody.segment.id,
+      expected_version: recordedOriginalBody.segment.version, decision: 'approved',
+      review_note: 'Approve original staff work ending at replacement handover',
+    }))
+    const reviewedOriginalBody = await responseBody(reviewedOriginal, 'B_REVIEW_ORIGINAL_HISTORICAL_ACTUAL')
+    assert.equal(reviewedOriginalBody.segment.review_status, 'approved')
+    assert.equal(reviewedOriginalBody.segment.payroll_decision.state, 'admin_confirmed')
+    const originalActualReadback = await pool.query(`select a.id,a.shift_id,a.staff_id,a.assignment_id,
+      a.review_status,extract(epoch from (a.actual_end_at-a.actual_start_at))::integer as worked_seconds,
+      r.staffing_segment_id,s.segment_index
+      from public.workforce_actual_segments a
+      join public.shift_registrations r on r.id=a.assignment_id
+      join public.shift_staffing_segments s on s.id=r.staffing_segment_id
+      where a.id=$1`, [recordedOriginalBody.segment.id])
+    assert.equal(originalActualReadback.rows.length, 1, 'B_ORIGINAL_ACTUAL_DB_READBACK_CARDINALITY')
+    assert.equal(originalActualReadback.rows[0].shift_id, shift.id)
+    assert.equal(originalActualReadback.rows[0].staff_id, member.businessUserId)
+    assert.equal(originalActualReadback.rows[0].assignment_id, assignment.id)
+    assert.equal(originalActualReadback.rows[0].staffing_segment_id, staffingSegment.id)
+    assert.equal(originalActualReadback.rows[0].segment_index, 1)
+    assert.equal(originalActualReadback.rows[0].worked_seconds, 1800)
+    assert.equal(originalActualReadback.rows[0].review_status, 'approved')
     const replacementAttendance = await seedTemporalAttendanceFixture({ service, databaseContainer, marker, shiftId: shift.id,
       staffId: replacement.businessUserId, assignmentId: replacementResult.registration.id,
       start: new Date(`${shiftDate}T08:00:00+07:00`).toISOString(),
@@ -562,7 +684,7 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     assert.equal(replacementRows.rows[0].worked_seconds, 3600)
     assert.equal(replacementRows.rows[0].review_status, 'approved')
     assert.deepEqual(await readHistorical(), before, 'B_HISTORY_CHANGED_AFTER_REPLACEMENT_APPROVAL')
-    assert.deepEqual(await readPayroll(), payrollBefore, 'B_PREEXISTING_PAYROLL_REFERENCE_CHANGED')
+    assert.deepEqual(await readHistoryPayroll(), payrollBefore, 'B_SYNTHETIC_HISTORY_CONTROL_CHANGED_DURING_REPLACEMENT')
     assert.deepEqual(await readPhotos(), photosBefore, 'B_ORIGINAL_PHOTO_EVIDENCE_CHANGED')
     assert.deepEqual(await readAttendance(), attendanceBefore, 'B_ORIGINAL_ATTENDANCE_CHANGED')
     const replacementEvents = await pool.query(`select event_kind, assignment_id, staff_id from public.self_attendance_events
@@ -576,190 +698,50 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     await responseBody(await postPayroll({ action: 'auto_calculate_draft', period_id: period.period.id }), 'B_POST_REPLACEMENT_PAYROLL', 201)
     const bothLines = await pool.query(`select id, segment_id, staff_id, payable_seconds, net_vnd
       from public.workforce_payroll_lines where period_id=$1 and voided_at is null order by staff_id`, [period.period.id])
-    assert.equal(bothLines.rows.length, 2, 'B_PAYROLL_LINE_CARDINALITY')
-    for (const [staffId, segmentId] of [[member.businessUserId, created.segment.id], [replacement.businessUserId, replacementBody.segment.id]]) {
+    assert.equal(bothLines.rows.length, 3, 'B_PAYROLL_LINE_CARDINALITY')
+    const oldStaffLines = bothLines.rows.filter(line => line.staff_id === member.businessUserId)
+    assert.equal(oldStaffLines.length, 2, 'B_ORIGINAL_STAFF_DOUBLE_OR_MISSING_PAYROLL_LINE')
+    assert.deepEqual(oldStaffLines.map(line => line.segment_id).sort(),
+      [historyActualBody.segment.id, recordedOriginalBody.segment.id].sort())
+    const historyLine = oldStaffLines.find(line => line.segment_id === historyActualBody.segment.id)
+    const originalLine = oldStaffLines.find(line => line.segment_id === recordedOriginalBody.segment.id)
+    assert.equal(historyLine.payable_seconds, 3600)
+    assert.equal(Number(historyLine.net_vnd), 360000)
+    assert.equal(originalLine.payable_seconds, 1800)
+    assert.equal(Number(originalLine.net_vnd), 180000)
+    for (const [staffId, segmentId] of [[replacement.businessUserId, replacementBody.segment.id]]) {
       const matching = bothLines.rows.filter(line => line.staff_id === staffId && line.segment_id === segmentId)
       assert.equal(matching.length, 1, 'B_DUPLICATE_OR_MISSING_PAYROLL_LINE')
       assert.equal(matching[0].payable_seconds, 3600)
       assert.equal(Number(matching[0].net_vnd), 360000)
     }
-    assert.deepEqual(await readPayroll(), payrollBefore, 'B_PAYROLL_HISTORY_CHANGED_AFTER_RECALCULATION')
-
-    // B2: Authenticated original-staff actual recording and review after replacement
-    // on a completed shift, exercising the real API workflow without synthetic fixture.
-    executionStage = 'b2_authenticated_replaced_actual_workflow'
-    const parsed2 = normalizeScheduleImportResult(parseScheduleRows([{
-      Date: shiftDate,
-      Time: '10:00 - 12:00',
-      Brand: brandName,
-      Platform: platformName,
-      'Shift title': `Temporal payroll B2 ${marker}`,
-      'Execution Source': 'Internal',
-      Host: '',
-      Support: '',
-      Technical: 'K01: Synthetic technical worker B2',
-      'Host count': 0,
-      'Support count': 0,
-      'Technical count': 1,
-      custom_fields: {
-        'Khung nhân sự': 'K01 10:00 - 12:00 H0 T0 KT1',
-        'Số khung': '1',
-      },
-    }], {
-      brands: new Map([[brandName, brandId]]),
-      platforms: new Map([[platformName, platformId]]),
-      campaigns: new Map(),
-    }))
-    assert.equal(parsed2.errors.length, 0, 'B2_SHIFT_FIXTURE_PARSE_FAILED')
-    const shift2 = await shiftRepository.create(parsed2.validShifts[0])
-    seedTemporalAgencyFixture({ databaseContainer, marker, shiftId: shift2.id, brandId, shiftDate,
-      actorIds: [leader.businessUserId, member.businessUserId, replacement.businessUserId] })
-    const staffingSegments2 = requireOk(await service.from('shift_staffing_segments')
-      .select('id,shift_id').eq('shift_id', shift2.id), 'B2_STAFFING_SEGMENT')
-    const shift2Version = requireOk(await service.from('shifts').select('version').eq('id', shift2.id).single(), 'B2_SHIFT_VERSION')
-    const assignment2 = requireOk(await creator.client.rpc('manual_assign_shift_staff_to_segment', {
-      p_shift_id: shift2.id, p_user_id: member.businessUserId, p_role: 'technical',
-      p_notes: 'Temporal Payroll B2 assignment', p_expected_version: shift2Version.version,
-      p_staffing_segment_id: staffingSegments2[0].id,
-    }), 'B2_ASSIGNMENT')
-    let s2 = await shiftRepository.getById(shift2.id)
-    s2 = await shiftRepository.update(shift2.id, { status: 'preparing' }, false, s2.version)
-    s2 = await shiftRepository.update(shift2.id, { status: 'live' }, false, s2.version)
-    const s2Reg = requireOk(await service.from('shift_registrations').select('version').eq('id', assignment2.id).single(), 'B2_REG_VERSION')
-    const rep2Key = randomUUID()
-    const rep2Res = await creator.client.rpc('replace_shift_assignment_with_incident_v1', {
-      p_shift_id: shift2.id, p_staffing_segment_id: staffingSegments2[0].id, p_registration_id: assignment2.id,
-      p_replacement_user_id: replacement.businessUserId, p_role: 'technical',
-      p_expected_shift_version: s2.version, p_expected_registration_version: s2Reg.version,
-      p_effective_at: new Date(`${shiftDate}T11:00:00+07:00`).toISOString(),
-      p_reason: 'Synthetic emergency replacement for B2 workflow', p_is_emergency: true,
-      p_idempotency_key: rep2Key, p_incident_type: 'other', p_evidence_reference_id: null,
-    })
-    if (rep2Res.error) console.error(`B2_REPLACEMENT_ERR:HTTP_500:${rep2Res.error.code}:${rep2Res.error.message}`)
-    const rep2Result = requireOk(rep2Res, 'B2_REPLACEMENT')
-    s2 = await shiftRepository.getById(shift2.id)
-    const completed2 = await shiftRepository.update(shift2.id, { status: 'completed' }, false, s2.version)
-    assert.ok(completed2, 'B2_COMPLETE_SHIFT_FAILED')
-
-    const report2 = requireOk(await creator.client.rpc('create_report', { p_data: {
-      shift_id: shift2.id, dashboard_platform: 'other', revenue: 0, orders: 0,
-      normalized_metrics: { synthetic_temporal_payroll_b2_fixture: true },
-    } }), 'B2_SYNTHETIC_REPORT_CREATE')
-    const checksum2 = createHash('sha256').update(`synthetic temporal payroll KV B2 ${marker}`).digest('hex')
-    requireOk(await creator.client.rpc('upsert_live_report_image_with_storage_metadata', { p_data: {
-      report_id: report2.id,
-      category: 'key_visual',
-      file_url: 'https://temporal-payroll.example.test/synthetic-b2-kv.jpg',
-      file_name: 'synthetic-b2-kv.jpg',
-      mime_type: 'image/jpeg',
-      size_bytes: 1,
-      is_cover: true,
-      provider: 'google_drive',
-      external_file_id: `synthetic-tpay-b2-kv-${marker}`,
-      external_parent_id: `synthetic-tpay-b2-parent-${marker}`,
-      checksum_sha256: checksum2,
-    } }), 'B2_SYNTHETIC_VISIBILITY_KV_FIXTURE_CREATE')
-    const report2Version = requireOk(await service.from('reports').select('version_number')
-      .eq('id', report2.id).single(), 'B2_SYNTHETIC_REPORT_VERSION_READBACK')
-    requireOk(await creator.client.rpc('update_report', {
-      p_report_id: report2.id,
-      p_patch: { status: 'confirmed', metrics_confirmed: true,
-        confirmed_at: new Date().toISOString(), confirmed_by: creator.businessUserId },
-      p_expected_version: Number(report2Version.version_number),
-      p_reason: 'Synthetic report fixture for Temporal Payroll B2 acceptance',
-      p_event: 'confirm',
-    }), 'B2_SYNTHETIC_REPORT_CONFIRM')
-
-    await seedTemporalAttendanceFixture({ service, databaseContainer, marker, shiftId: shift2.id,
-      staffId: member.businessUserId, assignmentId: assignment2.id,
-      start: new Date(`${shiftDate}T10:00:00+07:00`).toISOString(),
-      end: new Date(`${shiftDate}T11:00:00+07:00`).toISOString() })
-    await seedTemporalAttendanceFixture({ service, databaseContainer, marker, shiftId: shift2.id,
-      staffId: replacement.businessUserId, assignmentId: rep2Result.registration.id,
-      start: new Date(`${shiftDate}T11:00:00+07:00`).toISOString(),
-      end: new Date(`${shiftDate}T12:00:00+07:00`).toISOString() })
-
-    // Authenticated recording for original staff AFTER replacement on completed shift
-    const originalB2Actual = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
-      action: 'record', shift_id: shift2.id, staff_id: member.businessUserId,
-      operational_role: 'technical', assignment_id: assignment2.id,
-      event_kind: 'worked', coverage_kind: 'planned',
-      actual_start_at: new Date(`${shiftDate}T10:00:00+07:00`).toISOString(),
-      actual_end_at: new Date(`${shiftDate}T11:00:00+07:00`).toISOString(),
-      evidence_note: 'Authenticated original-staff actual recording after replacement',
-    }))
-    const originalB2Body = await responseBody(originalB2Actual, 'B2_ORIGINAL_STAFF_ACTUAL', 201)
-    assert.equal(originalB2Body.segment.review_status, 'draft')
-
-    // Authenticated review for original staff segment
-    const reviewedOriginalB2 = await actualHandler.POST(apiRequest('/api/workforce/actual', administrator.token, {
-      action: 'review', segment_id: originalB2Body.segment.id,
-      expected_version: originalB2Body.segment.version, decision: 'approved',
-      review_note: 'Approve original staff worked interval before replacement',
-    }))
-    const originalB2Approved = await responseBody(reviewedOriginalB2, 'B2_ORIGINAL_STAFF_REVIEW', 200)
-    assert.equal(originalB2Approved.segment.review_status, 'approved')
-    assert.equal(originalB2Approved.segment.payroll_decision.state, 'admin_confirmed')
-
-    // Authenticated recording for replacement staff
-    const replacementB2Actual = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
-      action: 'record', shift_id: shift2.id, staff_id: replacement.businessUserId,
-      operational_role: 'technical', assignment_id: rep2Result.registration.id,
-      event_kind: 'worked', coverage_kind: 'planned',
-      actual_start_at: new Date(`${shiftDate}T11:00:00+07:00`).toISOString(),
-      actual_end_at: new Date(`${shiftDate}T12:00:00+07:00`).toISOString(),
-      evidence_note: 'Authenticated replacement actual recording',
-    }))
-    const replacementB2Body = await responseBody(replacementB2Actual, 'B2_REPLACEMENT_ACTUAL', 201)
-    const reviewedReplacementB2 = await actualHandler.POST(apiRequest('/api/workforce/actual', administrator.token, {
-      action: 'review', segment_id: replacementB2Body.segment.id,
-      expected_version: replacementB2Body.segment.version, decision: 'approved',
-      review_note: 'Approve replacement staff worked interval',
-    }))
-    const replacementB2Approved = await responseBody(reviewedReplacementB2, 'B2_REPLACEMENT_REVIEW', 200)
-    assert.equal(replacementB2Approved.segment.review_status, 'approved')
-    assert.equal(replacementB2Approved.segment.payroll_decision.state, 'admin_confirmed')
-
-    // Independent PostgreSQL readback for B2 segments
-    const b2Rows = await pool.query(`select id, staff_id, assignment_id, review_status,
-      extract(epoch from (actual_end_at-actual_start_at))::integer as worked_seconds
-      from public.workforce_actual_segments where shift_id=$1 order by staff_id`, [shift2.id])
-    assert.equal(b2Rows.rows.length, 2, 'B2_SEGMENT_CARDINALITY')
-    assert.ok(b2Rows.rows.every(r => r.review_status === 'approved' && r.worked_seconds === 3600))
-
-    await responseBody(await postPayroll({ action: 'auto_calculate_draft', period_id: period.period.id }), 'B2_POST_REPLACEMENT_PAYROLL', 201)
-    const b2Lines = await pool.query(`select id, segment_id, staff_id, payable_seconds, net_vnd
-      from public.workforce_payroll_lines
-      where period_id=$1 and segment_id in ($2, $3) and voided_at is null order by staff_id`,
-      [period.period.id, originalB2Body.segment.id, replacementB2Body.segment.id])
-    assert.equal(b2Lines.rows.length, 2, 'B2_PAYROLL_LINE_CARDINALITY')
-    for (const [staffId, segmentId] of [[member.businessUserId, originalB2Body.segment.id], [replacement.businessUserId, replacementB2Body.segment.id]]) {
-      const matching = b2Lines.rows.filter(line => line.staff_id === staffId && line.segment_id === segmentId)
-      assert.equal(matching.length, 1, 'B2_DUPLICATE_OR_MISSING_PAYROLL_LINE')
-      assert.equal(matching[0].payable_seconds, 3600)
-      assert.equal(Number(matching[0].net_vnd), 360000)
-    }
-
+    assert.deepEqual(await readHistoryPayroll(), payrollBefore, 'B_PAYROLL_HISTORY_CHANGED_AFTER_RECALCULATION')
     mkdirSync(evidenceDir, { recursive: true })
     const evidence = { schema: 'rc19-w4-temporal-payroll-b1-b2/v1', status: 'PASS',
       application_sha: actualApplicationSha, module_sha256: testModuleSha256, runtime_marker: marker,
       actor_business_user_ids: actorIdentities, original_before: before, original_after: await readHistorical(),
       original_actual_origin: 'synthetic_fixture', live_actual_denial_status: recorded.status,
-      payroll_before: payrollBefore, payroll_after: await readPayroll(),
+      payroll_before: payrollBefore, payroll_after: await readHistoryPayroll(),
       synthetic_photo_receipts_before: photosBefore, synthetic_photo_receipts_after: await readPhotos(),
       synthetic_attendance_before: attendanceBefore, synthetic_attendance_after: await readAttendance(),
       replacement_attendance: replacementEvents.rows, replacement_attendance_origin: 'synthetic_fixture',
       replacement_photo_checksum: replacementAttendance.checksum, receipt,
       negative_authorization: { member_sqlstate: unauthorized.error.code, stale_sqlstate: stale.error.code,
         changed_payload_sqlstate: changed.error.code, completed_sqlstate: completedAttempt.error.code,
-        completed_receipt_count: completedReceipts.rows[0].count }, replayed_replacement_id: replay.replacement_id,
+        premature_review_status: prematureReview.status,
+        completed_receipt_count: completedReceipts.rows[0].count,
+        leader_historical_actual_status: leaderHistoricalAttempt.status,
+        historical_invalid_cases: invalidHistoricalResults,
+        duplicate_historical_actual_status: duplicateHistorical.status }, replayed_replacement_id: replay.replacement_id,
+      authenticated_original_actual: { id: recordedOriginalBody.segment.id, review_status: reviewedOriginalBody.segment.review_status,
+        database_readback: originalActualReadback.rows[0], payroll_line: originalLine },
+      independent_history_preservation_control: { origin: 'synthetic_fixture', guard: marker,
+        shift_id: historyShift.id, actual_id: historyActualBody.segment.id,
+        review_status: historyReviewedBody.segment.review_status,
+        payroll_before: payrollBefore, payroll_after: await readHistoryPayroll(),
+        limitation: 'independent completed fixture; not pre-existing payroll on the replaced shift' },
+      remaining: ['hosted execution of this targeted B1/B2 module', 'real attendance photo provider workflow'],
       independently_read_payroll_lines: bothLines.rows,
-      b2_authenticated_replaced_actual: {
-        original_segment: originalB2Approved.segment,
-        replacement_segment: replacementB2Approved.segment,
-        postgres_readback: b2Rows.rows,
-        payroll_lines: b2Lines.rows,
-      },
       provider_acceptance: 'NOT_RUN_SYNTHETIC_RECEIPTS_ONLY',
       replacement_registration_id: replacementResult.registration.id, replacement_actual: replacementRows.rows[0],
       credentials_included: false }
@@ -767,8 +749,6 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
       `${JSON.stringify(evidence, null, 2)}\n`, { flag: 'wx' })
   } catch (error) {
     console.error(`B1_B2_FAILURE_STAGE=${executionStage}`)
-    const safeMsg = (error?.message || String(error)).replace(/[^A-Za-z0-9_]/g, '_').slice(0, 75)
-    console.error(`B1_B2_ERR_DETAIL:HTTP_500:${safeMsg}`)
     throw error
   } finally {
     await pool.end()
