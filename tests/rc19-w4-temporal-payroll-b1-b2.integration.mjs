@@ -251,7 +251,7 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     const shiftDate = candidateDate.rows[0].date
     const parsed = normalizeScheduleImportResult(parseScheduleRows([{
       Date: shiftDate,
-      Time: '00:00 - 23:59',
+      Time: '07:00 - 09:00',
       Brand: brandName,
       Platform: platformName,
       'Shift title': `Temporal payroll ${marker}`,
@@ -613,14 +613,16 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     s2 = await shiftRepository.update(shift2.id, { status: 'live' }, false, s2.version)
     const s2Reg = requireOk(await service.from('shift_registrations').select('version').eq('id', assignment2.id).single(), 'B2_REG_VERSION')
     const rep2Key = randomUUID()
-    const rep2Result = requireOk(await creator.client.rpc('replace_shift_assignment_with_incident_v1', {
+    const rep2Res = await creator.client.rpc('replace_shift_assignment_with_incident_v1', {
       p_shift_id: shift2.id, p_staffing_segment_id: staffingSegments2[0].id, p_registration_id: assignment2.id,
       p_replacement_user_id: replacement.businessUserId, p_role: 'technical',
       p_expected_shift_version: s2.version, p_expected_registration_version: s2Reg.version,
       p_effective_at: new Date(`${shiftDate}T11:00:00+07:00`).toISOString(),
       p_reason: 'Synthetic emergency replacement for B2 workflow', p_is_emergency: true,
       p_idempotency_key: rep2Key, p_incident_type: 'other', p_evidence_reference_id: null,
-    }), 'B2_REPLACEMENT')
+    })
+    if (rep2Res.error) console.error(`B2_REPLACEMENT_ERR:HTTP_500:${rep2Res.error.code}:${rep2Res.error.message}`)
+    const rep2Result = requireOk(rep2Res, 'B2_REPLACEMENT')
     s2 = await shiftRepository.getById(shift2.id)
     const completed2 = await shiftRepository.update(shift2.id, { status: 'completed' }, false, s2.version)
     assert.ok(completed2, 'B2_COMPLETE_SHIFT_FAILED')
