@@ -1,8 +1,8 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "0cb6e9e9d1ded2f554f68dbee853854d75ebeb19",
-  "harness_sha": "ab2b567bab860219b8d6d3cf246a682f09a56e0f",
+  "application_sha": "c574c4b983548e81bbb74ebb21a4a1a33776869f",
+  "harness_sha": "4c124c86196d4a84374666fcc877a98e75b0a494",
   "browser_uat_requested": false,
-  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-29-kao-repair-rollback-91"
+  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-29-kao-fixture-92"
 }
