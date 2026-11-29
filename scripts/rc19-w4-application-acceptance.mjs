@@ -2056,6 +2056,60 @@ async function main() {
       return { actual: { rpc_code: 'OK' }, database_readback: { status: 'passed', matches_expected: true },
         negative_authorization: { tested: true, passed: true } }
     })
+  await executeCase('delta-d08-d09-canonical-staff-history', 'Admin, scoped Leader, original Member and replacement Member',
+    'Canonical history RPC returns exact original incident rows across pages, hides unrelated staff and revoked scopes, and never attributes a replacement incident to its replacement worker.', async () => {
+      if (!d01Receipt) stop('INCIDENT_HISTORY_REPLACEMENT_PREREQUISITE_FAILED')
+      const args = { p_staff_id: member.id, p_limit: 1, p_before_date: null, p_before_id: null }
+      const invoke = (actor, parameters = args) => actor.client.rpc('rc19_staff_incident_history_v1', parameters)
+      const pg = JSON.parse(readDatabase(databaseContainer, `
+        SELECT coalesce(jsonb_agg(jsonb_build_object('id',i.id,'business_date',i.business_date,
+          'shift_id',i.shift_id,'original_staff_id',i.original_staff_id,'replacement_staff_id',i.replacement_staff_id,
+          'review_state',i.review_state,'incident_type',i.incident_type) ORDER BY i.business_date DESC,i.id DESC),'[]'::jsonb)::text
+        FROM private.rc19_staff_incidents i WHERE i.original_staff_id=${sqlLiteral(member.id)}
+      `))
+      if (pg.length !== 2 || !pg.some(row => row.id === incidentFixtures.pendingId)
+        || !pg.some(row => row.id === d01Receipt.incidentId && row.replacement_staff_id === memberUnassigned.id)) {
+        stop('INCIDENT_HISTORY_POSTGRES_FIXTURE_MISMATCH')
+      }
+      const readPages = async actor => {
+        const first = await requireNoError(await invoke(actor), 'INCIDENT_HISTORY_PAGE_ONE_FAILED')
+        if (first.items?.length !== 1 || first.has_more !== true) stop('INCIDENT_HISTORY_FIRST_CURSOR_MISMATCH')
+        const second = await requireNoError(await invoke(actor, { ...args,
+          p_before_date: first.items[0].business_date, p_before_id: first.items[0].id,
+        }), 'INCIDENT_HISTORY_PAGE_TWO_FAILED')
+        if (second.items?.length !== 1 || second.has_more !== false) stop('INCIDENT_HISTORY_SECOND_CURSOR_MISMATCH')
+        const rows = [...first.items, ...second.items]
+        const projection = rows.map(row => Object.fromEntries(Object.keys(pg[0]).map(key => [key,row[key]])))
+        if (!isDeepStrictEqual(projection, pg) || rows.some(row => !row.reason || !row.original_registration_id
+          || Object.hasOwn(row,'evidence_reference_id') || row.verified_late_minutes !== null)) {
+          stop('INCIDENT_HISTORY_EXACT_ROW_MISMATCH')
+        }
+        return rows.length
+      }
+      const adminCount = await readPages(admin)
+      const leaderCount = await readPages(leader)
+      const memberCount = await readPages(member)
+      const replacement = await requireNoError(await invoke(memberUnassigned, { ...args, p_staff_id: memberUnassigned.id }),
+        'INCIDENT_HISTORY_REPLACEMENT_SELF_FAILED')
+      const denied = await invoke(memberUnassigned)
+      const foreign = await requireNoError(await invoke(leaderOtherBrand), 'INCIDENT_HISTORY_FOREIGN_BRAND_FAILED')
+      const revoked = await requireNoError(await invoke(leaderRevoked), 'INCIDENT_HISTORY_REVOKED_FAILED')
+      const anonymousResult = await anonymous.rpc('rc19_staff_incident_history_v1', args)
+      const invalidCursor = await invoke(admin, { ...args, p_before_id: pg[0].id })
+      if (replacement.items?.length !== 0 || replacement.has_more !== false
+        || denied.error?.code !== '42501' || !String(denied.error.message).includes('WORKFORCE_SELF_SCOPE_REQUIRED')
+        || foreign.items?.length !== 0 || revoked.items?.length !== 0
+        || !anonymousResult.error || invalidCursor.error?.code !== '22023') {
+        stop('INCIDENT_HISTORY_SCOPE_OR_CURSOR_DENIAL_MISMATCH')
+      }
+      return { actual: { rpc_code: 'INCIDENT_HISTORY_SCOPED_OK', diagnostics: {
+        exact_pg_rows: pg.length, admin_rows: adminCount, leader_rows: leaderCount, member_rows: memberCount,
+        replacement_rows: replacement.items.length, foreign_brand_rows: foreign.items.length,
+        revoked_agency_rows: revoked.items.length, cross_member_denied: true, anonymous_denied: true,
+        invalid_cursor_denied: true, cursor_pages: 2,
+      } }, database_readback: { status: 'passed', matches_expected: true },
+        negative_authorization: { tested: true, passed: true } }
+    })
   await executeCase('operational-note-draft-submit-review-revisions', 'Assigned Member, wrong author Member, Admin reviewer',
     'Actor-bound draft replay/edit, stale-version rejection, submit, wrong-author denial, review, immutable revisions and independent PostgreSQL readback.', async () => {
       const noteIdempotencyKey = randomUUID()

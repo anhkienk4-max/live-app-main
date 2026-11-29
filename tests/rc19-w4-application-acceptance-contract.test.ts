@@ -213,3 +213,17 @@ test('D06 recovers independent persisted drafts after fresh login and rejects cr
   assert.match(entrypoint, /D06_RELOGIN_POSTGRES_READBACK_MISMATCH/u)
   assert.match(entrypoint, /D06_OTHER_DRAFT_REVISION_CHANGED/u)
 })
+
+
+test('canonical Staff Incident History uses scoped RPC and independent exact-row regression', () => {
+  const service = readFileSync(new URL('../lib/services/shiftIncidentService.ts', import.meta.url), 'utf8')
+  const migration = readFileSync(new URL('../supabase/migrations/20261130100000_rc19_w4_staff_incident_history.sql', import.meta.url), 'utf8')
+  assert.match(service, /rpc\('rc19_staff_incident_history_v1'/u)
+  assert.doesNotMatch(service, /\.from\('shift_incidents'\)/u)
+  assert.match(service, /row\.original_staff_id !== staffId/u)
+  assert.match(migration, /WHERE i\.original_staff_id=p_staff_id/u)
+  assert.match(migration, /private\.rc19_has_leader_brand_scope\(s\.brand_id,'workforce\.read'\)/u)
+  assert.match(migration, /private\.rc19_has_active_agency_membership\(v_actor,s\.authoritative_agency_id\)/u)
+  assert.match(entrypoint, /INCIDENT_HISTORY_EXACT_ROW_MISMATCH/u)
+  assert.match(entrypoint, /INCIDENT_HISTORY_SCOPE_OR_CURSOR_DENIAL_MISMATCH/u)
+})
