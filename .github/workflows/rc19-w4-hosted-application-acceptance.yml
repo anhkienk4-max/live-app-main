@@ -32,7 +32,11 @@ on:
         default: false
         type: boolean
       browser_grep:
-        description: Custom Playwright test grep pattern for browser acceptance
+        description: Bounded diagnostic Playwright grep; only the approved SWAP batch is allowed
+        required: false
+        type: string
+      targeted_batch:
+        description: Bounded diagnostic business batch; forbidden for strict acceptance
         required: false
         type: string
 
@@ -114,6 +118,27 @@ jobs:
           corepack enable
           corepack prepare pnpm@10.26.0 --activate
           pnpm install --frozen-lockfile
+
+      - name: Stage exact harness acceptance files in reviewed application checkout
+        env:
+          EXPECTED_HARNESS_SHA: ${{ inputs.harness_sha }}
+          EXPECTED_APPLICATION_SHA: ${{ inputs.application_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$EXPECTED_HARNESS_SHA" ]] || {
+            echo "::error::Acceptance harness checkout SHA mismatch"; exit 1;
+          }
+          app_dir="$GITHUB_WORKSPACE/rc19-w4-application"
+          [[ "$(git -C "$app_dir" rev-parse HEAD)" == "$EXPECTED_APPLICATION_SHA" ]] || {
+            echo "::error::Reviewed application checkout SHA mismatch"; exit 1;
+          }
+          install -D scripts/rc19-w4-application-acceptance.mjs "$app_dir/scripts/rc19-w4-application-acceptance.mjs"
+          install -D scripts/rc19-w4-browser-evidence.mjs "$app_dir/scripts/rc19-w4-browser-evidence.mjs"
+          install -D e2e/rc19-w4-browser-acceptance.spec.ts "$app_dir/e2e/rc19-w4-browser-acceptance.spec.ts"
+          install -D playwright.rc19-w4-hosted-acceptance.config.ts "$app_dir/playwright.rc19-w4-hosted-acceptance.config.ts"
+          install -D tests/rc19-w4-temporal-payroll-acceptance.integration.mjs \
+            "$app_dir/tests/rc19-w4-temporal-payroll-acceptance.integration.mjs"
+          [[ "$(git -C "$app_dir" rev-parse HEAD)" == "$EXPECTED_APPLICATION_SHA" ]]
 
       - name: Install checksum-pinned Supabase CLI 3.4.0
         env:
@@ -775,6 +800,8 @@ jobs:
           DIAGNOSTIC_ONLY: ${{ inputs.diagnostic_only }}
           DIAGNOSTIC_BROWSER_UAT: ${{ inputs.diagnostic_browser_uat }}
           EXPECTED_APPLICATION_SHA: ${{ inputs.application_sha }}
+          REQUESTED_BROWSER_GREP: ${{ inputs.browser_grep }}
+          TARGETED_BATCH: ${{ inputs.targeted_batch }}
         run: |
           set -euo pipefail
           [[ -n "${DATABASE_URL:-}" && "$DATABASE_URL" == "$RC19_W4_RUNTIME_DATABASE_URL" ]] || {
@@ -878,7 +905,77 @@ jobs:
             > "$RUNNER_TEMP/rc19-w4-app-artifact/next.json"
           mv "$RUNNER_TEMP/rc19-w4-app-artifact/next.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
 
+          temporal_status="NOT_RUN"
+          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_A1_A3_ONLY" ]]; then
+            [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "false" && "$DIAGNOSTIC_BROWSER_UAT" == "false" && -z "$REQUESTED_BROWSER_GREP" ]] || {
+              echo "::error::Temporal-only execution requires bounded non-browser diagnostic mode"; exit 1;
+            }
+          fi
+          if [[ "$TARGETED_BATCH" == "SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_A1_A3_ONLY" ]]; then
+            temporal_dir="$RUNNER_TEMP/rc19-w4-temporal-evidence"
+            temporal_log="$RUNNER_TEMP/rc19-w4-temporal-payroll.tap"
+            mkdir -p "$temporal_dir"
+            export RC19_W4_TEMPORAL_APPLICATION_SHA="$EXPECTED_APPLICATION_SHA"
+            export RC19_W4_TEMPORAL_EVIDENCE_DIR="$temporal_dir"
+            set +e
+            node --import ./tests/typescript-alias-loader.mjs --test --test-reporter=tap \
+              tests/rc19-w4-temporal-payroll-acceptance.integration.mjs > "$temporal_log" 2>&1
+            temporal_exit=$?
+            set -e
+            if [[ "$temporal_exit" -eq 0 ]]; then
+              temporal_status="PASS"
+              evidence_file="$(find "$temporal_dir" -maxdepth 1 -type f -name 'rc19-w4-temporal-payroll-*.json' -print -quit)"
+              [[ -n "$evidence_file" ]] || { echo "::error::Temporal Payroll passed without machine-readable evidence"; exit 1; }
+              cp "$evidence_file" "$RUNNER_TEMP/rc19-w4-app-artifact/temporal-payroll.json"
+            else
+              temporal_status="FAIL"
+              error_code="TEMPORAL_PAYROLL_TEST_FAILED"
+              if grep -q 'ERR_MODULE_NOT_FOUND' "$temporal_log"; then error_code="TEMPORAL_PAYROLL_MODULE_RESOLUTION_FAILED"; fi
+              if grep -q 'SyntaxError:' "$temporal_log"; then error_code="TEMPORAL_PAYROLL_MODULE_SYNTAX_FAILED"; fi
+              preflight_code="$(grep -oE 'TEMPORAL_PAYROLL_REQUIRED_ENV_[A-Z_]+|RUNTIME_APPLICATION_SHA_DOES_NOT_MATCH_CHECKED_OUT_SOURCE|RUNTIME_URL_NOT_DISPOSABLE_LOOPBACK|RUNTIME_URL_NOT_APPROVED_TEST_PORT|DATABASE_CONTAINER_NOT_MARKED_DISPOSABLE|DATABASE_MARKER_INVALID|DATABASE_URL_NOT_DISPOSABLE_LOOPBACK|DATABASE_URL_NOT_DISPOSABLE_PORT|DATABASE_URL_DATABASE_MISMATCH|DATABASE_URL_ROLE_MISMATCH|DATABASE_URL_PASSWORD_REQUIRED' "$temporal_log" | head -n 1 || true)"
+              if [[ -n "$preflight_code" ]]; then error_code="$preflight_code"; fi
+              if grep -q 'POSTGRES_17_REQUIRED' "$temporal_log"; then error_code="TEMPORAL_PAYROLL_POSTGRES_VERSION_MISMATCH"; fi
+              if grep -q 'CHECKED_OUT_APPLICATION_SOURCE_MISMATCH' "$temporal_log"; then error_code="TEMPORAL_PAYROLL_APPLICATION_PROVENANCE_MISMATCH"; fi
+              evidence_file="$(find "$temporal_dir" -maxdepth 1 -type f -name 'rc19-w4-temporal-payroll-*.json' -print -quit)"
+              if [[ -n "$evidence_file" ]]; then
+                cp "$evidence_file" "$RUNNER_TEMP/rc19-w4-app-artifact/temporal-payroll.json"
+                error_code="$(jq -r '.failure_code // "TEMPORAL_PAYROLL_TEST_FAILED"' "$evidence_file")"
+                jq -r '"Temporal failure detail: stage=" + (.failed_stage // "unresolved") + "; code=" + (.failure_code // "unresolved") + "; detail=" + (.sanitized_failure // "unavailable")' \
+                  "$evidence_file" >> "$GITHUB_STEP_SUMMARY"
+              else
+              jq -n --arg status "$temporal_status" --arg code "$error_code" \
+                --arg application_sha "$EXPECTED_APPLICATION_SHA" \
+                --arg runtime_marker "$RC19_W4_RUNTIME_DATABASE_MARKER" \
+                --arg test_module_sha256 "$(sha256sum tests/rc19-w4-temporal-payroll-acceptance.integration.mjs | cut -d' ' -f1)" \
+                '{schema:"rc19-w4-temporal-payroll-a1-a3/v1",status:$status,code:$code,source_application_sha:$application_sha,runtime_marker:$runtime_marker,test_module_sha256:$test_module_sha256,raw_test_log_in_artifact:false}' \
+                > "$RUNNER_TEMP/rc19-w4-app-artifact/temporal-payroll.json"
+              fi
+            fi
+            jq --arg status "$temporal_status" --argjson exit_code "$temporal_exit" \
+              --slurpfile temporal_evidence "$RUNNER_TEMP/rc19-w4-app-artifact/temporal-payroll.json" \
+              '.steps.temporal_payroll={status:$status,exit_code:$exit_code,evidence:$temporal_evidence[0]}' \
+              "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/temporal.json"
+            mv "$RUNNER_TEMP/rc19-w4-app-artifact/temporal.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+            echo "Temporal Payroll A1/A3: $temporal_status (exit $temporal_exit); raw test log omitted." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_A1_A3_ONLY" ]]; then
+            if [[ "$temporal_status" == "PASS" ]]; then
+              jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" '
+                .status == "PASS" and .source_application_sha == $sha and .runtime.marker == $marker and
+                .runtime.application_sha_verified == true and .independent_postgres_readback.runtime_marker == $marker and
+                (.expected_vs_actual | length) == 5 and .negative_authorization.actor_role == "leader"
+              ' "$RUNNER_TEMP/rc19-w4-app-artifact/temporal-payroll.json" > /dev/null || temporal_status="FAIL"
+            fi
+            jq --arg status "$temporal_status" '.scope="temporal-payroll-a1-a3-diagnostic" | .strict_acceptance=false | .browser_uat_requested=false | .steps.temporal_payroll.status=$status | .steps.application={status:"not_run",reason:"TEMPORAL_ONLY_BATCH"}' \
+              "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/temporal-final.json"
+            mv "$RUNNER_TEMP/rc19-w4-app-artifact/temporal-final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+            [[ "$temporal_status" == "PASS" ]]
+            exit $?
+          fi
+
           report="$RUNNER_TEMP/rc19-w4-lane01-acceptance.json"
+          target_browser_status="NOT_RUN"
           if [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "true" && "$DIAGNOSTIC_BROWSER_UAT" != "true" ]]; then
             echo "::error::Browser UAT in a bounded diagnostic requires its separately reviewed request marker"; exit 1
           fi
@@ -887,11 +984,31 @@ jobs:
           else
             export RC19_W4_RUN_BROWSER_UAT=false
           fi
-          if [[ -n "${{ inputs.browser_grep }}" ]]; then
-            export RC19_W4_BROWSER_GREP="${{ inputs.browser_grep }}"
+          if [[ -n "$REQUESTED_BROWSER_GREP" ]]; then
+            [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" ]] || {
+              echo "::error::A targeted browser selector is allowed only in the separately requested diagnostic mode"; exit 1;
+            }
+            case "$REQUESTED_BROWSER_GREP" in
+              'SWAP-01|SWAP-03|SWAP-04') ;;
+              *) echo "::error::Browser selector is outside the bounded SWAP allowlist"; exit 1 ;;
+            esac
+            export RC19_W4_BROWSER_GREP="$REQUESTED_BROWSER_GREP"
           elif [[ "$DIAGNOSTIC_ONLY" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" ]]; then
-            export RC19_W4_BROWSER_GREP="${RC19_W4_BROWSER_GREP:-'BROWSER-AUTH-01|CALENDAR-DETAIL-01|REPORT-WORKSPACE-01|D07 & D09|SWAP-01|SWAP-03|SWAP-04|D03|D06|D08'}"
+            export RC19_W4_BROWSER_GREP="${RC19_W4_BROWSER_GREP:-'BROWSER-AUTH-01|CALENDAR-DETAIL-01|REPORT-WORKSPACE-01|D07 & D09|SWAP-01|SWAP-03|SWAP-04'}"
           fi
+          if [[ -n "$TARGETED_BATCH" ]]; then
+            [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" ]] || {
+              echo "::error::A targeted batch is forbidden outside the bounded browser diagnostic"; exit 1;
+            }
+            [[ "$TARGETED_BATCH" == "SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3" || "$TARGETED_BATCH" == "SWAP_BROWSER_ONLY" ]] || {
+              echo "::error::Unknown targeted acceptance batch"; exit 1;
+            }
+            [[ "$REQUESTED_BROWSER_GREP" == 'SWAP-01|SWAP-03|SWAP-04' ]] || {
+              echo "::error::The bounded batch requires its exact SWAP browser allowlist"; exit 1;
+            }
+          fi
+          export RC19_W4_DIAGNOSTIC_ONLY="$DIAGNOSTIC_ONLY"
+          export RC19_W4_TARGETED_BATCH="$TARGETED_BATCH"
           if [[ ! -f scripts/rc19-w4-application-acceptance.mjs ]]; then
             jq '.steps.application = {status:"blocked",code:"LANE01_ACCEPTANCE_ENTRYPOINT_MISSING"}' \
               "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/blocked.json"
@@ -922,6 +1039,7 @@ jobs:
                 "$RUNNER_TEMP/rc19-w4-app-artifact/diagnostic-failed.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               echo "::warning::The bounded diagnostic entrypoint failed with $failure_code; sanitized runtime evidence is retained."
               echo "Application diagnostic code: $failure_code" >> "$GITHUB_STEP_SUMMARY"
+              if [[ -n "$TARGETED_BATCH" ]]; then exit 1; fi
               exit 0
             fi
             jq '.steps.application = {status:"failed",code:"LANE01_ACCEPTANCE_FAILED"}' \
@@ -946,8 +1064,28 @@ jobs:
               jq --argjson requested "$RUN_BROWSER_UAT" '.scope="application-runtime-diagnostic" | .strict_acceptance=false | .browser_uat_requested=$requested' \
                 "$RUNNER_TEMP/rc19-w4-app-artifact/diagnostic-invalid.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               echo "::warning::The diagnostic report did not prove exact-SHA Auth and canonical identity; strict acceptance remains unrun."
+              if [[ -n "$TARGETED_BATCH" ]]; then exit 1; fi
               exit 0
             }
+            if [[ -n "$TARGETED_BATCH" ]]; then
+              if jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" '
+                .application_sha == $sha and .runtime_database_marker == $marker and
+                .browser_uat.ran == true and .browser_uat.passed == true and
+                .browser_uat.authenticated == true and .browser_uat.interaction_count > 0 and
+                ([.browser_cases[] | select(.case_id == "SWAP-01" and .status == "PASS" and .database_readback.status == "passed" and .database_readback.matches_expected == true)] | length) == 1 and
+                ([.browser_cases[] | select(.case_id == "SWAP-03" and .status == "PASS" and .database_readback.status == "passed" and .database_readback.matches_expected == true)] | length) == 1 and
+                ([.browser_cases[] | select(.case_id == "SWAP-04" and .status == "PASS" and .database_readback.status == "passed" and .database_readback.matches_expected == true)] | length) == 1 and
+                ([.browser_cases[] | select(.case_id == "SWAP-01" or .case_id == "SWAP-03" or .case_id == "SWAP-04")] | length) == 3
+              ' "$report" > /dev/null; then
+                target_browser_status="PASS"
+              else
+                target_browser_status="FAIL"
+              fi
+              jq --arg status "$target_browser_status" \
+                '.steps.target_browser={status:$status,required_cases:["SWAP-01","SWAP-03","SWAP-04"],evidence_source:"lane01-acceptance.json"}' \
+                "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/browser-target.json"
+              mv "$RUNNER_TEMP/rc19-w4-app-artifact/browser-target.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+            fi
             jq --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" '
               {mode:"bounded-runtime-diagnostic",schema,status:.status,application_sha:$sha,
                runtime_database_marker_match:(.runtime_database_marker == $marker),
@@ -1012,6 +1150,8 @@ jobs:
                 end
               ' "$report" | tee -a "$GITHUB_STEP_SUMMARY"
             fi
+            if [[ -n "$TARGETED_BATCH" && "$target_browser_status" != "PASS" ]]; then exit 1; fi
+            if [[ "$TARGETED_BATCH" == "SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3" && "$temporal_status" != "PASS" ]]; then exit 1; fi
             exit 0
           fi
           jq --arg browser_requested "$RUN_BROWSER_UAT" -e '

@@ -13,6 +13,7 @@ export interface SharedFixtures {
   shiftB: string
   sourceRegistrationId: string
   counterpartRegistrationId: string
+  counterpartId: string
   sourceSegmentId: string
   counterpartSegmentId: string
   conflictCandidateId: string
@@ -50,7 +51,7 @@ function loadSharedFixtures(): SharedFixtures {
     || fileData.agencyFilterRows.some(row => !row || !uuid.test(row.reportId) || !uuid.test(row.shiftId)
       || !uuid.test(row.brandId) || !['ada', 'snap', 'live_ai'].includes(row.agencyCode))
     || ![fileData.shiftA, fileData.shiftB, fileData.sourceRegistrationId, fileData.counterpartRegistrationId,
-      fileData.sourceSegmentId, fileData.counterpartSegmentId, fileData.conflictCandidateId,
+      fileData.sourceSegmentId, fileData.counterpartSegmentId, fileData.counterpartId, fileData.conflictCandidateId,
       fileData.clearCandidateId, fileData.reportId, fileData.periodId, fileData.brandId,
       fileData.agencyId, fileData.shiftId].every(value => typeof value === 'string' && uuid.test(value))) {
     throw new Error('RUNTIME_FIXTURE_MANIFEST_INVALID')
@@ -705,9 +706,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(page.getByTestId('swaps-loading-shell')).not.toBeVisible({ timeout: 20_000 })
 
       // Find and click swap request initiation
-      const swapActionBtn = page.locator('[data-testid="create-swap-btn"], [data-testid="initiate-swap-btn"]')
-        .or(page.getByRole('button', { name: /^Yêu cầu đổi ca$|^Shift Swaps$/i }))
-        .first()
+      const swapActionBtn = page.getByRole('button', { name: /^(Yêu cầu đổi ca|Swap Requests)$/u }).first()
       await expect(swapActionBtn).toBeVisible({ timeout: 15_000 })
       await swapActionBtn.click()
 
@@ -742,7 +741,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       const hostRoleBadge = modal.locator('span:has-text("Host"), [class*="badge"]:has-text("Host")').first()
       await expect(hostRoleBadge).toBeVisible({ timeout: 15_000 })
 
-      const segmentDisplay = modal.locator('text=/K02\s*·\s*12:00\s*[-–]\s*14:00/').first()
+      const segmentDisplay = modal.getByText(/K02\s*·\s*12:00\s*[-–]\s*14:00/u)
       await expect(segmentDisplay).toBeVisible({ timeout: 15_000 })
       recordObservedUiAction()
 
@@ -763,7 +762,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(page.getByTestId('swaps-loading-shell')).not.toBeVisible({ timeout: 20_000 })
 
       const createSwapBtn = page.locator('[data-testid="create-swap-btn"], [data-testid="initiate-swap-btn"]')
-        .or(page.getByRole('button', { name: /^Yêu cầu đổi ca$|^Shift Swaps$/i }))
+        .or(page.getByRole('button', { name: /^(Yêu cầu đổi ca|Swap Requests)$/u }))
         .first()
       await expect(createSwapBtn).toBeVisible({ timeout: 15_000 })
       await createSwapBtn.click()
@@ -783,10 +782,10 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
       // 3. Select exact conflicting recipient candidate (disambiguated testid / accessible label)
       const searchInput = modal.locator('[data-testid="swap-recipient-search"]')
-        .or(modal.getByRole('textbox', { name: /Tìm nhân sự|Search staff/i }))
+        .or(modal.locator('input[aria-label="Tìm nhân sự"]'))
         .first()
       await expect(searchInput).toBeVisible({ timeout: 15_000 })
-      await searchInput.fill(SYNTHETIC_FIXTURES.conflictCandidateId)
+      await searchInput.fill('RC19 synthetic member-support')
 
       const conflictOption = modal.locator(`[role="group"] button[data-candidate-id="${SYNTHETIC_FIXTURES.conflictCandidateId}"], [role="group"] button:has-text("${SYNTHETIC_FIXTURES.conflictCandidateId}")`).first()
       await expect(conflictOption).toBeVisible({ timeout: 15_000 })
@@ -803,20 +802,20 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       recordObservedUiAction()
 
       // 5. Invalidation: change candidate to clear recipient candidate
-      await searchInput.fill(SYNTHETIC_FIXTURES.clearCandidateId)
+      await searchInput.fill('RC19 synthetic member-browser-clear-candidate')
       const clearOption = modal.locator(`[role="group"] button[data-candidate-id="${SYNTHETIC_FIXTURES.clearCandidateId}"], [role="group"] button:has-text("${SYNTHETIC_FIXTURES.clearCandidateId}")`).first()
       await expect(clearOption).toBeVisible({ timeout: 15_000 })
       await clearOption.click()
 
       // Conflict alert must be invalidated, clear status rendered, and submit button enabled
       await expect(conflictAlert).not.toBeVisible({ timeout: 15_000 })
-      const clearIndicator = modal.locator('text=/Lịch trống|đủ điều kiện nhận ca|eligible/i')
+      const clearIndicator = modal.getByText(/^(Lịch trống - đủ điều kiện nhận ca|Schedule available - recipient is eligible)$/u)
       await expect(clearIndicator).toBeVisible({ timeout: 15_000 })
       await expect(submitBtn).toBeEnabled({ timeout: 15_000 })
       recordObservedUiAction()
 
       // 6. Invalidation on source change: reset filters resets recipient selection and disables submission
-      const resetFiltersBtn = modal.getByRole('button', { name: /Đặt lại|Reset/i }).first()
+      const resetFiltersBtn = modal.getByRole('button', { name: /Tất cả|All upcoming/i })
       await resetFiltersBtn.click()
       await expect(modal.locator('[data-testid="pass-summary-card"]')).not.toBeVisible()
       await expect(submitBtn).toBeDisabled()
@@ -835,7 +834,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(page.getByTestId('swaps-loading-shell')).not.toBeVisible({ timeout: 20_000 })
 
       const createSwapBtn = page.locator('[data-testid="create-swap-btn"], [data-testid="initiate-swap-btn"]')
-        .or(page.getByRole('button', { name: /^Yêu cầu đổi ca$|^Shift Swaps$/i }))
+        .or(page.getByRole('button', { name: /^(Yêu cầu đổi ca|Swap Requests)$/u }))
         .first()
       await expect(createSwapBtn).toBeVisible({ timeout: 15_000 })
       await createSwapBtn.click()
@@ -858,7 +857,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
         .or(modal.locator('input[aria-label*="Tìm ca đổi chéo"], input[placeholder*="Tìm ca đổi chéo"]'))
         .first()
       await expect(targetSearchInput).toBeVisible({ timeout: 15_000 })
-      await targetSearchInput.fill(SYNTHETIC_FIXTURES.shiftB)
+      await targetSearchInput.fill('isolated browser counterpart')
       await targetSearchInput.press('Enter')
 
       const targetShift = modal.locator(`div[role="group"] button[data-shift-id="${SYNTHETIC_FIXTURES.shiftB}"], div[role="group"] button:has-text("${SYNTHETIC_FIXTURES.shiftB}")`).first()
@@ -866,13 +865,12 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await targetShift.click()
 
       // 4. Select exact counterpart candidate
-      const counterpartOption = modal.locator(`[data-testid="counterpart-option-${SYNTHETIC_FIXTURES.counterpartRegistrationId}"]`).or(
-        modal.locator(`div[role="group"][aria-label*="Chọn người đổi chéo"] button:has-text("${SYNTHETIC_FIXTURES.counterpartRegistrationId}")`)
-      ).or(
-        modal.locator(`div[role="group"][aria-label*="Chọn người đổi chéo"] button[data-testid^="counterpart-option-"]`)
-      ).first()
+      const counterpartOption = modal.getByTestId(`counterpart-option-${SYNTHETIC_FIXTURES.counterpartRegistrationId}`)
       await expect(counterpartOption).toBeVisible({ timeout: 15_000 })
       await counterpartOption.click()
+
+      const exchangeReady = modal.getByTestId('swap-exchange-status-clear')
+      await expect(exchangeReady).toBeVisible({ timeout: 15_000 })
 
       // 5. Verify reciprocal preview (Before & After)
       const previewCard = modal.locator('[data-testid="swap-exchange-preview"]')
@@ -881,7 +879,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(previewCard).toContainText(/Sau khi duyệt|After/i)
 
       // Wait for two-sided schedule conflict preflight check to resolve with verified clear status
-      const clearIndicator = modal.locator('[data-testid="swap-exchange-status-clear"], text=/Lịch hai bên hợp lệ|sẵn sàng gửi yêu cầu|Both schedules valid/i')
+      const clearIndicator = modal.getByTestId('swap-exchange-status-clear')
       await expect(clearIndicator).toBeVisible({ timeout: 20_000 })
 
       // 6. Enter reason and verify submit lifecycle
@@ -937,12 +935,12 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
           conflict_verification_status: verifiedConflictStatus || 'VERIFIED_CLEAR',
           selected_source_registration_id: SYNTHETIC_FIXTURES.sourceRegistrationId,
           selected_counterpart_registration_id: SYNTHETIC_FIXTURES.counterpartRegistrationId,
-          counterpart_identity: SYNTHETIC_FIXTURES.conflictCandidateId,
+          counterpart_identity: SYNTHETIC_FIXTURES.counterpartId,
           eligibility_response: 'VERIFIED_CLEAR',
           idempotency_key: idempotencyKey,
           request_payload: requestPayload,
           requester_id: SYNTHETIC_FIXTURES.actors.member.businessUserId,
-          counterpart_id: SYNTHETIC_FIXTURES.conflictCandidateId,
+          counterpart_id: SYNTHETIC_FIXTURES.counterpartId,
           source_shift_id: SYNTHETIC_FIXTURES.shiftA,
           target_shift_id: SYNTHETIC_FIXTURES.shiftB,
           source_registration_id: SYNTHETIC_FIXTURES.sourceRegistrationId,
@@ -984,6 +982,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       expect(readResult.item?.status).toBe('pending')
       expect(readResult.item?.source_registration_id).toBe(SYNTHETIC_FIXTURES.sourceRegistrationId)
       expect(readResult.item?.counterpart_registration_id).toBe(SYNTHETIC_FIXTURES.counterpartRegistrationId)
+      expect(readResult.item?.counterpart_id).toBe(SYNTHETIC_FIXTURES.counterpartId)
       expect(readResult.item?.shift_id).toBe(SYNTHETIC_FIXTURES.shiftA)
       expect(readResult.item?.target_shift_id).toBe(SYNTHETIC_FIXTURES.shiftB)
       recordObservedUiAction()

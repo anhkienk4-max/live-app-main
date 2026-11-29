@@ -32,6 +32,8 @@ test('application acceptance runs actor-backed Agency, Workforce and receipt cas
   assert.match(entrypoint, /const shiftIdFor = value => value\.shiftId \?\? value\.shift\?\.id/u)
   assert.match(entrypoint, /actual_report_ids:/u)
   assert.match(browserAcceptance, /reports-search-filter/u)
+  assert.equal(browserAcceptance.split('name: /^(Yêu cầu đổi ca|Swap Requests)$/u').length - 1, 3,
+    'SWAP browser flows must target the create-request button, not the exchange filter tab')
   assert.match(browserAcceptance, /reportSearch\.fill\(SYNTHETIC_FIXTURES\.reportId\)/u)
   assert.match(browserAcceptance, /getByRole\('button', \{ name: 'Chế độ bảng' \}\)\.click\(\)[\s\S]*?reports_view=table/u)
   assert.match(browserAcceptance, /view_mode: activeObservation\.viewMode \?\? null/u)
@@ -123,6 +125,22 @@ test('application acceptance runs actor-backed Agency, Workforce and receipt cas
   assert.match(entrypoint, /authenticated-browser'[\s\S]*status: 'NOT RUN'/u)
   assert.doesNotMatch(entrypoint, /AGENCY_FIXTURE_PROVISIONING_NOT_IMPLEMENTED/u)
   assert.doesNotMatch(entrypoint, /BROWSER_UAT_REQUIRES_SEPARATE_REVIEWED_APP_RUNTIME/u)
+  assert.match(entrypoint, /specItem\.title\.replace\(\/\^browser:\/iu, ''\)/u)
+  assert.match(entrypoint, /case_id: titleCaseId \?\? `browser:\$\{specItem\.title\}`/u)
+  assert.match(browserAcceptance, /input\[aria-label="Tìm nhân sự"\]/u)
+  assert.match(browserAcceptance, /Both schedules valid - ready for exchange/u)
+})
+
+test('bounded SWAP and Temporal Payroll batch requires persisted payload identity and actual application provenance', () => {
+  assert.match(entrypoint, /isDeepStrictEqual\(submittedPayload, persistedPayload\)/u)
+  assert.match(entrypoint, /request_payload: persistedPayload/u)
+  assert.match(entrypoint, /TARGETED_ACCEPTANCE_BATCH_REQUIRES_BOUNDED_BROWSER_DIAGNOSTIC/u)
+  assert.match(entrypoint, /NOT_EXECUTED_OUTSIDE_TARGET_BATCH/u)
+  const temporal = readFileSync(new URL('../tests/rc19-w4-temporal-payroll-acceptance.integration.mjs', import.meta.url), 'utf8')
+  assert.match(temporal, /execFileSync\('git', \['rev-parse', 'HEAD'\]/u)
+  assert.match(temporal, /CHECKED_OUT_APPLICATION_SOURCE_MISMATCH/u)
+  assert.match(temporal, /source_application_sha_method/u)
+  assert.match(readFileSync(new URL('../.github/workflows/rc19-w4-hosted-application-acceptance.yml', import.meta.url), 'utf8'), /evidence:\$temporal_evidence\[0\]/u)
 })
 
 test('D07 diagnostic distinguishes revision RPC request, failure, response, and rendered selector state', () => {

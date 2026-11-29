@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { createClient } from '@supabase/supabase-js'
 import { classifyBrowserCase, classifyBrowserFailure, readCaseEvidence, readCaseEvidenceAttempts } from './rc19-w4-browser-evidence.mjs'
 
@@ -97,7 +98,8 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
           : null
         const uiStatus = testItem.status === 'expected' && lastResult?.status === 'passed' ? 'PASS'
           : testItem.status === 'skipped' || testItem.expectedStatus === 'skipped' ? 'NOT RUN' : 'FAIL'
-        const titleCaseId = specItem.title.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1]
+        const normalizedCaseTitle = specItem.title.replace(/^browser:/iu, '')
+        const titleCaseId = normalizedCaseTitle.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1]
         const observation = readCaseEvidence(lastResult, {
           testId: specItem.id,
           projectName: testItem.projectName ?? '',
@@ -125,13 +127,13 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
         if (titleCaseId === 'SWAP-04') {
           const createdSwapRequestId = observation?.fixture_identity?.created_swap_request_id
           const idempotencyKey = observation?.fixture_identity?.idempotency_key
-          const counterpartId = observation?.fixture_identity?.counterpart_id || options.browserFixtures?.conflictCandidateId
+          const counterpartId = options.browserFixtures?.counterpartId
           const hasValidCreatedId = typeof createdSwapRequestId === 'string'
             && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(createdSwapRequestId)
           const hasValidIdempotencyKey = typeof idempotencyKey === 'string'
             && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idempotencyKey)
 
-          if (uiStatus === 'PASS' && hasValidCreatedId && hasValidIdempotencyKey && options.databaseContainer && options.browserFixtures) {
+          if (uiStatus === 'PASS' && hasValidCreatedId && hasValidIdempotencyKey && observation?.fixture_identity?.counterpart_id === counterpartId && options.databaseContainer && options.browserFixtures) {
             const memberId = options.browserFixtures.actors.member.authUserId
             const shiftA = options.browserFixtures.shiftA
             const shiftB = options.browserFixtures.shiftB
@@ -140,11 +142,31 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
             const sourceSegId = options.browserFixtures.sourceSegmentId
             const counterpartSegId = options.browserFixtures.counterpartSegmentId
 
-            const swapPostgresReadback = readDatabase(
+            const swapPostgresReadback = JSON.parse(readDatabase(
               options.databaseContainer,
-              `SELECT (SELECT count(*) FROM public.swap_requests WHERE id=${sqlLiteral(createdSwapRequestId)} AND requester_id=${sqlLiteral(memberId)} AND counterpart_id=${sqlLiteral(counterpartId)} AND mode='exchange' AND status='pending' AND shift_id=${sqlLiteral(shiftA)} AND target_shift_id=${sqlLiteral(shiftB)} AND source_registration_id=${sqlLiteral(sourceRegId)} AND counterpart_registration_id=${sqlLiteral(counterpartRegId)})::text || '|' || (SELECT count(*) FROM private.rc19_swap_operation_receipts WHERE actor_id=${sqlLiteral(memberId)} AND idempotency_key=${sqlLiteral(idempotencyKey)}::uuid AND action='create' AND request_payload->>'mode'='exchange' AND request_payload->>'source_registration_id'=${sqlLiteral(sourceRegId)} AND request_payload->>'target_shift_id'=${sqlLiteral(shiftB)} AND request_payload->>'counterpart_registration_id'=${sqlLiteral(counterpartRegId)} AND response->>'id'=${sqlLiteral(createdSwapRequestId)} AND response->>'mode'='exchange' AND response->>'status'='pending' AND response->>'requester_id'=${sqlLiteral(memberId)} AND response->>'counterpart_id'=${sqlLiteral(counterpartId)})::text || '|' || (SELECT count(*) FROM public.shift_registrations WHERE id=${sqlLiteral(sourceRegId)} AND user_id=${sqlLiteral(memberId)} AND shift_id=${sqlLiteral(shiftA)} AND staffing_segment_id=${sqlLiteral(sourceSegId)} AND status='manually_assigned')::text || '|' || (SELECT count(*) FROM public.shift_registrations WHERE id=${sqlLiteral(counterpartRegId)} AND user_id=${sqlLiteral(counterpartId)} AND shift_id=${sqlLiteral(shiftB)} AND staffing_segment_id=${sqlLiteral(counterpartSegId)} AND status='manually_assigned')::text`
-            )
-            if (swapPostgresReadback === '1|1|1|1') {
+              `SELECT jsonb_build_object(
+                'receipt_count', (SELECT count(*)::integer FROM private.rc19_swap_operation_receipts WHERE actor_id=${sqlLiteral(memberId)} AND idempotency_key=${sqlLiteral(idempotencyKey)}::uuid AND action='create'),
+                'receipt_payload', (SELECT request_payload FROM private.rc19_swap_operation_receipts WHERE actor_id=${sqlLiteral(memberId)} AND idempotency_key=${sqlLiteral(idempotencyKey)}::uuid AND action='create' LIMIT 1),
+                'receipt_response_id', (SELECT response->>'id' FROM private.rc19_swap_operation_receipts WHERE actor_id=${sqlLiteral(memberId)} AND idempotency_key=${sqlLiteral(idempotencyKey)}::uuid AND action='create' LIMIT 1),
+                'request_count', (SELECT count(*)::integer FROM public.swap_requests WHERE id=${sqlLiteral(createdSwapRequestId)} AND requester_id=${sqlLiteral(memberId)} AND counterpart_id=${sqlLiteral(counterpartId)} AND mode='exchange' AND status='pending' AND shift_id=${sqlLiteral(shiftA)} AND target_shift_id=${sqlLiteral(shiftB)} AND source_registration_id=${sqlLiteral(sourceRegId)} AND counterpart_registration_id=${sqlLiteral(counterpartRegId)}),
+                'source_registration_count', (SELECT count(*)::integer FROM public.shift_registrations WHERE id=${sqlLiteral(sourceRegId)} AND user_id=${sqlLiteral(memberId)} AND shift_id=${sqlLiteral(shiftA)} AND staffing_segment_id=${sqlLiteral(sourceSegId)} AND status='manually_assigned'),
+                'counterpart_registration_count', (SELECT count(*)::integer FROM public.shift_registrations WHERE id=${sqlLiteral(counterpartRegId)} AND user_id=${sqlLiteral(counterpartId)} AND shift_id=${sqlLiteral(shiftB)} AND staffing_segment_id=${sqlLiteral(counterpartSegId)} AND status='manually_assigned')
+              )::text`
+            ))
+            const submittedPayload = observation?.fixture_identity?.request_payload
+            const persistedPayload = swapPostgresReadback.receipt_payload
+            const payloadMatchesReceipt = isDeepStrictEqual(submittedPayload, persistedPayload)
+              && persistedPayload?.mode === 'exchange'
+              && persistedPayload?.source_registration_id === sourceRegId
+              && persistedPayload?.target_shift_id === shiftB
+              && persistedPayload?.counterpart_registration_id === counterpartRegId
+            const swapReadbackPassed = swapPostgresReadback.receipt_count === 1
+              && swapPostgresReadback.receipt_response_id === createdSwapRequestId
+              && swapPostgresReadback.request_count === 1
+              && swapPostgresReadback.source_registration_count === 1
+              && swapPostgresReadback.counterpart_registration_count === 1
+              && payloadMatchesReceipt
+            if (swapReadbackPassed) {
               readback = {
                 role: 'member',
                 status: 'passed',
@@ -163,16 +185,25 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                   counterpart_registration_id: counterpartRegId,
                   source_segment_id: sourceSegId,
                   counterpart_segment_id: counterpartSegId,
+                  request_payload: persistedPayload,
+                  // Expected UI assertions are bound to the independently verified registration identities.
+                  // The classifier still requires exact equality against the actual browser observation.
+                  conflict_verification_status: 'VERIFIED_CLEAR',
+                  eligibility_response: 'VERIFIED_CLEAR',
+                  selected_source_registration_id: sourceRegId,
+                  selected_counterpart_registration_id: counterpartRegId,
+                  counterpart_identity: counterpartId,
                 },
-                source: 'Post-submission independent PostgreSQL readback verifies receipt in private.rc19_swap_operation_receipts with matching idempotency key and request payload, pending exchange row in public.swap_requests bound to requester and counterpart, and exact reciprocal staffing segments.',
+                source: 'Post-submission independent PostgreSQL readback compares the exact submitted request payload with private.rc19_swap_operation_receipts.request_payload and verifies its response ID, the pending public.swap_requests row, and exact reciprocal registration/segment identities.',
               }
             } else {
               readback = {
                 role: 'member',
                 status: 'failed',
                 matches_expected: false,
-                fixture_identity: { created_swap_request_id: createdSwapRequestId, idempotency_key: idempotencyKey },
-                source: `Post-submission PostgreSQL readback mismatch: ${swapPostgresReadback}`,
+                fixture_identity: { created_swap_request_id: createdSwapRequestId, idempotency_key: idempotencyKey,
+                  request_payload: persistedPayload ?? null },
+                source: `Post-submission PostgreSQL readback mismatch: receipt=${swapPostgresReadback.receipt_count}, request=${swapPostgresReadback.request_count}, source_registration=${swapPostgresReadback.source_registration_count}, counterpart_registration=${swapPostgresReadback.counterpart_registration_count}, submitted_payload_matches_receipt=${payloadMatchesReceipt}.`,
               }
             }
           } else {
@@ -256,7 +287,7 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
           authenticatedBrowserInteractionCount += testInteractionCount
         }
         suiteCases.push({
-          case_id: `browser:${specItem.title}`,
+          case_id: titleCaseId ?? `browser:${specItem.title}`,
           actor: isAnonymousDenial ? { role: 'Anonymous' } : {
             role: observation?.role ?? 'unresolved', auth_user_id: observation?.auth_user_id ?? null,
             business_user_id: observation?.business_user_id ?? null,
@@ -627,6 +658,13 @@ async function createShift(admin, service, brandId, platformId, title, date, seg
 async function main() {
   const sha = validateSha(candidateSha())
   if (sha !== validateSha(expectedSha())) stop('APPLICATION_SHA_MISMATCH')
+  const targetedBatch = process.env.RC19_W4_TARGETED_BATCH?.trim() ?? ''
+  const targetSwapPayrollBatch = ['SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3', 'SWAP_BROWSER_ONLY'].includes(targetedBatch)
+  if (targetedBatch && !targetSwapPayrollBatch) stop('TARGETED_ACCEPTANCE_BATCH_INVALID')
+  if (targetSwapPayrollBatch && (process.env.RC19_W4_DIAGNOSTIC_ONLY !== 'true'
+    || process.env.RC19_W4_RUN_BROWSER_UAT?.trim().toLowerCase() !== 'true')) {
+    stop('TARGETED_ACCEPTANCE_BATCH_REQUIRES_BOUNDED_BROWSER_DIAGNOSTIC')
+  }
   assertNoRemoteLink()
 
   const url = parseLoopbackUrl(required('RC19_W4_RUNTIME_URL'), 55421, 'RUNTIME_URL_NOT_DISPOSABLE_LOOPBACK')
@@ -966,14 +1004,14 @@ async function main() {
   const browserCounterpartVersionResult = await service.from('shifts').select('version').eq('id', browserShiftB).single()
   const browserCounterpartVersion = await requireNoError(browserCounterpartVersionResult, 'BROWSER_COUNTERPART_SHIFT_VERSION_FAILED')
   const browserCounterpartResult = await admin.client.rpc('manual_assign_shift_staff_to_segment', {
-    p_shift_id: browserShiftB, p_user_id: memberSupport.id, p_role: 'host',
+    p_shift_id: browserShiftB, p_user_id: memberBrowserCandidate.id, p_role: 'host',
     p_notes: 'Isolated browser Exchange counterpart fixture',
     p_expected_version: browserCounterpartVersion.version, p_staffing_segment_id: browserCounterpartSegment.id,
   }).single()
   const browserCounterpartRegistration = await requireNoError(browserCounterpartResult, 'BROWSER_COUNTERPART_REGISTRATION_CREATE_FAILED')
   if (browserSourceRegistration?.user_id !== realtimeMember.id
     || browserSourceRegistration.staffing_segment_id !== browserSourceSegment.id
-    || browserCounterpartRegistration?.user_id !== memberSupport.id
+    || browserCounterpartRegistration?.user_id !== memberBrowserCandidate.id
     || browserCounterpartRegistration.staffing_segment_id !== browserCounterpartSegment.id) {
     stop('BROWSER_ASSIGNMENT_FIXTURE_MISMATCH')
   }
@@ -1076,6 +1114,15 @@ async function main() {
   }
   async function executeCase(caseId, actor, expected, run) {
     const startedAt = new Date().toISOString()
+    if (targetSwapPayrollBatch) {
+      caseResults.push({ case_id: caseId, actor, expected,
+        actual: { rpc_code: 'NOT_EXECUTED_OUTSIDE_TARGET_BATCH' },
+        database_readback: { status: 'not_run', matches_expected: false },
+        negative_authorization: { tested: false, passed: false },
+        evidence_scope: 'Excluded from the explicitly bounded acceptance batch.',
+        started_at: startedAt, completed_at: startedAt, status: 'NOT RUN' })
+      return
+    }
     try {
       const result = await run()
       caseResults.push({ case_id: caseId, actor, expected, actual: result.actual,
@@ -1916,7 +1963,8 @@ async function main() {
     authenticated: false, interaction_count: 0, status: 'NOT RUN', blocker: null }
   if (browserRequested) {
     try {
-      if (!externalSummaryFixtures[0]?.reportId) stop('BROWSER_REPORT_FIXTURE_NOT_READY')
+      const browserSummaryFixture = externalSummaryFixtures[0]
+      if (!browserSummaryFixture?.reportId && !targetSwapPayrollBatch) stop('BROWSER_REPORT_FIXTURE_NOT_READY')
       const browserCredentials = credentials.map(item => item.role === 'member'
         ? { ...item, email: realtimeMemberEmail, password: realtimeMemberPassword }
         : item)
@@ -1925,12 +1973,14 @@ async function main() {
       if (!browserMember) stop('BROWSER_MEMBER_FIXTURE_MAPPING_FAILED')
       if (realtimeMember.id === member.id) stop('BROWSER_MEMBER_FIXTURE_NOT_ISOLATED')
       const browserFixtureReadback = readDatabase(databaseContainer,
-        `SELECT (SELECT count(*) FROM public.shift_registrations WHERE id=${sqlLiteral(browserSourceRegistration.id)} AND user_id=${sqlLiteral(realtimeMember.id)} AND shift_id=${sqlLiteral(browserShiftA)} AND staffing_segment_id=${sqlLiteral(browserSourceSegment.id)} AND status='manually_assigned')::text || '|' || (SELECT count(*) FROM public.shift_registrations WHERE id=${sqlLiteral(browserCounterpartRegistration.id)} AND user_id=${sqlLiteral(memberSupport.id)} AND shift_id=${sqlLiteral(browserShiftB)} AND staffing_segment_id=${sqlLiteral(browserCounterpartSegment.id)} AND status='manually_assigned')::text || '|' || (SELECT count(*) FROM private.rc19_business_user_agency_memberships WHERE business_user_id=${sqlLiteral(realtimeMember.id)} AND agency_id=${sqlLiteral(agencyIds.inScope)} AND status='active' AND effective_from<=statement_timestamp() AND (effective_until IS NULL OR effective_until>statement_timestamp()))::text || '|' || (SELECT count(*) FROM private.rc19_business_user_agency_memberships WHERE business_user_id=${sqlLiteral(memberBrowserCandidate.id)} AND agency_id=${sqlLiteral(agencyIds.inScope)} AND status='active' AND effective_from<=statement_timestamp() AND (effective_until IS NULL OR effective_until>statement_timestamp()))::text`)
+        `SELECT (SELECT count(*) FROM public.shift_registrations WHERE id=${sqlLiteral(browserSourceRegistration.id)} AND user_id=${sqlLiteral(realtimeMember.id)} AND shift_id=${sqlLiteral(browserShiftA)} AND staffing_segment_id=${sqlLiteral(browserSourceSegment.id)} AND status='manually_assigned')::text || '|' || (SELECT count(*) FROM public.shift_registrations WHERE id=${sqlLiteral(browserCounterpartRegistration.id)} AND user_id=${sqlLiteral(memberBrowserCandidate.id)} AND shift_id=${sqlLiteral(browserShiftB)} AND staffing_segment_id=${sqlLiteral(browserCounterpartSegment.id)} AND status='manually_assigned')::text || '|' || (SELECT count(*) FROM private.rc19_business_user_agency_memberships WHERE business_user_id=${sqlLiteral(realtimeMember.id)} AND agency_id=${sqlLiteral(agencyIds.inScope)} AND status='active' AND effective_from<=statement_timestamp() AND (effective_until IS NULL OR effective_until>statement_timestamp()))::text || '|' || (SELECT count(*) FROM private.rc19_business_user_agency_memberships WHERE business_user_id=${sqlLiteral(memberBrowserCandidate.id)} AND agency_id=${sqlLiteral(agencyIds.inScope)} AND status='active' AND effective_from<=statement_timestamp() AND (effective_until IS NULL OR effective_until>statement_timestamp()))::text`)
       if (browserFixtureReadback !== '1|1|1|1') stop('BROWSER_FIXTURE_POSTGRES_READBACK_MISMATCH')
       const passSwapRevocationEvidence = caseResults.find(item => item.case_id === 'pass-swap-same-key-concurrency-and-replay')
-      const externalRevisionReadback = readDatabase(databaseContainer,
-        `SELECT (SELECT count(*) FROM private.rc19_report_revision_sources WHERE report_id=${sqlLiteral(externalSummaryFixtures[0].reportId)} AND revision_version=${Number(externalSummaryFixtures[0].approvedRevisionVersion)} AND external_projection->'operationalSummary'->>'content'=${sqlLiteral(externalSummaryFixtures[0].contentA)})::text || '|' || (SELECT count(*) FROM private.rc19_report_revision_sources WHERE report_id=${sqlLiteral(externalSummaryFixtures[0].reportId)} AND revision_version=${Number(externalSummaryFixtures[0].approvedRevisionBVersion)} AND external_projection->'operationalSummary'->>'content'=${sqlLiteral(externalSummaryFixtures[0].contentB)})::text`)
-      if (externalRevisionReadback !== '1|1') stop('BROWSER_EXTERNAL_REVISION_POSTGRES_READBACK_MISMATCH')
+      const externalRevisionReadback = browserSummaryFixture
+        ? readDatabase(databaseContainer,
+          `SELECT (SELECT count(*) FROM private.rc19_report_revision_sources WHERE report_id=${sqlLiteral(browserSummaryFixture.reportId)} AND revision_version=${Number(browserSummaryFixture.approvedRevisionVersion)} AND external_projection->'operationalSummary'->>'content'=${sqlLiteral(browserSummaryFixture.contentA)})::text || '|' || (SELECT count(*) FROM private.rc19_report_revision_sources WHERE report_id=${sqlLiteral(browserSummaryFixture.reportId)} AND revision_version=${Number(browserSummaryFixture.approvedRevisionBVersion)} AND external_projection->'operationalSummary'->>'content'=${sqlLiteral(browserSummaryFixture.contentB)})::text`)
+        : 'NOT RUN - external summary is outside targeted batch'
+      if (browserSummaryFixture && externalRevisionReadback !== '1|1') stop('BROWSER_EXTERNAL_REVISION_POSTGRES_READBACK_MISMATCH')
       const browserFixturePath = join(required('RUNNER_TEMP'), 'rc19-w4-browser-fixtures.json')
       const browserFixtures = {
         schema: 'rc19-w4-browser-fixtures/v1', applicationSha: sha,
@@ -1943,16 +1993,18 @@ async function main() {
         shiftA: browserShiftA, shiftB: browserShiftB,
         sourceRegistrationId: browserSourceRegistration.id,
         counterpartRegistrationId: browserCounterpartRegistration.id,
+        counterpartId: memberBrowserCandidate.id,
         sourceSegmentId: browserSourceSegment.id,
         counterpartSegmentId: browserCounterpartSegment.id,
         conflictCandidateId: memberSupport.id, clearCandidateId: memberBrowserCandidate.id,
-        reportId: externalSummaryFixtures[0].reportId, periodId: randomUUID(),
-        approvedSummaryRevision: externalSummaryFixtures[0].approvedRevisionVersion,
-        approvedSummaryContent: externalSummaryFixtures[0].contentA,
-        approvedSummaryRevisionB: externalSummaryFixtures[0].approvedRevisionBVersion,
-        approvedSummaryContentB: externalSummaryFixtures[0].contentB,
-        approvedSummaryRevisionIds: [externalSummaryFixtures[0].approvedRevisionId,
-          externalSummaryFixtures[0].approvedRevisionBId],
+        reportId: browserSummaryFixture?.reportId ?? agencyFilterReportRows[0]?.reportId,
+        periodId: randomUUID(),
+        approvedSummaryRevision: browserSummaryFixture?.approvedRevisionVersion ?? 1,
+        approvedSummaryContent: browserSummaryFixture?.contentA ?? 'Unused in targeted SWAP batch A',
+        approvedSummaryRevisionB: browserSummaryFixture?.approvedRevisionBVersion ?? 2,
+        approvedSummaryContentB: browserSummaryFixture?.contentB ?? 'Unused in targeted SWAP batch B',
+        approvedSummaryRevisionIds: browserSummaryFixture
+          ? [browserSummaryFixture.approvedRevisionId, browserSummaryFixture.approvedRevisionBId] : [],
         agencyFilterRows: agencyFilterReportRows.map(row => ({ reportId: row.reportId,
           shiftId: row.shiftId, agencyCode: row.agencyCode, brandId: row.brandId })),
         brandId: brandIds[0], agencyId: agencyIds.inScope, shiftId: scopedShiftId,
@@ -1964,8 +2016,8 @@ async function main() {
           browser_member_membership: 'active and independent of PASS/Swap lifecycle',
           browser_member_registration: 'manually assigned to the isolated browser source segment',
           counterpart_registration: 'manually assigned to the isolated browser counterpart segment',
-          immutable_external_summary_revisions: [externalSummaryFixtures[0].approvedRevisionVersion,
-            externalSummaryFixtures[0].approvedRevisionBVersion],
+          immutable_external_summary_revisions: browserSummaryFixture
+            ? [browserSummaryFixture.approvedRevisionVersion, browserSummaryFixture.approvedRevisionBVersion] : [],
           external_revision_postgres_readback: externalRevisionReadback,
           clear_candidate_membership: 'active and independently read back',
           independent_postgres_readback: browserFixtureReadback,
@@ -2182,8 +2234,8 @@ async function main() {
       browser_fixture_manifest: browserRequested ? {
         path: 'runner-temporary/rc19-w4-browser-fixtures.json',
         schema: 'rc19-w4-browser-fixtures/v1', runtime_marker: marker,
-        member_actor_id: memberSupport.id, shift_id: scopedShiftId,
-        staffing_segment_id: segmentByKey.get(`${scopedShiftId}:2`),
+        member_actor_id: realtimeMember.id, shift_id: browserShiftA,
+        staffing_segment_id: browserSourceSegment.id,
         report_id: externalSummaryFixtures[0]?.reportId ?? null,
       } : null,
       brands: [{ id: brandIds[0], scope: 'primary synthetic Brand' },
