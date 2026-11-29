@@ -111,83 +111,58 @@ async function createActor(service, runtime, permission, name) {
   return { authUserId, businessUserId, permission, client, accessToken }
 }
 
-function seedLegacyFixtureRows(runtime, rows) {
-  // Only historical synthetic fixture construction, never the repair or rollback being tested.
-  assert.match(runtime.container, /^supabase_db_rc19-w4-[0-9]+-[0-9]+$/u)
-  assert.match(runtime.marker, /^RC19_W4_APPLICATION_[0-9]+_[0-9]+$/u)
-  const permitted = {
-    schedule_import_batches: ['id','source','source_name','status','total_rows','valid_rows','imported_rows','created_by','confirmed_at'],
-    shifts: ['id','date','start_time','end_time','timezone','start_at','end_at','end_date','crosses_midnight','duration_minutes','brand_id','platform_id','title','status','required_host_count','required_support_count','required_technical_count','registration_cutoff_at','import_batch_id'],
-    schedule_import_batch_rows: ['id','batch_id','row_number','outcome','shift_id','source_row'],
-    shift_registrations: ['id','shift_id','user_id','operational_role','status','source'],
-  }
-  const statements = rows.map(([table,row]) => {
-    assert.ok(Object.hasOwn(permitted,table),'KAO_FIXTURE_TABLE_NOT_ALLOWED')
-    const columns = permitted[table]
-    assert.deepEqual(Object.keys(row).sort(), [...columns].sort(), 'KAO_FIXTURE_COLUMNS_MISMATCH')
-    assert.match(row.id, /^kao(?:i|s|r|reg)_[a-f0-9]{20,24}$/u, 'KAO_FIXTURE_ID_REQUIRED')
-    if (row.shift_id) assert.match(row.shift_id,/^kaos_[a-f0-9]{24}$/u)
-    if (row.batch_id) assert.match(row.batch_id,/^kaoi_[a-f0-9]{24}$/u)
-    const json = JSON.stringify(row)
-    assert.ok(!json.includes('$kaofixture$'),'KAO_FIXTURE_LITERAL_INVALID')
-    return 'INSERT INTO public.' + table + ' (' + columns.join(',') + ') SELECT ' +
-      columns.join(',') + ' FROM jsonb_populate_record(NULL::public.' + table + ', $kaofixture$' + json + '$kaofixture$::jsonb);'
-  })
-  const guard = "DO $guard$ BEGIN IF current_database()<>'postgres' OR current_setting('server_version_num')::integer/10000<>17 OR NOT EXISTS (SELECT 1 FROM public.rc19_w4_application_runtime_probe WHERE marker='" + runtime.marker + "') THEN RAISE EXCEPTION 'KAO_FIXTURE_RUNTIME_UNMARKED'; END IF; END $guard$;"
-  try {
-    execFileSync('docker',['exec','-i',runtime.container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-Atq'], {
-      input: 'BEGIN; ' + guard + statements.join('\n') + ' COMMIT;',
-      encoding:'utf8',stdio:['pipe','pipe','pipe'],timeout:30000,
-    })
-  } catch (error) {
-    const safe = String(error.stderr ?? '').match(/ERROR:\s+([^\n]+)/u)?.[1] ?? 'UNKNOWN'
-    throw new Error('KAO_LEGACY_FIXTURE_SEED_FAILED:' + safe.slice(0,160))
-  }
-}
-
 async function createFixture(service, runtime, actor, suffix) {
+  // Construct legacy source with no persisted staffing segments using the real
+  // authenticated import APIs, rather than writing protected tables.
+  assert.match(runtime.marker, /^RC19_W4_APPLICATION_[0-9]+_[0-9]+$/u)
   const seed = randomUUID().replaceAll('-', '')
   const brandId = `kaob_${seed.slice(0, 20)}`
   const platformId = `kaop_${seed.slice(0, 20)}`
-  const batchId = `kaoi_${seed.slice(0, 24)}`
-  const shiftId = `kaos_${seed.slice(0, 24)}`
   const name = `KAO synthetic ${suffix} ${seed.slice(0, 8)}`
   noError(await service.from('brands').insert({ id: brandId, name, status: 'active' }).select('id').single(), 'SEED_BRAND')
   noError(await service.from('platforms').insert({ id: platformId, name, status: 'active' }).select('id').single(), 'SEED_PLATFORM')
-  const batchRow = {
-    id: batchId, source: 'google_sheets', source_name: `${name}.synthetic`, status: 'confirmed',
-    total_rows: 1, valid_rows: 1, imported_rows: 1, created_by: actor.businessUserId,
-    confirmed_at: new Date().toISOString(),
-  }
-
   const sourceRow = {
-    external_code: 'KAO-20261101-1000-1800',
-    source_sha256: '',
-    date: '2026-01-11',
-    source_date_display: '11/1/2026',
-    brand_name: name,
-    platform_name: name,
-    custom_fields: { 'Khung nhân sự': 'K01 10:00-11:00 H1 T1 KT0\nK02 11:00-16:00 H2 T1 KT0\nK03 16:00-18:00 H1 T1 KT0' },
+    row_number: 2, external_code: 'KAO-20261101-1000-1800',
+    source_sha256: '', date: '2026-01-11', source_date_display: '11/1/2026',
+    start_time: '10:00', end_time: '18:00',
+    brand_name: name, platform_name: name,
+    custom_fields: { 'Số khung': '3', 'Khung nhân sự': 'K01 10:00-11:00 H1 T1 KT0\nK02 11:00-16:00 H2 T1 KT0\nK03 16:00-18:00 H1 T1 KT0' },
   }
   const sourceSha256 = sha256(JSON.stringify(sourceRow))
   sourceRow.source_sha256 = sourceSha256
-
-  const shiftRow = {
-    id: shiftId, date: '2026-01-11', start_time: '10:00:00', end_time: '18:00:00',
-    timezone: 'Asia/Ho_Chi_Minh', start_at: '2026-01-11T03:00:00.000Z',
-    end_at: '2026-01-11T11:00:00.000Z', end_date: '2026-01-11', crosses_midnight: false,
-    duration_minutes: 480, brand_id: brandId, platform_id: platformId, title: 'KAO-20261101-1000-1800',
-    status: 'completed', required_host_count: 1, required_support_count: 1, required_technical_count: 0,
-    registration_cutoff_at: '2026-01-10T21:00:00.000Z', import_batch_id: batchId,
-  }
-  const receiptRow = {
-    id: `kaor_${seed.slice(0, 24)}`, batch_id: batchId, row_number: 2,
-    outcome: 'imported', shift_id: shiftId, source_row: sourceRow,
-  }
-  seedLegacyFixtureRows(runtime,[['schedule_import_batches',batchRow],['shifts',shiftRow],['schedule_import_batch_rows',receiptRow]])
-  const observed = await createReadOnlyPostgres(runtime).query('SELECT id,version FROM public.shifts WHERE id=$1',[shiftId])
+  const batch = noError(await actor.client.rpc('create_schedule_import_batch', {
+    p_source: 'google_sheets', p_source_name: `${name}.synthetic`,
+    p_summary: {total_rows:1, valid_rows:1, invalid_rows:0, warning_rows:0, duplicate_rows:0},
+    p_rows: [sourceRow],
+  }), 'KAO_CREATE_IMPORT_BATCH_RPC')
+  assert.ok(batch?.id, 'KAO_IMPORT_BATCH_ID_REQUIRED')
+  const imported = noError(await actor.client.rpc('create_schedule_import_shift',{
+    p_batch_id:batch.id,p_row_number:2,
+    p_data:{date:'2026-01-11',start_time:'10:00',end_time:'18:00',timezone:'Asia/Ho_Chi_Minh',
+      brand_id:brandId,platform_id:platformId,title:'KAO-20261101-1000-1800',
+      status:'completed',required_host_count:1,required_support_count:1,required_technical_count:0,
+      registration_cutoff_at:'2026-01-10T21:00:00.000Z',execution_source:'internal'},
+    // Deliberately reproduce the old persisted shape; the source retains K01/K02/K03.
+    p_segments:[],
+  }), 'KAO_CREATE_LEGACY_IMPORT_SHIFT_RPC')
+  assert.equal(imported?.outcome,'imported','KAO_FIXTURE_IMPORT_OUTCOME')
+  assert.ok(imported?.shift?.id,'KAO_FIXTURE_SHIFT_REQUIRED')
+  const confirmed = noError(await actor.client.rpc('confirm_schedule_import_batch',{p_batch_id:batch.id}),'KAO_CONFIRM_IMPORT_BATCH_RPC')
+  assert.equal(confirmed?.status,'confirmed','KAO_FIXTURE_BATCH_CONFIRM_REQUIRED')
+  const shiftId=imported.shift.id
+  const observed=await createReadOnlyPostgres(runtime).query('SELECT id,version,status,date FROM public.shifts WHERE id=$1',[shiftId])
   assert.equal(observed.rows.length,1,'KAO_SEEDED_PARENT_READBACK_REQUIRED')
-  return { batchId, shiftId, brandId, platformId, sourceSha256, version: observed.rows[0].version, name }
+  assert.equal(observed.rows[0].status,'completed','KAO_SEEDED_PARENT_COMPLETED_REQUIRED')
+  return {batchId:batch.id,shiftId,brandId,platformId,sourceSha256,version:observed.rows[0].version,name}
+}
+
+async function createReportDependency(actor, fixture) {
+  const report=noError(await actor.client.rpc('create_report',{p_data:{
+    shift_id:fixture.shiftId,dashboard_platform:'other',revenue:0,orders:0,
+    normalized_metrics:{synthetic_kao_dependency:true},
+  }}),'KAO_CREATE_REPORT_DEPENDENCY_RPC')
+  assert.ok(report?.id,'KAO_REPORT_DEPENDENCY_REQUIRED')
+  return report.id
 }
 
 function mutationPayload(fixture, runtime, key, expectedVersion = fixture.version, fault = null) {
@@ -331,18 +306,17 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
 
     await capture('KAO-REPAIR-DEPENDENCY-DENIAL', async () => {
       const blockedFixture = await createFixture(service, runtime, admin, 'repair-dependency')
-      seedLegacyFixtureRows(runtime,[['shift_registrations',{
-        id: `kaoreg_${randomUUID().replaceAll('-', '').slice(0, 20)}`, shift_id: blockedFixture.shiftId,
-        user_id: dependencyOwner.businessUserId, operational_role: 'host', status: 'cancelled',
-        source: 'manual_assignment',
-      }]])
+      await createReportDependency(admin,blockedFixture)
+      const blockedBefore=await snapshot(pg,blockedFixture)
+      assert.ok(Number(blockedBefore.dependencies.reports)>0,'KAO_REPAIR_REPORT_DEPENDENCY_READBACK')
       const denial = await expectRpcFailure(admin, 'rc19_w4_repair_kao_schedule_v1',
-        mutationPayload(blockedFixture, runtime, randomUUID()), '55000', 'REPAIR_WITH_REGISTRATION_DEPENDENCY')
+        mutationPayload(blockedFixture, runtime, randomUUID(), blockedBefore.parent.version), '55000', 'REPAIR_WITH_REPORT_DEPENDENCY')
       const readback = await snapshot(pg, blockedFixture)
       assert.equal(readback.parent?.date, '2026-01-11')
       assert.equal(readback.segments.length, 0)
       assert.equal(readback.receipts.length, 0)
-      assert.ok(Number(readback.dependencies.registrations) > 0)
+      assert.ok(Number(readback.dependencies.reports) > 0)
+      assert.deepEqual(readback,blockedBefore,'KAO_REPAIR_DEPENDENCY_MUTATED_STATE')
       return { fixture: blockedFixture.shiftId, denial, dependencies: readback.dependencies, readback: 'independent_postgres_no_mutation' }
     })
 
@@ -437,11 +411,9 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
       })
 
       await capture('KAO-ROLLBACK-DEPENDENCY-DENIAL', async () => {
-        const registrationId = `kaoreg_${randomUUID().replaceAll('-', '').slice(0, 20)}`
-        seedLegacyFixtureRows(runtime,[['shift_registrations',{
-          id: registrationId, shift_id: primary.shiftId, user_id: dependencyOwner.businessUserId,
-          operational_role: 'host', status: 'cancelled', source: 'manual_assignment',
-        }]])
+        await createReportDependency(admin,primary)
+        const blockedBefore=await snapshot(pg,primary)
+        assert.equal(blockedBefore.parent.version,primaryRepair.after.version,'KAO_REPORT_DEPENDENCY_CHANGED_PARENT_VERSION')
         const denial = await expectRpcFailure(admin, 'rc19_w4_rollback_kao_schedule_repair_v1', {
           p_idempotency_key: key, p_expected_repaired_version: primaryRepair.after.version,
           p_runtime_marker: runtime.marker, p_fault_injection: null,
@@ -450,7 +422,8 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
         assert.equal(state.parent?.date, '2026-11-01')
         assert.equal(state.segments.length, 3)
         assert.equal(state.receipts[0]?.status, 'repaired')
-        assert.ok(Number(state.dependencies.registrations) > 0)
+        assert.ok(Number(state.dependencies.reports) > 0)
+        assert.deepEqual(state,blockedBefore,'KAO_ROLLBACK_DEPENDENCY_MUTATED_STATE')
         return { fixture: primary.shiftId, denial, dependencies: state.dependencies,
           parent_date: state.parent.date, segment_count: state.segments.length,
           readback: 'independent_postgres_no_rollback' }
