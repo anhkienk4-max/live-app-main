@@ -165,7 +165,7 @@ function createSyntheticPhotoAdapter({ service, resolveUser, createScopeClient }
       async () => createScopeClient(request)),
     createAdmin: () => service,
     createSession: async request => createScopeClient(request),
-    createDrive: parentId => driveFor(parentId),
+    createDrive: parentId => ({ drive: driveFor(parentId) }),
     prepareDestination: async (_client, input) => {
       const parentId = `synthetic-combined-${input.eventKind}-${randomUUID()}`
       destinations.add(parentId)
@@ -543,9 +543,16 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         error_code: deniedOutsider.body?.error?.code ?? null }
       const checkIn = await submitCombinedAttendance(photoAdapter.post, member, shift.id, assignment.id, 'check_in')
       assert.equal(checkIn.response.status, 200, `COMBINED_CHECK_IN_HTTP_${checkIn.response.status}:${checkIn.body?.error?.code ?? ''}`)
+      const readCheckIn = () => pool.query(`select e.id,e.request_id,e.assignment_id,e.recorded_at,e.verification_status,p.external_file_id,p.external_parent_id,p.checksum_sha256,p.size_bytes from public.self_attendance_events e join public.self_attendance_photo_evidence p on p.request_id=e.request_id where e.request_id=$1::uuid and e.assignment_id=$2`, [checkIn.requestId, assignment.id])
+      const beforeRetry = await readCheckIn()
+      assert.equal(beforeRetry.rows.length, 1, 'COMBINED_CHECK_IN_INITIAL_RECEIPT_CARDINALITY')
+      const initialPhotoCount = photoAdapter.files.size
       const checkInRetry = await submitCombinedAttendance(photoAdapter.post, member, shift.id, assignment.id,
         'check_in', checkIn.requestId)
-      assert.equal(checkInRetry.response.status, 200, 'COMBINED_CHECK_IN_RETRY_DENIED')
+      const safeRetryCode = String(checkInRetry.body?.error?.code ?? '').match(/^[A-Z0-9_]{1,100}$/u)?.[0] ?? 'UNKNOWN'
+      assert.equal(checkInRetry.response.status, 200, `COMBINED_CHECK_IN_RETRY_DENIED:HTTP_${checkInRetry.response.status}:${safeRetryCode}`)
+      assert.deepEqual((await readCheckIn()).rows, beforeRetry.rows, 'COMBINED_CHECK_IN_RETRY_MUTATED_RECEIPT')
+      assert.equal(photoAdapter.files.size, initialPhotoCount, 'COMBINED_CHECK_IN_RETRY_DUPLICATE_PHOTO')
       assert.ok(checkIn.body.event?.event_id, 'COMBINED_CHECK_IN_EVENT_ID_REQUIRED')
       assert.equal(checkInRetry.body.event?.event_id, checkIn.body.event?.event_id,
         'COMBINED_CHECK_IN_RETRY_CREATED_DUPLICATE')
