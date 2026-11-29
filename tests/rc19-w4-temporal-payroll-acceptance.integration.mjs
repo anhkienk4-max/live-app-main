@@ -142,6 +142,8 @@ async function seedActor(service, runtimeUrl, anonKey, name, permission, operati
 async function directRead(pool, marker, segmentIds, periodId) {
   const query = await pool.query(`
     select a.id as segment_id, a.staff_id, a.review_status, a.version as segment_version,
+      a.actual_start_at::text as persisted_start_at,a.actual_end_at::text as persisted_end_at,
+      extract(epoch from (a.actual_end_at-a.actual_start_at))::text as raw_elapsed_seconds,
       extract(epoch from (date_trunc('second', a.actual_end_at) - date_trunc('second', a.actual_start_at)))::integer as persisted_worked_seconds,
       d.state as payroll_decision_state, d.preapproved_by, d.confirmed_by, d.segment_version as decision_segment_version,
       count(l.id)::integer as payroll_line_count,
@@ -376,10 +378,13 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
     const secondCases = [1, 59, 60, 61, 14205]
     const intervals = []
     let offset = 0
+    const fractionalEndpointMode=process.env.RC19_W4_TEMPORAL_FRACTIONAL_ENDPOINTS==='true'
     for (const seconds of secondCases.slice(0, 4)) {
       const start = Date.parse(`${shiftDate}T00:00:00+07:00`) + offset * 1000
-      intervals.push({ seconds, start: new Date(start).toISOString(), end: new Date(start + seconds * 1000).toISOString() })
-      offset += seconds
+      const startMs=fractionalEndpointMode?(seconds===1?900:seconds===59?100:0):0
+      const endMs=fractionalEndpointMode?(seconds===1?100:seconds===59?900:0):0
+      intervals.push({seconds,start:new Date(start+startMs).toISOString(),end:new Date(start+seconds*1000+endMs).toISOString()})
+      offset += seconds+(fractionalEndpointMode?2:0)
     }
     intervals.push({ seconds: 14205,
       start: new Date(`${shiftDate}T10:03:27+07:00`).toISOString(),
@@ -493,9 +498,20 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
     const finalReadback = await directRead(pool, marker, actualRows.map(row => row.id), periodId)
     const finalById = new Map(finalReadback.map(row => [row.segment_id, row]))
     const actualVsExpected = []
+    const endpointPrecision=[]
     for (const row of actualRows) {
       const persisted = finalById.get(row.id)
       assert.equal(persisted.persisted_worked_seconds, row.seconds, `FINAL_WORKED_SECONDS_${row.seconds}`)
+      const startMs=Date.parse(persisted.persisted_start_at),endMs=Date.parse(persisted.persisted_end_at)
+      assert.equal(startMs,Date.parse(row.interval.start),'TEMPORAL_PERSISTED_START_CHANGED')
+      assert.equal(endMs,Date.parse(row.interval.end),'TEMPORAL_PERSISTED_END_CHANGED')
+      const expectedSeconds=Math.floor(endMs/1000)-Math.floor(startMs/1000)
+      assert.equal(expectedSeconds,row.seconds,'TEMPORAL_ENDPOINT_SECONDS_MISMATCH')
+      const rawMs=endMs-startMs
+      if(fractionalEndpointMode&&row.seconds===1)assert.equal(rawMs,200,'TEMPORAL_FRACTIONAL_ONE_SECOND_FIXTURE_MISMATCH')
+      if(fractionalEndpointMode&&row.seconds===59)assert.equal(rawMs,59800,'TEMPORAL_FRACTIONAL_59_SECOND_FIXTURE_MISMATCH')
+      endpointPrecision.push({segment_id:row.id,expected_seconds:expectedSeconds,raw_elapsed_milliseconds:rawMs,
+        persisted_start_at:persisted.persisted_start_at,persisted_end_at:persisted.persisted_end_at})
       assert.equal(persisted.review_status, 'approved')
       assert.equal(persisted.payroll_decision_state, 'admin_confirmed', `FINAL_DECISION_${row.seconds}`)
       assert.equal(persisted.confirmed_by, administrator.businessUserId, `FINAL_CONFIRMED_BY_${row.seconds}`)
@@ -531,6 +547,8 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
         registration_id: assignment.id, report_id: report.id, rate_card_id: rateBody.rate.id, payroll_period_id: periodId },
       actual_segments: actorResults,
       expected_vs_actual: actualVsExpected,
+      fractional_endpoint_mode:fractionalEndpointMode,
+      endpoint_precision: endpointPrecision,
       approval_transitions: actualRows.map(row => ({
         segment_id: row.id,
         worked_seconds: row.seconds,
