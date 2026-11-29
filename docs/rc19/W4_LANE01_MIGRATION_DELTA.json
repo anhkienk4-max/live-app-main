@@ -11,9 +11,9 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 155,
+    "canonical_migration_count": 156,
     "duplicate_versions": 0,
-    "delta_migration_count": 6,
+    "delta_migration_count": 7,
     "delta_migrations": [
       {
         "version": "20261129074442",
@@ -100,6 +100,21 @@
         "transactional": true,
         "historical_file_modified": false,
         "acceptance": "D04 standalone recording and review, immutable note identity, versioned revisions and actor-bound replay; verified late minutes deliberately unknown until separate evidence contract is proven."
+      },
+      {
+        "version": "20261130120000",
+        "file": "supabase/migrations/20261130120000_rc19_w4_incident_replacement_dedup.sql",
+        "size_bytes": 20208,
+        "git_blob": "5cc99090d09e9d6879be8fc98590ca4a8e15b06c",
+        "sha256": "db76415fbde044ad436344e487e8dbcafae9be003a1b3942c70dc56f739db810",
+        "dependencies_before": [
+          "20261113084154_rc19_c4_atomic_staffing_replacement",
+          "20261125042647_rc19_w4_delta_d_atomic_replacement",
+          "20261130110000_rc19_w4_standalone_incident_workflow"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "D05 duplicate violation family, exact standalone incident reconciliation and approved-history handover guard; actual runtime pending. Historical duplicate rows fail closed."
       }
     ]
   },
