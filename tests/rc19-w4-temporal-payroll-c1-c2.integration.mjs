@@ -16,7 +16,7 @@ import { createSupabaseShiftRepository } from '../lib/services/supabaseShiftServ
 import { normalizeScheduleImportResult } from '../lib/utils/scheduleImportPreview.ts'
 import { parseScheduleRows } from '../lib/utils/excelUtils.ts'
 
-const reviewedApplicationSha = '41a9a960c9b6170f8ef16b88be021ea3e1f70ccb'
+const reviewedApplicationSha = process.env.RC19_W4_TEMPORAL_APPLICATION_SHA || '41a9a960c9b6170f8ef16b88be021ea3e1f70ccb'
 const testModuleSha256 = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex')
 const required = name => {
   const value = process.env[name]?.trim()
