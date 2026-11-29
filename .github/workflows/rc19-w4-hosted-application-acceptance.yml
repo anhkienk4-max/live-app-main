@@ -840,7 +840,9 @@ jobs:
           if os.environ.get('TARGETED_BATCH')=='SEGMENT_STAFFING_FAILED_FOUR_ONLY':
               expected=set('SEG-03 SEG-08 SEG-REASSIGN SEG-CANDIDATE'.split())
           evidence = json.loads(Path(report).read_text()) if Path(report).exists() else None
+          required_setup=set('SEG-01 SEG-APPROVE SEG-06'.split()) if len(expected)==4 else set()
           passed = bool(evidence and int(result)==0 and evidence.get('sourceSha')==sha and evidence.get('runtimeMarker')==marker and evidence.get('moduleSha256')==digest and
+              set(evidence.get('selectedCaseIds',[]))==expected and {c['id'] for c in evidence.get('setupCases',[])}==required_setup and len(evidence.get('setupCases',[]))==len(required_setup) and
               len(evidence.get('cases',[]))==len(expected) and {c['id'] for c in evidence['cases']}==expected and all(c['status']=='PASS' for c in evidence['cases']) and all(c['status']=='PASS' for c in evidence.get('setupCases',[])))
           data=json.loads(Path(artifact).read_text())
           data.update(scope='segment-staffing-scoped-diagnostic', strict_acceptance=False, browser_uat_requested=False)
