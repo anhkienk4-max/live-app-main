@@ -6,7 +6,6 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
-import { Pool } from 'pg'
 import { createAuthIdentity, isAuthBusinessIdentityConsistent, mapAuthIdentityToBusinessUser } from '../lib/auth/authIdentity.ts'
 import { createWorkforceActualHandler } from '../lib/server/workforceActualHandler.ts'
 import { createWorkforcePayrollHandler } from '../lib/server/workforcePayrollHandler.ts'
@@ -36,6 +35,38 @@ function readbackUrl() {
   assert.equal(url.username, 'postgres', 'DATABASE_URL_ROLE_MISMATCH')
   assert.ok(url.password, 'DATABASE_URL_PASSWORD_REQUIRED')
   return raw
+}
+
+// Independent read-only PostgreSQL access without an undeclared npm dependency.
+// The container name and local connection URL are checked before any query.
+function createReadOnlyPostgres(databaseContainer) {
+  readbackUrl()
+  assert.match(databaseContainer, /^supabase_db_rc19-w4-[0-9]+-[0-9]+$/u)
+  const quote = value => {
+    assert.equal(typeof value, 'string', 'POSTGRES_READBACK_PARAMETER_TYPE')
+    assert.match(value, /^[A-Za-z0-9_-]+$/u, 'POSTGRES_READBACK_PARAMETER_INVALID')
+    return "'" + value + "'"
+  }
+  return {
+    async query(statement, params = []) {
+      assert.match(statement.trim(), /^select\s/iu, 'POSTGRES_READBACK_SELECT_REQUIRED')
+      const sql = statement.replace(/\$(\d+)/gu, (_, index) => {
+        const value = params[Number(index) - 1]
+        return Array.isArray(value) ? 'ARRAY[' + value.map(quote).join(',') + ']' : quote(value)
+      })
+      const output = execFileSync('docker', [
+        'exec', '-i', databaseContainer, 'psql', '-X', '-U', 'postgres', '-d', 'postgres',
+        '-v', 'ON_ERROR_STOP=1', '-Atq',
+      ], {
+        input: "BEGIN READ ONLY; SELECT COALESCE(json_agg(row_to_json(q)), '[]'::json)::text FROM (" + sql + ") q; COMMIT;",
+        encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 30000,
+      }).trim()
+      const rows = JSON.parse(output)
+      assert.ok(Array.isArray(rows), 'POSTGRES_READBACK_ROWS_REQUIRED')
+      return { rows }
+    },
+    async end() {},
+  }
 }
 
 function apiRequest(path, token, body) {
@@ -149,7 +180,7 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
   const anonKey = required('RC19_W4_RUNTIME_ANON_KEY')
   const serviceKey = required('RC19_W4_RUNTIME_SERVICE_ROLE_KEY')
   const evidenceDir = required('RC19_W4_TEMPORAL_EVIDENCE_DIR')
-  const pool = new Pool({ connectionString: readbackUrl(), max: 2 })
+  const pool = createReadOnlyPostgres(databaseContainer)
   let executionStage = 'verify_runtime_identity'
   let actorIdentities = {}
 
@@ -520,7 +551,7 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
         resulting_state: 'admin_confirmed',
       }))),
       independent_postgres_readback: {
-        mechanism: 'node-postgres Pool on the marked disposable runtime database',
+        mechanism: 'Independent docker exec psql read-only transaction on the marked disposable runtime database',
         runtime_marker: marker,
         before_payroll_calculation: beforeLeaderConfirm,
         after_leader_confirmation_denial: afterLeaderDeniedReadback,

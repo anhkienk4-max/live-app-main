@@ -925,6 +925,10 @@ jobs:
             else
               temporal_status="FAIL"
               error_code="TEMPORAL_PAYROLL_TEST_FAILED"
+              if grep -q 'ERR_MODULE_NOT_FOUND' "$temporal_log"; then error_code="TEMPORAL_PAYROLL_MODULE_RESOLUTION_FAILED"; fi
+              if grep -q 'SyntaxError:' "$temporal_log"; then error_code="TEMPORAL_PAYROLL_MODULE_SYNTAX_FAILED"; fi
+              preflight_code="$(grep -oE 'TEMPORAL_PAYROLL_REQUIRED_ENV_[A-Z_]+|RUNTIME_APPLICATION_SHA_DOES_NOT_MATCH_CHECKED_OUT_SOURCE|RUNTIME_URL_NOT_DISPOSABLE_LOOPBACK|RUNTIME_URL_NOT_APPROVED_TEST_PORT|DATABASE_CONTAINER_NOT_MARKED_DISPOSABLE|DATABASE_MARKER_INVALID|DATABASE_URL_NOT_DISPOSABLE_LOOPBACK|DATABASE_URL_NOT_DISPOSABLE_PORT|DATABASE_URL_DATABASE_MISMATCH|DATABASE_URL_ROLE_MISMATCH|DATABASE_URL_PASSWORD_REQUIRED' "$temporal_log" | head -n 1 || true)"
+              if [[ -n "$preflight_code" ]]; then error_code="$preflight_code"; fi
               if grep -q 'POSTGRES_17_REQUIRED' "$temporal_log"; then error_code="TEMPORAL_PAYROLL_POSTGRES_VERSION_MISMATCH"; fi
               if grep -q 'CHECKED_OUT_APPLICATION_SOURCE_MISMATCH' "$temporal_log"; then error_code="TEMPORAL_PAYROLL_APPLICATION_PROVENANCE_MISMATCH"; fi
               evidence_file="$(find "$temporal_dir" -maxdepth 1 -type f -name 'rc19-w4-temporal-payroll-*.json' -print -quit)"
