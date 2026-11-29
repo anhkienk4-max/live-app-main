@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createHash } from 'node:crypto'
-import { APPROVED_CHECKSUMS, PINNED_MEDIAMTX_VERSION, findExistingMediaMtxBinary } from '../scripts/ensure-mediamtx.mjs'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { APPROVED_CHECKSUMS, PINNED_MEDIAMTX_VERSION, findExistingMediaMtxBinary, resolveMediaMtxTempDir } from '../scripts/ensure-mediamtx.mjs'
 
 test('MediaMTX pinned version is v1.21.4', () => {
   assert.equal(PINNED_MEDIAMTX_VERSION, 'v1.21.4')
@@ -24,6 +26,21 @@ test('findExistingMediaMtxBinary locates binary when present', () => {
     assert.equal(typeof bin, 'string')
     assert.ok(bin.includes('mediamtx'))
   }
+})
+
+test('MediaMTX runner temp paths fall back to the operating system temp directory', () => {
+  assert.equal(resolveMediaMtxTempDir({ env: {}, systemTemp: '/tmp/runtime' }), '/tmp/runtime')
+})
+
+test('MediaMTX runner temp paths honor an explicit Windows TEMP directory', () => {
+  assert.equal(resolveMediaMtxTempDir({ env: { TEMP: 'C:\\Users\\runner\\AppData\\Local\\Temp' }, systemTemp: '/tmp' }), 'C:\\Users\\runner\\AppData\\Local\\Temp')
+})
+
+test('app MediaMTX E2E runner uses the pinned binary resolver and portable temp directory', () => {
+  const runner = readFileSync(resolve('scripts/run-deltac-app-mediamtx-e2e.mjs'), 'utf8')
+  assert.match(runner, /ensureMediaMtxBinary\(\)/)
+  assert.match(runner, /resolveMediaMtxTempDir\(\)/)
+  assert.doesNotMatch(runner, /process\.env\.TEMP|mediamtx\.exe/)
 })
 
 test('Checksum mismatch detection calculates sha256 accurately and fails closed', () => {

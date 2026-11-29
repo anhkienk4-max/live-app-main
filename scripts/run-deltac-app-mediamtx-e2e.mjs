@@ -10,6 +10,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { generateKeyPairSync } from 'node:crypto'
 import { writeFileSync, unlinkSync } from 'node:fs'
 import path from 'node:path'
+import { ensureMediaMtxBinary, resolveMediaMtxTempDir } from './ensure-mediamtx.mjs'
 
 const ROOT = process.cwd()
 const NEXT_PORT = '3210'
@@ -17,8 +18,8 @@ const MEDIAMTX_PORT = '8889'
 const MEDIAMTX_UDP = '8189'
 const APP_ORIGIN = `http://127.0.0.1:${NEXT_PORT}`
 const MEDIAMTX_ORIGIN = `http://127.0.0.1:${MEDIAMTX_PORT}`
-const MEDIAMTX_BIN = process.env.MEDIAMTX_PATH || path.join(process.env.TEMP, 'mediamtx.exe')
-const MEDIAMTX_CONF = path.join(process.env.TEMP, 'mediamtx-app-integration.yml')
+const TEMP_DIR = resolveMediaMtxTempDir()
+const MEDIAMTX_CONF = path.join(TEMP_DIR, `mediamtx-app-integration-${process.pid}.yml`)
 const TEMP_PW_CONFIG = path.join(ROOT, '.pw-deltac-app.config.mjs')
 
 const ephemeralPair = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
@@ -103,6 +104,9 @@ let mtxProc
 let nextProc
 
 try {
+  const mediamtxBin = await ensureMediaMtxBinary()
+  console.log(`[MediaMTX] Using checksum-pinned binary: ${mediamtxBin}`)
+
   writeFileSync(
     TEMP_PW_CONFIG,
     `export default {
@@ -143,7 +147,7 @@ try {
   console.log(`[Next.js] JWKS endpoint active at ${APP_ORIGIN}/api/media/jwks`)
 
   console.log(`[2/4] Starting Native MediaMTX v1.21.4 on ${MEDIAMTX_ORIGIN}...`)
-  mtxProc = spawn(MEDIAMTX_BIN, [MEDIAMTX_CONF], {
+  mtxProc = spawn(mediamtxBin, [MEDIAMTX_CONF], {
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   mtxProc.stdout.on('data', chunk => process.stdout.write(`[mediamtx] ${chunk}`))
@@ -179,5 +183,8 @@ try {
   killProcessTree(mtxProc)
   try {
     unlinkSync(TEMP_PW_CONFIG)
+  } catch {}
+  try {
+    unlinkSync(MEDIAMTX_CONF)
   } catch {}
 }

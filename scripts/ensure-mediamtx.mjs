@@ -47,6 +47,10 @@ export const APPROVED_CHECKSUMS = {
   },
 }
 
+export function resolveMediaMtxTempDir({ env = process.env, systemTemp = tmpdir() } = {}) {
+  return env.TEMP || systemTemp
+}
+
 export function findExistingMediaMtxBinary() {
   if (process.env.MEDIAMTX_PATH && existsSync(process.env.MEDIAMTX_PATH)) {
     return process.env.MEDIAMTX_PATH
@@ -59,7 +63,7 @@ export function findExistingMediaMtxBinary() {
       return trimmed
     }
   } catch {}
-  const tempDir = process.env.TEMP || tmpdir()
+  const tempDir = resolveMediaMtxTempDir()
   const candidates = [
     join(tempDir, 'mediamtx'),
     join(tempDir, 'mediamtx.exe'),
@@ -90,7 +94,7 @@ export async function ensureMediaMtxBinary() {
     throw new Error(`MediaMTX automatic setup is unsupported on platform/arch: ${key}. Set MEDIAMTX_PATH manually.`)
   }
 
-  const tempDir = process.env.TEMP || tmpdir()
+  const tempDir = resolveMediaMtxTempDir()
   const targetDir = join(tempDir, `mediamtx-${PINNED_MEDIAMTX_VERSION}`)
   const targetBin = join(targetDir, spec.binName)
 
