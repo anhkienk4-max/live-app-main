@@ -132,7 +132,14 @@ try {
   const persisted=(await rows()).filter(r=>r.user_id===f.actors.second.businessUserId&&r.staffing_segment_id===f.k02&&['approved','manually_assigned'].includes(r.status));assert.equal(persisted.length,1);return {responses:results.map(r=>({code:r.error?.code??'OK'})),persisted}
  })
  await run('SEG-07',async()=>{const before=await rows();const wrongVersion=(await pool.query('select version from shifts where id=$1',[f.shiftId])).rows[0].version+1;const r=await manual(actors.admin,f.actors.third.businessUserId,f.k02,wrongVersion);assert.ok(r.error);assert.equal(r.error.code,'P0001','STALE_ASSIGNMENT_SQLSTATE');assert.equal(r.error.message,'STALE_WRITE','STALE_ASSIGNMENT_REASON');assert.deepEqual(await rows(),before);return {code:r.error.code}})
- await run('SEG-08',async()=>{assert.ok(one);const r=(await rows()).find(r=>r.id===one.id);ok(await actors.member.rpc('cancel_own_shift_registration',{p_registration_id:r.id,p_notes:'synthetic cancellation',p_expected_version:r.version}));
+ await run('SEG-08',async()=>{
+  assert.ok(f.actors.support,'SUPPORT_FIXTURE_REQUIRED')
+  for(const segmentId of [f.k01,f.k02,f.k03]) {
+   const v=(await pool.query('select version from shifts where id=$1',[f.shiftId])).rows[0].version
+   ok(await actors.admin.rpc('manual_assign_shift_staff_to_segment',{p_shift_id:f.shiftId,p_user_id:f.actors.support.businessUserId,p_role:'support',p_notes:'Synthetic fill capacity before cancellation',p_expected_version:v,p_staffing_segment_id:segmentId}))
+  }
+  assert.equal((await pool.query('select registration_locked from shifts where id=$1',[f.shiftId])).rows[0].registration_locked,true,'FULL_ROSTER_LOCK_REQUIRED')
+  assert.ok(one);const r=(await rows()).find(r=>r.id===one.id);ok(await actors.member.rpc('cancel_own_shift_registration',{p_registration_id:r.id,p_notes:'synthetic cancellation',p_expected_version:r.version}));
   const after=await rows();assert.equal(after.find(x=>x.id===r.id).status,'cancelled');assert.equal(after.filter(x=>x.staffing_segment_id===f.k01&&['approved','manually_assigned'].includes(x.status)).length,0)
   assert.equal((await pool.query('select registration_locked from shifts where id=$1',[f.shiftId])).rows[0].registration_locked,false);return after
  })
