@@ -1,9 +1,9 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "812c9912eb96fd775b87ccc4b59c3efe5a373c57",
-  "harness_sha": "3f8edf265bc203b67f8ed619793499ce24191167",
-  "browser_uat_requested": true,
-  "targeted_batch": "COMBINED_LIFECYCLE_SCOPED_ONLY",
-  "diagnostic_id": "RC19-W4-D10-endpoint-precision-2026-11-30"
+  "application_sha": "15834d98686f7316a6cf5f742f0fa3e51664b59d",
+  "harness_sha": "cca64c65789ed1469a4c58e105514eeba43c2dd3",
+  "browser_uat_requested": false,
+  "targeted_batch": "TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY",
+  "diagnostic_id": "RC19-W4-A1-A3-fractional-endpoints-2026-11-30"
 }
