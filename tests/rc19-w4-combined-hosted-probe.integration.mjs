@@ -718,8 +718,9 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     let outsiderAttendanceRows = null
     let crossSegmentAttendanceDenial = null
     let replacementLifecycleEvidence = null
+    let replacement, replacementRow, oldK02AttendancePg, newK02AttendancePg, replacementVersion
+    const k02Assignment = k02AssignmentPg.rows[0]
     try {
-      const k02Assignment = k02AssignmentPg.rows[0]
       const wrongSegmentAttendance = await submitCombinedAttendance(photoAdapter.post, member, shift.id,
         k02Assignment.id, 'check_in')
       assert.equal(wrongSegmentAttendance.response.status, 403,
@@ -764,7 +765,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       const oldK02CheckOut = await submitCombinedAttendance(photoAdapter.post, segmentMember, shift.id,
         k02Assignment.id, 'check_out')
       assert.equal(oldK02CheckOut.response.status, 200, 'COMBINED_OLD_K02_CHECK_OUT_FAILED')
-      const oldK02AttendancePg = await pool.query(`select id,shift_id,staff_id,assignment_id,event_kind,recorded_at
+      oldK02AttendancePg = await pool.query(`select id,shift_id,staff_id,assignment_id,event_kind,recorded_at
         from public.self_attendance_events where request_id=any($1::uuid[]) order by event_kind`,
       [[oldK02CheckIn.requestId, oldK02CheckOut.requestId]])
       assert.equal(oldK02AttendancePg.rows.length, 2, 'COMBINED_OLD_K02_ATTENDANCE_READBACK_COUNT')
@@ -791,6 +792,10 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         (select count(*)::integer from public.audit_logs a where a.module='staffing' and a.action='incident_recorded' and a.reason=$2) as failpoint_audits
         from public.shifts s where s.id=$1`, [shift.id, failureReason])
       const replacementBeforeRollback = await replacementState()
+      const handoverClock = await pool.query('select clock_timestamp() as effective_at')
+      const replacementEffectiveAt = utcIso(handoverClock.rows[0].effective_at)
+      assert.ok(Date.parse(replacementEffectiveAt) >= Math.max(...oldK02AttendancePg.rows.map(event => Date.parse(event.recorded_at))), 'COMBINED_HANDOVER_PRECEDES_OLD_ATTENDANCE')
+      let replacementAfterRollback
       executeDisposableSql(failingAuditTrigger)
       let injectedRollback
       try {
@@ -799,20 +804,20 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
           p_registration_id: k02Assignment.id, p_replacement_user_id: replacementMember.businessUserId,
           p_role: 'technical', p_expected_shift_version: liveLinkVersion,
           p_expected_registration_version: k02Assignment.version,
-          p_effective_at: new Date(Date.now() - 5000).toISOString(), p_reason: failureReason,
+          p_effective_at: replacementEffectiveAt, p_reason: failureReason,
           p_is_emergency: true, p_idempotency_key: randomUUID(), p_incident_type: 'authorized_absence',
           p_evidence_reference_id: null,
         })
         assert.equal(injectedRollback.error?.message, 'RC19_TEST_AUDIT_FAILURE',
           'COMBINED_REPLACEMENT_FAILPOINT_NOT_REACHED')
-        assert.deepEqual(await replacementState(), replacementBeforeRollback,
+        replacementAfterRollback = await replacementState()
+        assert.deepEqual(replacementAfterRollback, replacementBeforeRollback,
           'COMBINED_REPLACEMENT_FAILURE_DID_NOT_ROLL_BACK_ALL_WRITES')
       } finally {
         executeDisposableSql(removeFailpoint)
       }
 
       executionStage = 'replacement_concurrency_and_historical_linkage'
-      const replacementEffectiveAt = new Date(Date.now() - 5000).toISOString()
       assert.ok(Date.parse(replacementEffectiveAt) >= Date.parse(secondStaffingSegment.start_at)
         && Date.parse(replacementEffectiveAt) < Date.parse(secondStaffingSegment.end_at),
       'COMBINED_REPLACEMENT_TIME_OUTSIDE_K02')
@@ -831,7 +836,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         'COMBINED_REPLACEMENT_CONCURRENCY_MUST_REJECT_ONE')
       assert.equal(replacementCalls.find(result => result.error)?.error.code, '40001',
         'COMBINED_REPLACEMENT_CONCURRENCY_WRONG_SQLSTATE')
-      const replacement = replacementCalls.find(result => !result.error).data
+      replacement = replacementCalls.find(result => !result.error).data
       assert.equal(replacement.registration.staffing_segment_id, secondStaffingSegment.id)
       assert.equal(replacement.registration.user_id, replacementMember.businessUserId)
       assert.equal(replacement.canonical_incident.original_registration_id, k02Assignment.id)
@@ -848,7 +853,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         join private.rc19_staff_incidents i on i.replacement_receipt_id=x.id
         where x.id=$1::uuid`, [replacement.replacement_id])
       assert.equal(replacementPg.rows.length, 1, 'COMBINED_REPLACEMENT_RECEIPT_READBACK_COUNT')
-      const replacementRow = replacementPg.rows[0]
+      replacementRow = replacementPg.rows[0]
       assert.equal(replacementRow.shift_id, shift.id)
       assert.equal(replacementRow.staffing_segment_id, secondStaffingSegment.id)
       assert.equal(replacementRow.old_registration_id, k02Assignment.id)
@@ -862,16 +867,20 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       assert.equal(replacementRow.incident_type, 'planned_reassignment')
       assert.equal(replacementRow.audit_count, 1)
       replacementLifecycleEvidence = { rollback: { injected_audit_failure: injectedRollback.error.code,
-        before: replacementBeforeRollback.rows[0], after: (await replacementState()).rows[0], unchanged: true },
+        before: replacementBeforeRollback.rows[0], after: replacementAfterRollback.rows[0], unchanged: true },
         concurrent_results: replacementCalls.map(result => ({ status: result.error ? 'REJECTED' : 'COMMITTED',
           error_code: result.error?.code ?? null })), postgres_readback: replacementRow }
+      replacementVersion = (await replacementState()).rows[0].version
+      assert.ok(replacementVersion > liveLinkVersion, 'COMBINED_REPLACEMENT_VERSION_NOT_ADVANCED')
+      replacementLifecycleEvidence.old_attendance_postgres_readback = oldK02AttendancePg.rows
+      replacementLifecycleEvidence.committed_shift_version = replacementVersion
       const newK02CheckIn = await submitCombinedAttendance(photoAdapter.post, replacementMember, shift.id,
         replacement.registration.id, 'check_in')
       assert.equal(newK02CheckIn.response.status, 200, 'COMBINED_REPLACEMENT_K02_CHECK_IN_FAILED')
       const newK02CheckOut = await submitCombinedAttendance(photoAdapter.post, replacementMember, shift.id,
         replacement.registration.id, 'check_out')
       assert.equal(newK02CheckOut.response.status, 200, 'COMBINED_REPLACEMENT_K02_CHECK_OUT_FAILED')
-      const newK02AttendancePg = await pool.query(`select id,shift_id,staff_id,assignment_id,event_kind,recorded_at
+      newK02AttendancePg = await pool.query(`select id,shift_id,staff_id,assignment_id,event_kind,recorded_at
         from public.self_attendance_events where request_id=any($1::uuid[]) order by event_kind`,
       [[newK02CheckIn.requestId, newK02CheckOut.requestId]])
       assert.equal(newK02AttendancePg.rows.length, 2, 'COMBINED_REPLACEMENT_K02_ATTENDANCE_READBACK_COUNT')
@@ -885,7 +894,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       assert.deepEqual(new Set(authenticatedEvents.map(event => event.event)), new Set(['check_in', 'check_out']))
       assert.ok(authenticatedEvents.every(event => event.staff_id === member.businessUserId
         && event.shift_id === shift.id && event.assignment_id === assignment.id))
-      assert.equal(photoAdapter.files.size, 2, 'COMBINED_ATTENDANCE_REPLAY_CREATED_DUPLICATE_PHOTO')
+      assert.equal(photoAdapter.files.size, 6, 'COMBINED_ATTENDANCE_PHOTO_CARDINALITY')
       assert.ok(authenticatedEvents.every(event => event.verification_status === 'pending_verification'))
       const attendanceIds = authenticatedEvents.map(event => event.event_id)
       assert.ok(attendanceIds.every(id => typeof id === 'string' && /^[a-f0-9-]{36}$/u.test(id)), 'COMBINED_ATTENDANCE_EVENT_IDS_REQUIRED')
@@ -948,7 +957,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     }
     const afterLiveShift = await shiftRepository.getById(shift.id)
     assert.ok(afterLiveShift, 'COMBINED_POST_MONITORING_SHIFT_REQUIRED')
-    assert.equal(afterLiveShift.version, liveLinkVersion, 'COMBINED_POST_MONITORING_VERSION_MISMATCH')
+    assert.equal(afterLiveShift.version, replacementVersion, 'COMBINED_POST_REPLACEMENT_VERSION_MISMATCH')
     transitioned = await shiftRepository.update(shift.id, { status: 'completed' }, false, afterLiveShift.version)
     assert.ok(transitioned, 'SHIFT_FIXTURE_COMPLETION_FAILED')
 
@@ -1072,7 +1081,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     const oldK02ActualId = await recordAdditionalActual(creator, segmentMember.businessUserId,
       k02AssignmentPg.rows[0].id, staffingSegments[1].start_at, replacementRow.effective_at,
       'REMOVED_ASSIGNMENT_HISTORICAL')
-    const newK02ActualEndAt = new Date().toISOString()
+    const newK02ActualEndAt = utcIso((await pool.query('select clock_timestamp() as effective_at')).rows[0].effective_at)
     assert.ok(Date.parse(newK02ActualEndAt) > Date.parse(replacementRow.effective_at),
       'COMBINED_REPLACEMENT_ACTUAL_WINDOW_EMPTY')
     const newK02ActualId = await recordAdditionalActual(creator, replacementMember.businessUserId,
@@ -1097,8 +1106,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.equal(oldHistoricalActual.segment_index, 2)
     assert.equal(utcIso(oldHistoricalActual.actual_end_at), utcIso(replacementRow.effective_at))
     assert.ok(oldHistoricalActual.worked_seconds > 0, 'COMBINED_HISTORICAL_ACTUAL_SECONDS_EMPTY')
-    assert.ok(Date.parse(oldHistoricalActual.actual_start_at) <= Date.parse(oldK02AttendancePg.rows[0].recorded_at)
-      && Date.parse(oldHistoricalActual.actual_end_at) >= Date.parse(oldK02AttendancePg.rows[1].recorded_at),
+    assert.ok(oldK02AttendancePg.rows.every(event => Date.parse(oldHistoricalActual.actual_start_at) <= Date.parse(event.recorded_at)
+      && Date.parse(oldHistoricalActual.actual_end_at) >= Date.parse(event.recorded_at)),
     'COMBINED_OLD_ATTENDANCE_OUTSIDE_HISTORICAL_ACTUAL')
     assert.ok(newReplacementActual, 'COMBINED_REPLACEMENT_ACTUAL_NOT_READ_BACK')
     assert.equal(newReplacementActual.assignment_id, replacement.registration.id)
@@ -1106,8 +1115,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.equal(newReplacementActual.registration_user_id, replacementMember.businessUserId)
     assert.equal(newReplacementActual.segment_index, 2)
     assert.ok(newReplacementActual.worked_seconds > 0, 'COMBINED_REPLACEMENT_ACTUAL_SECONDS_EMPTY')
-    assert.ok(Date.parse(newReplacementActual.actual_start_at) <= Date.parse(newK02AttendancePg.rows[0].recorded_at)
-      && Date.parse(newReplacementActual.actual_end_at) >= Date.parse(newK02AttendancePg.rows[1].recorded_at),
+    assert.ok(newK02AttendancePg.rows.every(event => Date.parse(newReplacementActual.actual_start_at) <= Date.parse(event.recorded_at)
+      && Date.parse(newReplacementActual.actual_end_at) >= Date.parse(event.recorded_at)),
     'COMBINED_REPLACEMENT_ATTENDANCE_OUTSIDE_ACTUAL')
     assert.ok(linkedActualReadback.rows.every(actual => actual.review_status === 'approved'))
     const combinedWorkedSeconds = linkedActualReadback.rows.reduce((sum, actual) => sum + actual.worked_seconds, 0)

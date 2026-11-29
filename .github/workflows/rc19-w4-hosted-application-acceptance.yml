@@ -998,7 +998,7 @@ jobs:
             if [[ "$probe_exit" -eq 0 && -n "$evidence" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" '
               .schema=="rc19-w4-combined-lifecycle/v2" and .status=="SCOPED_PASS" and .credentials_included==false and
               .application_sha==$sha and .runtime_marker==$marker and .module_sha256==$digest and
-              (.steps | keys | sort)==(["import","calendar_browser","staffing","assignment","authenticated_attendance","actual_work","approval","payroll","reporting","live_monitoring"]|sort) and
+              (.steps | keys | sort)==(["import","calendar_browser","staffing","assignment","authenticated_attendance","actual_work","approval","payroll","reporting","live_monitoring","multi_segment_assignment","replacement_lifecycle","replacement_rollback"]|sort) and
               ([.steps[]]|all(.=="PASS")) and (.limitations|length)>0 and
               (.attendance.postgres_readback|length)==2 and (.browser|length)>0 and ([.browser[]]|all(.==true)) and
               (.import_confirmation_and_reimport as $r | $r.original_batch.status=="confirmed" and $r.duplicate_batch.status=="confirmed" and
@@ -1007,16 +1007,58 @@ jobs:
                 $r.foreign_actor_denied_sqlstate=="42501" and ($r.before_sha256|test("^[a-f0-9]{64}$")) and $r.before_sha256==$r.after_sha256) and
               (.scope_and_version_denials as $s | $s.target_agency_id==.fixture.agency_id and $s.other_agency_id!=$s.target_agency_id and
                 $s.other_brand_id!=.fixture.brand_id and $s.other_leader_brand_ids==[$s.other_brand_id] and
-                ($s.membership_readback|length)==4 and $s.cross_agency_assignment.sqlstate=="42501" and
+                ($s.membership_readback|length)==6 and
+                (.actor_business_user_ids as $a |
+                  ($s.membership_readback|sort_by(.business_user_id))==
+                  ([{business_user_id:$a.leader,agency_id:$s.target_agency_id},
+                    {business_user_id:$a.member,agency_id:$s.target_agency_id},
+                    {business_user_id:$a.second_segment_member,agency_id:$s.target_agency_id},
+                    {business_user_id:$a.replacement_member,agency_id:$s.target_agency_id},
+                    {business_user_id:$a.other_brand_leader,agency_id:$s.other_agency_id},
+                    {business_user_id:$a.outsider,agency_id:$s.other_agency_id}]|sort_by(.business_user_id))) and
+                $s.cross_agency_assignment.sqlstate=="42501" and
                 $s.cross_agency_assignment.before==$s.cross_agency_assignment.after and
                 $s.wrong_brand_review.http_status==403 and $s.wrong_brand_review.error_code=="WORKFORCE_LEADER_SCOPE_DENIED" and
                 $s.stale_version_review.http_status==409 and $s.stale_version_review.error_code=="WORKFORCE_ACTUAL_STALE_OR_LOCKED" and
                 $s.self_review.http_status==403 and $s.self_review.error_code=="WORKFORCE_SELF_REVIEW_BLOCKED" and
-                ($s.draft_before_sha256|test("^[a-f0-9]{64}$")) and $s.draft_before_sha256==$s.draft_after_sha256)
+                ($s.draft_before_sha256|test("^[a-f0-9]{64}$")) and $s.draft_before_sha256==$s.draft_after_sha256) and
+              (.multi_segment_assignment as $m |
+                ($m.imported_segment_postgres_readback|map(.segment_index))==[1,2,3] and
+                ($m.imported_segment_postgres_readback|map(.id))==.fixture.segment_ids and
+                ($m.imported_segment_postgres_readback|map(.shift_id)|unique)==[.fixture.shift_id] and
+                ($m.all_segment_assignments_postgres_readback|map(.staffing_segment_id))==.fixture.segment_ids and
+                ($m.all_segment_assignments_postgres_readback|map(.user_id))==[.actor_business_user_ids.member,.actor_business_user_ids.second_segment_member,.actor_business_user_ids.member] and
+                ($m.k02_assignment_postgres_readback|length)==1 and
+                ($m.k02_concurrent_results|sort_by(.status))==[{status:"COMMITTED",error_code:null},{status:"REJECTED",error_code:"40001"}] and
+                $m.k03_assignment_id==$m.all_segment_assignments_postgres_readback[2].id and
+                $m.stale_k03_write.error_code=="40001" and $m.stale_k03_write.unchanged==true and
+                ($m.stale_k03_write.before_sha256|test("^[a-f0-9]{64}$")) and $m.stale_k03_write.before_sha256==$m.stale_k03_write.after_sha256) and
+              (.negative_authorization.cross_segment_attendance_denial as $d |
+                $d.http_status==403 and $d.error_code=="ATTENDANCE_PHOTO_SHIFT_NOT_ELIGIBLE" and
+                $d.postgres_readback=={events:0,photos:0}) and
+              (.replacement_lifecycle as $r | $r.postgres_readback as $p |
+                $r.rollback.unchanged==true and $r.rollback.injected_audit_failure=="P0001" and $r.rollback.before==$r.rollback.after and
+                ($r.concurrent_results|sort_by(.status))==[{status:"COMMITTED",error_code:null},{status:"REJECTED",error_code:"40001"}] and
+                $p.shift_id==.fixture.shift_id and $p.staffing_segment_id==.fixture.segment_ids[1] and
+                $p.old_registration_id!=$p.new_registration_id and $p.old_status=="removed" and $p.new_status=="manually_assigned" and
+                $p.old_user_id==.actor_business_user_ids.second_segment_member and $p.replacement_user_id==.actor_business_user_ids.replacement_member and
+                $p.old_segment_id==$p.staffing_segment_id and $p.new_segment_id==$p.staffing_segment_id and $p.audit_count==1 and
+                ($r.old_attendance_postgres_readback|length)==2 and ($r.post_replacement_attendance_postgres_readback|length)==2 and
+                ($r.old_attendance_postgres_readback|map(.assignment_id)|unique)==[$p.old_registration_id] and
+                ($r.post_replacement_attendance_postgres_readback|map(.assignment_id)|unique)==[$p.new_registration_id] and
+                ($r.actual_readback|length)==2 and ($r.actual_readback|map(.assignment_id)|sort)==([$p.old_registration_id,$p.new_registration_id]|sort) and
+                ($r.actual_readback|all(.review_status=="approved" and .worked_seconds>0)) and
+                ($r.payroll_readback|length)==2 and ($r.payroll_readback|map(.segment_id)|sort)==($r.actual_readback|map(.id)|sort) and
+                $r.reporting_readback.shift_id==.fixture.shift_id and $r.reporting_readback.report_id==.report_postgres_readback.id and
+                (.payroll_postgres_readback.period.status=="locked") and
+                (.payroll_postgres_readback.lines|length)==3 and
+                (.import_confirmation_and_reimport.history_counts.replacements==1) and
+                (.import_confirmation_and_reimport.history_counts.incidents>=1) and
+                (.import_confirmation_and_reimport.history_counts.attendance==6))
             ' "$evidence" >/dev/null; then
               jq --slurpfile evidence "$evidence" --arg hash "$module_hash" '
                 .scope="combined-lifecycle-scoped-diagnostic" | .strict_acceptance=false | .browser_uat_requested=true |
-                .steps.combined_lifecycle={status:"SCOPED_PASS",full_06_05:false,source_sha:"4381142b3fbd4274040b8461beab2182d0a8e3f4",module_sha256:$hash,evidence:$evidence[0]} |
+                .steps.combined_lifecycle={status:"SCOPED_PASS",full_06_05:false,source_sha:"4319d7bc0de0300fd8ea5f337a6f1e3cc64b89e4",module_sha256:$hash,evidence:$evidence[0]} |
                 .steps.application={status:"not_run",reason:"COMBINED_SCOPED_ONLY"}
               ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-combined-final.json"
               mv "$RUNNER_TEMP/rc19-w4-combined-final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
@@ -1035,7 +1077,7 @@ jobs:
           codes = [c for c in re.findall(r"\b((?:COMBINED|A2|SHIFT|SYNTHETIC|SEGMENT|LEADER|PAYROLL|WORKFORCE|POSTGRES|AUTHENTICATED|DATABASE|RUNTIME)_[A-Z0-9_]{3,110}(?::(?:HTTP_[0-9]{3}(?::[A-Z0-9_]{0,80})?|[0-9A-Z]{5}))?)\b", raw) if c not in excluded]
           http_codes = [c for c in codes if ":HTTP_" in c]
           code = http_codes[0] if http_codes else (codes[0] if codes else ("BROWSER_" + browser_kind.group(1) if browser_kind else ("ERR_MODULE_NOT_FOUND" if "ERR_MODULE_NOT_FOUND" in raw else "UNRESOLVED")))
-          result = {"status":"FAIL","full_06_05":False,"source_sha":"4381142b3fbd4274040b8461beab2182d0a8e3f4","exit_code":int(exit_code),"module_sha256":digest,"failure_stage":stage.group(1) if stage else "unresolved","safe_error_code":code,"browser_substage":browser_stages[-1] if browser_stages else None,"browser_failure_kind":browser_kind.group(1) if browser_kind else None,"raw_log_in_artifact":False}
+          result = {"status":"FAIL","full_06_05":False,"source_sha":"4319d7bc0de0300fd8ea5f337a6f1e3cc64b89e4","exit_code":int(exit_code),"module_sha256":digest,"failure_stage":stage.group(1) if stage else "unresolved","safe_error_code":code,"browser_substage":browser_stages[-1] if browser_stages else None,"browser_failure_kind":browser_kind.group(1) if browser_kind else None,"raw_log_in_artifact":False}
           Path(output).write_text(json.dumps(result))
           PY
             jq --slurpfile failure "$RUNNER_TEMP/rc19-w4-combined-failure.json" '
