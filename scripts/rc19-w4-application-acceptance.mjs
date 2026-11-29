@@ -1018,6 +1018,7 @@ function seedSyntheticAgencyFixtures(databaseContainer, marker, actors, shifts) 
     [actors.leader.id, agencyIds.inScope, 'leader-in-scope', 'active'],
     [actors.member.id, agencyIds.inScope, 'member-in-scope', 'active'],
     [actors.realtimeMember.id, agencyIds.inScope, 'realtime-member-in-scope', 'active'],
+    [actors.d04Host.id, agencyIds.inScope, 'd04-standalone-host-in-scope', 'active'],
     [actors.memberSupport.id, agencyIds.inScope, 'member-support-in-scope', 'active'],
     [actors.memberUnassigned.id, agencyIds.inScope, 'member-unassigned-in-scope', 'active'],
     [actors.memberBrowserCandidate.id, agencyIds.inScope, 'member-browser-clear-candidate', 'active'],
@@ -1335,6 +1336,11 @@ async function main() {
     createActor(service, url, anonKey, 'leader', `rc19-${randomUUID()}-revoked@example.test`, `${randomBytes(24).toString('base64url')}Rb9!`, 'leader-revoked'),
   ])
 
+  // D04 crosses midnight and can overlap D02's real-clock attendance window.
+  // Keep its assigned Host independent from the shared authenticated Browser actor.
+  const d04Host = await createActor(service, url, anonKey, 'member', `rc19-${randomUUID()}-d04-host@example.test`,
+    `${randomBytes(24).toString('base64url')}Dh9!`, 'member-d04-standalone-host')
+
   const brandIds = [randomUUID(), randomUUID()]
   const platformId = randomUUID()
   const brands = await service.from('brands').insert(brandIds.map((id, index) => ({
@@ -1448,7 +1454,7 @@ async function main() {
   const segmentByKey = new Map(storedSegments.map(row => [`${row.shift_id}:${row.segment_index}`, row.id]))
   const { agencyIds, membershipRows } = seedSyntheticAgencyFixtures(databaseContainer, marker, {
     leader, member, realtimeMember, memberSupport, memberUnassigned, memberBrowserCandidate, leaderOtherBrand,
-    memberOutAgency, leaderRevoked,
+    memberOutAgency, leaderRevoked, d04Host,
   }, { inScope: scopedShiftId, realtime: realtimeShiftId, browserA: browserShiftA, browserB: browserShiftB,
     outOfScope: foreignShiftId, d01: d01ShiftId, swap: swapShiftId, swapConflict: swapConflictShiftId,
     agencyFilterRows, inScopeBrandId: brandIds[0] })
@@ -1465,10 +1471,13 @@ async function main() {
     || agencyRows.find(row => row.id === realtimeShiftId)?.brand_id !== brandIds[0]) {
     stop('AGENCY_FIXTURE_READBACK_MISMATCH')
   }
-  if (!Array.isArray(membershipRows) || membershipRows.length !== 9
+  if (!Array.isArray(membershipRows) || membershipRows.length !== 10
     || membershipRows.find(row => row.businessUserId === member.id)?.agencyId !== agencyIds.inScope
     || membershipRows.find(row => row.businessUserId === realtimeMember.id)?.agencyId !== agencyIds.inScope
     || membershipRows.find(row => row.businessUserId === realtimeMember.id)?.status !== 'active'
+    || membershipRows.find(row => row.businessUserId === d04Host.id)?.agencyId !== agencyIds.inScope
+    || membershipRows.find(row => row.businessUserId === d04Host.id)?.status !== 'active'
+    || [member.id, realtimeMember.id, memberBrowserCandidate.id].includes(d04Host.id)
     || membershipRows.find(row => row.businessUserId === memberBrowserCandidate.id)?.agencyId !== agencyIds.inScope
     || membershipRows.find(row => row.businessUserId === memberOutAgency.id)?.agencyId !== agencyIds.outOfScope
     || membershipRows.find(row => row.businessUserId === leaderRevoked.id)?.status !== 'revoked') {
@@ -2636,15 +2645,15 @@ async function main() {
       const seg=segments[0]
       const observed=new Date(Date.parse(seg.start_at)+5*60_000).toISOString()
       if(Date.parse(observed)>Date.parse(clock.now)) stop('D04_STANDALONE_OBSERVED_FUTURE')
-      // PASS/Swap explicitly revoked member earlier. Preserve that denial evidence;
-      // use the independent still-active realtimeMember, not a restored membership.
+      // Keep the revoked PASS/Swap actor revoked and avoid sharing D02's real-clock Host.
+      // D04's overnight assignment must not affect the Browser attendance fixture.
       const activeRoles=readDatabase(databaseContainer,`SELECT count(DISTINCT business_user_id) FROM private.rc19_business_user_agency_memberships
-        WHERE business_user_id IN (${[realtimeMember.id,memberSupport.id,leader.id].map(sqlLiteral).join(',')})
+        WHERE business_user_id IN (${[d04Host.id,memberSupport.id,leader.id].map(sqlLiteral).join(',')})
           AND agency_id=${sqlLiteral(agencyIds.inScope)}::uuid AND status='active' AND revoked_at IS NULL
           AND effective_from<=${sqlLiteral(observed)}::timestamptz AND (effective_until IS NULL OR effective_until>statement_timestamp())`)
       if(activeRoles!=='3')stop('D04_STANDALONE_ACTIVE_MEMBERSHIPS_MISSING')
       const assignments=[]
-      for(const [actor,role,type] of [[realtimeMember,'host','late'],[memberSupport,'support','absent'],[leader,'technical','late']]){
+      for(const [actor,role,type] of [[d04Host,'host','late'],[memberSupport,'support','absent'],[leader,'technical','late']]){
         const version=await requireNoError(await service.from('shifts').select('version').eq('id',shiftId).single(),'D04_STANDALONE_SHIFT_VERSION')
         const registration=await requireNoError(await admin.client.rpc('manual_assign_shift_staff_to_segment',{
           p_shift_id:shiftId,p_staffing_segment_id:seg.id,p_user_id:actor.id,p_role:role,p_expected_version:version.version,p_notes:'Synthetic standalone incident fixture'
@@ -3719,7 +3728,7 @@ async function main() {
       browserCase,
     ],
     fixtures: {
-      authenticated_users: authUsers.length + 6,
+      authenticated_users: authUsers.length + 8,
       brands: brandIds.length,
       platforms: 1,
       parent_shifts: 6,
