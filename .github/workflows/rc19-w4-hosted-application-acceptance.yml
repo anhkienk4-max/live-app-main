@@ -1364,7 +1364,7 @@ jobs:
               echo "::error::A targeted browser selector is allowed only in the separately requested diagnostic mode"; exit 1;
             }
             case "$REQUESTED_BROWSER_GREP" in
-              'SWAP-01|SWAP-03|SWAP-04'|'D01|D02'|'D03|D08'|'D06'|'D08'|'D04'|'D04|D05'|'D04-MANAGER'|'D08-DETAIL'|'D07-D09-PRIVACY') ;;
+              'SWAP-01|SWAP-03|SWAP-04'|'D01|D02'|'D03|D08'|'D06'|'D08'|'D04'|'D04|D05'|'D04-MANAGER'|'D08-DETAIL'|'D07-D09-PRIVACY'|'D04-MANAGER|D07-D09-PRIVACY') ;;
               *) echo "::error::Browser selector is outside the reviewed diagnostic allowlist"; exit 1 ;;
             esac
             export RC19_W4_BROWSER_GREP="$REQUESTED_BROWSER_GREP"
@@ -1416,7 +1416,7 @@ jobs:
                 "$RUNNER_TEMP/rc19-w4-app-artifact/diagnostic-failed.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               echo "::warning::The bounded diagnostic entrypoint failed with $failure_code; sanitized runtime evidence is retained."
               echo "Application diagnostic code: $failure_code" >> "$GITHUB_STEP_SUMMARY"
-              if [[ -n "$TARGETED_BATCH" || "$REQUESTED_BROWSER_GREP" == 'D01|D02' || "$REQUESTED_BROWSER_GREP" == 'D03|D08' || "$REQUESTED_BROWSER_GREP" == 'D06' || "$REQUESTED_BROWSER_GREP" == 'D08' || "$REQUESTED_BROWSER_GREP" == 'D04' || "$REQUESTED_BROWSER_GREP" == 'D04|D05' || "$REQUESTED_BROWSER_GREP" == 'D04-MANAGER' || "$REQUESTED_BROWSER_GREP" == 'D08-DETAIL' || "$REQUESTED_BROWSER_GREP" == 'D07-D09-PRIVACY' ]]; then exit 1; fi
+              if [[ -n "$TARGETED_BATCH" || "$REQUESTED_BROWSER_GREP" == 'D01|D02' || "$REQUESTED_BROWSER_GREP" == 'D03|D08' || "$REQUESTED_BROWSER_GREP" == 'D06' || "$REQUESTED_BROWSER_GREP" == 'D08' || "$REQUESTED_BROWSER_GREP" == 'D04' || "$REQUESTED_BROWSER_GREP" == 'D04|D05' || "$REQUESTED_BROWSER_GREP" == 'D04-MANAGER' || "$REQUESTED_BROWSER_GREP" == 'D08-DETAIL' || "$REQUESTED_BROWSER_GREP" == 'D07-D09-PRIVACY' || "$REQUESTED_BROWSER_GREP" == 'D04-MANAGER|D07-D09-PRIVACY' ]]; then exit 1; fi
               exit 0
             fi
             jq '.steps.application = {status:"failed",code:"LANE01_ACCEPTANCE_FAILED"}' \
@@ -1441,7 +1441,7 @@ jobs:
               jq --argjson requested "$RUN_BROWSER_UAT" '.scope="application-runtime-diagnostic" | .strict_acceptance=false | .browser_uat_requested=$requested' \
                 "$RUNNER_TEMP/rc19-w4-app-artifact/diagnostic-invalid.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               echo "::warning::The diagnostic report did not prove exact-SHA Auth and canonical identity; strict acceptance remains unrun."
-              if [[ -n "$TARGETED_BATCH" || "$REQUESTED_BROWSER_GREP" == 'D01|D02' || "$REQUESTED_BROWSER_GREP" == 'D03|D08' || "$REQUESTED_BROWSER_GREP" == 'D06' || "$REQUESTED_BROWSER_GREP" == 'D08' || "$REQUESTED_BROWSER_GREP" == 'D04' || "$REQUESTED_BROWSER_GREP" == 'D04|D05' || "$REQUESTED_BROWSER_GREP" == 'D04-MANAGER' || "$REQUESTED_BROWSER_GREP" == 'D08-DETAIL' || "$REQUESTED_BROWSER_GREP" == 'D07-D09-PRIVACY' ]]; then exit 1; fi
+              if [[ -n "$TARGETED_BATCH" || "$REQUESTED_BROWSER_GREP" == 'D01|D02' || "$REQUESTED_BROWSER_GREP" == 'D03|D08' || "$REQUESTED_BROWSER_GREP" == 'D06' || "$REQUESTED_BROWSER_GREP" == 'D08' || "$REQUESTED_BROWSER_GREP" == 'D04' || "$REQUESTED_BROWSER_GREP" == 'D04|D05' || "$REQUESTED_BROWSER_GREP" == 'D04-MANAGER' || "$REQUESTED_BROWSER_GREP" == 'D08-DETAIL' || "$REQUESTED_BROWSER_GREP" == 'D07-D09-PRIVACY' || "$REQUESTED_BROWSER_GREP" == 'D04-MANAGER|D07-D09-PRIVACY' ]]; then exit 1; fi
               exit 0
             }
             if [[ "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
@@ -1625,6 +1625,24 @@ jobs:
                 "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d08-history-target.json"
               mv "$RUNNER_TEMP/rc19-w4-app-artifact/d08-history-target.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               [[ "$history_status" == "SCOPED_PASS" ]] || exit 1
+            fi
+            if [[ "$REQUESTED_BROWSER_GREP" == 'D04-MANAGER|D07-D09-PRIVACY' ]]; then
+              combined_status="FAIL"
+              if jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" '
+                .application_sha == $sha and .runtime_database_marker == $marker and
+                .database_binding.runtime_marker_match == true and .database_binding.application_target_match == true and
+                .browser_uat.ran == true and .browser_uat.passed == true and .browser_uat.authenticated == true and
+                .browser_uat.expected == 2 and .browser_uat.failed == 0 and .browser_uat.skipped == 0 and .browser_uat.flaky == 0 and
+                ([.browser_cases[].case_id] | sort) == ["D04-MANAGER","D07-D09-PRIVACY"] and
+                all(.browser_cases[]; .status == "PASS" and .actor.role == "admin" and .browser_interaction.authenticated == true and
+                  .browser_interaction.interaction_count >= 5 and .database_readback.status == "passed" and .database_readback.matches_expected == true) and
+                ([.browser_cases[] | select(.case_id == "D04-MANAGER" and .database_readback.fixture_identity.version == 4 and .database_readback.fixture_identity.review_state == "rejected")] | length) == 1 and
+                ([.browser_cases[] | select(.case_id == "D07-D09-PRIVACY" and .database_readback.fixture_identity.internal_note_count > 0 and .database_readback.fixture_identity.internal_incident_count > 0)] | length) == 1
+              ' "$report" >/dev/null; then combined_status="SCOPED_PASS"; fi
+              jq --arg status "$combined_status" '.steps.target_browser={status:$status,required_cases:["D04-MANAGER","D07-D09-PRIVACY"],full_06_03:false,scope:"Manager incident persistence and nonempty external report payload privacy",evidence_source:"lane01-acceptance.json"}' \
+                "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d04-d07-d09-target.json"
+              mv "$RUNNER_TEMP/rc19-w4-app-artifact/d04-d07-d09-target.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+              [[ "$combined_status" == "SCOPED_PASS" ]] || exit 1
             fi
             if [[ "$REQUESTED_BROWSER_GREP" == 'D07-D09-PRIVACY' ]]; then
               privacy_status="FAIL"
