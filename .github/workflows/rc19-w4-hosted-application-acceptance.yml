@@ -1144,6 +1144,14 @@ jobs:
                 $s.stale_version_review.http_status==409 and $s.stale_version_review.error_code=="WORKFORCE_ACTUAL_STALE_OR_LOCKED" and
                 $s.self_review.http_status==403 and $s.self_review.error_code=="WORKFORCE_SELF_REVIEW_BLOCKED" and
                 ($s.draft_before_sha256|test("^[a-f0-9]{64}$")) and $s.draft_before_sha256==$s.draft_after_sha256) and
+              (.payroll_evidence_gate as $g |
+                $g.report_id==.report_postgres_readback.id and
+                ($g.before_report|length)==3 and ($g.after_report|length)==3 and
+                ($g.before_report|all(.state=="payroll_hold" and (.missing_evidence|index("final_report"))!=null and (.missing_evidence|index("visibility_kv"))!=null)) and
+                ($g.after_report|all(.state=="admin_confirmed" and .missing_evidence==[])) and
+                ($g.after_report|map(.segment_id)|sort)==([.actual_postgres_readback.id]+[.replacement_lifecycle.actual_readback[].id]|sort) and
+                ($g.before_report|map(.segment_id)|sort)==($g.after_report|map(.segment_id)|sort) and
+                ($g.confirmations|map(.segment_id)|sort)==($g.after_report|map(.segment_id)|sort)) and
               (.multi_segment_assignment as $m |
                 ($m.imported_segment_postgres_readback|map(.segment_index))==[1,2,3] and
                 ($m.imported_segment_postgres_readback|map(.id))==.fixture.segment_ids and
