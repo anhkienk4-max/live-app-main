@@ -268,7 +268,9 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
     assert.equal(adminPermission, true, 'KAO_ADMIN_SHIFTS_EDIT_REQUIRED')
     const deniedPermission = await unauthorized.client.rpc('rbac01_effective_permission', { p_permission: 'shifts.edit' })
     assert.equal(deniedPermission.error, null, 'KAO_LEADER_PERMISSION_QUERY_FAILED')
-    assert.notEqual(deniedPermission.data, true, 'KAO_LEADER_MUST_NOT_HAVE_REPAIR_PERMISSION')
+    // shifts.edit may be granted to a Leader. The KAO RPC additionally requires Admin.
+    assert.equal(typeof deniedPermission.data, 'boolean', 'KAO_LEADER_PERMISSION_READBACK_REQUIRED')
+    evidence.actors.unauthorized.shifts_edit = deniedPermission.data
 
     const primary = await createFixture(service, admin, 'primary')
     evidence.fixtures.primary = primary
@@ -314,6 +316,7 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
     await capture('KAO-UNAUTHORIZED-ACTOR-DENIAL', async () => {
       const denial = await expectRpcFailure(unauthorized, 'rc19_w4_repair_kao_schedule_v1',
         mutationPayload(wrongActorFixture, runtime, randomUUID()), '42501', 'LEADER_REPAIR')
+      assert.match(denial.message, /KAO_REPAIR_ADMIN_REQUIRED/u, 'KAO_LEADER_DENIAL_REASON')
       const readback = await snapshot(pg, wrongActorFixture)
       assert.equal(readback.parent?.date, '2026-01-11')
       assert.equal(readback.segments.length, 0)
@@ -321,6 +324,15 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
       return { fixture: wrongActorFixture.shiftId, denial, readback: 'independent_postgres_no_mutation' }
     })
 
+    await capture('KAO-UNMARKED-RUNTIME-DENIAL', async () => {
+      const original = await snapshot(pg, wrongActorFixture)
+      const invalid = { ...mutationPayload(wrongActorFixture, runtime, randomUUID()), p_runtime_marker: 'not-a-disposable-runtime' }
+      const denial = await expectRpcFailure(admin, 'rc19_w4_repair_kao_schedule_v1', invalid, '42501', 'UNMARKED_RUNTIME_REPAIR')
+      assert.match(denial.message, /KAO_DISPOSABLE_RUNTIME_REQUIRED/u)
+      const after = await snapshot(pg, wrongActorFixture)
+      assert.deepEqual(after, original, 'KAO_UNMARKED_RUNTIME_MUTATED')
+      return { fixture: wrongActorFixture.shiftId, denial, readback: 'independent_postgres_no_mutation' }
+    })
     const staleFixture = await createFixture(service, admin, 'stale-version')
     await capture('KAO-STALE-VERSION-DENIAL', async () => {
       const denial = await expectRpcFailure(admin, 'rc19_w4_repair_kao_schedule_v1',
@@ -491,7 +503,16 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
         readback: 'independent_postgres_single_winner' }
     })
 
-    evidence.status = evidence.cases.every(item => item.status === 'PASS') ? 'PASS' : 'FAIL'
+    const expectedCases = [
+      'KAO-REPAIR-ATOMIC-FAULT','KAO-REPAIR-DEPENDENCY-DENIAL','KAO-UNAUTHORIZED-ACTOR-DENIAL',
+      'KAO-UNMARKED-RUNTIME-DENIAL','KAO-STALE-VERSION-DENIAL','KAO-REPAIR-EXACT-PERSISTENCE',
+      'KAO-REPAIR-SAME-KEY-REPLAY','KAO-REPAIR-CHANGED-PAYLOAD-REJECTION',
+      'KAO-ROLLBACK-DEPENDENCY-DENIAL','KAO-ROLLBACK-FAULTS-AND-EXACT-RESTORE','KAO-REPAIR-CONCURRENT-REQUESTS',
+    ]
+    const actualCases = evidence.cases.map(item => item.id)
+    evidence.missing_cases = expectedCases.filter(id => !actualCases.includes(id))
+    evidence.status = evidence.missing_cases.length === 0 && actualCases.length === expectedCases.length &&
+      new Set(actualCases).size === expectedCases.length && evidence.cases.every(item => item.status === 'PASS') ? 'PASS' : 'FAIL'
     const output = `${JSON.stringify(evidence)}\n`
     process.stdout.write(output)
     const evidencePath = process.env.RC19_W4_KAO_EVIDENCE_PATH?.trim()
