@@ -483,6 +483,16 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.equal(importReadback.rows[0].shift_id, shift.id, 'COMBINED_IMPORT_RECEIPT_SHIFT_MISMATCH')
     assert.equal(importReadback.rows[0].brand_id, brandId, 'COMBINED_IMPORT_BRAND_MISMATCH')
     assert.equal(importReadback.rows[0].outcome, 'imported', 'COMBINED_IMPORT_RECEIPT_OUTCOME')
+    executionStage = 'confirm_import_batch'
+    const confirmedBatch = await importPort.markBatchStatus(batch.id, 'confirmed')
+    assert.equal(confirmedBatch?.status, 'confirmed', 'COMBINED_IMPORT_BATCH_NOT_CONFIRMED')
+    const readBatch = async id => (await pool.query('select id,status,confirmed_at,imported_rows,duplicate_rows,retryable_rows from public.schedule_import_batches where id=$1', [id])).rows
+    const confirmedBatchPg = await readBatch(batch.id)
+    assert.equal(confirmedBatchPg.length, 1, 'COMBINED_IMPORT_BATCH_CARDINALITY')
+    assert.equal(confirmedBatchPg[0].status, 'confirmed')
+    assert.ok(confirmedBatchPg[0].confirmed_at, 'COMBINED_IMPORT_CONFIRM_TIMESTAMP_MISSING')
+    assert.equal(confirmedBatchPg[0].imported_rows, 1)
+    assert.equal(confirmedBatchPg[0].retryable_rows, 0)
     seedTemporalAgencyFixture({ databaseContainer, marker, shiftId: shift.id, brandId, shiftDate,
       actorIds: [leader.businessUserId, member.businessUserId] })
     const staffingSegments = requireOk(await service.from('shift_staffing_segments')
@@ -781,6 +791,60 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     const lockedRecalc = await postPayroll(administrator, { action: 'auto_calculate_draft', period_id: periodId })
     assert.equal(lockedRecalc.status, 409, 'COMBINED_LOCKED_RECALC_NOT_DENIED')
     assert.deepEqual(await readLines(), lines, 'COMBINED_LOCKED_PAYROLL_CHANGED')
+    executionStage = 'reimport_preserve_completed_history'
+    // Read entire row representations, not just existence, from the same fixture.
+    const readHistory = async () => (await pool.query(`
+      select
+        (select to_jsonb(s) from public.shifts s where s.id=$1) as shift,
+        (select coalesce(jsonb_agg(to_jsonb(s) order by s.id),'[]'::jsonb) from public.shift_staffing_segments s where s.shift_id=$1) as segments,
+        (select coalesce(jsonb_agg(to_jsonb(r) order by r.id),'[]'::jsonb) from public.shift_registrations r where r.shift_id=$1) as registrations,
+        (select coalesce(jsonb_agg(to_jsonb(a) order by a.id),'[]'::jsonb) from public.workforce_actual_segments a where a.shift_id=$1) as actual,
+        (select coalesce(jsonb_agg(to_jsonb(e) order by e.id),'[]'::jsonb) from public.self_attendance_events e where e.shift_id=$1) as attendance,
+        (select coalesce(jsonb_agg(to_jsonb(p) order by p.request_id),'[]'::jsonb) from public.self_attendance_photo_evidence p join public.self_attendance_events e on e.request_id=p.request_id where e.shift_id=$1) as photos,
+        (select coalesce(jsonb_agg(to_jsonb(l) order by l.id),'[]'::jsonb) from public.workforce_payroll_lines l join public.workforce_actual_segments a on a.id=l.segment_id where a.shift_id=$1) as payroll,
+        (select to_jsonb(p) from public.workforce_payroll_periods p where p.id=$2) as period,
+        (select coalesce(jsonb_agg(to_jsonb(r) order by r.id),'[]'::jsonb) from public.reports r where r.shift_id=$1) as reports,
+        (select coalesce(jsonb_agg(to_jsonb(v) order by v.version),'[]'::jsonb) from public.report_revisions v join public.reports r on r.id=v.report_id where r.shift_id=$1) as revisions,
+        (select count(*)::integer from public.shifts s where s.brand_id=$3) as brand_shift_count
+      `, [shift.id, periodId, brandId])).rows[0]
+    const beforeReimport = await readHistory()
+    assert.equal(beforeReimport.shift.status, 'completed')
+    assert.equal(beforeReimport.brand_shift_count, 1)
+    for (const key of ['segments','registrations','actual','attendance','photos','payroll','reports','revisions'])
+      assert.ok(beforeReimport[key].length > 0, 'COMBINED_REIMPORT_HISTORY_MISSING_' + key.toUpperCase())
+    const duplicateBatch = await importPort.createBatch({ source: 'google_sheets', sourceName: `Combined synthetic ${marker}`,
+      createdBy: creator.businessUserId, summary: summarizeImportResult(parsed), previewRows: parsed.rows.map(row => row.row) })
+    assert.notEqual(duplicateBatch.id, batch.id)
+    const duplicateRows = await importPort.listBatchRows(duplicateBatch.id)
+    assert.equal(duplicateRows.length, 1)
+    // A different authenticated actor must not process the owner's import batch.
+    const foreignRepo = createSupabaseShiftRepository(outsider.client)
+    await assert.rejects(() => foreignRepo.reconcileFromImport(duplicateBatch.id, duplicateRows[0].source_row_number,
+      parsed.validShifts[0], { allowSafeUpdate: false }), error => error?.code === '42501',
+    'COMBINED_FOREIGN_IMPORT_NOT_DENIED')
+    assert.deepEqual(await readHistory(), beforeReimport, 'COMBINED_FOREIGN_IMPORT_MUTATED_HISTORY')
+    const pendingDuplicate = await importPort.listBatchRows(duplicateBatch.id)
+    assert.equal(pendingDuplicate[0].status, 'pending', 'COMBINED_FOREIGN_IMPORT_MUTATED_RECEIPT')
+    const duplicate = await shiftRepository.reconcileFromImport(duplicateBatch.id, duplicateRows[0].source_row_number,
+      parsed.validShifts[0], { allowSafeUpdate: false })
+    assert.equal(duplicate.kind, 'duplicate_skipped', 'COMBINED_REIMPORT_NOT_DUPLICATE')
+    assert.equal(duplicate.shiftId, shift.id, 'COMBINED_REIMPORT_WRONG_SHIFT')
+    const duplicateConfirmed = await importPort.markBatchStatus(duplicateBatch.id, 'confirmed')
+    assert.equal(duplicateConfirmed?.status, 'confirmed')
+    const duplicatePg = await readBatch(duplicateBatch.id)
+    assert.equal(duplicatePg.length, 1)
+    assert.equal(duplicatePg[0].duplicate_rows, 1)
+    assert.equal(duplicatePg[0].imported_rows, 0)
+    assert.equal(duplicatePg[0].retryable_rows, 0)
+    assert.deepEqual(await readBatch(batch.id), confirmedBatchPg, 'COMBINED_ORIGINAL_IMPORT_BATCH_MUTATED')
+    const afterReimport = await readHistory()
+    assert.deepEqual(afterReimport, beforeReimport, 'COMBINED_REIMPORT_MUTATED_HISTORY')
+    const historyDigest = history => createHash('sha256').update(JSON.stringify(history)).digest('hex')
+    const reimportEvidence = { original_batch: confirmedBatchPg[0], duplicate_batch: duplicatePg[0],
+      original_shift_id: shift.id, duplicate_shift_id: duplicate.shiftId,
+      foreign_actor_denied_sqlstate: '42501', before_sha256: historyDigest(beforeReimport),
+      after_sha256: historyDigest(afterReimport), history_counts: Object.fromEntries(
+        ['segments','registrations','actual','attendance','photos','payroll','reports','revisions'].map(key => [key,beforeReimport[key].length])) }
     mkdirSync(evidenceDir, { recursive: true })
     const evidence = { schema: 'rc19-w4-combined-lifecycle/v2', status: 'SCOPED_PASS',
       scope: 'One marked disposable fixture linked across import, Calendar, staffing, assignment, attendance, actual work, approval, Payroll, Reporting and Live Monitoring.',
@@ -793,6 +857,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       runtime_marker: marker, actor_business_user_ids: actorIdentities,
       fixture: { batch_id: batch.id, shift_id: shift.id, segment_id: staffingSegment.id, assignment_id: assignment.id, actor_id: member.businessUserId, brand_id: brandId },
       import_postgres_readback: importReadback.rows[0],
+      import_confirmation_and_reimport: reimportEvidence,
       report_postgres_readback: reportReadback.rows[0], payroll_postgres_readback: { period: lockedPeriod.rows[0], line: lines[0] },
       attendance: { authenticated_actions: ['check_in', 'check_out'], relogin_readback_count: 2,
         photo_adapter: 'synthetic-disposable-only', postgres_readback: attendancePgReadback },

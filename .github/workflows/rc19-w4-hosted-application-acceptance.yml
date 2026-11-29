@@ -1000,7 +1000,11 @@ jobs:
               .application_sha==$sha and .runtime_marker==$marker and .module_sha256==$digest and
               (.steps | keys | sort)==(["import","calendar_browser","staffing","assignment","authenticated_attendance","actual_work","approval","payroll","reporting","live_monitoring"]|sort) and
               ([.steps[]]|all(.=="PASS")) and (.limitations|length)>0 and
-              (.attendance.postgres_readback|length)==2 and (.browser|length)>0 and ([.browser[]]|all(.==true))
+              (.attendance.postgres_readback|length)==2 and (.browser|length)>0 and ([.browser[]]|all(.==true)) and
+              (.import_confirmation_and_reimport as $r | $r.original_batch.status=="confirmed" and $r.duplicate_batch.status=="confirmed" and
+                $r.original_batch.imported_rows==1 and $r.duplicate_batch.duplicate_rows==1 and
+                $r.original_shift_id==.fixture.shift_id and $r.duplicate_shift_id==.fixture.shift_id and
+                $r.foreign_actor_denied_sqlstate=="42501" and ($r.before_sha256|test("^[a-f0-9]{64}$")) and $r.before_sha256==$r.after_sha256)
             ' "$evidence" >/dev/null; then
               jq --slurpfile evidence "$evidence" --arg hash "$module_hash" '
                 .scope="combined-lifecycle-scoped-diagnostic" | .strict_acceptance=false | .browser_uat_requested=true |
