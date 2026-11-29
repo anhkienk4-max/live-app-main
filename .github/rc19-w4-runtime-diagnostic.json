@@ -2,7 +2,7 @@
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
   "application_sha": "41a9a960c9b6170f8ef16b88be021ea3e1f70ccb",
-  "harness_sha": "847d44c080cfc59db2721276dea33351cf0c06d1",
+  "harness_sha": "55635ae09b4bf939f52b30dbecfc704cbeda0de2",
   "browser_uat_requested": false,
-  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-29-temporal-overnight-c1-c2-63"
+  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-29-temporal-cohost-changed-rate-64"
 }
