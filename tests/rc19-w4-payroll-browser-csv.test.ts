@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parsePayrollCsv } from './rc19-w4-combined-payroll-browser.mjs'
 
-const csv = text => Buffer.from('\ufeff' + text)
+const csv = (text: string) => Buffer.from('\ufeff' + text)
 
 test('browser payroll CSV parser preserves quoted notes and exact numeric strings', () => {
   const rows = parsePayrollCsv(csv('"segment_id","net_vnd","reason"\r\n"actual-1","100","comma, doubled ""quote""\r\nnext line"\r\n'))
