@@ -1085,7 +1085,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.equal((await lateBoundary.json()).error.code, 'WORKFORCE_ACTUAL_CONFLICT_OR_INVALID')
     const afterBoundary = await pool.query('select count(*)::integer as count from public.workforce_actual_segments where assignment_id=$1', [assignment.id])
     assert.deepEqual(afterBoundary.rows, beforeBoundary.rows, 'A2_REJECTED_BOUNDARY_PERSISTED')
-    executionStage = 'approve_segment_actual_and_readback'
+    executionStage = 'record_segment_actual'
     const recorded = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
       action: 'record', shift_id: shift.id, staff_id: member.businessUserId,
       operational_role: 'technical', assignment_id: assignment.id,
@@ -1127,7 +1127,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       draft_before_sha256: createHash('sha256').update(JSON.stringify(beforeReviewDenials)).digest('hex'),
       draft_after_sha256: createHash('sha256').update(JSON.stringify(afterReviewDenials)).digest('hex'),
     }
-    executionStage = 'approve_segment_actual_and_readback'
+    executionStage = 'admin_approve_segment_actual'
     const reviewed = await actualHandler.POST(apiRequest('/api/workforce/actual', administrator.token, {
       action: 'review', segment_id: created.segment.id,
       expected_version: created.segment.version, decision: 'approved',
@@ -1136,6 +1136,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     const approved = await responseBody(reviewed, 'A2_ADMIN_REVIEW')
     assert.equal(approved.segment.review_status, 'approved')
     assert.equal(approved.segment.payroll_decision.state, 'admin_confirmed')
+    executionStage = 'read_approved_segment_actual'
     const actual = await pool.query(`
       select a.id, a.shift_id, a.staff_id, a.assignment_id, a.review_status,
         extract(epoch from (a.actual_end_at - a.actual_start_at))::integer as worked_seconds,
@@ -1435,6 +1436,16 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       `${JSON.stringify(evidence, null, 2)}\n`, { flag: 'wx' })
   } catch (error) {
     console.error(`A2_FAILURE_STAGE=${executionStage}`)
+    // Scalar-only diagnostics: no raw errors, response bodies, tokens or actor objects.
+    const safeScalar=value=>value===null||typeof value==='boolean'||(typeof value==='number'&&Number.isFinite(value))||
+      (typeof value==='string'&&(/^[A-Z][A-Z0-9_:]{2,120}$/u.test(value)||['approved','draft','admin_confirmed'].includes(value)))?value:null
+    const location=String(error?.stack??'').match(/rc19-w4-combined-hosted-probe\.integration\.mjs:(\d+):(\d+)/u)
+    const assertionCode=String(error?.message??'').match(/\b(?:COMBINED|A2|WORKFORCE|SHIFT|POSTGRES)_[A-Z0-9_]{3,110}(?::[A-Z0-9_]{3,100}){0,2}\b/u)?.[0]??null
+    console.error('COMBINED_FAILURE_DIAGNOSTIC '+JSON.stringify({stage:executionStage,
+      kind:['AssertionError','TypeError','ReferenceError','RangeError','SyntaxError','Error'].includes(error?.name)?error.name:'OTHER',
+      assertion_code:assertionCode,expected:safeScalar(error?.expected),actual:safeScalar(error?.actual),
+      operator:/^[A-Za-z]{2,30}$/u.test(error?.operator??'')?error.operator:null,
+      module_line:location?Number(location[1]):null}))
     const apiFailure=String(error?.message??'').match(/COMBINED_[A-Z_]+_HTTP_[0-9]{3}:([A-Z][A-Z0-9_]{3,100})/u)
     if(apiFailure) console.error(`COMBINED_API_FAILURE:${apiFailure[1]}`)
     if (executionStage === 'multi_segment_concurrent_assignment_and_stale_rollback') {

@@ -1196,9 +1196,13 @@ jobs:
           excluded = {"A2_FAILURE_STAGE","COMBINED_BROWSER_STAGE","COMBINED_BROWSER_FAILURE_KIND"}
           codes = [c for c in re.findall(r"\b((?:COMBINED|A2|SHIFT|SYNTHETIC|SEGMENT|LEADER|PAYROLL|WORKFORCE|POSTGRES|AUTHENTICATED|DATABASE|RUNTIME)_[A-Z0-9_]{3,110}(?::(?:HTTP_[0-9]{3}(?::[A-Z0-9_]{0,80})?|[0-9A-Z]{5}))?)\b", raw) if c not in excluded]
           http_codes = [c for c in codes if ":HTTP_" in c]
+          diagnostic_match=re.search(r"COMBINED_FAILURE_DIAGNOSTIC (\{[^\n]*\})",raw)
+          diagnostic=json.loads(diagnostic_match.group(1)) if diagnostic_match else {}
           api_code = re.search(r"COMBINED_API_FAILURE:([A-Z][A-Z0-9_]{3,100})", raw)
           code = api_code.group(1) if api_code else http_codes[0] if http_codes else (codes[0] if codes else ("BROWSER_" + browser_kind.group(1) if browser_kind else ("ERR_MODULE_NOT_FOUND" if "ERR_MODULE_NOT_FOUND" in raw else "UNRESOLVED")))
           result = {"status":"FAIL","full_06_05":False,"source_sha":"4319d7bc0de0300fd8ea5f337a6f1e3cc64b89e4","exit_code":int(exit_code),"module_sha256":digest,"failure_stage":stage.group(1) if stage else "unresolved","safe_error_code":code,"browser_substage":browser_stages[-1] if browser_stages else None,"browser_failure_kind":browser_kind.group(1) if browser_kind else None,"raw_log_in_artifact":False}
+          result['diagnostic']=diagnostic
+          if diagnostic.get('assertion_code'): result['safe_error_code']=diagnostic['assertion_code']
           Path(output).write_text(json.dumps(result))
           PY
             jq --slurpfile failure "$RUNNER_TEMP/rc19-w4-combined-failure.json" '
