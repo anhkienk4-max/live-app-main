@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "codex/rc19-w4-lane01-business-acceptance",
-    "head": "5aec6a324b1bfb126e436f54ae0014233c646b77",
+    "head": "3bc3ff2799053385247cd7009f6b4d93e5ef9207",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -652,5 +652,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-11-29T14:33:06Z"
+  "synced_at": "2026-11-29T15:37:25Z"
 }
