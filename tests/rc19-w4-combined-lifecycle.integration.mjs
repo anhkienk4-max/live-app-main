@@ -6,11 +6,15 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { chromium } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
-import { seedTemporalAgencyFixture, seedTemporalAttendanceFixture } from './rc19-w4-temporal-agency-fixture.mjs'
+import sharp from 'sharp'
+import { seedTemporalAgencyFixture } from './rc19-w4-temporal-agency-fixture.mjs'
 import { createAuthIdentity, isAuthBusinessIdentityConsistent, mapAuthIdentityToBusinessUser } from '../lib/auth/authIdentity.ts'
 import { createWorkforceActualHandler } from '../lib/server/workforceActualHandler.ts'
 import { createWorkforcePayrollHandler } from '../lib/server/workforcePayrollHandler.ts'
+import { createSelfAttendancePhotoGetHandler, createSelfAttendancePhotoPostHandler } from '../lib/server/selfAttendancePhotoHandler.ts'
+import { requirePermission } from '../lib/server/authGuards.ts'
 import { createSupabaseShiftRepository } from '../lib/services/supabaseShiftService.ts'
 import { createSupabaseScheduleImportPort } from '../lib/services/supabaseScheduleImportService.ts'
 import { summarizeImportResult } from '../lib/utils/scheduleImportBatch.ts'
@@ -140,6 +144,149 @@ async function seedActor(service, runtimeUrl, anonKey, name, permission, operati
   return { authUserId, businessUserId, email, permission, client: sessionClient, token }
 }
 
+function createSyntheticPhotoAdapter({ service, resolveUser, createScopeClient }) {
+  const files = new Map()
+  const destinations = new Set()
+  const driveFor = parentId => ({
+    read: async id => {
+      const file = files.get(id)
+      if (!file || file.parentId !== parentId) throw new Error('COMBINED_PHOTO_NOT_FOUND')
+      return file.bytes
+    },
+    getMetadata: async id => {
+      const file = files.get(id)
+      if (!file || file.parentId !== parentId) throw new Error('COMBINED_PHOTO_NOT_FOUND')
+      return { id, name: file.name, size_bytes: file.bytes.byteLength, parent_ids: [parentId] }
+    },
+    delete: async id => { files.delete(id) },
+  })
+  const options = {
+    authorize: request => requirePermission(request, 'attendance.record_own', resolveUser,
+      async () => createScopeClient(request)),
+    createAdmin: () => service,
+    createSession: async request => createScopeClient(request),
+    createDrive: parentId => driveFor(parentId),
+    prepareDestination: async (_client, input) => {
+      const parentId = `synthetic-combined-${input.eventKind}-${randomUUID()}`
+      destinations.add(parentId)
+      const storage = { upload: async asset => {
+        const id = `synthetic-combined-file-${randomUUID()}`
+        const bytes = new Uint8Array(asset.content)
+        assert.equal(bytes.byteLength, asset.size_bytes, 'COMBINED_PHOTO_SIZE_MISMATCH')
+        assert.equal(asset.external_parent_id, parentId, 'COMBINED_PHOTO_PARENT_MISMATCH')
+        files.set(id, { bytes, name: asset.name, parentId })
+        return { asset: { provider: 'google_drive', external_file_id: id,
+          external_parent_id: parentId, name: asset.name, mime_type: asset.mime_type,
+          size_bytes: bytes.byteLength } }
+      } }
+      return { drive: driveFor(parentId), storage, parentId, folderPath: `synthetic-combined/${input.eventKind}` }
+    },
+  }
+  return {
+    files,
+    parents: destinations,
+    post: createSelfAttendancePhotoPostHandler(options),
+    get: createSelfAttendancePhotoGetHandler(options),
+  }
+}
+
+async function submitCombinedAttendance(handler, actor, shiftId, assignmentId, eventKind, requestId = randomUUID()) {
+  const background = eventKind === 'check_in' ? '#b84a32' : '#315ab8'
+  const bytes = await sharp({ create: { width: 8, height: 8, channels: 3, background } }).jpeg().toBuffer()
+  const form = new FormData()
+  form.set('shift_id', shiftId)
+  form.set('role', 'technical')
+  form.set('event_kind', eventKind)
+  form.set('request_id', requestId)
+  form.set('assignment_id', assignmentId)
+  form.set('capture_source', eventKind === 'check_in' ? 'camera' : 'file_picker')
+  form.set('file', new File([bytes], 'synthetic.jpg', { type: 'image/jpeg' }))
+  const response = await handler(new Request('http://127.0.0.1/api/workforce/self-attendance-photo', {
+    method: 'POST', headers: { Origin: 'http://127.0.0.1', Authorization: `Bearer ${actor.token}` }, body: form,
+  }))
+  return { response, body: await response.json(), requestId }
+}
+
+async function executeCalendarAndLiveBrowser({ member, outsider, shift, shiftDate, marker, applicationSha }) {
+  const appOrigin = required('RC19_W4_NEXT_BASE_URL')
+  assert.equal(required('RC19_W4_EXPECTED_APPLICATION_SHA'), applicationSha,
+    'COMBINED_BROWSER_APPLICATION_SHA_MISMATCH')
+  const appUrl = new URL(appOrigin)
+  assert.equal(appUrl.protocol, 'http:')
+  assert.ok(['127.0.0.1', 'localhost', '::1'].includes(appUrl.hostname), 'COMBINED_BROWSER_URL_NOT_LOOPBACK')
+  assert.equal(appUrl.port, '3000', 'COMBINED_BROWSER_PORT_MISMATCH')
+  const browser = await chromium.launch({ headless: true })
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const observations = { authenticated: false, calendar_shift_visible: false,
+    calendar_segment_detail_visible: false, live_shift_selected: false, live_link_saved: false,
+    invalid_live_link_rejected: false, unassigned_calendar_denied: false, unassigned_live_denied: false }
+  try {
+    const loginAs = async (targetPage, actor) => {
+      await targetPage.goto(new URL('/login', appOrigin).href, { waitUntil: 'domcontentloaded' })
+      await targetPage.locator('[data-testid="email-input"], [data-testid="login-email"], input[type="email"]')
+        .first().fill(actor.email)
+      await targetPage.locator('[data-testid="password-input"], [data-testid="login-password"], input[type="password"]')
+        .first().fill(actor.password)
+      await targetPage.locator('[data-testid="email-login-btn"], [data-testid="login-submit"], button[type="submit"]')
+        .first().click()
+      await targetPage.waitForURL(url => !url.pathname.endsWith('/login'), { timeout: 20_000 })
+    }
+    await loginAs(page, member)
+    observations.authenticated = true
+
+    await page.goto(new URL(`/calendar?tab=calendar&calendar_view=month&calendar_date=${shiftDate}`, appOrigin).href)
+    const event = page.getByTestId(`calendar-event-${shift.id}`)
+    await event.waitFor({ state: 'visible', timeout: 20_000 })
+    observations.calendar_shift_visible = true
+    await event.click()
+    const preview = page.getByRole('dialog')
+    await preview.waitFor({ state: 'visible', timeout: 20_000 })
+    await preview.getByRole('button', { name: /View Full Shift|Xem ca đầy đủ/i }).click()
+    const detail = page.getByTestId('shift-detail-modal')
+    await detail.waitFor({ state: 'visible', timeout: 20_000 })
+    await detail.getByTestId('shift-detail-segments-section').waitFor({ state: 'visible', timeout: 15_000 })
+    await detail.getByTestId('detail-segment-row-1').waitFor({ state: 'visible', timeout: 15_000 })
+    observations.calendar_segment_detail_visible = true
+
+    await page.goto(new URL('/live', appOrigin).href)
+    const liveCard = page.getByTestId(`open-live-session-${shift.id}`)
+    await liveCard.waitFor({ state: 'visible', timeout: 20_000 })
+    await liveCard.click()
+    await page.getByTestId('live-stream-panel').waitFor({ state: 'visible', timeout: 20_000 })
+    observations.live_shift_selected = true
+    await page.getByTestId('edit-live-link').click()
+    const liveUrl = `https://www.tiktok.com/@combined_${marker.toLowerCase()}/live`
+    await page.getByTestId('monitor-live-link-input').fill(liveUrl)
+    await page.getByTestId('save-monitor-live-link').click()
+    await page.getByTestId('live-platform-link').filter({ hasText: new URL(liveUrl).pathname }).waitFor({ timeout: 20_000 })
+    observations.live_link_saved = true
+    await page.getByTestId('edit-live-link').click()
+    await page.getByTestId('monitor-live-link-input').fill('https://unapproved.example.invalid/live')
+    await page.getByTestId('save-monitor-live-link').click()
+    await page.getByTestId('live-link-save-error').waitFor({ state: 'visible', timeout: 10_000 })
+    observations.invalid_live_link_rejected = true
+
+    const outsiderContext = await browser.newContext()
+    try {
+      const outsiderPage = await outsiderContext.newPage()
+      await loginAs(outsiderPage, outsider)
+      await outsiderPage.goto(new URL(`/calendar?tab=calendar&calendar_view=month&calendar_date=${shiftDate}`, appOrigin).href)
+      await outsiderPage.locator('[data-route-readiness="ready"]').waitFor({ state: 'visible', timeout: 20_000 })
+      observations.unassigned_calendar_denied = await outsiderPage.getByTestId(`calendar-event-${shift.id}`).count() === 0
+      await outsiderPage.goto(new URL('/live', appOrigin).href)
+      await outsiderPage.getByText('Danh sách phiên live trong ngày').waitFor({ state: 'visible', timeout: 20_000 })
+      observations.unassigned_live_denied = await outsiderPage.getByTestId(`open-live-session-${shift.id}`).count() === 0
+    } finally {
+      await outsiderContext.close()
+    }
+    return { observations, liveUrl }
+  } finally {
+    await context.close()
+    await browser.close()
+  }
+}
+
 test('RC19 W4 combined: authenticated import through approved actual work on the same segment', async () => {
   const actualApplicationSha = execFileSync('git', ['rev-parse', 'HEAD'], {
     cwd: process.cwd(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
@@ -179,18 +326,19 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       .select('marker').eq('marker', marker), 'POSTGREST_RUNTIME_MARKER_READBACK')
     assert.equal(postgrestMarker.length, 1, 'POSTGREST_DATABASE_IDENTITY_MISMATCH')
 
-    const [creator, administrator, leader, member] = await Promise.all([
+    const [creator, administrator, leader, member, outsider] = await Promise.all([
       seedActor(service, runtimeUrl, anonKey, 'FixtureAdmin', 'admin'),
       seedActor(service, runtimeUrl, anonKey, 'PayrollAdmin', 'admin'),
       seedActor(service, runtimeUrl, anonKey, 'PayrollLeader', 'leader'),
       seedActor(service, runtimeUrl, anonKey, 'Worker', 'member', ['technical']),
+      seedActor(service, runtimeUrl, anonKey, 'UnassignedWorker', 'member', ['technical']),
     ])
     actorIdentities = {
       fixture_admin: creator.businessUserId, approving_admin: administrator.businessUserId,
-      leader: leader.businessUserId, member: member.businessUserId,
+      leader: leader.businessUserId, member: member.businessUserId, outsider: outsider.businessUserId,
     }
     executionStage = 'provision_scoped_fixtures'
-    const sessions = new Map([creator, administrator, leader, member].map(actor => [actor.token, actor.client]))
+    const sessions = new Map([creator, administrator, leader, member, outsider].map(actor => [actor.token, actor.client]))
     const resolveUser = async request => {
       const token = request.headers.get('authorization')?.replace(/^Bearer\s+/iu, '')
       if (!token) return null
@@ -234,24 +382,29 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       }), `LEADER_SCOPE_GRANT_${scopeKey}`)
     }
 
-    const latestBusinessDateParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    const localPartsAt = value => Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
-    }).formatToParts(new Date()).map(part => [part.type, part.value]))
-    const latestBusinessDate = `${latestBusinessDateParts.year}-${latestBusinessDateParts.month}-${latestBusinessDateParts.day}`
-    const candidateDate = await pool.query(`
-      select d::date::text as date
-      from generate_series(date '2026-11-10', $1::date - interval '2 day', interval '1 day') d
-      where not exists (
-        select 1 from public.workforce_payroll_periods p
-        where p.period_start = d::date and p.period_end = d::date
-      )
-      order by d desc limit 1
-    `, [latestBusinessDate])
-    assert.ok(candidateDate.rows[0]?.date, 'NO_UNUSED_TEMPORAL_PAYROLL_PERIOD_DATE')
-    const shiftDate = candidateDate.rows[0].date
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(value).map(part => [part.type, part.value]))
+    const minuteFloor = value => new Date(Math.floor(value.getTime() / 60_000) * 60_000)
+    const scheduledStart = minuteFloor(new Date(Date.now() - 120 * 60_000))
+    const scheduledEnd = minuteFloor(new Date(Date.now() + 60 * 60_000))
+    const startParts = localPartsAt(scheduledStart)
+    const endParts = localPartsAt(scheduledEnd)
+    const shiftDate = `${startParts.year}-${startParts.month}-${startParts.day}`
+    const localTime = parts => `${parts.hour}:${parts.minute}`
+    const actualStartAt = scheduledStart.toISOString()
+    const actualEndAt = minuteFloor(new Date()).toISOString()
+    const actualWorkedSeconds = Math.floor((Date.parse(actualEndAt) - Date.parse(actualStartAt)) / 1000)
+    assert.ok(actualWorkedSeconds > 0, 'COMBINED_ACTUAL_WORK_WINDOW_NOT_STARTED')
+    const unusedPayrollDate = await pool.query(`
+      select not exists (select 1 from public.workforce_payroll_periods p
+        where p.period_start <= $1::date and p.period_end >= $1::date) as available
+    `, [shiftDate])
+    assert.equal(unusedPayrollDate.rows[0]?.available, true, 'NO_UNUSED_PAYROLL_PERIOD_DATE_FOR_CURRENT_SHIFT')
     const parsed = normalizeScheduleImportResult(parseScheduleRows([{
       Date: shiftDate,
-      Time: '00:00 - 23:59',
+      Time: `${localTime(startParts)} - ${localTime(endParts)}`,
       Brand: brandName,
       Platform: platformName,
       'Shift title': `Temporal payroll ${marker}`,
@@ -263,7 +416,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       'Support count': 0,
       'Technical count': 1,
       custom_fields: {
-        'Khung nhân sự': 'K01 07:00 - 09:00 H0 T0 KT1',
+        'Khung nhân sự': `K01 ${localTime(startParts)} - ${localTime(endParts)} H0 T0 KT1`,
         'Số khung': '1',
       },
     }], {
@@ -311,13 +464,112 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.ok(transitioned, 'SHIFT_FIXTURE_PREPARING_FAILED')
     transitioned = await shiftRepository.update(shift.id, { status: 'live' }, false, transitioned.version)
     assert.ok(transitioned, 'SHIFT_FIXTURE_LIVE_FAILED')
+    executionStage = 'authenticated_calendar_and_live_monitoring'
+    const browserEvidence = await executeCalendarAndLiveBrowser({ member, outsider, shift, shiftDate, marker,
+      applicationSha: actualApplicationSha })
+    assert.ok(Object.values(browserEvidence.observations).every(Boolean), 'COMBINED_BROWSER_ACTION_INCOMPLETE')
+    const liveLinkAuthReadback = requireOk(await member.client.from('shifts').select('live_link,version')
+      .eq('id', shift.id).single(), 'COMBINED_LIVE_LINK_AUTHENTICATED_READBACK')
+    assert.equal(liveLinkAuthReadback.live_link, browserEvidence.liveUrl, 'COMBINED_LIVE_LINK_AUTH_READBACK_MISMATCH')
+    const liveLinkPgReadback = await pool.query('select id,live_link,version,status from public.shifts where id=$1', [shift.id])
+    assert.equal(liveLinkPgReadback.rows.length, 1, 'COMBINED_LIVE_LINK_POSTGRES_CARDINALITY')
+    assert.equal(liveLinkPgReadback.rows[0].live_link, browserEvidence.liveUrl, 'COMBINED_LIVE_LINK_POSTGRES_MISMATCH')
+    assert.equal(liveLinkPgReadback.rows[0].status, 'live')
+    const liveLinkVersion = liveLinkPgReadback.rows[0].version
+    const outsiderLiveMutation = await outsider.client.rpc('update_shift_live_link', {
+      p_shift_id: shift.id, p_live_link: 'https://www.tiktok.com/@unauthorized/live',
+      p_expected_version: liveLinkVersion,
+    })
+    assert.ok(outsiderLiveMutation.error, 'COMBINED_UNASSIGNED_LIVE_LINK_MUTATION_ALLOWED')
+    const afterDeniedLiveMutation = await pool.query('select live_link,version from public.shifts where id=$1', [shift.id])
+    assert.deepEqual(afterDeniedLiveMutation.rows,
+      [{ live_link: browserEvidence.liveUrl, version: liveLinkVersion }], 'COMBINED_LIVE_LINK_DENIAL_DID_NOT_ROLL_BACK')
+
+    executionStage = 'authenticated_attendance_check_in_out'
+    const oldFlags = { feature: process.env.FEATURE_SELF_ATTENDANCE_PHOTO, storage: process.env.FILE_STORAGE_ENABLED }
+    process.env.FEATURE_SELF_ATTENDANCE_PHOTO = 'true'
+    process.env.FILE_STORAGE_ENABLED = 'true'
+    const photoAdapter = createSyntheticPhotoAdapter({ service, resolveUser, createScopeClient })
+    let attendancePgReadback = []
+    let attendanceDenial = null
+    let foreignPhotoStatus = null
+    let outsiderAttendanceRows = null
+    try {
+      const deniedOutsider = await submitCombinedAttendance(photoAdapter.post, outsider, shift.id, assignment.id, 'check_in')
+      assert.notEqual(deniedOutsider.response.status, 200, 'COMBINED_UNASSIGNED_ATTENDANCE_ALLOWED')
+      attendanceDenial = { http_status: deniedOutsider.response.status,
+        error_code: deniedOutsider.body?.error?.code ?? null }
+      const checkIn = await submitCombinedAttendance(photoAdapter.post, member, shift.id, assignment.id, 'check_in')
+      assert.equal(checkIn.response.status, 200, `COMBINED_CHECK_IN_HTTP_${checkIn.response.status}:${checkIn.body?.error?.code ?? ''}`)
+      const checkInRetry = await submitCombinedAttendance(photoAdapter.post, member, shift.id, assignment.id,
+        'check_in', checkIn.requestId)
+      assert.equal(checkInRetry.response.status, 200, 'COMBINED_CHECK_IN_RETRY_DENIED')
+      assert.equal(checkInRetry.body.event?.event_id, checkIn.body.event?.event_id,
+        'COMBINED_CHECK_IN_RETRY_CREATED_DUPLICATE')
+      const checkOut = await submitCombinedAttendance(photoAdapter.post, member, shift.id, assignment.id, 'check_out')
+      assert.equal(checkOut.response.status, 200, `COMBINED_CHECK_OUT_HTTP_${checkOut.response.status}:${checkOut.body?.error?.code ?? ''}`)
+      const authenticatedEvents = requireOk(await member.client.rpc('get_my_self_attendance', {
+        p_shift_id: shift.id, p_limit: 10,
+      }), 'COMBINED_AUTHENTICATED_ATTENDANCE_READBACK')
+      assert.equal(authenticatedEvents.length, 2, 'COMBINED_AUTHENTICATED_ATTENDANCE_COUNT')
+      assert.deepEqual(new Set(authenticatedEvents.map(event => event.event)), new Set(['check_in', 'check_out']))
+      assert.ok(authenticatedEvents.every(event => event.staff_id === member.businessUserId
+        && event.shift_id === shift.id && event.assignment_id === assignment.id))
+      assert.equal(photoAdapter.files.size, 2, 'COMBINED_ATTENDANCE_REPLAY_CREATED_DUPLICATE_PHOTO')
+      assert.ok(authenticatedEvents.every(event => event.verification_status === 'pending_verification'))
+      const attendanceIds = authenticatedEvents.map(event => event.id)
+      const foreignPhotoRead = await photoAdapter.get(new Request(
+        `http://127.0.0.1/api/workforce/self-attendance-photo?event_id=${attendanceIds[0]}`,
+        { headers: { Authorization: `Bearer ${outsider.token}` } },
+      ))
+      assert.equal(foreignPhotoRead.status, 403, 'COMBINED_FOREIGN_PHOTO_READ_ALLOWED')
+      foreignPhotoStatus = foreignPhotoRead.status
+      attendancePgReadback = (await pool.query(`select e.id,e.request_id,e.shift_id,e.staff_id,e.assignment_id,
+          e.event_kind,e.recorded_at,e.verification_status,p.external_file_id,p.external_parent_id,
+          p.size_bytes,p.checksum_sha256,p.provider
+        from public.self_attendance_events e join public.self_attendance_photo_evidence p
+          on p.request_id=e.request_id where e.id::text = any($1) order by e.event_kind`, [attendanceIds])).rows
+      assert.equal(attendancePgReadback.length, 2, 'COMBINED_ATTENDANCE_POSTGRES_CARDINALITY')
+      for (const row of attendancePgReadback) {
+        assert.equal(row.shift_id, shift.id)
+        assert.equal(row.staff_id, member.businessUserId)
+        assert.equal(row.assignment_id, assignment.id)
+        assert.equal(row.verification_status, 'pending_verification')
+        assert.equal(row.provider, 'google_drive', 'COMBINED_PHOTO_METADATA_PROVIDER_CONTRACT')
+        assert.ok(photoAdapter.files.has(row.external_file_id), 'COMBINED_PHOTO_BYTES_NOT_IN_SYNTHETIC_ADAPTER')
+        assert.ok(photoAdapter.parents.has(row.external_parent_id), 'COMBINED_PHOTO_PARENT_NOT_ISOLATED')
+        const photoReadback = await photoAdapter.get(new Request(
+          `http://127.0.0.1/api/workforce/self-attendance-photo?event_id=${row.id}`,
+          { headers: { Authorization: `Bearer ${member.token}` } },
+        ))
+        assert.equal(photoReadback.status, 200, 'COMBINED_MEMBER_PHOTO_READBACK_DENIED')
+        const bytes = new Uint8Array(await photoReadback.arrayBuffer())
+        assert.equal(bytes.byteLength, row.size_bytes)
+        assert.equal(createHash('sha256').update(bytes).digest('hex'), row.checksum_sha256)
+      }
+      const outsiderAttendance = await pool.query(`select count(*)::integer as count
+        from public.self_attendance_events where shift_id=$1 and staff_id=$2`, [shift.id, outsider.businessUserId])
+      assert.equal(outsiderAttendance.rows[0]?.count, 0, 'COMBINED_UNAUTHORIZED_ATTENDANCE_MUTATION_NOT_ROLLED_BACK')
+      outsiderAttendanceRows = outsiderAttendance.rows[0]?.count ?? null
+      const freshMemberClient = createClient(runtimeUrl, anonKey, {
+        auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+      })
+      const reauthenticated = await freshMemberClient.auth.signInWithPassword({ email: member.email, password: member.password })
+      assert.ifError(reauthenticated.error)
+      const reauthenticatedEvents = requireOk(await freshMemberClient.rpc('get_my_self_attendance', {
+        p_shift_id: shift.id, p_limit: 10,
+      }), 'COMBINED_REAUTHENTICATED_ATTENDANCE_READBACK')
+      assert.deepEqual(new Set(reauthenticatedEvents.map(event => event.id)), new Set(attendanceIds),
+        'COMBINED_ATTENDANCE_NOT_PERSISTED_ACROSS_REAUTH')
+      await freshMemberClient.auth.signOut()
+    } finally {
+      if (oldFlags.feature === undefined) delete process.env.FEATURE_SELF_ATTENDANCE_PHOTO
+      else process.env.FEATURE_SELF_ATTENDANCE_PHOTO = oldFlags.feature
+      if (oldFlags.storage === undefined) delete process.env.FILE_STORAGE_ENABLED
+      else process.env.FILE_STORAGE_ENABLED = oldFlags.storage
+    }
     transitioned = await shiftRepository.update(shift.id, { status: 'completed' }, false, transitioned.version)
     assert.ok(transitioned, 'SHIFT_FIXTURE_COMPLETION_FAILED')
-
-    const startMoment = new Date(`${shiftDate}T06:43:00+07:00`).toISOString()
-    const endMoment = new Date(`${shiftDate}T09:05:00+07:00`).toISOString()
-    await seedTemporalAttendanceFixture({ service, databaseContainer, marker, shiftId: shift.id,
-      staffId: member.businessUserId, assignmentId: assignment.id, start: startMoment, end: endMoment })
 
     const report = requireOk(await creator.client.rpc('create_report', { p_data: {
       shift_id: shift.id, dashboard_platform: 'other', revenue: 0, orders: 0,
@@ -356,19 +608,23 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       createScopeClient,
     })
     executionStage = 'segment_boundary_denials'
-    const attemptOutsideSegment = async (start, end) => actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
+    const attemptOutsideSegment = async (startAt, endAt) => actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
       action: 'record', shift_id: shift.id, staff_id: member.businessUserId,
       operational_role: 'technical', assignment_id: assignment.id,
       event_kind: 'worked', coverage_kind: 'planned',
-      actual_start_at: new Date(`${shiftDate}T${start}+07:00`).toISOString(),
-      actual_end_at: new Date(`${shiftDate}T${end}+07:00`).toISOString(),
+      actual_start_at: startAt,
+      actual_end_at: endAt,
       evidence_note: 'Synthetic segment boundary denial acceptance',
     }))
     const beforeBoundary = await pool.query('select count(*)::integer as count from public.workforce_actual_segments where assignment_id=$1', [assignment.id])
-    const earlyBoundary = await attemptOutsideSegment('06:59:59', '07:30:00')
+    const segmentStartAt = Date.parse(staffingSegment.start_at)
+    const segmentEndAt = Date.parse(staffingSegment.end_at)
+    const earlyBoundary = await attemptOutsideSegment(new Date(segmentStartAt - 1000).toISOString(),
+      new Date(segmentStartAt + 30 * 60_000).toISOString())
     assert.equal(earlyBoundary.status, 409, 'A2_EARLY_SEGMENT_BOUNDARY_NOT_DENIED')
     assert.equal((await earlyBoundary.json()).error.code, 'WORKFORCE_ACTUAL_CONFLICT_OR_INVALID')
-    const lateBoundary = await attemptOutsideSegment('08:30:00', '09:00:01')
+    const lateBoundary = await attemptOutsideSegment(new Date(segmentEndAt - 30 * 60_000).toISOString(),
+      new Date(segmentEndAt + 1000).toISOString())
     assert.equal(lateBoundary.status, 409, 'A2_LATE_SEGMENT_BOUNDARY_NOT_DENIED')
     assert.equal((await lateBoundary.json()).error.code, 'WORKFORCE_ACTUAL_CONFLICT_OR_INVALID')
     const afterBoundary = await pool.query('select count(*)::integer as count from public.workforce_actual_segments where assignment_id=$1', [assignment.id])
@@ -378,8 +634,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       action: 'record', shift_id: shift.id, staff_id: member.businessUserId,
       operational_role: 'technical', assignment_id: assignment.id,
       event_kind: 'worked', coverage_kind: 'planned',
-      actual_start_at: new Date(`${shiftDate}T07:00:00+07:00`).toISOString(),
-      actual_end_at: new Date(`${shiftDate}T09:00:00+07:00`).toISOString(),
+      actual_start_at: actualStartAt,
+      actual_end_at: actualEndAt,
       evidence_note: 'Synthetic segment worked time excluding preparation',
     }))
     const created = await responseBody(recorded, 'A2_RECORD', 201)
@@ -408,7 +664,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.equal(row.assignment_id, assignment.id)
     assert.equal(row.staffing_segment_id, staffingSegment.id)
     assert.equal(row.segment_index, 1)
-    assert.equal(row.worked_seconds, 7200, 'A2_PREPARATION_NOT_PAYABLE')
+    assert.equal(row.worked_seconds, actualWorkedSeconds, 'COMBINED_ACTUAL_WORK_SECONDS_MISMATCH')
     assert.equal(row.review_status, 'approved')
     assert.equal(row.line_count, 0, 'A2_APPROVAL_DOES_NOT_CREATE_PAYROLL')
     executionStage = 'reporting_readback'
@@ -471,14 +727,29 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.equal(lockedRecalc.status, 409, 'COMBINED_LOCKED_RECALC_NOT_DENIED')
     assert.deepEqual(await readLines(), lines, 'COMBINED_LOCKED_PAYROLL_CHANGED')
     mkdirSync(evidenceDir, { recursive: true })
-    const evidence = { schema: 'rc19-w4-combined-lifecycle-partial/v1', status: 'BLOCKED',
-      remaining: ['calendar_browser', 'authenticated_attendance', 'live_monitoring'],
-      attendance_fixture_scope: 'Synthetic seeded evidence; actual authenticated check-in/out was not executed.',
+    const evidence = { schema: 'rc19-w4-combined-lifecycle/v2', status: 'SCOPED_PASS',
+      scope: 'One marked disposable fixture linked across import, Calendar, staffing, assignment, attendance, actual work, approval, Payroll, Reporting and Live Monitoring.',
+      limitations: ['Photo bytes use the in-process synthetic Drive-contract adapter; this is not Google Drive G11 evidence.',
+        'This executable scenario does not by itself close every canonical Delta A/B/C/D criterion or the full 06.05 acceptance.'],
+      steps: { import: 'PASS', calendar_browser: 'PASS', staffing: 'PASS', assignment: 'PASS',
+        authenticated_attendance: 'PASS', actual_work: 'PASS', approval: 'PASS', payroll: 'PASS',
+        reporting: 'PASS', live_monitoring: 'PASS' },
       application_sha: actualApplicationSha, module_sha256: testModuleSha256,
       runtime_marker: marker, actor_business_user_ids: actorIdentities,
       fixture: { batch_id: batch.id, shift_id: shift.id, segment_id: staffingSegment.id, assignment_id: assignment.id, actor_id: member.businessUserId, brand_id: brandId },
       import_postgres_readback: importReadback.rows[0],
       report_postgres_readback: reportReadback.rows[0], payroll_postgres_readback: { period: lockedPeriod.rows[0], line: lines[0] },
+      attendance: { authenticated_actions: ['check_in', 'check_out'], relogin_readback_count: 2,
+        photo_adapter: 'synthetic-disposable-only', postgres_readback: attendancePgReadback },
+      browser: browserEvidence.observations,
+      live_monitoring_postgres_readback: { before_denial: liveLinkPgReadback.rows[0],
+        after_unassigned_mutation_denial: afterDeniedLiveMutation.rows[0] },
+      negative_authorization: { unassigned_calendar_and_live: browserEvidence.observations.unassigned_calendar_denied
+          && browserEvidence.observations.unassigned_live_denied,
+        invalid_live_link_rejected: browserEvidence.observations.invalid_live_link_rejected,
+        live_link_rpc_error: outsiderLiveMutation.error?.code ?? 'DENIED',
+        attendance_denial: attendanceDenial, outsider_attendance_rows: outsiderAttendanceRows,
+        foreign_photo_http_status: foreignPhotoStatus },
       expected: { worked_seconds: 7200, payroll_lines_before_calculation: 0 },
       postgres_readback: row, boundary_denials: { before_segment_status: earlyBoundary.status,
         after_segment_status: lateBoundary.status, rows_before: beforeBoundary.rows[0].count,
