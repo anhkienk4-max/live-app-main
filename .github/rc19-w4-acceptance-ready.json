@@ -1,8 +1,8 @@
 {
-  "application_sha": "3b833d4c1259f4fa707eb95daa3612deb775a42c",
-  "harness_sha": "d82a4c9bd878a50fd7a669d9ce072bcbc8c6f2b0",
+  "application_sha": "6205654b46fb27dd0675794701771cc042a9aedf",
+  "harness_sha": "929a6d1745a662f15b99a2964c317c242f1ac99f",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "browser-d01-d02-fresh-scheduled-fixture-guard",
-  "browser_grep": "D01|D02",
+  "diagnostic_batch": "browser-d03-d08-pass-swap-neutrality",
+  "browser_grep": "D03|D08",
   "reviewed": true
 }
