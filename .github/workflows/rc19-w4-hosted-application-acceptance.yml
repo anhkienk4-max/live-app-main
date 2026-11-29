@@ -32,7 +32,7 @@ on:
         default: false
         type: boolean
       browser_grep:
-        description: Bounded diagnostic Playwright grep; approved SWAP, D01/D02 fixture or D03/D08 neutrality regression only
+        description: Bounded diagnostic Playwright grep; approved SWAP, D01/D02 fixture, D03/D08 neutrality or D06 draft relogin regression only
         required: false
         type: string
       targeted_batch:
@@ -1359,7 +1359,7 @@ jobs:
               echo "::error::A targeted browser selector is allowed only in the separately requested diagnostic mode"; exit 1;
             }
             case "$REQUESTED_BROWSER_GREP" in
-              'SWAP-01|SWAP-03|SWAP-04'|'D01|D02'|'D03|D08') ;;
+              'SWAP-01|SWAP-03|SWAP-04'|'D01|D02'|'D03|D08'|'D06') ;;
               *) echo "::error::Browser selector is outside the reviewed diagnostic allowlist"; exit 1 ;;
             esac
             export RC19_W4_BROWSER_GREP="$REQUESTED_BROWSER_GREP"
@@ -1411,7 +1411,7 @@ jobs:
                 "$RUNNER_TEMP/rc19-w4-app-artifact/diagnostic-failed.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               echo "::warning::The bounded diagnostic entrypoint failed with $failure_code; sanitized runtime evidence is retained."
               echo "Application diagnostic code: $failure_code" >> "$GITHUB_STEP_SUMMARY"
-              if [[ -n "$TARGETED_BATCH" || "$REQUESTED_BROWSER_GREP" == 'D01|D02' || "$REQUESTED_BROWSER_GREP" == 'D03|D08' ]]; then exit 1; fi
+              if [[ -n "$TARGETED_BATCH" || "$REQUESTED_BROWSER_GREP" == 'D01|D02' || "$REQUESTED_BROWSER_GREP" == 'D03|D08' || "$REQUESTED_BROWSER_GREP" == 'D06' ]]; then exit 1; fi
               exit 0
             fi
             jq '.steps.application = {status:"failed",code:"LANE01_ACCEPTANCE_FAILED"}' \
@@ -1436,7 +1436,7 @@ jobs:
               jq --argjson requested "$RUN_BROWSER_UAT" '.scope="application-runtime-diagnostic" | .strict_acceptance=false | .browser_uat_requested=$requested' \
                 "$RUNNER_TEMP/rc19-w4-app-artifact/diagnostic-invalid.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               echo "::warning::The diagnostic report did not prove exact-SHA Auth and canonical identity; strict acceptance remains unrun."
-              if [[ -n "$TARGETED_BATCH" || "$REQUESTED_BROWSER_GREP" == 'D01|D02' || "$REQUESTED_BROWSER_GREP" == 'D03|D08' ]]; then exit 1; fi
+              if [[ -n "$TARGETED_BATCH" || "$REQUESTED_BROWSER_GREP" == 'D01|D02' || "$REQUESTED_BROWSER_GREP" == 'D03|D08' || "$REQUESTED_BROWSER_GREP" == 'D06' ]]; then exit 1; fi
               exit 0
             }
             if [[ "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
@@ -1571,6 +1571,30 @@ jobs:
                 "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d03-d08-target.json"
               mv "$RUNNER_TEMP/rc19-w4-app-artifact/d03-d08-target.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               [[ "$neutrality_status" == "SCOPED_PASS" ]] || exit 1
+            fi
+            if [[ "$REQUESTED_BROWSER_GREP" == 'D06' ]]; then
+              draft_status="FAIL"
+              if jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" '
+                .application_sha == $sha and .runtime_database_marker == $marker and
+                .database_binding.runtime_marker_match == true and .database_binding.application_target_match == true and
+                .browser_uat.ran == true and .browser_uat.passed == true and .browser_uat.authenticated == true and
+                .browser_uat.expected == 1 and .browser_uat.failed == 0 and .browser_uat.skipped == 0 and .browser_uat.flaky == 0 and
+                ([.browser_cases[].case_id] | sort) == ["D06"] and
+                all(.browser_cases[]; .status == "PASS" and .browser_interaction.authenticated == true and
+                  .browser_interaction.interaction_count > 0 and .database_readback.status == "passed" and .database_readback.matches_expected == true) and
+                ([.cases[] | select(.case_id == "operational-note-draft-submit-review-revisions" and .status == "PASS" and
+                  .actual.rpc_code == "DRAFT_EDIT_SUBMIT_REVIEW_OK" and .actual.diagnostics.fresh_session == true and
+                  .actual.diagnostics.prior_session_cleared == true and .actual.diagnostics.shift_a_b_a_readback == true and
+                  .actual.diagnostics.wrong_shift_denial == "NOTE_SHIFT_IMMUTABLE" and
+                  .actual.diagnostics.original_revision_count == 4 and .actual.diagnostics.other_draft_revision_count == 1 and
+                  .actual.diagnostics.exact_draft_rows == 2 and
+                  .database_readback.status == "passed" and .database_readback.matches_expected == true and
+                  .negative_authorization.tested == true and .negative_authorization.passed == true)] | length) == 1
+              ' "$report" >/dev/null; then draft_status="SCOPED_PASS"; fi
+              jq --arg status "$draft_status" '.steps.target_browser={status:$status,required_cases:["D06"],required_backend:"operational-note-draft-submit-review-revisions",full_06_03:false,evidence_source:"lane01-acceptance.json"}' \
+                "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d06-target.json"
+              mv "$RUNNER_TEMP/rc19-w4-app-artifact/d06-target.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+              [[ "$draft_status" == "SCOPED_PASS" ]] || exit 1
             fi
             if [[ "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
               [[ "$lifecycle_status" == "PASS" && "$temporal_status" == "PASS" ]] || exit 1
