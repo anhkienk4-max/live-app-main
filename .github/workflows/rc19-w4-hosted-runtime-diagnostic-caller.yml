@@ -32,7 +32,7 @@ jobs:
       - name: Verify exact application and reusable harness pins
         id: reviewed
         env:
-          PINNED_HARNESS_SHA: b180cf81a0d6cb17970986681149124b3498dcc0
+          PINNED_HARNESS_SHA: 2add14033f50ae2ea099481b74911140bcf1183d
         run: |
           set -euo pipefail
           marker=.github/rc19-w4-runtime-diagnostic.json
@@ -52,7 +52,7 @@ jobs:
           git cat-file -e "${application_sha}^{commit}"
           git cat-file -e "${harness_sha}:.github/workflows/rc19-w4-hosted-application-acceptance.yml"
           git show "${harness_sha}:.github/workflows/rc19-w4-hosted-application-acceptance.yml" \
-            | grep -q 'diagnostic_only:' || { echo "::error::Pinned harness lacks bounded diagnostic mode"; exit 1; }
+            | grep 'diagnostic_only:' > /dev/null || { echo "::error::Pinned harness lacks bounded diagnostic mode"; exit 1; }
           echo "application_sha=$application_sha" >> "$GITHUB_OUTPUT"
           echo "browser_uat=$browser_uat" >> "$GITHUB_OUTPUT"
 
@@ -60,9 +60,9 @@ jobs:
     name: Call exact-SHA bounded disposable runtime diagnostic
     needs: verify-diagnostic-pins
     if: github.ref == 'refs/heads/integration/rc19-w4-codex02'
-    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@b180cf81a0d6cb17970986681149124b3498dcc0
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@2add14033f50ae2ea099481b74911140bcf1183d
     with:
-      harness_sha: b180cf81a0d6cb17970986681149124b3498dcc0
+      harness_sha: 2add14033f50ae2ea099481b74911140bcf1183d
       application_sha: ${{ needs.verify-diagnostic-pins.outputs.application_sha }}
       run_browser_uat: ${{ fromJSON(needs.verify-diagnostic-pins.outputs.browser_uat) }}
       diagnostic_only: true
