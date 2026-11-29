@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "codex/rc19-w4-lane01-business-acceptance",
-    "head": "515979b461c702fd1e50d675beb6ca6e48c129e9",
+    "head": "76a7aa0c51b088f22f9a526eae2d38e7194e14d9",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -129,11 +129,11 @@
         "app": 102,
         "components": 201,
         "lib": 311,
-        "scripts": 197,
-        "supabase": 177,
-        "tests": 422
+        "scripts": 200,
+        "supabase": 179,
+        "tests": 437
       },
-      "total": 1410
+      "total": 1430
     },
     "tests": {
       "files": [
@@ -399,6 +399,7 @@
         "tests/rc19-w4-deltac-live-monitoring.test.ts",
         "tests/rc19-w4-deltac-webrtc.test.ts",
         "tests/rc19-w4-external-summary-revision-integrity.test.ts",
+        "tests/rc19-w4-historical-replacement-actual-contract.test.ts",
         "tests/rc19-w4-legacy-segment-compatibility.test.ts",
         "tests/rc19-w4-production-cli-migration-runner.test.ts",
         "tests/rc19-w4-segment-aware-pass-swap-contract.test.ts",
@@ -479,7 +480,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 341
+      "count": 342
     },
     "migrations": {
       "files": [
@@ -631,9 +632,11 @@
         "supabase/migrations/20261127090000_rc19_w4_workforce_monthly_full_scope_totals.sql",
         "supabase/migrations/20261127100000_rc19_w4_segment_aware_swap_receipts.sql",
         "supabase/migrations/20261128100000_rc19_w4_reports_agency_code_filter.sql",
-        "supabase/migrations/20261128110000_rc19_w4_swap_accept_replay_authorization.sql"
+        "supabase/migrations/20261128110000_rc19_w4_swap_accept_replay_authorization.sql",
+        "supabase/migrations/20261129074442_rc19_w4_historical_replacement_actuals.sql",
+        "supabase/migrations/20261129130000_rc19_w4_kao_atomic_repair_rollback.sql"
       ],
-      "count": 149
+      "count": 151
     }
   },
   "verification": {
@@ -647,5 +650,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-11-28T17:48:27Z"
+  "synced_at": "2026-11-29T12:02:15Z"
 }
