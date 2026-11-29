@@ -31,7 +31,7 @@ jobs:
       - name: Verify release-ready marker against pinned source refs
         id: reviewed
         env:
-          REVIEWED_HARNESS_SHA: 9b0d2d6f8d771b432e25b1b804c23e581229557a
+          REVIEWED_HARNESS_SHA: c63d1755000731726b7247c68fa4a077d45ae0a0
         run: |
           set -euo pipefail
           marker=.github/rc19-w4-acceptance-ready.json
@@ -64,9 +64,9 @@ jobs:
     name: Call pinned disposable hosted acceptance harness
     needs: verify-reviewed-candidate-marker
     if: github.ref == 'refs/heads/integration/rc19-w4-codex02'
-    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@9b0d2d6f8d771b432e25b1b804c23e581229557a
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@c63d1755000731726b7247c68fa4a077d45ae0a0
     with:
-      harness_sha: 9b0d2d6f8d771b432e25b1b804c23e581229557a
+      harness_sha: c63d1755000731726b7247c68fa4a077d45ae0a0
       application_sha: ${{ needs.verify-reviewed-candidate-marker.outputs.application_sha }}
       run_browser_uat: true
       diagnostic_only: true

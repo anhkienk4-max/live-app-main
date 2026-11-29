@@ -1,7 +1,7 @@
 {
-  "application_sha": "81e39754a259ff4fccfff75e10d674147d41f0e1",
-  "harness_sha": "9b0d2d6f8d771b432e25b1b804c23e581229557a",
+  "application_sha": "3f5666e89ac7be9ded9c6bc033cbe06014a983a6",
+  "harness_sha": "c63d1755000731726b7247c68fa4a077d45ae0a0",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "first-four-authenticated-browser-cases",
+  "diagnostic_batch": "browser-and-delta-d01-d11-executable-acceptance",
   "reviewed": true
 }
