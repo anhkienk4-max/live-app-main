@@ -1,0 +1,77 @@
+# Segment staffing lifecycle handoff
+
+Source baseline inspected: integration `5787d51d`, including `957463a1`.
+Lane01 imports **only** migration 20261129140000 from that checkpoint, byte-for-byte
+(SHA256 `677dc55e104629d5f794f5c29949da90f1b81489dbc6bbe9717ec5dc4ecc71c9`).
+Shared runner/workflow/browser and B1/B2 source files are untouched.
+
+Forward migration 20261129160000 adds an exclusion-aware same-parent interval guard,
+uses it for self registration, approval (including canonical bulk review), and
+reassignment when the excluded registration identifies the exact target segment.
+Legacy null-segment calls retain their prior guard. Multi-role restrictions and
+conservative cross-parent conflicts remain unchanged. Staffing consistency counts
+**distinct roles**, not same-role segment registrations. Self registration locks
+parent before segment and refreshes the canonical lock after success. Existing
+Agency triggers, capacity triggers, version wrappers and historical FK rows remain
+in force. PASS/Swap retains its already segment-aware implementation and timing policy.
+
+Candidate availability has an explicit six-argument overload ending in
+`p_staffing_segment_id text`; the legacy five-argument contract remains intact.
+The service accepts optional `staffingSegmentId` and forwards it. Segment callers
+must supply it. Leader Brand and canonical Agency restrictions precede paging;
+candidate Agency membership is not inferred from Brand. Admin authority is retained.
+
+## Existing hosted runtime invocation
+
+Replay both migrations through the integration-owned migration process, then run:
+
+```sh
+node tests/rc19-w4-segment-staffing-runtime.integration.mjs
+```
+
+Existing runtime variables: `RC19_W4_RUNTIME_URL` (loopback :54321),
+`RC19_W4_RUNTIME_DATABASE_URL` (loopback :55432/postgres),
+`RC19_W4_RUNTIME_DATABASE_MARKER`, `RC19_W4_RUNTIME_ANON_KEY`.
+Additional **file paths**, not new credentials/infrastructure:
+`RC19_W4_SEGMENT_STAFFING_FIXTURE` and `RC19_W4_SEGMENT_STAFFING_EVIDENCE`.
+The fixture is an owner-only runtime JSON file, never committed/uploaded as evidence.
+Reuse canonical runtime-generated actors and Agency mapping. Required shape:
+
+- `sourceSha`: actual application checkout SHA; `runtimeMarker`: existing DB marker.
+- `actors`: admin, member, second, third, wrongAgency, wrongBrandLeader. Each has
+  `authUserId`, `businessUserId`, `email`, `password` for **synthetic GoTrue** actors.
+  member/second/third are qualified Hosts in the correct canonical Agency;
+  wrongAgency has no target Agency membership; wrongBrandLeader lacks target Brand scope.
+- `shiftId`, `shiftIds` (all tested shifts), `k01`, `k02`, `k03`, `overlap`:
+  fresh scheduled future parent, exact persisted segment IDs, Host capacity 1 per
+  segment; K01/K03 disjoint; overlap intersects K01; K02 is disjoint from K01/K03.
+  No initial active registrations. Registration approval required. At least one
+  other unfilled required position must remain so full staffing does not close
+  registration before the negative conflict cases. Cancellation must be within
+  the existing allowed cutoff. Do not change settings/policies to obtain PASS.
+- `memberSearch`: unique member full-name substring for candidate lookup.
+- `legacyShiftId`: fresh parent with zero segments, matching Agency and no temporal
+  conflict with the segmented parent or any actor fixture. Include in shiftIds.
+- `history.assignmentIds`, `history.beforeFingerprint`: separate synthetic pre-existing
+  history with nonempty attendance, actual and payroll references. Fingerprint is
+  SHA256 of JSON.stringify of the `historyRead()` payload in the module. The module
+  also independently reads it before and after mutations; no historical rewrites.
+
+Cases SEG-01/02/03 cover disjoint, duplicate and overlap registration; SEG-APPROVE
+covers direct and bulk approval; SEG-04 capacity; SEG-05 Agency/Brand denial;
+SEG-06 concurrent manual assignment; SEG-07 stale version; SEG-08 cancellation and
+lock/readback; SEG-REASSIGN replacement; SEG-09 nonempty historical fingerprints;
+SEG-CANDIDATE interval availability; SEG-10 parent legacy duplicate semantics.
+Each case records individual result and independent PostgreSQL rows; failed setup
+exits before business certification. Sessions/passwords are omitted from evidence.
+History fixture provenance must be labelled synthetic. This module does not claim
+normal Attendance/Payroll lifecycle acceptance or rerun PASS/Swap receipt evidence.
+
+## Evidence scope
+
+Local SQL engine regression: PGlite (minimal identity stubs), not actual Auth/RLS/PG17.
+Hosted GoTrue/PostgREST/PG17: not executed here; no runtime variables or running
+Docker containers were supplied. Integration must provision the isolated fixture
+extension on its existing marked runtime and execute the module. No new environment.
+05.20 remains BLOCKED pending an authorized historical baseline. All 66 checklist
+criteria remain unchanged; this handoff promotes none without runtime evidence.
