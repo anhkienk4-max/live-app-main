@@ -59,6 +59,7 @@ export interface SharedFixtures {
     missingPhotoRejected: boolean
     missingAssignmentRejected: boolean
   }
+  d04Manager?: { shiftId: string; businessDate: string; assignmentId: string; staffId: string; segmentId: string; observedLocal: string }
   d04Overnight?: {
     shiftId: string
     businessDate: string
@@ -257,6 +258,14 @@ function initializeCases() {
       status: isRequiredAcceptanceMode ? 'BLOCKED' : 'NOT RUN',
     },
     {
+      case_id: 'D04-MANAGER',
+      actor: 'Admin',
+      expected: 'Record, confirm, correct and reject a standalone incident through Note ca UI with persisted revision identity.',
+      actual: 'Awaiting authenticated execution.',
+      evidence_scope: 'Manager UI mutation and independent PostgreSQL readback',
+      status: 'NOT RUN',
+    },
+    {
       case_id: 'D04',
       actor: 'Admin & Leader',
       expected: 'Workforce reporting displays host, support, and technical role coverage across overnight business months.',
@@ -384,7 +393,7 @@ function initializeCases() {
 }
 
 function caseIdFromTitle(title: string) {
-  return title.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1] ?? title.slice(0, 100)
+  return title.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D04-MANAGER|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1] ?? title.slice(0, 100)
 }
 
 function routePath(value: string) {
@@ -512,7 +521,7 @@ test.afterEach(async ({ page }, testInfo) => {
     })
   }
   if (testInfo.status === 'failed' || testInfo.status === 'timedOut' || testInfo.status === 'interrupted') {
-    const match = testInfo.title.match(/^(SWAP-\d+|D\d+(?:\/D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+)/)
+    const match = testInfo.title.match(/^(SWAP-\d+|D04-MANAGER|D\d+(?:\/D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+)/)
     if (match) {
       const caseId = match[1]
       recordCaseResult(
@@ -2176,6 +2185,72 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
         'PASS',
         `Verified Host, Support, and Technical coverage across overnight boundary: Technical confirmed late incident ${d04!.technicalIncidentId} on 2099-11-30 22:00-02:00 ICT reports 1 unknown late minutes in 2099-11 with zero leak into 2099-12.`
       )
+    })
+  })
+
+  test('D04-MANAGER: Admin records, confirms, corrects and rejects a standalone incident in Note ca', async ({ browser }) => {
+    await withAuthenticatedRole(browser, 'admin', async (page) => {
+      const f = SYNTHETIC_FIXTURES.d04Manager!
+      expect(f, 'D04 manager fixture required').toBeTruthy()
+      await page.goto(`/calendar?tab=calendar&calendar_view=month&calendar_date=${f.businessDate}`)
+      const event = page.getByTestId(`calendar-event-${f.shiftId}`).first()
+      await expect(event).toBeVisible({timeout: 20_000})
+      await event.click()
+      const preview = page.getByRole('dialog')
+      const full = preview.getByTestId('view-full-shift-btn').or(preview.getByRole('button',{name:/View Full Shift|Xem ca đầy đủ/i})).first()
+      await expect(full).toBeVisible({timeout:15_000})
+      await full.click()
+      const detail = page.getByTestId('shift-detail-modal')
+      await expect(detail).toBeVisible()
+      await detail.getByTestId('tab-operational-notes').click()
+      const panel=detail.getByTestId('standalone-incident-panel')
+      await expect(panel).toBeVisible()
+      await panel.getByLabel('Nhân sự / assignment').selectOption(f.assignmentId)
+      await panel.getByLabel('Loại sự kiện').selectOption('late')
+      await panel.getByLabel('Thời điểm quan sát (giờ Việt Nam)').fill(f.observedLocal)
+      await panel.getByLabel('Mô tả sự kiện').fill('D04 manager UI observed late')
+      const mutate=async (button:string, action:string, state:string, version:number)=>{
+        const responsePromise=page.waitForResponse(res=>res.url().includes('/rest/v1/rpc/mutate_staff_incident_v1') && res.request().method()==='POST' && res.request().postDataJSON()?.p_action===action)
+        await panel.getByRole('button',{name:button,exact:true}).click()
+        const response=await responsePromise
+        expect(response.status()).toBe(200)
+        const payload=await response.json()
+        expect(payload.incident.shift_id).toBe(f.shiftId)
+        expect(payload.incident.original_registration_id).toBe(f.assignmentId)
+        expect(payload.incident.original_staff_id).toBe(f.staffId)
+        expect(payload.incident.review_state).toBe(state)
+        expect(payload.incident.version).toBe(version)
+        expect(payload.incident.verified_late_minutes).toBeNull()
+        await expect(panel.getByRole('button').filter({hasText:f.staffId}).filter({hasText:`${state} · v${version}`})).toBeVisible({timeout:15_000})
+        recordObservedUiAction()
+        return payload
+      }
+      const recorded=await mutate('Ghi nhận chờ duyệt','record','pending',1)
+      const incidentId=recorded.incident.id
+      const noteId=recorded.note_id
+      expect(incidentId).toBeTruthy()
+      expect(noteId).toBeTruthy()
+      await panel.getByRole('button').filter({hasText:f.staffId}).filter({hasText:'pending · v1'}).click()
+      const review=panel.getByLabel('Lý do duyệt / hiệu chỉnh')
+      await review.fill('D04 manager UI confirm observation')
+      const confirmed=await mutate('Xác nhận','confirm','confirmed',2)
+      await review.fill('D04 manager UI correction for review')
+      const corrected=await mutate('Hiệu chỉnh','correct','corrected',3)
+      await review.fill('D04 manager UI reject corrected observation')
+      const rejected=await mutate('Từ chối','reject','rejected',4)
+      for(const item of [confirmed,corrected,rejected]){
+        expect(item.incident.id).toBe(incidentId)
+        expect(item.note_id).toBe(noteId)
+      }
+      await page.reload()
+      const reopened=page.getByTestId(`calendar-event-${f.shiftId}`).first()
+      await expect(reopened).toBeVisible({timeout:20_000})
+      await reopened.click()
+      await page.getByRole('dialog').getByTestId('view-full-shift-btn').or(page.getByRole('dialog').getByRole('button',{name:/View Full Shift|Xem ca đầy đủ/i})).first().click()
+      await page.getByTestId('shift-detail-modal').getByTestId('tab-operational-notes').click()
+      await expect(page.getByTestId('standalone-incident-panel').getByRole('button').filter({hasText:f.staffId}).filter({hasText:'rejected · v4'})).toBeVisible({timeout:15_000})
+      if(activeObservation)activeObservation.fixtureIdentity={shift_id:f.shiftId,assignment_id:f.assignmentId,staff_id:f.staffId,segment_id:f.segmentId,incident_id:incidentId,note_id:noteId,version:4,review_state:'rejected'}
+      recordCaseResult('D04-MANAGER','PASS','Real authenticated Note ca record/confirm/correct/reject and reload, same incident/note identity.')
     })
   })
 

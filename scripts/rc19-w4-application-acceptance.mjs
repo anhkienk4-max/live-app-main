@@ -107,7 +107,7 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
         const uiStatus = testItem.status === 'expected' && lastResult?.status === 'passed' ? 'PASS'
           : testItem.status === 'skipped' || testItem.expectedStatus === 'skipped' ? 'NOT RUN' : 'FAIL'
         const normalizedCaseTitle = specItem.title.replace(/^browser:/iu, '')
-        const titleCaseId = normalizedCaseTitle.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1]
+        const titleCaseId = normalizedCaseTitle.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D04-MANAGER|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1]
         const observation = readCaseEvidence(lastResult, {
           testId: specItem.id,
           projectName: testItem.projectName ?? '',
@@ -622,6 +622,26 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
             }
           }
         }
+        if (titleCaseId === 'D04-MANAGER') {
+          const f=options.browserFixtures?.d04Manager
+          const identity=observation?.fixture_identity
+          if(uiStatus==='PASS'&&f&&options.databaseContainer&&identity?.incident_id&&identity?.note_id){
+            const q=sqlLiteral(f.shiftId), id=sqlLiteral(identity.incident_id), note=sqlLiteral(identity.note_id)
+            const db=JSON.parse(readDatabase(options.databaseContainer,`SELECT jsonb_build_object(
+              'incident',(SELECT to_jsonb(i) FROM private.rc19_staff_incidents i WHERE i.id=${id}::uuid AND i.shift_id=${q}),
+              'incident_count',(SELECT count(*) FROM private.rc19_staff_incidents WHERE shift_id=${q}),
+              'note_count',(SELECT count(*) FROM public.shift_operational_notes n WHERE n.id=${note} AND n.shift_id=${q} AND n.canonical_incident_id=${id}::uuid),
+              'revisions',(SELECT coalesce(jsonb_agg(jsonb_build_object('action',action,'version',version,'actor',actor_id,'state',snapshot->>'review_state') ORDER BY version),'[]') FROM private.rc19_standalone_incident_revisions WHERE incident_id=${id}::uuid))::text`))
+            const i=db.incident, adminId=options.browserFixtures.actors.admin.businessUserId
+            const expected={shift_id:f.shiftId,assignment_id:f.assignmentId,staff_id:f.staffId,segment_id:f.segmentId,incident_id:i?.id,note_id:identity.note_id,version:4,review_state:'rejected'}
+            const ok=i?.id===identity.incident_id&&i.original_registration_id===f.assignmentId&&i.original_staff_id===f.staffId
+              &&i.staffing_segment_id===f.segmentId&&i.business_date===f.businessDate&&i.version===4&&i.review_state==='rejected'&&i.verified_late_minutes===null
+              &&db.incident_count===1&&db.note_count===1
+              &&isDeepStrictEqual(db.revisions.map(v=>[v.action,v.version,v.actor,v.state]),[['record',1,adminId,'pending'],['confirm',2,adminId,'confirmed'],['correct',3,adminId,'corrected'],['reject',4,adminId,'rejected']])
+              &&managerIncidentNeutralSnapshot(options.databaseContainer,f.shiftId)===f.neutralSnapshot
+            readback={role:'admin',status:ok?'passed':'failed',matches_expected:ok,fixture_identity:expected,source:'Independent same-runtime incident/note/revisions and unchanged roster/actual/payroll/receipt/shift snapshot.'}
+          }
+        }
         if (titleCaseId === 'D10') {
           const d10 = options.browserFixtures?.d10Import
           if (uiStatus === 'PASS' && options.databaseContainer && d10?.importBatchId && d10?.reimportBatchId && d10?.shiftId) {
@@ -989,6 +1009,17 @@ function safeClient(url, key) {
 
 function sqlLiteral(value) {
   return `'${String(value).replaceAll("'", "''")}'`
+}
+
+function managerIncidentNeutralSnapshot(databaseContainer, shiftId) {
+  const q=sqlLiteral(shiftId)
+  return readDatabase(databaseContainer,`SELECT jsonb_build_object(
+    'shift',(SELECT to_jsonb(s) FROM public.shifts s WHERE id=${q}),
+    'roster',(SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY id),'[]') FROM public.shift_registrations r WHERE shift_id=${q}),
+    'actual',(SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY id),'[]') FROM public.workforce_actual_segments a WHERE shift_id=${q}),
+    'payroll',(SELECT coalesce(jsonb_agg(to_jsonb(l) ORDER BY l.id),'[]') FROM public.workforce_payroll_lines l JOIN public.workforce_actual_segments a ON a.id=l.segment_id WHERE a.shift_id=${q}),
+    'receipts',(SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY id),'[]') FROM public.rc19_shift_assignment_replacements r WHERE shift_id=${q}),
+    'photos',(SELECT count(*) FROM public.self_attendance_photo_evidence WHERE shift_id=${q}))::text`)
 }
 
 function databaseFailureCode(prefix, error) {
@@ -3081,6 +3112,25 @@ async function main() {
         stop('D02_ATTENDANCE_SEGMENT_BOUNDARY_GUARD_MISMATCH')
       }
 
+      // Separate real-clock historical fixture; no pre-seeded incident and no shared D02 actor.
+      const d04ManagerDate = readDatabase(databaseContainer, "SELECT ((statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-1)::text")
+      const d04ManagerShift = await createShift(admin.client, service, brandIds[0], platformId,
+        `RC19 acceptance ${suffix} D04 manager UI`, d04ManagerDate, [segment(1,'12:00','13:00','host')], null, null,
+        {startTime:'12:00',endTime:'13:00',requiredHostCount:1,requiredSupportCount:0,requiredTechnicalCount:0,manualFixture})
+      bindShiftAgency(d04ManagerShift,true)
+      const managerSegments=await requireNoError(await service.from('shift_staffing_segments').select('id,start_at,end_at').eq('shift_id',d04ManagerShift),'D04_MANAGER_SEGMENTS')
+      if(managerSegments.length!==1)stop('D04_MANAGER_SEGMENT_CARDINALITY')
+      const managerSegment=managerSegments[0]
+      const managerVersion=await requireNoError(await service.from('shifts').select('version').eq('id',d04ManagerShift).single(),'D04_MANAGER_SHIFT_VERSION')
+      const managerAssignment=await requireNoError(await admin.client.rpc('manual_assign_shift_staff_to_segment',{
+        p_shift_id:d04ManagerShift,p_user_id:d04Host.id,p_role:'host',p_notes:'Isolated D04 manager UI fixture',
+        p_expected_version:managerVersion.version,p_staffing_segment_id:managerSegment.id
+      }).single(),'D04_MANAGER_ASSIGN')
+      if(managerAssignment.user_id!==d04Host.id||managerAssignment.staffing_segment_id!==managerSegment.id)stop('D04_MANAGER_ASSIGN_MISMATCH')
+      const managerSnapshot=managerIncidentNeutralSnapshot(databaseContainer,d04ManagerShift)
+      const managerEmpty=readDatabase(databaseContainer,`SELECT count(*) FROM private.rc19_staff_incidents WHERE shift_id=${sqlLiteral(d04ManagerShift)}`)
+      if(managerEmpty!=='0')stop('D04_MANAGER_NOT_EMPTY')
+
       // --- D04 overnight Technical role + unknown late minutes fixture (2099-11-30 22:00-02:00 ICT -> month 2099-11, no 2099-12 leak) ---
       const d04OvernightShiftId = await createShift(
         admin.client, service, brandIds[0], platformId,
@@ -3311,6 +3361,8 @@ async function main() {
           missingPhotoRejected: d02MissingPhotoRejected,
           missingAssignmentRejected: d02MissingAssignmentRejected,
         },
+        d04Manager: {shiftId:d04ManagerShift,businessDate:d04ManagerDate,assignmentId:managerAssignment.id,
+          staffId:d04Host.id,segmentId:managerSegment.id,observedLocal:d04ManagerDate+'T12:05',neutralSnapshot:managerSnapshot},
         d04Overnight: {
           shiftId: d04OvernightShiftId,
           businessDate: '2099-11-30',
