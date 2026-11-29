@@ -3,6 +3,6 @@
   "reviewed": true,
   "application_sha": "c574c4b983548e81bbb74ebb21a4a1a33776869f",
   "harness_sha": "4c124c86196d4a84374666fcc877a98e75b0a494",
-  "browser_uat_requested": false,
-  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-29-kao-fixture-92"
+  "browser_uat_requested": true,
+  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-29-combined-cas-93"
 }
