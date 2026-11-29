@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { createClient } from '@supabase/supabase-js'
+import { buildSegmentStaffingFixture } from './rc19-w4-segment-staffing-fixture.mjs'
 
 // Consumes isolated fixtures provisioned by the existing hosted runtime. Never logs sessions/passwords.
 // RC19_W4_SEGMENT_STAFFING_FIXTURE points to an owner-only JSON file, described in the handoff.
@@ -13,14 +14,13 @@ const runtime=required('RC19_W4_RUNTIME_URL')
 const dbUrl=required('RC19_W4_RUNTIME_DATABASE_URL')
 for (const raw of [runtime,dbUrl]) assert.ok(['127.0.0.1','localhost','[::1]'].includes(new URL(raw).hostname),'LOOPBACK_REQUIRED')
 assert.equal(new URL(runtime).protocol,'http:')
-assert.equal(new URL(runtime).port,'54321')
+assert.equal(new URL(runtime).port,'55421')
 assert.equal(new URL(dbUrl).port,'55432')
 assert.equal(new URL(dbUrl).pathname,'/postgres')
 assert.equal(new URL(dbUrl).username,'postgres')
-const f=JSON.parse(readFileSync(required('RC19_W4_SEGMENT_STAFFING_FIXTURE'),'utf8'))
-assert.equal(f.runtimeMarker,marker)
+let f
 const sourceSha=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()
-assert.equal(f.sourceSha,sourceSha,'FIXTURE_APPLICATION_SOURCE_MISMATCH')
+
 const moduleSha256=createHash('sha256').update(readFileSync(new URL(import.meta.url))).digest('hex')
 // Match the already-reviewed Combined/KAO Docker psql pattern. No direct pg dependency.
 const container=required('RC19_W4_RUNTIME_DATABASE_CONTAINER')
@@ -72,6 +72,8 @@ try {
  const identity=(await pool.query("select current_database() db,current_setting('server_version_num')::int version")).rows[0]
  assert.ok(identity.version>=170000&&identity.version<180000,'PG17_REQUIRED')
  assert.equal((await pool.query('select marker from public.rc19_w4_application_runtime_probe where marker=$1',[marker])).rowCount,1)
+ f=process.env.RC19_W4_SEGMENT_STAFFING_FIXTURE ? JSON.parse(readFileSync(process.env.RC19_W4_SEGMENT_STAFFING_FIXTURE,'utf8')) : await buildSegmentStaffingFixture({pool,marker,sourceSha})
+ assert.equal(f.runtimeMarker,marker);assert.equal(f.sourceSha,sourceSha,'FIXTURE_APPLICATION_SOURCE_MISMATCH')
  for (const [name,a] of Object.entries(f.actors)) {
   const c=createClient(runtime,required('RC19_W4_RUNTIME_ANON_KEY'),{auth:{persistSession:false,autoRefreshToken:false}})
   ok(await c.auth.signInWithPassword({email:a.email,password:a.password}))
