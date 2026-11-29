@@ -982,6 +982,83 @@ jobs:
             exit $?
           fi
 
+          if [[ "$TARGETED_BATCH" == "KAO_REPAIR_ROLLBACK_SCOPED_ONLY" ]]; then
+            [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "false" && "$DIAGNOSTIC_BROWSER_UAT" == "false" && -z "$REQUESTED_BROWSER_GREP" ]] || {
+              echo "::error::KAO requires bounded non-browser diagnostic mode"; exit 1;
+            }
+            export RC19_W4_APPLICATION_SHA="$EXPECTED_APPLICATION_SHA"
+            export RC19_W4_KAO_EVIDENCE_PATH="$RUNNER_TEMP/rc19-w4-kao-evidence.json"
+            module="tests/rc19-w4-kao-atomic-repair-rollback-pg17.integration.mjs"
+            migration="supabase/migrations/20261129130000_rc19_w4_kao_atomic_repair_rollback.sql"
+            [[ -f "$module" && -f "$migration" ]] || { echo "::error::KAO source not in reviewed application"; exit 1; }
+            git diff --exit-code HEAD -- "$module" "$migration"
+            module_hash="$(sha256sum "$module" | cut -d' ' -f1)"
+            migration_hash="$(sha256sum "$migration" | cut -d' ' -f1)"
+            log="$RUNNER_TEMP/rc19-w4-kao.tap"
+            probe_exit=0
+            pnpm exec node --test --test-reporter=tap "$module" > "$log" 2>&1 || probe_exit=$?
+            if [[ "$probe_exit" -eq 0 && -s "$RC19_W4_KAO_EVIDENCE_PATH" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg container "$RC19_W4_RUNTIME_DATABASE_CONTAINER" --arg module "$module_hash" --arg migration "$migration_hash" '
+              .suite=="rc19-w4-kao-atomic-repair-rollback-pg17" and .status=="PASS" and .credentials_included==false and
+              .application_sha==$sha and .runtime_marker==$marker and .database_container==$container and
+              .test_module_sha256==$module and .migration_sha256==$migration and
+              .migration_receipt=={version:"20261129130000",count:1} and .missing_cases==[] and
+              (.cases|length)==11 and ([.cases[].id]|sort)==(["KAO-REPAIR-ATOMIC-FAULT","KAO-REPAIR-DEPENDENCY-DENIAL","KAO-UNAUTHORIZED-ACTOR-DENIAL","KAO-UNMARKED-RUNTIME-DENIAL","KAO-STALE-VERSION-DENIAL","KAO-REPAIR-EXACT-PERSISTENCE","KAO-REPAIR-SAME-KEY-REPLAY","KAO-REPAIR-CHANGED-PAYLOAD-REJECTION","KAO-ROLLBACK-DEPENDENCY-DENIAL","KAO-ROLLBACK-FAULTS-AND-EXACT-RESTORE","KAO-REPAIR-CONCURRENT-REQUESTS"]|sort) and
+              (.cases|all(.status=="PASS")) and
+              (.actors.admin.permission=="admin" and .actors.unauthorized.permission=="leader" and .actors.admin.business_user_id!=.actors.unauthorized.business_user_id) and
+              (. as $e | [.cases[]|select(.id=="KAO-REPAIR-EXACT-PERSISTENCE")][0] |
+                .fixture==$e.fixtures.primary.shiftId and .api_actor==$e.actors.admin.business_user_id and
+                .before.date=="2026-01-11" and .after.date=="2026-11-01" and
+                .before.id==.after.id and .after.id==.fixture and
+                .actual_staffing_hours=={host:13,support:8,technical:0} and .receipt_count==1 and
+                (.segments|map(.segment_index))==[1,2,3] and
+                (.segments|map(.required_host_count))==[1,2,1] and (.segments|map(.required_support_count))==[1,1,1] and
+                (.segments|map(.required_technical_count))==[0,0,0]) and
+              ([.cases[]|select(.id=="KAO-REPAIR-ATOMIC-FAULT")][0]|.before_parent==.after_parent) and
+              ([.cases[]|select(.id=="KAO-REPAIR-SAME-KEY-REPLAY")][0]|.segment_count==3 and .receipt_count==1) and
+              ([.cases[]|select(.id=="KAO-ROLLBACK-FAULTS-AND-EXACT-RESTORE")][0]|.receipt_status=="rolled_back" and .replay==true and .restored_segments==[] and
+                .restored_parent.date==.original_parent.date and .restored_parent.start_at==.original_parent.start_at and .restored_parent.end_at==.original_parent.end_at and
+                .restored_parent.version>.repaired_parent.version) and
+              ([.cases[]|select(.id=="KAO-REPAIR-CONCURRENT-REQUESTS")][0]|.persisted_segment_count==3 and .persisted_receipt_count==1 and
+                ([.api_outcomes[].status]|sort)==["denied","repaired"])
+            ' "$RC19_W4_KAO_EVIDENCE_PATH" >/dev/null; then
+              jq --slurpfile evidence "$RC19_W4_KAO_EVIDENCE_PATH" '
+                .scope="kao-repair-rollback-scoped-diagnostic" | .strict_acceptance=false | .browser_uat_requested=false |
+                .steps.kao_repair_rollback={status:"SCOPED_PASS",production_authorized:false,full_07_04:false,full_07_07:false,evidence:$evidence[0]} |
+                .steps.application={status:"not_run",reason:"KAO_SCOPED_ONLY"}
+              ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-kao-final.json"
+              mv "$RUNNER_TEMP/rc19-w4-kao-final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+              echo "KAO repair and rollback: SCOPED_PASS (disposable only)" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            python3 - "$log" "$probe_exit" "$RC19_W4_KAO_EVIDENCE_PATH" "$RUNNER_TEMP/rc19-w4-kao-failure.json" <<'PY'
+          import json, re, sys
+          from pathlib import Path
+          raw = Path(sys.argv[1]).read_text(errors="replace")
+          path = Path(sys.argv[3])
+          failed = []
+          if path.is_file():
+              try:
+                  evidence = json.loads(path.read_text())
+                  for case in evidence.get("cases", []):
+                      if case.get("status") != "PASS" and re.fullmatch(r"KAO-[A-Z0-9-]{3,100}", str(case.get("id",""))):
+                          codes = re.findall(r"\b[A-Z][A-Z0-9_]{4,100}(?::[0-9A-Z]{5})?\b", str(case.get("error","")))
+                          failed.append({"id":case["id"],"safe_error_code":codes[0] if codes else "UNRESOLVED"})
+              except (ValueError, TypeError):
+                  pass
+          codes = re.findall(r"\b(?:KAO|REPAIR|ROLLBACK|CONCURRENT|CREATE|SEED|SIGN_IN)_[A-Z0-9_]{3,100}(?::[0-9A-Z]{5})?\b", raw)
+          result = {"status":"FAIL","exit_code":int(sys.argv[2]),"safe_error_code":codes[0] if codes else "MISSING_OR_INVALID_KAO_EVIDENCE","failed_cases":failed,"raw_log_in_artifact":False,"production_authorized":False}
+          Path(sys.argv[4]).write_text(json.dumps(result))
+          PY
+            jq --slurpfile failure "$RUNNER_TEMP/rc19-w4-kao-failure.json" '
+              .scope="kao-repair-rollback-scoped-diagnostic" | .strict_acceptance=false |
+              .steps.kao_repair_rollback=$failure[0] |
+              .steps.application={status:"not_run",reason:"KAO_SCOPED_ONLY"}
+            ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-kao-final.json"
+            mv "$RUNNER_TEMP/rc19-w4-kao-final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+            echo "::error::KAO scoped acceptance failed; see sanitized artifact"
+            exit 1
+          fi
+
           if [[ "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" && -z "$REQUESTED_BROWSER_GREP" ]] || {
               echo "::error::Combined scoped probe requires bounded browser diagnostic mode"; exit 1;
