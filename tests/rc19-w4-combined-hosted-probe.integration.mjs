@@ -262,14 +262,27 @@ async function executeCalendarAndLiveBrowser({ member, outsider, shift, shiftDat
     await detail.getByTestId('detail-segment-row-1').waitFor({ state: 'visible', timeout: 15_000 })
     observations.calendar_segment_detail_visible = true
 
-    stage('member_live_date_and_session')
-    await page.goto(new URL('/live', appOrigin).href)
-    const liveDate = page.locator('input[type="date"]').first()
-    await liveDate.waitFor({ state: 'visible', timeout: 20_000 })
-    if (await liveDate.inputValue() !== shiftDate) await liveDate.fill(shiftDate)
-    assert.equal(await liveDate.inputValue(), shiftDate, 'COMBINED_LIVE_DATE_MISMATCH')
+    const selectLiveDate = async (targetPage, actorLabel) => {
+      stage(actorLabel + '_live_navigation')
+      await targetPage.goto(new URL('/live', appOrigin).href, { waitUntil: 'domcontentloaded' })
+      stage(actorLabel + '_live_filter_open')
+      const toggle = targetPage.getByTestId('live-filter-toggle')
+      await toggle.waitFor({ state: 'visible', timeout: 20_000 })
+      if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
+      const filterPanel = targetPage.locator('#live-filter-panel')
+      await filterPanel.waitFor({ state: 'visible', timeout: 20_000 })
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'true', 'COMBINED_LIVE_FILTER_NOT_OPEN')
+      stage(actorLabel + '_live_date_select')
+      const dateInput = filterPanel.locator('input[type="date"]')
+      await dateInput.waitFor({ state: 'visible', timeout: 15_000 })
+      if (await dateInput.inputValue() !== shiftDate) await dateInput.fill(shiftDate)
+      assert.equal(await dateInput.inputValue(), shiftDate, 'COMBINED_LIVE_DATE_MISMATCH')
+    }
+    await selectLiveDate(page, 'member')
+    stage('member_live_card_visible')
     const liveCard = page.getByTestId(`open-live-session-${shift.id}`)
     await liveCard.waitFor({ state: 'visible', timeout: 20_000 })
+    stage('member_live_card_open')
     await liveCard.click()
     await page.getByTestId('live-stream-panel').waitFor({ state: 'visible', timeout: 20_000 })
     observations.live_shift_selected = true
@@ -297,12 +310,8 @@ async function executeCalendarAndLiveBrowser({ member, outsider, shift, shiftDat
       await outsiderPage.goto(new URL(`/calendar?tab=calendar&calendar_view=month&calendar_date=${shiftDate}`, appOrigin).href)
       await outsiderPage.locator('[data-route-readiness="ready"]').waitFor({ state: 'visible', timeout: 20_000 })
       observations.unassigned_calendar_denied = await outsiderPage.getByTestId(`calendar-event-${shift.id}`).count() === 0
+      await selectLiveDate(outsiderPage, 'outsider')
       stage('outsider_live_denial')
-      await outsiderPage.goto(new URL('/live', appOrigin).href)
-      const outsiderDate = outsiderPage.locator('input[type="date"]').first()
-      await outsiderDate.waitFor({ state: 'visible', timeout: 20_000 })
-      if (await outsiderDate.inputValue() !== shiftDate) await outsiderDate.fill(shiftDate)
-      assert.equal(await outsiderDate.inputValue(), shiftDate, 'COMBINED_OUTSIDER_LIVE_DATE_MISMATCH')
       await outsiderPage.getByText('Không có phiên livestream nào phù hợp với bộ lọc hiện tại.', { exact: true }).waitFor({ state: 'visible', timeout: 20_000 })
       observations.unassigned_live_denied = await outsiderPage.getByTestId(`open-live-session-${shift.id}`).count() === 0
       assert.ok(observations.unassigned_live_denied, 'COMBINED_OUTSIDER_LIVE_VISIBLE')
