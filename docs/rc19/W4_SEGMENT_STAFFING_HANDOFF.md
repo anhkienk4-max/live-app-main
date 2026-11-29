@@ -100,3 +100,5 @@ helper, with membership effective before the test rather than future shift date.
 Historical control uses a separate completed synthetic shift, real record/review
 and calculation APIs, 3600 seconds / 360000 VND and nonempty PostgreSQL references.
 It is not evidence of normal camera/provider capture or B1/B2 closure.
+
+Cancellation fixture clarification: the fresh actor inventory includes `support`, independently qualified for Support. SEG-08 fills all three Support positions, proves full lock, then cancels only Host K01; all three Support assignments must remain unchanged and registration must unlock.

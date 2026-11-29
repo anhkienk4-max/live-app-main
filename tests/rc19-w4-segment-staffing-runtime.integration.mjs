@@ -93,7 +93,7 @@ try {
  const manual=async(client,user,segment,version)=>client.rpc('manual_assign_shift_staff_to_segment',{
   p_shift_id:f.shiftId,p_user_id:user,p_role:'host',p_notes:'synthetic segment integrity',
   p_expected_version:version??(await pool.query('select version from shifts where id=$1',[f.shiftId])).rows[0].version,p_staffing_segment_id:segment})
- assert.deepEqual(Object.keys(f.actors).sort(),['admin','member','second','third','wrongAgency','wrongBrandLeader'].sort(),'ACTOR_CARDINALITY_REQUIRED')
+ assert.deepEqual(Object.keys(f.actors).sort(),['admin','member','second','third','support','wrongAgency','wrongBrandLeader'].sort(),'ACTOR_CARDINALITY_REQUIRED')
  assert.ok(f.overlapParentSegmentId&&f.overlapParentShiftId&&f.overlapParentShiftId!==f.shiftId,'CANONICAL_OVERLAP_PARENT_REQUIRED')
  assert.ok(f.shiftIds.includes(f.overlapParentShiftId)&&f.shiftIds.includes(f.legacyShiftId),'FIXTURE_READBACK_SCOPE_INCOMPLETE')
  setupStage='business_cases'
@@ -148,7 +148,9 @@ try {
   }
   assert.equal((await pool.query('select registration_locked from shifts where id=$1',[f.shiftId])).rows[0].registration_locked,true,'FULL_ROSTER_LOCK_REQUIRED')
   assert.ok(one);const r=(await rows()).find(r=>r.id===one.id);ok(await actors.member.rpc('cancel_own_shift_registration',{p_registration_id:r.id,p_notes:'synthetic cancellation',p_expected_version:r.version}));
-  const after=await rows();assert.equal(after.find(x=>x.id===r.id).status,'cancelled');assert.equal(after.filter(x=>x.staffing_segment_id===f.k01&&['approved','manually_assigned'].includes(x.status)).length,0)
+  const after=await rows();assert.equal(after.find(x=>x.id===r.id).status,'cancelled');assert.equal(after.filter(x=>x.staffing_segment_id===f.k01&&x.operational_role==='host'&&['approved','manually_assigned'].includes(x.status)).length,0)
+  const supports=after.filter(x=>x.user_id===f.actors.support.businessUserId&&x.operational_role==='support'&&x.status==='manually_assigned')
+  assert.deepEqual(supports.map(x=>x.staffing_segment_id).sort(),[f.k01,f.k02,f.k03].sort(),'CANCELLATION_MUST_PRESERVE_SUPPORT_ASSIGNMENTS')
   assert.equal((await pool.query('select registration_locked from shifts where id=$1',[f.shiftId])).rows[0].registration_locked,false);return after
  })
  await run('SEG-REASSIGN',async()=>{
