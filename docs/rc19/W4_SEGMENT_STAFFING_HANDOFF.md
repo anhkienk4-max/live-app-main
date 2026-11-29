@@ -75,3 +75,28 @@ Docker containers were supplied. Integration must provision the isolated fixture
 extension on its existing marked runtime and execute the module. No new environment.
 05.20 remains BLOCKED pending an authorized historical baseline. All 66 checklist
 criteria remain unchanged; this handoff promotes none without runtime evidence.
+
+## Integration compatibility correction
+
+Integration uses Docker psql read-only, not the undeclared pg package. Required runtime also includes RC19_W4_RUNTIME_DATABASE_CONTAINER. Do not create an overlapping segment by direct SQL. Replace the original overlap field with overlapParentShiftId and overlapParentSegmentId, for a valid separate overlapping parent in the same Agency, and overlapCreate (exact canonical create_shift_with_staffing_segments RPC arguments, unique ASCII alphanumeric/hyphen/underscore title, no existing parent with that title, two overlapping in-bounds segments). The module requires canonical 23P01/STAFFING_SEGMENTS_OVERLAP and unchanged parent readback, followed by cross-parent SHIFT_CONFLICT. Include all persisted tested shifts in shiftIds. The negative Agency test uses an empty K02 before assignment. Stale assignment uses P0001/STALE_WRITE; scheduled reassignment uses database statement_timestamp(), not future segment start. Mandatory 14 case IDs. The same-parent interval guard is independently covered by the PGlite regression, not an impossible canonical fixture. Fixture builder and hosted execution remain outstanding. Source review only; no Production or policy changes.
+
+## Executable fixture builder
+
+The runtime module now builds its own isolated fixture through
+`tests/rc19-w4-segment-staffing-fixture.mjs` when no fixture path is supplied.
+Run with the existing TypeScript loader:
+
+```sh
+node --import ./tests/typescript-alias-loader.mjs tests/rc19-w4-segment-staffing-runtime.integration.mjs
+```
+
+The existing six RC19_W4_RUNTIME variables are reused; set only the output path
+`RC19_W4_SEGMENT_STAFFING_EVIDENCE`. Runtime API port is **55421** (the earlier
+54321 reference above is superseded). Fixture credentials stay in memory, never
+in the evidence artifact. Builder sessions sign out before independent fresh
+actor authentication. Parent/segment creation uses canonical APIs, including the
+23P01 overlap negative test. Agency setup reuses the canonical temporal fixture
+helper, with membership effective before the test rather than future shift date.
+Historical control uses a separate completed synthetic shift, real record/review
+and calculation APIs, 3600 seconds / 360000 VND and nonempty PostgreSQL references.
+It is not evidence of normal camera/provider capture or B1/B2 closure.
