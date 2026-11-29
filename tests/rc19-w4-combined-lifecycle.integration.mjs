@@ -1,4 +1,4 @@
-// Combined lifecycle checkpoint based on the reviewed A2 probe; Payroll and Live Monitoring remain NOT RUN.
+// Combined lifecycle checkpoint based on reviewed temporal probes; remaining steps stay blocked.
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -10,6 +10,7 @@ import { createClient } from '@supabase/supabase-js'
 import { seedTemporalAgencyFixture, seedTemporalAttendanceFixture } from './rc19-w4-temporal-agency-fixture.mjs'
 import { createAuthIdentity, isAuthBusinessIdentityConsistent, mapAuthIdentityToBusinessUser } from '../lib/auth/authIdentity.ts'
 import { createWorkforceActualHandler } from '../lib/server/workforceActualHandler.ts'
+import { createWorkforcePayrollHandler } from '../lib/server/workforcePayrollHandler.ts'
 import { createSupabaseShiftRepository } from '../lib/services/supabaseShiftService.ts'
 import { createSupabaseScheduleImportPort } from '../lib/services/supabaseScheduleImportService.ts'
 import { summarizeImportResult } from '../lib/utils/scheduleImportBatch.ts'
@@ -410,14 +411,74 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.equal(row.worked_seconds, 7200, 'A2_PREPARATION_NOT_PAYABLE')
     assert.equal(row.review_status, 'approved')
     assert.equal(row.line_count, 0, 'A2_APPROVAL_DOES_NOT_CREATE_PAYROLL')
+    executionStage = 'reporting_readback'
+    const authenticatedReport = requireOk(await creator.client.from('reports')
+      .select('id,shift_id,status,metrics_confirmed,version_number').eq('id', report.id).single(),
+    'COMBINED_REPORT_AUTHENTICATED_READBACK')
+    assert.equal(authenticatedReport.shift_id, shift.id)
+    assert.equal(authenticatedReport.status, 'confirmed')
+    assert.equal(authenticatedReport.metrics_confirmed, true)
+    const reportReadback = await pool.query(`select r.id, r.shift_id, r.status, r.metrics_confirmed, r.version_number,
+      (select count(*)::integer from public.report_revisions v where v.report_id=r.id and v.version=r.version_number and v.status='confirmed') as confirmed_revision_count
+      from public.reports r where r.id=$1`, [report.id])
+    assert.equal(reportReadback.rows.length, 1, 'COMBINED_REPORT_CARDINALITY')
+    assert.equal(reportReadback.rows[0].shift_id, shift.id, 'COMBINED_REPORT_SHIFT_MISMATCH')
+    assert.equal(reportReadback.rows[0].status, 'confirmed')
+    assert.equal(reportReadback.rows[0].metrics_confirmed, true)
+    assert.equal(reportReadback.rows[0].version_number, authenticatedReport.version_number)
+    assert.equal(reportReadback.rows[0].confirmed_revision_count, 1, 'COMBINED_REPORT_REVISION_MISMATCH')
+
+    executionStage = 'payroll_calculation_and_lock'
+    const payroll = createWorkforcePayrollHandler({ createClient: () => service,
+      createSessionClient: async () => administrator.client, resolveUser, isEnabled: () => true })
+    const postPayroll = (actor, body) => payroll.POST(apiRequest('/api/workforce/payroll', actor.token, body))
+    const rate = await responseBody(await postPayroll(administrator, {
+      action: 'register_rate', staff_id: member.businessUserId, operational_role: 'technical',
+      effective_from: shiftDate, effective_through: null, vnd_per_hour: 360000,
+      overtime_multiplier_basis_points: 10000, approval_note: 'Synthetic combined lifecycle rate',
+    }), 'COMBINED_REGISTER_RATE', 201)
+    const period = await responseBody(await postPayroll(administrator, {
+      action: 'create_period', period_start: shiftDate, period_end: shiftDate,
+    }), 'COMBINED_CREATE_PERIOD', 201)
+    const periodId = period.period.id
+    await responseBody(await postPayroll(administrator, { action: 'auto_calculate_draft', period_id: periodId }), 'COMBINED_CALCULATE', 201)
+    const readLines = async () => (await pool.query(`select id, period_id, segment_id, staff_id, rate_card_id,
+      actual_seconds, payable_seconds, gross_vnd, adjustment_vnd, net_vnd, version
+      from public.workforce_payroll_lines where period_id=$1 and segment_id=$2 and voided_at is null`,
+    [periodId, created.segment.id])).rows
+    const lines = await readLines()
+    assert.equal(lines.length, 1, 'COMBINED_PAYROLL_LINE_COUNT')
+    assert.equal(lines[0].staff_id, member.businessUserId)
+    assert.equal(lines[0].rate_card_id, rate.rate.id)
+    assert.equal(lines[0].actual_seconds, row.worked_seconds)
+    assert.equal(lines[0].payable_seconds, 7200)
+    assert.equal(Number(lines[0].gross_vnd), 720000)
+    assert.equal(Number(lines[0].adjustment_vnd), 0)
+    assert.equal(Number(lines[0].net_vnd), 720000)
+    const retry = await responseBody(await postPayroll(administrator, { action: 'auto_calculate_draft', period_id: periodId }), 'COMBINED_RETRY', 200)
+    assert.equal(retry.prepared_count, 0)
+    assert.equal(retry.recalculated_count, 0)
+    assert.deepEqual(await readLines(), lines, 'COMBINED_PAYROLL_RETRY_CHANGED_LINE')
+    for (const [actor, from, to] of [[creator, 'draft', 'reviewed'], [administrator, 'reviewed', 'confirmed'],
+      [creator, 'confirmed', 'payroll_ready'], [administrator, 'payroll_ready', 'locked']]) {
+      await responseBody(await postPayroll(actor, { action: 'transition', period_id: periodId,
+        expected_status: from, target_status: to, reason: `Synthetic combined ${from} to ${to}` }), `COMBINED_TRANSITION_${to}`)
+    }
+    const lockedPeriod = await pool.query('select id,status,locked_at from public.workforce_payroll_periods where id=$1', [periodId])
+    assert.equal(lockedPeriod.rows[0]?.status, 'locked')
+    assert.ok(lockedPeriod.rows[0]?.locked_at)
+    const lockedRecalc = await postPayroll(administrator, { action: 'auto_calculate_draft', period_id: periodId })
+    assert.equal(lockedRecalc.status, 409, 'COMBINED_LOCKED_RECALC_NOT_DENIED')
+    assert.deepEqual(await readLines(), lines, 'COMBINED_LOCKED_PAYROLL_CHANGED')
     mkdirSync(evidenceDir, { recursive: true })
     const evidence = { schema: 'rc19-w4-combined-lifecycle-partial/v1', status: 'BLOCKED',
-      remaining: ['calendar_browser', 'authenticated_attendance', 'payroll', 'reporting_readback', 'live_monitoring'],
+      remaining: ['calendar_browser', 'authenticated_attendance', 'live_monitoring'],
       attendance_fixture_scope: 'Synthetic seeded evidence; actual authenticated check-in/out was not executed.',
       application_sha: actualApplicationSha, module_sha256: testModuleSha256,
       runtime_marker: marker, actor_business_user_ids: actorIdentities,
       fixture: { batch_id: batch.id, shift_id: shift.id, segment_id: staffingSegment.id, assignment_id: assignment.id, actor_id: member.businessUserId, brand_id: brandId },
       import_postgres_readback: importReadback.rows[0],
+      report_postgres_readback: reportReadback.rows[0], payroll_postgres_readback: { period: lockedPeriod.rows[0], line: lines[0] },
       expected: { worked_seconds: 7200, payroll_lines_before_calculation: 0 },
       postgres_readback: row, boundary_denials: { before_segment_status: earlyBoundary.status,
         after_segment_status: lateBoundary.status, rows_before: beforeBoundary.rows[0].count,
