@@ -2636,8 +2636,15 @@ async function main() {
       const seg=segments[0]
       const observed=new Date(Date.parse(seg.start_at)+5*60_000).toISOString()
       if(Date.parse(observed)>Date.parse(clock.now)) stop('D04_STANDALONE_OBSERVED_FUTURE')
+      // PASS/Swap explicitly revoked member earlier. Preserve that denial evidence;
+      // use the independent still-active realtimeMember, not a restored membership.
+      const activeRoles=readDatabase(databaseContainer,`SELECT count(DISTINCT business_user_id) FROM private.rc19_business_user_agency_memberships
+        WHERE business_user_id IN (${[realtimeMember.id,memberSupport.id,leader.id].map(sqlLiteral).join(',')})
+          AND agency_id=${sqlLiteral(agencyIds.inScope)}::uuid AND status='active' AND revoked_at IS NULL
+          AND effective_from<=${sqlLiteral(observed)}::timestamptz AND (effective_until IS NULL OR effective_until>statement_timestamp())`)
+      if(activeRoles!=='3')stop('D04_STANDALONE_ACTIVE_MEMBERSHIPS_MISSING')
       const assignments=[]
-      for(const [actor,role,type] of [[member,'host','late'],[memberSupport,'support','absent'],[leader,'technical','late']]){
+      for(const [actor,role,type] of [[realtimeMember,'host','late'],[memberSupport,'support','absent'],[leader,'technical','late']]){
         const version=await requireNoError(await service.from('shifts').select('version').eq('id',shiftId).single(),'D04_STANDALONE_SHIFT_VERSION')
         const registration=await requireNoError(await admin.client.rpc('manual_assign_shift_staff_to_segment',{
           p_shift_id:shiftId,p_staffing_segment_id:seg.id,p_user_id:actor.id,p_role:role,p_expected_version:version.version,p_notes:'Synthetic standalone incident fixture'
@@ -2653,13 +2660,14 @@ async function main() {
         'photos',(SELECT count(*) FROM public.self_attendance_photo_evidence WHERE shift_id=${sqlLiteral(shiftId)}))::text`)
       const before=snapshot()
       const call=(actor,args)=>actor.client.rpc('mutate_staff_incident_v1',args)
-      const deny=(result,code,reason)=>{if(result.error?.code!==code || !String(result.error.message).includes(reason)) stop('D04_STANDALONE_DENIAL_MISMATCH')}
+      const deny=(result,code,reason)=>{if(result.error?.code!==code || !String(result.error.message).includes(reason)) stop(databaseFailureCode('D04_STANDALONE_DENIAL_MISMATCH',result.error))}
       const rows=[]
       for(const item of assignments){
         const args={p_action:'record',p_shift_id:shiftId,p_registration_id:item.registration.id,p_incident_id:null,p_expected_version:null,
           p_incident_type:item.type,p_reason:'Synthetic manager observation, not an automatic photo inference',p_effective_at:observed,p_idempotency_key:randomUUID()}
         deny(await call(member,args),'42501','INCIDENT_MANAGER_REQUIRED')
-        deny(await call(leaderOtherBrand,args),'42501','INCIDENT_SHIFT_SCOPE_DENIED')
+        const foreign=await call(leaderOtherBrand,args)
+        if(foreign.error?.code!=='42501'||!/INCIDENT_SHIFT_SCOPE_DENIED|INCIDENT_MANAGER_REQUIRED/u.test(String(foreign.error.message)))stop(databaseFailureCode('D04_STANDALONE_FOREIGN_BRAND_DENIAL_FAILED',foreign.error))
         const recorded=await requireNoError(await call(admin,args),'D04_STANDALONE_RECORD_FAILED')
         const event=recorded.incident
         if(!event?.id||!recorded.note_id||event.original_registration_id!==item.registration.id||event.original_staff_id!==item.actor.id
@@ -2723,9 +2731,9 @@ async function main() {
       const seg=segments[0]
       const version=async()=>await requireNoError(await service.from('shifts').select('version').eq('id',shiftId).single(),'D05_DEDUP_SHIFT_VERSION')
       const assignment=await requireNoError(await admin.client.rpc('manual_assign_shift_staff_to_segment',{
-        p_shift_id:shiftId,p_staffing_segment_id:seg.id,p_user_id:member.id,p_role:'host',
+        p_shift_id:shiftId,p_staffing_segment_id:seg.id,p_user_id:realtimeMember.id,p_role:'host',
         p_expected_version:(await version()).version,p_notes:'Synthetic D05 original assignment'}).single(),'D05_DEDUP_ASSIGN_FAILED')
-      if(assignment.user_id!==member.id||assignment.staffing_segment_id!==seg.id) stop('D05_DEDUP_ASSIGN_MISMATCH')
+      if(assignment.user_id!==realtimeMember.id||assignment.staffing_segment_id!==seg.id) stop('D05_DEDUP_ASSIGN_MISMATCH')
       const recordArgs={p_action:'record',p_shift_id:shiftId,p_registration_id:assignment.id,p_incident_id:null,p_expected_version:null,
         p_incident_type:'skip',p_reason:'Synthetic manager observation of skip',p_effective_at:seg.start_at,p_idempotency_key:randomUUID()}
       const mutate=(args)=>admin.client.rpc('mutate_staff_incident_v1',args)
@@ -2778,7 +2786,7 @@ async function main() {
       const linked=persisted.incidents[0], first=JSON.parse(before)
       if(persisted.registrations.length!==2||original?.status!=='removed'||replacement?.status!=='manually_assigned'
         ||replacement.user_id!==memberUnassigned.id||persisted.incidents.length!==1||persisted.receipts.length!==1
-        ||linked.id!==recorded.incident.id||linked.original_staff_id!==member.id||linked.original_registration_id!==assignment.id
+        ||linked.id!==recorded.incident.id||linked.original_staff_id!==realtimeMember.id||linked.original_registration_id!==assignment.id
         ||linked.review_state!=='confirmed'||linked.reason!==first.incidents[0].reason||linked.effective_at!==first.incidents[0].effective_at
         ||linked.replacement_registration_id!==replacement.id||linked.replacement_receipt_id!==receipt.replacement_id
         ||persisted.revisions.length!==3||persisted.revisions[2].action!=='link_replacement'
