@@ -805,6 +805,9 @@ jobs:
       - name: Build and start Next.js against the marked disposable runtime
         working-directory: rc19-w4-application
         env:
+          # Workforce D-cases must exercise the real feature-gated UI on the
+          # isolated acceptance runtime. This does not change project settings.
+          FEATURE_ACTUAL_STAFFING: 'true'
           RUN_BROWSER_UAT: ${{ inputs.run_browser_uat }}
           DIAGNOSTIC_ONLY: ${{ inputs.diagnostic_only }}
           DIAGNOSTIC_BROWSER_UAT: ${{ inputs.diagnostic_browser_uat }}

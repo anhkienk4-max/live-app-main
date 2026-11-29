@@ -967,9 +967,9 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(counterpartOption).toBeVisible({ timeout: 15_000 })
       await counterpartOption.click()
 
-      const exchangeReady = modal.getByTestId('swap-exchange-status-clear').or(
-        modal.getByText(/Both schedules valid - ready for exchange|Lịch hai bên hợp lệ - sẵn sàng gửi yêu cầu đổi chéo/iu)
-      )
+      // The status text is nested inside this element, so an OR locator matches
+      // both the container and its child and violates Playwright strict mode.
+      const exchangeReady = modal.getByTestId('swap-exchange-status-clear')
       await expect(exchangeReady).toBeVisible({ timeout: 15_000 })
 
       // 5. Verify reciprocal preview (Before & After)
@@ -1255,30 +1255,43 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('D06: Operational notes persistent draft survives tab switching without note loss', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
-      const targetUrl = '/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01'
+      const targetUrl = '/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-04'
       await page.goto(targetUrl)
       await page.waitForLoadState('networkidle')
 
       // Step 1: Save real draft through authenticated API
       const draftContent = `Synthetic D06 draft ${Date.now()}`
       const idempKey1 = crypto.randomUUID()
-      const saveDraftResponse = await page.evaluate(async ({ shiftId, note, idempotencyKey }) => {
+      const saveDraftResponse = await page.evaluate(async ({ shiftId, segmentId, note, idempotencyKey }) => {
         const res = await fetch('/api/operational-notes/workflow-v1', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'save_draft',
+            noteId: null,
+            expectedVersion: null,
             shiftId,
-            businessDate: '2099-12-01',
+            businessDate: '2099-12-04',
             category: 'attendance',
             note,
+            actualEventTime: null,
+            affectedRole: null,
+            affectedUserId: null,
+            staffingSegmentId: segmentId,
+            canonicalIncidentId: null,
             idempotencyKey,
           }),
         })
-        return { status: res.status, body: await res.json() }
-      }, { shiftId: SYNTHETIC_FIXTURES.shiftA, note: draftContent, idempotencyKey: idempKey1 })
+        const body = await res.json()
+        return { status: res.status, body, errorCode: body?.error?.code ?? null }
+      }, {
+        shiftId: SYNTHETIC_FIXTURES.shiftA,
+        segmentId: SYNTHETIC_FIXTURES.sourceSegmentId,
+        note: draftContent,
+        idempotencyKey: idempKey1,
+      })
 
-      expect(saveDraftResponse.status).toBe(200)
+      expect(saveDraftResponse.status, `D06 save_draft failed with HTTP ${saveDraftResponse.status} (${saveDraftResponse.errorCode ?? 'no safe error code'})`).toBe(200)
       const noteId = saveDraftResponse.body?.note?.id
       expect(noteId).toBeTruthy()
       expect(saveDraftResponse.body?.note?.version).toBe(1)
@@ -1850,7 +1863,9 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('D02: Attendance segment boundaries preserve exact assigned segment times distinct from parent shift', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'member', async (page) => {
-      await page.goto('/calendar')
+      // The authenticated browser fixture is deliberately dated 2099-12-04;
+      // opening the default current month hides the correctly assigned event.
+      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01')
       await page.waitForLoadState('domcontentloaded')
 
       const targetShift = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first()
