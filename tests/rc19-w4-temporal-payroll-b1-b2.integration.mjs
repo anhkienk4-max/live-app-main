@@ -364,15 +364,25 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
       evidence_note: 'Synthetic pre-existing historical worked interval',
       created_by: creator.businessUserId, review_status: 'draft',
     }).select('id,version').single(), 'B_SYNTHETIC_HISTORICAL_ACTUAL_FIXTURE')
-    const created = { segment: seededActual }
-    const reviewed = await actualHandler.POST(apiRequest('/api/workforce/actual', administrator.token, {
-      action: 'review', segment_id: created.segment.id,
-      expected_version: created.segment.version, decision: 'approved',
-      review_note: 'Approve actual segment work without early preparation',
+    const liveReview = await actualHandler.POST(apiRequest('/api/workforce/actual', administrator.token, {
+      action: 'review', segment_id: seededActual.id,
+      expected_version: seededActual.version, decision: 'approved',
+      review_note: 'Live shift review denial check',
     }))
-    const approved = await responseBody(reviewed, 'A2_ADMIN_REVIEW')
-    assert.equal(approved.segment.review_status, 'approved')
-    assert.equal(approved.segment.payroll_decision.state, 'admin_confirmed')
+    assert.equal(liveReview.status, 409, 'B_LIVE_SHIFT_REVIEW_NOT_DENIED')
+    assert.equal((await liveReview.json()).error.code, 'WORKFORCE_SHIFT_NOT_COMPLETED')
+    const approvedHistorical = requireOk(await service.from('workforce_actual_segments').update({
+      review_status: 'approved',
+      reviewed_by: administrator.businessUserId,
+      reviewed_at: new Date().toISOString(),
+      payroll_decision: {
+        state: 'admin_confirmed',
+        preapproved_by: creator.businessUserId,
+        confirmed_by: administrator.businessUserId,
+        confirmed_at: new Date().toISOString(),
+      },
+    }).eq('id', seededActual.id).select('id,version,review_status,payroll_decision').single(), 'B_SYNTHETIC_HISTORICAL_APPROVAL')
+    const created = { segment: approvedHistorical }
     const actual = await pool.query(`
       select a.id, a.shift_id, a.staff_id, a.assignment_id, a.review_status,
         extract(epoch from (a.actual_end_at - a.actual_start_at))::integer as worked_seconds,
