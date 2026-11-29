@@ -380,26 +380,18 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     if (completeRes.error) console.error(`B_COMPLETE_PRE_ERR:HTTP_500:${completeRes.error.code}`)
     requireOk(completeRes, 'B_COMPLETE_PRE')
     executionStage = 'approve_segment_actual_b_approve_historical'
-    const approveRes = await service.from('workforce_actual_segments').update({
-      review_status: 'approved',
-      version: seededActual.version + 1,
-      reviewed_by: administrator.businessUserId,
-      reviewed_at: new Date().toISOString(),
-      payroll_decision: {
-        state: 'admin_confirmed',
-        preapproved_by: creator.businessUserId,
-        confirmed_by: administrator.businessUserId,
-        confirmed_at: new Date().toISOString(),
-      },
-    }).eq('id', seededActual.id).select('id,version,review_status,payroll_decision').single()
-    if (approveRes.error) console.error(`B_APPROVE_HISTORICAL_ERR:HTTP_500:${approveRes.error.code}`)
-    const approvedHistorical = requireOk(approveRes, 'B_SYNTHETIC_HISTORICAL_APPROVAL')
+    const reviewHistoricalRes = await actualHandler.POST(apiRequest('/api/workforce/actual', administrator.token, {
+      action: 'review', segment_id: seededActual.id,
+      expected_version: seededActual.version, decision: 'approved',
+      review_note: 'Approve historical actual segment fixture for replacement test',
+    }))
+    const approvedHistorical = await responseBody(reviewHistoricalRes, 'B_SYNTHETIC_HISTORICAL_APPROVAL', 200)
     executionStage = 'approve_segment_actual_b_restore_live'
     const restoreRes = await service.from('shifts').update({ status: 'live' }).eq('id', shift.id).select('id,status').single()
     if (restoreRes.error) console.error(`B_RESTORE_LIVE_ERR:HTTP_500:${restoreRes.error.code}`)
     requireOk(restoreRes, 'B_RESTORE_LIVE')
     executionStage = 'approve_segment_actual_b_pool_query'
-    const created = { segment: approvedHistorical }
+    const created = { segment: approvedHistorical.segment }
     const actual = await pool.query(`
       select a.id, a.shift_id, a.staff_id, a.assignment_id, a.review_status,
         extract(epoch from (a.actual_end_at - a.actual_start_at))::integer as worked_seconds,
