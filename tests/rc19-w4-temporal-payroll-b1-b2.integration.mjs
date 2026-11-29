@@ -419,6 +419,12 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     const photosBefore = await readPhotos()
     assert.equal(photosBefore.length, 2, 'B_TWO_PHOTO_RECEIPTS_REQUIRED')
     assert.ok(photosBefore.every(photo => photo.assignment_id === assignment.id && photo.checksum_sha256 === photoChecksum))
+    const readAttendance = async () => (await pool.query(`select id, request_id, shift_id, staff_id, assignment_id,
+      operational_role, event_kind, recorded_at, verification_status
+      from public.self_attendance_events where shift_id=$1 and staff_id=$2 order by event_kind`,
+    [shift.id, member.businessUserId])).rows
+    const attendanceBefore = await readAttendance()
+    assert.equal(attendanceBefore.length, 2, 'B_TWO_ATTENDANCE_EVENTS_REQUIRED')
     const readHistorical = async () => (await pool.query(`select a.id, a.assignment_id, a.staff_id,
       a.actual_start_at, a.actual_end_at, a.review_status, a.version,
       (select count(*)::integer from public.self_attendance_events e where e.shift_id=a.shift_id and e.staff_id=a.staff_id) as attendance_count,
@@ -430,20 +436,74 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     assert.equal(before[0].payroll_reference_count, 1)
     const currentShift = requireOk(await service.from('shifts').select('version').eq('id', shift.id).single(), 'B_SHIFT_VERSION')
     const currentRegistration = requireOk(await service.from('shift_registrations').select('version').eq('id', assignment.id).single(), 'B_REGISTRATION_VERSION')
-    const replacementResult = requireOk(await creator.client.rpc('replace_shift_assignment_with_incident_v1', {
+    const replacementKey = randomUUID()
+    const replacementRequest = {
       p_shift_id: shift.id, p_staffing_segment_id: staffingSegment.id, p_registration_id: assignment.id,
       p_replacement_user_id: replacement.businessUserId, p_role: 'technical',
       p_expected_shift_version: currentShift.version, p_expected_registration_version: currentRegistration.version,
       p_effective_at: new Date(`${shiftDate}T08:00:00+07:00`).toISOString(),
       p_reason: 'Synthetic emergency replacement during segment', p_is_emergency: true,
-      p_idempotency_key: randomUUID(), p_incident_type: 'other', p_evidence_reference_id: null,
-    }), 'B_REPLACEMENT')
+      p_idempotency_key: replacementKey, p_incident_type: 'other', p_evidence_reference_id: null,
+    }
+    const unauthorized = await member.client.rpc('replace_shift_assignment_with_incident_v1', replacementRequest)
+    assert.equal(unauthorized.error?.code, '42501', 'B_MEMBER_REPLACEMENT_NOT_DENIED')
+    const stale = await creator.client.rpc('replace_shift_assignment_with_incident_v1', {
+      ...replacementRequest, p_expected_shift_version: currentShift.version + 1, p_idempotency_key: randomUUID(),
+    })
+    assert.equal(stale.error?.code, '40001', 'B_STALE_REPLACEMENT_NOT_DENIED')
+    assert.match(stale.error?.message ?? '', /SHIFT_VERSION_CONFLICT/u)
+    assert.deepEqual(await readHistorical(), before, 'B_DENIED_REPLACEMENT_MUTATED_HISTORY')
+    const replacementResult = requireOk(await creator.client.rpc('replace_shift_assignment_with_incident_v1', replacementRequest), 'B_REPLACEMENT')
     assert.ok(replacementResult.registration?.id, 'B_REPLACEMENT_REGISTRATION_REQUIRED')
+    const replay = requireOk(await creator.client.rpc('replace_shift_assignment_with_incident_v1', replacementRequest), 'B_REPLACEMENT_REPLAY')
+    assert.equal(replay.replacement_id, replacementResult.replacement_id)
+    assert.equal(replay.registration?.id, replacementResult.registration.id)
+    const changed = await creator.client.rpc('replace_shift_assignment_with_incident_v1', {
+      ...replacementRequest, p_reason: 'Synthetic changed payload rejected on retry',
+    })
+    assert.equal(changed.error?.code, '23505', 'B_CHANGED_REPLACEMENT_PAYLOAD_NOT_DENIED')
+    const receipts = await pool.query(`select r.id, r.actor_business_user_id, r.idempotency_key,
+      r.shift_id, r.staffing_segment_id, r.old_registration_id, r.new_registration_id,
+      r.old_user_id, r.replacement_user_id, r.operational_role, r.effective_at,
+      r_old.status as old_status, r_new.status as new_status
+      from public.rc19_shift_assignment_replacements r
+      join public.shift_registrations r_old on r_old.id=r.old_registration_id
+      join public.shift_registrations r_new on r_new.id=r.new_registration_id
+      where r.idempotency_key=$1::uuid and r.actor_business_user_id=$2`, [replacementKey, creator.businessUserId])
+    assert.equal(receipts.rows.length, 1, 'B_REPLACEMENT_RECEIPT_CARDINALITY')
+    const receipt = receipts.rows[0]
+    assert.equal(receipt.id, replacementResult.replacement_id)
+    assert.equal(receipt.shift_id, shift.id)
+    assert.equal(receipt.staffing_segment_id, staffingSegment.id)
+    assert.equal(receipt.old_registration_id, assignment.id)
+    assert.equal(receipt.new_registration_id, replacementResult.registration.id)
+    assert.equal(receipt.old_user_id, member.businessUserId)
+    assert.equal(receipt.replacement_user_id, replacement.businessUserId)
+    assert.equal(receipt.operational_role, 'technical')
+    assert.equal(new Date(receipt.effective_at).toISOString(), replacementRequest.p_effective_at)
+    assert.equal(receipt.old_status, 'removed')
+    assert.equal(receipt.new_status, 'manually_assigned')
     assert.deepEqual(await readHistorical(), before, 'B_ORIGINAL_HISTORY_CHANGED')
     const liveShift = await shiftRepository.getById(shift.id)
     assert.ok(liveShift, 'B_REPLACED_SHIFT_REQUIRED')
     const completed = await shiftRepository.update(shift.id, { status: 'completed' }, false, liveShift.version)
     assert.ok(completed, 'B_COMPLETE_SHIFT_AFTER_REPLACEMENT_FAILED')
+    const completedKey = randomUUID()
+    const completedAttempt = await creator.client.rpc('replace_shift_assignment_with_incident_v1', {
+      ...replacementRequest, p_registration_id: replacementResult.registration.id,
+      p_replacement_user_id: member.businessUserId, p_expected_shift_version: completed.version,
+      p_expected_registration_version: replacementResult.registration.version, p_idempotency_key: completedKey,
+    })
+    assert.equal(completedAttempt.error?.code, 'P0001', 'B_COMPLETED_REPLACEMENT_NOT_DENIED')
+    assert.match(completedAttempt.error?.message ?? '', /SHIFT_NOT_REPLACEABLE/u)
+    const completedReceipts = await pool.query(`select count(*)::integer as count
+      from public.rc19_shift_assignment_replacements where actor_business_user_id=$1 and idempotency_key=$2::uuid`,
+    [creator.businessUserId, completedKey])
+    assert.equal(completedReceipts.rows[0].count, 0, 'B_COMPLETED_DENIAL_CREATED_RECEIPT')
+    const replacementAttendance = await seedTemporalAttendanceFixture({ service, databaseContainer, marker, shiftId: shift.id,
+      staffId: replacement.businessUserId, assignmentId: replacementResult.registration.id,
+      start: new Date(`${shiftDate}T08:00:00+07:00`).toISOString(),
+      end: new Date(`${shiftDate}T09:00:00+07:00`).toISOString() })
     const replacementActual = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
       action: 'record', shift_id: shift.id, staff_id: replacement.businessUserId,
       operational_role: 'technical', assignment_id: replacementResult.registration.id,
@@ -470,6 +530,11 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     assert.deepEqual(await readHistorical(), before, 'B_HISTORY_CHANGED_AFTER_REPLACEMENT_APPROVAL')
     assert.deepEqual(await readPayroll(), payrollBefore, 'B_PREEXISTING_PAYROLL_REFERENCE_CHANGED')
     assert.deepEqual(await readPhotos(), photosBefore, 'B_ORIGINAL_PHOTO_EVIDENCE_CHANGED')
+    assert.deepEqual(await readAttendance(), attendanceBefore, 'B_ORIGINAL_ATTENDANCE_CHANGED')
+    const replacementEvents = await pool.query(`select event_kind, assignment_id, staff_id from public.self_attendance_events
+      where shift_id=$1 and staff_id=$2 order by event_kind`, [shift.id, replacement.businessUserId])
+    assert.equal(replacementEvents.rows.length, 2, 'B_REPLACEMENT_ATTENDANCE_CARDINALITY')
+    assert.ok(replacementEvents.rows.every(event => event.assignment_id === replacementResult.registration.id && event.staff_id === replacement.businessUserId))
     await responseBody(await postPayroll({ action: 'register_rate', staff_id: replacement.businessUserId,
       operational_role: 'technical', effective_from: shiftDate, effective_through: null,
       vnd_per_hour: 360000, overtime_multiplier_basis_points: 10000,
@@ -486,12 +551,19 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     }
     assert.deepEqual(await readPayroll(), payrollBefore, 'B_PAYROLL_HISTORY_CHANGED_AFTER_RECALCULATION')
     mkdirSync(evidenceDir, { recursive: true })
-    const evidence = { schema: 'rc19-w4-temporal-payroll-b1-b2/v1', status: 'PASS',
+    const evidence = { schema: 'rc19-w4-temporal-payroll-b1-b2/v1', status: 'PARTIAL',
       application_sha: actualApplicationSha, module_sha256: testModuleSha256, runtime_marker: marker,
       actor_business_user_ids: actorIdentities, original_before: before, original_after: await readHistorical(),
       original_actual_origin: 'synthetic_fixture', live_actual_denial_status: recorded.status,
       payroll_before: payrollBefore, payroll_after: await readPayroll(),
       synthetic_photo_receipts_before: photosBefore, synthetic_photo_receipts_after: await readPhotos(),
+      synthetic_attendance_before: attendanceBefore, synthetic_attendance_after: await readAttendance(),
+      replacement_attendance: replacementEvents.rows, replacement_attendance_origin: 'synthetic_fixture',
+      replacement_photo_checksum: replacementAttendance.checksum, receipt,
+      negative_authorization: { member_sqlstate: unauthorized.error.code, stale_sqlstate: stale.error.code,
+        changed_payload_sqlstate: changed.error.code, completed_sqlstate: completedAttempt.error.code,
+        completed_receipt_count: completedReceipts.rows[0].count }, replayed_replacement_id: replay.replacement_id,
+      remaining: ['authenticated original-staff actual recording after replacement', 'actual attendance/photo provider workflow'],
       independently_read_payroll_lines: bothLines.rows,
       provider_acceptance: 'NOT_RUN_SYNTHETIC_RECEIPTS_ONLY',
       replacement_registration_id: replacementResult.registration.id, replacement_actual: replacementRows.rows[0],
