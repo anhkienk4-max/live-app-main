@@ -128,7 +128,7 @@ export function StaffingActionPanel({ shift, users, onUpdated }: Props) {
 
   // Mock eligibility is pure derived data. Never synchronously set React state in
   // an effect for this path; real availability comes from the server RPC.
-  const mockCandidateSnapshot = React.useMemo(() => {
+  const mockCandidateSnapshot = (() => {
     if (getAuthMode() !== 'mock' || !ownerKey || !canAssign || !hasCurrentSnapshot) return null
     const candidates = staffingCandidates(shift, role, users, rows)
       .filter(user => (user.full_name + ' ' + user.email).toLocaleLowerCase('vi').includes(normalizedSearch.toLocaleLowerCase('vi')))
@@ -136,7 +136,7 @@ export function StaffingActionPanel({ shift, users, onUpdated }: Props) {
       .map(user => ({ user_id: user.id, full_name: user.full_name, availability: 'unchecked' as const,
         availableForAssignment: true }))
     return { key: candidateKey, items, total: candidates.length }
-  }, [ownerKey, canAssign, hasCurrentSnapshot, shift, role, users, rows, normalizedSearch, candidatePage, candidateKey])
+  })()
 
   React.useEffect(() => {
     if (!ownerKey || !canAssign || !hasCurrentSnapshot || !candidateSegmentReady || getAuthMode() !== 'supabase') return

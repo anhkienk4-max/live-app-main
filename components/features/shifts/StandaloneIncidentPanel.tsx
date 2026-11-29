@@ -18,14 +18,26 @@ export function StandaloneIncidentPanel({shiftId,registrations,onChanged}:{shift
   const [error,setError]=React.useState('')
   const [loaded,setLoaded]=React.useState(false)
   const alive=React.useRef(false)
+  const readSequence=React.useRef(0)
   const pending=React.useRef<{payload:string;key:string}|null>(null)
   const load=React.useCallback(async()=>{
+    const request=++readSequence.current
     try {
       const result=await standaloneIncidentService.list(shiftId)
-      if(alive.current){setItems(result);setLoaded(true);setError('')}
-    } catch {if(alive.current){setItems([]);setLoaded(false);setError('Không thể đọc sự cố hoặc không có quyền.')}}
+      if(alive.current&&readSequence.current===request){setItems(result);setLoaded(true);setError('')}
+    } catch {if(alive.current&&readSequence.current===request){setItems([]);setLoaded(false);setError('Không thể đọc sự cố hoặc không có quyền.')}}
   },[shiftId])
-  React.useEffect(()=>{alive.current=true;void load();return()=>{alive.current=false}},[load])
+  React.useEffect(()=>{
+    alive.current=true
+    let active=true
+    const request=++readSequence.current
+    void standaloneIncidentService.list(shiftId).then(result=>{
+      if(active&&readSequence.current===request){setItems(result);setLoaded(true);setError('')}
+    }).catch(()=>{
+      if(active&&readSequence.current===request){setItems([]);setLoaded(false);setError('Không thể đọc sự cố hoặc không có quyền.')}
+    })
+    return()=>{active=false;alive.current=false}
+  },[shiftId])
   const eligible=registrations.filter(r=>r.shift_id===shiftId&&['approved','manually_assigned'].includes(r.status))
   const current=items.find(item=>item.incident.id===selected)
   const send=async(action:StandaloneIncidentRequest['p_action'])=>{
