@@ -81,6 +81,15 @@ function createReadOnlyPostgres(databaseContainer) {
   }
 }
 
+function createDisposableSqlExecutor(databaseContainer) {
+  assert.match(databaseContainer, /^supabase_db_rc19-w4-[0-9]+-[0-9]+$/u,
+    'DISPOSABLE_DDL_DATABASE_CONTAINER_REQUIRED')
+  return sql => execFileSync('docker', ['exec', '-i', databaseContainer,
+    'psql', '-X', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'], {
+    input: sql, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 30000,
+  })
+}
+
 function apiRequest(path, token, body) {
   return new Request(`http://127.0.0.1${path}`, {
     method: 'POST',
@@ -373,7 +382,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       .select('marker').eq('marker', marker), 'POSTGREST_RUNTIME_MARKER_READBACK')
     assert.equal(postgrestMarker.length, 1, 'POSTGREST_DATABASE_IDENTITY_MISMATCH')
 
-    const [creator, administrator, leader, member, outsider, otherLeader, segmentMember] = await Promise.all([
+    const [creator, administrator, leader, member, outsider, otherLeader, segmentMember, replacementMember] = await Promise.all([
       seedActor(service, runtimeUrl, anonKey, 'FixtureAdmin', 'admin'),
       seedActor(service, runtimeUrl, anonKey, 'PayrollAdmin', 'admin'),
       seedActor(service, runtimeUrl, anonKey, 'PayrollLeader', 'leader'),
@@ -381,14 +390,16 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       seedActor(service, runtimeUrl, anonKey, 'UnassignedWorker', 'member', ['technical']),
       seedActor(service, runtimeUrl, anonKey, 'OtherBrandLeader', 'leader'),
       seedActor(service, runtimeUrl, anonKey, 'SecondSegmentWorker', 'member', ['technical']),
+      seedActor(service, runtimeUrl, anonKey, 'ReplacementWorker', 'member', ['technical']),
     ])
     actorIdentities = {
       fixture_admin: creator.businessUserId, approving_admin: administrator.businessUserId,
       leader: leader.businessUserId, member: member.businessUserId, outsider: outsider.businessUserId,
       other_brand_leader: otherLeader.businessUserId, second_segment_member: segmentMember.businessUserId,
+      replacement_member: replacementMember.businessUserId,
     }
     executionStage = 'provision_scoped_fixtures'
-    const sessions = new Map([creator, administrator, leader, member, outsider, otherLeader, segmentMember]
+    const sessions = new Map([creator, administrator, leader, member, outsider, otherLeader, segmentMember, replacementMember]
       .map(actor => [actor.token, actor.client]))
     const resolveUser = async request => {
       const token = request.headers.get('authorization')?.replace(/^Bearer\s+/iu, '')
@@ -514,7 +525,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.equal(confirmedBatchPg[0].imported_rows, 1)
     assert.equal(confirmedBatchPg[0].retryable_rows, 0)
     const agencyId = seedTemporalAgencyFixture({ databaseContainer, marker, shiftId: shift.id, brandId, shiftDate,
-      actorIds: [leader.businessUserId, member.businessUserId, segmentMember.businessUserId] })
+      actorIds: [leader.businessUserId, member.businessUserId, segmentMember.businessUserId, replacementMember.businessUserId] })
     executionStage = 'provision_independent_brand_agency_scope'
     const otherBrandId = `brand_tpay_${randomUUID().replaceAll('-', '').slice(0, 20)}`
     const otherBrandName = `Combined other brand ${marker}`
@@ -549,10 +560,10 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     const agencyReadback = (await pool.query(`select business_user_id,agency_id from private.rc19_business_user_agency_memberships
       where business_user_id=any($1) and status='active' and effective_from<=statement_timestamp()
       and (effective_until is null or effective_until>statement_timestamp()) order by business_user_id`,
-      [[leader.businessUserId,member.businessUserId,segmentMember.businessUserId,
+      [[leader.businessUserId,member.businessUserId,segmentMember.businessUserId,replacementMember.businessUserId,
         otherLeader.businessUserId,outsider.businessUserId]])).rows
-    assert.equal(agencyReadback.length, 5)
-    for (const [actor, expectedAgency] of [[leader,agencyId],[member,agencyId],[segmentMember,agencyId],
+    assert.equal(agencyReadback.length, 6)
+    for (const [actor, expectedAgency] of [[leader,agencyId],[member,agencyId],[segmentMember,agencyId],[replacementMember,agencyId],
       [otherLeader,otherAgencyId],[outsider,otherAgencyId]])
       assert.deepEqual(agencyReadback.filter(row=>row.business_user_id===actor.businessUserId),
         [{business_user_id:actor.businessUserId,agency_id:expectedAgency}])
@@ -611,6 +622,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       'COMBINED_K02_CONCURRENCY_MUST_COMMIT_EXACTLY_ONCE')
     assert.equal(k02Requests.filter(result => result.error).length, 1,
       'COMBINED_K02_CONCURRENCY_MUST_REJECT_ONE_STALE_REQUEST')
+    assert.equal(k02Requests.find(result => result.error)?.error.code, '40001',
+      'COMBINED_K02_CONCURRENCY_WRONG_SQLSTATE')
     const k02AssignmentPg = await pool.query(`select r.id,r.shift_id,r.user_id,r.operational_role,
       r.staffing_segment_id,r.status,r.version,s.segment_index from public.shift_registrations r
       join public.shift_staffing_segments s on s.id=r.staffing_segment_id and s.shift_id=r.shift_id
@@ -627,13 +640,31 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.deepEqual(linkedAssignmentsPg.rows.map(row => Number(row.segment_index)), [1, 2])
     assert.deepEqual(linkedAssignmentsPg.rows.map(row => row.staffing_segment_id),
       [staffingSegment.id, secondStaffingSegment.id], 'COMBINED_ASSIGNMENT_SEGMENT_LINK_MISMATCH')
+    const beforeK03Assignment = requireOk(await service.from('shifts').select('version').eq('id', shift.id).single(),
+      'K03_PREASSIGNMENT_VERSION')
+    const k03Assignment = requireOk(await creator.client.rpc('manual_assign_shift_staff_to_segment', {
+      p_shift_id: shift.id, p_user_id: member.businessUserId, p_role: 'technical',
+      p_notes: 'Combined K03 valid segment assignment', p_expected_version: beforeK03Assignment.version,
+      p_staffing_segment_id: thirdStaffingSegment.id,
+    }), 'COMBINED_K03_ASSIGNMENT')
+    const allSegmentAssignmentsPg = await pool.query(`select r.id,r.user_id,r.staffing_segment_id,s.segment_index
+      from public.shift_registrations r join public.shift_staffing_segments s
+        on s.id=r.staffing_segment_id and s.shift_id=r.shift_id
+      where r.shift_id=$1 and r.status in ('approved','manually_assigned') order by s.segment_index,r.id`, [shift.id])
+    assert.equal(allSegmentAssignmentsPg.rows.length, 3, 'COMBINED_ALL_SEGMENTS_MUST_BE_ASSIGNED')
+    assert.deepEqual(allSegmentAssignmentsPg.rows.map(row => Number(row.segment_index)), [1, 2, 3])
+    assert.deepEqual(allSegmentAssignmentsPg.rows.map(row => row.staffing_segment_id),
+      staffingSegments.map(segment => segment.id), 'COMBINED_ALL_SEGMENT_ASSIGNMENT_LINK_MISMATCH')
+    assert.deepEqual(allSegmentAssignmentsPg.rows.map(row => row.user_id),
+      [member.businessUserId, segmentMember.businessUserId, member.businessUserId], 'COMBINED_SEGMENT_ACTOR_MISMATCH')
     const assignmentsBeforeStale = await readAssignmentState()
     const staleK03 = await creator.client.rpc('manual_assign_shift_staff_to_segment', {
-      p_shift_id: shift.id, p_user_id: member.businessUserId, p_role: 'technical',
+      p_shift_id: shift.id, p_user_id: replacementMember.businessUserId, p_role: 'technical',
       p_notes: 'Combined stale K03 write must leave roster unchanged',
       p_expected_version: shiftBeforeK02.version, p_staffing_segment_id: thirdStaffingSegment.id,
     })
     assert.ok(staleK03.error, 'COMBINED_STALE_ASSIGNMENT_WRITE_ALLOWED')
+    assert.equal(staleK03.error.code, '40001', 'COMBINED_STALE_K03_WRONG_SQLSTATE')
     const assignmentsAfterStale = await readAssignmentState()
     assert.deepEqual(assignmentsAfterStale, assignmentsBeforeStale,
       'COMBINED_STALE_ASSIGNMENT_CHANGED_ROSTER_OR_VERSION')
@@ -642,6 +673,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         status: result.error ? 'REJECTED' : 'COMMITTED', error_code: result.error?.code ?? null,
       })), k02_assignment_postgres_readback: k02AssignmentPg.rows,
       linked_assignments_postgres_readback: linkedAssignmentsPg.rows,
+      all_segment_assignments_postgres_readback: allSegmentAssignmentsPg.rows,
+      k03_assignment_id: k03Assignment.id,
       stale_k03_write: { error_code: staleK03.error.code,
         before_sha256: createHash('sha256').update(JSON.stringify(assignmentsBeforeStale)).digest('hex'),
         after_sha256: createHash('sha256').update(JSON.stringify(assignmentsAfterStale)).digest('hex'),
@@ -684,6 +717,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     let foreignPhotoStatus = null
     let outsiderAttendanceRows = null
     let crossSegmentAttendanceDenial = null
+    let replacementLifecycleEvidence = null
     try {
       const k02Assignment = k02AssignmentPg.rows[0]
       const wrongSegmentAttendance = await submitCombinedAttendance(photoAdapter.post, member, shift.id,
@@ -724,6 +758,126 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         'COMBINED_CHECK_IN_RETRY_CREATED_DUPLICATE')
       const checkOut = await submitCombinedAttendance(photoAdapter.post, member, shift.id, assignment.id, 'check_out')
       assert.equal(checkOut.response.status, 200, `COMBINED_CHECK_OUT_HTTP_${checkOut.response.status}:${checkOut.body?.error?.code ?? ''}`)
+      const oldK02CheckIn = await submitCombinedAttendance(photoAdapter.post, segmentMember, shift.id,
+        k02Assignment.id, 'check_in')
+      assert.equal(oldK02CheckIn.response.status, 200, 'COMBINED_OLD_K02_CHECK_IN_FAILED')
+      const oldK02CheckOut = await submitCombinedAttendance(photoAdapter.post, segmentMember, shift.id,
+        k02Assignment.id, 'check_out')
+      assert.equal(oldK02CheckOut.response.status, 200, 'COMBINED_OLD_K02_CHECK_OUT_FAILED')
+      const oldK02AttendancePg = await pool.query(`select id,shift_id,staff_id,assignment_id,event_kind,recorded_at
+        from public.self_attendance_events where request_id=any($1::uuid[]) order by event_kind`,
+      [[oldK02CheckIn.requestId, oldK02CheckOut.requestId]])
+      assert.equal(oldK02AttendancePg.rows.length, 2, 'COMBINED_OLD_K02_ATTENDANCE_READBACK_COUNT')
+      assert.ok(oldK02AttendancePg.rows.every(event => event.shift_id === shift.id
+        && event.staff_id === segmentMember.businessUserId && event.assignment_id === k02Assignment.id))
+
+      // Prove the replacement wrapper rolls every write back if its final audit
+      // insert fails. The trigger is isolated to this disposable database and
+      // exact synthetic reason, and is removed in finally.
+      const runSuffix = marker.slice('RC19_W4_APPLICATION_'.length).replaceAll('_', '')
+      assert.match(runSuffix, /^\d+$/u, 'COMBINED_TEST_FAILPOINT_SUFFIX_INVALID')
+      const triggerName = `rc19_w4_combined_abort_${runSuffix}`
+      const functionName = `${triggerName}_fn`
+      const failureReason = `RC19_W4_ROLLBACK_${marker}`
+      const executeDisposableSql = createDisposableSqlExecutor(databaseContainer)
+      const failingAuditTrigger = `CREATE FUNCTION public.${functionName}() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN IF NEW.reason = '${failureReason}' THEN RAISE EXCEPTION 'RC19_TEST_AUDIT_FAILURE'; END IF; RETURN NEW; END $$;
+        CREATE TRIGGER ${triggerName} BEFORE INSERT ON public.audit_logs FOR EACH ROW EXECUTE FUNCTION public.${functionName}();\n`
+      const removeFailpoint = `DROP TRIGGER IF EXISTS ${triggerName} ON public.audit_logs;\nDROP FUNCTION IF EXISTS public.${functionName}();\n`
+      const replacementState = async () => pool.query(`select s.version,
+        (select coalesce(jsonb_agg(to_jsonb(r) order by r.id),'[]'::jsonb) from public.shift_registrations r where r.shift_id=s.id) as registrations,
+        (select coalesce(jsonb_agg(to_jsonb(x) order by x.id),'[]'::jsonb) from public.rc19_shift_assignment_replacements x where x.shift_id=s.id) as receipts,
+        (select coalesce(jsonb_agg(to_jsonb(i) order by i.id),'[]'::jsonb) from private.rc19_staff_incidents i where i.shift_id=s.id) as incidents,
+        (select count(*)::integer from public.audit_logs a where a.module='staffing' and a.action='incident_recorded' and a.reason=$2) as failpoint_audits
+        from public.shifts s where s.id=$1`, [shift.id, failureReason])
+      const replacementBeforeRollback = await replacementState()
+      executeDisposableSql(failingAuditTrigger)
+      let injectedRollback
+      try {
+        injectedRollback = await creator.client.rpc('replace_shift_assignment_with_incident_v1', {
+          p_shift_id: shift.id, p_staffing_segment_id: secondStaffingSegment.id,
+          p_registration_id: k02Assignment.id, p_replacement_user_id: replacementMember.businessUserId,
+          p_role: 'technical', p_expected_shift_version: liveLinkVersion,
+          p_expected_registration_version: k02Assignment.version,
+          p_effective_at: new Date(Date.now() - 5000).toISOString(), p_reason: failureReason,
+          p_is_emergency: true, p_idempotency_key: randomUUID(), p_incident_type: 'authorized_absence',
+          p_evidence_reference_id: null,
+        })
+        assert.equal(injectedRollback.error?.message, 'RC19_TEST_AUDIT_FAILURE',
+          'COMBINED_REPLACEMENT_FAILPOINT_NOT_REACHED')
+        assert.deepEqual(await replacementState(), replacementBeforeRollback,
+          'COMBINED_REPLACEMENT_FAILURE_DID_NOT_ROLL_BACK_ALL_WRITES')
+      } finally {
+        executeDisposableSql(removeFailpoint)
+      }
+
+      executionStage = 'replacement_concurrency_and_historical_linkage'
+      const replacementEffectiveAt = new Date(Date.now() - 5000).toISOString()
+      assert.ok(Date.parse(replacementEffectiveAt) >= Date.parse(secondStaffingSegment.start_at)
+        && Date.parse(replacementEffectiveAt) < Date.parse(secondStaffingSegment.end_at),
+      'COMBINED_REPLACEMENT_TIME_OUTSIDE_K02')
+      const replacementCalls = await Promise.all([0, 1].map(attempt => creator.client.rpc(
+        'replace_shift_assignment_with_incident_v1', {
+          p_shift_id: shift.id, p_staffing_segment_id: secondStaffingSegment.id,
+          p_registration_id: k02Assignment.id, p_replacement_user_id: replacementMember.businessUserId,
+          p_role: 'technical', p_expected_shift_version: liveLinkVersion,
+          p_expected_registration_version: k02Assignment.version, p_effective_at: replacementEffectiveAt,
+          p_reason: `Combined K02 replacement concurrency ${attempt}`, p_is_emergency: true,
+          p_idempotency_key: randomUUID(), p_incident_type: 'planned_reassignment', p_evidence_reference_id: null,
+        })))
+      assert.equal(replacementCalls.filter(result => !result.error).length, 1,
+        'COMBINED_REPLACEMENT_CONCURRENCY_MUST_COMMIT_ONCE')
+      assert.equal(replacementCalls.filter(result => result.error).length, 1,
+        'COMBINED_REPLACEMENT_CONCURRENCY_MUST_REJECT_ONE')
+      assert.equal(replacementCalls.find(result => result.error)?.error.code, '40001',
+        'COMBINED_REPLACEMENT_CONCURRENCY_WRONG_SQLSTATE')
+      const replacement = replacementCalls.find(result => !result.error).data
+      assert.equal(replacement.registration.staffing_segment_id, secondStaffingSegment.id)
+      assert.equal(replacement.registration.user_id, replacementMember.businessUserId)
+      assert.equal(replacement.canonical_incident.original_registration_id, k02Assignment.id)
+      assert.equal(replacement.canonical_incident.replacement_registration_id, replacement.registration.id)
+      const replacementPg = await pool.query(`select x.id as receipt_id,x.shift_id,x.staffing_segment_id,
+        x.old_registration_id,x.new_registration_id,x.old_user_id,x.replacement_user_id,x.effective_at,
+        oldr.status as old_status,oldr.staffing_segment_id as old_segment_id,
+        newr.status as new_status,newr.staffing_segment_id as new_segment_id,
+        i.id as incident_id,i.incident_type,i.review_state,
+        (select count(*)::integer from public.audit_logs a where a.entity_type='staff_incident' and a.entity_id=i.id::text) as audit_count
+        from public.rc19_shift_assignment_replacements x
+        join public.shift_registrations oldr on oldr.id=x.old_registration_id
+        join public.shift_registrations newr on newr.id=x.new_registration_id
+        join private.rc19_staff_incidents i on i.replacement_receipt_id=x.id
+        where x.id=$1::uuid`, [replacement.replacement_id])
+      assert.equal(replacementPg.rows.length, 1, 'COMBINED_REPLACEMENT_RECEIPT_READBACK_COUNT')
+      const replacementRow = replacementPg.rows[0]
+      assert.equal(replacementRow.shift_id, shift.id)
+      assert.equal(replacementRow.staffing_segment_id, secondStaffingSegment.id)
+      assert.equal(replacementRow.old_registration_id, k02Assignment.id)
+      assert.equal(replacementRow.new_registration_id, replacement.registration.id)
+      assert.equal(replacementRow.old_user_id, segmentMember.businessUserId)
+      assert.equal(replacementRow.replacement_user_id, replacementMember.businessUserId)
+      assert.equal(replacementRow.old_status, 'removed')
+      assert.equal(replacementRow.new_status, 'manually_assigned')
+      assert.equal(replacementRow.old_segment_id, secondStaffingSegment.id)
+      assert.equal(replacementRow.new_segment_id, secondStaffingSegment.id)
+      assert.equal(replacementRow.incident_type, 'planned_reassignment')
+      assert.equal(replacementRow.audit_count, 1)
+      replacementLifecycleEvidence = { rollback: { injected_audit_failure: injectedRollback.error.code,
+        before: replacementBeforeRollback.rows[0], after: (await replacementState()).rows[0], unchanged: true },
+        concurrent_results: replacementCalls.map(result => ({ status: result.error ? 'REJECTED' : 'COMMITTED',
+          error_code: result.error?.code ?? null })), postgres_readback: replacementRow }
+      const newK02CheckIn = await submitCombinedAttendance(photoAdapter.post, replacementMember, shift.id,
+        replacement.registration.id, 'check_in')
+      assert.equal(newK02CheckIn.response.status, 200, 'COMBINED_REPLACEMENT_K02_CHECK_IN_FAILED')
+      const newK02CheckOut = await submitCombinedAttendance(photoAdapter.post, replacementMember, shift.id,
+        replacement.registration.id, 'check_out')
+      assert.equal(newK02CheckOut.response.status, 200, 'COMBINED_REPLACEMENT_K02_CHECK_OUT_FAILED')
+      const newK02AttendancePg = await pool.query(`select id,shift_id,staff_id,assignment_id,event_kind,recorded_at
+        from public.self_attendance_events where request_id=any($1::uuid[]) order by event_kind`,
+      [[newK02CheckIn.requestId, newK02CheckOut.requestId]])
+      assert.equal(newK02AttendancePg.rows.length, 2, 'COMBINED_REPLACEMENT_K02_ATTENDANCE_READBACK_COUNT')
+      assert.ok(newK02AttendancePg.rows.every(event => event.shift_id === shift.id
+        && event.staff_id === replacementMember.businessUserId && event.assignment_id === replacement.registration.id))
+      replacementLifecycleEvidence.post_replacement_attendance_postgres_readback = newK02AttendancePg.rows
       const authenticatedEvents = requireOk(await member.client.rpc('get_my_self_attendance', {
         p_shift_id: shift.id, p_limit: 10,
       }), 'COMBINED_AUTHENTICATED_ATTENDANCE_READBACK')
@@ -780,6 +934,12 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       assert.deepEqual(new Set(reauthenticatedEvents.map(event => event.event_id)), new Set(attendanceIds),
         'COMBINED_ATTENDANCE_NOT_PERSISTED_ACROSS_REAUTH')
       await freshMemberClient.auth.signOut()
+      const oldWorkerAttendance = requireOk(await segmentMember.client.rpc('get_my_self_attendance', {
+        p_shift_id: shift.id, p_limit: 10,
+      }), 'COMBINED_OLD_K02_AUTHENTICATED_READBACK')
+      assert.deepEqual(new Set(oldWorkerAttendance.map(event => event.assignment_id)), new Set([k02Assignment.id]))
+      assert.equal(oldWorkerAttendance.length, 2, 'COMBINED_OLD_K02_AUTHENTICATED_EVENT_COUNT')
+      replacementLifecycleEvidence.old_worker_attendance_authenticated_readback = oldWorkerAttendance
     } finally {
       if (oldFlags.feature === undefined) delete process.env.FEATURE_SELF_ATTENDANCE_PHOTO
       else process.env.FEATURE_SELF_ATTENDANCE_PHOTO = oldFlags.feature
@@ -791,35 +951,6 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.equal(afterLiveShift.version, liveLinkVersion, 'COMBINED_POST_MONITORING_VERSION_MISMATCH')
     transitioned = await shiftRepository.update(shift.id, { status: 'completed' }, false, afterLiveShift.version)
     assert.ok(transitioned, 'SHIFT_FIXTURE_COMPLETION_FAILED')
-
-    const report = requireOk(await creator.client.rpc('create_report', { p_data: {
-      shift_id: shift.id, dashboard_platform: 'other', revenue: 0, orders: 0,
-      normalized_metrics: { synthetic_temporal_payroll_fixture: true },
-    } }), 'SYNTHETIC_REPORT_CREATE')
-    const checksum = createHash('sha256').update(`synthetic temporal payroll KV ${marker}`).digest('hex')
-    requireOk(await creator.client.rpc('upsert_live_report_image_with_storage_metadata', { p_data: {
-      report_id: report.id,
-      category: 'key_visual',
-      file_url: 'https://temporal-payroll.example.test/synthetic-kv.jpg',
-      file_name: 'synthetic-kv.jpg',
-      mime_type: 'image/jpeg',
-      size_bytes: 1,
-      is_cover: true,
-      provider: 'google_drive',
-      external_file_id: `synthetic-tpay-kv-${marker}`,
-      external_parent_id: `synthetic-tpay-parent-${marker}`,
-      checksum_sha256: checksum,
-    } }), 'SYNTHETIC_VISIBILITY_KV_FIXTURE_CREATE')
-    const reportVersion = requireOk(await service.from('reports').select('version_number')
-      .eq('id', report.id).single(), 'SYNTHETIC_REPORT_VERSION_READBACK')
-    requireOk(await creator.client.rpc('update_report', {
-      p_report_id: report.id,
-      p_patch: { status: 'confirmed', metrics_confirmed: true,
-        confirmed_at: new Date().toISOString(), confirmed_by: creator.businessUserId },
-      p_expected_version: Number(reportVersion.version_number),
-      p_reason: 'Synthetic report fixture for Temporal Payroll acceptance',
-      p_event: 'confirm',
-    }), 'SYNTHETIC_REPORT_CONFIRM')
 
     const actualHandler = createWorkforceActualHandler({
       client: () => service,
@@ -921,6 +1052,88 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.equal(row.worked_seconds, actualWorkedSeconds, 'COMBINED_ACTUAL_WORK_SECONDS_MISMATCH')
     assert.equal(row.review_status, 'approved')
     assert.equal(row.line_count, 0, 'A2_APPROVAL_DOES_NOT_CREATE_PAYROLL')
+
+    const recordAdditionalActual = async (actor, staffId, assignmentId, startAt, endAt, label) => {
+      const response = await actualHandler.POST(apiRequest('/api/workforce/actual', actor.token, {
+        action: 'record', shift_id: shift.id, staff_id: staffId, operational_role: 'technical',
+        assignment_id: assignmentId, event_kind: 'worked', coverage_kind: 'planned',
+        actual_start_at: startAt, actual_end_at: endAt,
+        evidence_note: `Synthetic combined replacement lifecycle ${label}`,
+      }))
+      const draft = await responseBody(response, `COMBINED_${label}_ACTUAL_RECORD`, 201)
+      const reviewResponse = await actualHandler.POST(apiRequest('/api/workforce/actual', administrator.token, {
+        action: 'review', segment_id: draft.segment.id, expected_version: draft.segment.version,
+        decision: 'approved', review_note: `Approve linked replacement actual ${label}`,
+      }))
+      const review = await responseBody(reviewResponse, `COMBINED_${label}_ACTUAL_REVIEW`)
+      assert.equal(review.segment.review_status, 'approved')
+      return draft.segment.id
+    }
+    const oldK02ActualId = await recordAdditionalActual(creator, segmentMember.businessUserId,
+      k02AssignmentPg.rows[0].id, staffingSegments[1].start_at, replacementRow.effective_at,
+      'REMOVED_ASSIGNMENT_HISTORICAL')
+    const newK02ActualEndAt = new Date().toISOString()
+    assert.ok(Date.parse(newK02ActualEndAt) > Date.parse(replacementRow.effective_at),
+      'COMBINED_REPLACEMENT_ACTUAL_WINDOW_EMPTY')
+    const newK02ActualId = await recordAdditionalActual(creator, replacementMember.businessUserId,
+      replacement.registration.id, replacementRow.effective_at, newK02ActualEndAt,
+      'REPLACEMENT_ASSIGNMENT')
+    const linkedActualReadback = await pool.query(`select a.id,a.shift_id,a.staff_id,a.assignment_id,
+      a.actual_start_at,a.actual_end_at,a.review_status,
+      extract(epoch from (a.actual_end_at-a.actual_start_at))::integer as worked_seconds,
+      r.status as registration_status,r.user_id as registration_user_id,
+      r.staffing_segment_id,s.segment_index
+      from public.workforce_actual_segments a
+      join public.shift_registrations r on r.id=a.assignment_id
+      join public.shift_staffing_segments s on s.id=r.staffing_segment_id
+      where a.shift_id=$1 order by s.segment_index,a.actual_start_at,a.id`, [shift.id])
+    assert.equal(linkedActualReadback.rows.length, 3, 'COMBINED_REPLACEMENT_LINKED_ACTUAL_COUNT')
+    const oldHistoricalActual = linkedActualReadback.rows.find(actual => actual.id === oldK02ActualId)
+    const newReplacementActual = linkedActualReadback.rows.find(actual => actual.id === newK02ActualId)
+    assert.ok(oldHistoricalActual, 'COMBINED_HISTORICAL_ACTUAL_NOT_READ_BACK')
+    assert.equal(oldHistoricalActual.assignment_id, k02Assignment.id)
+    assert.equal(oldHistoricalActual.registration_status, 'removed')
+    assert.equal(oldHistoricalActual.registration_user_id, segmentMember.businessUserId)
+    assert.equal(oldHistoricalActual.segment_index, 2)
+    assert.equal(utcIso(oldHistoricalActual.actual_end_at), utcIso(replacementRow.effective_at))
+    assert.ok(oldHistoricalActual.worked_seconds > 0, 'COMBINED_HISTORICAL_ACTUAL_SECONDS_EMPTY')
+    assert.ok(Date.parse(oldHistoricalActual.actual_start_at) <= Date.parse(oldK02AttendancePg.rows[0].recorded_at)
+      && Date.parse(oldHistoricalActual.actual_end_at) >= Date.parse(oldK02AttendancePg.rows[1].recorded_at),
+    'COMBINED_OLD_ATTENDANCE_OUTSIDE_HISTORICAL_ACTUAL')
+    assert.ok(newReplacementActual, 'COMBINED_REPLACEMENT_ACTUAL_NOT_READ_BACK')
+    assert.equal(newReplacementActual.assignment_id, replacement.registration.id)
+    assert.equal(newReplacementActual.registration_status, 'manually_assigned')
+    assert.equal(newReplacementActual.registration_user_id, replacementMember.businessUserId)
+    assert.equal(newReplacementActual.segment_index, 2)
+    assert.ok(newReplacementActual.worked_seconds > 0, 'COMBINED_REPLACEMENT_ACTUAL_SECONDS_EMPTY')
+    assert.ok(Date.parse(newReplacementActual.actual_start_at) <= Date.parse(newK02AttendancePg.rows[0].recorded_at)
+      && Date.parse(newReplacementActual.actual_end_at) >= Date.parse(newK02AttendancePg.rows[1].recorded_at),
+    'COMBINED_REPLACEMENT_ATTENDANCE_OUTSIDE_ACTUAL')
+    assert.ok(linkedActualReadback.rows.every(actual => actual.review_status === 'approved'))
+    const combinedWorkedSeconds = linkedActualReadback.rows.reduce((sum, actual) => sum + actual.worked_seconds, 0)
+
+    const report = requireOk(await creator.client.rpc('create_report', { p_data: {
+      shift_id: shift.id, dashboard_platform: 'other', revenue: 0, orders: 0,
+      normalized_metrics: { synthetic_temporal_payroll_fixture: true,
+        combined_actual_worked_seconds: combinedWorkedSeconds },
+    } }), 'SYNTHETIC_REPORT_CREATE')
+    const checksum = createHash('sha256').update(`synthetic temporal payroll KV ${marker}`).digest('hex')
+    requireOk(await creator.client.rpc('upsert_live_report_image_with_storage_metadata', { p_data: {
+      report_id: report.id, category: 'key_visual',
+      file_url: 'https://temporal-payroll.example.test/synthetic-kv.jpg',
+      file_name: 'synthetic-kv.jpg', mime_type: 'image/jpeg', size_bytes: 1, is_cover: true,
+      provider: 'google_drive', external_file_id: `synthetic-tpay-kv-${marker}`,
+      external_parent_id: `synthetic-tpay-parent-${marker}`, checksum_sha256: checksum,
+    } }), 'SYNTHETIC_VISIBILITY_KV_FIXTURE_CREATE')
+    const reportVersion = requireOk(await service.from('reports').select('version_number')
+      .eq('id', report.id).single(), 'SYNTHETIC_REPORT_VERSION_READBACK')
+    requireOk(await creator.client.rpc('update_report', {
+      p_report_id: report.id,
+      p_patch: { status: 'confirmed', metrics_confirmed: true,
+        confirmed_at: new Date().toISOString(), confirmed_by: creator.businessUserId },
+      p_expected_version: Number(reportVersion.version_number),
+      p_reason: 'Synthetic combined replacement actual report fixture', p_event: 'confirm',
+    }), 'SYNTHETIC_REPORT_CONFIRM')
     executionStage = 'reporting_readback'
     const authenticatedReport = requireOk(await creator.client.from('reports')
       .select('id,shift_id,status,metrics_confirmed,version_number').eq('id', report.id).single(),
@@ -929,6 +1142,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.equal(authenticatedReport.status, 'confirmed')
     assert.equal(authenticatedReport.metrics_confirmed, true)
     const reportReadback = await pool.query(`select r.id, r.shift_id, r.status, r.metrics_confirmed, r.version_number,
+      r.normalized_metrics,
       (select count(*)::integer from public.report_revisions v where v.report_id=r.id and v.version=r.version_number and v.status='confirmed') as confirmed_revision_count
       from public.reports r where r.id=$1`, [report.id])
     assert.equal(reportReadback.rows.length, 1, 'COMBINED_REPORT_CARDINALITY')
@@ -936,6 +1150,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.equal(reportReadback.rows[0].status, 'confirmed')
     assert.equal(reportReadback.rows[0].metrics_confirmed, true)
     assert.equal(reportReadback.rows[0].version_number, authenticatedReport.version_number)
+    assert.equal(reportReadback.rows[0].normalized_metrics.combined_actual_worked_seconds, combinedWorkedSeconds,
+      'COMBINED_REPORT_ACTUAL_LINK_MISMATCH')
     assert.equal(reportReadback.rows[0].confirmed_revision_count, 1, 'COMBINED_REPORT_REVISION_MISMATCH')
 
     executionStage = 'payroll_calculation_and_lock'
@@ -947,24 +1163,46 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       effective_from: shiftDate, effective_through: null, vnd_per_hour: 360000,
       overtime_multiplier_basis_points: 10000, approval_note: 'Synthetic combined lifecycle rate',
     }), 'COMBINED_REGISTER_RATE', 201)
+    for (const actor of [segmentMember, replacementMember]) {
+      await responseBody(await postPayroll(administrator, {
+        action: 'register_rate', staff_id: actor.businessUserId, operational_role: 'technical',
+        effective_from: shiftDate, effective_through: null, vnd_per_hour: 360000,
+        overtime_multiplier_basis_points: 10000, approval_note: 'Synthetic replacement lifecycle rate',
+      }), `COMBINED_REGISTER_RATE_${actor.businessUserId}`, 201)
+    }
     const period = await responseBody(await postPayroll(administrator, {
       action: 'create_period', period_start: shiftDate, period_end: shiftDate,
     }), 'COMBINED_CREATE_PERIOD', 201)
     const periodId = period.period.id
     await responseBody(await postPayroll(administrator, { action: 'auto_calculate_draft', period_id: periodId }), 'COMBINED_CALCULATE', 201)
-    const readLines = async () => (await pool.query(`select id, period_id, segment_id, staff_id, rate_card_id,
-      actual_seconds, payable_seconds, gross_vnd, adjustment_vnd, net_vnd, version
-      from public.workforce_payroll_lines where period_id=$1 and segment_id=$2 and voided_at is null`,
-    [periodId, created.segment.id])).rows
+    const readLines = async () => (await pool.query(`select l.id,l.period_id,l.segment_id,a.assignment_id,l.staff_id,
+      l.rate_card_id,l.actual_seconds,l.payable_seconds,l.gross_vnd,l.adjustment_vnd,l.net_vnd,l.version,s.segment_index
+      from public.workforce_payroll_lines l join public.workforce_actual_segments a on a.id=l.segment_id
+      join public.shift_registrations r on r.id=a.assignment_id
+      join public.shift_staffing_segments s on s.shift_id=a.shift_id and s.id=r.staffing_segment_id
+      where l.period_id=$1 and a.shift_id=$2 and l.voided_at is null order by s.segment_index,l.staff_id,l.id`,
+    [periodId, shift.id])).rows
     const lines = await readLines()
-    assert.equal(lines.length, 1, 'COMBINED_PAYROLL_LINE_COUNT')
-    assert.equal(lines[0].staff_id, member.businessUserId)
-    assert.equal(lines[0].rate_card_id, rate.rate.id)
-    assert.equal(lines[0].actual_seconds, row.worked_seconds)
-    assert.equal(lines[0].payable_seconds, 7200)
-    assert.equal(Number(lines[0].gross_vnd), 720000)
-    assert.equal(Number(lines[0].adjustment_vnd), 0)
-    assert.equal(Number(lines[0].net_vnd), 720000)
+    assert.equal(lines.length, linkedActualReadback.rows.length, 'COMBINED_PAYROLL_LINKED_LINE_COUNT')
+    const payrollSeconds = lines.reduce((sum, line) => sum + line.actual_seconds, 0)
+    assert.equal(payrollSeconds, combinedWorkedSeconds, 'COMBINED_PAYROLL_ACTUAL_SECONDS_TOTAL_MISMATCH')
+    for (const actualRow of linkedActualReadback.rows) {
+      const line = lines.find(candidate => candidate.segment_id === actualRow.id)
+      assert.ok(line, 'COMBINED_ACTUAL_WITHOUT_PAYROLL_LINE')
+      assert.equal(line.assignment_id, actualRow.assignment_id)
+      assert.equal(line.staff_id, actualRow.staff_id)
+      assert.equal(line.segment_index, actualRow.segment_index)
+      assert.equal(line.actual_seconds, actualRow.worked_seconds)
+      assert.equal(line.payable_seconds, actualRow.worked_seconds)
+      assert.ok(Number(line.gross_vnd) > 0, 'COMBINED_PAYROLL_AMOUNT_MISSING')
+      assert.equal(Number(line.adjustment_vnd), 0)
+      assert.equal(Number(line.net_vnd), Number(line.gross_vnd))
+    }
+    const k01Line = lines.find(line => line.segment_id === created.segment.id)
+    assert.ok(k01Line, 'COMBINED_K01_PAYROLL_LINE_MISSING')
+    assert.equal(k01Line.rate_card_id, rate.rate.id)
+    assert.equal(k01Line.payable_seconds, 7200)
+    assert.equal(Number(k01Line.gross_vnd), 720000)
     const retry = await responseBody(await postPayroll(administrator, { action: 'auto_calculate_draft', period_id: periodId }), 'COMBINED_RETRY', 200)
     assert.equal(retry.prepared_count, 0)
     assert.equal(retry.recalculated_count, 0)
@@ -980,6 +1218,17 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     const lockedRecalc = await postPayroll(administrator, { action: 'auto_calculate_draft', period_id: periodId })
     assert.equal(lockedRecalc.status, 409, 'COMBINED_LOCKED_RECALC_NOT_DENIED')
     assert.deepEqual(await readLines(), lines, 'COMBINED_LOCKED_PAYROLL_CHANGED')
+    const replacedRegistrationIds = new Set([replacementLifecycleEvidence.postgres_readback.old_registration_id,
+      replacementLifecycleEvidence.postgres_readback.new_registration_id])
+    replacementLifecycleEvidence.actual_readback = linkedActualReadback.rows
+      .filter(actual => replacedRegistrationIds.has(actual.assignment_id))
+    replacementLifecycleEvidence.payroll_readback = lines
+      .filter(line => replacedRegistrationIds.has(line.assignment_id))
+    replacementLifecycleEvidence.reporting_readback = {
+      report_id: reportReadback.rows[0].id, shift_id: reportReadback.rows[0].shift_id,
+      combined_actual_worked_seconds: reportReadback.rows[0].normalized_metrics.combined_actual_worked_seconds,
+      replacement_actual_ids: replacementLifecycleEvidence.actual_readback.map(actual => actual.id),
+    }
     executionStage = 'reimport_preserve_completed_history'
     // Read entire row representations, not just existence, from the same fixture.
     const readHistory = async () => (await pool.query(`
@@ -987,6 +1236,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         (select to_jsonb(s) from public.shifts s where s.id=$1) as shift,
         (select coalesce(jsonb_agg(to_jsonb(s) order by s.id),'[]'::jsonb) from public.shift_staffing_segments s where s.shift_id=$1) as segments,
         (select coalesce(jsonb_agg(to_jsonb(r) order by r.id),'[]'::jsonb) from public.shift_registrations r where r.shift_id=$1) as registrations,
+        (select coalesce(jsonb_agg(to_jsonb(x) order by x.id),'[]'::jsonb) from public.rc19_shift_assignment_replacements x where x.shift_id=$1) as replacements,
+        (select coalesce(jsonb_agg(to_jsonb(i) order by i.id),'[]'::jsonb) from private.rc19_staff_incidents i where i.shift_id=$1) as incidents,
         (select coalesce(jsonb_agg(to_jsonb(a) order by a.id),'[]'::jsonb) from public.workforce_actual_segments a where a.shift_id=$1) as actual,
         (select coalesce(jsonb_agg(to_jsonb(e) order by e.id),'[]'::jsonb) from public.self_attendance_events e where e.shift_id=$1) as attendance,
         (select coalesce(jsonb_agg(to_jsonb(p) order by p.request_id),'[]'::jsonb) from public.self_attendance_photo_evidence p join public.self_attendance_events e on e.request_id=p.request_id where e.shift_id=$1) as photos,
@@ -999,7 +1250,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     const beforeReimport = await readHistory()
     assert.equal(beforeReimport.shift.status, 'completed')
     assert.equal(beforeReimport.brand_shift_count, 1)
-    for (const key of ['segments','registrations','actual','attendance','photos','payroll','reports','revisions'])
+    for (const key of ['segments','registrations','replacements','incidents','actual','attendance','photos','payroll','reports','revisions'])
       assert.ok(beforeReimport[key].length > 0, 'COMBINED_REIMPORT_HISTORY_MISSING_' + key.toUpperCase())
     const duplicateBatch = await importPort.createBatch({ source: 'google_sheets', sourceName: `Combined synthetic ${marker}`,
       createdBy: creator.businessUserId, summary: summarizeImportResult(parsed), previewRows: parsed.rows.map(row => row.row) })
@@ -1033,7 +1284,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       original_shift_id: shift.id, duplicate_shift_id: duplicate.shiftId,
       foreign_actor_denied_sqlstate: '42501', before_sha256: historyDigest(beforeReimport),
       after_sha256: historyDigest(afterReimport), history_counts: Object.fromEntries(
-        ['segments','registrations','actual','attendance','photos','payroll','reports','revisions'].map(key => [key,beforeReimport[key].length])) }
+        ['segments','registrations','replacements','incidents','actual','attendance','photos','payroll','reports','revisions']
+          .map(key => [key,beforeReimport[key].length])) }
     mkdirSync(evidenceDir, { recursive: true })
     const evidence = { schema: 'rc19-w4-combined-lifecycle/v2', status: 'SCOPED_PASS',
       scope: 'One marked disposable fixture linked across import, Calendar, staffing, assignment, attendance, actual work, approval, Payroll, Reporting and Live Monitoring.',
@@ -1041,15 +1293,23 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         'This executable scenario does not by itself close every canonical Delta A/B/C/D criterion or the full 06.05 acceptance.'],
       steps: { import: 'PASS', calendar_browser: 'PASS', staffing: 'PASS', assignment: 'PASS',
         authenticated_attendance: 'PASS', actual_work: 'PASS', approval: 'PASS', payroll: 'PASS',
-        reporting: 'PASS', live_monitoring: 'PASS' },
+        reporting: 'PASS', live_monitoring: 'PASS', multi_segment_assignment: 'PASS',
+        replacement_lifecycle: 'PASS', replacement_rollback: 'PASS' },
       application_sha: actualApplicationSha, module_sha256: testModuleSha256,
       runtime_marker: marker, actor_business_user_ids: actorIdentities,
-      fixture: { batch_id: batch.id, shift_id: shift.id, segment_id: staffingSegment.id, assignment_id: assignment.id, actor_id: member.businessUserId, brand_id: brandId, agency_id: agencyId },
+      fixture: { batch_id: batch.id, shift_id: shift.id, segment_id: staffingSegment.id,
+        segment_ids: staffingSegments.map(segment => segment.id), assignment_id: assignment.id,
+        registration_ids_by_segment: allSegmentAssignmentsPg.rows.map(registration => ({
+          segment_index: Number(registration.segment_index), assignment_id: registration.id,
+          actor_id: registration.user_id,
+        })), actor_id: member.businessUserId, brand_id: brandId, agency_id: agencyId },
       import_postgres_readback: importReadback.rows[0],
       import_confirmation_and_reimport: reimportEvidence,
       scope_and_version_denials: scopeEvidence,
-      report_postgres_readback: reportReadback.rows[0], payroll_postgres_readback: { period: lockedPeriod.rows[0], line: lines[0] },
+      report_postgres_readback: reportReadback.rows[0], payroll_postgres_readback: { period: lockedPeriod.rows[0], lines },
       multi_segment_assignment: assignmentEvidence,
+      replacement_lifecycle: replacementLifecycleEvidence,
+      linked_actual_postgres_readback: linkedActualReadback.rows,
       attendance: { authenticated_actions: ['check_in', 'check_out'], relogin_readback_count: 2,
         photo_adapter: 'synthetic-disposable-only', postgres_readback: attendancePgReadback },
       browser: browserEvidence.observations,
