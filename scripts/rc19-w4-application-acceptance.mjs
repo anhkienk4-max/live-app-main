@@ -107,7 +107,7 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
         const uiStatus = testItem.status === 'expected' && lastResult?.status === 'passed' ? 'PASS'
           : testItem.status === 'skipped' || testItem.expectedStatus === 'skipped' ? 'NOT RUN' : 'FAIL'
         const normalizedCaseTitle = specItem.title.replace(/^browser:/iu, '')
-        const titleCaseId = normalizedCaseTitle.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D04-MANAGER|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1]
+        const titleCaseId = normalizedCaseTitle.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D04-MANAGER|D08-DETAIL|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1]
         const observation = readCaseEvidence(lastResult, {
           testId: specItem.id,
           projectName: testItem.projectName ?? '',
@@ -622,6 +622,19 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
             }
           }
         }
+        if(titleCaseId==='D08-DETAIL'){
+          const f=options.browserFixtures?.d08Detail
+          if(uiStatus==='PASS'&&f&&options.databaseContainer){
+            const original=staffHistoryRows(options.databaseContainer,f.original.id), replacement=staffHistoryRows(options.databaseContainer,f.replacement.id), support=staffHistoryRows(options.databaseContainer,f.support.id)
+            const ids=items=>items.map(i=>i.id).sort().join(',')
+            const expected={original_staff_id:f.original.id,replacement_staff_id:f.replacement.id,support_staff_id:f.support.id,original_ids:ids(original),replacement_ids:ids(replacement),support_ids:ids(support),restored_ids:ids(original)}
+            const ok=original.length===2&&replacement.length===0&&ids(original)===f.originalIds.join(',')&&ids(support)===f.supportIds.join(',')
+              &&original.some(i=>i.id===options.browserFixtures.pendingIncidentId&&i.state==='pending')
+              &&original.some(i=>i.replacement===f.replacement.id)
+              &&support.some(i=>i.id===options.browserFixtures.confirmedIncidentId&&i.state==='confirmed'&&i.late===7)
+            readback={role:'admin',status:ok?'passed':'failed',matches_expected:ok,fixture_identity:expected,source:'Independent original-subject history rows, exact replacement non-inheritance and confirmed late minutes.'}
+          }
+        }
         if (titleCaseId === 'D04-MANAGER') {
           const f=options.browserFixtures?.d04Manager
           const identity=observation?.fixture_identity
@@ -1009,6 +1022,10 @@ function safeClient(url, key) {
 
 function sqlLiteral(value) {
   return `'${String(value).replaceAll("'", "''")}'`
+}
+
+function staffHistoryRows(databaseContainer, staffId) {
+  return JSON.parse(readDatabase(databaseContainer,`SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'state',review_state,'type',incident_type,'late',verified_late_minutes,'replacement',replacement_staff_id) ORDER BY business_date DESC,id DESC),'[]'::jsonb)::text FROM private.rc19_staff_incidents WHERE original_staff_id=${sqlLiteral(staffId)}`))
 }
 
 function managerIncidentNeutralSnapshot(databaseContainer, shiftId) {
@@ -3304,6 +3321,11 @@ async function main() {
       if (staffingHostPending?.status !== 'pending') stop('STAFFING_BROWSER_HOST_PENDING_MISMATCH')
 
       const browserFixturePath = join(required('RUNNER_TEMP'), 'rc19-w4-browser-fixtures.json')
+      const historyActors=JSON.parse(readDatabase(databaseContainer,`SELECT jsonb_object_agg(id,full_name)::text FROM public.business_users WHERE id IN (${[member.id,memberUnassigned.id,memberSupport.id].map(sqlLiteral).join(',')})`))
+      const originalHistory=staffHistoryRows(databaseContainer,member.id)
+      const replacementHistory=staffHistoryRows(databaseContainer,memberUnassigned.id)
+      const supportHistory=staffHistoryRows(databaseContainer,memberSupport.id)
+      if(process.env.RC19_W4_BROWSER_GREP?.includes('D08-DETAIL')&&(originalHistory.length!==2||replacementHistory.length!==0||!originalHistory.some(i=>i.id===incidentFixtures.pendingId)||!originalHistory.some(i=>i.id===d01Receipt?.incidentId&&i.replacement===memberUnassigned.id)||!supportHistory.some(i=>i.id===incidentFixtures.confirmedId&&i.late===7)))stop('D08_DETAIL_FIXTURE_MISMATCH')
       const browserFixtures = {
         schema: 'rc19-w4-browser-fixtures/v1', applicationSha: sha,
         runtimeMarker: marker, runtimeDatabaseContainer: databaseContainer,
@@ -3360,6 +3382,10 @@ async function main() {
           outsideWindowRejected: d02OutOfWindowRejected,
           missingPhotoRejected: d02MissingPhotoRejected,
           missingAssignmentRejected: d02MissingAssignmentRejected,
+        },
+        d08Detail: {
+          original:{id:member.id,name:historyActors[member.id]},replacement:{id:memberUnassigned.id,name:historyActors[memberUnassigned.id]},support:{id:memberSupport.id,name:historyActors[memberSupport.id]},
+          originalIds:originalHistory.map(i=>i.id).sort(),supportIds:supportHistory.map(i=>i.id).sort()
         },
         d04Manager: {shiftId:d04ManagerShift,businessDate:d04ManagerDate,assignmentId:managerAssignment.id,
           staffId:d04Host.id,segmentId:managerSegment.id,observedLocal:d04ManagerDate+'T12:05',neutralSnapshot:managerSnapshot},

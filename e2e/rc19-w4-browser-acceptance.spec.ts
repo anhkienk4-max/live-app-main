@@ -59,6 +59,7 @@ export interface SharedFixtures {
     missingPhotoRejected: boolean
     missingAssignmentRejected: boolean
   }
+  d08Detail?: { original: { id: string; name: string }; replacement: { id: string; name: string }; support: { id: string; name: string }; originalIds: string[]; supportIds: string[] }
   d04Manager?: { shiftId: string; businessDate: string; assignmentId: string; staffId: string; segmentId: string; observedLocal: string }
   d04Overnight?: {
     shiftId: string
@@ -306,6 +307,14 @@ function initializeCases() {
       status: 'NOT RUN',
     },
     {
+      case_id: 'D08-DETAIL',
+      actor: 'Admin',
+      expected: 'Actual Staff Detail history renders original incident rows, never inherited by replacement, and isolates staff selection.',
+      actual: 'Awaiting authenticated browser execution.',
+      evidence_scope: 'Staff directory UI and independent PostgreSQL readback',
+      status: 'NOT RUN',
+    },
+    {
       case_id: 'D08',
       actor: 'Admin',
       expected: 'Monthly workforce employee incident drilldown distinguishes confirmed vs pending/rejected items.',
@@ -393,7 +402,7 @@ function initializeCases() {
 }
 
 function caseIdFromTitle(title: string) {
-  return title.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D04-MANAGER|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1] ?? title.slice(0, 100)
+  return title.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D04-MANAGER|D08-DETAIL|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1] ?? title.slice(0, 100)
 }
 
 function routePath(value: string) {
@@ -521,7 +530,7 @@ test.afterEach(async ({ page }, testInfo) => {
     })
   }
   if (testInfo.status === 'failed' || testInfo.status === 'timedOut' || testInfo.status === 'interrupted') {
-    const match = testInfo.title.match(/^(SWAP-\d+|D04-MANAGER|D\d+(?:\/D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+)/)
+    const match = testInfo.title.match(/^(SWAP-\d+|D04-MANAGER|D08-DETAIL|D\d+(?:\/D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+)/)
     if (match) {
       const caseId = match[1]
       recordCaseResult(
@@ -2185,6 +2194,49 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
         'PASS',
         `Verified Host, Support, and Technical coverage across overnight boundary: Technical confirmed late incident ${d04!.technicalIncidentId} on 2099-11-30 22:00-02:00 ICT reports 1 unknown late minutes in 2099-11 with zero leak into 2099-12.`
       )
+    })
+  })
+
+  test('D08-DETAIL: Staff directory shows canonical original history without replacement inheritance', async ({ browser }) => {
+    await withAuthenticatedRole(browser, 'admin', async (page) => {
+      const f=SYNTHETIC_FIXTURES.d08Detail!
+      expect(f,'D08 staff detail fixture required').toBeTruthy()
+      await page.goto('/staff')
+      await expect(page.getByTestId('staff-page')).toBeVisible()
+      const open=async (actor:{id:string;name:string},expectedIds:string[])=>{
+        const search=page.getByTestId('data-table-search-input')
+        await expect(search).toBeVisible()
+        await search.fill(actor.name)
+        const row=page.getByTestId(`data-table-row-${actor.id}`)
+        await expect(row).toBeVisible({timeout:20_000})
+        const responsePromise=page.waitForResponse(res=>res.url().includes('/rest/v1/rpc/rc19_staff_incident_history_v1')&&res.request().method()==='POST'&&res.request().postDataJSON()?.p_staff_id===actor.id)
+        await row.getByTestId(`view-staff-${actor.id}`).click()
+        const response=await responsePromise
+        expect(response.status()).toBe(200)
+        const data=await response.json()
+        expect(data.has_more).toBe(false)
+        expect(data.items.map((i:{id:string})=>i.id).sort()).toEqual(expectedIds)
+        expect(data.items.every((i:{original_staff_id:string})=>i.original_staff_id===actor.id)).toBe(true)
+        const panel=page.getByTestId('staff-incident-history-panel')
+        await expect(panel).toBeVisible()
+        await expect(panel.getByTestId('staff-incident-read-failed')).toHaveCount(0)
+        if(expectedIds.length===0)await expect(panel).toContainText(/Nhân sự chưa có ghi nhận|No incidents or replacements recorded/i)
+        for(const incidentId of expectedIds)await expect(panel.getByTestId(`incident-item-${incidentId}`)).toBeVisible()
+        await expect(panel.locator('[data-testid^="incident-item-"]')).toHaveCount(expectedIds.length)
+        recordObservedUiAction()
+        return {panel,ids:data.items.map((i:{id:string})=>i.id).sort()}
+      }
+      const original=await open(f.original,f.originalIds)
+      await expect(original.panel.getByTestId(`incident-item-${SYNTHETIC_FIXTURES.pendingIncidentId}`)).toContainText(/Chờ duyệt|Pending/i)
+      const replacement=await open(f.replacement,[])
+      for(const incidentId of original.ids)await expect(replacement.panel.getByTestId(`incident-item-${incidentId}`)).toHaveCount(0)
+      const support=await open(f.support,f.supportIds)
+      await expect(support.panel.getByTestId(`incident-item-${SYNTHETIC_FIXTURES.confirmedIncidentId}`)).toContainText(/Đã xác nhận|Confirmed/i)
+      await expect(support.panel.getByTestId(`incident-item-${SYNTHETIC_FIXTURES.confirmedIncidentId}`)).toContainText(/7\s*(phút|mins)/i)
+      const restored=await open(f.original,f.originalIds)
+      expect(restored.ids).toEqual(original.ids)
+      if(activeObservation)activeObservation.fixtureIdentity={original_staff_id:f.original.id,replacement_staff_id:f.replacement.id,support_staff_id:f.support.id,original_ids:original.ids.join(','),replacement_ids:replacement.ids.join(','),support_ids:support.ids.join(','),restored_ids:restored.ids.join(',')}
+      recordCaseResult('D08-DETAIL','PASS','Actual Staff Detail A/B/C/A with authenticated canonical RPC, correct pending/confirmed badges and exact original IDs.')
     })
   })
 
