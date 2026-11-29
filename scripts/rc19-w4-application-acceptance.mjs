@@ -1173,7 +1173,7 @@ async function main() {
   )
   const swapShiftId = await createShift(
     admin.client, service, brandIds[0], platformId, `RC19 acceptance ${suffix} reciprocal segment exchange`, '2099-12-04',
-    [segment(1, '10:00', '13:00', 'host'), segment(2, '13:00', '15:00', 'host')], null, 'RC19 synthetic swap studio',
+    [segment(1, '10:00', '12:30', 'host'), segment(2, '12:30', '14:00', 'host')], null, 'RC19 synthetic swap studio',
   )
   const swapConflictShiftId = await createShift(
     admin.client, service, brandIds[0], platformId, `RC19 acceptance ${suffix} post-acceptance conflict`, '2099-12-04',
