@@ -271,15 +271,15 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
             const d03Db = JSON.parse(readDatabase(
               options.databaseContainer,
               `SELECT jsonb_build_object(
-                'pending_exists', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id JOIN private.rc19_business_user_agency_memberships m ON m.business_user_id=i.original_staff_id AND m.agency_id=s.authoritative_agency_id WHERE i.id=${sqlLiteral(pendingId)}::uuid AND i.shift_id=${sqlLiteral(shiftId)} AND s.authoritative_agency_id=${sqlLiteral(agencyId)} AND i.original_staff_id=${sqlLiteral(hostStaffId)}::uuid AND i.operational_role='host' AND i.incident_type='skip' AND i.review_state='pending' AND i.business_date='2099-12-01'),
-                'confirmed_exists', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id JOIN private.rc19_business_user_agency_memberships m ON m.business_user_id=i.original_staff_id AND m.agency_id=s.authoritative_agency_id WHERE i.id=${sqlLiteral(confirmedId)}::uuid AND i.shift_id=${sqlLiteral(shiftId)} AND s.authoritative_agency_id=${sqlLiteral(agencyId)} AND i.original_staff_id=${sqlLiteral(supportStaffId)}::uuid AND i.operational_role='support' AND i.incident_type='late' AND i.review_state='confirmed' AND i.verified_late_minutes=7 AND i.business_date='2099-12-01'),
-                'total_incidents', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)} AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31'),
-                'pending_skip_count', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)} AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31' AND i.incident_type='skip' AND i.review_state='pending'),
-                'confirmed_late_count', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)} AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31' AND i.incident_type='late' AND i.review_state='confirmed'),
-                'confirmed_violations', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)} AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31' AND i.incident_type IN ('skip', 'no_show') AND i.review_state='confirmed'),
-                'verified_late_minutes', (SELECT coalesce(sum(i.verified_late_minutes), 0)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)} AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31' AND i.review_state='confirmed'),
-                'distinct_shifts', (SELECT count(DISTINCT i.shift_id)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)} AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31'),
-                'distinct_staff', (SELECT count(DISTINCT i.original_staff_id)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)} AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31')
+                'pending_exists', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE i.id=${sqlLiteral(pendingId)}::uuid AND i.shift_id=${sqlLiteral(shiftId)} AND s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.original_staff_id=${sqlLiteral(hostStaffId)} AND i.operational_role='host' AND i.incident_type='skip' AND i.review_state='pending' AND i.business_date='2099-12-01' AND EXISTS (SELECT 1 FROM private.rc19_business_user_agency_memberships m WHERE m.business_user_id=i.original_staff_id AND m.agency_id=s.authoritative_agency_id AND m.status='active' AND m.effective_from<=statement_timestamp() AND (m.effective_until IS NULL OR m.effective_until>statement_timestamp()))),
+                'confirmed_exists', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE i.id=${sqlLiteral(confirmedId)}::uuid AND i.shift_id=${sqlLiteral(shiftId)} AND s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.original_staff_id=${sqlLiteral(supportStaffId)} AND i.operational_role='support' AND i.incident_type='late' AND i.review_state='confirmed' AND i.verified_late_minutes=7 AND i.business_date='2099-12-01' AND EXISTS (SELECT 1 FROM private.rc19_business_user_agency_memberships m WHERE m.business_user_id=i.original_staff_id AND m.agency_id=s.authoritative_agency_id AND m.status='active' AND m.effective_from<=statement_timestamp() AND (m.effective_until IS NULL OR m.effective_until>statement_timestamp()))),
+                'total_incidents', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31'),
+                'pending_skip_count', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31' AND i.incident_type='skip' AND i.review_state='pending'),
+                'confirmed_late_count', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31' AND i.incident_type='late' AND i.review_state='confirmed'),
+                'confirmed_violations', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31' AND i.incident_type IN ('skip', 'absent') AND i.review_state='confirmed'),
+                'verified_late_minutes', (SELECT coalesce(sum(i.verified_late_minutes), 0)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31' AND i.review_state='confirmed'),
+                'distinct_shifts', (SELECT count(DISTINCT i.shift_id)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31'),
+                'distinct_staff', (SELECT count(DISTINCT i.original_staff_id)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31')
               )::text`
             ))
             const passed = d03Db.pending_exists === 1
@@ -310,7 +310,7 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                   total_distinct_shifts: 1,
                   total_distinct_staff: 2,
                 },
-                source: 'Independent PostgreSQL readback confirms exact synthetic incident IDs, actor business IDs, shift ID, and Agency scope from seedSyntheticIncidents.',
+                source: 'Independent PostgreSQL readback confirms exact synthetic incident IDs, actor business IDs, shift ID, and Agency scope with active membership and canonical absent contract.',
               }
             } else {
               readback = {
@@ -338,18 +338,23 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
             const confirmedId = options.browserFixtures.confirmedIncidentId
             const hostStaffId = options.browserFixtures.workforceHostStaffId
             const supportStaffId = options.browserFixtures.workforceSupportStaffId
-            const clearId = options.browserFixtures.clearCandidateId
+            const replacementStaffId = options.browserFixtures.replacementStaffId
+            const replacementReceiptId = options.browserFixtures.replacementReceiptId
             const d08Db = JSON.parse(readDatabase(
               options.databaseContainer,
               `SELECT jsonb_build_object(
-                'host_incident_exact', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id JOIN private.rc19_business_user_agency_memberships m ON m.business_user_id=i.original_staff_id AND m.agency_id=s.authoritative_agency_id WHERE i.id=${sqlLiteral(pendingId)}::uuid AND i.shift_id=${sqlLiteral(shiftId)} AND s.authoritative_agency_id=${sqlLiteral(agencyId)} AND i.original_staff_id=${sqlLiteral(hostStaffId)}::uuid AND i.operational_role='host' AND i.incident_type='skip' AND i.review_state='pending' AND i.business_date='2099-12-01'),
-                'support_late_exact', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id JOIN private.rc19_business_user_agency_memberships m ON m.business_user_id=i.original_staff_id AND m.agency_id=s.authoritative_agency_id WHERE i.id=${sqlLiteral(confirmedId)}::uuid AND i.shift_id=${sqlLiteral(shiftId)} AND s.authoritative_agency_id=${sqlLiteral(agencyId)} AND i.original_staff_id=${sqlLiteral(supportStaffId)}::uuid AND i.operational_role='support' AND i.incident_type='late' AND i.review_state='confirmed' AND i.verified_late_minutes=7 AND i.business_date='2099-12-01'),
-                'replacement_incidents', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)} AND i.original_staff_id=${sqlLiteral(clearId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31')
+                'host_incident_exact', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE i.id=${sqlLiteral(pendingId)}::uuid AND i.shift_id=${sqlLiteral(shiftId)} AND s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.original_staff_id=${sqlLiteral(hostStaffId)} AND i.operational_role='host' AND i.incident_type='skip' AND i.review_state='pending' AND i.business_date='2099-12-01' AND EXISTS (SELECT 1 FROM private.rc19_business_user_agency_memberships m WHERE m.business_user_id=i.original_staff_id AND m.agency_id=s.authoritative_agency_id AND m.status='active' AND m.effective_from<=statement_timestamp() AND (m.effective_until IS NULL OR m.effective_until>statement_timestamp()))),
+                'support_late_exact', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE i.id=${sqlLiteral(confirmedId)}::uuid AND i.shift_id=${sqlLiteral(shiftId)} AND s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.original_staff_id=${sqlLiteral(supportStaffId)} AND i.operational_role='support' AND i.incident_type='late' AND i.review_state='confirmed' AND i.verified_late_minutes=7 AND i.business_date='2099-12-01' AND EXISTS (SELECT 1 FROM private.rc19_business_user_agency_memberships m WHERE m.business_user_id=i.original_staff_id AND m.agency_id=s.authoritative_agency_id AND m.status='active' AND m.effective_from<=statement_timestamp() AND (m.effective_until IS NULL OR m.effective_until>statement_timestamp()))),
+                'replacement_receipt_linked', (SELECT count(*)::integer FROM public.rc19_shift_assignment_replacements r WHERE r.id=${sqlLiteral(replacementReceiptId)}::uuid AND r.old_user_id=${sqlLiteral(hostStaffId)} AND r.replacement_user_id=${sqlLiteral(replacementStaffId)}),
+                'replacement_incident_receipt', (SELECT count(*)::integer FROM private.rc19_staff_incidents i WHERE i.replacement_receipt_id=${sqlLiteral(replacementReceiptId)}::uuid AND i.original_staff_id=${sqlLiteral(hostStaffId)} AND i.replacement_staff_id=${sqlLiteral(replacementStaffId)} AND i.incident_type='skip'),
+                'replacement_inherited_violations', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.original_staff_id=${sqlLiteral(replacementStaffId)} AND i.incident_type IN ('skip', 'absent') AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31')
               )::text`
             ))
             const passed = d08Db.host_incident_exact === 1
               && d08Db.support_late_exact === 1
-              && d08Db.replacement_incidents === 0
+              && d08Db.replacement_receipt_linked === 1
+              && d08Db.replacement_incident_receipt === 1
+              && d08Db.replacement_inherited_violations === 0
             if (passed) {
               readback = {
                 role: 'admin',
@@ -363,10 +368,11 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                   confirmed_incident_id: confirmedId,
                   original_staff_id: hostStaffId,
                   support_staff_id: supportStaffId,
+                  replacement_staff_id: replacementStaffId,
+                  replacement_receipt_id: replacementReceiptId,
                   verified_late_minutes: 7,
-                  replacement_candidate_id: clearId,
                 },
-                source: 'Independent PostgreSQL readback confirms exact Member A pending skip incident ID, Support confirmed late incident ID with 7m, shift ID, and Agency scope with zero inherited violations for replacement candidate.',
+                source: 'Independent PostgreSQL readback confirms exact Member A pending skip incident ID, Support confirmed late incident ID with 7m, shift ID, and Agency scope with replacement receipt linking replacement personnel and zero inherited violations.',
               }
             } else {
               readback = {
@@ -2187,6 +2193,8 @@ async function main() {
         confirmedIncidentId: incidentFixtures.confirmedId,
         workforceHostStaffId: member.id,
         workforceSupportStaffId: memberSupport.id,
+        replacementStaffId: memberUnassigned.id,
+        replacementReceiptId: d01Receipt?.replacementReceiptId ?? randomUUID(),
         expectedState: {
           pass_swap_mutations_completed_before_browser: passSwapRevocationEvidence?.status === 'PASS',
           requester_membership: passSwapRevocationEvidence?.status === 'PASS'
