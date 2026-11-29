@@ -8,7 +8,7 @@ import { createWorkforcePayrollHandler } from '../lib/server/workforcePayrollHan
 import { createSupabaseShiftRepository } from '../lib/services/supabaseShiftService.ts'
 
 const required=name=>{assert.ok(process.env[name],`${name}_REQUIRED`);return process.env[name]}
-const requireOk=(r,label)=>{if(r.error)throw new Error(`${label}:${r.error.code}`);assert.ok(r.data!==null&&r.data!==undefined,label);return r.data}
+const requireOk=(r,label)=>{if(r.error){const reason=String(r.error.message??'').match(/^[A-Z][A-Z0-9_]{2,100}$/u)?.[0];throw new Error(`${label}:${r.error.code}${reason?':'+reason:''}`)};assert.ok(r.data!==null&&r.data!==undefined,label);return r.data}
 const apiRequest=(path,token,body)=>new Request(`http://127.0.0.1${path}`,{method:'POST',headers:{Origin:'http://127.0.0.1',Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)})
 const responseBody=async(r,label,status=200)=>{const b=await r.json();assert.equal(r.status,status,`${label}:${b.error?.code??r.status}`);return b}
 async function seedActor(service, runtimeUrl, anonKey, name, permission, operationalRoles = []) {
@@ -91,7 +91,7 @@ export async function buildSegmentStaffingFixture({pool,marker,sourceSha}) {
  const dateAt=offset=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Date.now()+offset*86400000))
  const date=dateAt(1), historyDate=dateAt(-2)
  const data=(title,day=date,start='10:00',end='18:00')=>({date:day,start_time:start,end_time:end,timezone:'Asia/Ho_Chi_Minh',brand_id:brandId,platform_id:platformId,title,
-  execution_source:'Internal',required_host_count:1,required_support_count:1,required_technical_count:0,allow_multi_role:false,status:'scheduled',status_mode:'manual'})
+  execution_source:'internal',required_host_count:1,required_support_count:1,required_technical_count:0,allow_multi_role:false,status:'scheduled'})
  const segment=(index,start,end)=>({segment_index:index,start_time:start,end_time:end,required_host_count:1,required_support_count:1,required_technical_count:0})
  const mainData=data(`seg_main_${randomUUID().replaceAll('-','')}`)
  const mainSegments=[segment(1,'10:00','11:00'),segment(2,'11:00','16:00'),segment(3,'16:00','18:00')]
