@@ -1143,6 +1143,13 @@ jobs:
               (.attendance.postgres_readback|length)==2 and (.browser|length)>0 and ([.browser[]]|all(.==true)) and
               .browser_execution.interaction_count>0 and (.browser_execution.calendar_fragment_count==1 or .browser_execution.calendar_fragment_count==2) and
               .browser_execution.actor_business_user_ids==[.actor_business_user_ids.member,.actor_business_user_ids.outsider] and (.browser_execution.actor_auth_user_ids|length)==2 and
+              (. as $root | .browser_execution.outsider_live as $l |
+                $l.http_status==200 and $l.actor_business_user_id==.actor_business_user_ids.outsider and
+                $l.target_shift_id==.fixture.shift_id and $l.allowed_other_shift_id==.fixture.other_scope_shift_id and
+                $l.total==($l.returned_shift_ids|length) and ($l.returned_shift_ids|all(.==$l.allowed_other_shift_id)) and
+                ($l.independent_postgres_scope|length)==2 and
+                ($l.independent_postgres_scope|map(select(.id==$l.target_shift_id and .outsider_assignments==0))|length)==1 and
+                ($l.independent_postgres_scope|map(select(.id==$l.allowed_other_shift_id and .authoritative_agency_id==$root.scope_and_version_denials.other_agency_id))|length)==1) and
               (.import_outcome_contract as $c | .import_postgres_readback as $r |
                 $r.outcome==$c.expected and $r.warnings==$c.preview_warnings and
                 $c.expected==(if ($c.preview_warnings|length)>0 then "warning" else "imported" end)) and

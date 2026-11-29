@@ -229,7 +229,7 @@ async function submitCombinedAttendance(handler, actor, shiftId, assignmentId, e
   return { response, body: await response.json(), requestId }
 }
 
-async function executeCalendarAndLiveBrowser({ member, outsider, shift, shiftDate, marker, applicationSha }) {
+async function executeCalendarAndLiveBrowser({ member, outsider, shift, otherShiftId, shiftDate, marker, applicationSha }) {
   const appOrigin = required('RC19_W4_NEXT_BASE_URL')
   assert.equal(required('RC19_W4_EXPECTED_APPLICATION_SHA'), applicationSha,
     'COMBINED_BROWSER_APPLICATION_SHA_MISMATCH')
@@ -239,6 +239,7 @@ async function executeCalendarAndLiveBrowser({ member, outsider, shift, shiftDat
   assert.equal(appUrl.port, '3000', 'COMBINED_BROWSER_PORT_MISMATCH')
   let browserStage = 'chromium_launch'
   let interactionCount=0,calendarFragments=0
+  let outsiderLiveReadback=null
   console.error(`COMBINED_BROWSER_STAGE=${browserStage}`)
   const stage = value => { browserStage = value; console.error(`COMBINED_BROWSER_STAGE=${browserStage}`) }
   const browser = await chromium.launch({ headless: true })
@@ -340,16 +341,39 @@ async function executeCalendarAndLiveBrowser({ member, outsider, shift, shiftDat
       await outsiderPage.goto(new URL(`/calendar?tab=calendar&calendar_view=month&calendar_date=${shiftDate}`, appOrigin).href)
       await outsiderPage.locator('[data-route-readiness="ready"]').waitFor({ state: 'visible', timeout: 20_000 })
       observations.unassigned_calendar_denied = await outsiderPage.getByTestId(`calendar-event-${shift.id}`).count() === 0
+      const liveResponsePromise=outsiderPage.waitForResponse(response=>{
+        const url=new URL(response.url())
+        if(url.pathname!=='/api/operations/collection'||url.searchParams.get('entity')!=='live_shifts')return false
+        const filters=JSON.parse(url.searchParams.get('filters')??'{}')
+        return filters.from===shiftDate&&filters.to===shiftDate
+      },{timeout:20_000})
       await selectLiveDate(outsiderPage, 'outsider')
+      stage('outsider_live_api_scope')
+      const liveResponse=await liveResponsePromise
+      const liveBody=await liveResponse.json()
+      const safeCode=/^[A-Z][A-Z0-9_]{2,100}$/u.test(liveBody?.error?.code??'')?liveBody.error.code:'UNRESOLVED'
+      assert.equal(liveResponse.status(),200,`COMBINED_OUTSIDER_LIVE_HTTP_${liveResponse.status()}:${safeCode}`)
+      assert.equal(liveBody.ownerKey,outsider.businessUserId+':member','COMBINED_OUTSIDER_LIVE_OWNER_MISMATCH')
+      assert.ok(Array.isArray(liveBody.items),'COMBINED_OUTSIDER_LIVE_ITEMS_REQUIRED')
+      const returnedIds=liveBody.items.map(item=>item.id)
+      assert.ok(returnedIds.length<=1&&new Set(returnedIds).size===returnedIds.length,'COMBINED_OUTSIDER_LIVE_DUPLICATE_ROWS')
+      assert.ok(!returnedIds.includes(shift.id),'COMBINED_OUTSIDER_LIVE_API_LEAK')
+      assert.ok(returnedIds.every(id=>id===otherShiftId),'COMBINED_OUTSIDER_LIVE_UNEXPECTED_SCOPE')
+      assert.equal(liveBody.total,returnedIds.length,'COMBINED_OUTSIDER_LIVE_TOTAL_MISMATCH')
+      outsiderLiveReadback={http_status:liveResponse.status(),actor_business_user_id:outsider.businessUserId,target_shift_id:shift.id,allowed_other_shift_id:otherShiftId,returned_shift_ids:returnedIds,total:liveBody.total}
       stage('outsider_live_denial')
-      await outsiderPage.getByText('Không có phiên livestream nào phù hợp với bộ lọc hiện tại.', { exact: true }).waitFor({ state: 'visible', timeout: 20_000 })
+      if(returnedIds.length===0){
+        await outsiderPage.getByText('Không có phiên livestream nào phù hợp với bộ lọc hiện tại.', { exact: true }).waitFor({ state: 'visible', timeout: 20_000 })
+      }else{
+        await outsiderPage.getByTestId(`open-live-session-${otherShiftId}`).waitFor({state:'visible',timeout:20_000})
+      }
       observations.unassigned_live_denied = await outsiderPage.getByTestId(`open-live-session-${shift.id}`).count() === 0
       assert.ok(observations.unassigned_live_denied, 'COMBINED_OUTSIDER_LIVE_VISIBLE')
     } finally {
       await outsiderContext.close()
     }
     stage('browser_completed')
-    return { observations, liveUrl, execution:{interaction_count:interactionCount,calendar_fragment_count:calendarFragments,actor_auth_user_ids:[member.authUserId,outsider.authUserId],actor_business_user_ids:[member.businessUserId,outsider.businessUserId]} }
+    return { observations, liveUrl, execution:{interaction_count:interactionCount,calendar_fragment_count:calendarFragments,actor_auth_user_ids:[member.authUserId,outsider.authUserId],actor_business_user_ids:[member.businessUserId,outsider.businessUserId],outsider_live:outsiderLiveReadback} }
   } catch (error) {
     const browserFailureKind=error?.name==='TimeoutError'?'TIMEOUT':error?.name==='AssertionError'?'ASSERTION':
       /strict mode violation/u.test(String(error?.message??''))?'STRICT_SELECTOR':
@@ -765,9 +789,17 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     transitioned = await shiftRepository.update(shift.id, { status: 'live' }, false, transitioned.version)
     assert.ok(transitioned, 'SHIFT_FIXTURE_LIVE_FAILED')
     executionStage = 'authenticated_calendar_and_live_monitoring'
-    const browserEvidence = await executeCalendarAndLiveBrowser({ member, outsider, shift, shiftDate, marker,
+    const browserEvidence = await executeCalendarAndLiveBrowser({ member, outsider, shift, otherShiftId:otherImported.shift.id, shiftDate, marker,
       applicationSha: actualApplicationSha })
     assert.ok(Object.values(browserEvidence.observations).every(Boolean), 'COMBINED_BROWSER_ACTION_INCOMPLETE')
+    const liveScopePg=(await pool.query(`select s.id,s.brand_id,s.authoritative_agency_id,
+      (select count(*)::integer from public.shift_registrations r where r.shift_id=s.id and r.user_id=$2 and r.status in ('approved','manually_assigned')) as outsider_assignments
+      from public.shifts s where s.id=any($1::text[]) order by s.id`,[[shift.id,otherImported.shift.id],outsider.businessUserId])).rows
+    assert.equal(liveScopePg.length,2,'COMBINED_LIVE_SCOPE_POSTGRES_CARDINALITY')
+    const targetScope=liveScopePg.find(row=>row.id===shift.id),otherScope=liveScopePg.find(row=>row.id===otherImported.shift.id)
+    assert.equal(targetScope.authoritative_agency_id,agencyId);assert.equal(targetScope.outsider_assignments,0)
+    assert.equal(otherScope.authoritative_agency_id,otherAgencyId);assert.equal(otherScope.brand_id,otherBrandId)
+    browserEvidence.execution.outsider_live.independent_postgres_scope=liveScopePg
     const liveLinkAuthReadback = requireOk(await member.client.from('shifts').select('live_link,version')
       .eq('id', shift.id).single(), 'COMBINED_LIVE_LINK_AUTHENTICATED_READBACK')
     assert.equal(liveLinkAuthReadback.live_link, browserEvidence.liveUrl, 'COMBINED_LIVE_LINK_AUTH_READBACK_MISMATCH')
@@ -1446,7 +1478,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         registration_ids_by_segment: allSegmentAssignmentsPg.rows.map(registration => ({
           segment_index: Number(registration.segment_index), assignment_id: registration.id,
           actor_id: registration.user_id,
-        })), actor_id: member.businessUserId, brand_id: brandId, agency_id: agencyId },
+        })), actor_id: member.businessUserId, brand_id: brandId, agency_id: agencyId,other_scope_shift_id:otherImported.shift.id },
       import_postgres_readback: importReadback.rows[0],
       import_outcome_contract:{expected:expectedImportOutcome,preview_warnings:parsed.rows[0].row.warnings},
       import_confirmation_and_reimport: reimportEvidence,
