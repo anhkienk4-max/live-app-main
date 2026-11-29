@@ -128,7 +128,8 @@ test('application acceptance runs actor-backed Agency, Workforce and receipt cas
   assert.match(entrypoint, /specItem\.title\.replace\(\/\^browser:\/iu, ''\)/u)
   assert.match(entrypoint, /case_id: titleCaseId \?\? `browser:\$\{specItem\.title\}`/u)
   assert.match(browserAcceptance, /input\[aria-label="Tìm nhân sự"\]/u)
-  assert.match(browserAcceptance, /Both schedules valid - ready for exchange/u)
+  assert.match(browserAcceptance, /getByTestId\('swap-exchange-status-clear'\)/u)
+  assert.match(browserAcceptance, /expect\(verifiedConflictStatus\)\.toBe\('VERIFIED_CLEAR'\)/u)
 })
 
 test('bounded SWAP and Temporal Payroll batch requires persisted payload identity and actual application provenance', () => {

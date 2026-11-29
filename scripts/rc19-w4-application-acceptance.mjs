@@ -1046,6 +1046,7 @@ async function main() {
   const passSwapSubcaseResults = []
   const passSwapSubcaseExpectations = [
     ['pass-swap-concurrent-create-replay', 'Concurrent same-UUID CREATE, subsequent retry and one persisted request/receipt.'],
+    ['pass-swap-reauthenticated-replay', 'A fresh GoTrue session for the requester replays the same receipt and reads the same persisted request.'],
     ['pass-swap-payload-action-actor-binding', 'Changed payload/action and a different actor cannot reuse the request receipt.'],
     ['pass-swap-cross-agency-and-clear-preflight', 'A clear same-Agency candidate passes preflight; an out-of-Agency candidate is denied.'],
     ['pass-swap-stale-version-and-candidate-acceptance', 'Stale version is rejected and the authorized candidate accepts once with same-key replay.'],
@@ -1529,6 +1530,20 @@ async function main() {
       const replay = await invoke()
       const replayRow = await requireNoError(replay, 'SWAP_REPLAY_FAILED')
       if (replayRow.id !== firstRow.id) stop('SWAP_REPLAY_RESULT_MISMATCH')
+      const freshMember = safeClient(url, anonKey)
+      const memberCredentials = credentials.find(item => item.name === 'member')
+      if (!memberCredentials) stop('SWAP_REAUTH_CREDENTIAL_MISSING')
+      const relogin = await freshMember.auth.signInWithPassword({ email: memberCredentials.email, password: memberCredentials.password })
+      if (relogin.error || relogin.data.user?.id !== member.id || !relogin.data.session) stop('SWAP_REAUTH_IDENTITY_MISMATCH')
+      const freshReplay = await requireNoError(await freshMember.rpc('shift_swap_operation_v1', {
+        p_action: 'create', p_request_id: null, p_payload: payload, p_idempotency_key: key,
+      }).single(), 'SWAP_REAUTH_REPLAY_FAILED')
+      if (freshReplay.id !== firstRow.id || freshReplay.version !== firstRow.version) stop('SWAP_REAUTH_REPLAY_MISMATCH')
+      const reauthReadback = readDatabase(databaseContainer,
+        `SELECT count(*) FROM public.swap_requests q WHERE q.id=${sqlLiteral(firstRow.id)} AND q.requester_id=${sqlLiteral(member.id)} AND q.version=${Number(firstRow.version)} AND (SELECT count(*) FROM private.rc19_swap_operation_receipts r WHERE r.actor_id=${sqlLiteral(member.id)} AND r.idempotency_key=${sqlLiteral(key)}::uuid AND r.action='create')=1`)
+      if (reauthReadback !== '1') stop('SWAP_REAUTH_POSTGRES_READBACK_MISMATCH')
+      recordPassSwapSubcase('pass-swap-reauthenticated-replay', 'Requester Member in fresh GoTrue session',
+        'SAME_REQUEST_AND_ONE_RECEIPT_AFTER_REAUTH', false, true)
       const changed = await member.client.rpc('shift_swap_operation_v1', {
         p_action: 'create', p_request_id: null, p_payload: { ...payload, reason: 'changed payload' }, p_idempotency_key: key,
       }).single()
