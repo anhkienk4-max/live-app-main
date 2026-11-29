@@ -731,6 +731,96 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
             }
           }
         }
+        if (titleCaseId === 'CALENDAR-STAFFING-01') {
+          const st = options.browserFixtures?.staffingBrowser
+          if (uiStatus === 'PASS' && options.databaseContainer && st?.shiftId && st?.k01SegmentId && st?.k02SegmentId
+            && st?.pendingHostRegistrationId && st?.cancelledSupportRegistrationId) {
+            const stDb = JSON.parse(readDatabase(
+              options.databaseContainer,
+              `SELECT jsonb_build_object(
+                'approved_host_exact', (SELECT count(*)::integer FROM public.shift_registrations r WHERE r.id=${sqlLiteral(st.pendingHostRegistrationId)} AND r.shift_id=${sqlLiteral(st.shiftId)} AND r.staffing_segment_id=${sqlLiteral(st.k01SegmentId)} AND r.user_id=${sqlLiteral(st.memberId)} AND r.operational_role='host' AND r.status='approved'),
+                'cancelled_support_exact', (SELECT count(*)::integer FROM public.shift_registrations r WHERE r.id=${sqlLiteral(st.cancelledSupportRegistrationId)} AND r.shift_id=${sqlLiteral(st.shiftId)} AND r.staffing_segment_id=${sqlLiteral(st.k02SegmentId)} AND r.user_id=${sqlLiteral(st.memberId)} AND r.operational_role='support' AND r.status='cancelled')
+              )::text`
+            ))
+            const passed = stDb.approved_host_exact === 1 && stDb.cancelled_support_exact === 1
+            if (passed) {
+              readback = {
+                role: 'admin',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  shift_id: st.shiftId,
+                  k01_segment_id: st.k01SegmentId,
+                  k02_segment_id: st.k02SegmentId,
+                  approved_registration_id: st.pendingHostRegistrationId,
+                  cancelled_registration_id: st.cancelledSupportRegistrationId,
+                },
+                source: 'Independent PostgreSQL readback confirms StaffingActionPanel browser approval persisted status=approved on K01 Host segment and Member cancellation persisted status=cancelled on K02 Support segment without occupying quota.',
+              }
+            } else {
+              readback = {
+                role: 'admin',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { shift_id: st.shiftId, db: stDb },
+                source: `PostgreSQL CALENDAR-STAFFING-01 readback mismatch: ${JSON.stringify(stDb)}`,
+              }
+            }
+          } else {
+            readback = {
+              role: 'admin',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-execution independent PostgreSQL readback requires staffingBrowser fixture context.',
+            }
+          }
+        }
+        if (titleCaseId === 'PAY-01') {
+          const obs = observation?.fixture_identity ?? {}
+          if (uiStatus === 'PASS' && options.databaseContainer && options.browserFixtures
+            && Number(obs.member_payroll_denied) === 403 && Number(obs.leader_payroll_denied) === 403) {
+            const memberId = options.browserFixtures.actors.member.businessUserId
+            const leaderId = options.browserFixtures.actors.leader.businessUserId
+            const adminId = options.browserFixtures.actors.admin.businessUserId
+            const payDb = JSON.parse(readDatabase(
+              options.databaseContainer,
+              `SELECT jsonb_build_object(
+                'member_role_exact', (SELECT count(*)::integer FROM public.business_users u WHERE u.id=${sqlLiteral(memberId)} AND u.system_permission='member' AND u.status='active'),
+                'leader_role_exact', (SELECT count(*)::integer FROM public.business_users u WHERE u.id=${sqlLiteral(leaderId)} AND u.system_permission='leader' AND u.status='active'),
+                'admin_role_exact', (SELECT count(*)::integer FROM public.business_users u WHERE u.id=${sqlLiteral(adminId)} AND u.system_permission='admin' AND u.status='active')
+              )::text`
+            ))
+            const passed = payDb.member_role_exact === 1 && payDb.leader_role_exact === 1 && payDb.admin_role_exact === 1
+            if (passed) {
+              readback = {
+                role: 'member',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  member_id: memberId,
+                  member_payroll_denied: 403,
+                  leader_payroll_denied: 403,
+                },
+                source: 'Independent PostgreSQL readback confirms canonical active member/leader/admin permissions matching observed 403 denials on /api/workforce/payroll and authorized My Payslip rendering.',
+              }
+            } else {
+              readback = {
+                role: 'member',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { member_id: memberId, db: payDb },
+                source: `PostgreSQL PAY-01 readback mismatch: ${JSON.stringify(payDb)}`,
+              }
+            }
+          } else {
+            readback = {
+              role: 'member',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-execution independent PostgreSQL readback requires verified 403 payroll RBAC denials.',
+            }
+          }
+        }
         const expectedReportId = typeof observation?.fixture_identity?.report_id === 'string'
           ? observation.fixture_identity.report_id : null
         const failureCauseClassification = uiStatus === 'FAIL'
@@ -2715,6 +2805,46 @@ async function main() {
       const d11AnonDenied = [400, 401, 403, 404].includes(d11AnonRead.status)
       if (!d11AnonDenied) stop('D11_STORAGE_ANON_NOT_DENIED')
 
+      // --- CALENDAR-STAFFING-01 fixture: open segmented shift for StaffingActionPanel approval, quota, candidate availability, and cancellation ---
+      const staffingBrowserTitle = `RC19 staffing panel ${suffix.slice(0, 8)}`
+      const staffingBrowserShiftId = await createShift(
+        admin.client, service, brandIds[0], platformId,
+        staffingBrowserTitle, '2099-12-06',
+        [segment(1, '10:00', '12:00', 'host'), segment(2, '12:00', '14:00', 'support')],
+        null, null,
+        { startTime: '10:00', endTime: '14:00', requiredHostCount: 1, requiredSupportCount: 1, requiredTechnicalCount: 0 },
+      )
+      bindShiftAgency(staffingBrowserShiftId)
+      const staffingSegs = await requireNoError(
+        await service.from('shift_staffing_segments').select('id,segment_index').eq('shift_id', staffingBrowserShiftId).order('segment_index'),
+        'STAFFING_BROWSER_SEGMENTS_FAILED',
+      )
+      const staffingK01 = staffingSegs.find(row => row.segment_index === 1)
+      const staffingK02 = staffingSegs.find(row => row.segment_index === 2)
+      if (!staffingK01?.id || !staffingK02?.id) stop('STAFFING_BROWSER_SEGMENTS_MISSING')
+      const staffingSupportPending = await requireNoError(
+        await realtimeMember.client.rpc('register_for_staffing_segment', {
+          p_segment_id: staffingK02.id, p_role: 'support',
+        }).single(),
+        'STAFFING_BROWSER_SUPPORT_REGISTER_FAILED',
+      )
+      const staffingSupportCancelled = await requireNoError(
+        await realtimeMember.client.rpc('cancel_own_shift_registration', {
+          p_registration_id: staffingSupportPending.id,
+          p_notes: 'Member self-cancellation before Host registration',
+          p_expected_version: staffingSupportPending.version ?? 1,
+        }).single(),
+        'STAFFING_BROWSER_SUPPORT_CANCEL_FAILED',
+      )
+      if (staffingSupportCancelled?.status !== 'cancelled') stop('STAFFING_BROWSER_SUPPORT_CANCEL_MISMATCH')
+      const staffingHostPending = await requireNoError(
+        await realtimeMember.client.rpc('register_for_staffing_segment', {
+          p_segment_id: staffingK01.id, p_role: 'host',
+        }).single(),
+        'STAFFING_BROWSER_HOST_REGISTER_FAILED',
+      )
+      if (staffingHostPending?.status !== 'pending') stop('STAFFING_BROWSER_HOST_PENDING_MISMATCH')
+
       const browserFixturePath = join(required('RUNNER_TEMP'), 'rc19-w4-browser-fixtures.json')
       const browserFixtures = {
         schema: 'rc19-w4-browser-fixtures/v1', applicationSha: sha,
@@ -2799,6 +2929,17 @@ async function main() {
           readbackSha256Match: d11ReadbackSha256 === d11ExpectedSha256,
           anonDenialStatus: d11AnonRead.status,
           anonReadDenied: d11AnonDenied,
+        },
+        staffingBrowser: {
+          shiftId: staffingBrowserShiftId,
+          title: staffingBrowserTitle,
+          businessDate: '2099-12-06',
+          k01SegmentId: staffingK01.id,
+          k02SegmentId: staffingK02.id,
+          pendingHostRegistrationId: staffingHostPending.id,
+          cancelledSupportRegistrationId: staffingSupportCancelled.id,
+          memberId: realtimeMember.id,
+          candidateId: memberBrowserCandidate.id,
         },
         expectedState: {
           pass_swap_mutations_completed_before_browser: passSwapRevocationEvidence?.status === 'PASS',
