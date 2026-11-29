@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
@@ -457,10 +458,25 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
     }).formatToParts(value).map(part => [part.type, part.value]))
     const minuteFloor = value => new Date(Math.floor(value.getTime() / 60_000) * 60_000)
-    const scheduledStart = minuteFloor(new Date(Date.now() - 120 * 60_000))
-    // Three sequential segments share one parent shift. K01 remains the
-    // existing two-hour actual/Payroll path; K02 and K03 exercise staffing.
-    const scheduledEnd = minuteFloor(new Date(Date.now() + 120 * 60_000))
+    const readDatabaseClock = async () => Date.parse(utcIso((await pool.query('select clock_timestamp() as now')).rows[0].now))
+    const fixtureClock = await readDatabaseClock()
+    // Anchor the real K01/K02 boundary in the future. Record the full two-hour
+    // actual only after crossing that boundary so both K01 attendance receipts
+    // lie inside approved actual time, not after its end.
+    const firstSegmentEnd = minuteFloor(new Date(fixtureClock + 5 * 60_000))
+    const scheduledStart = new Date(firstSegmentEnd.getTime() - 120 * 60_000)
+    const scheduledEnd = new Date(firstSegmentEnd.getTime() + 120 * 60_000)
+    const awaitDatabaseBoundary = async (notBefore, notAfter, maxWaitMs) => {
+      const deadline = performance.now() + maxWaitMs
+      while (true) {
+        const now = await readDatabaseClock()
+        assert.ok(now < notAfter, 'COMBINED_DATABASE_BOUNDARY_EXPIRED')
+        if (now >= notBefore) return now
+        const remaining = deadline - performance.now()
+        assert.ok(remaining > 0, 'COMBINED_DATABASE_BOUNDARY_TIMEOUT')
+        await delay(Math.min(5000, notBefore - now, remaining))
+      }
+    }
     const startParts = localPartsAt(scheduledStart)
     const endParts = localPartsAt(scheduledEnd)
     const shiftDate = `${startParts.year}-${startParts.month}-${startParts.day}`
@@ -468,12 +484,11 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     const localTimeAt = value => localTime(localPartsAt(new Date(value)))
     const actualStartAt = scheduledStart.toISOString()
     const actualEndAt = new Date(scheduledStart.getTime() + 120 * 60_000).toISOString()
-    // Check-in must occur before the assigned K01 end, after browser setup.
-    // Approved actual work stays exactly 7200 seconds; preparation is not added.
-    const firstSegmentEndAt = minuteFloor(new Date(Date.now() + 5 * 60_000)).toISOString()
-    const secondSegmentEndAt = new Date(scheduledStart.getTime() + 180 * 60_000).toISOString()
+    const firstSegmentEndAt = firstSegmentEnd.toISOString()
+    const secondSegmentEndAt = new Date(firstSegmentEnd.getTime() + 60 * 60_000).toISOString()
     const actualWorkedSeconds = Math.floor((Date.parse(actualEndAt) - Date.parse(actualStartAt)) / 1000)
-    assert.ok(actualWorkedSeconds > 0, 'COMBINED_ACTUAL_WORK_WINDOW_NOT_STARTED')
+    assert.equal(actualWorkedSeconds, 7200, 'COMBINED_ACTUAL_WORK_DURATION_MISMATCH')
+    assert.ok(Date.parse(firstSegmentEndAt) > fixtureClock, 'COMBINED_K01_FIXTURE_WINDOW_EXPIRED')
     const unusedPayrollDate = await pool.query(`
       select not exists (select 1 from public.workforce_payroll_periods p
         where p.period_start <= $1::date and p.period_end >= $1::date) as available
@@ -584,6 +599,10 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       .order('segment_index', { ascending: true }), 'STAFFING_SEGMENT_FIXTURE_READBACK')
     assert.equal(staffingSegments.length, 3, 'COMBINED_THREE_SEGMENTS_REQUIRED')
     const [staffingSegment, secondStaffingSegment, thirdStaffingSegment] = staffingSegments
+    assert.equal(utcIso(staffingSegment.start_at), actualStartAt, 'COMBINED_K01_START_MISMATCH')
+    assert.equal(utcIso(staffingSegment.end_at), firstSegmentEndAt, 'COMBINED_K01_END_MISMATCH')
+    assert.equal(utcIso(secondStaffingSegment.start_at), firstSegmentEndAt, 'COMBINED_K02_START_MISMATCH')
+    assert.equal(utcIso(secondStaffingSegment.end_at), secondSegmentEndAt, 'COMBINED_K02_END_MISMATCH')
     assert.deepEqual(staffingSegments.map(segment => segment.segment_index), [1, 2, 3],
       'COMBINED_SEGMENT_INDEX_ORDER_MISMATCH')
     const segmentPgReadback = await pool.query(`select id,shift_id,segment_index,start_at,end_at
@@ -762,6 +781,27 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     let replacementLifecycleEvidence = null
     let replacement, replacementRow, oldK02AttendancePg, newK02AttendancePg, replacementVersion
     const k02Assignment = k02AssignmentPg.rows[0]
+    const attendanceTiming = []
+    const verifyAttendanceWindow = async (actor, assignmentId, segment, eventKind, stage) => {
+      const clock = await readDatabaseClock()
+      const result = await actor.client.rpc('get_self_attendance_assignment_context', {
+        p_shift_id: shift.id, p_operational_role: 'technical', p_event_kind: eventKind, p_assignment_id: assignmentId,
+      })
+      const sqlstate = String(result.error?.code ?? '').match(/^[0-9A-Z]{5}$/u)?.[0] ?? null
+      const reason = String(result.error?.message ?? '').match(/^ATTENDANCE_[A-Z0-9_]{1,80}$/u)?.[0] ?? null
+      const evidence = { stage, database_clock: new Date(clock).toISOString(),
+        segment_start: utcIso(segment.start_at), segment_end: utcIso(segment.end_at),
+        expected_eligible: true, actual_eligible: !result.error && Boolean(result.data),
+        sqlstate, reason }
+      attendanceTiming.push(evidence)
+      if (result.error || !result.data) {
+        // Fixed-vocabulary diagnostic, retained by the current sanitizer.
+        console.error('COMBINED_ATTENDANCE_PREFLIGHT_' + stage + ':' + (sqlstate ?? 'EMPTY'))
+        throw new Error('COMBINED_ATTENDANCE_PREFLIGHT_' + stage + ':' + (sqlstate ?? 'EMPTY'))
+      }
+      assert.equal(utcIso(result.data.start_at), evidence.segment_start, 'COMBINED_ATTENDANCE_PREFLIGHT_START_MISMATCH')
+      assert.equal(utcIso(result.data.end_at), evidence.segment_end, 'COMBINED_ATTENDANCE_PREFLIGHT_END_MISMATCH')
+    }
     try {
       const wrongSegmentAttendance = await submitCombinedAttendance(photoAdapter.post, member, shift.id,
         k02Assignment.id, 'check_in')
@@ -784,6 +824,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         'COMBINED_UNASSIGNED_ATTENDANCE_ERROR_MISMATCH')
       attendanceDenial = { http_status: deniedOutsider.response.status,
         error_code: deniedOutsider.body?.error?.code ?? null }
+      await verifyAttendanceWindow(member, assignment.id, staffingSegment, 'check_in', 'K01_CHECK_IN')
       const checkIn = await submitCombinedAttendance(photoAdapter.post, member, shift.id, assignment.id, 'check_in')
       assert.equal(checkIn.response.status, 200, `COMBINED_CHECK_IN_HTTP_${checkIn.response.status}:${checkIn.body?.error?.code ?? ''}`)
       const readCheckIn = () => pool.query(`select e.id,e.request_id,e.assignment_id,e.recorded_at,e.verification_status,p.external_file_id,p.external_parent_id,p.checksum_sha256,p.size_bytes from public.self_attendance_events e join public.self_attendance_photo_evidence p on p.request_id=e.request_id where e.request_id=$1::uuid and e.assignment_id=$2`, [checkIn.requestId, assignment.id])
@@ -799,18 +840,18 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       assert.ok(checkIn.body.event?.event_id, 'COMBINED_CHECK_IN_EVENT_ID_REQUIRED')
       assert.equal(checkInRetry.body.event?.event_id, checkIn.body.event?.event_id,
         'COMBINED_CHECK_IN_RETRY_CREATED_DUPLICATE')
+      await verifyAttendanceWindow(member, assignment.id, staffingSegment, 'check_out', 'K01_CHECK_OUT')
       const checkOut = await submitCombinedAttendance(photoAdapter.post, member, shift.id, assignment.id, 'check_out')
       assert.equal(checkOut.response.status, 200, `COMBINED_CHECK_OUT_HTTP_${checkOut.response.status}:${checkOut.body?.error?.code ?? ''}`)
-      // Cross the real temporal boundary; never rewrite timestamps or relax the RPC window.
-      const waitUntil = Date.parse(secondStaffingSegment.start_at) + 1000
-      assert.ok(waitUntil - Date.now() < 6 * 60_000, 'COMBINED_BOUNDARY_WAIT_EXCEEDS_BUDGET')
-      while (Date.now() < waitUntil) {
-        console.error('COMBINED_BROWSER_STAGE=waiting_for_k02_boundary')
-        await new Promise(resolve => setTimeout(resolve, Math.min(10000, waitUntil-Date.now())))
-      }
+      // Cross the actual PostgreSQL boundary, not the runner's wall clock.
+      // K02 emergency handover and positive attendance need the same real interval.
+      await awaitDatabaseBoundary(Date.parse(secondStaffingSegment.start_at) + 1000,
+        Date.parse(secondStaffingSegment.end_at), 6 * 60_000)
+      await verifyAttendanceWindow(segmentMember, k02Assignment.id, secondStaffingSegment, 'check_in', 'OLD_K02_CHECK_IN')
       const oldK02CheckIn = await submitCombinedAttendance(photoAdapter.post, segmentMember, shift.id,
         k02Assignment.id, 'check_in')
       assert.equal(oldK02CheckIn.response.status, 200, 'COMBINED_OLD_K02_CHECK_IN_FAILED')
+      await verifyAttendanceWindow(segmentMember, k02Assignment.id, secondStaffingSegment, 'check_out', 'OLD_K02_CHECK_OUT')
       const oldK02CheckOut = await submitCombinedAttendance(photoAdapter.post, segmentMember, shift.id,
         k02Assignment.id, 'check_out')
       assert.equal(oldK02CheckOut.response.status, 200, 'COMBINED_OLD_K02_CHECK_OUT_FAILED')
@@ -923,9 +964,11 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       assert.ok(replacementVersion > liveLinkVersion, 'COMBINED_REPLACEMENT_VERSION_NOT_ADVANCED')
       replacementLifecycleEvidence.old_attendance_postgres_readback = oldK02AttendancePg.rows
       replacementLifecycleEvidence.committed_shift_version = replacementVersion
+      await verifyAttendanceWindow(replacementMember, replacement.registration.id, secondStaffingSegment, 'check_in', 'NEW_K02_CHECK_IN')
       const newK02CheckIn = await submitCombinedAttendance(photoAdapter.post, replacementMember, shift.id,
         replacement.registration.id, 'check_in')
       assert.equal(newK02CheckIn.response.status, 200, 'COMBINED_REPLACEMENT_K02_CHECK_IN_FAILED')
+      await verifyAttendanceWindow(replacementMember, replacement.registration.id, secondStaffingSegment, 'check_out', 'NEW_K02_CHECK_OUT')
       const newK02CheckOut = await submitCombinedAttendance(photoAdapter.post, replacementMember, shift.id,
         replacement.registration.id, 'check_out')
       assert.equal(newK02CheckOut.response.status, 200, 'COMBINED_REPLACEMENT_K02_CHECK_OUT_FAILED')
@@ -960,6 +1003,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         from public.self_attendance_events e join public.self_attendance_photo_evidence p
           on p.request_id=e.request_id where e.id::text = any($1) order by e.event_kind`, [attendanceIds])).rows
       assert.equal(attendancePgReadback.length, 2, 'COMBINED_ATTENDANCE_POSTGRES_CARDINALITY')
+      assert.ok(attendancePgReadback.every(event => Date.parse(event.recorded_at) >= Date.parse(actualStartAt)
+        && Date.parse(event.recorded_at) <= Date.parse(actualEndAt)), 'COMBINED_K01_ATTENDANCE_OUTSIDE_APPROVED_ACTUAL')
       for (const row of attendancePgReadback) {
         assert.equal(row.shift_id, shift.id)
         assert.equal(row.staff_id, member.businessUserId)
@@ -998,6 +1043,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       assert.deepEqual(new Set(oldWorkerAttendance.map(event => event.assignment_id)), new Set([k02Assignment.id]))
       assert.equal(oldWorkerAttendance.length, 2, 'COMBINED_OLD_K02_AUTHENTICATED_EVENT_COUNT')
       replacementLifecycleEvidence.old_worker_attendance_authenticated_readback = oldWorkerAttendance
+      replacementLifecycleEvidence.attendance_timing = attendanceTiming
     } finally {
       if (oldFlags.feature === undefined) delete process.env.FEATURE_SELF_ATTENDANCE_PHOTO
       else process.env.FEATURE_SELF_ATTENDANCE_PHOTO = oldFlags.feature
@@ -1130,6 +1176,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     const oldK02ActualId = await recordAdditionalActual(creator, segmentMember.businessUserId,
       k02AssignmentPg.rows[0].id, staffingSegments[1].start_at, replacementRow.effective_at,
       'REMOVED_ASSIGNMENT_HISTORICAL')
+    await awaitDatabaseBoundary(Date.parse(replacementRow.effective_at) + 1000, Date.parse(secondStaffingSegment.end_at), 10_000)
     const newK02ActualEndAt = utcIso((await pool.query('select clock_timestamp() as effective_at')).rows[0].effective_at)
     assert.ok(Date.parse(newK02ActualEndAt) > Date.parse(replacementRow.effective_at),
       'COMBINED_REPLACEMENT_ACTUAL_WINDOW_EMPTY')
