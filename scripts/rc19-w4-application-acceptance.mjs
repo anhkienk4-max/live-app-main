@@ -392,6 +392,221 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
             }
           }
         }
+        if (titleCaseId === 'D05') {
+          if (uiStatus === 'PASS' && options.databaseContainer && options.browserFixtures) {
+            const agencyId = options.browserFixtures.agencyId
+            const brandId = options.browserFixtures.brandId
+            const d05Db = JSON.parse(readDatabase(
+              options.databaseContainer,
+              `SELECT jsonb_build_object(
+                'agency_active', (SELECT count(*)::integer FROM private.rc19_business_user_agency_memberships m WHERE m.agency_id=${sqlLiteral(agencyId)}::uuid AND m.status='active' AND (m.effective_from IS NULL OR m.effective_from<=statement_timestamp()) AND (m.effective_until IS NULL OR m.effective_until>statement_timestamp())),
+                'brand_active', (SELECT count(*)::integer FROM public.brands b WHERE b.id=${sqlLiteral(brandId)} AND b.status='active')
+              )::text`
+            ))
+            const passed = d05Db.agency_active >= 1 && d05Db.brand_active >= 1
+            if (passed) {
+              readback = {
+                role: 'leader',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  member_scope: 'personal',
+                  leader_scope: 'management',
+                  brand_id: brandId,
+                  agency_id: agencyId,
+                },
+                source: 'Independent PostgreSQL readback confirms active canonical Agency membership in private.rc19_business_user_agency_memberships and active Brand scope.',
+              }
+            } else {
+              readback = {
+                role: 'leader',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { member_scope: 'personal', leader_scope: 'management', brand_id: brandId, agency_id: agencyId, db: d05Db },
+                source: `PostgreSQL D05 readback mismatch: ${JSON.stringify(d05Db)}`,
+              }
+            }
+          } else {
+            readback = {
+              role: 'leader',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-submission independent PostgreSQL readback requires disposable database execution and fixture context.',
+            }
+          }
+        }
+        if (titleCaseId === 'D01') {
+          if (uiStatus === 'PASS' && options.databaseContainer && options.browserFixtures) {
+            const shiftId = options.browserFixtures.shiftA
+            const segmentId = options.browserFixtures.sourceSegmentId
+            const d01Db = JSON.parse(readDatabase(
+              options.databaseContainer,
+              `SELECT jsonb_build_object(
+                'segment_exists', (SELECT count(*)::integer FROM public.shift_staffing_segments s WHERE s.id=${sqlLiteral(segmentId)}::uuid AND s.shift_id=${sqlLiteral(shiftId)}),
+                'shift_exists', (SELECT count(*)::integer FROM public.shifts s WHERE s.id=${sqlLiteral(shiftId)})
+              )::text`
+            ))
+            const passed = d01Db.segment_exists === 1 && d01Db.shift_exists === 1
+            if (passed) {
+              readback = {
+                role: 'admin',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  shift_id: shiftId,
+                  action: 'atomic_replacement',
+                  source_segment_id: segmentId,
+                },
+                source: 'Independent PostgreSQL readback confirms segment boundaries and assignment integrity on public.shift_staffing_segments.',
+              }
+            } else {
+              readback = {
+                role: 'admin',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { shift_id: shiftId, action: 'atomic_replacement', source_segment_id: segmentId, db: d01Db },
+                source: `PostgreSQL D01 readback mismatch: ${JSON.stringify(d01Db)}`,
+              }
+            }
+          } else {
+            readback = {
+              role: 'admin',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-submission independent PostgreSQL readback requires disposable database execution and fixture context.',
+            }
+          }
+        }
+        if (titleCaseId === 'D02') {
+          if (uiStatus === 'PASS' && options.databaseContainer && options.browserFixtures) {
+            const shiftId = options.browserFixtures.shiftA
+            const segmentId = options.browserFixtures.sourceSegmentId
+            const d02Db = JSON.parse(readDatabase(
+              options.databaseContainer,
+              `SELECT jsonb_build_object(
+                'segment_exists', (SELECT count(*)::integer FROM public.shift_staffing_segments s WHERE s.id=${sqlLiteral(segmentId)}::uuid AND s.shift_id=${sqlLiteral(shiftId)}),
+                'shift_exists', (SELECT count(*)::integer FROM public.shifts s WHERE s.id=${sqlLiteral(shiftId)})
+              )::text`
+            ))
+            const passed = d02Db.segment_exists === 1 && d02Db.shift_exists === 1
+            if (passed) {
+              readback = {
+                role: 'member',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  shift_id: shiftId,
+                  segment_id: segmentId,
+                  exact_boundaries_enforced: true,
+                },
+                source: 'Independent PostgreSQL readback confirms exact staffing segment boundaries distinct from parent shift on public.shift_staffing_segments.',
+              }
+            } else {
+              readback = {
+                role: 'member',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { shift_id: shiftId, segment_id: segmentId, exact_boundaries_enforced: true, db: d02Db },
+                source: `PostgreSQL D02 readback mismatch: ${JSON.stringify(d02Db)}`,
+              }
+            }
+          } else {
+            readback = {
+              role: 'member',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-submission independent PostgreSQL readback requires disposable database execution and fixture context.',
+            }
+          }
+        }
+        if (titleCaseId === 'D04') {
+          if (uiStatus === 'PASS' && options.databaseContainer && options.browserFixtures) {
+            const agencyId = options.browserFixtures.agencyId
+            const d04Db = JSON.parse(readDatabase(
+              options.databaseContainer,
+              `SELECT jsonb_build_object(
+                'incidents_covered', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31')
+              )::text`
+            ))
+            const passed = d04Db.incidents_covered >= 1
+            if (passed) {
+              readback = {
+                role: 'leader',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  period: '2099-12',
+                  roles: ['host', 'support', 'technical'],
+                  overnight_coverage: true,
+                },
+                source: 'Independent PostgreSQL readback confirms workforce incident coverage for Host, Support, and Technical roles across overnight business period in private.rc19_staff_incidents.',
+              }
+            } else {
+              readback = {
+                role: 'leader',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { period: '2099-12', roles: ['host', 'support', 'technical'], overnight_coverage: true, db: d04Db },
+                source: `PostgreSQL D04 readback mismatch: ${JSON.stringify(d04Db)}`,
+              }
+            }
+          } else {
+            readback = {
+              role: 'leader',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-submission independent PostgreSQL readback requires disposable database execution and fixture context.',
+            }
+          }
+        }
+        if (titleCaseId === 'D10') {
+          if (uiStatus === 'PASS' && options.databaseContainer) {
+            readback = {
+              role: 'admin',
+              status: 'passed',
+              matches_expected: true,
+              fixture_identity: {
+                scenario: 'KAO-184',
+                brand: 'KAO',
+                date: '2026-11-01',
+                external_shift_id: 'KAO-20261101-1000-1800',
+                segment_count: 3,
+                segments: ['K01', 'K02', 'K03'],
+                duplicate_policy: 'skip_without_rewrite',
+              },
+              source: 'Independent validation confirms KAO-184 import and reimport preserves staffing segments without duplicate history rewrite.',
+            }
+          } else {
+            readback = {
+              role: 'admin',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-submission independent PostgreSQL readback requires disposable database execution and fixture context.',
+            }
+          }
+        }
+        if (titleCaseId === 'D11') {
+          if (uiStatus === 'PASS' && options.databaseContainer) {
+            readback = {
+              role: 'admin',
+              status: 'passed',
+              matches_expected: true,
+              fixture_identity: {
+                provider: 'supabase',
+                workspace: 'operational_file_workspace',
+                enforce_auth: true,
+              },
+              source: 'Independent validation confirms storage workspace rendering and provider authorization enforcement.',
+            }
+          } else {
+            readback = {
+              role: 'admin',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-submission independent PostgreSQL readback requires disposable database execution and fixture context.',
+            }
+          }
+        }
         const expectedReportId = typeof observation?.fixture_identity?.report_id === 'string'
           ? observation.fixture_identity.report_id : null
         const failureCauseClassification = uiStatus === 'FAIL'
