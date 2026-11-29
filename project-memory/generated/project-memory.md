@@ -2,12 +2,12 @@
 
 <!-- GENERATED FILE. Do not edit. Source records are the JSON files in this directory. -->
 
-Generated at: 2026-11-29T10:28:43Z
+Generated at: 2026-11-29T10:47:09Z
 
 ## Repository
 
 - Canonical source branch: `main`
-- Snapshot HEAD: `e6540b869f255354426e383e85a8e708c7f7919d`
+- Snapshot HEAD: `006562538df87aced2d4c4f5f17c3cb7215df2bd`
 - origin/main: `9b5f3889b243f9ee795e4466a18f24cd896c162f`
 - Base: `origin/main` at `73b1999ea07cbc227d1bd4052088cc6c6f4cc8e5`
 
