@@ -2,12 +2,12 @@
 
 <!-- GENERATED FILE. Do not edit. Source records are the JSON files in this directory. -->
 
-Generated at: 2026-11-29T15:57:00Z
+Generated at: 2026-11-29T16:01:26Z
 
 ## Repository
 
 - Canonical source branch: `integration/rc19-w4-codex02`
-- Snapshot HEAD: `2b552cea4a5f21c686cf2d9b9d5eb51a9a8875e9`
+- Snapshot HEAD: `46633d4372f2ca8d66d3c0e016d854156150d102`
 - origin/main: `9b5f3889b243f9ee795e4466a18f24cd896c162f`
 - Base: `origin/main` at `73b1999ea07cbc227d1bd4052088cc6c6f4cc8e5`
 
