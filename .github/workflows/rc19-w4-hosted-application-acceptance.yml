@@ -1017,8 +1017,12 @@ jobs:
           log, exit_code, digest, output = sys.argv[1:]
           raw = Path(log).read_text(errors="replace")
           stage = re.search(r"A2_FAILURE_STAGE=([a-z_]{1,80})", raw)
-          code = re.search(r"\b((?:COMBINED|A2|SHIFT|SYNTHETIC|SEGMENT|LEADER|PAYROLL|WORKFORCE|POSTGRES|AUTHENTICATED|DATABASE|RUNTIME)_[A-Z0-9_]{3,110}(?::(?:HTTP_[0-9]{3}(?::[A-Z0-9_]{0,80})?|[0-9A-Z]{5}))?)\b", raw)
-          result = {"status":"FAIL","full_06_05":False,"source_sha":"4381142b3fbd4274040b8461beab2182d0a8e3f4","exit_code":int(exit_code),"module_sha256":digest,"failure_stage":stage.group(1) if stage else "unresolved","safe_error_code":code.group(1) if code else ("ERR_MODULE_NOT_FOUND" if "ERR_MODULE_NOT_FOUND" in raw else "UNRESOLVED"),"raw_log_in_artifact":False}
+          browser_stages = re.findall(r"COMBINED_BROWSER_STAGE=([a-z_]{1,80})", raw)
+          browser_kind = re.search(r"COMBINED_BROWSER_FAILURE_KIND=(TIMEOUT|ASSERTION|OTHER)", raw)
+          excluded = {"A2_FAILURE_STAGE","COMBINED_BROWSER_STAGE","COMBINED_BROWSER_FAILURE_KIND"}
+          codes = [c for c in re.findall(r"\b((?:COMBINED|A2|SHIFT|SYNTHETIC|SEGMENT|LEADER|PAYROLL|WORKFORCE|POSTGRES|AUTHENTICATED|DATABASE|RUNTIME)_[A-Z0-9_]{3,110}(?::(?:HTTP_[0-9]{3}(?::[A-Z0-9_]{0,80})?|[0-9A-Z]{5}))?)\b", raw) if c not in excluded]
+          code = codes[0] if codes else ("BROWSER_" + browser_kind.group(1) if browser_kind else ("ERR_MODULE_NOT_FOUND" if "ERR_MODULE_NOT_FOUND" in raw else "UNRESOLVED"))
+          result = {"status":"FAIL","full_06_05":False,"source_sha":"4381142b3fbd4274040b8461beab2182d0a8e3f4","exit_code":int(exit_code),"module_sha256":digest,"failure_stage":stage.group(1) if stage else "unresolved","safe_error_code":code,"browser_substage":browser_stages[-1] if browser_stages else None,"browser_failure_kind":browser_kind.group(1) if browser_kind else None,"raw_log_in_artifact":False}
           Path(output).write_text(json.dumps(result))
           PY
             jq --slurpfile failure "$RUNNER_TEMP/rc19-w4-combined-failure.json" '

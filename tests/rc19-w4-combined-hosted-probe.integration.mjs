@@ -215,8 +215,11 @@ async function executeCalendarAndLiveBrowser({ member, outsider, shift, shiftDat
   assert.equal(appUrl.protocol, 'http:')
   assert.ok(['127.0.0.1', 'localhost', '::1'].includes(appUrl.hostname), 'COMBINED_BROWSER_URL_NOT_LOOPBACK')
   assert.equal(appUrl.port, '3000', 'COMBINED_BROWSER_PORT_MISMATCH')
+  let browserStage = 'chromium_launch'
+  console.error(`COMBINED_BROWSER_STAGE=${browserStage}`)
+  const stage = value => { browserStage = value; console.error(`COMBINED_BROWSER_STAGE=${browserStage}`) }
   const browser = await chromium.launch({ headless: true })
-  const context = await browser.newContext()
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   const page = await context.newPage()
   const observations = { authenticated: false, calendar_shift_visible: false,
     calendar_segment_detail_visible: false, live_shift_selected: false, live_link_saved: false,
@@ -231,56 +234,86 @@ async function executeCalendarAndLiveBrowser({ member, outsider, shift, shiftDat
       await targetPage.locator('[data-testid="email-login-btn"], [data-testid="login-submit"], button[type="submit"]')
         .first().click()
       await targetPage.waitForURL(url => !url.pathname.endsWith('/login'), { timeout: 20_000 })
+      const cookies = (await targetPage.context().cookies()).filter(cookie => /-auth-token(?:\.\d+)?$/u.test(cookie.name))
+        .sort((a, b) => a.name.localeCompare(b.name))
+      const payload = cookies.map(cookie => cookie.value).join('')
+      let session
+      try { session = JSON.parse(payload.startsWith('base64-') ? Buffer.from(payload.slice(7), 'base64').toString('utf8') : payload) } catch { /* fail closed below */ }
+      assert.ok([session?.user?.id, session?.currentSession?.user?.id].includes(actor.authUserId), 'COMBINED_BROWSER_AUTH_IDENTITY_MISMATCH')
     }
+    stage('member_login')
     await loginAs(page, member)
     observations.authenticated = true
 
     await page.goto(new URL(`/calendar?tab=calendar&calendar_view=month&calendar_date=${shiftDate}`, appOrigin).href)
+    stage('member_calendar_event')
     const event = page.getByTestId(`calendar-event-${shift.id}`)
     await event.waitFor({ state: 'visible', timeout: 20_000 })
     observations.calendar_shift_visible = true
     await event.click()
+    stage('calendar_preview')
     const preview = page.getByRole('dialog')
     await preview.waitFor({ state: 'visible', timeout: 20_000 })
     await preview.getByRole('button', { name: /View Full Shift|Xem ca đầy đủ/i }).click()
+    stage('calendar_full_detail')
     const detail = page.getByTestId('shift-detail-modal')
     await detail.waitFor({ state: 'visible', timeout: 20_000 })
     await detail.getByTestId('shift-detail-segments-section').waitFor({ state: 'visible', timeout: 15_000 })
     await detail.getByTestId('detail-segment-row-1').waitFor({ state: 'visible', timeout: 15_000 })
     observations.calendar_segment_detail_visible = true
 
+    stage('member_live_date_and_session')
     await page.goto(new URL('/live', appOrigin).href)
+    const liveDate = page.locator('input[type="date"]').first()
+    await liveDate.waitFor({ state: 'visible', timeout: 20_000 })
+    if (await liveDate.inputValue() !== shiftDate) await liveDate.fill(shiftDate)
+    assert.equal(await liveDate.inputValue(), shiftDate, 'COMBINED_LIVE_DATE_MISMATCH')
     const liveCard = page.getByTestId(`open-live-session-${shift.id}`)
     await liveCard.waitFor({ state: 'visible', timeout: 20_000 })
     await liveCard.click()
     await page.getByTestId('live-stream-panel').waitFor({ state: 'visible', timeout: 20_000 })
     observations.live_shift_selected = true
+    stage('live_link_edit')
     await page.getByTestId('edit-live-link').click()
     const liveUrl = `https://www.tiktok.com/@combined_${marker.toLowerCase()}/live`
     await page.getByTestId('monitor-live-link-input').fill(liveUrl)
+    stage('live_link_save_and_display')
     await page.getByTestId('save-monitor-live-link').click()
     await page.getByTestId('live-platform-link').filter({ hasText: new URL(liveUrl).pathname }).waitFor({ timeout: 20_000 })
     observations.live_link_saved = true
+    stage('invalid_live_link_denial')
     await page.getByTestId('edit-live-link').click()
     await page.getByTestId('monitor-live-link-input').fill('https://unapproved.example.invalid/live')
     await page.getByTestId('save-monitor-live-link').click()
     await page.getByTestId('live-link-save-error').waitFor({ state: 'visible', timeout: 10_000 })
     observations.invalid_live_link_rejected = true
 
-    const outsiderContext = await browser.newContext()
+    const outsiderContext = await browser.newContext({ viewport: { width: 1440, height: 900 } })
     try {
       const outsiderPage = await outsiderContext.newPage()
+      stage('outsider_login')
       await loginAs(outsiderPage, outsider)
+      stage('outsider_calendar_denial')
       await outsiderPage.goto(new URL(`/calendar?tab=calendar&calendar_view=month&calendar_date=${shiftDate}`, appOrigin).href)
       await outsiderPage.locator('[data-route-readiness="ready"]').waitFor({ state: 'visible', timeout: 20_000 })
       observations.unassigned_calendar_denied = await outsiderPage.getByTestId(`calendar-event-${shift.id}`).count() === 0
+      stage('outsider_live_denial')
       await outsiderPage.goto(new URL('/live', appOrigin).href)
-      await outsiderPage.getByText('Danh sách phiên live trong ngày').waitFor({ state: 'visible', timeout: 20_000 })
+      const outsiderDate = outsiderPage.locator('input[type="date"]').first()
+      await outsiderDate.waitFor({ state: 'visible', timeout: 20_000 })
+      if (await outsiderDate.inputValue() !== shiftDate) await outsiderDate.fill(shiftDate)
+      assert.equal(await outsiderDate.inputValue(), shiftDate, 'COMBINED_OUTSIDER_LIVE_DATE_MISMATCH')
+      await outsiderPage.getByText('Không có phiên livestream nào phù hợp với bộ lọc hiện tại.', { exact: true }).waitFor({ state: 'visible', timeout: 20_000 })
       observations.unassigned_live_denied = await outsiderPage.getByTestId(`open-live-session-${shift.id}`).count() === 0
+      assert.ok(observations.unassigned_live_denied, 'COMBINED_OUTSIDER_LIVE_VISIBLE')
     } finally {
       await outsiderContext.close()
     }
+    stage('browser_completed')
     return { observations, liveUrl }
+  } catch (error) {
+    console.error(`COMBINED_BROWSER_FAILURE_KIND=${error?.name === 'TimeoutError' ? 'TIMEOUT' : error?.name === 'AssertionError' ? 'ASSERTION' : 'OTHER'}`)
+    throw error
   } finally {
     await context.close()
     await browser.close()
