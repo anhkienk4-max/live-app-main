@@ -54,13 +54,16 @@ const pool={
  async end(){},
 }
 const cases=[]
+let setupStage='runtime_identity'
 const ok = r => { if(r?.error) throw new Error('RPC_FAILED:'+(r.error.code??'UNKNOWN'));assert.ok(r?.data!==null&&r?.data!==undefined,'RPC_EMPTY_RESULT');return r.data }
 const rows=async()=> (await pool.query(`select id,shift_id,staffing_segment_id,user_id,operational_role,status,version
  from public.shift_registrations where shift_id=any($1::text[]) order by id`,[f.shiftIds])).rows
 const assignmentState=async()=>({registrations:await rows(),parent:(await pool.query('select id,version,registration_locked,required_host_count,required_support_count,required_technical_count from public.shifts where id=$1',[f.shiftId])).rows})
 const run=async(id,fn)=>{try{const evidence=await fn();cases.push({id,status:'PASS',evidence})}catch(e){
  const safe=String(e?.message??'').match(/^(?:RPC_FAILED|POSTGRES_READBACK_SQLSTATE):[0-9A-Z_]{3,20}$|^[A-Z][A-Z0-9_]{3,100}$/u)?.[0]
- cases.push({id,status:'FAIL',error:safe??(e?.name==='AssertionError'?'ASSERTION_FAILED':'UNEXPECTED_ERROR')})
+ const scalar=v=>v===null||typeof v==='boolean'||(typeof v==='number'&&Number.isFinite(v))||(typeof v==='string'&&(/^[A-Z][A-Z0-9_]{2,100}$/u.test(v)||['approved','pending','cancelled','available','removed','manually_assigned'].includes(v)))?v:null
+ const location=String(e?.stack??'').match(/rc19-w4-segment-staffing-runtime\.integration\.mjs:(\d+):(\d+)/u)
+ cases.push({id,status:'FAIL',error:safe??(e?.name==='AssertionError'?'ASSERTION_FAILED':'UNEXPECTED_ERROR'),diagnostic:{kind:['AssertionError','TypeError','Error'].includes(e?.name)?e.name:'OTHER',expected:scalar(e?.expected),actual:scalar(e?.actual),operator:/^[A-Za-z]{2,30}$/u.test(e?.operator??'')?e.operator:null,module_line:location?Number(location[1]):null}})
 }}
 const denied=async(client,name,args,codes)=>{const r=await client.rpc(name,args);assert.ok(r.error,'EXPECTED_DENIAL');assert.ok(codes.some(c=>r.error.message.includes(c)||r.error.code===c),`${name}:${r.error.code}:${r.error.message}`);return {code:r.error.code,message:r.error.message}}
 const actors={}
@@ -73,8 +76,10 @@ try {
  const identity=(await pool.query("select current_database() db,current_setting('server_version_num')::int version")).rows[0]
  assert.ok(identity.version>=170000&&identity.version<180000,'PG17_REQUIRED')
  assert.equal((await pool.query('select marker from public.rc19_w4_application_runtime_probe where marker=$1',[marker])).rowCount,1)
+ setupStage='fixture_builder'
  f=process.env.RC19_W4_SEGMENT_STAFFING_FIXTURE ? JSON.parse(readFileSync(process.env.RC19_W4_SEGMENT_STAFFING_FIXTURE,'utf8')) : await buildSegmentStaffingFixture({pool,marker,sourceSha})
  assert.equal(f.runtimeMarker,marker);assert.equal(f.sourceSha,sourceSha,'FIXTURE_APPLICATION_SOURCE_MISMATCH')
+ setupStage='actor_authentication'
  for (const [name,a] of Object.entries(f.actors)) {
   const c=createClient(runtime,required('RC19_W4_RUNTIME_ANON_KEY'),{auth:{persistSession:false,autoRefreshToken:false}})
   ok(await c.auth.signInWithPassword({email:a.email,password:a.password}))
@@ -91,6 +96,7 @@ try {
  assert.deepEqual(Object.keys(f.actors).sort(),['admin','member','second','third','wrongAgency','wrongBrandLeader'].sort(),'ACTOR_CARDINALITY_REQUIRED')
  assert.ok(f.overlapParentSegmentId&&f.overlapParentShiftId&&f.overlapParentShiftId!==f.shiftId,'CANONICAL_OVERLAP_PARENT_REQUIRED')
  assert.ok(f.shiftIds.includes(f.overlapParentShiftId)&&f.shiftIds.includes(f.legacyShiftId),'FIXTURE_READBACK_SCOPE_INCOMPLETE')
+ setupStage='business_cases'
  const beforeHistory=f.history?.assignmentIds?.length ? await historyRead():null
  let one,three
  await run('SEG-01',async()=>{
@@ -179,4 +185,12 @@ try {
  const expected=['SEG-01','SEG-02','SEG-03','SEG-APPROVE','SEG-04','SEG-05-AGENCY','SEG-05-BRAND','SEG-06','SEG-07','SEG-08','SEG-REASSIGN','SEG-09','SEG-CANDIDATE','SEG-10']
  assert.deepEqual(cases.map(c=>c.id).sort(),expected.sort(),'SEGMENT_CASE_CARDINALITY_MISMATCH')
  assert.ok(cases.every(c=>c.status==='PASS'),'SEGMENT_STAFFING_ACCEPTANCE_FAILED_SEE_EVIDENCE')
+} catch(e) {
+ const scalar=v=>v===null||typeof v==='boolean'||(typeof v==='number'&&Number.isFinite(v))||(typeof v==='string'&&/^[A-Z][A-Z0-9_]{2,100}$/u.test(v))?v:null
+ const location=String(e?.stack??'').match(/rc19-w4-segment-staffing-(fixture\.mjs|runtime\.integration\.mjs):(\d+):(\d+)/u)
+ const safeCode=String(e?.message??'').match(/\b(?:SEGMENT|HISTORY|TEMPORAL|POSTGRES|DATABASE|RUNTIME)_[A-Z0-9_]{3,100}(?::[A-Z0-9_]{3,100}){0,2}\b/u)?.[0]??null
+ const sqlReason=String(e?.stderr??'').match(/\b(?:RC19|TEMPORAL|SHIFT|STAFFING|WORKFORCE|AGENCY)_[A-Z0-9_]{3,100}\b/u)?.[0]??null
+ const diagnostic={stage:setupStage,kind:['AssertionError','TypeError','Error'].includes(e?.name)?e.name:'OTHER',code:safeCode,sql_reason:sqlReason,expected:scalar(e?.expected),actual:scalar(e?.actual),module_file:location?location[1]:null,module_line:location?Number(location[2]):null}
+ console.error('SEGMENT_SETUP_DIAGNOSTIC '+JSON.stringify(diagnostic))
+ throw e
 } finally {for(const c of Object.values(actors))await c.auth.signOut();await pool.end()}

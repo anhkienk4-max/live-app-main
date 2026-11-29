@@ -832,8 +832,11 @@ jobs:
           if evidence: entry['evidence']=evidence
           else:
               raw=Path(log).read_text(errors='replace')
-              codes=re.findall(r'\b(?:SEGMENT|HISTORY|POSTGRES|DATABASE|RUNTIME|SIGN_IN)_[A-Z0-9_]{3,100}(?::[A-Z0-9_]{3,100})?\b',raw)
-              entry.update(failure_stage='fixture_setup',safe_error_code=codes[0] if codes else 'STAFFING_SETUP_FAILED',cases=[{'id':i,'status':'NOT RUN'} for i in sorted(expected)])
+              diagnostic_match=re.search(r'SEGMENT_SETUP_DIAGNOSTIC (\{[^\n]*\})',raw)
+              diagnostic=json.loads(diagnostic_match.group(1)) if diagnostic_match else {}
+              entry['diagnostic']=diagnostic
+              codes=re.findall(r'\b(?:SEGMENT|HISTORY|TEMPORAL|POSTGRES|DATABASE|RUNTIME|SIGN_IN)_[A-Z0-9_]{3,100}(?::[A-Z0-9_]{3,100}){0,2}\b',raw)
+              entry.update(failure_stage='fixture_setup',safe_error_code=diagnostic.get('code') or diagnostic.get('sql_reason') or (codes[0] if codes else 'STAFFING_SETUP_FAILED'),cases=[{'id':i,'status':'NOT RUN'} for i in sorted(expected)])
           data['steps']['segment_staffing']=entry
           data['steps']['application']={'status':'not_run','reason':'SEGMENT_STAFFING_SCOPED_ONLY'}
           Path(artifact).write_text(json.dumps(data))

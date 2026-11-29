@@ -138,6 +138,8 @@ if (failedChild || invalidSkip || combined.fail !== 0) {
   console.error('Release regression BLOCKED: a child failed, a required test failed/skipped, or TAP summary was incomplete.')
   process.exitCode = 1
 } else {
-  if (combined.skipped) console.log('Only explicitly named opt-in staging tests skipped; persisted C5.11 E2E ran separately and passed.')
+  if (combined.skipped) console.log('Only explicitly named opt-in staging tests skipped.')
+  if (runtimeReady && selectedInventory.includes(persistedE2e)) console.log('Persisted C5.11 E2E ran separately and passed.')
+  else console.log('Persisted C5.11 runtime proof was not separately executed in this invocation; dedicated runtime evidence remains required.')
   process.exitCode = 0
 }
