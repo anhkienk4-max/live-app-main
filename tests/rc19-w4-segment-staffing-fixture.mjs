@@ -123,6 +123,13 @@ export async function buildSegmentStaffingFixture({pool,marker,sourceSha}) {
  for(const status of ['preparing','live']) {h=await repo.update(history.id,{status},false,h.version);assert.ok(h,'HISTORY_TRANSITION')}
  const historyStart=new Date(`${historyDate}T10:00:00+07:00`).toISOString(),historyEnd=new Date(`${historyDate}T11:00:00+07:00`).toISOString()
  await seedTemporalAttendanceFixture({service,databaseContainer,marker,shiftId:history.id,staffId:member.businessUserId,assignmentId:assignment.id,start:historyStart,end:historyEnd,role:'host'})
+ const photoEvents=(await pool.query('select id from public.self_attendance_events where assignment_id=$1 order by event_kind',[assignment.id])).rows
+ assert.equal(photoEvents.length,2,'HISTORY_PHOTO_EVENT_CARDINALITY')
+ for(const event of photoEvents) requireOk(await administrator.client.rpc('review_self_attendance_photo',{
+  p_event_id:event.id,p_expected_version:0,p_expected_evidence_revision:1,p_decision:'approved',
+  p_reason:'Independent Admin verifies synthetic historical control receipt',p_idempotency_key:randomUUID()}),'HISTORY_PHOTO_REVIEW')
+ const reviewedPhotos=(await pool.query('select decision,evidence_revision from public.self_attendance_photo_review_events where attendance_event_id=any($1::uuid[]) order by attendance_event_id',[photoEvents.map(e=>e.id)])).rows
+ assert.equal(reviewedPhotos.length,2,'HISTORY_PHOTO_REVIEWS_REQUIRED');assert.ok(reviewedPhotos.every(r=>r.decision==='approved'&&r.evidence_revision===1),'HISTORY_PHOTO_APPROVAL_REQUIRED')
  h=await repo.getById(history.id);assert.ok(await repo.update(history.id,{status:'completed'},false,h.version),'HISTORY_COMPLETE')
  const report=requireOk(await creator.client.rpc('create_report',{p_data:{shift_id:history.id,dashboard_platform:'other',revenue:0,orders:0,normalized_metrics:{synthetic_segment_history:marker}}}),'HISTORY_REPORT')
  requireOk(await creator.client.rpc('upsert_live_report_image_with_storage_metadata',{p_data:{report_id:report.id,category:'key_visual',file_url:'https://segment-fixture.example.test/synthetic.jpg',file_name:'synthetic.jpg',mime_type:'image/jpeg',size_bytes:1,is_cover:true,provider:'google_drive',external_file_id:`synthetic-${randomUUID()}`,external_parent_id:`synthetic-${marker}`,checksum_sha256:createHash('sha256').update(marker).digest('hex')}}),'HISTORY_KV')
