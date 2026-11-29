@@ -57,6 +57,7 @@ const cases=[]
 const ok = r => { if(r?.error) throw new Error('RPC_FAILED:'+(r.error.code??'UNKNOWN'));assert.ok(r?.data!==null&&r?.data!==undefined,'RPC_EMPTY_RESULT');return r.data }
 const rows=async()=> (await pool.query(`select id,shift_id,staffing_segment_id,user_id,operational_role,status,version
  from public.shift_registrations where shift_id=any($1::text[]) order by id`,[f.shiftIds])).rows
+const assignmentState=async()=>({registrations:await rows(),parent:(await pool.query('select id,version,registration_locked,required_host_count,required_support_count,required_technical_count from public.shifts where id=$1',[f.shiftId])).rows})
 const run=async(id,fn)=>{try{const evidence=await fn();cases.push({id,status:'PASS',evidence})}catch(e){
  const safe=String(e?.message??'').match(/^(?:RPC_FAILED|POSTGRES_READBACK_SQLSTATE):[0-9A-Z_]{3,20}$|^[A-Z][A-Z0-9_]{3,100}$/u)?.[0]
  cases.push({id,status:'FAIL',error:safe??(e?.name==='AssertionError'?'ASSERTION_FAILED':'UNEXPECTED_ERROR')})
@@ -99,7 +100,7 @@ try {
   assert.equal(persisted.length,2);assert.deepEqual(persisted.map(r=>r.staffing_segment_id).sort(),[f.k01,f.k03].sort())
   assert.ok(persisted.every(r=>r.user_id===f.actors.member.businessUserId));return persisted
  })
- await run('SEG-02',async()=>{const before=await rows();const e=await denied(actors.member,'register_for_staffing_segment',{p_segment_id:f.k01,p_role:'host'},['ALREADY_REGISTERED']);assert.deepEqual(await rows(),before);return e})
+ await run('SEG-02',async()=>{const before=await assignmentState();const e=await denied(actors.member,'register_for_staffing_segment',{p_segment_id:f.k01,p_role:'host'},['ALREADY_REGISTERED']);assert.deepEqual(await assignmentState(),before);return e})
  await run('SEG-03',async()=>{
   // Canonical segment creation rejects same-parent overlaps; do not insert an invalid overlapping segment.
   // Test this through the actual creation RPC, then exercise the unchanged cross-parent conflict policy.
@@ -111,9 +112,9 @@ try {
   assert.equal(invalid.error?.code,'23P01','OVERLAP_CREATION_SQLSTATE')
   assert.equal(invalid.error?.message,'STAFFING_SEGMENTS_OVERLAP','OVERLAP_CREATION_REASON')
   assert.deepEqual(await readParent(),beforeParent,'OVERLAP_CREATION_CHANGED_PARENT')
-  const before=await rows()
+  const before=await assignmentState()
   const e=await denied(actors.member,'register_for_staffing_segment',{p_segment_id:f.overlapParentSegmentId,p_role:'host'},['SHIFT_CONFLICT'])
-  assert.deepEqual(await rows(),before)
+  assert.deepEqual(await assignmentState(),before)
   return {invalidSegmentCreation:{code:invalid.error.code,message:invalid.error.message},crossParentDenial:e}
  })
  await run('SEG-APPROVE',async()=>{
@@ -123,15 +124,16 @@ try {
   assert.equal(bulk.length,1);assert.equal(bulk[0].success,true)
   const persisted=(await rows()).filter(r=>[one.id,three.id].includes(r.id));assert.ok(persisted.every(r=>r.status==='approved'));return persisted
  })
- await run('SEG-04',async()=>{const before=await rows();const r=await manual(actors.admin,f.actors.second.businessUserId,f.k01);assert.ok(r.error);assert.match(r.error.message,/STAFFING_SEGMENT_FULL|STAFFING_CAPACITY_EXCEEDED/);assert.deepEqual(await rows(),before);return {code:r.error.code}})
- await run('SEG-05-AGENCY',async()=>{const before=await rows();const r=await manual(actors.admin,f.actors.wrongAgency.businessUserId,f.k02);assert.ok(r.error);assert.match(r.error.message,/AGENCY/);assert.deepEqual(await rows(),before);return {code:r.error.code}})
- await run('SEG-05-BRAND',async()=>{const before=await rows();const r=await manual(actors.wrongBrandLeader,f.actors.second.businessUserId,f.k02);assert.ok(r.error);assert.match(r.error.message,/BRAND|PERMISSION/);assert.deepEqual(await rows(),before);return {code:r.error.code}})
+ await run('SEG-04',async()=>{const before=await assignmentState();const r=await manual(actors.admin,f.actors.second.businessUserId,f.k01);assert.ok(r.error);assert.match(r.error.message,/STAFFING_SEGMENT_FULL|STAFFING_CAPACITY_EXCEEDED/);assert.deepEqual(await assignmentState(),before);return {code:r.error.code}})
+ await run('SEG-05-AGENCY',async()=>{const before=await assignmentState();const r=await manual(actors.admin,f.actors.wrongAgency.businessUserId,f.k02);assert.ok(r.error);assert.match(r.error.message,/AGENCY/);assert.deepEqual(await assignmentState(),before);return {code:r.error.code}})
+ await run('SEG-05-BRAND',async()=>{const before=await assignmentState();const r=await manual(actors.wrongBrandLeader,f.actors.second.businessUserId,f.k02);assert.ok(r.error);assert.match(r.error.message,/BRAND|PERMISSION/);assert.deepEqual(await assignmentState(),before);return {code:r.error.code}})
  await run('SEG-06',async()=>{const version=(await pool.query('select version from shifts where id=$1',[f.shiftId])).rows[0].version;
   const results=await Promise.all([manual(actors.admin,f.actors.second.businessUserId,f.k02,version),manual(actors.admin,f.actors.second.businessUserId,f.k02,version)])
   assert.equal(results.filter(r=>!r.error).length,1)
+  const rejected=results.find(r=>r.error)?.error;assert.ok(rejected);assert.ok(['23505','P0001'].includes(rejected.code));assert.ok(['ALREADY_REGISTERED','STALE_WRITE'].includes(rejected.message),'CONCURRENT_REJECTION_REASON')
   const persisted=(await rows()).filter(r=>r.user_id===f.actors.second.businessUserId&&r.staffing_segment_id===f.k02&&['approved','manually_assigned'].includes(r.status));assert.equal(persisted.length,1);return {responses:results.map(r=>({code:r.error?.code??'OK'})),persisted}
  })
- await run('SEG-07',async()=>{const before=await rows();const wrongVersion=(await pool.query('select version from shifts where id=$1',[f.shiftId])).rows[0].version+1;const r=await manual(actors.admin,f.actors.third.businessUserId,f.k02,wrongVersion);assert.ok(r.error);assert.equal(r.error.code,'P0001','STALE_ASSIGNMENT_SQLSTATE');assert.equal(r.error.message,'STALE_WRITE','STALE_ASSIGNMENT_REASON');assert.deepEqual(await rows(),before);return {code:r.error.code}})
+ await run('SEG-07',async()=>{const before=await assignmentState();const wrongVersion=(await pool.query('select version from shifts where id=$1',[f.shiftId])).rows[0].version+1;const r=await manual(actors.admin,f.actors.third.businessUserId,f.k02,wrongVersion);assert.ok(r.error);assert.equal(r.error.code,'P0001','STALE_ASSIGNMENT_SQLSTATE');assert.equal(r.error.message,'STALE_WRITE','STALE_ASSIGNMENT_REASON');assert.deepEqual(await assignmentState(),before);return {code:r.error.code}})
  await run('SEG-08',async()=>{
   assert.ok(f.actors.support,'SUPPORT_FIXTURE_REQUIRED')
   for(const segmentId of [f.k01,f.k02,f.k03]) {
