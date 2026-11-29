@@ -627,40 +627,6 @@ async function authenticateAsRole(page: Page, role: CoreRole) {
         replacement_receipt_id: SYNTHETIC_FIXTURES.replacementReceiptId,
         verified_late_minutes: 7,
       }
-    } else if (activeObservation.caseId === 'D10') {
-      activeObservation.fixtureIdentity = {
-        scenario: 'KAO-184',
-        brand: 'KAO',
-        date: '2026-11-01',
-        external_shift_id: 'KAO-20261101-1000-1800',
-        segment_count: 3,
-        segments: ['K01', 'K02', 'K03'],
-        duplicate_policy: 'skip_without_rewrite',
-      }
-    } else if (activeObservation.caseId === 'D11') {
-      activeObservation.fixtureIdentity = {
-        provider: 'supabase',
-        workspace: 'operational_file_workspace',
-        enforce_auth: true,
-      }
-    } else if (activeObservation.caseId === 'D01') {
-      activeObservation.fixtureIdentity = {
-        shift_id: SYNTHETIC_FIXTURES.shiftA,
-        action: 'atomic_replacement',
-        source_segment_id: SYNTHETIC_FIXTURES.sourceSegmentId,
-      }
-    } else if (activeObservation.caseId === 'D02') {
-      activeObservation.fixtureIdentity = {
-        shift_id: SYNTHETIC_FIXTURES.shiftA,
-        segment_id: SYNTHETIC_FIXTURES.sourceSegmentId,
-        exact_boundaries_enforced: true,
-      }
-    } else if (activeObservation.caseId === 'D04') {
-      activeObservation.fixtureIdentity = {
-        period: '2099-12',
-        roles: ['host', 'support', 'technical'],
-        overnight_coverage: true,
-      }
     }
   }
   observePage(page)
@@ -1415,10 +1381,11 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       })
 
       expect(saveDraftResponse.status, `D06 save_draft failed with HTTP ${saveDraftResponse.status} (${saveDraftResponse.errorCode ?? 'no safe error code'})`).toBe(200)
-      const noteId = saveDraftResponse.body?.note?.id
+      const savedNote = saveDraftResponse.body?.data?.note ?? saveDraftResponse.body?.note
+      const noteId = savedNote?.id
       expect(noteId).toBeTruthy()
-      expect(saveDraftResponse.body?.note?.version).toBe(1)
-      expect(saveDraftResponse.body?.note?.workflow_state).toBe('draft')
+      expect(savedNote?.version).toBe(1)
+      expect(savedNote?.workflow_state).toBe('draft')
 
       // Open Shift A modal and verify draft loaded
       const shiftAEvent = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first()
@@ -1519,9 +1486,10 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       }, { shiftId: SYNTHETIC_FIXTURES.shiftA, segmentId: SYNTHETIC_FIXTURES.sourceSegmentId, noteId, note: editedContent, idempotencyKey: idempKey2 })
 
       expect(editDraftResponse.status).toBe(200)
-      expect(editDraftResponse.body?.note?.id).toBe(noteId)
-      expect(editDraftResponse.body?.note?.version).toBe(2)
-      expect(editDraftResponse.body?.note?.workflow_state).toBe('draft')
+      const editedNote = editDraftResponse.body?.data?.note ?? editDraftResponse.body?.note
+      expect(editedNote?.id).toBe(noteId)
+      expect(editedNote?.version).toBe(2)
+      expect(editedNote?.workflow_state).toBe('draft')
 
       // Step 5: Verify stale-version conflict rejection (expectedVersion: 1 rejected with 409)
       const idempConflict = crypto.randomUUID()
@@ -2098,7 +2066,13 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
           shift_id: d02!.shiftId,
           k01_segment_id: d02!.k01SegmentId,
           k03_segment_id: d02!.k03SegmentId,
+          k01_assignment_id: d02!.k01AssignmentId,
+          k03_assignment_id: d02!.k03AssignmentId,
           browser_shift_id: SYNTHETIC_FIXTURES.shiftA,
+          in_window_context_matched: d02!.inWindowContextMatched,
+          outside_window_rejected: d02!.outsideWindowRejected,
+          missing_photo_rejected: d02!.missingPhotoRejected,
+          missing_assignment_rejected: d02!.missingAssignmentRejected,
         }
       }
 
@@ -2183,6 +2157,19 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       expect(decSupport.summary.verifiedLateMinutesTotal).toBe(7)
       expect(decTech.totalIncidents).toBe(0)
 
+      if (activeObservation) {
+        activeObservation.fixtureIdentity = {
+          overnight_period: '2099-11',
+          overnight_shift_id: d04!.shiftId,
+          technical_incident_id: d04!.technicalIncidentId,
+          technical_staff_id: d04!.technicalStaffId,
+          unknown_late_minutes_count: novTech.summary.unknownLateMinutesCount,
+          december_host_count: decHost.totalIncidents,
+          december_support_count: decSupport.totalIncidents,
+          december_technical_leak: decTech.totalIncidents,
+        }
+      }
+
       recordObservedUiAction()
       recordCaseResult(
         'D04',
@@ -2229,6 +2216,19 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(segmentsSection.getByTestId('detail-segment-row-3')).toContainText(/17:00\s*–\s*22:00/)
       await expect(segmentsSection.getByTestId('detail-segment-row-3')).toContainText(/T:\s*0/)
       await page.keyboard.press('Escape')
+
+      if (activeObservation) {
+        activeObservation.fixtureIdentity = {
+          import_batch_id: d10!.importBatchId,
+          reimport_batch_id: d10!.reimportBatchId,
+          shift_id: d10!.shiftId,
+          source_name: d10!.sourceName,
+          shift_date: d10!.shiftDate,
+          first_outcome: d10!.firstOutcome,
+          reimport_outcome: d10!.reimportOutcome,
+          segment_count: 3,
+        }
+      }
 
       recordObservedUiAction()
       recordCaseResult(
@@ -2336,7 +2336,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       expect(foundAfterGrant).toBe(true)
     })
 
-    // 4. Admin revokes Member access and verifies /storage workspace renders cleanly (final actor stays Admin)
+    // 4. Admin revokes Member access
     await withAuthenticatedRole(browser, 'admin', async (adminPage) => {
       await adminPage.goto('/storage')
       await adminPage.waitForLoadState('domcontentloaded')
@@ -2349,7 +2349,25 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
         return { status: res.status, body: await res.json() }
       }, { resourceId, memberId })
       expect(revokeRes.status).toBe(200)
+    })
 
+    // 5. Verify post-revoke Member isolation before final Admin verification so final actor stays Admin
+    await withAuthenticatedRole(browser, 'member', async (verifyMemberPage) => {
+      await verifyMemberPage.goto('/calendar')
+      await verifyMemberPage.waitForLoadState('domcontentloaded')
+      const postRevokeList = await verifyMemberPage.evaluate(async () => {
+        const res = await fetch('/api/storage-resources')
+        return { status: res.status, body: await res.json() }
+      })
+      expect(postRevokeList.status).toBe(200)
+      const foundAfterRevoke = (postRevokeList.body?.resources ?? []).some((r: { id: string }) => r.id === resourceId)
+      expect(foundAfterRevoke).toBe(false)
+    })
+
+    // 6. Final Admin /storage workspace reload verification and exact fixtureIdentity binding
+    await withAuthenticatedRole(browser, 'admin', async (adminPage) => {
+      await adminPage.goto('/storage')
+      await adminPage.waitForLoadState('domcontentloaded')
       await adminPage.reload()
       await adminPage.waitForLoadState('domcontentloaded')
       const workspace = adminPage.locator('[data-testid="operational-file-workspace"]')
@@ -2359,30 +2377,20 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
       if (activeObservation) {
         activeObservation.fixtureIdentity = {
-          resource_id: resourceId,
-          granted_member_id: memberId,
           storage_bucket: d11!.bucket,
           storage_object_path: d11!.objectPath,
           sha256: d11!.sha256,
+          byte_length: d11!.byteLength,
+          anon_denial_status: d11!.anonDenialStatus,
+          resource_id: resourceId,
+          granted_member_id: memberId,
+          grant_revoked: true,
         }
       }
       recordObservedUiAction()
     })
 
-    // 5. Verify post-revoke Member isolation via a fresh Member context without overriding final Admin observation
-    const verifyMemberContext = await browser.newContext()
-    const verifyMemberPage = await verifyMemberContext.newPage()
-    await authenticateAsRole(verifyMemberPage, 'member')
-    const postRevokeList = await verifyMemberPage.evaluate(async () => {
-      const res = await fetch('/api/storage-resources')
-      return { status: res.status, body: await res.json() }
-    })
-    expect(postRevokeList.status).toBe(200)
-    const foundAfterRevoke = (postRevokeList.body?.resources ?? []).some((r: { id: string }) => r.id === resourceId)
-    expect(foundAfterRevoke).toBe(false)
-    await verifyMemberContext.close()
-
-    // 6. Unauthenticated actor rejection: strictly redirected to /login
+    // 7. Unauthenticated actor rejection: strictly redirected to /login
     const unauthContext = await browser.newContext()
     const unauthPage = await unauthContext.newPage()
     await unauthPage.goto('/storage')
@@ -2542,9 +2550,9 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(searchInput).toBeVisible({ timeout: 15_000 })
       await searchInput.fill(st!.title)
 
-      const eyeBtn = page.getByTestId(`staffing-eye-${st!.shiftId}`).first()
-      await expect(eyeBtn).toBeVisible({ timeout: 20_000 })
-      await eyeBtn.click()
+      const shiftSelectBtn = page.getByRole('button', { name: st!.title, exact: true }).first()
+      await expect(shiftSelectBtn).toBeVisible({ timeout: 20_000 })
+      await shiftSelectBtn.click()
 
       const panel = page.getByTestId('staffing-action-panel')
       await expect(panel).toBeVisible({ timeout: 20_000 })
@@ -2583,7 +2591,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await page.waitForLoadState('domcontentloaded')
       await page.getByTestId('staffing-scope-all').click()
       await page.getByLabel('Tìm ca điều phối').fill(st!.title)
-      await page.getByTestId(`staffing-eye-${st!.shiftId}`).first().click()
+      await page.getByRole('button', { name: st!.title, exact: true }).first().click()
       const reloadedPanel = page.getByTestId('staffing-action-panel')
       await expect(reloadedPanel).toBeVisible({ timeout: 20_000 })
       await expect(reloadedPanel).toContainText(/Định biên:\s*1\/1\s*·\s*Chờ:\s*0\s*·\s*Thiếu:\s*0/, { timeout: 15_000 })
