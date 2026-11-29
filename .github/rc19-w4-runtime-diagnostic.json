@@ -2,7 +2,7 @@
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
   "application_sha": "0cb6e9e9d1ded2f554f68dbee853854d75ebeb19",
-  "harness_sha": "8843652be3da1e1716e31209b42f93246e8eb0a3",
-  "browser_uat_requested": true,
-  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-29-combined-multisegment-90"
+  "harness_sha": "ab2b567bab860219b8d6d3cf246a682f09a56e0f",
+  "browser_uat_requested": false,
+  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-29-kao-repair-rollback-91"
 }
