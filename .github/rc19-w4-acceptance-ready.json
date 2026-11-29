@@ -1,7 +1,7 @@
 {
-  "application_sha": "004cf34397bf7b872b6717229cdf86088788e31b",
-  "harness_sha": "2a331cde30b8c7b73527c9fd75fe95284735fd9e",
+  "application_sha": "6859dda964f706fbb17ce1167de0a4c4d1b750f7",
+  "harness_sha": "c53a104b5a7616c1e6ebe64776d654ebe5948c35",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "browser-and-delta-d01-d11-executable-acceptance-3",
+  "diagnostic_batch": "browser-staffing-payroll-and-delta-d01-d11-acceptance",
   "reviewed": true
 }

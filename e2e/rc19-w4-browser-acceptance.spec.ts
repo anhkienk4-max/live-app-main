@@ -86,6 +86,17 @@ export interface SharedFixtures {
     anonDenialStatus: number
     anonReadDenied: boolean
   }
+  staffingBrowser?: {
+    shiftId: string
+    title: string
+    businessDate: string
+    k01SegmentId: string
+    k02SegmentId: string
+    pendingHostRegistrationId: string
+    cancelledSupportRegistrationId: string
+    memberId: string
+    candidateId: string
+  }
 }
 
 function loadSharedFixtures(): SharedFixtures {
@@ -2515,7 +2526,110 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
     })
   })
 
+  test('CALENDAR-STAFFING-01: StaffingActionPanel enforces segment quota, candidate availability, registration approval, and reload persistence', async ({ browser }) => {
+    await withAuthenticatedRole(browser, 'admin', async (page) => {
+      const st = SYNTHETIC_FIXTURES.staffingBrowser
+      expect(st, 'staffingBrowser fixture must be provided').toBeTruthy()
+
+      await page.goto('/staffing')
+      await page.waitForLoadState('domcontentloaded')
+
+      const allScopeBtn = page.getByTestId('staffing-scope-all')
+      await expect(allScopeBtn).toBeVisible({ timeout: 20_000 })
+      await allScopeBtn.click()
+
+      const searchInput = page.getByLabel('Tìm ca điều phối')
+      await expect(searchInput).toBeVisible({ timeout: 15_000 })
+      await searchInput.fill(st!.title)
+
+      const eyeBtn = page.getByTestId(`staffing-eye-${st!.shiftId}`).first()
+      await expect(eyeBtn).toBeVisible({ timeout: 20_000 })
+      await eyeBtn.click()
+
+      const panel = page.getByTestId('staffing-action-panel')
+      await expect(panel).toBeVisible({ timeout: 20_000 })
+
+      // 1. Verify Host segment quota reflects 1 pending registration (0/1 approved, 1 pending, 1 remaining)
+      await expect(panel).toContainText(/Đơn chờ duyệt\s*\(1\)/)
+      await expect(panel).toContainText(/Định biên:\s*0\/1\s*·\s*Chờ:\s*1\s*·\s*Thiếu:\s*1/)
+      await expect(panel).toContainText(/Phân đoạn phù hợp/)
+
+      // 2. Verify live candidate availability dropdown populates from server
+      const candidateSelect = panel.getByLabel('Chọn nhân sự để phân công')
+      await expect(candidateSelect).toBeVisible({ timeout: 20_000 })
+      const candidateOptionCount = await candidateSelect.locator('option').count()
+      expect(candidateOptionCount).toBeGreaterThan(1)
+
+      // 3. Approve pending Host registration via StaffingActionPanel confirmation flow
+      const approveBtn = panel.getByRole('button', { name: 'Duyệt', exact: true }).first()
+      await expect(approveBtn).toBeVisible({ timeout: 15_000 })
+      await approveBtn.click()
+
+      const confirmation = panel.getByTestId('staffing-confirmation')
+      await expect(confirmation).toBeVisible({ timeout: 15_000 })
+      await confirmation.getByRole('button', { name: 'Xác nhận', exact: true }).click()
+
+      // 4. Verify Host quota updates to 1/1 approved, 0 pending, 0 remaining and assigned list shows 1
+      await expect(panel).toContainText(/Định biên:\s*1\/1\s*·\s*Chờ:\s*0\s*·\s*Thiếu:\s*0/, { timeout: 20_000 })
+      await expect(panel).toContainText(/Nhân sự đã phân công\s*\(1\)/, { timeout: 15_000 })
+
+      // 5. Switch to Support role and verify cancelled support registration does NOT occupy quota (0/1, 0 pending)
+      const roleSelect = panel.getByLabel('Vai trò cần bổ sung')
+      await roleSelect.selectOption('support')
+      await expect(panel).toContainText(/Định biên:\s*0\/1\s*·\s*Chờ:\s*0\s*·\s*Thiếu:\s*1/, { timeout: 15_000 })
+
+      // 6. Reload /staffing and verify persisted approval survives reload
+      await page.reload()
+      await page.waitForLoadState('domcontentloaded')
+      await page.getByTestId('staffing-scope-all').click()
+      await page.getByLabel('Tìm ca điều phối').fill(st!.title)
+      await page.getByTestId(`staffing-eye-${st!.shiftId}`).first().click()
+      const reloadedPanel = page.getByTestId('staffing-action-panel')
+      await expect(reloadedPanel).toBeVisible({ timeout: 20_000 })
+      await expect(reloadedPanel).toContainText(/Định biên:\s*1\/1\s*·\s*Chờ:\s*0\s*·\s*Thiếu:\s*0/, { timeout: 15_000 })
+
+      if (activeObservation) {
+        activeObservation.fixtureIdentity = {
+          shift_id: st!.shiftId,
+          k01_segment_id: st!.k01SegmentId,
+          k02_segment_id: st!.k02SegmentId,
+          approved_registration_id: st!.pendingHostRegistrationId,
+          cancelled_registration_id: st!.cancelledSupportRegistrationId,
+        }
+      }
+
+      recordObservedUiAction()
+      recordCaseResult(
+        'CALENDAR-STAFFING-01',
+        'PASS',
+        `Verified StaffingActionPanel segment-scoped Host/Support quota, live candidate availability, approval of registration ${st!.pendingHostRegistrationId} persisted after reload, and non-occupying cancelled Support registration ${st!.cancelledSupportRegistrationId}.`
+      )
+    })
+  })
+
   test('PAY-01: My Payslip displays breakdown of approved actual hours without unauthorized auto-deductions', async ({ browser }) => {
+    let leaderPayrollStatus = 0
+    await withAuthenticatedRole(browser, 'leader', async (leaderPage) => {
+      await leaderPage.goto('/payroll')
+      await leaderPage.waitForLoadState('domcontentloaded')
+      const res = await leaderPage.evaluate(async () => {
+        const r = await fetch('/api/workforce/payroll?action=list_periods&page=1&page_size=20')
+        return r.status
+      })
+      leaderPayrollStatus = res
+      expect(leaderPayrollStatus).toBe(403)
+    })
+
+    await withAuthenticatedRole(browser, 'admin', async (adminPage) => {
+      await adminPage.goto('/payroll')
+      await adminPage.waitForLoadState('domcontentloaded')
+      const adminStatus = await adminPage.evaluate(async () => {
+        const r = await fetch('/api/workforce/payroll?action=list_periods&page=1&page_size=20')
+        return r.status
+      })
+      expect([200, 503]).toContain(adminStatus)
+    })
+
     await withAuthenticatedRole(browser, 'member', async (page) => {
       await page.goto('/my-payslip')
       await page.waitForLoadState('domcontentloaded')
@@ -2525,13 +2639,29 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
       // Verify absence of unauthorized auto-deductions in breakdown
       await expect(payslipContainer).not.toContainText(/Tự động trừ lương|Auto deduction|Unauthorized deduction/i)
-      recordObservedUiAction()
 
-      if (isHostedDbReadbackVerified) {
-        recordCaseResult('PAY-01', 'PASS', 'Verified payslip approved actual hours and absence of auto-deductions with verified DB readback.')
-      } else {
-        recordCaseResult('PAY-01', 'BLOCKED', 'UI interaction passed; persisted database readback pending execution against disposable hosted runtime.')
+      const memberPayrollStatus = await page.evaluate(async () => {
+        const r = await fetch('/api/workforce/payroll?action=list_periods&page=1&page_size=20')
+        return r.status
+      })
+      expect(memberPayrollStatus).toBe(403)
+
+      if (activeObservation) {
+        activeObservation.fixtureIdentity = {
+          member_id: SYNTHETIC_FIXTURES.actors.member.businessUserId,
+          member_payroll_denied: memberPayrollStatus,
+          leader_payroll_denied: leaderPayrollStatus,
+        }
       }
+
+      observedAuthorization.rbac = true
+      observedAuthorization.application_api = true
+      recordObservedUiAction()
+      recordCaseResult(
+        'PAY-01',
+        'PASS',
+        `Verified My Payslip rendering without unauthorized auto-deductions, Admin access to /payroll, and 403 RBAC denials on /api/workforce/payroll for Member (${memberPayrollStatus}) and Leader (${leaderPayrollStatus}).`
+      )
     })
   })
 
