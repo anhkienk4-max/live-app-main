@@ -622,8 +622,9 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       'COMBINED_K02_CONCURRENCY_MUST_COMMIT_EXACTLY_ONCE')
     assert.equal(k02Requests.filter(result => result.error).length, 1,
       'COMBINED_K02_CONCURRENCY_MUST_REJECT_ONE_STALE_REQUEST')
-    assert.equal(k02Requests.find(result => result.error)?.error.code, '40001',
-      'COMBINED_K02_CONCURRENCY_WRONG_SQLSTATE')
+    const k02Loser = k02Requests.find(result => result.error)?.error
+    assert.equal(k02Loser?.code, 'P0001', `COMBINED_K02_CONCURRENCY_WRONG_SQLSTATE:${k02Loser?.code ?? 'NONE'}`)
+    assert.equal(k02Loser?.message, 'STALE_WRITE', 'COMBINED_K02_CONCURRENCY_NOT_STALE_WRITE')
     const k02AssignmentPg = await pool.query(`select r.id,r.shift_id,r.user_id,r.operational_role,
       r.staffing_segment_id,r.status,r.version,s.segment_index from public.shift_registrations r
       join public.shift_staffing_segments s on s.id=r.staffing_segment_id and s.shift_id=r.shift_id
@@ -664,18 +665,19 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       p_expected_version: shiftBeforeK02.version, p_staffing_segment_id: thirdStaffingSegment.id,
     })
     assert.ok(staleK03.error, 'COMBINED_STALE_ASSIGNMENT_WRITE_ALLOWED')
-    assert.equal(staleK03.error.code, '40001', 'COMBINED_STALE_K03_WRONG_SQLSTATE')
+    assert.equal(staleK03.error.code, 'P0001', `COMBINED_STALE_K03_WRONG_SQLSTATE:${staleK03.error.code}`)
+    assert.equal(staleK03.error.message, 'STALE_WRITE', 'COMBINED_STALE_K03_REASON')
     const assignmentsAfterStale = await readAssignmentState()
     assert.deepEqual(assignmentsAfterStale, assignmentsBeforeStale,
       'COMBINED_STALE_ASSIGNMENT_CHANGED_ROSTER_OR_VERSION')
     const assignmentEvidence = { imported_segment_postgres_readback: segmentPgReadback.rows,
       k02_concurrent_results: k02Requests.map(result => ({
-        status: result.error ? 'REJECTED' : 'COMMITTED', error_code: result.error?.code ?? null,
+        status: result.error ? 'REJECTED' : 'COMMITTED', error_code: result.error?.code ?? null, error_message: result.error?.message ?? null,
       })), k02_assignment_postgres_readback: k02AssignmentPg.rows,
       linked_assignments_postgres_readback: linkedAssignmentsPg.rows,
       all_segment_assignments_postgres_readback: allSegmentAssignmentsPg.rows,
       k03_assignment_id: k03Assignment.id,
-      stale_k03_write: { error_code: staleK03.error.code,
+      stale_k03_write: { error_code: staleK03.error.code, error_message: staleK03.error.message,
         before_sha256: createHash('sha256').update(JSON.stringify(assignmentsBeforeStale)).digest('hex'),
         after_sha256: createHash('sha256').update(JSON.stringify(assignmentsAfterStale)).digest('hex'),
         unchanged: true } }

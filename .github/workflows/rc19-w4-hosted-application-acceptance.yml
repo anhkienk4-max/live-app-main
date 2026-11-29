@@ -1109,9 +1109,9 @@ jobs:
                 ($m.all_segment_assignments_postgres_readback|map(.staffing_segment_id))==.fixture.segment_ids and
                 ($m.all_segment_assignments_postgres_readback|map(.user_id))==[.actor_business_user_ids.member,.actor_business_user_ids.second_segment_member,.actor_business_user_ids.member] and
                 ($m.k02_assignment_postgres_readback|length)==1 and
-                ($m.k02_concurrent_results|sort_by(.status))==[{status:"COMMITTED",error_code:null},{status:"REJECTED",error_code:"40001"}] and
+                ($m.k02_concurrent_results|sort_by(.status))==[{status:"COMMITTED",error_code:null,error_message:null},{status:"REJECTED",error_code:"P0001",error_message:"STALE_WRITE"}] and
                 $m.k03_assignment_id==$m.all_segment_assignments_postgres_readback[2].id and
-                $m.stale_k03_write.error_code=="40001" and $m.stale_k03_write.unchanged==true and
+                $m.stale_k03_write.error_code=="P0001" and $m.stale_k03_write.error_message=="STALE_WRITE" and $m.stale_k03_write.unchanged==true and
                 ($m.stale_k03_write.before_sha256|test("^[a-f0-9]{64}$")) and $m.stale_k03_write.before_sha256==$m.stale_k03_write.after_sha256) and
               (.negative_authorization.cross_segment_attendance_denial as $d |
                 $d.http_status==403 and $d.error_code=="ATTENDANCE_PHOTO_SHIFT_NOT_ELIGIBLE" and
