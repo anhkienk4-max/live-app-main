@@ -441,6 +441,62 @@ test('RC19 W4 C1/C2: payroll rate, lock and own-payslip authorization', async ()
     const forbiddenRecalc = await postPayroll(administrator, { action: 'auto_calculate_draft', period_id: periodId })
     assert.equal(forbiddenRecalc.status, 409, 'C1_LOCKED_RECALC_MUST_FAIL')
     assert.deepEqual(await readLines(), lockedLines, 'C1_LOCKED_PAYROLL_CHANGED')
+    // Reachable-state protection: normal approval requires shift completion.
+    // Never reopen the shift or seed an impossible approved/active combination.
+    executionStage = 'd05_locked_completed_shift_replacement_denial'
+    const readLockedHistory = async () => (await pool.query(`
+      select to_jsonb(s) as shift,
+        (select coalesce(jsonb_agg(to_jsonb(r) order by r.id),'[]'::jsonb) from public.shift_registrations r where r.shift_id=s.id) as roster,
+        (select coalesce(jsonb_agg(to_jsonb(a) order by a.id),'[]'::jsonb) from public.workforce_actual_segments a where a.shift_id=s.id) as actual,
+        (select coalesce(jsonb_agg(to_jsonb(l) order by l.id),'[]'::jsonb) from public.workforce_payroll_lines l where l.period_id=$2) as payroll,
+        (select to_jsonb(p) from public.workforce_payroll_periods p where p.id=$2) as period,
+        (select coalesce(jsonb_agg(to_jsonb(r) order by r.id),'[]'::jsonb) from public.rc19_shift_assignment_replacements r where r.shift_id=s.id) as receipts,
+        (select coalesce(jsonb_agg(to_jsonb(i) order by i.id),'[]'::jsonb) from private.rc19_staff_incidents i where i.shift_id=s.id) as incidents,
+        (select coalesce(jsonb_agg(to_jsonb(n) order by n.id),'[]'::jsonb) from public.shift_operational_notes n where n.shift_id=s.id) as notes
+      from public.shifts s where s.id=$1
+    `, [shift.id, periodId])).rows
+    const historyBefore = await readLockedHistory()
+    assert.equal(historyBefore.length, 1)
+    const historical = historyBefore[0]
+    assert.equal(historical.shift.status, 'completed')
+    assert.equal(historical.period.status, 'locked')
+    assert.equal(historical.actual.length, 1)
+    assert.equal(historical.actual[0].id, created.segment.id)
+    assert.equal(historical.actual[0].review_status, 'approved')
+    assert.equal(historical.payroll.length, 1)
+    assert.equal(historical.payroll[0].segment_id, created.segment.id)
+    const original = historical.roster.find(item => item.id === assignment.id)
+    assert.ok(original && original.user_id === member.businessUserId)
+    const replacementArgs = {
+      p_shift_id: shift.id, p_staffing_segment_id: staffingSegment.id,
+      p_registration_id: assignment.id, p_replacement_user_id: other.businessUserId,
+      p_role: 'technical', p_expected_shift_version: historical.shift.version,
+      p_expected_registration_version: original.version,
+      p_effective_at: staffingSegment.start_at, p_reason: 'D05 locked history denial probe',
+      p_is_emergency: true,
+    }
+    const rawDenial = await creator.client.rpc('replace_shift_assignment', {
+      ...replacementArgs, p_idempotency_key: randomUUID(),
+    })
+    assert.equal(rawDenial.error?.code, 'P0001', 'D05_LOCKED_RAW_SQLSTATE')
+    assert.equal(rawDenial.error?.message, 'SHIFT_NOT_REPLACEABLE', 'D05_LOCKED_RAW_DENIAL')
+    assert.deepEqual(await readLockedHistory(), historyBefore, 'D05_LOCKED_RAW_MUTATED_HISTORY')
+    const facadeDenial = await creator.client.rpc('replace_shift_assignment_with_incident_v1', {
+      ...replacementArgs, p_idempotency_key: randomUUID(), p_incident_type: 'skip', p_evidence_reference_id: null,
+    })
+    assert.equal(facadeDenial.error?.code, 'P0001', 'D05_LOCKED_FACADE_SQLSTATE')
+    assert.equal(facadeDenial.error?.message, 'SHIFT_NOT_REPLACEABLE', 'D05_LOCKED_FACADE_DENIAL')
+    assert.deepEqual(await readLockedHistory(), historyBefore, 'D05_LOCKED_FACADE_MUTATED_HISTORY')
+    const lockedReplacementEvidence = {
+      scope: 'reachable_completed_shift_denial_not_active_shift_receipt_trigger',
+      shift_id: shift.id, assignment_id: assignment.id, period_id: periodId,
+      actual_id: created.segment.id, payroll_line_id: lockedLines[0].id,
+      raw_sqlstate: rawDenial.error.code, raw_error: rawDenial.error.message,
+      facade_sqlstate: facadeDenial.error.code, facade_error: facadeDenial.error.message,
+      exact_history_unchanged: true, approved_actual_count: historical.actual.length,
+      locked_payroll_count: historical.payroll.length,
+    }
+    executionStage = 'rate_calculation_lock_and_payslip'
     const payslip = createMyPayslipHandler({ createClient: () => service, resolveUser, isEnabled: () => true })
     const getPayslip = (actor, query = '') => payslip.GET(new Request(`http://127.0.0.1/api/workforce/my-payslip${query}`, {
       headers: { Authorization: `Bearer ${actor.token}` },
@@ -474,6 +530,7 @@ test('RC19 W4 C1/C2: payroll rate, lock and own-payslip authorization', async ()
       actor_business_user_ids: actorIdentities, period_id: periodId, rate_card_id: rate.rate.id,
       expired_rate_card_id: priorRate.rate.id, unchanged_recalculation_count: recalc.recalculated_count,
       postgres_readback: { period: lockedPeriod.rows[0], lines: lockedLines },
+      d05_locked_replacement: lockedReplacementEvidence,
       negative_authorization: { forged_owner_status: forged.status, member_payroll_status: memberAdmin.status,
         leader_payroll_status: leaderRead.status, leader_mutation_status: leaderMutation.status,
         anonymous_status: anonymous.status, locked_recalculation_status: forbiddenRecalc.status }, credentials_included: false }

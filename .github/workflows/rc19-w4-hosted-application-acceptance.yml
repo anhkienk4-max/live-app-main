@@ -75,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$TARGETED_BATCH" in
-            ""|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
+            ""|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
             *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
           esac
           [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
@@ -147,7 +147,7 @@ jobs:
           install -D tests/rc19-w4-temporal-payroll-acceptance.integration.mjs \
             "$app_dir/tests/rc19-w4-temporal-payroll-acceptance.integration.mjs"
           install -D tests/rc19-w4-temporal-agency-fixture.mjs "$app_dir/tests/rc19-w4-temporal-agency-fixture.mjs"
-          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY" ]]; then
+          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY" ]]; then
             for probe in a2 a2-overnight b1-b2 c1-c2 a2-cohost c1-c2-changed-rate; do
               install -D "tests/rc19-w4-temporal-payroll-$probe.integration.mjs" "$app_dir/tests/rc19-w4-temporal-payroll-$probe.integration.mjs"
             done
@@ -977,7 +977,7 @@ jobs:
             > "$RUNNER_TEMP/rc19-w4-app-artifact/next.json"
           mv "$RUNNER_TEMP/rc19-w4-app-artifact/next.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
 
-          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY" ]]; then
+          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "false" && "$DIAGNOSTIC_BROWSER_UAT" == "false" && -z "$REQUESTED_BROWSER_GREP" ]] || {
               echo "::error::Temporal probes require bounded non-browser diagnostic mode"; exit 1;
             }
@@ -990,6 +990,8 @@ jobs:
               probes=(a2-overnight c1-c2)
             elif [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY" ]]; then
               probes=(a2-cohost c1-c2-changed-rate)
+            elif [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY" ]]; then
+              probes=(c1-c2)
             fi
             result_files=()
             for probe in "${probes[@]}"; do
@@ -1031,6 +1033,9 @@ jobs:
                   jq --slurpfile evidence "$evidence" '.evidence=$evidence[0]' "$probe_results/$probe.json" > "$probe_results/$probe.tmp"
                   mv "$probe_results/$probe.tmp" "$probe_results/$probe.json"
                 fi
+              fi
+              if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY" ]] && ! jq -e '.status == "PASS" and .evidence.d05_locked_replacement.exact_history_unchanged == true and .evidence.d05_locked_replacement.approved_actual_count > 0 and .evidence.d05_locked_replacement.locked_payroll_count > 0 and .evidence.d05_locked_replacement.raw_error == "SHIFT_NOT_REPLACEABLE" and .evidence.d05_locked_replacement.facade_error == "SHIFT_NOT_REPLACEABLE"' "$probe_results/$probe.json" >/dev/null; then
+                probe_status=FAIL
               fi
               jq -r '"Temporal probe " + .probe + ": " + .status + " (exit " + (.exit_code|tostring) + ")"' "$probe_results/$probe.json" >> "$GITHUB_STEP_SUMMARY"
             done
