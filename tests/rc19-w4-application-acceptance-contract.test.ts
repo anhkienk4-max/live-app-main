@@ -187,3 +187,16 @@ test('past and live synthetic D fixtures pin manual status only while still sche
   assert.match(entrypoint, /const statusGuard = requireManualStatus \? " AND status='scheduled' AND status_mode='manual'"/u)
   assert.match(entrypoint, /if \(options\.manualFixture\) \{\s*pinFreshScheduledFixture/u)
 })
+
+
+test('D03/D08 scoped PASS/Swap neutrality compares exact persisted state and authenticated employee history', () => {
+  assert.match(entrypoint, /neutralityBefore = readNeutralitySnapshot\(\)/u)
+  assert.match(entrypoint, /!isDeepStrictEqual\(neutralityBefore, after\)/u)
+  assert.match(entrypoint, /public\.workforce_payroll_lines p JOIN public\.workforce_actual_segments a ON a\.id=p\.segment_id/u)
+  assert.match(entrypoint, /D03_APPROVED_PASS_SWAP_READBACK_FAILED/u)
+  assert.match(entrypoint, /D08_REPLACEMENT_CROSS_STAFF_HISTORY_NOT_DENIED/u)
+  assert.match(entrypoint, /pending\[0\]\.reviewState !== 'pending'/u)
+  assert.match(entrypoint, /late\[0\]\.verifiedLateMinutes !== 7/u)
+  assert.match(entrypoint, /replacementOwn\.totalIncidents !== 0/u)
+  assert.match(entrypoint, /source_case_ids:[\s\S]*?\['D03','D08'\]/u)
+})

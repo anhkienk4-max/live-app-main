@@ -2136,11 +2136,30 @@ async function main() {
         database_readback: { status: 'passed', matches_expected: true },
         negative_authorization: { tested: true, passed: true } }
     })
+  // Snapshot the exact shifts on which real PASS/Swap will execute. Do not
+  // infer incident neutrality from a pre-seeded row or from successful UI.
+  const neutralShiftIds = [scopedShiftId, swapShiftId, swapConflictShiftId].map(sqlLiteral).join(',')
+  const readNeutralitySnapshot = () => JSON.parse(readDatabase(databaseContainer, `
+    SELECT jsonb_build_object(
+      'incident_count', (SELECT count(*) FROM private.rc19_staff_incidents WHERE shift_id IN (${neutralShiftIds})),
+      'incident_hash', (SELECT md5(coalesce(jsonb_agg(to_jsonb(i) ORDER BY i.id)::text,'[]')) FROM private.rc19_staff_incidents i WHERE i.shift_id IN (${neutralShiftIds})),
+      'actual_count', (SELECT count(*) FROM public.workforce_actual_segments WHERE shift_id IN (${neutralShiftIds})),
+      'actual_hash', (SELECT md5(coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.id)::text,'[]')) FROM public.workforce_actual_segments a WHERE a.shift_id IN (${neutralShiftIds})),
+      'payroll_count', (SELECT count(*) FROM public.workforce_payroll_lines p JOIN public.workforce_actual_segments a ON a.id=p.segment_id WHERE a.shift_id IN (${neutralShiftIds})),
+      'payroll_hash', (SELECT md5(coalesce(jsonb_agg(to_jsonb(p) ORDER BY p.id)::text,'[]')) FROM public.workforce_payroll_lines p JOIN public.workforce_actual_segments a ON a.id=p.segment_id WHERE a.shift_id IN (${neutralShiftIds})),
+      'photo_count', (SELECT count(*) FROM public.self_attendance_photo_evidence WHERE shift_id IN (${neutralShiftIds}))
+    )::text
+  `))
+  let neutralityBefore = null
   await executeCase('pass-swap-same-key-concurrency-and-replay', 'Requester Member',
     'Exact-segment PASS, reciprocal Exchange, submit/accept/reject/Leader approval/cancel, conflict validation, same-key replay after authorization changes, and persisted assignment identities.', async () => {
       const source = assignments.find(row => row.user_id === member.id)
       const sourceSegment = storedSegments.find(row => row.id === source?.staffing_segment_id)
       if (!source || !sourceSegment) stop('SWAP_SOURCE_ASSIGNMENT_FIXTURE_MISSING')
+      neutralityBefore = readNeutralitySnapshot()
+      if (neutralityBefore.incident_count !== 2 || neutralityBefore.photo_count !== 0) {
+        stop('D03_NEUTRALITY_FIXTURE_MISMATCH')
+      }
       const key = randomUUID()
       const payload = { source_registration_id: source.id, mode: 'replacement', reason: 'RC19 acceptance',
         target_shift_id: null, replacement_staff_id: memberUnassigned.id,
@@ -2426,6 +2445,55 @@ async function main() {
       recordPassSwapSubcase('pass-swap-revoked-membership-replay', 'Requester after Agency revocation',
         'REPLAY_DENIED_AFTER_MEMBERSHIP_REVOCATION', true, true)
       return { actual: { rpc_code: 'OK' }, database_readback: { status: 'passed', matches_expected: true },
+        negative_authorization: { tested: true, passed: true } }
+    })
+  await executeCase('delta-d03-d08-pass-swap-no-automatic-penalty', 'Scoped Leader and replacement Member',
+    'Completed authenticated PASS and reciprocal Swap preserve exact incident/actual/payroll fingerprints; absent photos do not create violations; employee read model keeps original pending skip and confirmed late separate from replacement staff.', async () => {
+      const lifecycle = caseResults.find(item => item.case_id === 'pass-swap-same-key-concurrency-and-replay')
+      if (lifecycle?.status !== 'PASS' || !neutralityBefore || passSwapFixtures.length !== 1) {
+        stop('D03_D08_NEUTRALITY_PREREQUISITE_FAILED')
+      }
+      const receipt = passSwapFixtures[0]
+      const completedRequests = readDatabase(databaseContainer,
+        `SELECT count(*) FROM public.swap_requests WHERE id IN (${sqlLiteral(receipt.passRequestId)},${sqlLiteral(receipt.exchangeRequestId)}) AND status='completed'`)
+      if (completedRequests !== '2') stop('D03_APPROVED_PASS_SWAP_READBACK_FAILED')
+      const after = readNeutralitySnapshot()
+      if (!isDeepStrictEqual(neutralityBefore, after)) {
+        stop('D03_D08_INCIDENT_ACTUAL_PAYROLL_MUTATED', { before: neutralityBefore, after })
+      }
+      const [leaderResponse, ownResponse, otherResponse] = await Promise.all([
+        leader.client.rpc('rc19_workforce_incident_monthly_v2', workforceArgs(agencyIds.inScope, brandIds[0], null, 100, 0)),
+        memberUnassigned.client.rpc('rc19_workforce_incident_monthly_v2', workforceArgs(agencyIds.inScope, brandIds[0], memberUnassigned.id, 100, 0)),
+        memberUnassigned.client.rpc('rc19_workforce_incident_monthly_v2', workforceArgs(agencyIds.inScope, brandIds[0], member.id, 100, 0)),
+      ])
+      const monthly = await requireNoError(leaderResponse, 'D08_LEADER_SUMMARY_FAILED')
+      const replacementOwn = await requireNoError(ownResponse, 'D08_REPLACEMENT_SELF_HISTORY_FAILED')
+      if (!otherResponse.error || !String(otherResponse.error.message).includes('WORKFORCE_SELF_SCOPE_REQUIRED')) {
+        stop('D08_REPLACEMENT_CROSS_STAFF_HISTORY_NOT_DENIED')
+      }
+      const host = monthly.staff?.find(row => row.staff_id === member.id)
+      const support = monthly.staff?.find(row => row.staff_id === memberSupport.id)
+      const pending = host?.items?.filter(item => item.incidentId === incidentFixtures.pendingId) ?? []
+      const late = support?.items?.filter(item => item.incidentId === incidentFixtures.confirmedId) ?? []
+      if (monthly.totalIncidents !== 2 || monthly.totalDistinctShifts !== 1 || monthly.totalDistinctStaff !== 2
+        || monthly.summary?.pendingCount !== 1 || monthly.summary?.confirmedSkipCount !== 0
+        || monthly.summary?.confirmedAbsentCount !== 0 || monthly.summary?.confirmedLateCount !== 1
+        || monthly.summary?.verifiedLateMinutesTotal !== 7
+        || host?.confirmed_count !== 0 || host?.incident_count !== 1
+        || pending.length !== 1 || pending[0].reviewState !== 'pending' || pending[0].verifiedLateMinutes !== null
+        || support?.incident_count !== 1 || late.length !== 1 || late[0].reviewState !== 'confirmed'
+        || late[0].role !== 'support' || late[0].verifiedLateMinutes !== 7
+        || monthly.staff?.some(row => row.staff_id === memberUnassigned.id)
+        || replacementOwn.totalIncidents !== 0 || replacementOwn.staff?.length !== 0) {
+        stop('D08_EMPLOYEE_HISTORY_CLASSIFICATION_MISMATCH')
+      }
+      return { actual: { rpc_code: 'D03_D08_NEUTRALITY_OK', diagnostics: {
+        completed_requests: Number(completedRequests), before: neutralityBefore, after,
+        original_pending_count: pending.length, original_confirmed_late_count: late.length,
+        replacement_history_count: replacementOwn.totalIncidents,
+        verified_late_minutes: monthly.summary.verifiedLateMinutesTotal,
+        scope: 'PASS/Swap neutrality and read-model attribution; no nonempty locked payroll, standalone incident review or verified arrival workflow claim',
+      } }, database_readback: { status: 'passed', matches_expected: true },
         negative_authorization: { tested: true, passed: true } }
     })
   caseResults.push({ case_id: 'pass-swap-expiry', actor: 'Synthetic requester/candidate/Leader',
@@ -3270,10 +3338,11 @@ async function main() {
       case_id: item.case_id,
       area: item.case_id.startsWith('delta-d01-') ? 'atomic_staffing_replacement'
         : item.case_id.startsWith('agency-') ? 'brand_agency_authorization_boundaries'
-        : item.case_id.startsWith('workforce-') ? 'workforce_reporting'
+        : (item.case_id.startsWith('workforce-') || item.case_id === 'delta-d03-d08-pass-swap-no-automatic-penalty') ? 'workforce_reporting'
           : item.case_id.startsWith('external-summary-') ? 'external_summary'
             : item.case_id.startsWith('operational-note-') ? 'operational_notes_lifecycle' : 'pass_swap_lifecycle',
-      source_case_ids: item.case_id === 'delta-d01-atomic-skip-replacement' ? ['D01'] : [item.case_id],
+      source_case_ids: item.case_id === 'delta-d01-atomic-skip-replacement' ? ['D01']
+        : item.case_id === 'delta-d03-d08-pass-swap-no-automatic-penalty' ? ['D03','D08'] : [item.case_id],
       source_criteria: [{ id: item.case_id === 'delta-d01-atomic-skip-replacement' ? 'D01' : item.case_id,
         criterion: item.case_id === 'delta-d01-atomic-skip-replacement'
           ? 'full_segment_skip_emergency_replacement_atomic_receipt_history' : item.expected }],
