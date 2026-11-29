@@ -342,9 +342,9 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
       isPayrollEnabled: () => true,
       createScopeClient,
     })
-    // This deliberately exercises the live replacement workflow. The current
-    // actual handler requires a completed shift, while replacement rejects a
-    // completed shift. Preserve the expected 201 below to expose that conflict.
+    // Existing historical actual work is synthetic fixture state. The real
+    // live-shift API denial, review, replacement and later actual operations
+    // are exercised separately, without changing either state-machine guard.
     executionStage = 'approve_segment_actual_and_readback'
     const recorded = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
       action: 'record', shift_id: shift.id, staff_id: member.businessUserId,
@@ -354,7 +354,17 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
       actual_end_at: new Date(`${shiftDate}T08:00:00+07:00`).toISOString(),
       evidence_note: 'Synthetic segment worked time excluding preparation',
     }))
-    const created = await responseBody(recorded, 'A2_RECORD', 201)
+    assert.equal(recorded.status, 409, 'B_LIVE_SHIFT_ACTUAL_NOT_DENIED')
+    assert.equal((await recorded.json()).error.code, 'WORKFORCE_SHIFT_NOT_COMPLETED')
+    const seededActual = requireOk(await service.from('workforce_actual_segments').insert({
+      shift_id: shift.id, staff_id: member.businessUserId, assignment_id: assignment.id,
+      operational_role: 'technical', event_kind: 'worked', coverage_kind: 'planned',
+      actual_start_at: new Date(`${shiftDate}T07:00:00+07:00`).toISOString(),
+      actual_end_at: new Date(`${shiftDate}T08:00:00+07:00`).toISOString(),
+      evidence_note: 'Synthetic pre-existing historical worked interval',
+      created_by: creator.businessUserId, review_status: 'draft',
+    }).select('id,version').single(), 'B_SYNTHETIC_HISTORICAL_ACTUAL_FIXTURE')
+    const created = { segment: seededActual }
     const reviewed = await actualHandler.POST(apiRequest('/api/workforce/actual', administrator.token, {
       action: 'review', segment_id: created.segment.id,
       expected_version: created.segment.version, decision: 'approved',
@@ -430,6 +440,10 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     }), 'B_REPLACEMENT')
     assert.ok(replacementResult.registration?.id, 'B_REPLACEMENT_REGISTRATION_REQUIRED')
     assert.deepEqual(await readHistorical(), before, 'B_ORIGINAL_HISTORY_CHANGED')
+    const liveShift = await shiftRepository.getById(shift.id)
+    assert.ok(liveShift, 'B_REPLACED_SHIFT_REQUIRED')
+    const completed = await shiftRepository.update(shift.id, { status: 'completed' }, false, liveShift.version)
+    assert.ok(completed, 'B_COMPLETE_SHIFT_AFTER_REPLACEMENT_FAILED')
     const replacementActual = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
       action: 'record', shift_id: shift.id, staff_id: replacement.businessUserId,
       operational_role: 'technical', assignment_id: replacementResult.registration.id,
@@ -475,6 +489,7 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     const evidence = { schema: 'rc19-w4-temporal-payroll-b1-b2/v1', status: 'PASS',
       application_sha: actualApplicationSha, module_sha256: testModuleSha256, runtime_marker: marker,
       actor_business_user_ids: actorIdentities, original_before: before, original_after: await readHistorical(),
+      original_actual_origin: 'synthetic_fixture', live_actual_denial_status: recorded.status,
       payroll_before: payrollBefore, payroll_after: await readPayroll(),
       synthetic_photo_receipts_before: photosBefore, synthetic_photo_receipts_after: await readPhotos(),
       independently_read_payroll_lines: bothLines.rows,
