@@ -171,3 +171,19 @@ test('D07 diagnostic captures actual snapshot API results and report-history RPC
   assert.match(browserAcceptance, /visibleVersions:\s*visibleHistoryVersions/u)
   assert.match(browserAcceptance, /renderedRevisionSelectors/u)
 })
+
+
+test('past and live synthetic D fixtures pin manual status only while still scheduled', () => {
+  const guard = entrypoint.slice(entrypoint.indexOf('function pinFreshScheduledFixture('), entrypoint.indexOf('async function createShift('))
+  assert.match(guard, /UPDATE public\.shifts SET status_mode='manual'/u)
+  assert.match(guard, /AND status='scheduled'/u)
+  assert.match(guard, /AND deleted_at IS NULL AND archived_at IS NULL/u)
+  assert.match(guard, /current_setting\('server_version_num'\)::integer BETWEEN 170000 AND 179999/u)
+  assert.match(guard, /public\.rc19_w4_application_runtime_probe WHERE marker=/u)
+  assert.match(guard, /changed !== '1'/u)
+  assert.match(guard, /readback !== 'scheduled\|manual'/u)
+  assert.doesNotMatch(entrypoint, /SET[^;\n]*status='scheduled'\s*,\s*status_mode='manual'/u)
+  assert.match(entrypoint, /D01_FIXTURE_STATUS_TRANSITIONED/u)
+  assert.match(entrypoint, /const statusGuard = requireManualStatus \? " AND status='scheduled' AND status_mode='manual'"/u)
+  assert.match(entrypoint, /if \(options\.manualFixture\) \{\s*pinFreshScheduledFixture/u)
+})

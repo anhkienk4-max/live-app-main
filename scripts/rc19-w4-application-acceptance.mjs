@@ -1041,7 +1041,9 @@ function seedSyntheticAgencyFixtures(databaseContainer, marker, actors, shifts) 
     lines.push(`UPDATE public.shifts SET authoritative_agency_id=${sqlLiteral(agencyId)} WHERE id=${sqlLiteral(fixture.shiftId)}`)
   }
   lines.push(`UPDATE public.shifts SET authoritative_agency_id=${sqlLiteral(agencyIds.outOfScope)} WHERE id=${sqlLiteral(shifts.outOfScope)}`)
-  lines.push(`UPDATE public.shifts SET authoritative_agency_id=${sqlLiteral(agencyIds.inScope)}, status='scheduled', status_mode='manual' WHERE id=${sqlLiteral(shifts.d01)}`)
+  // Pin mode immediately after creation. Never reopen a completed shift.
+  lines.push(`DO $rc19_fixture$ BEGIN IF NOT EXISTS (SELECT 1 FROM public.shifts WHERE id=${sqlLiteral(shifts.d01)} AND status='scheduled' AND status_mode='manual') THEN RAISE EXCEPTION 'D01_FIXTURE_STATUS_TRANSITIONED'; END IF; END $rc19_fixture$`)
+  lines.push(`UPDATE public.shifts SET authoritative_agency_id=${sqlLiteral(agencyIds.inScope)} WHERE id=${sqlLiteral(shifts.d01)} AND status='scheduled' AND status_mode='manual'`)
   // D01 is a historical emergency replacement at the previous day's segment boundary.
   // Keep this synthetic membership effective before that timestamp so the production
   // temporal-membership trigger evaluates the fixture actor as a valid original subject.
@@ -1183,6 +1185,32 @@ function segment(segmentIndex, startTime, endTime, operationalRole) {
   }
 }
 
+function pinFreshScheduledFixture({ databaseContainer, marker, shiftId, title, brandId }) {
+  const runtime = /^RC19_W4_APPLICATION_([0-9]+)_([0-9]+)$/u.exec(marker)
+  if (!runtime || databaseContainer !== `supabase_db_rc19-w4-${runtime[1]}-${runtime[2]}`
+    || !/^RC19 acceptance [a-f0-9-]{36} /u.test(title)) {
+    stop('MANUAL_FIXTURE_RUNTIME_NOT_VERIFIED')
+  }
+  const changed = readDatabase(databaseContainer, `
+    WITH pinned AS (
+      UPDATE public.shifts SET status_mode='manual'
+      WHERE id=${sqlLiteral(shiftId)} AND title=${sqlLiteral(title)}
+        AND brand_id=${sqlLiteral(brandId)} AND status='scheduled'
+        AND deleted_at IS NULL AND archived_at IS NULL
+        AND current_setting('server_version_num')::integer BETWEEN 170000 AND 179999
+        AND EXISTS (SELECT 1 FROM public.rc19_w4_application_runtime_probe WHERE marker=${sqlLiteral(marker)})
+      RETURNING id
+    ) SELECT count(*) FROM pinned
+  `)
+  if (changed !== '1') stop('MANUAL_FIXTURE_ALREADY_TRANSITIONED_OR_IDENTITY_MISMATCH')
+  const readback = readDatabase(databaseContainer, `
+    SELECT status || '|' || status_mode FROM public.shifts
+    WHERE id=${sqlLiteral(shiftId)} AND title=${sqlLiteral(title)}
+      AND brand_id=${sqlLiteral(brandId)}
+  `)
+  if (readback !== 'scheduled|manual') stop('MANUAL_FIXTURE_MODE_READBACK_FAILED')
+}
+
 async function createShift(admin, service, brandId, platformId, title, date, segmentRows, agencyCode = null, studio = null, options = {}) {
   const result = await admin.rpc('create_shift_with_staffing_segments', {
     p_data: {
@@ -1207,10 +1235,14 @@ async function createShift(admin, service, brandId, platformId, title, date, seg
   }).single()
   const row = await requireNoError(result, 'SHIFT_FIXTURE_CREATE_FAILED')
   if (!row?.id) stop('SHIFT_FIXTURE_CREATE_FAILED')
-  const persisted = await service.from('shifts').select('id,brand_id,status')
+  if (options.manualFixture) {
+    pinFreshScheduledFixture({ ...options.manualFixture, shiftId: row.id, title, brandId })
+  }
+  const persisted = await service.from('shifts').select('id,brand_id,status,status_mode')
     .eq('id', row.id).maybeSingle()
   const stored = await requireNoError(persisted, 'SHIFT_FIXTURE_READBACK_FAILED')
-  if (!stored || stored.id !== row.id || stored.brand_id !== brandId || stored.status !== 'scheduled') {
+  if (!stored || stored.id !== row.id || stored.brand_id !== brandId || stored.status !== 'scheduled'
+    || (options.manualFixture && stored.status_mode !== 'manual')) {
     stop('SHIFT_FIXTURE_READBACK_MISMATCH')
   }
   return row.id
@@ -1359,6 +1391,8 @@ async function main() {
   }
 
   const suffix = randomUUID()
+  const databaseContainer = required('RC19_W4_RUNTIME_DATABASE_CONTAINER')
+  const manualFixture = { databaseContainer, marker }
   const scopedShiftId = await createShift(
     admin.client, service, brandIds[0], platformId, `RC19 acceptance ${suffix} scoped`, '2099-12-01',
     [segment(1, '10:00', '12:00', 'host'), segment(2, '12:00', '14:00', 'support')],
@@ -1371,7 +1405,7 @@ async function main() {
   const d01ShiftId = await createShift(
     admin.client, service, brandIds[0], platformId, `RC19 acceptance ${suffix} D01 K02 replacement`, d01BusinessDate,
     [segment(1, '10:00', '11:00', 'host'), segment(2, '11:00', '12:00', 'host'),
-      segment(3, '12:00', '14:00', 'host')],
+      segment(3, '12:00', '14:00', 'host')], null, null, { manualFixture },
   )
   const realtimeShiftId = await createShift(
     admin.client, service, brandIds[0], platformId, `RC19 acceptance ${suffix} realtime`, '2099-12-03',
@@ -1412,7 +1446,6 @@ async function main() {
     stop('SEGMENT_FIXTURE_READBACK_MISMATCH')
   }
   const segmentByKey = new Map(storedSegments.map(row => [`${row.shift_id}:${row.segment_index}`, row.id]))
-  const databaseContainer = required('RC19_W4_RUNTIME_DATABASE_CONTAINER')
   const { agencyIds, membershipRows } = seedSyntheticAgencyFixtures(databaseContainer, marker, {
     leader, member, realtimeMember, memberSupport, memberUnassigned, memberBrowserCandidate, leaderOtherBrand,
     memberOutAgency, leaderRevoked,
@@ -2562,10 +2595,12 @@ async function main() {
           `SELECT (SELECT count(*) FROM private.rc19_report_revision_sources WHERE report_id=${sqlLiteral(browserSummaryFixture.reportId)} AND revision_version=${Number(browserSummaryFixture.approvedRevisionVersion)} AND external_projection->'operationalSummary'->>'content'=${sqlLiteral(browserSummaryFixture.contentA)})::text || '|' || (SELECT count(*) FROM private.rc19_report_revision_sources WHERE report_id=${sqlLiteral(browserSummaryFixture.reportId)} AND revision_version=${Number(browserSummaryFixture.approvedRevisionBVersion)} AND external_projection->'operationalSummary'->>'content'=${sqlLiteral(browserSummaryFixture.contentB)})::text`)
         : 'NOT RUN - external summary is outside targeted batch'
       if (browserSummaryFixture && externalRevisionReadback !== '1|1') stop('BROWSER_EXTERNAL_REVISION_POSTGRES_READBACK_MISMATCH')
-      const bindShiftAgency = (shiftId, lockManualStatus = false) => {
-        const statusClause = lockManualStatus ? `, status='scheduled', status_mode='manual'` : ''
+      const bindShiftAgency = (shiftId, requireManualStatus = false) => {
+        const statusGuard = requireManualStatus ? " AND status='scheduled' AND status_mode='manual'" : ''
         if (readDatabase(databaseContainer,
-          `UPDATE public.shifts SET authoritative_agency_id=${sqlLiteral(agencyIds.inScope)}${statusClause} WHERE id=${sqlLiteral(shiftId)}; SELECT count(*) FROM public.shifts WHERE id=${sqlLiteral(shiftId)} AND authoritative_agency_id=${sqlLiteral(agencyIds.inScope)}::uuid;`
+          `WITH bound AS (UPDATE public.shifts SET authoritative_agency_id=${sqlLiteral(agencyIds.inScope)}
+            WHERE id=${sqlLiteral(shiftId)}${statusGuard} RETURNING id)
+            SELECT count(*) FROM bound;`
         ) !== '1') {
           stop('SHIFT_AUTHORITATIVE_AGENCY_BIND_FAILED')
         }
@@ -2576,7 +2611,7 @@ async function main() {
         admin.client, service, brandIds[0], platformId,
         `RC19 acceptance ${suffix} D01 browser replacement`, d01BusinessDate,
         [segment(1, '15:00', '16:00', 'host'), segment(2, '16:00', '17:00', 'host'), segment(3, '17:00', '18:00', 'host')],
-        null, null, { startTime: '15:00', endTime: '18:00', requiredHostCount: 1, requiredSupportCount: 0, requiredTechnicalCount: 0 },
+        null, null, { startTime: '15:00', endTime: '18:00', requiredHostCount: 1, requiredSupportCount: 0, requiredTechnicalCount: 0, manualFixture },
       )
       bindShiftAgency(d01BrowserShiftId, true)
       const d01BrowserSegsRes = await service.from('shift_staffing_segments')
@@ -2622,7 +2657,7 @@ async function main() {
           segment(3, d02Clock.k02_end, d02Clock.k03_end, 'host'),
         ],
         null, null,
-        { startTime: d02Clock.k01_start, endTime: d02Clock.k03_end, requiredHostCount: 1, requiredSupportCount: 1, requiredTechnicalCount: 0 },
+        { startTime: d02Clock.k01_start, endTime: d02Clock.k03_end, requiredHostCount: 1, requiredSupportCount: 1, requiredTechnicalCount: 0, manualFixture },
       )
       bindShiftAgency(d02ShiftId, true)
       const d02Segs = await requireNoError(
