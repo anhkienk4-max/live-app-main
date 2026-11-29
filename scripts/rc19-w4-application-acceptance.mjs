@@ -235,7 +235,7 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
           authenticatedBrowserInteractionCount += testInteractionCount
         }
         suiteCases.push({
-          case_id: `browser:${specItem.title}`,
+          case_id: titleCaseId ?? `browser:${specItem.title}`,
           actor: isAnonymousDenial ? { role: 'Anonymous' } : {
             role: observation?.role ?? 'unresolved', auth_user_id: observation?.auth_user_id ?? null,
             business_user_id: observation?.business_user_id ?? null,

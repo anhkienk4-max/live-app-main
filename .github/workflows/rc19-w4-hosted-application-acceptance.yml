@@ -943,7 +943,8 @@ jobs:
               fi
             fi
             jq --arg status "$temporal_status" --argjson exit_code "$temporal_exit" \
-              '.steps.temporal_payroll={status:$status,exit_code:$exit_code,evidence:"temporal-payroll.json"}' \
+              --slurpfile temporal_evidence "$RUNNER_TEMP/rc19-w4-app-artifact/temporal-payroll.json" \
+              '.steps.temporal_payroll={status:$status,exit_code:$exit_code,evidence:$temporal_evidence[0]}' \
               "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/temporal.json"
             mv "$RUNNER_TEMP/rc19-w4-app-artifact/temporal.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
             echo "Temporal Payroll A1/A3: $temporal_status (exit $temporal_exit); raw test log omitted." >> "$GITHUB_STEP_SUMMARY"

@@ -685,7 +685,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await page.waitForLoadState('domcontentloaded')
 
       // Find and click swap request initiation
-      const swapActionBtn = page.getByRole('button', { name: /Tạo yêu cầu|Đổi ca|PASS/i }).first()
+      const swapActionBtn = page.getByRole('button', { name: /^(Yêu cầu đổi ca|Swap Requests)$/u }).first()
       await expect(swapActionBtn).toBeVisible({ timeout: 15_000 })
       await swapActionBtn.click()
 
@@ -755,7 +755,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await reasonInput.fill('Preflight validation test reason with at least ten characters')
 
       // 3. Select exact conflicting recipient candidate
-      const searchInput = modal.locator('input[aria-label="Tìm nhân sự"], input[placeholder*="Tìm theo tên"]')
+      const searchInput = modal.locator('input[aria-label="Tìm nhân sự"]')
       await expect(searchInput).toBeVisible({ timeout: 15_000 })
       await searchInput.fill(SYNTHETIC_FIXTURES.conflictCandidateId)
 
@@ -832,6 +832,9 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       const counterpartOption = modal.locator(`[data-testid="counterpart-option-${SYNTHETIC_FIXTURES.counterpartRegistrationId}"], div[role="group"][aria-label*="Chọn người đổi chéo"] button:has-text("${SYNTHETIC_FIXTURES.clearCandidateId}")`).first()
       await expect(counterpartOption).toBeVisible({ timeout: 15_000 })
       await counterpartOption.click()
+
+      const exchangeReady = modal.getByText(/Both schedules valid - ready for exchange|Lịch hai bên hợp lệ - sẵn sàng gửi yêu cầu đổi chéo/iu)
+      await expect(exchangeReady).toBeVisible({ timeout: 15_000 })
 
       // 5. Verify reciprocal preview (Before & After)
       const previewCard = modal.locator('[data-testid="swap-exchange-preview"]')
