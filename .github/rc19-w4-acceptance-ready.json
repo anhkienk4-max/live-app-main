@@ -1,7 +1,8 @@
 {
-  "application_sha": "1d57a8f43fbfdc6f2b8172d94fdfa9ec8d892519",
-  "harness_sha": "6fdc6525159c76cf3ee4387b2bdab37bd09bf885",
+  "application_sha": "3b833d4c1259f4fa707eb95daa3612deb775a42c",
+  "harness_sha": "d82a4c9bd878a50fd7a669d9ce072bcbc8c6f2b0",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "browser-staffing-payroll-and-delta-d01-d11-acceptance-4",
+  "diagnostic_batch": "browser-d01-d02-fresh-scheduled-fixture-guard",
+  "browser_grep": "D01|D02",
   "reviewed": true
 }
