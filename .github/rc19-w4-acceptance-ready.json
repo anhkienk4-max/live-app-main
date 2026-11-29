@@ -1,8 +1,8 @@
 {
-  "application_sha": "6205654b46fb27dd0675794701771cc042a9aedf",
-  "harness_sha": "929a6d1745a662f15b99a2964c317c242f1ac99f",
+  "application_sha": "8fa96326ad296d440c1650afa0b08fc202c886ea",
+  "harness_sha": "80020e7e08b126dfeecfcf6e88d23922c1f421ee",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "browser-d03-d08-pass-swap-neutrality",
-  "browser_grep": "D03|D08",
+  "diagnostic_batch": "browser-d06-draft-relogin",
+  "browser_grep": "D06",
   "reviewed": true
 }

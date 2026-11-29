@@ -32,7 +32,7 @@ jobs:
       - name: Verify release-ready marker against pinned source refs
         id: reviewed
         env:
-          REVIEWED_HARNESS_SHA: 929a6d1745a662f15b99a2964c317c242f1ac99f
+          REVIEWED_HARNESS_SHA: 80020e7e08b126dfeecfcf6e88d23922c1f421ee
         run: |
           set -euo pipefail
           marker=.github/rc19-w4-acceptance-ready.json
@@ -61,7 +61,7 @@ jobs:
             }
           browser_grep="$(jq -er '.browser_grep // "" | strings' "$marker")"
           case "$browser_grep" in
-            ''|'D01|D02'|'D03|D08') ;;
+            ''|'D01|D02'|'D03|D08'|'D06') ;;
             *) echo "::error::Unreviewed browser selector"; exit 1 ;;
           esac
           echo "application_sha=$application_sha" >> "$GITHUB_OUTPUT"
@@ -71,9 +71,9 @@ jobs:
     name: Call pinned disposable hosted acceptance harness
     needs: verify-reviewed-candidate-marker
     if: github.ref == 'refs/heads/integration/rc19-w4-codex02'
-    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@929a6d1745a662f15b99a2964c317c242f1ac99f
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@80020e7e08b126dfeecfcf6e88d23922c1f421ee
     with:
-      harness_sha: 929a6d1745a662f15b99a2964c317c242f1ac99f
+      harness_sha: 80020e7e08b126dfeecfcf6e88d23922c1f421ee
       application_sha: ${{ needs.verify-reviewed-candidate-marker.outputs.application_sha }}
       run_browser_uat: true
       diagnostic_only: true
