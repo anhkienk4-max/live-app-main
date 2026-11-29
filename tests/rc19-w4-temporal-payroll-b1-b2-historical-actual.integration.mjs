@@ -691,12 +691,12 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
       where shift_id=$1 and staff_id=$2 order by event_kind`, [shift.id, replacement.businessUserId])
     assert.equal(replacementEvents.rows.length, 2, 'B_REPLACEMENT_ATTENDANCE_CARDINALITY')
     assert.ok(replacementEvents.rows.every(event => event.assignment_id === replacementResult.registration.id && event.staff_id === replacement.businessUserId))
-    await responseBody(await postPayroll({ action: 'register_rate', staff_id: replacement.businessUserId,
+    const replacementRate = await responseBody(await postPayroll({ action: 'register_rate', staff_id: replacement.businessUserId,
       operational_role: 'technical', effective_from: shiftDate, effective_through: null,
       vnd_per_hour: 360000, overtime_multiplier_basis_points: 10000,
       approval_note: 'Synthetic replacement worker effective rate' }), 'B_REPLACEMENT_RATE', 201)
     await responseBody(await postPayroll({ action: 'auto_calculate_draft', period_id: period.period.id }), 'B_POST_REPLACEMENT_PAYROLL', 201)
-    const bothLines = await pool.query(`select id, segment_id, staff_id, payable_seconds, net_vnd
+    const bothLines = await pool.query(`select id, segment_id, staff_id, rate_card_id, actual_seconds, payable_seconds, gross_vnd, adjustment_vnd, net_vnd
       from public.workforce_payroll_lines where period_id=$1 and voided_at is null order by staff_id`, [period.period.id])
     assert.equal(bothLines.rows.length, 3, 'B_PAYROLL_LINE_CARDINALITY')
     const oldStaffLines = bothLines.rows.filter(line => line.staff_id === member.businessUserId)
@@ -705,14 +705,26 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
       [historyActualBody.segment.id, recordedOriginalBody.segment.id].sort())
     const historyLine = oldStaffLines.find(line => line.segment_id === historyActualBody.segment.id)
     const originalLine = oldStaffLines.find(line => line.segment_id === recordedOriginalBody.segment.id)
+    assert.equal(historyLine.rate_card_id, rate.rate.id)
+    assert.equal(historyLine.actual_seconds, 3600)
     assert.equal(historyLine.payable_seconds, 3600)
+    assert.equal(Number(historyLine.gross_vnd), 360000)
+    assert.equal(Number(historyLine.adjustment_vnd ?? 0), 0)
     assert.equal(Number(historyLine.net_vnd), 360000)
+    assert.equal(originalLine.rate_card_id, rate.rate.id)
+    assert.equal(originalLine.actual_seconds, 1800)
     assert.equal(originalLine.payable_seconds, 1800)
+    assert.equal(Number(originalLine.gross_vnd), 180000)
+    assert.equal(Number(originalLine.adjustment_vnd ?? 0), 0)
     assert.equal(Number(originalLine.net_vnd), 180000)
     for (const [staffId, segmentId] of [[replacement.businessUserId, replacementBody.segment.id]]) {
       const matching = bothLines.rows.filter(line => line.staff_id === staffId && line.segment_id === segmentId)
       assert.equal(matching.length, 1, 'B_DUPLICATE_OR_MISSING_PAYROLL_LINE')
+      assert.equal(matching[0].rate_card_id, replacementRate.rate.id)
+      assert.equal(matching[0].actual_seconds, 3600)
       assert.equal(matching[0].payable_seconds, 3600)
+      assert.equal(Number(matching[0].gross_vnd), 360000)
+      assert.equal(Number(matching[0].adjustment_vnd ?? 0), 0)
       assert.equal(Number(matching[0].net_vnd), 360000)
     }
     assert.deepEqual(await readHistoryPayroll(), payrollBefore, 'B_PAYROLL_HISTORY_CHANGED_AFTER_RECALCULATION')
