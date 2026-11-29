@@ -521,7 +521,7 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                 'k03_strictly_narrower', (SELECT count(*)::integer FROM public.shift_staffing_segments s JOIN public.shifts sh ON sh.id=s.shift_id WHERE s.id=${sqlLiteral(d02.k03SegmentId)} AND s.shift_id=${sqlLiteral(d02.shiftId)} AND (s.start_at > sh.start_at OR s.end_at < sh.end_at)),
                 'k01_assignment_linked', (SELECT count(*)::integer FROM public.shift_registrations r WHERE r.id=${sqlLiteral(d02.k01AssignmentId)} AND r.shift_id=${sqlLiteral(d02.shiftId)} AND r.staffing_segment_id=${sqlLiteral(d02.k01SegmentId)} AND r.user_id=${sqlLiteral(d02.k01MemberId)} AND r.status='manually_assigned'),
                 'k03_assignment_linked', (SELECT count(*)::integer FROM public.shift_registrations r WHERE r.id=${sqlLiteral(d02.k03AssignmentId)} AND r.shift_id=${sqlLiteral(d02.shiftId)} AND r.staffing_segment_id=${sqlLiteral(d02.k03SegmentId)} AND r.user_id=${sqlLiteral(d02.k03MemberId)} AND r.status='manually_assigned'),
-                'browser_shift_segments', (SELECT count(*)::integer FROM public.shift_staffing_segments s WHERE s.shift_id=${sqlLiteral(options.browserFixtures.shiftA)} AND ((s.segment_index=1 AND left(s.start_time::text,5)='10:00' AND left(s.end_time::text,5)='12:00') OR (s.segment_index=2 AND left(s.start_time::text,5)='12:00' AND left(s.end_time::text,5)='14:00')))
+                'browser_shift_segments', (SELECT count(*)::integer FROM public.shift_staffing_segments s WHERE s.shift_id=${sqlLiteral(options.browserFixtures.shiftA)} AND ((s.segment_index=1 AND to_char(s.start_at AT TIME ZONE 'Asia/Ho_Chi_Minh','HH24:MI')='10:00' AND to_char(s.end_at AT TIME ZONE 'Asia/Ho_Chi_Minh','HH24:MI')='12:00') OR (s.segment_index=2 AND to_char(s.start_at AT TIME ZONE 'Asia/Ho_Chi_Minh','HH24:MI')='12:00' AND to_char(s.end_at AT TIME ZONE 'Asia/Ho_Chi_Minh','HH24:MI')='14:00')))
               )::text`
             ))
             const passed = d02Db.k01_strictly_narrower === 1
@@ -633,7 +633,7 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                 'reimport_row_duplicate', (SELECT count(*)::integer FROM public.schedule_import_batch_rows r WHERE r.batch_id=${sqlLiteral(d10.reimportBatchId)} AND r.outcome='duplicate_skipped'),
                 'shift_exact', (SELECT count(*)::integer FROM public.shifts s WHERE s.id=${sqlLiteral(d10.shiftId)} AND s.date=${sqlLiteral(d10.shiftDate)}::date AND s.required_host_count=2 AND s.required_support_count=1 AND s.required_technical_count=0 AND s.deleted_at IS NULL),
                 'slot_shift_count', (SELECT count(*)::integer FROM public.shifts s WHERE s.brand_id=${sqlLiteral(options.browserFixtures.brandId)} AND s.date=${sqlLiteral(d10.shiftDate)}::date AND left(s.start_time::text,5)='08:00' AND left(s.end_time::text,5)='22:00' AND s.deleted_at IS NULL),
-                'segments_exact', (SELECT count(*)::integer FROM public.shift_staffing_segments seg WHERE seg.shift_id=${sqlLiteral(d10.shiftId)} AND seg.required_technical_count=0 AND ((seg.segment_index=1 AND left(seg.start_time::text,5)='08:00' AND left(seg.end_time::text,5)='12:00' AND seg.required_host_count=2 AND seg.required_support_count=1) OR (seg.segment_index=2 AND left(seg.start_time::text,5)='12:00' AND left(seg.end_time::text,5)='17:00' AND seg.required_host_count=1 AND seg.required_support_count=1) OR (seg.segment_index=3 AND left(seg.start_time::text,5)='17:00' AND left(seg.end_time::text,5)='22:00' AND seg.required_host_count=2 AND seg.required_support_count=1)))
+                'segments_exact', (SELECT count(*)::integer FROM public.shift_staffing_segments seg WHERE seg.shift_id=${sqlLiteral(d10.shiftId)} AND seg.required_technical_count=0 AND ((seg.segment_index=1 AND to_char(seg.start_at AT TIME ZONE 'Asia/Ho_Chi_Minh','HH24:MI')='08:00' AND to_char(seg.end_at AT TIME ZONE 'Asia/Ho_Chi_Minh','HH24:MI')='12:00' AND seg.required_host_count=2 AND seg.required_support_count=1) OR (seg.segment_index=2 AND to_char(seg.start_at AT TIME ZONE 'Asia/Ho_Chi_Minh','HH24:MI')='12:00' AND to_char(seg.end_at AT TIME ZONE 'Asia/Ho_Chi_Minh','HH24:MI')='17:00' AND seg.required_host_count=1 AND seg.required_support_count=1) OR (seg.segment_index=3 AND to_char(seg.start_at AT TIME ZONE 'Asia/Ho_Chi_Minh','HH24:MI')='17:00' AND to_char(seg.end_at AT TIME ZONE 'Asia/Ho_Chi_Minh','HH24:MI')='22:00' AND seg.required_host_count=2 AND seg.required_support_count=1)))
               )::text`
             ))
             const passed = d10Db.batches_confirmed === 2
@@ -2535,7 +2535,7 @@ async function main() {
       )
       bindShiftAgency(d02ShiftId)
       const d02Segs = await requireNoError(
-        await service.from('shift_staffing_segments').select('id,segment_index,start_time,end_time,start_at,end_at').eq('shift_id', d02ShiftId).order('segment_index'),
+        await service.from('shift_staffing_segments').select('id,segment_index,start_at,end_at').eq('shift_id', d02ShiftId).order('segment_index'),
         'D02_SEGMENTS_READ_FAILED',
       )
       const d02K01 = d02Segs.find(row => row.segment_index === 1)
