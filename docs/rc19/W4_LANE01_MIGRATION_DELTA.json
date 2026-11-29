@@ -11,9 +11,9 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 154,
+    "canonical_migration_count": 155,
     "duplicate_versions": 0,
-    "delta_migration_count": 5,
+    "delta_migration_count": 6,
     "delta_migrations": [
       {
         "version": "20261129074442",
@@ -85,6 +85,21 @@
         "transactional": true,
         "historical_file_modified": false,
         "acceptance": "D08/D09 original-subject history and scoped authenticated read; hosted runtime pending"
+      },
+      {
+        "version": "20261130110000",
+        "file": "supabase/migrations/20261130110000_rc19_w4_standalone_incident_workflow.sql",
+        "size_bytes": 13417,
+        "git_blob": "8c5476fb44341e07b8c986f6106197e164804239",
+        "sha256": "7b6c4f6239af39d0635d8a0046fae8c9ebbd05da5cfed9496d83482765b185cd",
+        "dependencies_before": [
+          "20261125042222_rc19_w4_delta_d_incident_foundation",
+          "20261125175702_rc19_w4_delta_d_note_workflow_v1",
+          "20261126130000_rc19_w4_canonical_agency_membership"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "D04 standalone recording and review, immutable note identity, versioned revisions and actor-bound replay; verified late minutes deliberately unknown until separate evidence contract is proven."
       }
     ]
   },

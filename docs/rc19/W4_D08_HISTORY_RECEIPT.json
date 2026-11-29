@@ -1,0 +1,19 @@
+{
+  "schema": "rc19-w4-staff-history-receipt/v1",
+  "run_id": 46288742256,
+  "artifact_id": 15321660280,
+  "artifact_sha256": "467409065f9f3f1887a3a8e77af2d293b42105ff14bbd459ff830a976acad4b4",
+  "acceptance_json_sha256": "ca674d3a21e10a400ca23c00bcc56027e536680fb70759a3e670688e725392e3",
+  "application_sha": "b2ee9471be938938653ae46dae93dd083ed1ddb4",
+  "harness_sha": "a1fffa3fc1a90d80d79f8926bc48a5ae15b8a00d",
+  "caller_sha": "8a2848bfd3f3c7a3dd16710e6c252adfccfe437c",
+  "status": "SCOPED_PASS",
+  "backend": "delta-d08-d09-canonical-staff-history",
+  "browser_case": "D08",
+  "browser_interactions": 2,
+  "postgres_readback": true,
+  "postgres_version": "17.12",
+  "full_06_03": false,
+  "scope": "Canonical history RPC and Workforce Browser, not Staff Detail Panel UI.",
+  "credentials_included": false
+}
