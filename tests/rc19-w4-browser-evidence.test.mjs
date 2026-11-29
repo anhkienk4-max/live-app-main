@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import { classifyBrowserCase, classifyBrowserFailure, readCaseEvidence, readCaseEvidenceAttempts, BROWSER_CASE_EVIDENCE_ATTACHMENT } from '../scripts/rc19-w4-browser-evidence.mjs'
 
 const identity = {
@@ -65,6 +66,29 @@ test('a UI pass without matching independent fixture readback stays blocked', ()
     readback: { status: 'passed', matches_expected: true, fixture_identity: { shift_id: 'shift-B' } } }), 'BLOCKED')
   assert.equal(classifyBrowserCase({ uiPassed: false, skipped: false, observation, actorMatches: true,
     readback: null }), 'FAIL')
+})
+
+test('missing authentication, interaction, readback or fixture cannot create a pass', () => {
+  const observation = readCaseEvidence(resultFor(0, 'worker-1', 'D01', { shift_id: 'shift-A' }), identity)
+  const readback = { status: 'passed', matches_expected: true, fixture_identity: { shift_id: 'shift-A' } }
+  for (const input of [
+    { observation: { ...observation, authenticated: false }, readback },
+    { observation: { ...observation, successful_ui_actions: 0 }, readback },
+    { observation, readback: null },
+    { observation: { ...observation, fixture_identity: null }, readback: { ...readback, fixture_identity: null } },
+    { observation, readback: { ...readback, fixture_identity: { shift_id: 'shift-B' } } },
+  ]) assert.equal(classifyBrowserCase({ uiPassed: true, skipped: false, actorMatches: true, ...input }), 'BLOCKED')
+})
+
+test('unverified D-case readbacks and UI-only fallbacks cannot promote original criteria', () => {
+  const runner = readFileSync(new URL('../scripts/rc19-w4-application-acceptance.mjs', import.meta.url), 'utf8')
+  const readbacks = runner.slice(runner.indexOf('const browserReadbacks = {'), runner.indexOf('browserResult = await runBrowserAcceptance', runner.indexOf('const browserReadbacks = {')))
+  for (const id of ['D01', 'D02', 'D03', 'D04', 'D05', 'D08', 'D10', 'D11']) {
+    assert.doesNotMatch(readbacks, new RegExp(`['"]${id}['"]\\s*:`))
+  }
+  const originals = runner.slice(runner.indexOf('const originalD = ['), runner.indexOf('const originalL = ['))
+  assert.doesNotMatch(originals, /authenticated\s*\?\?\s*true|interaction_count\s*\?\?\s*1|backendResult\?\.status === 'PASS' \? 'passed'/u)
+  assert.match(originals, /\? 'fail' : backendResult \|\| browserCaseItem \? 'blocked' : 'not_run'/u)
 })
 
 test('D07 classifies the observed revision endpoint failure instead of an unrelated view-mode value', () => {

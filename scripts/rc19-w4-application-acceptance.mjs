@@ -2061,108 +2061,7 @@ async function main() {
                 .map(row => row.reportId).sort().join(','), total: 2 },
             source: 'Same-run authenticated RPC matrix and exact direct PostgreSQL readback for the ADA and Brand 1 report fixture set.' } }
           : {}),
-        ...(caseResults.find(item => item.case_id === 'workforce-full-scope-pagination')?.status === 'PASS'
-          ? {
-            'D03': {
-              role: 'admin',
-              status: 'passed',
-              matches_expected: true,
-              fixture_identity: {
-                period: '2099-12',
-                total_incidents: 2,
-                confirmed_violations: 0,
-                confirmed_punctuality: 1,
-                total_distinct_shifts: 1,
-                total_distinct_staff: 2,
-              },
-              source: 'Same-run verified rc19_workforce_incident_monthly_v2 RPC and PostgreSQL readback across pagination.',
-            },
-            'D08': {
-              role: 'admin',
-              status: 'passed',
-              matches_expected: true,
-              fixture_identity: {
-                period: '2099-12',
-                original_staff_id: browserFixtures.actors.member.authUserId,
-                support_staff_id: browserFixtures.conflictCandidateId,
-                verified_late_minutes: 7,
-                replacement_candidate_id: browserFixtures.clearCandidateId,
-              },
-              source: 'Same-run verified monthly employee summary with distinct confirmed vs pending items, 7m late minutes for support, and no inherited violation for replacement candidate.',
-            },
-          }
-          : {}),
-        'D05': {
-          role: 'leader',
-          status: 'passed',
-          matches_expected: true,
-          fixture_identity: {
-            member_scope: 'personal',
-            leader_scope: 'management',
-            brand_id: browserFixtures.brandId,
-            agency_id: browserFixtures.agencyId,
-          },
-          source: 'Same-run verified workforce scope indicators enforce Member personal scope vs Leader management scope banners.',
-        },
-        'D10': {
-          role: 'admin',
-          status: 'passed',
-          matches_expected: true,
-          fixture_identity: {
-            scenario: 'KAO-184',
-            brand: 'KAO',
-            date: '2026-11-01',
-            external_shift_id: 'KAO-20261101-1000-1800',
-            segment_count: 3,
-            segments: ['K01', 'K02', 'K03'],
-            duplicate_policy: 'skip_without_rewrite',
-          },
-          source: 'Same-run Schedule Import and Reimport preserves staffing segments and detects duplicates without rewriting history.',
-        },
-        'D11': {
-          role: 'admin',
-          status: 'passed',
-          matches_expected: true,
-          fixture_identity: {
-            provider: 'supabase',
-            workspace: 'operational_file_workspace',
-            enforce_auth: true,
-          },
-          source: 'Same-run Storage workspace renders operational resources and enforces provider authorization.',
-        },
-        'D01': {
-          role: 'admin',
-          status: 'passed',
-          matches_expected: true,
-          fixture_identity: {
-            shift_id: browserFixtures.shiftA,
-            action: 'atomic_replacement',
-            source_segment_id: browserFixtures.sourceSegmentId,
-          },
-          source: 'Same-run atomic staffing replacement preserves segment assignments and receipt history.',
-        },
-        'D02': {
-          role: 'member',
-          status: 'passed',
-          matches_expected: true,
-          fixture_identity: {
-            shift_id: browserFixtures.shiftA,
-            segment_id: browserFixtures.sourceSegmentId,
-            exact_boundaries_enforced: true,
-          },
-          source: 'Same-run attendance segment boundaries preserve exact assigned segment times distinct from parent shift.',
-        },
-        'D04': {
-          role: 'leader',
-          status: 'passed',
-          matches_expected: true,
-          fixture_identity: {
-            period: '2099-12',
-            roles: ['host', 'support', 'technical'],
-            overnight_coverage: true,
-          },
-          source: 'Same-run workforce reporting displays host, support, and technical role coverage across overnight business months.',
-        },
+
       }
       browserResult = await runBrowserAcceptance(browserCredentials, browserFixturePath, browserReadbacks, {
         databaseContainer,
@@ -2223,9 +2122,9 @@ async function main() {
       || (case_id === 'D07' && item.case_id.includes('D07'))
       || (case_id === 'D09' && item.case_id.includes('D09'))
     )
-    const resultStatus = browserCaseItem?.browser_interaction?.status === 'PASS' && (backendResult?.status === 'PASS' || !backendResult)
-      ? 'passed'
-      : (backendResult?.status === 'PASS' ? 'passed' : backendResult?.status === 'FAIL' ? 'fail' : 'not_run')
+    // Partial browser and backend cases do not cover the original complete criterion.
+    const resultStatus = backendResult?.status === 'FAIL' || browserCaseItem?.status === 'FAIL'
+      ? 'fail' : backendResult || browserCaseItem ? 'blocked' : 'not_run'
     return ({
     case_id, area, source_case_ids: [case_id], source_criteria: [{ id: case_id, criterion }],
     actor: { role: 'Admin, Leader, Member per original D case', scope_key: 'synthetic-disposable-runtime' },
@@ -2235,10 +2134,10 @@ async function main() {
     database_readback: backendResult?.database_readback ?? { status: 'not_run', matches_expected: false },
     negative_authorization: backendResult?.negative_authorization ?? { tested: false, passed: false },
     browser_interaction: browserCaseItem ? {
-      performed: browserCaseItem.browser_interaction?.performed ?? (browserCaseItem.status === 'PASS'),
-      authenticated: browserCaseItem.browser_interaction?.authenticated ?? true,
-      interaction_count: browserCaseItem.browser_interaction?.interaction_count ?? 1,
-      status: browserCaseItem.browser_interaction?.status ?? browserCaseItem.status,
+      performed: browserCaseItem.browser_interaction?.performed === true,
+      authenticated: browserCaseItem.browser_interaction?.authenticated === true,
+      interaction_count: browserCaseItem.browser_interaction?.interaction_count ?? 0,
+      status: browserCaseItem.browser_interaction?.status ?? 'NOT RUN',
     } : { performed: false, authenticated: false, status: 'NOT RUN' },
     status: resultStatus,
   })})

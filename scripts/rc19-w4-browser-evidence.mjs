@@ -49,7 +49,9 @@ export function readCaseEvidenceAttempts(testItem, expected) {
 export function classifyBrowserCase({ uiPassed, skipped, observation, readback, actorMatches }) {
   if (skipped) return 'NOT RUN'
   if (!uiPassed) return 'FAIL'
-  if (!observation || !actorMatches || readback?.status !== 'passed'
+  if (!observation || observation.authenticated !== true || !actorMatches
+    || !Number.isInteger(observation.successful_ui_actions) || observation.successful_ui_actions < 1
+    || !observation.fixture_identity || !readback?.fixture_identity || readback?.status !== 'passed'
     || readback.matches_expected !== true
     || !isDeepStrictEqual(readback.fixture_identity, observation.fixture_identity)) {
     return 'BLOCKED'

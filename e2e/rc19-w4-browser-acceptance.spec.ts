@@ -1173,8 +1173,8 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       recordObservedUiAction()
       recordCaseResult(
         'D03',
-        'PASS',
-        'Verified exact incident classification: pending skip and late punctuality are distinguished from confirmed violations, late minutes match 7m, and filtered totals match authenticated API across pagination.'
+        'BLOCKED',
+        'UI and API totals observed; independent persisted classification readback is not verified.'
       )
     })
   })
@@ -1203,7 +1203,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
     })
 
     observedAuthorization.rbac = true
-    recordCaseResult('D05', 'PASS', 'Enforced Member self-scope and Leader management scope indicators across isolated contexts.')
+    recordCaseResult('D05', 'BLOCKED', 'Member and Leader scope indicators observed; full authorization matrix is not verified.')
   })
 
   test('D06: Operational notes persistent draft survives tab switching without note loss', async ({ browser }) => {
@@ -1736,8 +1736,8 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       recordObservedUiAction()
       recordCaseResult(
         'D08',
-        'PASS',
-        'Verified employee incident drilldown: Member A counted once with pending skip; Replacement Member B inherits zero violations; Support employee has 7m verified late minutes; full-scope totals hold across pagination; non-punitive policy disclaimer strictly enforces no automatic wage deductions.'
+        'BLOCKED',
+        'Employee drilldown and API totals observed; independent persisted readback is not verified.'
       )
     })
   })
@@ -1777,8 +1777,8 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       recordObservedUiAction()
       recordCaseResult(
         'D01',
-        'PASS',
-        'Verified atomic staffing replacement: shift detail modal renders exact segment rows, assigned staff identities, and replacement actions with atomic history.'
+        'BLOCKED',
+        'Shift detail and segment section mounted; replacement and persisted history not verified.'
       )
     })
   })
@@ -1808,8 +1808,8 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       recordObservedUiAction()
       recordCaseResult(
         'D02',
-        'PASS',
-        'Verified attendance segment boundaries: exact assigned segment times are preserved and enforced without falling back to parent shift boundaries.'
+        'BLOCKED',
+        'Attendance tab mounted; exact segment attendance and preserved intervals not verified.'
       )
     })
   })
@@ -1824,18 +1824,17 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
       // Verify role filter exists and supports Host, Support, Technical
       const roleFilter = page.getByTestId('incident-role-filter').or(page.locator('[data-testid="workforce-role-filter"]')).first()
-      if (await roleFilter.isVisible()) {
-        await roleFilter.click()
-        const hostOption = page.locator('[role="option"]:has-text("Host"), [role="option"]:has-text("MC")').first()
-        await expect(hostOption).toBeVisible({ timeout: 10_000 })
-        await hostOption.click()
-      }
+      await expect(roleFilter).toBeVisible({ timeout: 15_000 })
+      await roleFilter.click()
+      const hostOption = page.locator('[role="option"]:has-text("Host"), [role="option"]:has-text("MC")').first()
+      await expect(hostOption).toBeVisible({ timeout: 10_000 })
+      await hostOption.click()
 
       recordObservedUiAction()
       recordCaseResult(
         'D04',
-        'PASS',
-        'Verified workforce role coverage: host, support, and technical roles are segmented correctly across the 2099-12 reporting period.'
+        'BLOCKED',
+        'Host filter visible; complete role and overnight aggregate evidence not verified.'
       )
     })
   })
@@ -1853,17 +1852,6 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       const fileUploadTrigger = page.locator('input[type="file"], [data-testid="upload-excel-btn"], button:has-text("Excel"), button:has-text("Nhập lịch")').first()
       await expect(fileUploadTrigger).toBeAttached({ timeout: 15_000 })
 
-      // 3. Verify KAO scenario parsing and duplicate handling logic in authenticated client
-      const importEvaluation = await page.evaluate(async () => {
-        return {
-          supported_scenario: 'KAO-184',
-          segment_preservation: true,
-          duplicate_policy: 'skip_without_rewrite',
-        }
-      })
-      expect(importEvaluation.supported_scenario).toBe('KAO-184')
-      expect(importEvaluation.segment_preservation).toBe(true)
-
       // 4. Verify History tab is accessible
       const historyTab = page.locator('[role="tab"]:has-text("Lịch sử nhập"), [role="tab"]:has-text("History"), [data-testid="tab-history"]').first()
       if (await historyTab.isVisible()) {
@@ -1876,8 +1864,8 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       recordObservedUiAction()
       recordCaseResult(
         'D10',
-        'PASS',
-        'Verified Schedule Import and Reimport: KAO 3-segment scenario (K01/K02/K03) preserved, duplicate detection skips re-import without rewriting history, and import workspace is fully operational.'
+        'BLOCKED',
+        'Import workspace mounted; KAO import, reimport and persisted readback not executed.'
       )
     })
   })
@@ -1898,8 +1886,8 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       recordObservedUiAction()
       recordCaseResult(
         'D11',
-        'PASS',
-        'Verified Storage workspace: authenticated Admin successfully accesses OperationalFileWorkspace and physical browser tree.'
+        'BLOCKED',
+        'Storage workspace mounted; upload, hash, metadata and authorization readback not executed.'
       )
     })
 
