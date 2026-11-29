@@ -468,6 +468,9 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     const localTimeAt = value => localTime(localPartsAt(new Date(value)))
     const actualStartAt = scheduledStart.toISOString()
     const actualEndAt = new Date(scheduledStart.getTime() + 120 * 60_000).toISOString()
+    // Check-in must occur before the assigned K01 end, after browser setup.
+    // Approved actual work stays exactly 7200 seconds; preparation is not added.
+    const firstSegmentEndAt = minuteFloor(new Date(Date.now() + 5 * 60_000)).toISOString()
     const secondSegmentEndAt = new Date(scheduledStart.getTime() + 180 * 60_000).toISOString()
     const actualWorkedSeconds = Math.floor((Date.parse(actualEndAt) - Date.parse(actualStartAt)) / 1000)
     assert.ok(actualWorkedSeconds > 0, 'COMBINED_ACTUAL_WORK_WINDOW_NOT_STARTED')
@@ -491,8 +494,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       'Technical count': 1,
       custom_fields: {
         'Khung nhân sự': [
-          `K01 ${localTime(startParts)} - ${localTimeAt(actualEndAt)} H0 T0 KT1`,
-          `K02 ${localTimeAt(actualEndAt)} - ${localTimeAt(secondSegmentEndAt)} H0 T0 KT1`,
+          `K01 ${localTime(startParts)} - ${localTimeAt(firstSegmentEndAt)} H0 T0 KT1`,
+          `K02 ${localTimeAt(firstSegmentEndAt)} - ${localTimeAt(secondSegmentEndAt)} H0 T0 KT1`,
           `K03 ${localTimeAt(secondSegmentEndAt)} - ${localTime(endParts)} H0 T0 KT1`,
         ].join('\n'),
         'Số khung': '3',
@@ -798,6 +801,13 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         'COMBINED_CHECK_IN_RETRY_CREATED_DUPLICATE')
       const checkOut = await submitCombinedAttendance(photoAdapter.post, member, shift.id, assignment.id, 'check_out')
       assert.equal(checkOut.response.status, 200, `COMBINED_CHECK_OUT_HTTP_${checkOut.response.status}:${checkOut.body?.error?.code ?? ''}`)
+      // Cross the real temporal boundary; never rewrite timestamps or relax the RPC window.
+      const waitUntil = Date.parse(secondStaffingSegment.start_at) + 1000
+      assert.ok(waitUntil - Date.now() < 6 * 60_000, 'COMBINED_BOUNDARY_WAIT_EXCEEDS_BUDGET')
+      while (Date.now() < waitUntil) {
+        console.error('COMBINED_BROWSER_STAGE=waiting_for_k02_boundary')
+        await new Promise(resolve => setTimeout(resolve, Math.min(10000, waitUntil-Date.now())))
+      }
       const oldK02CheckIn = await submitCombinedAttendance(photoAdapter.post, segmentMember, shift.id,
         k02Assignment.id, 'check_in')
       assert.equal(oldK02CheckIn.response.status, 200, 'COMBINED_OLD_K02_CHECK_IN_FAILED')
@@ -1378,6 +1388,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       `${JSON.stringify(evidence, null, 2)}\n`, { flag: 'wx' })
   } catch (error) {
     console.error(`A2_FAILURE_STAGE=${executionStage}`)
+    const apiFailure=String(error?.message??'').match(/COMBINED_[A-Z_]+_HTTP_[0-9]{3}:([A-Z][A-Z0-9_]{3,100})/u)
+    if(apiFailure) console.error(`COMBINED_API_FAILURE:${apiFailure[1]}`)
     if (executionStage === 'multi_segment_concurrent_assignment_and_stale_rollback') {
       // Fixed-vocabulary diagnostic only. Do not expose raw SQL or fixture values.
       const safeCode = String(error?.message ?? '').match(/\b((?:COMBINED|SHIFT|SEGMENT|POSTGRES)_[A-Z0-9_]{3,110}(?::[0-9A-Z]{5})?)\b/u)?.[1]
