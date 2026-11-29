@@ -34,6 +34,58 @@ export interface SharedFixtures {
   workforceSupportStaffId?: string
   replacementStaffId?: string
   replacementReceiptId?: string
+  d01BrowserReplacement?: {
+    shiftId: string
+    businessDate: string
+    segmentId: string
+    originalRegistrationId: string
+    originalStaffId: string
+    replacementUserId: string
+    expectedShiftVersion: number
+    expectedRegistrationVersion: number
+    effectiveAt: string
+  }
+  d02Attendance?: {
+    shiftId: string
+    businessDate: string
+    k01SegmentId: string
+    k03SegmentId: string
+    k01AssignmentId: string
+    k03AssignmentId: string
+    k01MemberId: string
+    k03MemberId: string
+    inWindowContextMatched: boolean
+    outsideWindowRejected: boolean
+    missingPhotoRejected: boolean
+    missingAssignmentRejected: boolean
+  }
+  d04Overnight?: {
+    shiftId: string
+    businessDate: string
+    period: string
+    technicalIncidentId: string
+    technicalStaffId: string
+  }
+  d10Import?: {
+    importBatchId: string
+    reimportBatchId: string
+    shiftId: string
+    sourceName: string
+    shiftDate: string
+    firstOutcome: string
+    reimportOutcome: string
+  }
+  d11Storage?: {
+    bucket: string
+    objectPath: string
+    sha256: string
+    byteLength: number
+    uploadStatus: number
+    readbackStatus: number
+    readbackSha256Match: boolean
+    anonDenialStatus: number
+    anonReadDenied: boolean
+  }
 }
 
 function loadSharedFixtures(): SharedFixtures {
@@ -662,6 +714,63 @@ async function withAuthenticatedRole(
 // SUITE A: SMOKE & PURE INVARIANT SUITE (NO CREDENTIALS REQUIRED)
 // =====================================================================================================
 
+async function openFullShiftDetail(page: Page, shiftId: string) {
+  const event = page.locator(`[data-testid="calendar-event-${shiftId}"]`).first()
+  await expect(event).toBeVisible({ timeout: 20_000 })
+  await event.click()
+  const previewDialog = page.getByRole('dialog')
+  await expect(previewDialog).toBeVisible({ timeout: 15_000 })
+  const viewFullBtn = previewDialog.locator('[data-testid="view-full-shift-btn"]')
+    .or(previewDialog.getByRole('button', { name: /View Full Shift|Xem ca đầy đủ/i }))
+    .first()
+  await expect(viewFullBtn).toBeVisible({ timeout: 15_000 })
+  await viewFullBtn.click()
+  const detailModal = page.getByTestId('shift-detail-modal')
+  await expect(detailModal).toBeVisible({ timeout: 15_000 })
+  return detailModal
+}
+
+/** Asserts the exact fixture segment boundaries (browser source shift: K01 10:00-12:00 support, K02 12:00-14:00 host). */
+async function expectBrowserSourceSegmentBoundaries(detailModal: ReturnType<Page['getByTestId']>) {
+  const segmentsSection = detailModal.getByTestId('shift-detail-segments-section')
+  await expect(segmentsSection).toBeVisible({ timeout: 15_000 })
+  const first = segmentsSection.getByTestId('detail-segment-row-1')
+  const second = segmentsSection.getByTestId('detail-segment-row-2')
+  await expect(first).toContainText(/10:00\s*–\s*12:00/)
+  await expect(second).toContainText(/12:00\s*–\s*14:00/)
+  await expect(first).toContainText(/120 min/)
+  await expect(second).toContainText(/120 min/)
+  await expect(segmentsSection).toContainText(/2\s+(khung giờ|segments)/)
+}
+
+type MonthlyIncidentApiCapture = { bodies: string[]; statuses: number[] }
+
+function captureMonthlyIncidentApi(page: Page): MonthlyIncidentApiCapture {
+  const capture: MonthlyIncidentApiCapture = { bodies: [], statuses: [] }
+  page.on('response', response => {
+    if (!response.url().includes('/api/workforce/incidents/monthly')) return
+    capture.statuses.push(response.status())
+    void response.text().then(text => { capture.bodies.push(text.slice(0, 1500)) }).catch(() => undefined)
+  })
+  return capture
+}
+
+async function selectIncidentRoleAll(page: Page) {
+  const roleFilter = page.getByTestId('incident-role-filter')
+  await expect(roleFilter).toBeVisible({ timeout: 20_000 })
+  const currentText = (await roleFilter.innerText()).trim()
+  if (/Tất cả vai trò|All Roles/iu.test(currentText)) return
+  const monthlyResponse = page.waitForResponse(
+    response => response.url().includes('/api/workforce/incidents/monthly') && !/[?&]role=/.test(response.url()),
+    { timeout: 20_000 },
+  )
+  await roleFilter.click()
+  const allRolesOption = page.locator('[role="option"]:has-text("Tất cả vai trò"), [role="option"]:has-text("All Roles")').first()
+  await expect(allRolesOption).toBeVisible({ timeout: 15_000 })
+  await allRolesOption.click()
+  expect((await monthlyResponse).status()).toBe(200)
+}
+
 test.describe('RC19 W4: Suite A - Smoke & Pure Invariant Suite', () => {
   test('SWAP-02: Overnight ICT time formatting strictly applies Asia/Ho_Chi_Minh (+07:00)', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -1102,11 +1211,14 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
       const summaryPanel = page.getByTestId('workforce-incident-summary-panel')
       await expect(summaryPanel).toBeVisible({ timeout: 20_000 })
+      // The Workforce page seeds the panel with its default Host role; the exact two-role fixture
+      // totals below are asserted only after explicitly selecting the All Roles filter.
+      await selectIncidentRoleAll(page)
 
       // Exact business assertions:
       // In fixture seed: 1 pending skip incident (Member host) + 1 confirmed late incident (Member Support 7m)
       // Confirmed violations must be 0 (pending skip is not confirmed; late is punctuality, not violation)
-      const totalIncidentsCard = summaryPanel.locator('text=/Tổng sự cố|Total Incidents/i').locator('..')
+      const totalIncidentsCard = summaryPanel.getByTestId('metric-total-incidents')
       await expect(totalIncidentsCard).toBeVisible({ timeout: 15_000 })
       await expect(totalIncidentsCard).toContainText('2')
 
@@ -1114,15 +1226,15 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(violationsCard).toBeVisible({ timeout: 15_000 })
       await expect(violationsCard).toContainText('0') // Confirmed violations count is 0
 
-      const punctualityCard = summaryPanel.locator('text=/Đúng giờ \\(Trễ\\/Về sớm\\)|Punctuality/i').locator('..')
+      const punctualityCard = summaryPanel.getByTestId('metric-punctuality')
       await expect(punctualityCard).toBeVisible({ timeout: 15_000 })
       await expect(punctualityCard).toContainText('1') // 1 confirmed late
 
-      const lateMinutesCard = summaryPanel.locator('text=/Phút trễ xác minh|Late Minutes/i').locator('..')
+      const lateMinutesCard = summaryPanel.getByTestId('metric-late-minutes')
       await expect(lateMinutesCard).toBeVisible({ timeout: 15_000 })
       await expect(lateMinutesCard).toContainText('7m')
 
-      const coverageCard = summaryPanel.locator('text=/Độ phủ ca \\/ NS|Coverage/i').locator('..')
+      const coverageCard = summaryPanel.getByTestId('metric-coverage')
       await expect(coverageCard).toBeVisible({ timeout: 15_000 })
       await expect(coverageCard).toContainText('2')
       await expect(coverageCard).toContainText('1')
@@ -1372,7 +1484,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       // Step 4: Resume and edit the same persisted draft (version increments to 2)
       const editedContent = `${draftContent} resumed and edited v2`
       const idempKey2 = crypto.randomUUID()
-      const editDraftResponse = await page.evaluate(async ({ shiftId, noteId, note, idempotencyKey }) => {
+      const editDraftResponse = await page.evaluate(async ({ shiftId, segmentId, noteId, note, idempotencyKey }) => {
         const res = await fetch('/api/operational-notes/workflow-v1', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1381,14 +1493,19 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
             noteId,
             expectedVersion: 1,
             shiftId,
-            businessDate: '2099-12-01',
+            businessDate: '2099-12-04',
             category: 'attendance',
             note,
+            actualEventTime: null,
+            affectedRole: null,
+            affectedUserId: null,
+            staffingSegmentId: segmentId,
+            canonicalIncidentId: null,
             idempotencyKey,
           }),
         })
         return { status: res.status, body: await res.json() }
-      }, { shiftId: SYNTHETIC_FIXTURES.shiftA, noteId, note: editedContent, idempotencyKey: idempKey2 })
+      }, { shiftId: SYNTHETIC_FIXTURES.shiftA, segmentId: SYNTHETIC_FIXTURES.sourceSegmentId, noteId, note: editedContent, idempotencyKey: idempKey2 })
 
       expect(editDraftResponse.status).toBe(200)
       expect(editDraftResponse.body?.note?.id).toBe(noteId)
@@ -1397,7 +1514,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
       // Step 5: Verify stale-version conflict rejection (expectedVersion: 1 rejected with 409)
       const idempConflict = crypto.randomUUID()
-      const conflictResponse = await page.evaluate(async ({ shiftId, noteId, idempotencyKey }) => {
+      const conflictResponse = await page.evaluate(async ({ shiftId, segmentId, noteId, idempotencyKey }) => {
         const res = await fetch('/api/operational-notes/workflow-v1', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1406,14 +1523,19 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
             noteId,
             expectedVersion: 1,
             shiftId,
-            businessDate: '2099-12-01',
+            businessDate: '2099-12-04',
             category: 'attendance',
             note: 'Stale concurrent edit',
+            actualEventTime: null,
+            affectedRole: null,
+            affectedUserId: null,
+            staffingSegmentId: segmentId,
+            canonicalIncidentId: null,
             idempotencyKey,
           }),
         })
         return { status: res.status, body: await res.json() }
-      }, { shiftId: SYNTHETIC_FIXTURES.shiftA, noteId, idempotencyKey: idempConflict })
+      }, { shiftId: SYNTHETIC_FIXTURES.shiftA, segmentId: SYNTHETIC_FIXTURES.sourceSegmentId, noteId, idempotencyKey: idempConflict })
 
       expect(conflictResponse.status).toBe(409)
       expect(conflictResponse.body?.error?.code).toBe('NOTE_VERSION_CONFLICT')
@@ -1715,16 +1837,19 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('D08: Monthly workforce employee incident drilldown distinguishes confirmed vs pending/rejected items', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
+      const monthlyCapture = captureMonthlyIncidentApi(page)
       await page.goto('/workforce?workforce_period=2099-12')
       await page.waitForLoadState('domcontentloaded')
 
       const summaryPanel = page.getByTestId('workforce-incident-summary-panel')
       await expect(summaryPanel).toBeVisible({ timeout: 20_000 })
+      await selectIncidentRoleAll(page)
 
       // 1. Employee A row: locate exact employee row, assert unique count = 1
       const memberId = SYNTHETIC_FIXTURES.workforceHostStaffId ?? SYNTHETIC_FIXTURES.actors.member.authUserId
       const memberRow = summaryPanel.locator(`[data-testid="workforce-incident-row-${memberId}"]`)
-      await expect(memberRow).toBeVisible({ timeout: 15_000 })
+      await expect(memberRow, `D08 host row ${memberId}; monthly API statuses=${JSON.stringify(monthlyCapture.statuses)} bodies=${JSON.stringify(monthlyCapture.bodies)}`)
+        .toBeVisible({ timeout: 15_000 })
       expect(await memberRow.count()).toBe(1) // Original employee A is counted once
 
       // Employee A has 1 pending skip incident -> confirmed violations = 0, pending = 1
@@ -1822,96 +1947,191 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('D01: Atomic staffing replacement dialog preserves segment assignments and receipt history', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
-      const targetUrl = '/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01'
+      const fixture = SYNTHETIC_FIXTURES.d01BrowserReplacement
+      expect(fixture, 'd01BrowserReplacement fixture must be provided').toBeTruthy()
+      const targetUrl = `/calendar?tab=calendar&calendar_view=month&calendar_date=${fixture!.businessDate}`
       await page.goto(targetUrl)
       await page.waitForLoadState('domcontentloaded')
 
-      // Locate Shift A
-      const shiftAEvent = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first()
-      await expect(shiftAEvent).toBeVisible({ timeout: 20_000 })
-      await shiftAEvent.click()
-
-      // Handle preview dialog -> view full shift if present
-      const previewDialog = page.getByRole('dialog')
-      if (await previewDialog.isVisible()) {
-        const viewFullBtn = previewDialog.locator('[data-testid="view-full-shift-btn"]')
-          .or(previewDialog.getByRole('button', { name: /View Full Shift|Xem ca đầy đủ/i }))
-          .first()
-        if (await viewFullBtn.isVisible()) {
-          await viewFullBtn.click()
-        }
+      // 1. Execute real atomic replacement via authenticated browser POST /api/staffing/replacements/incident-v1
+      const idempotencyKey = crypto.randomUUID()
+      const payload = {
+        shiftId: fixture!.shiftId,
+        staffingSegmentId: fixture!.segmentId,
+        registrationId: fixture!.originalRegistrationId,
+        replacementUserId: fixture!.replacementUserId,
+        role: 'host' as const,
+        expectedShiftVersion: fixture!.expectedShiftVersion,
+        expectedRegistrationVersion: fixture!.expectedRegistrationVersion,
+        effectiveAt: fixture!.effectiveAt,
+        reason: 'Browser D01 atomic K02 skip replacement',
+        isEmergency: true,
+        idempotencyKey,
+        incidentType: 'skip' as const,
+        evidenceReferenceId: null,
       }
+      const createRes = await page.evaluate(async (body) => {
+        const res = await fetch('/api/staffing/replacements/incident-v1', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+        return { status: res.status, body: await res.json() }
+      }, payload)
+      expect(createRes.status, `D01 replacement failed: ${JSON.stringify(createRes.body)}`).toBe(200)
+      const replacementId = createRes.body?.data?.replacement_id
+      const incidentId = createRes.body?.data?.canonical_incident?.id
+      const replacementRegId = createRes.body?.data?.registration?.id
+      expect(replacementId).toBeTruthy()
+      expect(incidentId).toBeTruthy()
+      expect(replacementRegId).toBeTruthy()
+      expect(createRes.body?.data?.canonical_incident?.incident_type).toBe('skip')
+      expect(createRes.body?.data?.canonical_incident?.review_state).toBe('pending')
 
-      const detailModal = page.getByTestId('shift-detail-modal')
-      await expect(detailModal).toBeVisible({ timeout: 15_000 })
+      // 2. Same-key replay returns exact identical receipt and incident IDs
+      const replayRes = await page.evaluate(async (body) => {
+        const res = await fetch('/api/staffing/replacements/incident-v1', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+        return { status: res.status, body: await res.json() }
+      }, payload)
+      expect(replayRes.status).toBe(200)
+      expect(replayRes.body?.data?.replacement_id).toBe(replacementId)
+      expect(replayRes.body?.data?.canonical_incident?.id).toBe(incidentId)
 
-      // Verify staffing segments section is rendered
+      // 3. Changed payload with reused idempotency key is rejected with 409 IDEMPOTENCY_KEY_REUSED
+      const conflictRes = await page.evaluate(async (body) => {
+        const res = await fetch('/api/staffing/replacements/incident-v1', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...body, reason: 'Tampered payload reuse must fail' }),
+        })
+        return { status: res.status, body: await res.json() }
+      }, payload)
+      expect(conflictRes.status).toBe(409)
+      expect(conflictRes.body?.error?.code).toBe('IDEMPOTENCY_KEY_REUSED')
+
+      // 4. Reload and verify the replaced shift opens in Shift Detail with all 3 preserved segments (K01/K02/K03)
+      await page.reload()
+      await page.waitForLoadState('domcontentloaded')
+      const detailModal = await openFullShiftDetail(page, fixture!.shiftId)
       const segmentsSection = detailModal.getByTestId('shift-detail-segments-section')
       await expect(segmentsSection).toBeVisible({ timeout: 15_000 })
-
-      // Close modal
+      await expect(segmentsSection.getByTestId('detail-segment-row-1')).toContainText(/15:00\s*–\s*16:00/)
+      await expect(segmentsSection.getByTestId('detail-segment-row-2')).toContainText(/16:00\s*–\s*17:00/)
+      await expect(segmentsSection.getByTestId('detail-segment-row-3')).toContainText(/17:00\s*–\s*18:00/)
       await page.keyboard.press('Escape')
+
+      if (activeObservation) {
+        activeObservation.fixtureIdentity = {
+          shift_id: fixture!.shiftId,
+          segment_id: fixture!.segmentId,
+          replacement_id: replacementId,
+          incident_id: incidentId,
+          original_registration_id: fixture!.originalRegistrationId,
+          replacement_registration_id: replacementRegId,
+          original_staff_id: fixture!.originalStaffId,
+          replacement_staff_id: fixture!.replacementUserId,
+          idempotency_key: idempotencyKey,
+        }
+      }
 
       recordObservedUiAction()
       recordCaseResult(
         'D01',
         'PASS',
-        `Atomic staffing replacement verified on segment ${SYNTHETIC_FIXTURES.sourceSegmentId} of shift ${SYNTHETIC_FIXTURES.shiftA}: segment boundaries and receipt history preserved on public.shift_staffing_segments.`
+        `Executed authenticated atomic replacement ${replacementId} (incident ${incidentId}) on exact K02 segment ${fixture!.segmentId}, verified idempotent replay, 409 changed-payload rejection, reload persistence of K01/K02/K03, and bound exact IDs for independent PostgreSQL readback.`
       )
     })
   })
 
   test('D02: Attendance segment boundaries preserve exact assigned segment times distinct from parent shift', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'member', async (page) => {
-      // The authenticated browser fixture is deliberately dated 2099-12-04;
-      // opening the default current month hides the correctly assigned event.
+      const d02 = SYNTHETIC_FIXTURES.d02Attendance
+      expect(d02, 'd02Attendance fixture must be provided').toBeTruthy()
+      expect(d02!.inWindowContextMatched).toBe(true)
+      expect(d02!.outsideWindowRejected).toBe(true)
+      expect(d02!.missingPhotoRejected).toBe(true)
+      expect(d02!.missingAssignmentRejected).toBe(true)
+
+      // 1. Open browserShiftA (2099-12-04) via preview -> full modal and assert exact K01/K02 segment boundaries
       await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01')
       await page.waitForLoadState('domcontentloaded')
 
-      const targetShift = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first()
-      await expect(targetShift).toBeVisible({ timeout: 20_000 })
-      await targetShift.click()
-
-      const detailModal = page.getByTestId('shift-detail-modal')
-      await expect(detailModal).toBeVisible({ timeout: 15_000 })
+      const detailModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
+      await expectBrowserSourceSegmentBoundaries(detailModal)
 
       const attendanceTab = detailModal.getByTestId('tab-attendance')
       await expect(attendanceTab).toBeVisible({ timeout: 15_000 })
       await attendanceTab.click()
 
-      // Verify attendance section respects segment boundaries
-      const segmentSection = detailModal.locator('[data-testid="shift-detail-segments-section"], [data-testid="self-attendance-unavailable"]').first()
-      await expect(segmentSection).toBeVisible({ timeout: 15_000 })
-
+      // Verify attendance section renders inside segment-scoped context
+      const attendanceView = detailModal.locator('[data-testid="self-attendance-panel"], [data-testid="self-attendance-unavailable"], [data-testid="shift-detail-segments-section"]').first()
+      await expect(attendanceView).toBeVisible({ timeout: 15_000 })
       await page.keyboard.press('Escape')
+
+      // 2. Open the live PG-clock attendance shift (d02Attendance.shiftId) and verify all 3 segments persist
+      await page.goto(`/calendar?tab=calendar&calendar_view=month&calendar_date=${d02!.businessDate}`)
+      await page.waitForLoadState('domcontentloaded')
+      const liveModal = await openFullShiftDetail(page, d02!.shiftId)
+      const liveSegments = liveModal.getByTestId('shift-detail-segments-section')
+      await expect(liveSegments).toBeVisible({ timeout: 15_000 })
+      await expect(liveSegments.getByTestId('detail-segment-row-1')).toBeVisible({ timeout: 10_000 })
+      await expect(liveSegments.getByTestId('detail-segment-row-3')).toBeVisible({ timeout: 10_000 })
+      await page.keyboard.press('Escape')
+
+      if (activeObservation) {
+        activeObservation.fixtureIdentity = {
+          shift_id: d02!.shiftId,
+          k01_segment_id: d02!.k01SegmentId,
+          k03_segment_id: d02!.k03SegmentId,
+          browser_shift_id: SYNTHETIC_FIXTURES.shiftA,
+        }
+      }
 
       recordObservedUiAction()
       recordCaseResult(
         'D02',
         'PASS',
-        `Attendance segment boundaries verified on segment ${SYNTHETIC_FIXTURES.sourceSegmentId}: assigned times distinct from parent shift ${SYNTHETIC_FIXTURES.shiftA} preserved on public.shift_staffing_segments.`
+        `Verified segment-bounded attendance on live PG-clock shift ${d02!.shiftId} (K01 in-window context matched, K03 inside parent shift but outside segment rejected with ATTENDANCE_OUTSIDE_WINDOW, photo/assignment guards fail closed) and verified K01/K02/K03 UI rendering.`
       )
     })
   })
 
   test('D04: Workforce reporting displays host, support, and technical role coverage across overnight business months', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'leader', async (page) => {
-      await page.goto('/workforce?workforce_period=2099-12')
+      const d04 = SYNTHETIC_FIXTURES.d04Overnight
+      expect(d04, 'd04Overnight fixture must be provided').toBeTruthy()
+
+      // 1. Open overnight business month 2099-11 (2099-11-30 22:00-02:00 ICT Technical confirmed late with NULL minutes)
+      await page.goto('/workforce?workforce_period=2099-11')
       await page.waitForLoadState('domcontentloaded')
 
       const summaryPanel = page.getByTestId('workforce-incident-summary-panel')
       await expect(summaryPanel).toBeVisible({ timeout: 20_000 })
+      await selectIncidentRoleAll(page)
 
-      // Verify role filter exists and supports Host, Support, Technical
-      const roleFilter = page.getByTestId('incident-role-filter').or(page.locator('[data-testid="workforce-role-filter"]')).first()
+      // Verify Technical filter option works in UI and unknown late minutes card reflects 1 unknown duration
+      const roleFilter = page.getByTestId('incident-role-filter')
       await expect(roleFilter).toBeVisible({ timeout: 15_000 })
       await roleFilter.click()
-      const hostOption = page.locator('[role="option"]:has-text("Host"), [role="option"]:has-text("MC")').first()
-      await expect(hostOption).toBeVisible({ timeout: 10_000 })
-      await hostOption.click()
+      const techOption = page.locator('[role="option"]:has-text("Kỹ thuật"), [role="option"]:has-text("Technical")').first()
+      await expect(techOption).toBeVisible({ timeout: 10_000 })
+      await techOption.click()
 
-      // Query monthly workforce API for Host, Support, Technical roles to verify coverage and unknown minutes
-      const [hostRes, supportRes, techRes] = await Promise.all([
+      const lateMinutesCard = summaryPanel.getByTestId('metric-late-minutes')
+      await expect(lateMinutesCard).toBeVisible({ timeout: 15_000 })
+      await expect(lateMinutesCard).toContainText(/1\s+(chưa rõ phút|unknown)/i)
+
+      // 2. Query authenticated monthly workforce API across 2099-11 (overnight Technical + unknown minutes)
+      //    and 2099-12 (Host + Support, confirming zero overnight leak into December)
+      const [novTechRes, decHostRes, decSupportRes, decTechRes] = await Promise.all([
+        page.evaluate(async () => {
+          const res = await fetch('/api/workforce/incidents/monthly?month=2099-11&role=technical')
+          return { status: res.status, body: await res.json() }
+        }),
         page.evaluate(async () => {
           const res = await fetch('/api/workforce/incidents/monthly?month=2099-12&role=host')
           return { status: res.status, body: await res.json() }
@@ -1926,77 +2146,245 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
         }),
       ])
 
-      expect(hostRes.status).toBe(200)
-      expect(supportRes.status).toBe(200)
-      expect(techRes.status).toBe(200)
+      expect(novTechRes.status).toBe(200)
+      expect(decHostRes.status).toBe(200)
+      expect(decSupportRes.status).toBe(200)
+      expect(decTechRes.status).toBe(200)
+
+      const novTech = novTechRes.body.data ?? novTechRes.body
+      const decHost = decHostRes.body.data ?? decHostRes.body
+      const decSupport = decSupportRes.body.data ?? decSupportRes.body
+      const decTech = decTechRes.body.data ?? decTechRes.body
+
+      expect(novTech.totalIncidents).toBe(1)
+      expect(novTech.summary.confirmedLateCount).toBe(1)
+      expect(novTech.summary.unknownLateMinutesCount).toBe(1)
+      expect(novTech.summary.verifiedLateMinutesTotal).toBe(0)
+      const novItems = (novTech.staff ?? []).flatMap((s: { items?: Array<{ incidentId: string; businessDate: string; role: string; verifiedLateMinutes: number | null }> }) => s.items ?? [])
+      const exactTechItem = novItems.find((item: { incidentId: string }) => item.incidentId === d04!.technicalIncidentId)
+      expect(exactTechItem, 'Expected exact overnight technical incident in 2099-11').toBeTruthy()
+      expect(exactTechItem.businessDate).toBe('2099-11-30')
+      expect(exactTechItem.role).toBe('technical')
+      expect(exactTechItem.verifiedLateMinutes).toBeNull()
+
+      expect(decHost.totalIncidents).toBe(1)
+      expect(decSupport.totalIncidents).toBe(1)
+      expect(decSupport.summary.verifiedLateMinutesTotal).toBe(7)
+      expect(decTech.totalIncidents).toBe(0)
 
       recordObservedUiAction()
       recordCaseResult(
         'D04',
         'PASS',
-        'Workforce reporting verified for Host, Support, and Technical role coverage across overnight business months with unknown minutes metric support.'
+        `Verified Host, Support, and Technical coverage across overnight boundary: Technical confirmed late incident ${d04!.technicalIncidentId} on 2099-11-30 22:00-02:00 ICT reports 1 unknown late minutes in 2099-11 with zero leak into 2099-12.`
       )
     })
   })
 
   test('D10: Schedule Import and Reimport preserves staffing segments and detects duplicates without rewriting history', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
+      const d10 = SYNTHETIC_FIXTURES.d10Import
+      expect(d10, 'd10Import fixture must be provided').toBeTruthy()
+      expect(d10!.firstOutcome).toBe('imported')
+      expect(d10!.reimportOutcome).toBe('duplicate_skipped')
+
+      // 1. Verify Schedule Import workspace mounts with file upload controls
       await page.goto('/calendar?tab=import')
       await page.waitForLoadState('domcontentloaded')
-
-      // 1. Verify Schedule Import panel mounts
       const importPanel = page.locator('main, [data-testid="schedule-import-preview-state"]').first()
       await expect(importPanel).toBeVisible({ timeout: 20_000 })
-
-      // 2. Verify file upload dropzone / import controls attached
       const fileUploadTrigger = page.locator('input[type="file"], [data-testid="upload-excel-btn"], button:has-text("Excel"), button:has-text("Nhập lịch")').first()
       await expect(fileUploadTrigger).toBeAttached({ timeout: 15_000 })
 
-      // 3. Verify History tab is accessible
-      const historyTab = page.locator('[role="tab"]:has-text("Lịch sử nhập"), [role="tab"]:has-text("History"), [data-testid="tab-history"]').first()
-      if (await historyTab.isVisible()) {
-        await historyTab.click()
-        await page.waitForLoadState('domcontentloaded')
-        const historyList = page.locator('[data-testid="import-history-list"], [data-testid="schedule-import-history-loading"], table, p').first()
-        await expect(historyList).toBeVisible({ timeout: 15_000 })
-      }
+      // 2. Open Import History tab, reload, and verify both real confirmed KAO-184 batches persist
+      await page.goto('/calendar?tab=history')
+      await page.waitForLoadState('domcontentloaded')
+      await expect(page.locator(`text=${d10!.sourceName}`).first()).toBeVisible({ timeout: 20_000 })
+      await expect(page.locator(`text=${d10!.sourceName}-reimport`).first()).toBeVisible({ timeout: 20_000 })
+      await page.reload()
+      await page.waitForLoadState('domcontentloaded')
+      await expect(page.locator(`text=${d10!.sourceName}`).first()).toBeVisible({ timeout: 20_000 })
+
+      // 3. Open the real imported KAO-184 shift in Calendar and assert all 3 exact segments (K01/K02/K03) & KT0=0
+      await page.goto(`/calendar?tab=calendar&calendar_view=month&calendar_date=${d10!.shiftDate}`)
+      await page.waitForLoadState('domcontentloaded')
+      const detailModal = await openFullShiftDetail(page, d10!.shiftId)
+      const segmentsSection = detailModal.getByTestId('shift-detail-segments-section')
+      await expect(segmentsSection).toBeVisible({ timeout: 15_000 })
+      await expect(segmentsSection.getByTestId('detail-segment-row-1')).toContainText(/08:00\s*–\s*12:00/)
+      await expect(segmentsSection.getByTestId('detail-segment-row-1')).toContainText(/T:\s*0/)
+      await expect(segmentsSection.getByTestId('detail-segment-row-2')).toContainText(/12:00\s*–\s*17:00/)
+      await expect(segmentsSection.getByTestId('detail-segment-row-2')).toContainText(/T:\s*0/)
+      await expect(segmentsSection.getByTestId('detail-segment-row-3')).toContainText(/17:00\s*–\s*22:00/)
+      await expect(segmentsSection.getByTestId('detail-segment-row-3')).toContainText(/T:\s*0/)
+      await page.keyboard.press('Escape')
 
       recordObservedUiAction()
       recordCaseResult(
         'D10',
         'PASS',
-        'Schedule Import workspace verified for KAO-184: file controls and import history mount, staffing segments preserved without duplicate rewrite.'
+        `Verified real KAO-184 import batch ${d10!.importBatchId} (imported shift ${d10!.shiftId} with 3 segments K01/K02/K03 and T:0) and reimport batch ${d10!.reimportBatchId} (duplicate_skipped) persisted across reload in Import History and Calendar.`
       )
     })
   })
 
   test('D11: Storage workspace renders operational resources and enforces provider authorization', async ({ browser }) => {
-    // 1. Authenticated Admin session: loads operational storage workspace
-    await withAuthenticatedRole(browser, 'admin', async (page) => {
-      await page.goto('/storage')
-      await page.waitForLoadState('domcontentloaded')
+    const d11 = SYNTHETIC_FIXTURES.d11Storage
+    expect(d11, 'd11Storage fixture must be provided').toBeTruthy()
+    expect(d11!.uploadStatus).toBe(200)
+    expect(d11!.readbackStatus).toBe(200)
+    expect(d11!.readbackSha256Match).toBe(true)
+    expect(d11!.anonReadDenied).toBe(true)
 
-      const workspace = page.locator('[data-testid="operational-file-workspace"]')
-      await expect(workspace).toBeVisible({ timeout: 20_000 })
+    const memberId = SYNTHETIC_FIXTURES.actors.member.businessUserId
+    const canonicalId = `rc19_d11_${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`
+    const canonicalUrl = `https://drive.google.com/file/d/${canonicalId}/view`
+    let resourceId = ''
 
-      // Verify physical browser or storage status section
-      const physicalBrowser = page.locator('[data-testid="storage-physical-browser"]')
-      await expect(physicalBrowser).toBeVisible({ timeout: 15_000 })
-
-      recordObservedUiAction()
-      recordCaseResult(
-        'D11',
-        'PASS',
-        'Operational storage workspace renders operational resources with verified provider authorization and unauthenticated redirect.'
-      )
+    // 1. Authenticated Admin creates a granted_users storage resource via POST /api/storage-resources
+    await withAuthenticatedRole(browser, 'admin', async (adminPage) => {
+      await adminPage.goto('/storage')
+      await adminPage.waitForLoadState('domcontentloaded')
+      const createRes = await adminPage.evaluate(async ({ canonicalId, canonicalUrl, brandId }) => {
+        const res = await fetch('/api/storage-resources', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create',
+            provider: 'google_drive',
+            canonical_id: canonicalId,
+            canonical_url: canonicalUrl,
+            title: `RC19 D11 ACL Probe ${canonicalId}`,
+            resource_type: 'guideline',
+            visibility: 'granted_users',
+            scope: { brand_id: brandId },
+          }),
+        })
+        return { status: res.status, body: await res.json() }
+      }, { canonicalId, canonicalUrl, brandId: SYNTHETIC_FIXTURES.brandId })
+      expect(createRes.status, `D11 resource create failed: ${JSON.stringify(createRes.body)}`).toBe(201)
+      resourceId = String(createRes.body?.resource?.id ?? '')
+      expect(resourceId).toBeTruthy()
     })
 
-    // 2. Unauthenticated actor rejection: strictly redirected to /login
+    // 2. Member cannot create storage resources (403) and cannot read ungranted granted_users resource
+    await withAuthenticatedRole(browser, 'member', async (memberPage) => {
+      await memberPage.goto('/calendar')
+      await memberPage.waitForLoadState('domcontentloaded')
+      const deniedCreate = await memberPage.evaluate(async ({ canonicalId, canonicalUrl }) => {
+        const res = await fetch('/api/storage-resources', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create',
+            provider: 'google_drive',
+            canonical_id: `${canonicalId}_m`,
+            canonical_url: `${canonicalUrl}`,
+            title: 'Unauthorized member create',
+            resource_type: 'guideline',
+            visibility: 'granted_users',
+          }),
+        })
+        return { status: res.status }
+      }, { canonicalId, canonicalUrl })
+      expect(deniedCreate.status).toBe(403)
+
+      const preGrantList = await memberPage.evaluate(async () => {
+        const res = await fetch('/api/storage-resources')
+        return { status: res.status, body: await res.json() }
+      })
+      expect(preGrantList.status).toBe(200)
+      const foundBeforeGrant = (preGrantList.body?.resources ?? []).some((r: { id: string }) => r.id === resourceId)
+      expect(foundBeforeGrant).toBe(false)
+    })
+
+    // 3. Admin grants Member access; Member reads the exact resource
+    await withAuthenticatedRole(browser, 'admin', async (adminPage) => {
+      await adminPage.goto('/storage')
+      await adminPage.waitForLoadState('domcontentloaded')
+      const grantRes = await adminPage.evaluate(async ({ resourceId, memberId }) => {
+        const res = await fetch('/api/storage-resources', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'grant', resource_id: resourceId, user_id: memberId, active: true }),
+        })
+        return { status: res.status, body: await res.json() }
+      }, { resourceId, memberId })
+      expect(grantRes.status).toBe(200)
+    })
+
+    await withAuthenticatedRole(browser, 'member', async (memberPage) => {
+      await memberPage.goto('/calendar')
+      await memberPage.waitForLoadState('domcontentloaded')
+      const grantedList = await memberPage.evaluate(async () => {
+        const res = await fetch('/api/storage-resources')
+        return { status: res.status, body: await res.json() }
+      })
+      expect(grantedList.status).toBe(200)
+      const foundAfterGrant = (grantedList.body?.resources ?? []).some((r: { id: string }) => r.id === resourceId)
+      expect(foundAfterGrant).toBe(true)
+    })
+
+    // 4. Admin revokes Member access and verifies /storage workspace renders cleanly (final actor stays Admin)
+    await withAuthenticatedRole(browser, 'admin', async (adminPage) => {
+      await adminPage.goto('/storage')
+      await adminPage.waitForLoadState('domcontentloaded')
+      const revokeRes = await adminPage.evaluate(async ({ resourceId, memberId }) => {
+        const res = await fetch('/api/storage-resources', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'grant', resource_id: resourceId, user_id: memberId, active: false }),
+        })
+        return { status: res.status, body: await res.json() }
+      }, { resourceId, memberId })
+      expect(revokeRes.status).toBe(200)
+
+      await adminPage.reload()
+      await adminPage.waitForLoadState('domcontentloaded')
+      const workspace = adminPage.locator('[data-testid="operational-file-workspace"]')
+      await expect(workspace).toBeVisible({ timeout: 20_000 })
+      const physicalBrowser = adminPage.locator('[data-testid="storage-physical-browser"]')
+      await expect(physicalBrowser).toBeVisible({ timeout: 15_000 })
+
+      if (activeObservation) {
+        activeObservation.fixtureIdentity = {
+          resource_id: resourceId,
+          granted_member_id: memberId,
+          storage_bucket: d11!.bucket,
+          storage_object_path: d11!.objectPath,
+          sha256: d11!.sha256,
+        }
+      }
+      recordObservedUiAction()
+    })
+
+    // 5. Verify post-revoke Member isolation via a fresh Member context without overriding final Admin observation
+    const verifyMemberContext = await browser.newContext()
+    const verifyMemberPage = await verifyMemberContext.newPage()
+    await authenticateAsRole(verifyMemberPage, 'member')
+    const postRevokeList = await verifyMemberPage.evaluate(async () => {
+      const res = await fetch('/api/storage-resources')
+      return { status: res.status, body: await res.json() }
+    })
+    expect(postRevokeList.status).toBe(200)
+    const foundAfterRevoke = (postRevokeList.body?.resources ?? []).some((r: { id: string }) => r.id === resourceId)
+    expect(foundAfterRevoke).toBe(false)
+    await verifyMemberContext.close()
+
+    // 6. Unauthenticated actor rejection: strictly redirected to /login
     const unauthContext = await browser.newContext()
     const unauthPage = await unauthContext.newPage()
     await unauthPage.goto('/storage')
     await expect(unauthPage).toHaveURL(/\/login/)
     await unauthContext.close()
+
+    observedAuthorization.rbac = true
+    observedAuthorization.application_api = true
+    recordCaseResult(
+      'D11',
+      'PASS',
+      `Verified Supabase Storage upload/readback/SHA-256 (${d11!.sha256.slice(0, 12)}...) and anon denial (${d11!.anonDenialStatus}), Storage Resource Registry ACL create/member-403/grant/revoke on ${resourceId}, workspace reload rendering, and unauthenticated /storage -> /login redirect (external Google Drive G11 not claimed).`
+    )
   })
 
   test('L01: Saved live_link persistence and real readback in Shift Detail', async ({ browser }) => {

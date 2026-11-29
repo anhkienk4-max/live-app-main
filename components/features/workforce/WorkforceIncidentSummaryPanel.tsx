@@ -376,7 +376,7 @@ export function WorkforceIncidentSummaryPanel({
           {/* Key Metric Cards: 7 distinct operational breakdown cards */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5">
             {/* Card 1: Total Incidents */}
-            <Card className="shadow-2xs">
+            <Card className="shadow-2xs" data-testid="metric-total-incidents">
               <CardHeader className="p-2.5 pb-1">
                 <CardTitle className="text-xs font-medium text-muted-foreground">
                   {isVi ? 'Tổng sự cố' : 'Total Incidents'}
@@ -410,7 +410,7 @@ export function WorkforceIncidentSummaryPanel({
             </Card>
 
             {/* Card 3: Punctuality (Late / Early Leave) */}
-            <Card className="shadow-2xs">
+            <Card className="shadow-2xs" data-testid="metric-punctuality">
               <CardHeader className="p-2.5 pb-1">
                 <CardTitle className="text-xs font-medium text-amber-600">
                   {isVi ? 'Đúng giờ (Trễ/Về sớm)' : 'Punctuality'}
@@ -427,7 +427,7 @@ export function WorkforceIncidentSummaryPanel({
             </Card>
 
             {/* Card 4: Approved Adjustments (Pass / Swap / Reassignment) */}
-            <Card className="shadow-2xs">
+            <Card className="shadow-2xs" data-testid="metric-adjustments">
               <CardHeader className="p-2.5 pb-1">
                 <CardTitle className="text-xs font-medium text-blue-600">
                   {isVi ? 'Điều chỉnh hợp lệ' : 'Adjustments'}
@@ -444,7 +444,7 @@ export function WorkforceIncidentSummaryPanel({
             </Card>
 
             {/* Card 5: Approved Leave (Authorized Absence) */}
-            <Card className="shadow-2xs">
+            <Card className="shadow-2xs" data-testid="metric-authorized-leave">
               <CardHeader className="p-2.5 pb-1">
                 <CardTitle className="text-xs font-medium text-sky-600">
                   {isVi ? 'Nghỉ phép có phép' : 'Authorized Leave'}
@@ -461,7 +461,7 @@ export function WorkforceIncidentSummaryPanel({
             </Card>
 
             {/* Card 6: Verified Late Minutes */}
-            <Card className="shadow-2xs">
+            <Card className="shadow-2xs" data-testid="metric-late-minutes">
               <CardHeader className="p-2.5 pb-1">
                 <CardTitle className="text-xs font-medium text-muted-foreground">
                   {isVi ? 'Phút trễ xác minh' : 'Late Minutes'}
@@ -478,7 +478,7 @@ export function WorkforceIncidentSummaryPanel({
             </Card>
 
             {/* Card 7: Affected Staff & Shifts */}
-            <Card className="shadow-2xs">
+            <Card className="shadow-2xs" data-testid="metric-coverage">
               <CardHeader className="p-2.5 pb-1">
                 <CardTitle className="text-xs font-medium text-muted-foreground">
                   {isVi ? 'Độ phủ ca / NS' : 'Coverage'}

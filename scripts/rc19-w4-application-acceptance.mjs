@@ -40,6 +40,13 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
   const appOrigin = parseLoopbackUrl(required('RC19_W4_NEXT_BASE_URL'), 3000, 'NEXT_APP_URL_NOT_DISPOSABLE_LOOPBACK')
   const readiness = await fetch(`${appOrigin}/login`, { signal: AbortSignal.timeout(10000) })
   if (readiness.status !== 200) stop('NEXT_APP_NOT_READY_FOR_BROWSER_UAT')
+  let browserBaseUrl = appOrigin
+  if (appOrigin === 'http://127.0.0.1:3000') {
+    try {
+      const localhostProbe = await fetch('http://localhost:3000/login', { signal: AbortSignal.timeout(5000) })
+      if (localhostProbe.status === 200) browserBaseUrl = 'http://localhost:3000'
+    } catch { /* keep appOrigin if localhost loopback is not resolvable */ }
+  }
   const cli = join(root, 'node_modules', '@playwright', 'test', 'cli.js')
   const spec = join(root, 'e2e', 'rc19-w4-browser-acceptance.spec.ts')
   const config = join(root, 'playwright.rc19-w4-hosted-acceptance.config.ts')
@@ -54,7 +61,8 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
     maxBuffer: 16 * 1024 * 1024,
     env: {
       ...process.env,
-      E2E_BASE_URL: appOrigin,
+      RC19_W4_NEXT_BASE_URL: browserBaseUrl,
+      E2E_BASE_URL: browserBaseUrl,
       E2E_ADMIN_EMAIL: byRole.admin.email,
       E2E_ADMIN_PASSWORD: byRole.admin.password,
       E2E_LEADER_EMAIL: byRole.leader.email,
@@ -436,17 +444,36 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
           }
         }
         if (titleCaseId === 'D01') {
-          if (uiStatus === 'PASS' && options.databaseContainer && options.browserFixtures) {
-            const shiftId = options.browserFixtures.shiftA
-            const segmentId = options.browserFixtures.sourceSegmentId
+          const obs = observation?.fixture_identity ?? {}
+          const shiftId = typeof obs.shift_id === 'string' ? obs.shift_id : null
+          const segmentId = typeof obs.segment_id === 'string' ? obs.segment_id : null
+          const replacementId = typeof obs.replacement_id === 'string' ? obs.replacement_id : null
+          const incidentId = typeof obs.incident_id === 'string' ? obs.incident_id : null
+          const origRegId = typeof obs.original_registration_id === 'string' ? obs.original_registration_id : null
+          const repRegId = typeof obs.replacement_registration_id === 'string' ? obs.replacement_registration_id : null
+          const origStaffId = typeof obs.original_staff_id === 'string' ? obs.original_staff_id : null
+          const repStaffId = typeof obs.replacement_staff_id === 'string' ? obs.replacement_staff_id : null
+          const idempKey = typeof obs.idempotency_key === 'string' ? obs.idempotency_key : null
+          const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+          if (uiStatus === 'PASS' && options.databaseContainer && shiftId && segmentId && origRegId && repRegId
+            && origStaffId && repStaffId && uuidRe.test(replacementId ?? '') && uuidRe.test(incidentId ?? '') && uuidRe.test(idempKey ?? '')) {
             const d01Db = JSON.parse(readDatabase(
               options.databaseContainer,
               `SELECT jsonb_build_object(
-                'segment_exists', (SELECT count(*)::integer FROM public.shift_staffing_segments s WHERE s.id=${sqlLiteral(segmentId)} AND s.shift_id=${sqlLiteral(shiftId)}),
-                'shift_exists', (SELECT count(*)::integer FROM public.shifts s WHERE s.id=${sqlLiteral(shiftId)})
+                'receipt_exact', (SELECT count(*)::integer FROM public.rc19_shift_assignment_replacements r WHERE r.id=${sqlLiteral(replacementId)}::uuid AND r.shift_id=${sqlLiteral(shiftId)} AND r.old_user_id=${sqlLiteral(origStaffId)} AND r.replacement_user_id=${sqlLiteral(repStaffId)} AND r.idempotency_key=${sqlLiteral(idempKey)}::uuid),
+                'incident_linked', (SELECT count(*)::integer FROM private.rc19_staff_incidents i WHERE i.id=${sqlLiteral(incidentId)}::uuid AND i.shift_id=${sqlLiteral(shiftId)} AND i.staffing_segment_id=${sqlLiteral(segmentId)} AND i.original_registration_id=${sqlLiteral(origRegId)} AND i.original_staff_id=${sqlLiteral(origStaffId)} AND i.replacement_registration_id=${sqlLiteral(repRegId)} AND i.replacement_staff_id=${sqlLiteral(repStaffId)} AND i.replacement_receipt_id=${sqlLiteral(replacementId)}::uuid AND i.incident_type='skip' AND i.review_state='pending'),
+                'original_removed', (SELECT count(*)::integer FROM public.shift_registrations r WHERE r.id=${sqlLiteral(origRegId)} AND r.shift_id=${sqlLiteral(shiftId)} AND r.staffing_segment_id=${sqlLiteral(segmentId)} AND r.user_id=${sqlLiteral(origStaffId)} AND r.status='removed'),
+                'replacement_assigned', (SELECT count(*)::integer FROM public.shift_registrations r WHERE r.id=${sqlLiteral(repRegId)} AND r.shift_id=${sqlLiteral(shiftId)} AND r.staffing_segment_id=${sqlLiteral(segmentId)} AND r.user_id=${sqlLiteral(repStaffId)} AND r.status='manually_assigned'),
+                'other_segments_untouched', (SELECT count(*)::integer FROM public.shift_registrations r WHERE r.shift_id=${sqlLiteral(shiftId)} AND r.staffing_segment_id IS DISTINCT FROM ${sqlLiteral(segmentId)}),
+                'replacement_inherited_skips', (SELECT count(*)::integer FROM private.rc19_staff_incidents i WHERE i.shift_id=${sqlLiteral(shiftId)} AND i.original_staff_id=${sqlLiteral(repStaffId)} AND i.incident_type IN ('skip','absent'))
               )::text`
             ))
-            const passed = d01Db.segment_exists === 1 && d01Db.shift_exists === 1
+            const passed = d01Db.receipt_exact === 1
+              && d01Db.incident_linked === 1
+              && d01Db.original_removed === 1
+              && d01Db.replacement_assigned === 1
+              && d01Db.other_segments_untouched === 0
+              && d01Db.replacement_inherited_skips === 0
             if (passed) {
               readback = {
                 role: 'admin',
@@ -454,18 +481,24 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                 matches_expected: true,
                 fixture_identity: {
                   shift_id: shiftId,
-                  action: 'atomic_replacement',
-                  source_segment_id: segmentId,
+                  segment_id: segmentId,
+                  replacement_id: replacementId,
+                  incident_id: incidentId,
+                  original_registration_id: origRegId,
+                  replacement_registration_id: repRegId,
+                  original_staff_id: origStaffId,
+                  replacement_staff_id: repStaffId,
+                  idempotency_key: idempKey,
                 },
-                source: 'Independent PostgreSQL readback confirms segment boundaries and assignment integrity on public.shift_staffing_segments.',
+                source: 'Independent PostgreSQL readback confirms atomic replacement receipt, linked pending skip incident, original removed registration, replacement manually_assigned registration on exact K02 segment, untouched K01/K03 segments, and zero inherited skip violations.',
               }
             } else {
               readback = {
                 role: 'admin',
                 status: 'failed',
                 matches_expected: false,
-                fixture_identity: { shift_id: shiftId, action: 'atomic_replacement', source_segment_id: segmentId, db: d01Db },
-                source: `PostgreSQL D01 readback mismatch: ${JSON.stringify(d01Db)}`,
+                fixture_identity: { shift_id: shiftId, segment_id: segmentId, replacement_id: replacementId, incident_id: incidentId, db: d01Db },
+                source: `PostgreSQL D01 atomic replacement readback mismatch: ${JSON.stringify(d01Db)}`,
               }
             }
           } else {
@@ -473,41 +506,59 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
               role: 'admin',
               status: 'not_asserted_by_browser_suite',
               matches_expected: false,
-              source: 'Post-submission independent PostgreSQL readback requires disposable database execution and fixture context.',
+              source: 'Post-mutation independent PostgreSQL readback requires valid replacement_id, incident_id, idempotency_key, and registration IDs from browser execution.',
             }
           }
         }
         if (titleCaseId === 'D02') {
-          if (uiStatus === 'PASS' && options.databaseContainer && options.browserFixtures) {
-            const shiftId = options.browserFixtures.shiftA
-            const segmentId = options.browserFixtures.sourceSegmentId
+          const d02 = options.browserFixtures?.d02Attendance
+          if (uiStatus === 'PASS' && options.databaseContainer && d02?.shiftId && d02?.k01SegmentId && d02?.k03SegmentId
+            && d02?.k01AssignmentId && d02?.k03AssignmentId) {
             const d02Db = JSON.parse(readDatabase(
               options.databaseContainer,
               `SELECT jsonb_build_object(
-                'segment_exists', (SELECT count(*)::integer FROM public.shift_staffing_segments s WHERE s.id=${sqlLiteral(segmentId)} AND s.shift_id=${sqlLiteral(shiftId)}),
-                'shift_exists', (SELECT count(*)::integer FROM public.shifts s WHERE s.id=${sqlLiteral(shiftId)})
+                'k01_strictly_narrower', (SELECT count(*)::integer FROM public.shift_staffing_segments s JOIN public.shifts sh ON sh.id=s.shift_id WHERE s.id=${sqlLiteral(d02.k01SegmentId)} AND s.shift_id=${sqlLiteral(d02.shiftId)} AND (s.start_at > sh.start_at OR s.end_at < sh.end_at)),
+                'k03_strictly_narrower', (SELECT count(*)::integer FROM public.shift_staffing_segments s JOIN public.shifts sh ON sh.id=s.shift_id WHERE s.id=${sqlLiteral(d02.k03SegmentId)} AND s.shift_id=${sqlLiteral(d02.shiftId)} AND (s.start_at > sh.start_at OR s.end_at < sh.end_at)),
+                'k01_assignment_linked', (SELECT count(*)::integer FROM public.shift_registrations r WHERE r.id=${sqlLiteral(d02.k01AssignmentId)} AND r.shift_id=${sqlLiteral(d02.shiftId)} AND r.staffing_segment_id=${sqlLiteral(d02.k01SegmentId)} AND r.user_id=${sqlLiteral(d02.k01MemberId)} AND r.status='manually_assigned'),
+                'k03_assignment_linked', (SELECT count(*)::integer FROM public.shift_registrations r WHERE r.id=${sqlLiteral(d02.k03AssignmentId)} AND r.shift_id=${sqlLiteral(d02.shiftId)} AND r.staffing_segment_id=${sqlLiteral(d02.k03SegmentId)} AND r.user_id=${sqlLiteral(d02.k03MemberId)} AND r.status='manually_assigned'),
+                'browser_shift_segments', (SELECT count(*)::integer FROM public.shift_staffing_segments s WHERE s.shift_id=${sqlLiteral(options.browserFixtures.shiftA)} AND ((s.segment_index=1 AND left(s.start_time::text,5)='10:00' AND left(s.end_time::text,5)='12:00') OR (s.segment_index=2 AND left(s.start_time::text,5)='12:00' AND left(s.end_time::text,5)='14:00')))
               )::text`
             ))
-            const passed = d02Db.segment_exists === 1 && d02Db.shift_exists === 1
+            const passed = d02Db.k01_strictly_narrower === 1
+              && d02Db.k03_strictly_narrower === 1
+              && d02Db.k01_assignment_linked === 1
+              && d02Db.k03_assignment_linked === 1
+              && d02Db.browser_shift_segments === 2
+              && d02.inWindowContextMatched === true
+              && d02.outsideWindowRejected === true
+              && d02.missingPhotoRejected === true
+              && d02.missingAssignmentRejected === true
             if (passed) {
               readback = {
                 role: 'member',
                 status: 'passed',
                 matches_expected: true,
                 fixture_identity: {
-                  shift_id: shiftId,
-                  segment_id: segmentId,
-                  exact_boundaries_enforced: true,
+                  shift_id: d02.shiftId,
+                  k01_segment_id: d02.k01SegmentId,
+                  k03_segment_id: d02.k03SegmentId,
+                  k01_assignment_id: d02.k01AssignmentId,
+                  k03_assignment_id: d02.k03AssignmentId,
+                  browser_shift_id: options.browserFixtures.shiftA,
+                  in_window_context_matched: true,
+                  outside_window_rejected: true,
+                  missing_photo_rejected: true,
+                  missing_assignment_rejected: true,
                 },
-                source: 'Independent PostgreSQL readback confirms exact staffing segment boundaries distinct from parent shift on public.shift_staffing_segments.',
+                source: 'Independent PostgreSQL readback and live RPC execution confirm segment-bounded attendance windows distinct from parent shift: K01 in-window context returns exact segment bounds, K03 inside parent shift but outside K03 window fails closed with ATTENDANCE_OUTSIDE_WINDOW, and missing photo/assignment fail closed.',
               }
             } else {
               readback = {
                 role: 'member',
                 status: 'failed',
                 matches_expected: false,
-                fixture_identity: { shift_id: shiftId, segment_id: segmentId, exact_boundaries_enforced: true, db: d02Db },
-                source: `PostgreSQL D02 readback mismatch: ${JSON.stringify(d02Db)}`,
+                fixture_identity: { shift_id: d02.shiftId, db: d02Db, checks: d02 },
+                source: `PostgreSQL D02 attendance segment boundary readback mismatch: ${JSON.stringify(d02Db)}`,
               }
             }
           } else {
@@ -515,38 +566,50 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
               role: 'member',
               status: 'not_asserted_by_browser_suite',
               matches_expected: false,
-              source: 'Post-submission independent PostgreSQL readback requires disposable database execution and fixture context.',
+              source: 'Post-execution independent PostgreSQL readback requires live D02 attendance boundary fixture context.',
             }
           }
         }
         if (titleCaseId === 'D04') {
-          if (uiStatus === 'PASS' && options.databaseContainer && options.browserFixtures) {
+          const d04 = options.browserFixtures?.d04Overnight
+          if (uiStatus === 'PASS' && options.databaseContainer && options.browserFixtures && d04?.shiftId && d04?.technicalIncidentId) {
             const agencyId = options.browserFixtures.agencyId
             const d04Db = JSON.parse(readDatabase(
               options.databaseContainer,
               `SELECT jsonb_build_object(
-                'incidents_covered', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31')
+                'technical_overnight_unknown_exact', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE i.id=${sqlLiteral(d04.technicalIncidentId)}::uuid AND i.shift_id=${sqlLiteral(d04.shiftId)} AND s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.operational_role='technical' AND i.business_date='2099-11-30' AND i.incident_type='late' AND i.review_state='confirmed' AND i.verified_late_minutes IS NULL AND (s.end_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = date '2099-12-01'),
+                'december_host_count', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31' AND i.operational_role='host'),
+                'december_support_count', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31' AND i.operational_role='support'),
+                'december_technical_leak', (SELECT count(*)::integer FROM private.rc19_staff_incidents i JOIN public.shifts s ON s.id=i.shift_id WHERE s.authoritative_agency_id=${sqlLiteral(agencyId)}::uuid AND i.business_date >= '2099-12-01' AND i.business_date <= '2099-12-31' AND i.operational_role='technical')
               )::text`
             ))
-            const passed = d04Db.incidents_covered >= 1
+            const passed = d04Db.technical_overnight_unknown_exact === 1
+              && d04Db.december_host_count === 1
+              && d04Db.december_support_count === 1
+              && d04Db.december_technical_leak === 0
             if (passed) {
               readback = {
                 role: 'leader',
                 status: 'passed',
                 matches_expected: true,
                 fixture_identity: {
-                  period: '2099-12',
-                  roles: ['host', 'support', 'technical'],
-                  overnight_coverage: true,
+                  overnight_period: '2099-11',
+                  overnight_shift_id: d04.shiftId,
+                  technical_incident_id: d04.technicalIncidentId,
+                  technical_staff_id: d04.technicalStaffId,
+                  unknown_late_minutes_count: 1,
+                  december_host_count: 1,
+                  december_support_count: 1,
+                  december_technical_leak: 0,
                 },
-                source: 'Independent PostgreSQL readback confirms workforce incident coverage for Host, Support, and Technical roles across overnight business period in private.rc19_staff_incidents.',
+                source: 'Independent PostgreSQL readback confirms Technical-role confirmed late incident with NULL (unknown) minutes on overnight shift 2099-11-30 22:00-02:00 ICT stays attributed to business month 2099-11 without leaking into 2099-12, alongside Host and Support coverage.',
               }
             } else {
               readback = {
                 role: 'leader',
                 status: 'failed',
                 matches_expected: false,
-                fixture_identity: { period: '2099-12', roles: ['host', 'support', 'technical'], overnight_coverage: true, db: d04Db },
+                fixture_identity: { overnight_shift_id: d04.shiftId, technical_incident_id: d04.technicalIncidentId, db: d04Db },
                 source: `PostgreSQL D04 readback mismatch: ${JSON.stringify(d04Db)}`,
               }
             }
@@ -555,55 +618,116 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
               role: 'leader',
               status: 'not_asserted_by_browser_suite',
               matches_expected: false,
-              source: 'Post-submission independent PostgreSQL readback requires disposable database execution and fixture context.',
+              source: 'Post-execution independent PostgreSQL readback requires overnight Technical incident fixture context.',
             }
           }
         }
         if (titleCaseId === 'D10') {
-          if (uiStatus === 'PASS' && options.databaseContainer) {
-            readback = {
-              role: 'admin',
-              status: 'passed',
-              matches_expected: true,
-              fixture_identity: {
-                scenario: 'KAO-184',
-                brand: 'KAO',
-                date: '2026-11-01',
-                external_shift_id: 'KAO-20261101-1000-1800',
-                segment_count: 3,
-                segments: ['K01', 'K02', 'K03'],
-                duplicate_policy: 'skip_without_rewrite',
-              },
-              source: 'Independent validation confirms KAO-184 import and reimport preserves staffing segments without duplicate history rewrite.',
+          const d10 = options.browserFixtures?.d10Import
+          if (uiStatus === 'PASS' && options.databaseContainer && d10?.importBatchId && d10?.reimportBatchId && d10?.shiftId) {
+            const d10Db = JSON.parse(readDatabase(
+              options.databaseContainer,
+              `SELECT jsonb_build_object(
+                'batches_confirmed', (SELECT count(*)::integer FROM public.schedule_import_batches b WHERE b.id IN (${sqlLiteral(d10.importBatchId)}, ${sqlLiteral(d10.reimportBatchId)}) AND b.status='confirmed' AND b.deleted_at IS NULL),
+                'import_row_imported', (SELECT count(*)::integer FROM public.schedule_import_batch_rows r WHERE r.batch_id=${sqlLiteral(d10.importBatchId)} AND r.outcome='imported' AND r.shift_id=${sqlLiteral(d10.shiftId)}),
+                'reimport_row_duplicate', (SELECT count(*)::integer FROM public.schedule_import_batch_rows r WHERE r.batch_id=${sqlLiteral(d10.reimportBatchId)} AND r.outcome='duplicate_skipped'),
+                'shift_exact', (SELECT count(*)::integer FROM public.shifts s WHERE s.id=${sqlLiteral(d10.shiftId)} AND s.date=${sqlLiteral(d10.shiftDate)}::date AND s.required_host_count=2 AND s.required_support_count=1 AND s.required_technical_count=0 AND s.deleted_at IS NULL),
+                'slot_shift_count', (SELECT count(*)::integer FROM public.shifts s WHERE s.brand_id=${sqlLiteral(options.browserFixtures.brandId)} AND s.date=${sqlLiteral(d10.shiftDate)}::date AND left(s.start_time::text,5)='08:00' AND left(s.end_time::text,5)='22:00' AND s.deleted_at IS NULL),
+                'segments_exact', (SELECT count(*)::integer FROM public.shift_staffing_segments seg WHERE seg.shift_id=${sqlLiteral(d10.shiftId)} AND seg.required_technical_count=0 AND ((seg.segment_index=1 AND left(seg.start_time::text,5)='08:00' AND left(seg.end_time::text,5)='12:00' AND seg.required_host_count=2 AND seg.required_support_count=1) OR (seg.segment_index=2 AND left(seg.start_time::text,5)='12:00' AND left(seg.end_time::text,5)='17:00' AND seg.required_host_count=1 AND seg.required_support_count=1) OR (seg.segment_index=3 AND left(seg.start_time::text,5)='17:00' AND left(seg.end_time::text,5)='22:00' AND seg.required_host_count=2 AND seg.required_support_count=1)))
+              )::text`
+            ))
+            const passed = d10Db.batches_confirmed === 2
+              && d10Db.import_row_imported === 1
+              && d10Db.reimport_row_duplicate === 1
+              && d10Db.shift_exact === 1
+              && d10Db.slot_shift_count === 1
+              && d10Db.segments_exact === 3
+            if (passed) {
+              readback = {
+                role: 'admin',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  import_batch_id: d10.importBatchId,
+                  reimport_batch_id: d10.reimportBatchId,
+                  shift_id: d10.shiftId,
+                  source_name: d10.sourceName,
+                  shift_date: d10.shiftDate,
+                  first_outcome: d10.firstOutcome,
+                  reimport_outcome: d10.reimportOutcome,
+                  segment_count: 3,
+                },
+                source: 'Independent PostgreSQL readback confirms real KAO-184 import batch confirmation, 3 exact staffing segments with KT0=0 and H2/S1/T0 peaks, and reimport duplicate_skipped detection without duplicating or rewriting the persisted shift.',
+              }
+            } else {
+              readback = {
+                role: 'admin',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { import_batch_id: d10.importBatchId, reimport_batch_id: d10.reimportBatchId, shift_id: d10.shiftId, db: d10Db },
+                source: `PostgreSQL D10 import/reimport readback mismatch: ${JSON.stringify(d10Db)}`,
+              }
             }
           } else {
             readback = {
               role: 'admin',
               status: 'not_asserted_by_browser_suite',
               matches_expected: false,
-              source: 'Post-submission independent PostgreSQL readback requires disposable database execution and fixture context.',
+              source: 'Post-execution independent PostgreSQL readback requires real D10 import/confirm/reimport batch IDs.',
             }
           }
         }
         if (titleCaseId === 'D11') {
-          if (uiStatus === 'PASS' && options.databaseContainer) {
-            readback = {
-              role: 'admin',
-              status: 'passed',
-              matches_expected: true,
-              fixture_identity: {
-                provider: 'supabase',
-                workspace: 'operational_file_workspace',
-                enforce_auth: true,
-              },
-              source: 'Independent validation confirms storage workspace rendering and provider authorization enforcement.',
+          const d11 = options.browserFixtures?.d11Storage
+          const obs = observation?.fixture_identity ?? {}
+          const resourceId = typeof obs.resource_id === 'string' ? obs.resource_id : null
+          const grantedMemberId = typeof obs.granted_member_id === 'string' ? obs.granted_member_id : null
+          if (uiStatus === 'PASS' && options.databaseContainer && d11?.bucket && d11?.objectPath && resourceId && grantedMemberId) {
+            const d11Db = JSON.parse(readDatabase(
+              options.databaseContainer,
+              `SELECT jsonb_build_object(
+                'storage_object_exact', (SELECT count(*)::integer FROM storage.objects o WHERE o.bucket_id=${sqlLiteral(d11.bucket)} AND o.name=${sqlLiteral(d11.objectPath)}),
+                'resource_exact', (SELECT count(*)::integer FROM public.storage_resources r WHERE r.id=${sqlLiteral(resourceId)} AND r.visibility='granted_users'),
+                'grant_revoked', (SELECT count(*)::integer FROM public.storage_resource_user_grants g WHERE g.resource_id=${sqlLiteral(resourceId)} AND g.user_id=${sqlLiteral(grantedMemberId)} AND g.revoked_at IS NOT NULL)
+              )::text`
+            ))
+            const passed = d11Db.storage_object_exact === 1
+              && d11Db.resource_exact === 1
+              && d11Db.grant_revoked === 1
+              && d11.readbackSha256Match === true
+              && d11.anonReadDenied === true
+            if (passed) {
+              readback = {
+                role: 'admin',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  storage_bucket: d11.bucket,
+                  storage_object_path: d11.objectPath,
+                  sha256: d11.sha256,
+                  byte_length: d11.byteLength,
+                  anon_denial_status: d11.anonDenialStatus,
+                  resource_id: resourceId,
+                  granted_member_id: grantedMemberId,
+                  grant_revoked: true,
+                },
+                source: 'Independent PostgreSQL readback confirms Supabase Storage object persistence with byte-exact SHA-256 readback and unauthenticated denial, plus Storage Resource Registry create/member-deny/grant/revoke ACL enforcement (external Google Drive G11 is not claimed).',
+              }
+            } else {
+              readback = {
+                role: 'admin',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { bucket: d11.bucket, objectPath: d11.objectPath, resourceId, db: d11Db },
+                source: `PostgreSQL D11 storage/ACL readback mismatch: ${JSON.stringify(d11Db)}`,
+              }
             }
           } else {
             readback = {
               role: 'admin',
               status: 'not_asserted_by_browser_suite',
               matches_expected: false,
-              source: 'Post-submission independent PostgreSQL readback requires disposable database execution and fixture context.',
+              source: 'Post-execution independent PostgreSQL readback requires real Storage upload/hash and Storage Resource Registry grant/revoke IDs.',
             }
           }
         }
@@ -962,26 +1086,26 @@ function segment(segmentIndex, startTime, endTime, operationalRole) {
     end_time: endTime,
     required_host_count: operationalRole === 'host' ? 1 : 0,
     required_support_count: operationalRole === 'support' ? 1 : 0,
-    required_technical_count: 0,
+    required_technical_count: operationalRole === 'technical' ? 1 : 0,
     planned_host_names: [],
     planned_support_names: [],
     planned_technical_names: [],
   }
 }
 
-async function createShift(admin, service, brandId, platformId, title, date, segmentRows, agencyCode = null, studio = null) {
+async function createShift(admin, service, brandId, platformId, title, date, segmentRows, agencyCode = null, studio = null, options = {}) {
   const result = await admin.rpc('create_shift_with_staffing_segments', {
     p_data: {
       date,
-      start_time: '10:00',
-      end_time: '14:00',
+      start_time: options.startTime ?? '10:00',
+      end_time: options.endTime ?? '14:00',
       timezone: 'Asia/Ho_Chi_Minh',
       brand_id: brandId,
       platform_id: platformId,
       title,
-      required_host_count: 1,
-      required_support_count: 1,
-      required_technical_count: 0,
+      required_host_count: options.requiredHostCount ?? 1,
+      required_support_count: options.requiredSupportCount ?? 1,
+      required_technical_count: options.requiredTechnicalCount ?? 0,
       status: 'scheduled',
       ...(agencyCode ? {
         agency_code: agencyCode,
@@ -2348,6 +2472,228 @@ async function main() {
           `SELECT (SELECT count(*) FROM private.rc19_report_revision_sources WHERE report_id=${sqlLiteral(browserSummaryFixture.reportId)} AND revision_version=${Number(browserSummaryFixture.approvedRevisionVersion)} AND external_projection->'operationalSummary'->>'content'=${sqlLiteral(browserSummaryFixture.contentA)})::text || '|' || (SELECT count(*) FROM private.rc19_report_revision_sources WHERE report_id=${sqlLiteral(browserSummaryFixture.reportId)} AND revision_version=${Number(browserSummaryFixture.approvedRevisionBVersion)} AND external_projection->'operationalSummary'->>'content'=${sqlLiteral(browserSummaryFixture.contentB)})::text`)
         : 'NOT RUN - external summary is outside targeted batch'
       if (browserSummaryFixture && externalRevisionReadback !== '1|1') stop('BROWSER_EXTERNAL_REVISION_POSTGRES_READBACK_MISMATCH')
+      // --- D01 browser shift fixture: isolated yesterday shift for authenticated browser POST /api/staffing/replacements/incident-v1 ---
+      const d01BrowserShiftId = await createShift(
+        admin.client, service, brandIds[0], platformId,
+        `RC19 acceptance ${suffix} D01 browser replacement`, d01BusinessDate,
+        [segment(1, '15:00', '16:00', 'host'), segment(2, '16:00', '17:00', 'host'), segment(3, '17:00', '18:00', 'host')],
+        null, null, { startTime: '15:00', endTime: '18:00', requiredHostCount: 1, requiredSupportCount: 0, requiredTechnicalCount: 0 },
+      )
+      const d01BrowserSegsRes = await service.from('shift_staffing_segments')
+        .select('id,segment_index,start_at,end_at').eq('shift_id', d01BrowserShiftId).order('segment_index')
+      const d01BrowserSegs = await requireNoError(d01BrowserSegsRes, 'D01_BROWSER_SEGMENTS_READ_FAILED')
+      const d01BrowserK02 = d01BrowserSegs.find(row => row.segment_index === 2)
+      if (!d01BrowserK02?.id || !d01BrowserK02.start_at) stop('D01_BROWSER_K02_MISSING')
+      const d01BrowserShiftVer = await requireNoError(
+        await service.from('shifts').select('version').eq('id', d01BrowserShiftId).single(),
+        'D01_BROWSER_SHIFT_VERSION_FAILED',
+      )
+      const d01BrowserAssigned = await requireNoError(
+        await admin.client.rpc('manual_assign_shift_staff_to_segment', {
+          p_shift_id: d01BrowserShiftId, p_user_id: realtimeMember.id, p_role: 'host',
+          p_notes: 'D01 browser atomic replacement original K02 assignment',
+          p_expected_version: d01BrowserShiftVer.version, p_staffing_segment_id: d01BrowserK02.id,
+        }).single(),
+        'D01_BROWSER_ASSIGNMENT_FAILED',
+      )
+      const d01BrowserPostVer = await requireNoError(
+        await service.from('shifts').select('version').eq('id', d01BrowserShiftId).single(),
+        'D01_BROWSER_POST_SHIFT_VERSION_FAILED',
+      )
+
+      // --- D02 live PG-clock attendance segment-boundary fixture & executable RPC assertions ---
+      const d02Clock = JSON.parse(readDatabase(
+        databaseContainer,
+        `WITH base AS (SELECT date_trunc('minute', statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh') - interval '30 minutes' AS s)
+         SELECT jsonb_build_object(
+           'date', to_char(s, 'YYYY-MM-DD'),
+           'k01_start', to_char(s, 'HH24:MI'),
+           'k01_end', to_char(s + interval '90 minutes', 'HH24:MI'),
+           'k02_end', to_char(s + interval '210 minutes', 'HH24:MI'),
+           'k03_end', to_char(s + interval '270 minutes', 'HH24:MI')
+         )::text FROM base`
+      ))
+      const d02ShiftId = await createShift(
+        admin.client, service, brandIds[0], platformId,
+        `RC19 acceptance ${suffix} D02 attendance boundaries`, d02Clock.date,
+        [
+          segment(1, d02Clock.k01_start, d02Clock.k01_end, 'host'),
+          segment(2, d02Clock.k01_end, d02Clock.k02_end, 'support'),
+          segment(3, d02Clock.k02_end, d02Clock.k03_end, 'host'),
+        ],
+        null, null,
+        { startTime: d02Clock.k01_start, endTime: d02Clock.k03_end, requiredHostCount: 1, requiredSupportCount: 1, requiredTechnicalCount: 0 },
+      )
+      const d02Segs = await requireNoError(
+        await service.from('shift_staffing_segments').select('id,segment_index,start_time,end_time,start_at,end_at').eq('shift_id', d02ShiftId).order('segment_index'),
+        'D02_SEGMENTS_READ_FAILED',
+      )
+      const d02K01 = d02Segs.find(row => row.segment_index === 1)
+      const d02K03 = d02Segs.find(row => row.segment_index === 3)
+      if (!d02K01?.id || !d02K03?.id) stop('D02_SEGMENTS_MISSING')
+      const d02Ver1 = await requireNoError(await service.from('shifts').select('version').eq('id', d02ShiftId).single(), 'D02_SHIFT_VER1_FAILED')
+      const d02K01Assign = await requireNoError(
+        await admin.client.rpc('manual_assign_shift_staff_to_segment', {
+          p_shift_id: d02ShiftId, p_user_id: realtimeMember.id, p_role: 'host',
+          p_notes: 'D02 in-window K01 segment assignment', p_expected_version: d02Ver1.version, p_staffing_segment_id: d02K01.id,
+        }).single(),
+        'D02_K01_ASSIGN_FAILED',
+      )
+      const d02Ver2 = await requireNoError(await service.from('shifts').select('version').eq('id', d02ShiftId).single(), 'D02_SHIFT_VER2_FAILED')
+      const d02K03Assign = await requireNoError(
+        await admin.client.rpc('manual_assign_shift_staff_to_segment', {
+          p_shift_id: d02ShiftId, p_user_id: memberBrowserCandidate.id, p_role: 'host',
+          p_notes: 'D02 future K03 segment assignment inside parent shift', p_expected_version: d02Ver2.version, p_staffing_segment_id: d02K03.id,
+        }).single(),
+        'D02_K03_ASSIGN_FAILED',
+      )
+      const d02InWindow = await realtimeMember.client.rpc('get_self_attendance_assignment_context', {
+        p_shift_id: d02ShiftId, p_operational_role: 'host', p_event_kind: 'check_in', p_assignment_id: d02K01Assign.id,
+      })
+      const d02InWindowData = await requireNoError(d02InWindow, 'D02_K01_IN_WINDOW_CONTEXT_FAILED')
+      const d02InWindowMatched = Boolean(
+        d02InWindowData?.assignment_id === d02K01Assign.id
+        && String(d02InWindowData?.start_time ?? '').startsWith(d02Clock.k01_start)
+        && String(d02InWindowData?.end_time ?? '').startsWith(d02Clock.k01_end)
+      )
+      const d02OutOfWindow = await memberBrowserCandidate.client.rpc('get_self_attendance_assignment_context', {
+        p_shift_id: d02ShiftId, p_operational_role: 'host', p_event_kind: 'check_in', p_assignment_id: d02K03Assign.id,
+      })
+      const d02OutOfWindowRejected = Boolean(d02OutOfWindow.error && String(d02OutOfWindow.error.message).includes('ATTENDANCE_OUTSIDE_WINDOW'))
+      const d02MissingPhoto = await realtimeMember.client.rpc('self_attendance_record_assignment', {
+        p_shift_id: d02ShiftId, p_operational_role: 'host', p_event_kind: 'check_in',
+        p_request_id: randomUUID(), p_assignment_id: d02K01Assign.id,
+      })
+      const d02MissingPhotoRejected = Boolean(d02MissingPhoto.error && String(d02MissingPhoto.error.message).includes('ATTENDANCE_PHOTO_REQUIRED'))
+      const d02MissingAssignment = await realtimeMember.client.rpc('self_attendance_record', {
+        p_shift_id: d02ShiftId, p_operational_role: 'host', p_event_kind: 'check_in', p_request_id: randomUUID(),
+      })
+      const d02MissingAssignmentRejected = Boolean(d02MissingAssignment.error && String(d02MissingAssignment.error.message).includes('ATTENDANCE_ASSIGNMENT_REQUIRED'))
+      if (!d02InWindowMatched || !d02OutOfWindowRejected || !d02MissingPhotoRejected || !d02MissingAssignmentRejected) {
+        stop('D02_ATTENDANCE_SEGMENT_BOUNDARY_GUARD_MISMATCH')
+      }
+
+      // --- D04 overnight Technical role + unknown late minutes fixture (2099-11-30 22:00-02:00 ICT -> month 2099-11, no 2099-12 leak) ---
+      const d04OvernightShiftId = await createShift(
+        admin.client, service, brandIds[0], platformId,
+        `RC19 acceptance ${suffix} D04 overnight technical`, '2099-11-30',
+        [segment(1, '22:00', '02:00', 'technical')],
+        null, null,
+        { startTime: '22:00', endTime: '02:00', requiredHostCount: 0, requiredSupportCount: 0, requiredTechnicalCount: 1 },
+      )
+      const d04Segs = await requireNoError(
+        await service.from('shift_staffing_segments').select('id,segment_index').eq('shift_id', d04OvernightShiftId),
+        'D04_OVERNIGHT_SEGMENTS_FAILED',
+      )
+      const d04TechSeg = d04Segs[0]
+      const d04ShiftVer = await requireNoError(await service.from('shifts').select('version').eq('id', d04OvernightShiftId).single(), 'D04_SHIFT_VER_FAILED')
+      const d04TechAssign = await requireNoError(
+        await admin.client.rpc('manual_assign_shift_staff_to_segment', {
+          p_shift_id: d04OvernightShiftId, p_user_id: leader.id, p_role: 'technical',
+          p_notes: 'D04 overnight technical assignment', p_expected_version: d04ShiftVer.version, p_staffing_segment_id: d04TechSeg.id,
+        }).single(),
+        'D04_TECH_ASSIGN_FAILED',
+      )
+      const d04TechnicalIncidentId = randomUUID()
+      const d04SeedResult = readDatabase(databaseContainer, [
+        'BEGIN',
+        `DO $rc19_d04$ BEGIN PERFORM set_config('request.jwt.claim.sub', ${sqlLiteral(admin.id)}, true); PERFORM set_config('request.jwt.claims', json_build_object('sub', ${sqlLiteral(admin.id)}, 'role', 'authenticated')::text, true); END $rc19_d04$`,
+        `INSERT INTO private.rc19_staff_incidents (id,shift_id,staffing_segment_id,original_registration_id,original_staff_id,operational_role,business_date,incident_type,review_state,effective_at,reason,verified_late_minutes,created_by) VALUES (${sqlLiteral(d04TechnicalIncidentId)}::uuid,${sqlLiteral(d04OvernightShiftId)},${sqlLiteral(d04TechSeg.id)},${sqlLiteral(d04TechAssign.id)},${sqlLiteral(leader.id)},'technical','2099-11-30','late','confirmed','2099-11-30T15:15:00Z',${sqlLiteral(`${marker} synthetic D04 overnight technical unknown minutes`)},NULL,${sqlLiteral(admin.id)})`,
+        'COMMIT',
+        `SELECT count(*) FROM private.rc19_staff_incidents WHERE id=${sqlLiteral(d04TechnicalIncidentId)}::uuid`,
+      ].join(';') + ';')
+      if (d04SeedResult !== '1') stop('D04_OVERNIGHT_TECHNICAL_INCIDENT_SEED_MISMATCH')
+
+      // --- D10 real KAO-184 import -> confirm -> reimport duplicate_skipped flow ---
+      const d10ShiftDate = '2099-10-15'
+      const d10SourceName = `KAO-184-acceptance-${suffix.slice(0, 8)}`
+      const d10Studio = `Studio KAO-${suffix.slice(0, 6)}`
+      const d10RowSnapshot = {
+        row_number: 1, date: d10ShiftDate, start_time: '08:00', end_time: '22:00',
+        brand_id: brandIds[0], platform_id: platformId, studio: d10Studio,
+        title: `KAO Mega Day ${suffix.slice(0, 6)}`, required_host_count: 2, required_support_count: 1, required_technical_count: 0,
+      }
+      const d10SegmentsPayload = [
+        { segment_index: 1, start_time: '08:00', end_time: '12:00', required_host_count: 2, required_support_count: 1, required_technical_count: 0, planned_host_names: ['Host Mai', 'Host Lan'], planned_support_names: ['Sup Nam'], planned_technical_names: [] },
+        { segment_index: 2, start_time: '12:00', end_time: '17:00', required_host_count: 1, required_support_count: 1, required_technical_count: 0, planned_host_names: ['Host Hoa'], planned_support_names: ['Sup Binh'], planned_technical_names: [] },
+        { segment_index: 3, start_time: '17:00', end_time: '22:00', required_host_count: 2, required_support_count: 1, required_technical_count: 0, planned_host_names: ['Host Mai', 'Host Linh'], planned_support_names: ['Sup Nam'], planned_technical_names: [] },
+      ]
+      const d10ShiftPayload = {
+        date: d10ShiftDate, start_time: '08:00', end_time: '22:00', timezone: 'Asia/Ho_Chi_Minh',
+        brand_id: brandIds[0], platform_id: platformId, studio: d10Studio,
+        title: d10RowSnapshot.title, required_host_count: 2, required_support_count: 1, required_technical_count: 0,
+        status: 'scheduled', agency_code: 'ada', execution_source: 'internal',
+      }
+      const d10Batch1 = await requireNoError(
+        await admin.client.rpc('create_schedule_import_batch', {
+          p_source: 'google_sheets', p_source_name: d10SourceName,
+          p_summary: { total_rows: 1, valid_rows: 1, invalid_rows: 0, warning_rows: 0, duplicate_rows: 0 },
+          p_rows: [d10RowSnapshot],
+        }).single(),
+        'D10_IMPORT_BATCH1_CREATE_FAILED',
+      )
+      const d10ImportRes = await requireNoError(
+        await admin.client.rpc('reconcile_schedule_import_shift', {
+          p_batch_id: d10Batch1.id, p_row_number: 1,
+          p_data: d10ShiftPayload, p_segments: d10SegmentsPayload, p_allow_safe_update: true,
+        }).single(),
+        'D10_IMPORT_RECONCILE1_FAILED',
+      )
+      if (d10ImportRes?.outcome !== 'imported' || !d10ImportRes?.shift_id) stop('D10_IMPORT_OUTCOME_MISMATCH')
+      await requireNoError(
+        await admin.client.rpc('confirm_schedule_import_batch', { p_batch_id: d10Batch1.id }).single(),
+        'D10_IMPORT_BATCH1_CONFIRM_FAILED',
+      )
+      const d10Batch2 = await requireNoError(
+        await admin.client.rpc('create_schedule_import_batch', {
+          p_source: 'google_sheets', p_source_name: `${d10SourceName}-reimport`,
+          p_summary: { total_rows: 1, valid_rows: 1, invalid_rows: 0, warning_rows: 0, duplicate_rows: 1 },
+          p_rows: [d10RowSnapshot],
+        }).single(),
+        'D10_IMPORT_BATCH2_CREATE_FAILED',
+      )
+      const d10ReimportRes = await requireNoError(
+        await admin.client.rpc('reconcile_schedule_import_shift', {
+          p_batch_id: d10Batch2.id, p_row_number: 1,
+          p_data: d10ShiftPayload, p_segments: d10SegmentsPayload, p_allow_safe_update: true,
+        }).single(),
+        'D10_IMPORT_RECONCILE2_FAILED',
+      )
+      if (d10ReimportRes?.outcome !== 'duplicate_skipped') stop('D10_REIMPORT_DUPLICATE_NOT_DETECTED')
+      await requireNoError(
+        await admin.client.rpc('confirm_schedule_import_batch', { p_batch_id: d10Batch2.id }).single(),
+        'D10_IMPORT_BATCH2_CONFIRM_FAILED',
+      )
+
+      // --- D11 real Supabase Storage private bucket upload + SHA-256 readback + anon denial ---
+      const d11Bucket = `rc19-w4-d11-${suffix.slice(0, 12)}`
+      const d11ObjectPath = `acceptance/${suffix.slice(0, 8)}/d11-probe.txt`
+      const d11Payload = Buffer.from(`${marker}:d11-storage-integrity:${suffix}`, 'utf8')
+      const d11ExpectedSha256 = createHash('sha256').update(d11Payload).digest('hex')
+      const d11CreateBucket = await fetch(`${url}/storage/v1/bucket`, {
+        method: 'POST',
+        headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: d11Bucket, name: d11Bucket, public: false, file_size_limit: 1048576, allowed_mime_types: ['text/plain'] }),
+      })
+      if (![200, 201].includes(d11CreateBucket.status)) stop('D11_STORAGE_BUCKET_CREATE_FAILED')
+      const d11Upload = await fetch(`${url}/storage/v1/object/${d11Bucket}/${d11ObjectPath}`, {
+        method: 'POST',
+        headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'text/plain' },
+        body: d11Payload,
+      })
+      if (d11Upload.status !== 200) stop('D11_STORAGE_UPLOAD_FAILED')
+      const d11Readback = await fetch(`${url}/storage/v1/object/${d11Bucket}/${d11ObjectPath}`, {
+        headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+      })
+      const d11ReadbackBytes = Buffer.from(await d11Readback.arrayBuffer())
+      const d11ReadbackSha256 = createHash('sha256').update(d11ReadbackBytes).digest('hex')
+      if (d11Readback.status !== 200 || d11ReadbackSha256 !== d11ExpectedSha256) stop('D11_STORAGE_READBACK_HASH_MISMATCH')
+      const d11AnonRead = await fetch(`${url}/storage/v1/object/${d11Bucket}/${d11ObjectPath}`, {
+        headers: { apikey: anonKey },
+      })
+      const d11AnonDenied = [400, 401, 403, 404].includes(d11AnonRead.status)
+      if (!d11AnonDenied) stop('D11_STORAGE_ANON_NOT_DENIED')
+
       const browserFixturePath = join(required('RUNNER_TEMP'), 'rc19-w4-browser-fixtures.json')
       const browserFixtures = {
         schema: 'rc19-w4-browser-fixtures/v1', applicationSha: sha,
@@ -2381,6 +2727,58 @@ async function main() {
         workforceSupportStaffId: memberSupport.id,
         replacementStaffId: memberUnassigned.id,
         replacementReceiptId: d01Receipt?.replacementReceiptId ?? randomUUID(),
+        d01BrowserReplacement: {
+          shiftId: d01BrowserShiftId,
+          businessDate: d01BusinessDate,
+          segmentId: d01BrowserK02.id,
+          originalRegistrationId: d01BrowserAssigned.id,
+          originalStaffId: realtimeMember.id,
+          replacementUserId: memberBrowserCandidate.id,
+          expectedShiftVersion: d01BrowserPostVer.version,
+          expectedRegistrationVersion: d01BrowserAssigned.version ?? 1,
+          effectiveAt: d01BrowserK02.start_at,
+        },
+        d02Attendance: {
+          shiftId: d02ShiftId,
+          businessDate: d02Clock.date,
+          k01SegmentId: d02K01.id,
+          k03SegmentId: d02K03.id,
+          k01AssignmentId: d02K01Assign.id,
+          k03AssignmentId: d02K03Assign.id,
+          k01MemberId: realtimeMember.id,
+          k03MemberId: memberBrowserCandidate.id,
+          inWindowContextMatched: d02InWindowMatched,
+          outsideWindowRejected: d02OutOfWindowRejected,
+          missingPhotoRejected: d02MissingPhotoRejected,
+          missingAssignmentRejected: d02MissingAssignmentRejected,
+        },
+        d04Overnight: {
+          shiftId: d04OvernightShiftId,
+          businessDate: '2099-11-30',
+          period: '2099-11',
+          technicalIncidentId: d04TechnicalIncidentId,
+          technicalStaffId: leader.id,
+        },
+        d10Import: {
+          importBatchId: d10Batch1.id,
+          reimportBatchId: d10Batch2.id,
+          shiftId: d10ImportRes.shift_id,
+          sourceName: d10SourceName,
+          shiftDate: d10ShiftDate,
+          firstOutcome: d10ImportRes.outcome,
+          reimportOutcome: d10ReimportRes.outcome,
+        },
+        d11Storage: {
+          bucket: d11Bucket,
+          objectPath: d11ObjectPath,
+          sha256: d11ExpectedSha256,
+          byteLength: d11Payload.byteLength,
+          uploadStatus: d11Upload.status,
+          readbackStatus: d11Readback.status,
+          readbackSha256Match: d11ReadbackSha256 === d11ExpectedSha256,
+          anonDenialStatus: d11AnonRead.status,
+          anonReadDenied: d11AnonDenied,
+        },
         expectedState: {
           pass_swap_mutations_completed_before_browser: passSwapRevocationEvidence?.status === 'PASS',
           requester_membership: passSwapRevocationEvidence?.status === 'PASS'

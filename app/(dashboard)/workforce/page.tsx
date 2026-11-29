@@ -180,7 +180,7 @@ function WorkforceWorkspace({ currentUser, canViewTeam }: { currentUser: Busines
         <WorkforceIncidentSummaryPanel
           currentUser={currentUser}
           initialPeriod={period}
-          initialRole={role}
+          initialRole={roleParam ?? 'all'}
         />
 
         <WorkforceIndividualView
@@ -290,7 +290,7 @@ function WorkforceWorkspace({ currentUser, canViewTeam }: { currentUser: Busines
       <WorkforceIncidentSummaryPanel
         currentUser={currentUser}
         initialPeriod={period}
-        initialRole={role}
+        initialRole={roleParam ?? 'all'}
         onSelectStaff={handleDrilldownStaff}
       />
 
