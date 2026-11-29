@@ -111,17 +111,26 @@ async function leaderScopeDenial(
   }
 }
 
-function safeQueryReplacements(client: SupabaseClient, shiftId: string) {
+async function safeQueryReplacements(client: SupabaseClient, shiftId: string) {
   try {
     const q = client.from('rc19_shift_assignment_replacements')
     if (q && typeof q.select === 'function') {
-      return q.select('id,old_registration_id,new_registration_id,old_user_id,replacement_user_id,operational_role,effective_at')
+      const res = await q.select('id,old_registration_id,new_registration_id,old_user_id,replacement_user_id,operational_role,effective_at')
         .eq('shift_id', shiftId).limit(201)
+      if (!res?.error && Array.isArray(res?.data) && res.data.length > 0) {
+        return res
+      }
     }
   } catch {
     // Gracefully handle mock clients or legacy databases
   }
-  return Promise.resolve({ data: [], error: null })
+  try {
+    const rpcRes = await client.rpc('rc19_get_shift_assignment_replacements', { p_shift_id: shiftId })
+    if (!rpcRes?.error && Array.isArray(rpcRes?.data) && rpcRes.data.length > 0) {
+      return rpcRes
+    }
+  } catch {}
+  return { data: [], error: null }
 }
 
 export interface SwapRecord {
