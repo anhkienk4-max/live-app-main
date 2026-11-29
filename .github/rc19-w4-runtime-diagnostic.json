@@ -1,9 +1,9 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "ebb651538a283ab7b668fbae6e26d297e7e42a3d",
-  "harness_sha": "0b616f8396a1a21219aa98bbedafdb769f43daa0",
+  "application_sha": "00d2a53a72d14fd45ae9220fca431dba092bea07",
+  "harness_sha": "121acd2e25f62a549e9cd6d73dbb8ae12a7d0bd8",
   "browser_uat_requested": false,
-  "targeted_batch": "SEGMENT_STAFFING_SCOPED_ONLY",
-  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-29-staffing-complete-lock-101"
+  "targeted_batch": "TEMPORAL_PAYROLL_PARTIAL_PROBES",
+  "diagnostic_id": "RC19-W4-runtime-diagnostic-2026-11-29-temporal-b1-b2-98"
 }
