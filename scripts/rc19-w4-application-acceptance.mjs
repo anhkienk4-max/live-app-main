@@ -2710,6 +2710,86 @@ async function main() {
         unknown_late_minutes:true,roster_actual_payroll_unchanged:before===after,overnight_business_date:clock.date}},
         database_readback:{status:'passed',matches_expected:true},negative_authorization:{tested:true,passed:true}}
     })
+  await executeCase('delta-d05-incident-replacement-concurrent-reconciliation', 'Authenticated Admin, Leader and Member',
+    'Reconcile an already confirmed standalone incident with a concurrent emergency replacement; reject conflicting classification, wrong segment, unauthorized actor, stale and reused keys without partial persistence.', async () => {
+      const shiftId=await createShift(admin.client,service,brandIds[0],platformId,
+        `RC19 acceptance ${suffix} D05 dedup`,d01BusinessDate,[segment(1,'06:00','08:00','host')],null,null,
+        {startTime:'06:00',endTime:'08:00',requiredHostCount:1,requiredSupportCount:0,requiredTechnicalCount:0,manualFixture})
+      const bound=readDatabase(databaseContainer,`WITH bound AS (UPDATE public.shifts SET authoritative_agency_id=${sqlLiteral(agencyIds.inScope)}
+        WHERE id=${sqlLiteral(shiftId)} AND status='scheduled' AND status_mode='manual' RETURNING id) SELECT count(*) FROM bound`)
+      if(bound!=='1') stop('D05_DEDUP_AGENCY_BIND_FAILED')
+      const segments=await requireNoError(await service.from('shift_staffing_segments').select('id,start_at,end_at').eq('shift_id',shiftId),'D05_DEDUP_SEGMENTS_FAILED')
+      if(segments.length!==1) stop('D05_DEDUP_SEGMENT_CARDINALITY')
+      const seg=segments[0]
+      const version=async()=>await requireNoError(await service.from('shifts').select('version').eq('id',shiftId).single(),'D05_DEDUP_SHIFT_VERSION')
+      const assignment=await requireNoError(await admin.client.rpc('manual_assign_shift_staff_to_segment',{
+        p_shift_id:shiftId,p_staffing_segment_id:seg.id,p_user_id:member.id,p_role:'host',
+        p_expected_version:(await version()).version,p_notes:'Synthetic D05 original assignment'}).single(),'D05_DEDUP_ASSIGN_FAILED')
+      if(assignment.user_id!==member.id||assignment.staffing_segment_id!==seg.id) stop('D05_DEDUP_ASSIGN_MISMATCH')
+      const recordArgs={p_action:'record',p_shift_id:shiftId,p_registration_id:assignment.id,p_incident_id:null,p_expected_version:null,
+        p_incident_type:'skip',p_reason:'Synthetic manager observation of skip',p_effective_at:seg.start_at,p_idempotency_key:randomUUID()}
+      const mutate=(args)=>admin.client.rpc('mutate_staff_incident_v1',args)
+      const recorded=await requireNoError(await mutate(recordArgs),'D05_DEDUP_RECORD_FAILED')
+      if(!recorded.incident?.id||!recorded.note_id||recorded.incident.version!==1) stop('D05_DEDUP_RECORD_INVALID')
+      const confirmArgs={...recordArgs,p_action:'confirm',p_incident_id:recorded.incident.id,p_expected_version:1,
+        p_incident_type:null,p_effective_at:null,p_reason:'Synthetic authorized confirmation',p_idempotency_key:randomUUID()}
+      const confirmed=await requireNoError(await mutate(confirmArgs),'D05_DEDUP_CONFIRM_FAILED')
+      if(confirmed.incident.review_state!=='confirmed'||confirmed.incident.version!==2) stop('D05_DEDUP_CONFIRM_INVALID')
+      const snapshot=()=>readDatabase(databaseContainer,`SELECT jsonb_build_object(
+        'shift',(SELECT to_jsonb(s) FROM public.shifts s WHERE id=${sqlLiteral(shiftId)}),
+        'registrations',(SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.id),'[]') FROM public.shift_registrations r WHERE shift_id=${sqlLiteral(shiftId)}),
+        'incidents',(SELECT coalesce(jsonb_agg(to_jsonb(i) ORDER BY i.id),'[]') FROM private.rc19_staff_incidents i WHERE shift_id=${sqlLiteral(shiftId)}),
+        'receipts',(SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.id),'[]') FROM public.rc19_shift_assignment_replacements r WHERE shift_id=${sqlLiteral(shiftId)}),
+        'revisions',(SELECT coalesce(jsonb_agg(to_jsonb(v) ORDER BY v.version),'[]') FROM private.rc19_standalone_incident_revisions v WHERE v.incident_id=${sqlLiteral(recorded.incident.id)}::uuid),
+        'notes',(SELECT coalesce(jsonb_agg(to_jsonb(n) ORDER BY n.id),'[]') FROM public.shift_operational_notes n WHERE shift_id=${sqlLiteral(shiftId)}),
+        'actual',(SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.id),'[]') FROM public.workforce_actual_segments a WHERE shift_id=${sqlLiteral(shiftId)}),
+        'payroll',(SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY p.id),'[]') FROM public.workforce_payroll_lines p JOIN public.workforce_actual_segments a ON a.id=p.segment_id WHERE a.shift_id=${sqlLiteral(shiftId)}))::text`)
+      const before=snapshot()
+      const base={p_shift_id:shiftId,p_staffing_segment_id:seg.id,p_registration_id:assignment.id,
+        p_replacement_user_id:memberUnassigned.id,p_role:'host',p_expected_shift_version:(await version()).version,
+        p_expected_registration_version:assignment.version,p_effective_at:seg.start_at,p_reason:'Synthetic D05 emergency replacement',
+        p_is_emergency:true,p_incident_type:'skip',p_evidence_reference_id:null}
+      const replace=(actor,args)=>actor.client.rpc('replace_shift_assignment_with_incident_v1',args).single()
+      const deny=(res,code,reason)=>{if(res.error?.code!==code||!String(res.error.message).includes(reason))stop(databaseFailureCode('D05_DEDUP_DENIAL_MISMATCH',res.error))}
+      deny(await replace(admin,{...base,p_idempotency_key:randomUUID(),p_incident_type:'absent'}),'23505','INCIDENT_RECONCILIATION_REQUIRED')
+      deny(await replace(admin,{...base,p_idempotency_key:recordArgs.p_idempotency_key}),'23505','IDEMPOTENCY_KEY_REUSED')
+      deny(await replace(admin,{...base,p_idempotency_key:randomUUID(),p_staffing_segment_id:d01K02Segment.id}),'P0001','STAFFING_SEGMENT_SHIFT_MISMATCH')
+      const unauthorized=await replace(member,{...base,p_idempotency_key:randomUUID()})
+      if(unauthorized.error?.code!=='42501')stop('D05_DEDUP_UNAUTHORIZED_NOT_DENIED')
+      const wrongAgency=await replace(admin,{...base,p_idempotency_key:randomUUID(),p_replacement_user_id:memberOutAgency.id})
+      if(wrongAgency.error?.code!=='42501')stop(databaseFailureCode('D05_DEDUP_WRONG_AGENCY_NOT_DENIED',wrongAgency.error))
+      if(snapshot()!==before)stop('D05_DEDUP_DENIAL_ROLLBACK_MISMATCH')
+      const requests=[{...base,p_idempotency_key:randomUUID()},{...base,p_idempotency_key:randomUUID()}]
+      const results=await Promise.all(requests.map(args=>replace(admin,args)))
+      const winners=results.map((res,i)=>({res,i})).filter(x=>!x.res.error)
+      const losers=results.filter(res=>res.error)
+      if(winners.length!==1||losers.length!==1||losers[0].error.code!=='40001')stop('D05_DEDUP_CONCURRENCY_OUTCOME_MISMATCH')
+      const winner=winners[0], receipt=winner.res.data, event=receipt?.canonical_incident
+      if(!receipt?.replacement_id||!receipt.registration?.id||event?.id!==recorded.incident.id
+        ||event.review_state!=='confirmed'||event.version!==3||event.replacement_staff_id!==memberUnassigned.id)stop('D05_DEDUP_REUSED_INCIDENT_MISMATCH')
+      const after=snapshot()
+      const replay=await requireNoError(await replace(admin,requests[winner.i]),'D05_DEDUP_REPLAY_FAILED')
+      if(replay.replayed!==true||replay.replacement_id!==receipt.replacement_id||replay.canonical_incident.id!==event.id)stop('D05_DEDUP_REPLAY_MISMATCH')
+      deny(await replace(admin,{...requests[winner.i],p_reason:'Changed payload'}),'23505','IDEMPOTENCY_KEY_REUSED')
+      deny(await mutate({...confirmArgs,p_action:'correct',p_expected_version:3,p_incident_type:'skip',p_idempotency_key:requests[winner.i].p_idempotency_key}),'23505','IDEMPOTENCY_KEY_REUSED')
+      if(snapshot()!==after)stop('D05_DEDUP_REPLAY_MUTATED_HISTORY')
+      const persisted=JSON.parse(after), original=persisted.registrations.find(row=>row.id===assignment.id)
+      const replacement=persisted.registrations.find(row=>row.id===receipt.registration.id)
+      const linked=persisted.incidents[0], first=JSON.parse(before)
+      if(persisted.registrations.length!==2||original?.status!=='removed'||replacement?.status!=='manually_assigned'
+        ||replacement.user_id!==memberUnassigned.id||persisted.incidents.length!==1||persisted.receipts.length!==1
+        ||linked.id!==recorded.incident.id||linked.original_staff_id!==member.id||linked.original_registration_id!==assignment.id
+        ||linked.review_state!=='confirmed'||linked.reason!==first.incidents[0].reason||linked.effective_at!==first.incidents[0].effective_at
+        ||linked.replacement_registration_id!==replacement.id||linked.replacement_receipt_id!==receipt.replacement_id
+        ||persisted.revisions.length!==3||persisted.revisions[2].action!=='link_replacement'
+        ||!isDeepStrictEqual(persisted.revisions.slice(0,2),first.revisions)
+        ||!isDeepStrictEqual(persisted.notes,first.notes)||persisted.notes.length!==1
+        ||!isDeepStrictEqual(persisted.actual,first.actual)||!isDeepStrictEqual(persisted.payroll,first.payroll))stop('D05_DEDUP_EXACT_POSTGRES_MISMATCH')
+      return {actual:{rpc_code:'D05_DEDUP_OK',diagnostics:{winner_count:1,loser_count:1,canonical_incident_count:persisted.incidents.length,
+        receipt_count:persisted.receipts.length,note_count:persisted.notes.length,revision_count:persisted.revisions.length,
+        existing_review_preserved:true,denials_rolled_back:true,replay_unchanged:true,actual_count:persisted.actual.length,payroll_count:persisted.payroll.length}},
+        database_readback:{status:'passed',matches_expected:true},negative_authorization:{tested:true,passed:true}}
+    })
   await executeCase('external-summary-approval-revisions-privacy-retry', 'Member submitter and Admin reviewer',
     'Authenticated draft/submit/approve calls create replay receipts, immutable approved revision data and an external projection without personnel details.', async () => {
       const externalActor = memberSupport
