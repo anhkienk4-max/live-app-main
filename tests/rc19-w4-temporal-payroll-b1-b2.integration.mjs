@@ -381,14 +381,29 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
       reviewed_by: administrator.businessUserId,
       reviewed_at: new Date().toISOString(),
       review_note: 'Synthetic pre-existing historical approved segment fixture',
-      payroll_decision: {
-        state: 'admin_confirmed',
-        version: 1,
-        replayed: false,
-        missing_evidence: [],
-      },
     }).eq('id', seededActual.id).select('*').single()
     const approvedHistorical = requireOk(seededApprovedRes, 'B_SYNTHETIC_HISTORICAL_APPROVAL')
+    requireOk(await service.from('workforce_payroll_segment_decisions').insert({
+      segment_id: seededActual.id,
+      state: 'admin_confirmed',
+      reviewed_by: administrator.businessUserId,
+      confirmed_by: administrator.businessUserId,
+      confirmed_at: new Date().toISOString(),
+      reason: 'Synthetic pre-existing historical approved segment decision',
+      missing_evidence: [],
+      segment_version: approvedHistorical.version,
+    }), 'B_SYNTHETIC_HISTORICAL_DECISION')
+    requireOk(await service.from('workforce_payroll_segment_decision_events').insert({
+      segment_id: seededActual.id,
+      actor_id: administrator.businessUserId,
+      actor_role: 'admin',
+      action: 'admin_direct_confirm',
+      from_state: null,
+      to_state: 'admin_confirmed',
+      reason: 'Synthetic pre-existing historical approved segment decision',
+      missing_evidence: [],
+      version: 1,
+    }), 'B_SYNTHETIC_HISTORICAL_DECISION_EVENT')
     executionStage = 'approve_segment_actual_b_pool_query'
     const created = { segment: approvedHistorical }
     const actual = await pool.query(`
