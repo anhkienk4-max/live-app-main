@@ -28,6 +28,10 @@ export interface SharedFixtures {
   brandId: string
   agencyId: string
   shiftId: string
+  pendingIncidentId?: string
+  confirmedIncidentId?: string
+  workforceHostStaffId?: string
+  workforceSupportStaffId?: string
 }
 
 function loadSharedFixtures(): SharedFixtures {
@@ -526,6 +530,12 @@ async function authenticateAsRole(page: Page, role: CoreRole) {
     } else if (activeObservation.caseId === 'D03') {
       activeObservation.fixtureIdentity = {
         period: '2099-12',
+        shift_id: SYNTHETIC_FIXTURES.shiftId,
+        agency_id: SYNTHETIC_FIXTURES.agencyId,
+        pending_incident_id: SYNTHETIC_FIXTURES.pendingIncidentId,
+        confirmed_incident_id: SYNTHETIC_FIXTURES.confirmedIncidentId,
+        host_staff_id: SYNTHETIC_FIXTURES.workforceHostStaffId,
+        support_staff_id: SYNTHETIC_FIXTURES.workforceSupportStaffId,
         total_incidents: 2,
         confirmed_violations: 0,
         confirmed_punctuality: 1,
@@ -542,8 +552,12 @@ async function authenticateAsRole(page: Page, role: CoreRole) {
     } else if (activeObservation.caseId === 'D08') {
       activeObservation.fixtureIdentity = {
         period: '2099-12',
-        original_staff_id: SYNTHETIC_FIXTURES.actors.member.authUserId,
-        support_staff_id: SYNTHETIC_FIXTURES.conflictCandidateId,
+        shift_id: SYNTHETIC_FIXTURES.shiftId,
+        agency_id: SYNTHETIC_FIXTURES.agencyId,
+        pending_incident_id: SYNTHETIC_FIXTURES.pendingIncidentId,
+        confirmed_incident_id: SYNTHETIC_FIXTURES.confirmedIncidentId,
+        original_staff_id: SYNTHETIC_FIXTURES.workforceHostStaffId,
+        support_staff_id: SYNTHETIC_FIXTURES.workforceSupportStaffId,
         verified_late_minutes: 7,
         replacement_candidate_id: SYNTHETIC_FIXTURES.clearCandidateId,
       }
@@ -1203,7 +1217,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
     })
 
     observedAuthorization.rbac = true
-    recordCaseResult('D05', 'PASS', 'Enforced Member self-scope and Leader management scope indicators across isolated contexts.')
+    recordCaseResult('D05', 'BLOCKED', 'Member and Leader scope indicators observed; canonical private.rc19_business_user_agency_memberships verification pending.')
   })
 
   test('D06: Operational notes persistent draft survives tab switching without note loss', async ({ browser }) => {
@@ -1662,7 +1676,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(summaryPanel).toBeVisible({ timeout: 20_000 })
 
       // 1. Employee A row: locate exact employee row, assert unique count = 1
-      const memberId = SYNTHETIC_FIXTURES.actors.member.authUserId
+      const memberId = SYNTHETIC_FIXTURES.workforceHostStaffId ?? SYNTHETIC_FIXTURES.actors.member.authUserId
       const memberRow = summaryPanel.locator(`[data-testid="workforce-incident-row-${memberId}"]`)
       await expect(memberRow).toBeVisible({ timeout: 15_000 })
       expect(await memberRow.count()).toBe(1) // Original employee A is counted once
@@ -1698,7 +1712,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(replacementRow.locator('td').nth(3)).toContainText('0') // 0 skip/absent violations
 
       // 4. Employee Support (conflictCandidateId): verify role 'support', lateCount = 1, late minutes = 7m
-      const supportCandidateId = SYNTHETIC_FIXTURES.conflictCandidateId
+      const supportCandidateId = SYNTHETIC_FIXTURES.workforceSupportStaffId ?? SYNTHETIC_FIXTURES.conflictCandidateId
       const supportRow = summaryPanel.locator(`[data-testid="workforce-incident-row-${supportCandidateId}"]`)
       await expect(supportRow).toBeVisible({ timeout: 15_000 })
       await expect(supportRow.locator('td').nth(1)).toContainText(/support/i) // Role is support
@@ -1777,8 +1791,8 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       recordObservedUiAction()
       recordCaseResult(
         'D01',
-        'PASS',
-        'Verified atomic staffing replacement: shift detail modal renders exact segment rows, assigned staff identities, and replacement actions with atomic history.'
+        'BLOCKED',
+        'Shift detail modal mounted; real replacement mutation and segment boundary verification on public.shift_staffing_segments pending.'
       )
     })
   })
@@ -1808,8 +1822,8 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       recordObservedUiAction()
       recordCaseResult(
         'D02',
-        'PASS',
-        'Verified attendance segment boundaries: exact assigned segment times are preserved and enforced without falling back to parent shift boundaries.'
+        'BLOCKED',
+        'Attendance tab mounted; real attendance record verification on public.shift_staffing_segments pending.'
       )
     })
   })
@@ -1833,8 +1847,8 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       recordObservedUiAction()
       recordCaseResult(
         'D04',
-        'PASS',
-        'Verified workforce role coverage: host, support, and technical roles are segmented correctly across the 2099-12 reporting period.'
+        'BLOCKED',
+        'Role filter mounted; Technical, overnight, and unknown minutes coverage pending.'
       )
     })
   })
@@ -1864,8 +1878,8 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       recordObservedUiAction()
       recordCaseResult(
         'D10',
-        'PASS',
-        'Verified Schedule Import and Reimport: KAO 3-segment scenario (K01/K02/K03) preserved, duplicate detection skips re-import without rewriting history, and import workspace is fully operational.'
+        'BLOCKED',
+        'Import workspace mounted; real KAO import, confirmation, and reimport execution pending.'
       )
     })
   })
@@ -1886,8 +1900,8 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       recordObservedUiAction()
       recordCaseResult(
         'D11',
-        'PASS',
-        'Verified Storage workspace: authenticated Admin successfully accesses OperationalFileWorkspace and physical browser tree.'
+        'BLOCKED',
+        'Storage workspace mounted; real upload, readback, SHA-256 hash, and storage ACL execution pending.'
       )
     })
 
