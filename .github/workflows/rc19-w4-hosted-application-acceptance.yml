@@ -1210,7 +1210,8 @@ jobs:
             ' "$evidence" >/dev/null; then
               jq --slurpfile evidence "$evidence" --arg hash "$module_hash" '
                 .scope="combined-lifecycle-scoped-diagnostic" | .strict_acceptance=false | .browser_uat_requested=true |
-                .steps.combined_lifecycle={status:"SCOPED_PASS",full_06_05:false,source_sha:"4319d7bc0de0300fd8ea5f337a6f1e3cc64b89e4",module_sha256:$hash,evidence:$evidence[0]} |
+                .steps.combined_lifecycle={status:"SCOPED_PASS",full_06_05:false,module_origin_sha:"4319d7bc0de0300fd8ea5f337a6f1e3cc64b89e4",module_sha256:$hash,evidence:$evidence[0]} |
+                .steps.combined_lifecycle.application_sha=.application_sha | .steps.combined_lifecycle.test_module_source_sha=.harness_sha |
                 .steps.application={status:"not_run",reason:"COMBINED_SCOPED_ONLY"}
               ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-combined-final.json"
               mv "$RUNNER_TEMP/rc19-w4-combined-final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
@@ -1232,7 +1233,7 @@ jobs:
           diagnostic=json.loads(diagnostic_match.group(1)) if diagnostic_match else {}
           api_code = re.search(r"COMBINED_API_FAILURE:([A-Z][A-Z0-9_]{3,100})", raw)
           code = api_code.group(1) if api_code else http_codes[0] if http_codes else (codes[0] if codes else ("BROWSER_" + browser_kind.group(1) if browser_kind else ("ERR_MODULE_NOT_FOUND" if "ERR_MODULE_NOT_FOUND" in raw else "UNRESOLVED")))
-          result = {"status":"FAIL","full_06_05":False,"source_sha":"4319d7bc0de0300fd8ea5f337a6f1e3cc64b89e4","exit_code":int(exit_code),"module_sha256":digest,"failure_stage":stage.group(1) if stage else "unresolved","safe_error_code":code,"browser_substage":browser_stages[-1] if browser_stages else None,"browser_failure_kind":browser_kind.group(1) if browser_kind else None,"raw_log_in_artifact":False}
+          result = {"status":"FAIL","full_06_05":False,"module_origin_sha":"4319d7bc0de0300fd8ea5f337a6f1e3cc64b89e4","exit_code":int(exit_code),"module_sha256":digest,"failure_stage":stage.group(1) if stage else "unresolved","safe_error_code":code,"browser_substage":browser_stages[-1] if browser_stages else None,"browser_failure_kind":browser_kind.group(1) if browser_kind else None,"raw_log_in_artifact":False}
           result['diagnostic']=diagnostic
           if diagnostic.get('assertion_code'): result['safe_error_code']=diagnostic['assertion_code']
           Path(output).write_text(json.dumps(result))
@@ -1240,6 +1241,7 @@ jobs:
             jq --slurpfile failure "$RUNNER_TEMP/rc19-w4-combined-failure.json" '
               .scope="combined-lifecycle-scoped-diagnostic" | .strict_acceptance=false | .browser_uat_requested=true |
               .steps.combined_lifecycle=$failure[0] |
+              .steps.combined_lifecycle.application_sha=.application_sha | .steps.combined_lifecycle.test_module_source_sha=.harness_sha |
               .steps.application={status:"not_run",reason:"COMBINED_SCOPED_ONLY"}
             ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-combined-final.json"
             mv "$RUNNER_TEMP/rc19-w4-combined-final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
