@@ -1,9 +1,9 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "f2482f0f5f3c6a0019ef64236b2bde3fe71386d3",
-  "harness_sha": "317e1e3c8b1d704c600362fe48c241fed3a98f08",
-  "browser_uat_requested": false,
-  "targeted_batch": "TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY",
-  "diagnostic_id": "RC19-W4-A1-A3-locked-payslip-csv-2026-11-30"
+  "application_sha": "6139488fc4b2bf1afeacff5dbe4df16c65fcf33a",
+  "harness_sha": "9a6f316e250ccabae737cef934d1b3dff24d5564",
+  "browser_uat_requested": true,
+  "targeted_batch": "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY",
+  "diagnostic_id": "RC19-W4-COMBINED-PAYSLIP-BROWSER-2026-11-30"
 }
