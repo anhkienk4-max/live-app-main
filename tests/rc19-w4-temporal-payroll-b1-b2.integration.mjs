@@ -371,10 +371,7 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
     }))
     assert.equal(liveReview.status, 409, 'B_LIVE_SHIFT_REVIEW_NOT_DENIED')
     assert.equal((await liveReview.json()).error.code, 'WORKFORCE_SHIFT_NOT_COMPLETED')
-    const liveShiftPre = await shiftRepository.getById(shift.id)
-    assert.ok(liveShiftPre, 'B_LIVE_SHIFT_PRE_REQUIRED')
-    const completedPre = await shiftRepository.update(shift.id, { status: 'completed' }, false, liveShiftPre.version)
-    assert.ok(completedPre, 'B_COMPLETE_PRE_FAILED')
+    requireOk(await service.from('shifts').update({ status: 'completed' }).eq('id', shift.id).select('id,status').single(), 'B_COMPLETE_PRE')
     const approvedHistorical = requireOk(await service.from('workforce_actual_segments').update({
       review_status: 'approved',
       version: seededActual.version + 1,
@@ -387,8 +384,7 @@ test('RC19 W4 B1/B2: partial replacement preserves historical actual and attenda
         confirmed_at: new Date().toISOString(),
       },
     }).eq('id', seededActual.id).select('id,version,review_status,payroll_decision').single(), 'B_SYNTHETIC_HISTORICAL_APPROVAL')
-    const restoredLive = await shiftRepository.update(shift.id, { status: 'live' }, false, completedPre.version)
-    assert.ok(restoredLive, 'B_RESTORE_LIVE_FAILED')
+    requireOk(await service.from('shifts').update({ status: 'live' }).eq('id', shift.id).select('id,status').single(), 'B_RESTORE_LIVE')
     const created = { segment: approvedHistorical }
     const actual = await pool.query(`
       select a.id, a.shift_id, a.staff_id, a.assignment_id, a.review_status,
