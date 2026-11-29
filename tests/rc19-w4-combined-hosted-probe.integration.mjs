@@ -238,6 +238,7 @@ async function executeCalendarAndLiveBrowser({ member, outsider, shift, shiftDat
   assert.ok(['127.0.0.1', 'localhost', '::1'].includes(appUrl.hostname), 'COMBINED_BROWSER_URL_NOT_LOOPBACK')
   assert.equal(appUrl.port, '3000', 'COMBINED_BROWSER_PORT_MISMATCH')
   let browserStage = 'chromium_launch'
+  let interactionCount=0,calendarFragments=0
   console.error(`COMBINED_BROWSER_STAGE=${browserStage}`)
   const stage = value => { browserStage = value; console.error(`COMBINED_BROWSER_STAGE=${browserStage}`) }
   const browser = await chromium.launch({ headless: true })
@@ -270,13 +271,20 @@ async function executeCalendarAndLiveBrowser({ member, outsider, shift, shiftDat
     await page.goto(new URL(`/calendar?tab=calendar&calendar_view=month&calendar_date=${shiftDate}`, appOrigin).href)
     stage('member_calendar_event')
     const event = page.getByTestId(`calendar-event-${shift.id}`)
-    await event.waitFor({ state: 'visible', timeout: 20_000 })
+    // FullCalendar can render the same overnight shift twice across week rows.
+    // Bind every fragment to the exact persisted shift, rather than requiring a
+    // unique DOM node for a multi-day event. No text fallback or forced click.
+    await event.first().waitFor({ state: 'visible', timeout: 20_000 })
+    const fragments=await event.count();calendarFragments=fragments
+    assert.ok(fragments>=1&&fragments<=2,'COMBINED_CALENDAR_FRAGMENT_CARDINALITY')
+    for(let i=0;i<fragments;i++)assert.equal(await event.nth(i).getAttribute('data-testid'),`calendar-event-${shift.id}`,'COMBINED_CALENDAR_FRAGMENT_IDENTITY')
+    observations.calendar_fragment_identity_verified=true
     observations.calendar_shift_visible = true
-    await event.click()
+    await event.first().click();interactionCount++
     stage('calendar_preview')
     const preview = page.getByRole('dialog')
     await preview.waitFor({ state: 'visible', timeout: 20_000 })
-    await preview.getByRole('button', { name: /View Full Shift|Xem ca đầy đủ/i }).click()
+    await preview.getByRole('button', { name: /View Full Shift|Xem ca đầy đủ/i }).click();interactionCount++
     stage('calendar_full_detail')
     const detail = page.getByTestId('shift-detail-modal')
     await detail.waitFor({ state: 'visible', timeout: 20_000 })
@@ -305,21 +313,21 @@ async function executeCalendarAndLiveBrowser({ member, outsider, shift, shiftDat
     const liveCard = page.getByTestId(`open-live-session-${shift.id}`)
     await liveCard.waitFor({ state: 'visible', timeout: 20_000 })
     stage('member_live_card_open')
-    await liveCard.click()
+    await liveCard.click();interactionCount++
     await page.getByTestId('live-stream-panel').waitFor({ state: 'visible', timeout: 20_000 })
     observations.live_shift_selected = true
     stage('live_link_edit')
-    await page.getByTestId('edit-live-link').click()
+    await page.getByTestId('edit-live-link').click();interactionCount++
     const liveUrl = `https://www.tiktok.com/@combined_${marker.toLowerCase()}/live`
     await page.getByTestId('monitor-live-link-input').fill(liveUrl)
     stage('live_link_save_and_display')
-    await page.getByTestId('save-monitor-live-link').click()
+    await page.getByTestId('save-monitor-live-link').click();interactionCount++
     await page.getByTestId('live-platform-link').filter({ hasText: new URL(liveUrl).pathname }).waitFor({ timeout: 20_000 })
     observations.live_link_saved = true
     stage('invalid_live_link_denial')
-    await page.getByTestId('edit-live-link').click()
+    await page.getByTestId('edit-live-link').click();interactionCount++
     await page.getByTestId('monitor-live-link-input').fill('https://unapproved.example.invalid/live')
-    await page.getByTestId('save-monitor-live-link').click()
+    await page.getByTestId('save-monitor-live-link').click();interactionCount++
     await page.getByTestId('live-link-save-error').waitFor({ state: 'visible', timeout: 10_000 })
     observations.invalid_live_link_rejected = true
 
@@ -341,9 +349,12 @@ async function executeCalendarAndLiveBrowser({ member, outsider, shift, shiftDat
       await outsiderContext.close()
     }
     stage('browser_completed')
-    return { observations, liveUrl }
+    return { observations, liveUrl, execution:{interaction_count:interactionCount,calendar_fragment_count:calendarFragments,actor_auth_user_ids:[member.authUserId,outsider.authUserId],actor_business_user_ids:[member.businessUserId,outsider.businessUserId]} }
   } catch (error) {
-    console.error(`COMBINED_BROWSER_FAILURE_KIND=${error?.name === 'TimeoutError' ? 'TIMEOUT' : error?.name === 'AssertionError' ? 'ASSERTION' : 'OTHER'}`)
+    const browserFailureKind=error?.name==='TimeoutError'?'TIMEOUT':error?.name==='AssertionError'?'ASSERTION':
+      /strict mode violation/u.test(String(error?.message??''))?'STRICT_SELECTOR':
+      /(?:Target page, context or browser has been closed|Target closed)/u.test(String(error?.message??''))?'BROWSER_CLOSED':'OTHER'
+    console.error(`COMBINED_BROWSER_FAILURE_KIND=${browserFailureKind}`)
     throw error
   } finally {
     await context.close()
@@ -1448,6 +1459,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       attendance: { authenticated_actions: ['check_in', 'check_out'], relogin_readback_count: 2,
         photo_adapter: 'synthetic-disposable-only', postgres_readback: attendancePgReadback },
       browser: browserEvidence.observations,
+      browser_execution:browserEvidence.execution,
       live_monitoring_postgres_readback: { before_denial: liveLinkPgReadback.rows[0],
         after_unassigned_mutation_denial: afterDeniedLiveMutation.rows[0] },
       negative_authorization: { unassigned_calendar_and_live: browserEvidence.observations.unassigned_calendar_denied
