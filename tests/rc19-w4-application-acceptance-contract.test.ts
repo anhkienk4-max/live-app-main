@@ -200,3 +200,16 @@ test('D03/D08 scoped PASS/Swap neutrality compares exact persisted state and aut
   assert.match(entrypoint, /replacementOwn\.totalIncidents !== 0/u)
   assert.match(entrypoint, /source_case_ids:[\s\S]*?\['D03','D08'\]/u)
 })
+
+
+test('D06 recovers independent persisted drafts after fresh login and rejects cross-shift mutation', () => {
+  assert.match(entrypoint, /firstSession\.auth\.signOut\(\{ scope: 'local' \}\)/u)
+  assert.match(entrypoint, /loggedOut\.data\.session !== null/u)
+  assert.match(entrypoint, /const freshNoteActor = await signInNoteActor\(\)/u)
+  assert.match(entrypoint, /const firstA = await readShiftDrafts\(scopedShiftId\)/u)
+  assert.match(entrypoint, /const switchedB = await readShiftDrafts\(swapShiftId\)/u)
+  assert.match(entrypoint, /!isDeepStrictEqual\(firstA, returnedA\)/u)
+  assert.match(entrypoint, /NOTE_SHIFT_IMMUTABLE/u)
+  assert.match(entrypoint, /D06_RELOGIN_POSTGRES_READBACK_MISMATCH/u)
+  assert.match(entrypoint, /D06_OTHER_DRAFT_REVISION_CHANGED/u)
+})

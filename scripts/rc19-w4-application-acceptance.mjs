@@ -2076,8 +2076,64 @@ async function main() {
       if (replay.note?.id !== created.note.id || replay.replayed !== true || replay.revision !== 1) {
         stop('OPERATIONAL_NOTE_DRAFT_REPLAY_MISMATCH')
       }
+      // A distinct authenticated session must actually recover the saved draft.
+      // Keep the primary runner session independent so subsequent probes are unaffected.
+      const noteCredentials = credentials.find(item => item.name === 'member')
+      if (!noteCredentials) stop('D06_RELOGIN_CREDENTIAL_MISSING')
+      const signInNoteActor = async () => {
+        const client = safeClient(url, anonKey)
+        const login = await client.auth.signInWithPassword({ email: noteCredentials.email, password: noteCredentials.password })
+        if (login.error || login.data.user?.id !== member.id || !login.data.session) stop('D06_RELOGIN_IDENTITY_MISMATCH')
+        return client
+      }
+      const firstSession = await signInNoteActor()
+      const otherContent = `Synthetic D06 separate shift ${randomUUID()}`
+      const otherDraft = await requireNoError(await firstSession.rpc('mutate_shift_operational_note_v1', {
+        ...noteArgs, p_shift_id: swapShiftId, p_business_date: '2099-12-04',
+        p_category: 'normal', p_note: otherContent, p_actual_event_time: '2099-12-04T03:30:00.000Z',
+        p_idempotency_key: randomUUID(), p_affected_role: null, p_affected_user_id: null,
+        p_staffing_segment_id: null,
+      }), 'D06_OTHER_SHIFT_DRAFT_FAILED')
+      if (!otherDraft?.note?.id || otherDraft.note.id === created.note.id
+        || otherDraft.note.shift_id !== swapShiftId || otherDraft.note.author_id !== member.id) {
+        stop('D06_OTHER_SHIFT_DRAFT_IDENTITY_MISMATCH')
+      }
+      const logout = await firstSession.auth.signOut({ scope: 'local' })
+      if (logout.error) stop('D06_LOCAL_LOGOUT_FAILED')
+      const loggedOut = await firstSession.auth.getSession()
+      if (loggedOut.error || loggedOut.data.session !== null) stop('D06_SESSION_NOT_CLEARED')
+      const freshNoteActor = await signInNoteActor()
+      const readShiftDrafts = async shiftId => requireNoError(await freshNoteActor
+        .from('shift_operational_notes').select('id,shift_id,note,version,workflow_state,author_id')
+        .eq('shift_id', shiftId).in('id', [created.note.id, otherDraft.note.id]), 'D06_AUTHENTICATED_DRAFT_READ_FAILED')
+      const firstA = await readShiftDrafts(scopedShiftId)
+      const switchedB = await readShiftDrafts(swapShiftId)
+      const returnedA = await readShiftDrafts(scopedShiftId)
+      const matchesDraft = (rows, id, shiftId, content) => Array.isArray(rows) && rows.length === 1
+        && rows[0].id === id && rows[0].shift_id === shiftId && rows[0].author_id === member.id
+        && rows[0].note === content && rows[0].version === 1 && rows[0].workflow_state === 'draft'
+      if (!matchesDraft(firstA, created.note.id, scopedShiftId, noteContent)
+        || !matchesDraft(switchedB, otherDraft.note.id, swapShiftId, otherContent)
+        || !isDeepStrictEqual(firstA, returnedA)) stop('D06_RELOGIN_SHIFT_ISOLATION_MISMATCH')
+      const wrongShift = await freshNoteActor.rpc('mutate_shift_operational_note_v1', {
+        ...noteArgs, p_note_id: created.note.id, p_expected_version: 1, p_shift_id: swapShiftId,
+        p_business_date: '2099-12-04', p_idempotency_key: randomUUID(), p_staffing_segment_id: null,
+        p_affected_role: null, p_affected_user_id: null,
+      })
+      if (!wrongShift.error || wrongShift.error.code !== '22023'
+        || !String(wrongShift.error.message).includes('NOTE_SHIFT_IMMUTABLE')) stop('D06_WRONG_SHIFT_MUTATION_NOT_DENIED')
+      const draftReadback = JSON.parse(readDatabase(databaseContainer, `
+        SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'shift_id',shift_id,'note',note,'author_id',author_id,
+          'version',version,'workflow_state',workflow_state) ORDER BY id),'[]'::jsonb)::text
+        FROM public.shift_operational_notes WHERE id IN (${sqlLiteral(created.note.id)},${sqlLiteral(otherDraft.note.id)}) AND deleted_at IS NULL
+      `))
+      if (!Array.isArray(draftReadback) || draftReadback.length !== 2
+        || !matchesDraft(draftReadback.filter(row => row.id === created.note.id), created.note.id, scopedShiftId, noteContent)
+        || !matchesDraft(draftReadback.filter(row => row.id === otherDraft.note.id), otherDraft.note.id, swapShiftId, otherContent)) {
+        stop('D06_RELOGIN_POSTGRES_READBACK_MISMATCH')
+      }
       const editedContent = `${noteContent} edited after shift navigation`
-      const edited = await requireNoError(await member.client.rpc('mutate_shift_operational_note_v1', {
+      const edited = await requireNoError(await freshNoteActor.rpc('mutate_shift_operational_note_v1', {
         ...noteArgs, p_note_id: created.note.id, p_expected_version: 1,
         p_idempotency_key: randomUUID(), p_note: editedContent,
       }), 'OPERATIONAL_NOTE_DRAFT_EDIT_FAILED')
@@ -2131,8 +2187,16 @@ async function main() {
       const receiptCount = readDatabase(databaseContainer,
         `SELECT count(*) FROM private.rc19_shift_note_idempotency WHERE note_id=${sqlLiteral(created.note.id)} AND actor_id IN (${sqlLiteral(member.id)},${sqlLiteral(admin.id)})`)
       if (receiptCount !== '4') stop('OPERATIONAL_NOTE_RECEIPT_POSTGRES_READBACK_MISMATCH')
+      const unchangedOther = await readShiftDrafts(swapShiftId)
+      if (!matchesDraft(unchangedOther, otherDraft.note.id, swapShiftId, otherContent)) stop('D06_OTHER_DRAFT_MUTATED')
+      const otherRevisionCount = readDatabase(databaseContainer,
+        `SELECT count(*) FROM public.shift_operational_note_revisions WHERE note_id=${sqlLiteral(otherDraft.note.id)}`)
+      if (otherRevisionCount !== '1') stop('D06_OTHER_DRAFT_REVISION_CHANGED')
       return { actual: { rpc_code: 'DRAFT_EDIT_SUBMIT_REVIEW_OK', revision_count: 4,
-        replayed: replay.replayed === true, stale_write: 'NOTE_VERSION_CONFLICT' },
+        replayed: replay.replayed === true, stale_write: 'NOTE_VERSION_CONFLICT',
+        diagnostics: { fresh_session: true, prior_session_cleared: true, shift_a_b_a_readback: true,
+          wrong_shift_denial: 'NOTE_SHIFT_IMMUTABLE', original_revision_count: revisions.length,
+          other_draft_revision_count: Number(otherRevisionCount), exact_draft_rows: draftReadback.length } },
         database_readback: { status: 'passed', matches_expected: true },
         negative_authorization: { tested: true, passed: true } }
     })
