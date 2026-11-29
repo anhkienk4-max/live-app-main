@@ -2,12 +2,12 @@
 
 <!-- GENERATED FILE. Do not edit. Source records are the JSON files in this directory. -->
 
-Generated at: 2026-11-29T12:54:42Z
+Generated at: 2026-11-29T13:37:22Z
 
 ## Repository
 
 - Canonical source branch: `codex/rc19-w4-lane01-business-acceptance`
-- Snapshot HEAD: `01feaf017d7c8cc4effc1c6b124e82255dcaae5c`
+- Snapshot HEAD: `cff8c86ffd27f70c51dd606bde05ad14050c21ce`
 - origin/main: `9b5f3889b243f9ee795e4466a18f24cd896c162f`
 - Base: `origin/main` at `73b1999ea07cbc227d1bd4052088cc6c6f4cc8e5`
 
@@ -21,9 +21,9 @@ Generated at: 2026-11-29T12:54:42Z
 ## Inventory
 
 - Routes: 94
-- Source files in tracked inventory roots: 1430
+- Source files in tracked inventory roots: 1434
 - Tests: 342
-- Migrations: 151
+- Migrations: 153
 
 ## Modules
 

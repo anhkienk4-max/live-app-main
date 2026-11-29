@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "codex/rc19-w4-lane01-business-acceptance",
-    "head": "01feaf017d7c8cc4effc1c6b124e82255dcaae5c",
+    "head": "cff8c86ffd27f70c51dd606bde05ad14050c21ce",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -130,10 +130,10 @@
         "components": 201,
         "lib": 311,
         "scripts": 200,
-        "supabase": 179,
-        "tests": 437
+        "supabase": 181,
+        "tests": 439
       },
-      "total": 1430
+      "total": 1434
     },
     "tests": {
       "files": [
@@ -634,9 +634,11 @@
         "supabase/migrations/20261128100000_rc19_w4_reports_agency_code_filter.sql",
         "supabase/migrations/20261128110000_rc19_w4_swap_accept_replay_authorization.sql",
         "supabase/migrations/20261129074442_rc19_w4_historical_replacement_actuals.sql",
-        "supabase/migrations/20261129130000_rc19_w4_kao_atomic_repair_rollback.sql"
+        "supabase/migrations/20261129130000_rc19_w4_kao_atomic_repair_rollback.sql",
+        "supabase/migrations/20261129140000_rc19_w4_segment_assignment_conflict.sql",
+        "supabase/migrations/20261129160000_rc19_w4_segment_staffing_lifecycle.sql"
       ],
-      "count": 151
+      "count": 153
     }
   },
   "verification": {
@@ -650,5 +652,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-11-29T12:54:42Z"
+  "synced_at": "2026-11-29T13:37:22Z"
 }
