@@ -186,6 +186,13 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                   source_segment_id: sourceSegId,
                   counterpart_segment_id: counterpartSegId,
                   request_payload: persistedPayload,
+                  // Expected UI assertions are bound to the independently verified registration identities.
+                  // The classifier still requires exact equality against the actual browser observation.
+                  conflict_verification_status: 'VERIFIED_CLEAR',
+                  eligibility_response: 'VERIFIED_CLEAR',
+                  selected_source_registration_id: sourceRegId,
+                  selected_counterpart_registration_id: counterpartRegId,
+                  counterpart_identity: counterpartId,
                 },
                 source: 'Post-submission independent PostgreSQL readback compares the exact submitted request payload with private.rc19_swap_operation_receipts.request_payload and verifies its response ID, the pending public.swap_requests row, and exact reciprocal registration/segment identities.',
               }
