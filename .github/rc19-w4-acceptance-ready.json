@@ -1,8 +1,8 @@
 {
-  "application_sha": "8fa96326ad296d440c1650afa0b08fc202c886ea",
-  "harness_sha": "80020e7e08b126dfeecfcf6e88d23922c1f421ee",
+  "application_sha": "b2ee9471be938938653ae46dae93dd083ed1ddb4",
+  "harness_sha": "a1fffa3fc1a90d80d79f8926bc48a5ae15b8a00d",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "browser-d06-draft-relogin",
-  "browser_grep": "D06",
+  "diagnostic_batch": "browser-d08-canonical-staff-history",
+  "browser_grep": "D08",
   "reviewed": true
 }
