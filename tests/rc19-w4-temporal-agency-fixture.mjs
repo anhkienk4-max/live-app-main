@@ -54,3 +54,53 @@ export function seedTemporalAgencyFixture({ databaseContainer, marker, shiftId, 
   })
   return agencyId
 }
+
+// Attendance events are append-only and are not writable through service_role.
+// This provisions synthetic receipts and events only in the marked job-local runtime.
+export async function seedTemporalAttendanceFixture({ service, databaseContainer, marker, shiftId, staffId, assignmentId, start, end }) {
+  assert.match(databaseContainer, /^supabase_db_rc19-w4-[0-9]+-[0-9]+$/u)
+  assert.match(marker, /^RC19_W4_APPLICATION_[0-9]+_[0-9]+$/u)
+  const url = new URL(process.env.RC19_W4_RUNTIME_DATABASE_URL ?? '')
+  assert.ok(['127.0.0.1', 'localhost', '::1'].includes(url.hostname))
+  assert.equal(url.port, '55432')
+  assert.equal(url.pathname, '/postgres')
+  assert.equal(url.username, 'postgres')
+  assert.ok(url.password)
+  for (const id of [shiftId, staffId, assignmentId]) assert.match(id, /^[A-Za-z0-9_-]{1,120}$/u)
+  for (const instant of [start, end]) assert.equal(new Date(instant).toISOString(), instant)
+  const verified = execFileSync('docker', ['exec', '-i', databaseContainer, 'psql', '-X', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-Atq'], {
+    input: `SELECT count(*) FROM public.rc19_w4_application_runtime_probe WHERE marker='${marker}' AND current_database()='postgres' AND current_setting('server_version_num')::int / 10000=17 AND EXISTS (SELECT 1 FROM public.shift_registrations WHERE id='${assignmentId}' AND shift_id='${shiftId}' AND user_id='${staffId}' AND operational_role='technical');`,
+    encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 30000,
+  }).trim()
+  assert.equal(verified, '1', 'TEMPORAL_ATTENDANCE_RUNTIME_MISMATCH')
+  const restProbe = await service.from('rc19_w4_application_runtime_probe').select('marker').eq('marker', marker)
+  assert.ifError(restProbe.error)
+  assert.equal(restProbe.data?.length, 1, 'TEMPORAL_ATTENDANCE_POSTGREST_IDENTITY_MISMATCH')
+  const events = [{ event_kind: 'check_in', request_id: randomUUID(), recorded_at: start },
+    { event_kind: 'check_out', request_id: randomUUID(), recorded_at: end }]
+  const checksum = createHash('sha256').update(`synthetic attendance ${marker} ${assignmentId}`).digest('hex')
+  const photos = await service.from('self_attendance_photo_evidence').insert(events.map(event => ({
+    request_id: event.request_id, shift_id: shiftId, staff_id: staffId, assignment_id: assignmentId,
+    operational_role: 'technical', event_kind: event.event_kind, provider: 'google_drive',
+    external_file_id: `synthetic-${event.request_id}`, external_parent_id: `synthetic-${marker}`,
+    file_name: `synthetic-${event.event_kind}.jpg`, mime_type: 'image/jpeg', size_bytes: 1,
+    checksum_sha256: checksum, shift_context: { synthetic_fixture: true }, capture_source: 'camera',
+  }))).select('id')
+  assert.ifError(photos.error)
+  assert.equal(photos.data?.length, 2, 'TEMPORAL_SYNTHETIC_PHOTO_RECEIPT_COUNT')
+  const q = value => "'" + value.replaceAll("'", "''") + "'"
+  const sql = [`BEGIN`, `DO $$ BEGIN
+    IF current_database() <> 'postgres' OR current_setting('server_version_num')::int / 10000 <> 17 OR
+      NOT EXISTS (SELECT 1 FROM public.rc19_w4_application_runtime_probe WHERE marker=${q(marker)}) OR
+      NOT EXISTS (SELECT 1 FROM public.shift_registrations WHERE id=${q(assignmentId)}
+        AND shift_id=${q(shiftId)} AND user_id=${q(staffId)} AND operational_role='technical')
+    THEN RAISE EXCEPTION 'TEMPORAL_ATTENDANCE_RUNTIME_OR_ASSIGNMENT_MISMATCH'; END IF;
+    END $$`, ...events.map(event => `INSERT INTO public.self_attendance_events
+      (request_id,shift_id,staff_id,assignment_id,operational_role,event_kind,recorded_at,verification_status,evidence_note)
+      VALUES (${q(event.request_id)},${q(shiftId)},${q(staffId)},${q(assignmentId)},'technical',
+        ${q(event.event_kind)},${q(event.recorded_at)},'pending_verification','Synthetic disposable fixture')`), 'COMMIT'].join(';\n') + ';'
+  execFileSync('docker', ['exec', '-i', databaseContainer, 'psql', '-X', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-Atq'], {
+    input: sql, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 30000,
+  })
+  return { events, checksum }
+}

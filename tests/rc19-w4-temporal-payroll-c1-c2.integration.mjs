@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
-import { seedTemporalAgencyFixture } from './rc19-w4-temporal-agency-fixture.mjs'
+import { seedTemporalAgencyFixture, seedTemporalAttendanceFixture } from './rc19-w4-temporal-agency-fixture.mjs'
 import { createAuthIdentity, isAuthBusinessIdentityConsistent, mapAuthIdentityToBusinessUser } from '../lib/auth/authIdentity.ts'
 import { createWorkforceActualHandler } from '../lib/server/workforceActualHandler.ts'
 import { createWorkforcePayrollHandler } from '../lib/server/workforcePayrollHandler.ts'
@@ -305,14 +305,8 @@ test('RC19 W4 C1/C2: payroll rate, lock and own-payslip authorization', async ()
 
     const startMoment = new Date(`${shiftDate}T06:43:00+07:00`).toISOString()
     const endMoment = new Date(`${shiftDate}T09:05:00+07:00`).toISOString()
-    requireOk(await service.from('self_attendance_events').insert([
-      { request_id: randomUUID(), shift_id: shift.id, staff_id: member.businessUserId,
-        operational_role: 'technical', event_kind: 'check_in', recorded_at: startMoment,
-        verification_status: 'pending_verification', evidence_note: 'Synthetic isolated technical attendance fixture' },
-      { request_id: randomUUID(), shift_id: shift.id, staff_id: member.businessUserId,
-        operational_role: 'technical', event_kind: 'check_out', recorded_at: endMoment,
-        verification_status: 'pending_verification', evidence_note: 'Synthetic isolated technical attendance fixture' },
-    ]).select('id,event_kind'), 'SYNTHETIC_ATTENDANCE_FIXTURE_CREATE')
+    await seedTemporalAttendanceFixture({ service, databaseContainer, marker, shiftId: shift.id,
+      staffId: member.businessUserId, assignmentId: assignment.id, start: startMoment, end: endMoment })
 
     const report = requireOk(await creator.client.rpc('create_report', { p_data: {
       shift_id: shift.id, dashboard_platform: 'other', revenue: 0, orders: 0,
@@ -392,6 +386,12 @@ test('RC19 W4 C1/C2: payroll rate, lock and own-payslip authorization', async ()
     const payroll = createWorkforcePayrollHandler({ createClient: () => service,
       createSessionClient: async () => administrator.client, resolveUser, isEnabled: () => true })
     const postPayroll = (actor, body) => payroll.POST(apiRequest('/api/workforce/payroll', actor.token, body))
+    const priorDay = new Date(Date.parse(`${shiftDate}T00:00:00Z`) - 86400000).toISOString().slice(0, 10)
+    const priorRate = await responseBody(await postPayroll(administrator, {
+      action: 'register_rate', staff_id: member.businessUserId, operational_role: 'technical',
+      effective_from: priorDay, effective_through: priorDay, vnd_per_hour: 180000,
+      overtime_multiplier_basis_points: 10000, approval_note: 'Synthetic expired historical rate card',
+    }), 'C1_REGISTER_PRIOR_RATE', 201)
     const rate = await responseBody(await postPayroll(administrator, {
       action: 'register_rate', staff_id: member.businessUserId, operational_role: 'technical',
       effective_from: shiftDate, effective_through: null, vnd_per_hour: 360000,
@@ -410,11 +410,22 @@ test('RC19 W4 C1/C2: payroll rate, lock and own-payslip authorization', async ()
     const lines = await readLines()
     assert.equal(lines.length, 1, 'C1_RETRY_DUPLICATE_LINE')
     assert.equal(lines[0].rate_card_id, rate.rate.id)
+    assert.notEqual(lines[0].rate_card_id, priorRate.rate.id, 'C1_EXPIRED_RATE_SELECTED')
     assert.equal(lines[0].actual_seconds, 7200)
     assert.equal(lines[0].payable_seconds, 7200)
     assert.equal(Number(lines[0].gross_vnd), 720000)
     assert.equal(Number(lines[0].adjustment_vnd), 0)
     assert.equal(Number(lines[0].net_vnd), 720000)
+    const preview = await responseBody(await postPayroll(administrator, {
+      action: 'preview_recalculation', period_id: periodId,
+    }), 'C1_RECALCULATION_PREVIEW')
+    assert.equal(preview.summary.changedLinesCount, 0, 'C1_UNEXPECTED_RATE_CHANGE')
+    const recalc = await responseBody(await postPayroll(administrator, {
+      action: 'recalculate_draft', period_id: periodId, request_id: randomUUID(),
+      reason: 'Synthetic recalculation with unchanged effective rate',
+    }), 'C1_RECALCULATE_UNCHANGED')
+    assert.equal(recalc.recalculated_count, 0)
+    assert.deepEqual(await readLines(), lines, 'C1_UNCHANGED_RECALC_MUTATED_LINE')
     for (const [actor, from, to] of [[creator, 'draft', 'reviewed'], [administrator, 'reviewed', 'confirmed'],
       [creator, 'confirmed', 'payroll_ready'], [administrator, 'payroll_ready', 'locked']]) {
       await responseBody(await postPayroll(actor, { action: 'transition', period_id: periodId,
@@ -425,7 +436,7 @@ test('RC19 W4 C1/C2: payroll rate, lock and own-payslip authorization', async ()
     assert.ok(lockedPeriod.rows[0]?.locked_at)
     const lockedLines = await readLines()
     const forbiddenRecalc = await postPayroll(administrator, { action: 'auto_calculate_draft', period_id: periodId })
-    assert.ok(forbiddenRecalc.status >= 400 && forbiddenRecalc.status < 500, 'C1_LOCKED_RECALC_MUST_FAIL')
+    assert.equal(forbiddenRecalc.status, 409, 'C1_LOCKED_RECALC_MUST_FAIL')
     assert.deepEqual(await readLines(), lockedLines, 'C1_LOCKED_PAYROLL_CHANGED')
     const payslip = createMyPayslipHandler({ createClient: () => service, resolveUser, isEnabled: () => true })
     const getPayslip = (actor, query = '') => payslip.GET(new Request(`http://127.0.0.1/api/workforce/my-payslip${query}`, {
@@ -450,13 +461,19 @@ test('RC19 W4 C1/C2: payroll rate, lock and own-payslip authorization', async ()
     assert.ok(adminRead.lines.some(line => line.id === lines[0].id))
     const leaderRead = await getPayroll(leader)
     assert.equal(leaderRead.status, 403, 'C2_UNGRANTED_LEADER_PAYROLL_READ_NOT_DENIED')
+    const anonymous = await payslip.GET(new Request('http://127.0.0.1/api/workforce/my-payslip'))
+    assert.ok([401, 403].includes(anonymous.status), 'C2_ANONYMOUS_PAYSLIP_NOT_DENIED')
+    const leaderMutation = await postPayroll(leader, { action: 'auto_calculate_draft', period_id: periodId })
+    assert.equal(leaderMutation.status, 403, 'C2_UNGRANTED_LEADER_MUTATION_NOT_DENIED')
     mkdirSync(evidenceDir, { recursive: true })
     const evidence = { schema: 'rc19-w4-temporal-payroll-c1-c2/v1', status: 'PASS',
       application_sha: actualApplicationSha, module_sha256: testModuleSha256, runtime_marker: marker,
       actor_business_user_ids: actorIdentities, period_id: periodId, rate_card_id: rate.rate.id,
+      expired_rate_card_id: priorRate.rate.id, unchanged_recalculation_count: recalc.recalculated_count,
       postgres_readback: { period: lockedPeriod.rows[0], lines: lockedLines },
       negative_authorization: { forged_owner_status: forged.status, member_payroll_status: memberAdmin.status,
-        leader_payroll_status: leaderRead.status, locked_recalculation_status: forbiddenRecalc.status }, credentials_included: false }
+        leader_payroll_status: leaderRead.status, leader_mutation_status: leaderMutation.status,
+        anonymous_status: anonymous.status, locked_recalculation_status: forbiddenRecalc.status }, credentials_included: false }
     writeFileSync(join(evidenceDir, `rc19-w4-temporal-payroll-c1-c2-${marker}.json`),
       `${JSON.stringify(evidence, null, 2)}\n`, { flag: 'wx' })
   } catch (error) {

@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
-import { seedTemporalAgencyFixture } from './rc19-w4-temporal-agency-fixture.mjs'
+import { seedTemporalAgencyFixture, seedTemporalAttendanceFixture } from './rc19-w4-temporal-agency-fixture.mjs'
 import { createAuthIdentity, isAuthBusinessIdentityConsistent, mapAuthIdentityToBusinessUser } from '../lib/auth/authIdentity.ts'
 import { createWorkforceActualHandler } from '../lib/server/workforceActualHandler.ts'
 import { createWorkforcePayrollHandler } from '../lib/server/workforcePayrollHandler.ts'
@@ -327,14 +327,8 @@ test('RC19 W4 A1/A3: authenticated exact-second actual work and Payroll approval
 
     const startMoment = new Date(`${shiftDate}T00:00:00+07:00`).toISOString()
     const endMoment = new Date(`${shiftDate}T23:59:00+07:00`).toISOString()
-    requireOk(await service.from('self_attendance_events').insert([
-      { request_id: randomUUID(), shift_id: shift.id, staff_id: member.businessUserId,
-        operational_role: 'technical', event_kind: 'check_in', recorded_at: startMoment,
-        verification_status: 'pending_verification', evidence_note: 'Synthetic isolated technical attendance fixture' },
-      { request_id: randomUUID(), shift_id: shift.id, staff_id: member.businessUserId,
-        operational_role: 'technical', event_kind: 'check_out', recorded_at: endMoment,
-        verification_status: 'pending_verification', evidence_note: 'Synthetic isolated technical attendance fixture' },
-    ]).select('id,event_kind'), 'SYNTHETIC_ATTENDANCE_FIXTURE_CREATE')
+    await seedTemporalAttendanceFixture({ service, databaseContainer, marker, shiftId: shift.id,
+      staffId: member.businessUserId, assignmentId: assignment.id, start: startMoment, end: endMoment })
 
     const report = requireOk(await creator.client.rpc('create_report', { p_data: {
       shift_id: shift.id, dashboard_platform: 'other', revenue: 0, orders: 0,
