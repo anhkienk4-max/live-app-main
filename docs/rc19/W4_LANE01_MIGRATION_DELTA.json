@@ -11,9 +11,9 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 152,
+    "canonical_migration_count": 153,
     "duplicate_versions": 0,
-    "delta_migration_count": 3,
+    "delta_migration_count": 4,
     "delta_migrations": [
       {
         "version": "20261129074442",
@@ -57,6 +57,19 @@
         "transactional": true,
         "historical_file_modified": false,
         "acceptance": "Manual assignment of same staff and role in distinct non-overlapping segments; duplicate and cross-parent conflict rejection."
+      },
+      {
+        "version": "20261129160000",
+        "file": "supabase/migrations/20261129160000_rc19_w4_segment_staffing_lifecycle.sql",
+        "size_bytes": 19826,
+        "git_blob": "cb7b557d214b14d24f8831154918d8bc0e38c568",
+        "sha256": "823dafaccefe9f7c339155ff7bb2df6bece45ec0a9299e3802af8439abd3e813",
+        "dependencies_before": [
+          "20261129140000_rc19_w4_segment_assignment_conflict",
+          "20261126130000_rc19_w4_canonical_agency_membership"
+        ],
+        "transactional": true,
+        "historical_file_modified": false
       }
     ]
   },
