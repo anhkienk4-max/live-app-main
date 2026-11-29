@@ -111,7 +111,41 @@ async function createActor(service, runtime, permission, name) {
   return { authUserId, businessUserId, permission, client, accessToken }
 }
 
-async function createFixture(service, actor, suffix) {
+function seedLegacyFixtureRows(runtime, rows) {
+  // Only historical synthetic fixture construction, never the repair or rollback being tested.
+  assert.match(runtime.container, /^supabase_db_rc19-w4-[0-9]+-[0-9]+$/u)
+  assert.match(runtime.marker, /^RC19_W4_APPLICATION_[0-9]+_[0-9]+$/u)
+  const permitted = {
+    schedule_import_batches: ['id','source','source_name','status','total_rows','valid_rows','imported_rows','created_by','confirmed_at'],
+    shifts: ['id','date','start_time','end_time','timezone','start_at','end_at','end_date','crosses_midnight','duration_minutes','brand_id','platform_id','title','status','required_host_count','required_support_count','required_technical_count','registration_cutoff_at','import_batch_id'],
+    schedule_import_batch_rows: ['id','batch_id','row_number','outcome','shift_id','source_row'],
+    shift_registrations: ['id','shift_id','user_id','operational_role','status','source'],
+  }
+  const statements = rows.map(([table,row]) => {
+    assert.ok(Object.hasOwn(permitted,table),'KAO_FIXTURE_TABLE_NOT_ALLOWED')
+    const columns = permitted[table]
+    assert.deepEqual(Object.keys(row).sort(), [...columns].sort(), 'KAO_FIXTURE_COLUMNS_MISMATCH')
+    assert.match(row.id, /^kao(?:i|s|r|reg)_[a-f0-9]{20,24}$/u, 'KAO_FIXTURE_ID_REQUIRED')
+    if (row.shift_id) assert.match(row.shift_id,/^kaos_[a-f0-9]{24}$/u)
+    if (row.batch_id) assert.match(row.batch_id,/^kaoi_[a-f0-9]{24}$/u)
+    const json = JSON.stringify(row)
+    assert.ok(!json.includes('$kaofixture$'),'KAO_FIXTURE_LITERAL_INVALID')
+    return 'INSERT INTO public.' + table + ' (' + columns.join(',') + ') SELECT ' +
+      columns.join(',') + ' FROM jsonb_populate_record(NULL::public.' + table + ', $kaofixture$' + json + '$kaofixture$::jsonb);'
+  })
+  const guard = "DO $guard$ BEGIN IF current_database()<>'postgres' OR current_setting('server_version_num')::integer/10000<>17 OR NOT EXISTS (SELECT 1 FROM public.rc19_w4_application_runtime_probe WHERE marker='" + runtime.marker + "') THEN RAISE EXCEPTION 'KAO_FIXTURE_RUNTIME_UNMARKED'; END IF; END $guard$;"
+  try {
+    execFileSync('docker',['exec','-i',runtime.container,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-Atq'], {
+      input: 'BEGIN; ' + guard + statements.join('\n') + ' COMMIT;',
+      encoding:'utf8',stdio:['pipe','pipe','pipe'],timeout:30000,
+    })
+  } catch (error) {
+    const safe = String(error.stderr ?? '').match(/ERROR:\s+([^\n]+)/u)?.[1] ?? 'UNKNOWN'
+    throw new Error('KAO_LEGACY_FIXTURE_SEED_FAILED:' + safe.slice(0,160))
+  }
+}
+
+async function createFixture(service, runtime, actor, suffix) {
   const seed = randomUUID().replaceAll('-', '')
   const brandId = `kaob_${seed.slice(0, 20)}`
   const platformId = `kaop_${seed.slice(0, 20)}`
@@ -120,11 +154,11 @@ async function createFixture(service, actor, suffix) {
   const name = `KAO synthetic ${suffix} ${seed.slice(0, 8)}`
   noError(await service.from('brands').insert({ id: brandId, name, status: 'active' }).select('id').single(), 'SEED_BRAND')
   noError(await service.from('platforms').insert({ id: platformId, name, status: 'active' }).select('id').single(), 'SEED_PLATFORM')
-  noError(await service.from('schedule_import_batches').insert({
+  const batchRow = {
     id: batchId, source: 'google_sheets', source_name: `${name}.synthetic`, status: 'confirmed',
     total_rows: 1, valid_rows: 1, imported_rows: 1, created_by: actor.businessUserId,
     confirmed_at: new Date().toISOString(),
-  }).select('id').single(), 'SEED_IMPORT_BATCH')
+  }
 
   const sourceRow = {
     external_code: 'KAO-20261101-1000-1800',
@@ -138,21 +172,22 @@ async function createFixture(service, actor, suffix) {
   const sourceSha256 = sha256(JSON.stringify(sourceRow))
   sourceRow.source_sha256 = sourceSha256
 
-  const insertedShift = await service.from('shifts').insert({
+  const shiftRow = {
     id: shiftId, date: '2026-01-11', start_time: '10:00:00', end_time: '18:00:00',
     timezone: 'Asia/Ho_Chi_Minh', start_at: '2026-01-11T03:00:00.000Z',
     end_at: '2026-01-11T11:00:00.000Z', end_date: '2026-01-11', crosses_midnight: false,
     duration_minutes: 480, brand_id: brandId, platform_id: platformId, title: 'KAO-20261101-1000-1800',
     status: 'completed', required_host_count: 1, required_support_count: 1, required_technical_count: 0,
     registration_cutoff_at: '2026-01-10T21:00:00.000Z', import_batch_id: batchId,
-  }).select('id,version').single()
-  noError(insertedShift, 'SEED_WRONG_DATE_PARENT_SHIFT')
-  noError(await service.from('schedule_import_batch_rows').insert({
+  }
+  const receiptRow = {
     id: `kaor_${seed.slice(0, 24)}`, batch_id: batchId, row_number: 2,
     outcome: 'imported', shift_id: shiftId, source_row: sourceRow,
-  }).select('id').single(), 'SEED_IMPORT_SOURCE_ROW')
-
-  return { batchId, shiftId, brandId, platformId, sourceSha256, version: insertedShift.data.version, name }
+  }
+  seedLegacyFixtureRows(runtime,[['schedule_import_batches',batchRow],['shifts',shiftRow],['schedule_import_batch_rows',receiptRow]])
+  const observed = await createReadOnlyPostgres(runtime).query('SELECT id,version FROM public.shifts WHERE id=$1',[shiftId])
+  assert.equal(observed.rows.length,1,'KAO_SEEDED_PARENT_READBACK_REQUIRED')
+  return { batchId, shiftId, brandId, platformId, sourceSha256, version: observed.rows[0].version, name }
 }
 
 function mutationPayload(fixture, runtime, key, expectedVersion = fixture.version, fault = null) {
@@ -272,7 +307,7 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
     assert.equal(typeof deniedPermission.data, 'boolean', 'KAO_LEADER_PERMISSION_READBACK_REQUIRED')
     evidence.actors.unauthorized.shifts_edit = deniedPermission.data
 
-    const primary = await createFixture(service, admin, 'primary')
+    const primary = await createFixture(service, runtime, admin, 'primary')
     evidence.fixtures.primary = primary
     const key = randomUUID()
     const before = await snapshot(pg, primary)
@@ -282,7 +317,7 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
     assert.equal(before.parent?.date, '2026-01-11')
 
     await capture('KAO-REPAIR-ATOMIC-FAULT', async () => {
-      const faultFixture = await createFixture(service, admin, 'repair-fault')
+      const faultFixture = await createFixture(service, runtime, admin, 'repair-fault')
       const faultBefore = await snapshot(pg, faultFixture)
       await expectRpcFailure(admin, 'rc19_w4_repair_kao_schedule_v1',
         mutationPayload(faultFixture, runtime, randomUUID(), faultFixture.version, 'repair_after_parent'),
@@ -295,13 +330,12 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
     })
 
     await capture('KAO-REPAIR-DEPENDENCY-DENIAL', async () => {
-      const blockedFixture = await createFixture(service, admin, 'repair-dependency')
-      const inserted = await service.from('shift_registrations').insert({
+      const blockedFixture = await createFixture(service, runtime, admin, 'repair-dependency')
+      seedLegacyFixtureRows(runtime,[['shift_registrations',{
         id: `kaoreg_${randomUUID().replaceAll('-', '').slice(0, 20)}`, shift_id: blockedFixture.shiftId,
         user_id: dependencyOwner.businessUserId, operational_role: 'host', status: 'cancelled',
         source: 'manual_assignment',
-      }).select('id').single()
-      noError(inserted, 'SEED_DEPENDENCY_REGISTRATION')
+      }]])
       const denial = await expectRpcFailure(admin, 'rc19_w4_repair_kao_schedule_v1',
         mutationPayload(blockedFixture, runtime, randomUUID()), '55000', 'REPAIR_WITH_REGISTRATION_DEPENDENCY')
       const readback = await snapshot(pg, blockedFixture)
@@ -312,7 +346,7 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
       return { fixture: blockedFixture.shiftId, denial, dependencies: readback.dependencies, readback: 'independent_postgres_no_mutation' }
     })
 
-    const wrongActorFixture = await createFixture(service, admin, 'wrong-actor')
+    const wrongActorFixture = await createFixture(service, runtime, admin, 'wrong-actor')
     await capture('KAO-UNAUTHORIZED-ACTOR-DENIAL', async () => {
       const denial = await expectRpcFailure(unauthorized, 'rc19_w4_repair_kao_schedule_v1',
         mutationPayload(wrongActorFixture, runtime, randomUUID()), '42501', 'LEADER_REPAIR')
@@ -333,7 +367,7 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
       assert.deepEqual(after, original, 'KAO_UNMARKED_RUNTIME_MUTATED')
       return { fixture: wrongActorFixture.shiftId, denial, readback: 'independent_postgres_no_mutation' }
     })
-    const staleFixture = await createFixture(service, admin, 'stale-version')
+    const staleFixture = await createFixture(service, runtime, admin, 'stale-version')
     await capture('KAO-STALE-VERSION-DENIAL', async () => {
       const denial = await expectRpcFailure(admin, 'rc19_w4_repair_kao_schedule_v1',
         mutationPayload(staleFixture, runtime, randomUUID(), staleFixture.version + 1), '40001', 'STALE_SHIFT_VERSION')
@@ -404,10 +438,10 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
 
       await capture('KAO-ROLLBACK-DEPENDENCY-DENIAL', async () => {
         const registrationId = `kaoreg_${randomUUID().replaceAll('-', '').slice(0, 20)}`
-        noError(await service.from('shift_registrations').insert({
+        seedLegacyFixtureRows(runtime,[['shift_registrations',{
           id: registrationId, shift_id: primary.shiftId, user_id: dependencyOwner.businessUserId,
           operational_role: 'host', status: 'cancelled', source: 'manual_assignment',
-        }).select('id').single(), 'SEED_ROLLBACK_DEPENDENCY')
+        }]])
         const denial = await expectRpcFailure(admin, 'rc19_w4_rollback_kao_schedule_repair_v1', {
           p_idempotency_key: key, p_expected_repaired_version: primaryRepair.after.version,
           p_runtime_marker: runtime.marker, p_fault_injection: null,
@@ -425,7 +459,7 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
       // Use another isolated fixture for fault injection and successful rollback so
       // the dependency-denial scenario remains an immutable piece of evidence.
       await capture('KAO-ROLLBACK-FAULTS-AND-EXACT-RESTORE', async () => {
-        const rollbackFixture = await createFixture(service, admin, 'rollback')
+        const rollbackFixture = await createFixture(service, runtime, admin, 'rollback')
         const rollbackKey = randomUUID()
         const original = await snapshot(pg, rollbackFixture)
         const repaired = noError(await admin.client.rpc('rc19_w4_repair_kao_schedule_v1',
@@ -484,7 +518,7 @@ test('RC19 W4 07.04/07.07: KAO repair and guarded rollback on marked PG17', asyn
     }
 
     await capture('KAO-REPAIR-CONCURRENT-REQUESTS', async () => {
-      const concurrentFixture = await createFixture(service, admin, 'concurrent')
+      const concurrentFixture = await createFixture(service, runtime, admin, 'concurrent')
       const responses = await Promise.all([
         admin.client.rpc('rc19_w4_repair_kao_schedule_v1', mutationPayload(concurrentFixture, runtime, randomUUID())),
         admin.client.rpc('rc19_w4_repair_kao_schedule_v1', mutationPayload(concurrentFixture, runtime, randomUUID())),
