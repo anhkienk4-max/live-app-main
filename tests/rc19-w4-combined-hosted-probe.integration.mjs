@@ -1099,6 +1099,22 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       if (oldFlags.storage === undefined) delete process.env.FILE_STORAGE_ENABLED
       else process.env.FILE_STORAGE_ENABLED = oldFlags.storage
     }
+    executionStage = 'combined_saved_note_before_completion'
+    const noteText='Combined internal operational note '+randomUUID()
+    const noteArgs={p_action:'save_draft',p_note_id:null,p_expected_version:null,p_idempotency_key:randomUUID(),
+      p_shift_id:shift.id,p_business_date:shiftDate,p_category:'normal',p_note:noteText,p_actual_event_time:null,
+      p_affected_role:null,p_affected_user_id:null,p_staffing_segment_id:staffingSegment.id,p_canonical_incident_id:null}
+    const savedNote=requireOk(await creator.client.rpc('mutate_shift_operational_note_v1',noteArgs),'COMBINED_NOTE_SAVE')
+    assert.ok(savedNote.note?.id,'COMBINED_NOTE_ID_REQUIRED')
+    assert.equal(savedNote.note.shift_id,shift.id)
+    assert.equal(savedNote.note.version,1)
+    assert.equal(savedNote.note.workflow_state,'draft')
+    const replayNote=requireOk(await creator.client.rpc('mutate_shift_operational_note_v1',noteArgs),'COMBINED_NOTE_REPLAY')
+    assert.equal(replayNote.note.id,savedNote.note.id)
+    assert.equal(replayNote.replayed,true)
+    const noteRows=(await pool.query('select id,shift_id,staffing_segment_id,author_id,version,workflow_state,note from public.shift_operational_notes where id=$1',[savedNote.note.id])).rows
+    assert.equal(noteRows.length,1)
+    assert.deepEqual(noteRows[0],{id:savedNote.note.id,shift_id:shift.id,staffing_segment_id:staffingSegment.id,author_id:creator.businessUserId,version:1,workflow_state:'draft',note:noteText})
     const afterLiveShift = await shiftRepository.getById(shift.id)
     assert.ok(afterLiveShift, 'COMBINED_POST_MONITORING_SHIFT_REQUIRED')
     assert.equal(afterLiveShift.version, replacementVersion, 'COMBINED_POST_REPLACEMENT_VERSION_MISMATCH')
@@ -1316,6 +1332,41 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       'COMBINED_REPORT_ACTUAL_LINK_MISMATCH')
     assert.equal(reportReadback.rows[0].confirmed_revision_count, 1, 'COMBINED_REPORT_REVISION_MISMATCH')
 
+    executionStage='combined_report_note_incident_snapshot'
+    const snapshotArgs={p_report_id:report.id,p_revision_version:authenticatedReport.version_number}
+    const internal=requireOk(await creator.client.rpc('get_report_revision_sources_v1',{...snapshotArgs,p_audience:'internal'}),'COMBINED_REPORT_INTERNAL_SNAPSHOT')
+    const external=requireOk(await creator.client.rpc('get_report_revision_sources_v1',{...snapshotArgs,p_audience:'external'}),'COMBINED_REPORT_EXTERNAL_SNAPSHOT')
+    const persisted=(await pool.query('select source_snapshot,external_projection from private.rc19_report_revision_sources where report_id=$1 and revision_version=$2::integer',[report.id,String(authenticatedReport.version_number)])).rows
+    assert.equal(persisted.length,1)
+    assert.deepEqual(internal.sourceSnapshot,persisted[0].source_snapshot)
+    assert.deepEqual(external.externalProjection,persisted[0].external_projection)
+    const capturedNotes=internal.sourceSnapshot.notes.filter(n=>n.noteId===savedNote.note.id)
+    const capturedIncidents=internal.sourceSnapshot.incidents.filter(i=>i.incidentId===replacementRow.incident_id)
+    assert.equal(capturedNotes.length,1)
+    assert.equal(capturedNotes[0].note,noteText)
+    assert.equal(capturedNotes[0].version,1)
+    assert.equal(capturedNotes[0].workflowState,'draft')
+    assert.equal(capturedIncidents.length,1)
+    assert.equal(capturedIncidents[0].originalStaffId,segmentMember.businessUserId)
+    assert.equal(capturedIncidents[0].replacementStaffId,replacementMember.businessUserId)
+    assert.equal(capturedIncidents[0].type,'planned_reassignment')
+    assert.equal(internal.sourceSnapshot.noteRefs.filter(n=>n.noteId===savedNote.note.id&&n.version===1).length,1)
+    assert.equal(internal.sourceSnapshot.incidentRefs.filter(i=>i.incidentId===replacementRow.incident_id).length,1)
+    const externalSerialized=JSON.stringify(external)
+    for(const privateValue of [noteText,savedNote.note.id,replacementRow.incident_id,segmentMember.businessUserId,replacementMember.businessUserId])
+      assert.ok(!externalSerialized.includes(privateValue),'COMBINED_EXTERNAL_PRIVATE_VALUE_LEAK')
+    assert.ok(!Object.hasOwn(external,'sourceSnapshot'))
+    const historyArgs={p_limit:100,p_before_date:null,p_before_id:null}
+    const originalHistory=requireOk(await segmentMember.client.rpc('rc19_staff_incident_history_v1',{...historyArgs,p_staff_id:segmentMember.businessUserId}),'COMBINED_ORIGINAL_HISTORY')
+    const replacementHistory=requireOk(await replacementMember.client.rpc('rc19_staff_incident_history_v1',{...historyArgs,p_staff_id:replacementMember.businessUserId}),'COMBINED_REPLACEMENT_HISTORY')
+    assert.equal(originalHistory.items.filter(i=>i.id===replacementRow.incident_id&&i.original_staff_id===segmentMember.businessUserId).length,1)
+    assert.equal(replacementHistory.items.filter(i=>i.id===replacementRow.incident_id).length,0)
+    const deniedHistory=await replacementMember.client.rpc('rc19_staff_incident_history_v1',{...historyArgs,p_staff_id:segmentMember.businessUserId})
+    assert.equal(deniedHistory.error?.code,'42501','COMBINED_CROSS_STAFF_HISTORY_DENIAL')
+    const noteReportEvidence={note_id:savedNote.note.id,note_version:1,note_replay_same:true,incident_id:replacementRow.incident_id,
+      report_id:report.id,revision_version:authenticatedReport.version_number,source_snapshot_exact:true,external_projection_exact:true,
+      external_private_values_absent:true,original_history_count:1,replacement_inherited_count:0,cross_staff_denial_sqlstate:deniedHistory.error.code}
+
     executionStage='admin_confirm_after_report_evidence'
     const confirmations=[]
     for(const id of actualIds){
@@ -1421,12 +1472,14 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         (select to_jsonb(p) from public.workforce_payroll_periods p where p.id=$2) as period,
         (select coalesce(jsonb_agg(to_jsonb(r) order by r.id),'[]'::jsonb) from public.reports r where r.shift_id=$1) as reports,
         (select coalesce(jsonb_agg(to_jsonb(v) order by v.version),'[]'::jsonb) from public.report_revisions v join public.reports r on r.id=v.report_id where r.shift_id=$1) as revisions,
+        (select coalesce(jsonb_agg(to_jsonb(n) order by n.id),'[]'::jsonb) from public.shift_operational_notes n where n.shift_id=$1) as notes,
+        (select coalesce(jsonb_agg(to_jsonb(v) order by v.revision_version),'[]'::jsonb) from private.rc19_report_revision_sources v join public.reports r on r.id=v.report_id where r.shift_id=$1) as report_sources,
         (select count(*)::integer from public.shifts s where s.brand_id=$3) as brand_shift_count
       `, [shift.id, periodId, brandId])).rows[0]
     const beforeReimport = await readHistory()
     assert.equal(beforeReimport.shift.status, 'completed')
     assert.equal(beforeReimport.brand_shift_count, 1)
-    for (const key of ['segments','registrations','replacements','incidents','actual','attendance','photos','payroll','reports','revisions'])
+    for (const key of ['segments','registrations','replacements','incidents','actual','attendance','photos','payroll','reports','revisions','notes','report_sources'])
       assert.ok(beforeReimport[key].length > 0, 'COMBINED_REIMPORT_HISTORY_MISSING_' + key.toUpperCase())
     const duplicateBatch = await importPort.createBatch({ source: 'google_sheets', sourceName: `Combined synthetic ${marker}`,
       createdBy: creator.businessUserId, summary: summarizeImportResult(parsed), previewRows: parsed.rows.map(row => row.row) })
@@ -1460,7 +1513,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       original_shift_id: shift.id, duplicate_shift_id: duplicate.shiftId,
       foreign_actor_denied_sqlstate: '42501', before_sha256: historyDigest(beforeReimport),
       after_sha256: historyDigest(afterReimport), history_counts: Object.fromEntries(
-        ['segments','registrations','replacements','incidents','actual','attendance','photos','payroll','reports','revisions']
+        ['segments','registrations','replacements','incidents','actual','attendance','photos','payroll','reports','revisions','notes','report_sources']
           .map(key => [key,beforeReimport[key].length])) }
     mkdirSync(evidenceDir, { recursive: true })
     const evidence = { schema: 'rc19-w4-combined-lifecycle/v2', status: 'SCOPED_PASS',
@@ -1484,6 +1537,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       import_confirmation_and_reimport: reimportEvidence,
       scope_and_version_denials: scopeEvidence,
       payroll_evidence_gate:evidenceGate,
+      note_report_history:noteReportEvidence,
       report_postgres_readback: reportReadback.rows[0], payroll_postgres_readback: { period: lockedPeriod.rows[0], lines },
       multi_segment_assignment: assignmentEvidence,
       replacement_lifecycle: replacementLifecycleEvidence,

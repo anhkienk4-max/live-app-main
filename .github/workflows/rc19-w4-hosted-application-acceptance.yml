@@ -1145,6 +1145,13 @@ jobs:
               .application_sha==$sha and .runtime_marker==$marker and .module_sha256==$digest and
               (.steps | keys | sort)==(["import","calendar_browser","staffing","assignment","authenticated_attendance","actual_work","approval","payroll","reporting","live_monitoring","multi_segment_assignment","replacement_lifecycle","replacement_rollback"]|sort) and
               ([.steps[]]|all(.=="PASS")) and (.limitations|length)>0 and
+              (.note_report_history as $n |
+                $n.note_version==1 and $n.note_replay_same==true and
+                $n.incident_id==.replacement_lifecycle.postgres_readback.incident_id and $n.report_id==.report_postgres_readback.id and
+                $n.revision_version==.report_postgres_readback.version_number and
+                $n.source_snapshot_exact==true and $n.external_projection_exact==true and $n.external_private_values_absent==true and
+                $n.original_history_count==1 and $n.replacement_inherited_count==0 and $n.cross_staff_denial_sqlstate=="42501" and
+                .import_confirmation_and_reimport.history_counts.notes>0 and .import_confirmation_and_reimport.history_counts.report_sources>0) and
               (.attendance.postgres_readback|length)==2 and (.browser|length)>0 and ([.browser[]]|all(.==true)) and
               .browser_execution.interaction_count>0 and (.browser_execution.calendar_fragment_count==1 or .browser_execution.calendar_fragment_count==2) and
               .browser_execution.actor_business_user_ids==[.actor_business_user_ids.member,.actor_business_user_ids.outsider] and (.browser_execution.actor_auth_user_ids|length)==2 and
