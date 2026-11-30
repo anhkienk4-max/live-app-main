@@ -398,6 +398,6 @@ test('D06 Publish: validates identity, state, exact content, category and subjec
   for (const patch of [
     { version: 5 }, { id: 'other' }, { shift_id: 'other' }, { author_id: 'other' },
     { note: 'Different text' }, { category: 'normal' as const }, { affected_user_id: 'other' },
-    { status: 'submitted' as const },
+    { status: 'published' as const },
   ]) assert.equal(canPublishShiftNoteDraft(makeDraft(patch), input), false)
 })
