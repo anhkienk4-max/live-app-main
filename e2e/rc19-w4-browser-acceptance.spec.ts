@@ -1436,7 +1436,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(notesTab).toBeVisible({ timeout: 15_000 })
       await notesTab.click()
 
-      const noteInput = detailModal.locator('textarea, [data-testid="operational-note-input"]').first()
+      const noteInput = detailModal.getByTestId('shift-operational-notes-section').getByTestId('operational-note-input')
       await expect(noteInput).toBeVisible({ timeout: 15_000 })
       await expect(noteInput).toHaveValue(draftContent)
 
