@@ -137,7 +137,8 @@ async function seedActor(service, runtimeUrl, anonKey, name, permission, operati
   return { authUserId, businessUserId, email, permission, client: sessionClient, token }
 }
 
-export async function createTemporalApprovalFixture() {
+export async function createTemporalApprovalFixture({ scenario = 'approved_actual' } = {}) {
+  assert.ok(['approved_actual', 'cancelled_actual'].includes(scenario), 'TEMPORAL_FIXTURE_SCENARIO_INVALID')
   const actualApplicationSha = execFileSync('git', ['rev-parse', 'HEAD'], {
     cwd: process.cwd(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
   }).trim()
@@ -295,7 +296,7 @@ export async function createTemporalApprovalFixture() {
     assert.ok(transitioned, 'SHIFT_FIXTURE_PREPARING_FAILED')
     transitioned = await shiftRepository.update(shift.id, { status: 'live' }, false, transitioned.version)
     assert.ok(transitioned, 'SHIFT_FIXTURE_LIVE_FAILED')
-    transitioned = await shiftRepository.update(shift.id, { status: 'completed' }, false, transitioned.version)
+    transitioned = await shiftRepository.update(shift.id, { status: scenario === 'cancelled_actual' ? 'cancelled' : 'completed' }, false, transitioned.version)
     assert.ok(transitioned, 'SHIFT_FIXTURE_COMPLETION_FAILED')
 
     const startMoment = new Date(`${shiftDate}T06:43:00+07:00`).toISOString()
