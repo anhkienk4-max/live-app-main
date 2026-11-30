@@ -873,8 +873,10 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       assert.equal(utcIso(result.data.end_at), evidence.segment_end, 'COMBINED_ATTENDANCE_PREFLIGHT_END_MISMATCH')
     }
     try {
-      const wrongSegmentAttendance = await submitCombinedAttendance(photoAdapter.post, member, shift.id,
-        k02Assignment.id, 'check_in')
+      // Keep the same cross-segment denial using the independently assigned
+      // K02 actor. Do not spend the K01/K03 actor's photo budget on this probe.
+      const wrongSegmentAttendance = await submitCombinedAttendance(photoAdapter.post, segmentMember, shift.id,
+        assignment.id, 'check_in')
       assert.equal(wrongSegmentAttendance.response.status, 403,
         'COMBINED_CROSS_SEGMENT_ATTENDANCE_STATUS_MISMATCH')
       assert.equal(wrongSegmentAttendance.body?.error?.code, 'ATTENDANCE_PHOTO_SHIFT_NOT_ELIGIBLE',
@@ -885,7 +887,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       [wrongSegmentAttendance.requestId])
       assert.deepEqual(deniedSegmentRows.rows, [{ events: 0, photos: 0 }],
         'COMBINED_CROSS_SEGMENT_ATTENDANCE_PERSISTED')
-      crossSegmentAttendanceDenial = { http_status: wrongSegmentAttendance.response.status,
+      crossSegmentAttendanceDenial = { actor_id:segmentMember.businessUserId,assigned_registration_id:k02Assignment.id,
+        attempted_registration_id:assignment.id,http_status: wrongSegmentAttendance.response.status,
         error_code: wrongSegmentAttendance.body?.error?.code ?? null,
         request_id: wrongSegmentAttendance.requestId, postgres_readback: deniedSegmentRows.rows[0] }
       const deniedOutsider = await submitCombinedAttendance(photoAdapter.post, outsider, shift.id, assignment.id, 'check_in')
@@ -1332,13 +1335,16 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         ...rejectionBody,expected_version:rejected[0].actual.version,decision:'approved',review_note:'Rejected original cannot be silently reopened after reviewed correction'}))
       assert.equal(forbiddenReopen.status,409,'COMBINED_REJECTED_ACTUAL_IMMUTABLE')
       assert.deepEqual(await readDisputed(),rejected)
-      actualCorrectionEvidence={status:'PASS',workflow:'reject_draft_then_new_reviewed_submission',original_actual_id:disputed.segment.id,
-        corrected_actual_id:firstK03Actual,original_worked_seconds:35,corrected_worked_seconds:30,
+      const originalWorkedSeconds=(Date.parse(rejected[0].actual.actual_end_at)-Date.parse(rejected[0].actual.actual_start_at))/1000
+      assert.equal(originalWorkedSeconds,35,'COMBINED_DISPUTED_ACTUAL_EXACT_SECONDS')
+      actualCorrectionEvidence={workflow:'reject_draft_then_new_reviewed_submission',original_actual_id:disputed.segment.id,
+        corrected_actual_id:firstK03Actual,original_worked_seconds:originalWorkedSeconds,expected_original_worked_seconds:35,expected_corrected_worked_seconds:30,
         unauthorized_http:unauthorizedCorrection.status,reopen_http:forbiddenReopen.status,before:unreviewed,rejected,
         original_sha256:createHash('sha256').update(JSON.stringify(rejected)).digest('hex')}
-      const readAllActual = async () => (await pool.query("select to_jsonb(a) as actual from public.workforce_actual_segments a where a.shift_id=$1 and a.review_status='approved' order by a.id", [shift.id])).rows
+      const readAllActual = async () => (await pool.query("select to_jsonb(a) as actual from public.workforce_actual_segments a where a.shift_id=$1 order by a.id", [shift.id])).rows
       const before = await readAllActual()
-      assert.equal(before.length, expectedActualCount)
+      assert.equal(before.filter(row=>row.actual.review_status==='approved').length,expectedActualCount)
+      assert.equal(before.length,expectedActualCount+1,'COMBINED_FULL_ACTUAL_HISTORY_CARDINALITY')
       const overlaps = []
       for (const [startAt,endAt] of [[galleryTemporal.interval.start_at,galleryTemporal.interval.split_at],
         [new Date(Date.parse(galleryTemporal.interval.start_at)+1000).toISOString(),new Date(Date.parse(galleryTemporal.interval.split_at)-1000).toISOString()]]) {
@@ -1352,7 +1358,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         assert.deepEqual(await readAllActual(),before,'COMBINED_REJECTED_OVERLAP_CHANGED_ACTUAL')
         overlaps.push({http_status:denied.status,error_code:body.error.code})
       }
-      const own = before.map(row=>row.actual).filter(a=>a.staff_id===member.businessUserId)
+      const own = before.map(row=>row.actual).filter(a=>a.staff_id===member.businessUserId&&a.review_status==='approved')
       assert.equal(own.length,3)
       assert.deepEqual(own.map(a=>Math.floor(Date.parse(a.actual_end_at)/1000)-Math.floor(Date.parse(a.actual_start_at)/1000)).sort((a,b)=>a-b),[30,30,7200])
       temporalActualEvidence = { schema:'rc19-w4-multiple-interval-actual/v1',status:'PASS',staff_id:member.businessUserId,
@@ -1681,10 +1687,13 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       assert.equal(beforeReimport.payroll.filter(l=>l.segment_id===corrected.id).length,1)
       assert.equal(corrected.review_status,'approved')
       assert.ok(corrected.evidence_note.includes(rejected.id))
-      assert.equal(Date.parse(corrected.actual_end_at)-Date.parse(corrected.actual_start_at),30000)
+      const correctedWorkedSeconds=(Date.parse(corrected.actual_end_at)-Date.parse(corrected.actual_start_at))/1000
+      assert.equal(correctedWorkedSeconds,30,'COMBINED_CORRECTED_ACTUAL_EXACT_SECONDS')
+      actualCorrectionEvidence.corrected_worked_seconds=correctedWorkedSeconds
       actualCorrectionEvidence.corrected_postgres_readback=corrected
       actualCorrectionEvidence.after_sha256=createHash('sha256').update(JSON.stringify([{actual:rejected,payroll_count:0}])).digest('hex')
       assert.equal(actualCorrectionEvidence.after_sha256,actualCorrectionEvidence.original_sha256)
+      actualCorrectionEvidence.status='PASS'
     }
     assert.equal(beforeReimport.shift.status, 'completed')
     assert.equal(beforeReimport.brand_shift_count, 1)

@@ -75,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$TARGETED_BATCH" in
-            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
+            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
             *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
           esac
           [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
@@ -157,13 +157,13 @@ jobs:
               install -D "tests/$file" "$app_dir/tests/$file"
             done
           fi
-          if [[ "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
+          if [[ "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
             install -D tests/rc19-w4-combined-hosted-probe.integration.mjs "$app_dir/tests/rc19-w4-combined-hosted-probe.integration.mjs"
-            if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
+            if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
               install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
               install -D tests/rc19-w4-pass-swap-overnight.integration.mjs "$app_dir/tests/rc19-w4-pass-swap-overnight.integration.mjs"
             fi
-            if [[ "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
+            if [[ "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
               install -D tests/rc19-w4-combined-payroll-browser.mjs "$app_dir/tests/rc19-w4-combined-payroll-browser.mjs"
               install -D tests/rc19-w4-combined-temporal-closure.mjs "$app_dir/tests/rc19-w4-combined-temporal-closure.mjs"
             fi
@@ -881,9 +881,9 @@ jobs:
           # Workforce D-cases must exercise the real feature-gated UI on the
           # isolated acceptance runtime. This does not change project settings.
           FEATURE_ACTUAL_STAFFING: 'true'
-          FEATURE_PAYROLL: ${{ (inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY') && 'true' || 'false' }}
-          FEATURE_MY_PAYSLIP: ${{ (inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY') && 'true' || 'false' }}
-          NEXT_PUBLIC_FEATURE_MY_PAYSLIP: ${{ (inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY') && 'true' || 'false' }}
+          FEATURE_PAYROLL: ${{ (inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || (inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_FOLLOWUP_ONLY')) && 'true' || 'false' }}
+          FEATURE_MY_PAYSLIP: ${{ (inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || (inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_FOLLOWUP_ONLY')) && 'true' || 'false' }}
+          NEXT_PUBLIC_FEATURE_MY_PAYSLIP: ${{ (inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || (inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_FOLLOWUP_ONLY')) && 'true' || 'false' }}
           RUN_BROWSER_UAT: ${{ inputs.run_browser_uat }}
           DIAGNOSTIC_ONLY: ${{ inputs.diagnostic_only }}
           DIAGNOSTIC_BROWSER_UAT: ${{ inputs.diagnostic_browser_uat }}
@@ -1185,12 +1185,12 @@ jobs:
             exit 1
           fi
 
-          if [[ "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
+          if [[ "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" && -z "$REQUESTED_BROWSER_GREP" ]] || {
               echo "::error::Combined scoped probe requires bounded browser diagnostic mode"; exit 1;
             }
             export RC19_W4_TEMPORAL_APPLICATION_SHA="$EXPECTED_APPLICATION_SHA"
-            if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
+            if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
               for checked_module in tests/rc19-w4-combined-hosted-probe.integration.mjs tests/rc19-w4-combined-payroll-browser.mjs tests/rc19-w4-combined-temporal-closure.mjs tests/rc19-w4-pass-swap-overnight.integration.mjs; do
                 node --check "$checked_module"
               done
@@ -1199,7 +1199,7 @@ jobs:
             mkdir -p "$RC19_W4_TEMPORAL_EVIDENCE_DIR"
             browser_payroll=false
             helper_hash=''
-            if [[ "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
+            if [[ "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
               export RC19_W4_COMBINED_PAYSLIP_BROWSER=true
               browser_payroll=true
               helper_hash="$(sha256sum tests/rc19-w4-combined-payroll-browser.mjs | cut -d' ' -f1)"
@@ -1211,13 +1211,14 @@ jobs:
             expected_line_count=3
             expected_own_lines=1
             expected_own_net=720000
-            if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
+            if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
               export RC19_W4_COMBINED_TEMPORAL_CLOSURE=true
               temporal_closure=true
               expected_line_count=5
               expected_own_lines=3
               expected_own_net=726000
               temporal_helper_hash="$(sha256sum tests/rc19-w4-combined-temporal-closure.mjs | cut -d' ' -f1)"
+              if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
               supplement_module="$PWD/tests/rc19-w4-pass-swap-overnight.integration.mjs"
               supplement_hash="$(sha256sum "$supplement_module" | cut -d' ' -f1)"
               supplement_log="$RUNNER_TEMP/rc19-w4-swap-overnight.tap"
@@ -1257,6 +1258,17 @@ jobs:
                 jq --slurpfile failure "$RUNNER_TEMP/rc19-w4-swap-supplement-failure.json" '.steps.swap_overnight=$failure[0]' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-swap-supplement.json"
               fi
               mv "$RUNNER_TEMP/rc19-w4-swap-supplement.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+              else
+                # The unchanged overnight module already passed 3/3 in the
+                # exact pinned prior artifact. This diagnostic targets only the
+                # unfinished Combined cases; strict acceptance remains separate.
+                prior_app=eb88ab9a92ef137ff1d9c020c3be6dc0011ca2c8
+                git diff --quiet "$prior_app" "$EXPECTED_APPLICATION_SHA" -- app lib supabase/migrations tests/rc19-w4-temporal-approval-fixture.mjs tests/rc19-w4-temporal-agency-fixture.mjs
+                prior_blob="$(git rev-parse "$prior_app:tests/rc19-w4-pass-swap-overnight.integration.mjs")"
+                [[ "$(git rev-parse "$EXPECTED_APPLICATION_SHA:tests/rc19-w4-pass-swap-overnight.integration.mjs")" == "$prior_blob" ]]
+                jq --arg blob "$prior_blob" '.steps.swap_overnight={status:"not_run",reason:"UNCHANGED_PREVIOUSLY_VERIFIED_SCOPE",prior_run_id:46403370762,prior_artifact_id:15370794030,prior_application_sha:"eb88ab9a92ef137ff1d9c020c3be6dc0011ca2c8",module_git_blob_sha:$blob,full_06_04:false}' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-retained-overnight.json"
+                mv "$RUNNER_TEMP/rc19-w4-retained-overnight.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+              fi
             else
               unset RC19_W4_COMBINED_TEMPORAL_CLOSURE
             fi
@@ -1397,6 +1409,10 @@ jobs:
                 ($m.stale_k03_write.before_sha256|test("^[a-f0-9]{64}$")) and $m.stale_k03_write.before_sha256==$m.stale_k03_write.after_sha256) and
               (.negative_authorization.cross_segment_attendance_denial as $d |
                 $d.http_status==403 and $d.error_code=="ATTENDANCE_PHOTO_SHIFT_NOT_ELIGIBLE" and
+                (if $temporal_closure then $d.actor_id==.actor_business_user_ids.second_segment_member and
+                  $d.attempted_registration_id==.fixture.assignment_id and
+                  (.fixture.registration_ids_by_segment|map(select(.segment_index==2 and .actor_id==$d.actor_id and .assignment_id==$d.assigned_registration_id))|length)==1
+                else true end) and
                 $d.postgres_readback=={events:0,photos:0}) and
               (.replacement_lifecycle as $r | $r.postgres_readback as $p |
                 $r.rollback.unchanged==true and $r.rollback.injected_audit_failure=="P0001" and $r.rollback.before==$r.rollback.after and
@@ -1428,7 +1444,7 @@ jobs:
               echo "Combined lifecycle: SCOPED_PASS (not full 06.05)" >> "$GITHUB_STEP_SUMMARY"
               # Preserve independently passing Combined evidence even when the
               # overnight supplement failed; keep the overall batch red.
-              if [[ "$temporal_closure" == true ]] && ! jq -e '.steps.swap_overnight.status=="SCOPED_PASS"' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > /dev/null; then exit 1; fi
+              if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]] && ! jq -e '.steps.swap_overnight.status=="SCOPED_PASS"' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > /dev/null; then exit 1; fi
               exit 0
             fi
             python3 - "$log" "$probe_exit" "$module_hash" "$RUNNER_TEMP/rc19-w4-combined-failure.json" <<'PY'

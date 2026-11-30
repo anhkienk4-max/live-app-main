@@ -134,14 +134,14 @@ export async function executeGalleryTemporalClosure({ pool, marker, shift, segme
   assert.equal(revision[0].revision.submitted_by, member.businessUserId)
   assert.deepEqual(await snapshot(), original, 'COMBINED_GALLERY_CORRECTION_REWROTE_ORIGINAL')
   const correctionReplay = await submit({ event: 'check_out', key: correctionKey, correctionEventId: checkOut.event_id })
-  assert.equal(correctionReplay.status, 200)
+  assert.equal(correctionReplay.status, 200, 'COMBINED_GALLERY_CORRECTION_REPLAY_HTTP')
   assert.equal(correctionReplay.body.correction.replayed, true)
   assert.deepEqual((await pool.query(`select to_jsonb(r) as revision from public.self_attendance_photo_evidence_revisions r
     where r.attendance_event_id=$1 order by r.revision`, [checkOut.event_id])).rows, revision)
   const approvedReview = await reviewHandler.POST(jsonRequest(administrator, { ...requestedBody,
     expected_version: 1, expected_evidence_revision: 2, decision: 'approved', idempotency_key: randomUUID(),
     reason: 'Independent Admin approves replacement gallery evidence with immutable original event' }))
-  assert.equal(approvedReview.status, 200)
+  assert.equal(approvedReview.status, 200, 'COMBINED_GALLERY_FINAL_REVIEW_HTTP')
   const reviews = (await pool.query('select decision,reviewer_id,version,evidence_revision from public.self_attendance_photo_review_events where attendance_event_id=$1 order by version', [checkOut.event_id])).rows
   assert.deepEqual(reviews.map(r => [r.decision, r.version, r.evidence_revision]), [['correction_requested', 1, 1], ['approved', 2, 2]])
   assert.ok(reviews.every(r => r.reviewer_id === administrator.businessUserId))
