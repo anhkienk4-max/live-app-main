@@ -1,9 +1,9 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "eb88ab9a92ef137ff1d9c020c3be6dc0011ca2c8",
-  "harness_sha": "645a5db26f87d7ebe3d0fefe6a8dc7ea58cf9d95",
+  "application_sha": "0f2d519849d531b921706e43e6ee4d873d63fa20",
+  "harness_sha": "2ca1a2277d63ac309ec512ccf0e48b396085a592",
   "browser_uat_requested": true,
   "targeted_batch": "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY",
-  "diagnostic_id": "RC19-W4-RESUME-LOCAL-LOGOUT-OVERNIGHT-CORRECTION-2026-11-30"
+  "diagnostic_id": "RC19-W4-GALLERY-RATE-BUDGET-2026-11-30"
 }
