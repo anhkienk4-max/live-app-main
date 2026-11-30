@@ -653,7 +653,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       .order('segment_index', { ascending: true }), 'STAFFING_SEGMENT_FIXTURE_READBACK')
     assert.equal(staffingSegments.length, 3, 'COMBINED_THREE_SEGMENTS_REQUIRED')
     const [staffingSegment, secondStaffingSegment, thirdStaffingSegment] = staffingSegments
-    assert.equal(utcIso(staffingSegment.start_at), actualStartAt, 'COMBINED_K01_START_MISMATCH')
+    assert.equal(utcIso(staffingSegment.start_at), scheduledStart.toISOString(), 'COMBINED_K01_START_MISMATCH')
+    assert.ok(Date.parse(actualStartAt) >= Date.parse(staffingSegment.start_at), 'COMBINED_K01_ACTUAL_BEFORE_SEGMENT')
     assert.equal(utcIso(staffingSegment.end_at), firstSegmentEndAt, 'COMBINED_K01_END_MISMATCH')
     assert.equal(utcIso(secondStaffingSegment.start_at), firstSegmentEndAt, 'COMBINED_K02_START_MISMATCH')
     assert.equal(utcIso(secondStaffingSegment.end_at), secondSegmentEndAt, 'COMBINED_K02_END_MISMATCH')

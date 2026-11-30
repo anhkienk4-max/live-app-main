@@ -159,6 +159,10 @@ jobs:
           fi
           if [[ "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
             install -D tests/rc19-w4-combined-hosted-probe.integration.mjs "$app_dir/tests/rc19-w4-combined-hosted-probe.integration.mjs"
+            if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
+              install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
+              install -D tests/rc19-w4-pass-swap-overnight.integration.mjs "$app_dir/tests/rc19-w4-pass-swap-overnight.integration.mjs"
+            fi
             if [[ "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
               install -D tests/rc19-w4-combined-payroll-browser.mjs "$app_dir/tests/rc19-w4-combined-payroll-browser.mjs"
               install -D tests/rc19-w4-combined-temporal-closure.mjs "$app_dir/tests/rc19-w4-combined-temporal-closure.mjs"
@@ -1209,6 +1213,33 @@ jobs:
               expected_own_lines=3
               expected_own_net=726000
               temporal_helper_hash="$(sha256sum tests/rc19-w4-combined-temporal-closure.mjs | cut -d' ' -f1)"
+              supplement_module="$PWD/tests/rc19-w4-pass-swap-overnight.integration.mjs"
+              supplement_hash="$(sha256sum "$supplement_module" | cut -d' ' -f1)"
+              supplement_log="$RUNNER_TEMP/rc19-w4-swap-overnight.tap"
+              supplement_exit=0
+              pnpm exec node --import "$PWD/tests/typescript-alias-loader.mjs" --test --test-isolation=none --test-reporter=tap "$supplement_module" > "$supplement_log" 2>&1 || supplement_exit=$?
+              supplement_evidence="$(find "$RC19_W4_TEMPORAL_EVIDENCE_DIR" -maxdepth 1 -type f -name 'rc19-w4-swap-overnight-*.json' -print -quit)"
+              if [[ "$supplement_exit" -eq 0 && -n "$supplement_evidence" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$supplement_hash" --arg fixture_digest "$(sha256sum tests/rc19-w4-temporal-approval-fixture.mjs | cut -d' ' -f1)" '
+                .schema=="rc19-w4-swap-overnight/v1" and .status=="SCOPED_PASS" and .credentials_included==false and
+                .application_sha==$sha and .runtime_marker==$marker and .module_sha256==$digest and .fixture_sha256==$fixture_digest and
+                .full_06_04==false and .expiry=="POLICY_PENDING" and
+                (.segments|length)==3 and (.cases|map(.id)|sort)==(["SWAP-OVERNIGHT-PASS","SWAP-OVERNIGHT-EXCHANGE","SWAP-NONEMPTY-HISTORY"]|sort) and all(.cases[];.status=="PASS") and
+                (.operations|length)==6 and all(.operations[];.actor_id==.postgres_receipt.actor_id and .request.p_action==.postgres_receipt.action and .request.p_idempotency_key==.postgres_receipt.idempotency_key and .request.p_request_id==.postgres_receipt.request_id and .request.p_payload==.postgres_receipt.request_payload and .response==.postgres_receipt.response) and
+                ([.cases[]|select(.id=="SWAP-NONEMPTY-HISTORY")][0] | .before_sha256==.after_sha256 and (.independent_postgres_readback|length)==1 and .independent_postgres_readback[0].period.status=="locked" and (.independent_postgres_readback[0].lines|length)==1 and .independent_postgres_readback[0].lines[0].actual_seconds==7200 and (.independent_postgres_readback[0].lines[0].net_vnd|tonumber)==720000 and (.independent_postgres_readback[0].attendance|length)==2 and (.independent_postgres_readback[0].photos|length)==2 and .future_shift_work=={attendance_count:0,actual_count:0})
+              ' "$supplement_evidence" > /dev/null; then
+                jq --slurpfile evidence "$supplement_evidence" '.steps.swap_overnight={status:"SCOPED_PASS",full_06_04:false,evidence:$evidence[0]}' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-swap-supplement.json"
+              else
+                python3 - "$supplement_log" "$supplement_exit" "$RUNNER_TEMP/rc19-w4-swap-supplement-failure.json" <<'PY'
+          import json,re,sys
+          from pathlib import Path
+          raw=Path(sys.argv[1]).read_text(errors="replace")
+          stage=re.search(r"SWAP_OVERNIGHT_FAILURE_STAGE=([a-z_]{1,80})",raw)
+          code=re.search(r"SWAP_OVERNIGHT_[A-Z_]{3,90}(?::[0-9A-Z]{5})?",raw)
+          Path(sys.argv[3]).write_text(json.dumps({"status":"FAIL","full_06_04":False,"exit_code":int(sys.argv[2]),"failure_stage":stage.group(1) if stage else "unresolved","safe_error_code":code.group(0) if code else "MISSING_OR_INVALID_OVERNIGHT_EVIDENCE","raw_log_in_artifact":False}))
+          PY
+                jq --slurpfile failure "$RUNNER_TEMP/rc19-w4-swap-supplement-failure.json" '.steps.swap_overnight=$failure[0]' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-swap-supplement.json"
+              fi
+              mv "$RUNNER_TEMP/rc19-w4-swap-supplement.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
             else
               unset RC19_W4_COMBINED_TEMPORAL_CLOSURE
             fi
@@ -1313,7 +1344,7 @@ jobs:
                 ($s.draft_before_sha256|test("^[a-f0-9]{64}$")) and $s.draft_before_sha256==$s.draft_after_sha256) and
               (.payroll_evidence_gate as $g |
                 $g.report_id==.report_postgres_readback.id and
-                ($g.before_report|length)==3 and ($g.after_report|length)==3 and
+                ($g.before_report|length)==$expected_line_count and ($g.after_report|length)==$expected_line_count and
                 ($g.before_report|all(.state=="payroll_hold" and (.missing_evidence|index("final_report"))!=null and (.missing_evidence|index("visibility_kv"))!=null)) and
                 ($g.after_report|all(.state=="admin_confirmed" and .missing_evidence==[])) and
                 ($g.after_report|map(.segment_id)|sort)==(.linked_actual_postgres_readback|map(.id)|sort) and
@@ -1349,10 +1380,10 @@ jobs:
                 ($r.payroll_readback|length)==2 and ($r.payroll_readback|map(.segment_id)|sort)==($r.actual_readback|map(.id)|sort) and
                 $r.reporting_readback.shift_id==.fixture.shift_id and $r.reporting_readback.report_id==.report_postgres_readback.id and
                 (.payroll_postgres_readback.period.status=="locked") and
-                (.payroll_postgres_readback.lines|length)==3 and
+                (.payroll_postgres_readback.lines|length)==$expected_line_count and
                 (.import_confirmation_and_reimport.history_counts.replacements==1) and
                 (.import_confirmation_and_reimport.history_counts.incidents>=1) and
-                (.import_confirmation_and_reimport.history_counts.attendance==6))
+                (.import_confirmation_and_reimport.history_counts.attendance==(if $temporal_closure then 8 else 6 end)))
             ' "$evidence" >/dev/null; then
               jq --slurpfile evidence "$evidence" --arg hash "$module_hash" '
                 .scope="combined-lifecycle-scoped-diagnostic" | .strict_acceptance=false | .browser_uat_requested=true |
@@ -1362,6 +1393,9 @@ jobs:
               ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-combined-final.json"
               mv "$RUNNER_TEMP/rc19-w4-combined-final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               echo "Combined lifecycle: SCOPED_PASS (not full 06.05)" >> "$GITHUB_STEP_SUMMARY"
+              # Preserve independently passing Combined evidence even when the
+              # overnight supplement failed; keep the overall batch red.
+              if [[ "$temporal_closure" == true ]] && ! jq -e '.steps.swap_overnight.status=="SCOPED_PASS"' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > /dev/null; then exit 1; fi
               exit 0
             fi
             python3 - "$log" "$probe_exit" "$module_hash" "$RUNNER_TEMP/rc19-w4-combined-failure.json" <<'PY'
