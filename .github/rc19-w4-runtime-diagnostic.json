@@ -1,9 +1,9 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "5f0f1ab4bf07a5fc5f1a55bbd1caa3c2f4ba2603",
-  "harness_sha": "a56210b79742332c8ee002870392622924c95793",
-  "browser_uat_requested": false,
-  "targeted_batch": "TEMPORAL_PAYROLL_COMPENSATION_ONLY",
-  "diagnostic_id": "RC19-W4-COMPENSATION-EXACT-PAYSLIP-LINE-2026-11-30"
+  "application_sha": "0c963de6df10c09cbafa7aba03963b2a5329c145",
+  "harness_sha": "231a933ef64cee61a57975c86daa09cfce3b365a",
+  "browser_uat_requested": true,
+  "targeted_batch": "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY",
+  "diagnostic_id": "RC19-W4-COMBINED-GALLERY-MULTIPLE-ACTUAL-HOLD-2026-11-30"
 }
