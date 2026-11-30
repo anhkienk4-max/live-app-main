@@ -1,0 +1,35 @@
+name: RC19 W4 Note Submit Focused (No Deploy)
+on:
+  push:
+    branches:
+      - fix/rc19-w4-note-submit-contract
+    paths:
+      - .github/workflows/rc19-w4-note-submit-focused.yml
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: a48429e5e977db4ba68c0b6eb92c2716beecbee3
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Install exact lockfile
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.26.0 --activate
+          pnpm install --frozen-lockfile --prod=false
+      - name: Verify reviewed commit
+        run: test "$(git rev-parse HEAD)" = "a48429e5e977db4ba68c0b6eb92c2716beecbee3"
+      - name: Focused D06 behavior and source contracts
+        run: |
+          node --import ./tests/typescript-alias-loader.mjs --test tests/rc19-w4-d06-persistent-draft-behavioral.test.ts tests/rc19-w4-delta-d-frontend-contract.test.ts tests/rc19-shift-note-rpc-client.test.ts
+      - name: Check types and lint
+        run: |
+          pnpm exec tsc --noEmit
+          pnpm exec eslint lib/services/shiftNoteService.ts components/features/shifts/ShiftOperationalNotesSection.tsx tests/rc19-w4-d06-persistent-draft-behavioral.test.ts
