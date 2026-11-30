@@ -75,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$TARGETED_BATCH" in
-            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
+            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
             *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
           esac
           [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
@@ -147,6 +147,10 @@ jobs:
           install -D tests/rc19-w4-temporal-payroll-acceptance.integration.mjs \
             "$app_dir/tests/rc19-w4-temporal-payroll-acceptance.integration.mjs"
           install -D tests/rc19-w4-temporal-agency-fixture.mjs "$app_dir/tests/rc19-w4-temporal-agency-fixture.mjs"
+          if [[ "$TARGETED_BATCH" == "SWAP_DISTINCT_KEYS_ONLY" ]]; then
+            install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
+            install -D tests/rc19-w4-pass-swap-distinct-keys.integration.mjs "$app_dir/tests/rc19-w4-pass-swap-distinct-keys.integration.mjs"
+          fi
           if [[ "$TARGETED_BATCH" == "SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY" ]]; then
             install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
             install -D tests/rc19-w4-pass-swap-supplements.integration.mjs "$app_dir/tests/rc19-w4-pass-swap-supplements.integration.mjs"
@@ -997,6 +1001,66 @@ jobs:
             "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" \
             > "$RUNNER_TEMP/rc19-w4-app-artifact/next.json"
           mv "$RUNNER_TEMP/rc19-w4-app-artifact/next.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+
+          if [[ "$TARGETED_BATCH" == "SWAP_DISTINCT_KEYS_ONLY" ]]; then
+            [[ "$DIAGNOSTIC_ONLY" == true && "$RUN_BROWSER_UAT" == false && "$DIAGNOSTIC_BROWSER_UAT" == false && -z "$REQUESTED_BROWSER_GREP" ]] || {
+              echo "::error::Distinct-key acceptance requires bounded non-browser diagnostic mode"; exit 1;
+            }
+            export RC19_W4_TEMPORAL_APPLICATION_SHA="$EXPECTED_APPLICATION_SHA"
+            export RC19_W4_TEMPORAL_EVIDENCE_DIR="$RUNNER_TEMP/rc19-w4-swap-distinct-keys"
+            mkdir -p "$RC19_W4_TEMPORAL_EVIDENCE_DIR"
+            module="$PWD/tests/rc19-w4-pass-swap-distinct-keys.integration.mjs"
+            module_hash="$(sha256sum "$module" | cut -d' ' -f1)"
+            fixture_hash="$(sha256sum tests/rc19-w4-temporal-approval-fixture.mjs | cut -d' ' -f1)"
+            node --check "$module"
+            pnpm exec eslint "$module" --no-warn-ignored --max-warnings=0
+            log="$RUNNER_TEMP/rc19-w4-swap-distinct-keys.tap"
+            probe_exit=0
+            pnpm exec node --import "$PWD/tests/typescript-alias-loader.mjs" --test --test-isolation=none --test-reporter=tap "$module" > "$log" 2>&1 || probe_exit=$?
+            evidence="$(find "$RC19_W4_TEMPORAL_EVIDENCE_DIR" -maxdepth 1 -type f -name 'rc19-w4-pass-swap-distinct-*.json' -print -quit)"
+            complete=false
+            if [[ -n "$evidence" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" --arg fixture "$fixture_hash" '
+              .schema=="rc19-w4-pass-swap-distinct-keys/v1" and .application_sha==$sha and .runtime_marker==$marker and
+              .module_sha256==$digest and .fixture_sha256==$fixture and .credentials_included==false and .full_06_04==false and .expiry=="POLICY_PENDING" and
+              (.cases|map(.id)|sort)==(["SWAP-DISTINCT-CREATE-RACE","SWAP-DISTINCT-APPROVAL-RACE"]|sort)
+            ' "$evidence" > /dev/null; then
+              if [[ "$probe_exit" -eq 0 ]] && jq -e '
+                . as $root | .status=="PASS" and all(.cases[];.status=="PASS" and .postgres_waiting_requests==2) and
+                (.actor_postgres_readback|length)==5 and (.actor_postgres_readback|map(.auth_user_id)|unique|length)==5 and
+                ([.cases[]|select(.id=="SWAP-DISTINCT-CREATE-RACE")][0] as $c |
+                  $c.loser_sqlstate=="23505" and $c.actual=={committed_requests:1,receipts:1} and
+                  ($c.keys|unique|length)==2 and ($c.postgres_readback.requests|length)==1 and
+                  $c.postgres_readback.requests[0].status=="pending" and ($c.postgres_readback.receipts|length)==1 and
+                  $c.postgres_readback.receipts[0].actor_id==$c.actor_id and $c.postgres_readback.receipts[0].idempotency_key==$c.winner_key and
+                  $c.postgres_readback.requests[0].source_registration_id==$root.fixture.source_assignment_id) and
+                ([.cases[]|select(.id=="SWAP-DISTINCT-APPROVAL-RACE")][0] as $c | $c.postgres_readback as $p |
+                  $c.loser_sqlstate=="P0001" and $c.actual=={approval_receipts:1,active_recipients:1,all_receipts:3} and
+                  ($c.keys|unique|length)==2 and $p.requests[0].status=="completed" and $p.requests[0].version>$c.expected_version and
+                  ($p.registrations|length)==2 and ($p.registrations|map(select(.id==$root.fixture.source_assignment_id and .status=="cancelled"))|length)==1 and
+                  ($p.receipts|map(select(.action=="approve" and .actor_id==$c.actor_id and .idempotency_key==$c.winner_key and .request_payload.expected_version==$c.expected_version))|length)==1 and
+                  $p.attendance_count==0 and $p.actual_count==0 and $p.payroll_count==0 and
+                  ($c.approved_history_before_sha256|test("^[a-f0-9]{64}$")) and $c.approved_history_before_sha256==$c.approved_history_after_sha256)
+              ' "$evidence" > /dev/null; then complete=true; fi
+              jq --arg complete "$complete" --argjson exit_code "$probe_exit" --slurpfile evidence "$evidence" '
+                .scope="swap-distinct-key-concurrency" | .strict_acceptance=false | .browser_uat_requested=false |
+                .steps.swap_distinct_keys={status:(if $complete=="true" then "SCOPED_PASS" else "FAIL" end),exit_code:$exit_code,full_06_04:false,evidence:$evidence[0]} |
+                .steps.application={status:"not_run",reason:"SWAP_DISTINCT_KEYS_ONLY"}
+              ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-swap-distinct-final.json"
+            else
+              python3 - "$log" "$probe_exit" "$RUNNER_TEMP/rc19-w4-swap-distinct-failure.json" <<'PY'
+          import json,re,sys
+          from pathlib import Path
+          raw=Path(sys.argv[1]).read_text(errors="replace")
+          stage=re.search(r"SWAP_DISTINCT_FAILURE_STAGE=([a-z_]{1,80})",raw)
+          code=re.search(r"DISTINCT_[A-Z_]{3,100}(?::[A-Z0-9_]{3,100})?",raw)
+          Path(sys.argv[3]).write_text(json.dumps({"status":"FAIL","failure_stage":stage.group(1) if stage else "unresolved","safe_error_code":code.group(0) if code else "MISSING_OR_INVALID_EVIDENCE","exit_code":int(sys.argv[2]),"raw_log_in_artifact":False}))
+          PY
+              jq --slurpfile failure "$RUNNER_TEMP/rc19-w4-swap-distinct-failure.json" '.scope="swap-distinct-key-concurrency" | .strict_acceptance=false | .steps.swap_distinct_keys=$failure[0]' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-swap-distinct-final.json"
+            fi
+            mv "$RUNNER_TEMP/rc19-w4-swap-distinct-final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+            [[ "$complete" == true ]] || exit 1
+            exit 0
+          fi
 
           if [[ "$TARGETED_BATCH" == "SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == true && "$RUN_BROWSER_UAT" == false && "$DIAGNOSTIC_BROWSER_UAT" == false && -z "$REQUESTED_BROWSER_GREP" ]] || {
@@ -2446,7 +2510,7 @@ jobs:
           value=json.loads(path.read_text()) if path.is_file() else {}
           result=fields(value,["application_sha","harness_sha","scope"])
           result["steps"]={}
-          for name in ("combined_lifecycle","swap_overnight","swap_supplements","next"):
+          for name in ("combined_lifecycle","swap_overnight","swap_supplements","swap_distinct_keys","next"):
               item=value.get("steps",{}).get(name,{})
               result["steps"][name]=fields(item,["status","failure_stage","safe_error_code","exit_code","reason","prior_run_id"])
               if isinstance(item.get("diagnostic"),dict):
@@ -2458,6 +2522,8 @@ jobs:
                   selected=fields(case,["id","status","failure_stage","safe_error_code","expected","actual","sqlstate","fault_sqlstate","fault_message","request_id","actor_id","receipt_count"])
                   if isinstance(case.get("observed"),dict): selected["observed"]=fields(case["observed"],["rpc_code","status"])
                   result["swap_supplement_cases"].append(selected)
+          distinct=value.get("steps",{}).get("swap_distinct_keys",{}).get("evidence",{})
+          result["swap_distinct_key_cases"]=[fields(c,["id","status","failure_stage","safe_error_code","postgres_waiting_requests","request_id","actor_id","loser_sqlstate","approved_history_before_sha256","approved_history_after_sha256"]) for c in distinct.get("cases",[])]
           candidates=list(Path(sys.argv[2]).glob("rc19-w4-combined-lifecycle-*.json"))
           if len(candidates)==1 and candidates[0].stat().st_size<=5*1024*1024:
               item=json.loads(candidates[0].read_text())
