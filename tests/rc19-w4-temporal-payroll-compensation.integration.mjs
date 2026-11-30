@@ -58,6 +58,7 @@ test('RC19 W4: discretionary cancellation compensation, no unworked salary and i
     assert.equal(initial[0].actual_rows[0].id, actualId)
     assert.equal((Date.parse(initial[0].actual_rows[0].actual_end_at) - Date.parse(initial[0].actual_rows[0].actual_start_at)) / 1000, 7200)
     assert.equal(initial[0].payroll_rows[0].actual_seconds, 7200)
+    assert.equal(initial[0].payroll_rows[0].segment_id, actualId)
     assert.equal(Number(initial[0].payroll_rows[0].net_vnd), 720000)
     assert.deepEqual(initial[0].adjustments, [])
     cases.push({ id: 'COMP-NO-UNWORKED-PAY', status: 'PASS', expected_worked_seconds: 7200,
@@ -163,7 +164,10 @@ test('RC19 W4: discretionary cancellation compensation, no unworked salary and i
     const statement = own.statements.find(s => s.period_id === periodId)
     assert.ok(statement)
     assert.equal(statement.lines.length, 1)
-    assert.equal(statement.lines[0].segment_id, actualId)
+    // Own Payslip deliberately exposes line_id/shift_id, not the internal
+    // actual segment ID. Bind through the independently verified payroll row.
+    assert.equal(statement.lines[0].line_id, initial[0].payroll_rows[0].id, 'TEMPORAL_COMP_PAYSLIP_LINE_ID')
+    assert.equal(statement.lines[0].shift_id, shift.id, 'TEMPORAL_COMP_PAYSLIP_SHIFT_ID')
     assert.equal(statement.lines[0].actual_seconds, 7200)
     assert.equal(statement.lines[0].net_vnd, 720000)
     assert.equal(statement.compensation_adjustments.length, 1)
@@ -211,8 +215,12 @@ test('RC19 W4: discretionary cancellation compensation, no unworked salary and i
         'Discretionary synthetic amount approved by actual Admin; no new compensation policy', 'API/RPC and PostgreSQL evidence, no browser compensation claim'] })
   } catch (error) {
     console.error(`C1_C2_FAILURE_STAGE=${stage}`)
+    const location = String(error?.stack ?? '').match(/rc19-w4-temporal-payroll-compensation\.integration\.mjs:(\d+):\d+/u)
+    const safeScalar = value => typeof value === 'number' && Number.isFinite(value) || typeof value === 'boolean' ? value : null
     if (fixture) save({ status: 'FAIL', failure_stage: stage,
-      failure_code: String(error?.message ?? '').match(/\b(?:TEMPORAL|C515|WORKFORCE)_[A-Z0-9_]{3,100}(?::[A-Z0-9_]{3,100}){0,2}\b/u)?.[0] ?? 'TEMPORAL_COMP_ASSERTION_FAILED' })
+      failure_code: String(error?.message ?? '').match(/\b(?:TEMPORAL|C515|WORKFORCE)_[A-Z0-9_]{3,100}(?::[A-Z0-9_]{3,100}){0,2}\b/u)?.[0] ?? 'TEMPORAL_COMP_ASSERTION_FAILED',
+      diagnostic: { module_line: location ? Number(location[1]) : null,
+        expected: safeScalar(error?.expected), actual: safeScalar(error?.actual) } })
     throw error
   } finally { await fixture?.pool.end() }
 })
