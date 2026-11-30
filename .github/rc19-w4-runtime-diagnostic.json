@@ -1,9 +1,9 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "53008722a2d1d616509c15903d05a385ef5f3c9e",
-  "harness_sha": "260a9137b50f0bec6f10b3e8ea5353583144bce5",
-  "browser_uat_requested": false,
-  "targeted_batch": "SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY",
-  "diagnostic_id": "RC19-W4-SWAP-SCOPE-RECEIPT-ROLLBACK-2026-11-30"
+  "application_sha": "a48429e5e977db4ba68c0b6eb92c2716beecbee3",
+  "harness_sha": "0ae5bc79ac3cc2bf259fad666a2bda1eea7ff206",
+  "browser_uat_requested": true,
+  "targeted_batch": "",
+  "diagnostic_id": "RC19-W4-D06-SUBMIT-CONTENT-SAFETY-2026-11-30"
 }
