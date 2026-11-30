@@ -148,18 +148,31 @@ export async function executeCombinedPayrollBrowser({ appOrigin, applicationSha,
     assert.equal(anonymousExport.status(), 401)
     await unchanged()
 
-    stage('browser_admin_csv_download')
+    stage('browser_admin_period_selection')
     const adminPage = await login(admin)
+    // The period manager selects its first result and switches to the review
+    // workspace. Verify that selection independently; the list row is hidden.
+    const detailPromise = adminPage.waitForResponse(response => {
+      const url = new URL(response.url())
+      return url.pathname === '/api/workforce/payroll' && url.searchParams.get('period_id') === periodId && !url.searchParams.has('export')
+    }, { timeout: 20_000 })
     await adminPage.goto(new URL('/payroll', appOrigin).href)
-    const periodRow = adminPage.getByRole('row').filter({ hasText: periodId })
-    await periodRow.waitFor({ state: 'visible', timeout: 20_000 })
+    const detail = await detailPromise
+    assert.equal(detail.status(), 200, 'COMBINED_BROWSER_PERIOD_DETAILS_HTTP')
+    const selected = await detail.json()
+    assert.equal(selected.period.id, periodId, 'COMBINED_BROWSER_SELECTED_PERIOD_ID')
+    assert.equal(selected.period.status, 'locked', 'COMBINED_BROWSER_SELECTED_PERIOD_LOCK')
+    assert.deepEqual(selected.lines.map(line => line.id).sort(), lines.map(line => line.id).sort(), 'COMBINED_BROWSER_SELECTED_PERIOD_LINES')
+    const csvButton = adminPage.getByRole('button', { name: 'Tải CSV khóa sổ', exact: true })
+    await csvButton.waitFor({ state: 'visible', timeout: 20_000 })
+    stage('browser_admin_csv_download')
     const downloadCsv = async () => {
       const downloaded = adminPage.waitForEvent('download', { timeout: 20_000 })
       const exported = adminPage.waitForResponse(response => {
         const url = new URL(response.url())
         return url.pathname === '/api/workforce/payroll' && url.searchParams.get('period_id') === periodId && url.searchParams.get('export') === 'csv'
       }, { timeout: 20_000 })
-      await periodRow.getByRole('button', { name: 'CSV', exact: true }).click()
+      await csvButton.click()
       interactions++
       const [download, api] = await Promise.all([downloaded, exported])
       assert.equal(api.status(), 200)
