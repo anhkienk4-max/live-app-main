@@ -3,7 +3,7 @@ name: RC19 W4 Hosted Runtime Diagnostic (No Deploy)
 on:
   push:
     branches:
-      - integration/rc19-w4-codex02
+      - fix/rc19-w4-hosted-temporal-resume
     paths:
       - .github/rc19-w4-runtime-diagnostic.json
 
@@ -23,7 +23,7 @@ jobs:
       browser_uat: ${{ steps.reviewed.outputs.browser_uat }}
       targeted_batch: ${{ steps.reviewed.outputs.targeted_batch }}
     steps:
-      - name: Checkout triggering integration commit without credentials
+      - name: Checkout triggering isolated recovery commit without credentials
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ github.sha }}
@@ -33,7 +33,7 @@ jobs:
       - name: Verify exact application and reusable harness pins
         id: reviewed
         env:
-          PINNED_HARNESS_SHA: a0b0035288a7e5e59cd621b5361a9dc7e2110984
+          PINNED_HARNESS_SHA: a4fb823da3ae3eaf8e9c655f1dead4eb925b761d
         run: |
           set -euo pipefail
           marker=.github/rc19-w4-runtime-diagnostic.json
@@ -62,10 +62,10 @@ jobs:
   hosted-runtime-diagnostic:
     name: Call exact-SHA bounded disposable runtime diagnostic
     needs: verify-diagnostic-pins
-    if: github.ref == 'refs/heads/integration/rc19-w4-codex02'
-    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@a0b0035288a7e5e59cd621b5361a9dc7e2110984
+    if: github.ref == 'refs/heads/fix/rc19-w4-hosted-temporal-resume'
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@a4fb823da3ae3eaf8e9c655f1dead4eb925b761d
     with:
-      harness_sha: a0b0035288a7e5e59cd621b5361a9dc7e2110984
+      harness_sha: a4fb823da3ae3eaf8e9c655f1dead4eb925b761d
       application_sha: ${{ needs.verify-diagnostic-pins.outputs.application_sha }}
       run_browser_uat: ${{ fromJSON(needs.verify-diagnostic-pins.outputs.browser_uat) }}
       diagnostic_only: true
