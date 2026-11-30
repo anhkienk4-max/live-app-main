@@ -1,9 +1,9 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "6139488fc4b2bf1afeacff5dbe4df16c65fcf33a",
-  "harness_sha": "9a6f316e250ccabae737cef934d1b3dff24d5564",
-  "browser_uat_requested": false,
-  "targeted_batch": "KAO_REPAIR_ROLLBACK_SCOPED_ONLY",
-  "diagnostic_id": "RC19-W4-KAO-ATOMIC-ROLLBACK-2026-11-30"
+  "application_sha": "4da5a305cbc1d35fb0b27b235b7c9dba91be04db",
+  "harness_sha": "9347cbdee7a263cc1b493fb9e0a928c66407fce1",
+  "browser_uat_requested": true,
+  "targeted_batch": "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY",
+  "diagnostic_id": "RC19-W4-COMBINED-PAYSLIP-CSV-SELECTION-FIX-2026-11-30"
 }
