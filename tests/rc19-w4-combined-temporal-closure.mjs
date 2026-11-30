@@ -162,7 +162,15 @@ export async function executeGalleryTemporalClosure({ pool, marker, shift, segme
     assert.equal(Date.parse(actual.recorded_at), Date.parse(expected.recorded_at))
     assert.equal(actual.assignment_id, assignment.id)
   }
-  await fresh.auth.signOut()
+  stage('gallery_reauth_session_isolation')
+  const originalBeforeLogout = await member.client.auth.getUser(member.token)
+  assert.ok(!originalBeforeLogout.error && originalBeforeLogout.data.user?.id === member.authUserId,
+    'COMBINED_GALLERY_ORIGINAL_TOKEN_BEFORE_LOGOUT')
+  const localLogout = await fresh.auth.signOut({ scope: 'local' })
+  assert.ok(!localLogout.error, 'COMBINED_GALLERY_FRESH_LOCAL_LOGOUT')
+  const originalAfterLogout = await member.client.auth.getUser(member.token)
+  assert.ok(!originalAfterLogout.error && originalAfterLogout.data.user?.id === member.authUserId,
+    'COMBINED_GALLERY_ORIGINAL_TOKEN_AFTER_LOGOUT')
   await awaitBoundary(actualEnd, Date.parse(segment.end_at), 15_000)
   return { schema: 'rc19-w4-gallery-temporal-closure/v1', helper_sha256: temporalClosureHash, runtime_marker: marker,
     shift_id: shift.id, shift_business_date: shift.date, staffing_segment_id: segment.id, assignment_id: assignment.id,
