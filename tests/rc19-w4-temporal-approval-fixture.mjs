@@ -296,8 +296,10 @@ export async function createTemporalApprovalFixture({ scenario = 'approved_actua
     assert.ok(transitioned, 'SHIFT_FIXTURE_PREPARING_FAILED')
     transitioned = await shiftRepository.update(shift.id, { status: 'live' }, false, transitioned.version)
     assert.ok(transitioned, 'SHIFT_FIXTURE_LIVE_FAILED')
-    transitioned = await shiftRepository.update(shift.id, { status: scenario === 'cancelled_actual' ? 'cancelled' : 'completed' }, false, transitioned.version)
-    assert.ok(transitioned, 'SHIFT_FIXTURE_COMPLETION_FAILED')
+    if (scenario === 'approved_actual') {
+      transitioned = await shiftRepository.update(shift.id, { status: 'completed' }, false, transitioned.version)
+      assert.ok(transitioned, 'SHIFT_FIXTURE_COMPLETION_FAILED')
+    }
 
     const startMoment = new Date(`${shiftDate}T06:43:00+07:00`).toISOString()
     const endMoment = new Date(`${shiftDate}T09:05:00+07:00`).toISOString()
@@ -332,6 +334,14 @@ export async function createTemporalApprovalFixture({ scenario = 'approved_actua
       p_reason: 'Synthetic report fixture for Temporal Payroll acceptance',
       p_event: 'confirm',
     }), 'SYNTHETIC_REPORT_CONFIRM')
+
+    // A cancelled shift cannot create a new Final Report. Confirm its report
+    // while live, then cancel via the authorized lifecycle and record only work
+    // ending before the immutable cancellation audit, as in C5.11.
+    if (scenario === 'cancelled_actual') {
+      transitioned = await shiftRepository.update(shift.id, { status: 'cancelled' }, false, transitioned.version)
+      assert.ok(transitioned, 'TEMPORAL_CANCELLATION_FAILED')
+    }
 
     const actualHandler = createWorkforceActualHandler({
       client: () => service,
