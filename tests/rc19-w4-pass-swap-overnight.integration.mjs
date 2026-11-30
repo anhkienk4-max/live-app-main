@@ -12,7 +12,12 @@ import { parseScheduleRows } from '../lib/utils/excelUtils.ts'
 
 const moduleSha256 = createHash('sha256').update(readFileSync(new URL(import.meta.url))).digest('hex')
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
-const ok = (result, code) => { assert.ifError(result.error && new Error(code + ':' + result.error.code)); assert.ok(result.data); return result.data }
+const ok = (result, code) => {
+  const safeMessage=/^[A-Z][A-Z0-9_]{3,110}$/u.test(result.error?.message??'')?':'+result.error.message:''
+  assert.ifError(result.error&&new Error(code+':'+result.error.code+safeMessage))
+  assert.ok(result.data)
+  return result.data
+}
 
 // Supplements the previously passed lifecycle suite; it does not rerun it.
 // Historical receipts are synthetic setup, never proof of normal photo/provider
@@ -58,32 +63,69 @@ test('RC19 W4: overnight PASS and reciprocal exchange preserve nonempty locked h
     assert.equal(before[0].attendance.length, 2)
     assert.equal(before[0].photos.length, 2)
 
-    stage = 'future_overnight_canonical_segments'
-    const dbClock = (await pool.query('select clock_timestamp() as instant')).rows[0].instant
-    const tomorrow = new Date(Date.parse(dbClock) + 86400000)
-    const businessDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(tomorrow)
-    const brandName = ok(await service.from('brands').select('name').eq('id', brandId).single(), 'SWAP_OVERNIGHT_BRAND').name
-    const platformName = ok(await service.from('platforms').select('name').eq('id', platformId).single(), 'SWAP_OVERNIGHT_PLATFORM').name
-    const parsed = normalizeScheduleImportResult(parseScheduleRows([{
-      Date: businessDate, Time: '23:00 - 02:00', Brand: brandName, Platform: platformName,
-      'Shift title': 'Synthetic overnight swap ' + marker, 'Execution Source': 'Internal',
-      Host: '', Support: '', Technical: 'K01/K02/K03', 'Host count': 0, 'Support count': 0, 'Technical count': 1,
-      custom_fields: { 'Khung nhân sự': 'K01 23:00 - 00:00 H0 T0 KT1\nK02 00:00 - 01:00 H0 T0 KT1\nK03 01:00 - 02:00 H0 T0 KT1', 'Số khung': '3' },
-    }], { brands: new Map([[brandName, brandId]]), platforms: new Map([[platformName, platformId]]), campaigns: new Map() }))
-    assert.deepEqual(parsed.errors, [])
-    assert.equal(parsed.validShifts.length, 1)
-    const repository = createSupabaseShiftRepository(creator.client)
-    const shift = await repository.create(parsed.validShifts[0])
-    const agencyId = seedTemporalAgencyFixture({ databaseContainer: fixture.databaseContainer, marker,
-      shiftId: shift.id, brandId, shiftDate: businessDate, actorIds: [member.businessUserId, other.businessUserId, leader.businessUserId] })
-    const segments = (await pool.query('select id,segment_index,start_at,end_at from public.shift_staffing_segments where shift_id=$1 order by segment_index', [shift.id])).rows
-    assert.equal(segments.length, 3)
-    const start = Date.parse(businessDate + 'T23:00:00+07:00')
-    assert.ok(start - Date.parse(dbClock) > 2 * 3600000, 'SWAP_OVERNIGHT_REAL_LEAD_TIME')
-    for (let i = 0; i < 3; i++) {
-      assert.equal(Date.parse(segments[i].start_at), start + i * 3600000)
-      assert.equal(Date.parse(segments[i].end_at), start + (i + 1) * 3600000)
+    stage='canonical_business_date_ict'
+    const dbClock=(await pool.query('select clock_timestamp() as instant')).rows[0].instant
+    const dateParts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',
+      year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(Date.parse(dbClock)+86400000)).map(part=>[part.type,part.value]))
+    const businessDate=dateParts.year+'-'+dateParts.month+'-'+dateParts.day
+    assert.match(businessDate,/^\d{4}-\d{2}-\d{2}$/u,'SWAP_OVERNIGHT_BUSINESS_DATE_FORMAT')
+    const expectedEndDate=new Date(Date.parse(businessDate+'T00:00:00Z')+86400000).toISOString().slice(0,10)
+    const start=Date.parse(businessDate+'T23:00:00+07:00')
+    const brandName=ok(await service.from('brands').select('name').eq('id',brandId).single(),'SWAP_OVERNIGHT_BRAND').name
+    const platformName=ok(await service.from('platforms').select('name').eq('id',platformId).single(),'SWAP_OVERNIGHT_PLATFORM').name
+    const sourceRow={
+      Date:businessDate,Time:'23:00 - 02:00',Brand:brandName,Platform:platformName,
+      'Shift title':'Synthetic overnight swap '+marker,'Execution Source':'Internal',
+      Host:'',Support:'',Technical:'','Host count':0,'Support count':0,'Technical count':1,
+      custom_fields:{'Khung nhân sự':'K01 23:00 - 24:00 H0 T0 KT1\nK02 00:00 - 01:00 H0 T0 KT1\nK03 01:00 - 02:00 H0 T0 KT1','Số khung':'3'},
     }
+    stage='parse_schedule_rows_normalized_preview'
+    const parse=row=>normalizeScheduleImportResult(parseScheduleRows([row],{
+      brands:new Map([[brandName,brandId]]),platforms:new Map([[platformName,platformId]]),campaigns:new Map(),
+    }))
+    const parsed=parse(sourceRow)
+    assert.equal(parsed.errors.length,0,'SWAP_OVERNIGHT_PREVIEW_ERRORS')
+    assert.equal(parsed.validShifts.length,1,'SWAP_OVERNIGHT_PREVIEW_CARDINALITY')
+    const previewProjection=value=>({date:value.date,end_date:value.end_date,start_time:value.start_time,end_time:value.end_time,
+      start_at:value.start_at,end_at:value.end_at,staffing_segments:value.staffing_segments})
+    const preview=previewProjection(parsed.validShifts[0])
+    assert.equal(preview.date,businessDate,'SWAP_OVERNIGHT_PREVIEW_BUSINESS_DATE')
+    assert.equal(preview.end_date,expectedEndDate,'SWAP_OVERNIGHT_PREVIEW_END_DATE')
+    assert.equal(Date.parse(preview.start_at),start,'SWAP_OVERNIGHT_PREVIEW_START')
+    assert.equal(Date.parse(preview.end_at),start+3*3600000,'SWAP_OVERNIGHT_PREVIEW_END')
+    assert.deepEqual(preview.staffing_segments.map(segment=>[segment.start_time,segment.end_time]),[
+      ['23:00','00:00'],['00:00','01:00'],['01:00','02:00'],
+    ],'SWAP_OVERNIGHT_PREVIEW_SEGMENTS')
+    const midnightAlias=parse({...sourceRow,custom_fields:{...sourceRow.custom_fields,
+      'Khung nhân sự':sourceRow.custom_fields['Khung nhân sự'].replace('23:00 - 24:00','23:00 - 00:00')}})
+    assert.equal(midnightAlias.errors.length,0,'SWAP_OVERNIGHT_MIDNIGHT_ALIAS_PREVIEW_ERRORS')
+    assert.equal(midnightAlias.validShifts.length,1,'SWAP_OVERNIGHT_MIDNIGHT_ALIAS_CARDINALITY')
+    assert.deepEqual(previewProjection(midnightAlias.validShifts[0]),preview,'SWAP_OVERNIGHT_MIDNIGHT_ALIAS_CHANGED_TIME')
+    stage='canonical_repository_create'
+    const repository=createSupabaseShiftRepository(creator.client)
+    const shift=await repository.create(parsed.validShifts[0])
+    assert.ok(shift.id,'SWAP_OVERNIGHT_CREATE_ID_REQUIRED')
+    stage='canonical_agency_fixture'
+    const agencyId=seedTemporalAgencyFixture({databaseContainer:fixture.databaseContainer,marker,
+      shiftId:shift.id,brandId,shiftDate:businessDate,actorIds:[member.businessUserId,other.businessUserId,leader.businessUserId]})
+    stage='independent_postgres_segment_readback'
+    const parent=(await pool.query('select id,date,end_date,start_at,end_at,authoritative_agency_id from public.shifts where id=$1',[shift.id])).rows
+    assert.equal(parent.length,1,'SWAP_OVERNIGHT_PARENT_CARDINALITY')
+    assert.equal(parent[0].date,businessDate,'SWAP_OVERNIGHT_PERSISTED_BUSINESS_DATE')
+    assert.equal(parent[0].end_date,expectedEndDate,'SWAP_OVERNIGHT_PERSISTED_END_DATE')
+    assert.equal(parent[0].authoritative_agency_id,agencyId,'SWAP_OVERNIGHT_PERSISTED_AGENCY')
+    const segments=(await pool.query('select id,segment_index,start_at,end_at from public.shift_staffing_segments where shift_id=$1 order by segment_index',[shift.id])).rows
+    assert.equal(segments.length,3,'SWAP_OVERNIGHT_SEGMENT_CARDINALITY')
+    stage='real_lead_time_and_exact_overnight_boundaries'
+    assert.ok(start-Date.parse(dbClock)>2*3600000,'SWAP_OVERNIGHT_REAL_LEAD_TIME')
+    assert.equal(Date.parse(parent[0].start_at),start,'SWAP_OVERNIGHT_PARENT_START')
+    assert.equal(Date.parse(parent[0].end_at),start+3*3600000,'SWAP_OVERNIGHT_PARENT_END')
+    for(let i=0;i<3;i++){
+      assert.equal(segments[i].segment_index,i+1,'SWAP_OVERNIGHT_SEGMENT_INDEX')
+      assert.equal(Date.parse(segments[i].start_at),start+i*3600000,'SWAP_OVERNIGHT_SEGMENT_START')
+      assert.equal(Date.parse(segments[i].end_at),start+(i+1)*3600000,'SWAP_OVERNIGHT_SEGMENT_END')
+    }
+    stage='canonical_segment_assignment'
     const assign = async (actor, segment) => {
       const version = (await pool.query('select version from public.shifts where id=$1', [shift.id])).rows[0].version
       return ok(await creator.client.rpc('manual_assign_shift_staff_to_segment', { p_shift_id: shift.id,
@@ -166,11 +208,15 @@ test('RC19 W4: overnight PASS and reciprocal exchange preserve nonempty locked h
       schema: 'rc19-w4-swap-overnight/v1', status: 'SCOPED_PASS', application_sha: fixture.actualApplicationSha,
       module_sha256: moduleSha256, fixture_sha256: fixture.fixture_sha256, runtime_marker: marker,
       shift_id: shift.id, business_date: businessDate, agency_id: agencyId, brand_id: brandId, segments, cases, operations,
+      normalized_preview:preview,midnight_alias_equivalent:true,parent_postgres_readback:parent,
       evidence_scope: 'Actual GoTrue/RPC and independent PG17; synthetic historical photos, not normal capture/provider acceptance',
       full_06_04: false, expiry: 'POLICY_PENDING', credentials_included: false,
     }, null, 2) + '\n', { flag: 'wx' })
   } catch (error) {
     console.error('SWAP_OVERNIGHT_FAILURE_STAGE=' + stage)
+    const code=String(error?.message??'').match(/SWAP_OVERNIGHT_[A-Z_]{3,90}(?::[0-9A-Z_]{3,110}){0,2}/u)?.[0]??null
+    const scalar=value=>value===null||typeof value==='boolean'||typeof value==='number'?value:null
+    console.error('SWAP_OVERNIGHT_DIAGNOSTIC '+JSON.stringify({code,expected:scalar(error?.expected),actual:scalar(error?.actual)}))
     throw error
   } finally { await fixture?.pool.end() }
 })

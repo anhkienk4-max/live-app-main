@@ -1190,6 +1190,11 @@ jobs:
               echo "::error::Combined scoped probe requires bounded browser diagnostic mode"; exit 1;
             }
             export RC19_W4_TEMPORAL_APPLICATION_SHA="$EXPECTED_APPLICATION_SHA"
+            if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
+              for checked_module in tests/rc19-w4-combined-hosted-probe.integration.mjs tests/rc19-w4-combined-payroll-browser.mjs tests/rc19-w4-combined-temporal-closure.mjs tests/rc19-w4-pass-swap-overnight.integration.mjs; do
+                node --check "$checked_module"
+              done
+            fi
             export RC19_W4_TEMPORAL_EVIDENCE_DIR="$RUNNER_TEMP/rc19-w4-combined-evidence"
             mkdir -p "$RC19_W4_TEMPORAL_EVIDENCE_DIR"
             browser_payroll=false
@@ -1223,6 +1228,10 @@ jobs:
                 .schema=="rc19-w4-swap-overnight/v1" and .status=="SCOPED_PASS" and .credentials_included==false and
                 .application_sha==$sha and .runtime_marker==$marker and .module_sha256==$digest and .fixture_sha256==$fixture_digest and
                 .full_06_04==false and .expiry=="POLICY_PENDING" and
+                .midnight_alias_equivalent==true and .normalized_preview.date==.business_date and
+                (.parent_postgres_readback|length)==1 and .parent_postgres_readback[0].id==.shift_id and
+                .parent_postgres_readback[0].date==.normalized_preview.date and .parent_postgres_readback[0].end_date==.normalized_preview.end_date and
+                .parent_postgres_readback[0].authoritative_agency_id==.agency_id and
                 (.segments|length)==3 and (.cases|map(.id)|sort)==(["SWAP-OVERNIGHT-PASS","SWAP-OVERNIGHT-EXCHANGE","SWAP-NONEMPTY-HISTORY"]|sort) and all(.cases[];.status=="PASS") and
                 (.operations|length)==6 and all(.operations[];.actor_id==.postgres_receipt.actor_id and .request.p_action==.postgres_receipt.action and .request.p_idempotency_key==.postgres_receipt.idempotency_key and .request.p_request_id==.postgres_receipt.request_id and .request.p_payload==.postgres_receipt.request_payload and .response==.postgres_receipt.response) and
                 ([.cases[]|select(.id=="SWAP-NONEMPTY-HISTORY")][0] | .before_sha256==.after_sha256 and (.independent_postgres_readback|length)==1 and .independent_postgres_readback[0].period.status=="locked" and (.independent_postgres_readback[0].lines|length)==1 and .independent_postgres_readback[0].lines[0].actual_seconds==7200 and (.independent_postgres_readback[0].lines[0].net_vnd|tonumber)==720000 and (.independent_postgres_readback[0].attendance|length)==2 and (.independent_postgres_readback[0].photos|length)==2 and .future_shift_work=={attendance_count:0,actual_count:0})
@@ -1234,8 +1243,16 @@ jobs:
           from pathlib import Path
           raw=Path(sys.argv[1]).read_text(errors="replace")
           stage=re.search(r"SWAP_OVERNIGHT_FAILURE_STAGE=([a-z_]{1,80})",raw)
-          code=re.search(r"SWAP_OVERNIGHT_[A-Z_]{3,90}(?::[0-9A-Z]{5})?",raw)
-          Path(sys.argv[3]).write_text(json.dumps({"status":"FAIL","full_06_04":False,"exit_code":int(sys.argv[2]),"failure_stage":stage.group(1) if stage else "unresolved","safe_error_code":code.group(0) if code else "MISSING_OR_INVALID_OVERNIGHT_EVIDENCE","raw_log_in_artifact":False}))
+          codes=[c for c in re.findall(r"SWAP_OVERNIGHT_[A-Z_]{3,90}(?::[0-9A-Z_]{3,110}){0,2}",raw) if c not in {"SWAP_OVERNIGHT_FAILURE_STAGE","SWAP_OVERNIGHT_DIAGNOSTIC"}]
+          diagnostic=re.search(r"SWAP_OVERNIGHT_DIAGNOSTIC (\{[^\n]*\})",raw)
+          result={"status":"FAIL","full_06_04":False,"exit_code":int(sys.argv[2]),"failure_stage":stage.group(1) if stage else "unresolved","safe_error_code":codes[0] if codes else "MISSING_OR_INVALID_OVERNIGHT_EVIDENCE","raw_log_in_artifact":False}
+          if diagnostic:
+              try:
+                  values=json.loads(diagnostic.group(1))
+                  result["diagnostic"]={k:v for k,v in values.items() if k in {"expected","actual"} and (v is None or isinstance(v,(bool,int,float)))}
+                  if re.fullmatch(r"SWAP_OVERNIGHT_[A-Z_]{3,90}(?::[0-9A-Z_]{3,110}){0,2}",values.get("code") or ""): result["safe_error_code"]=values["code"]
+              except (ValueError,TypeError): pass
+          Path(sys.argv[3]).write_text(json.dumps(result))
           PY
                 jq --slurpfile failure "$RUNNER_TEMP/rc19-w4-swap-supplement-failure.json" '.steps.swap_overnight=$failure[0]' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-swap-supplement.json"
               fi
@@ -1285,6 +1302,7 @@ jobs:
                 .import_confirmation_and_reimport.history_counts.notes>0 and .import_confirmation_and_reimport.history_counts.report_sources>0) and
               (if $temporal_closure then
                 (. as $root | .temporal_closure as $t |
+                  ($root.authenticated_actor_postgres_readback|map(select(.id==$root.actor_business_user_ids.member))|.[0].auth_user_id) as $member_auth |
                   $t.gallery.schema=="rc19-w4-gallery-temporal-closure/v1" and $t.gallery.helper_sha256==$temporal_helper_hash and
                   $t.gallery.runtime_marker==$marker and $t.gallery.shift_id==.fixture.shift_id and
                   $t.gallery.actor_business_user_id==.actor_business_user_ids.member and
@@ -1304,6 +1322,21 @@ jobs:
                   $t.report_reopen.status=="PASS" and $t.report_reopen.edited_note_version==2 and
                   $t.report_reopen.stale_note_sqlstate=="40001" and $t.report_reopen.leader_final_release_http==403 and
                   $t.report_reopen.frozen_sha256_before==$t.report_reopen.frozen_sha256_after and
+                  $t.actual_correction.status=="PASS" and $t.actual_correction.workflow=="reject_draft_then_new_reviewed_submission" and
+                  $t.actual_correction.original_worked_seconds==35 and $t.actual_correction.corrected_worked_seconds==30 and
+                  $t.actual_correction.original_actual_id!=$t.actual_correction.corrected_actual_id and
+                  $t.actual_correction.unauthorized_http==403 and $t.actual_correction.reopen_http==409 and
+                  $t.actual_correction.rejected[0].actual.review_status=="rejected" and $t.actual_correction.rejected[0].payroll_count==0 and
+                  $t.actual_correction.rejected[0].actual.reviewed_by==.actor_business_user_ids.approving_admin and
+                  $t.actual_correction.original_sha256==$t.actual_correction.after_sha256 and
+                  $t.actual_correction.corrected_postgres_readback.review_status=="approved" and
+                  ($root.payroll_postgres_readback.lines|map(select(.segment_id==$t.actual_correction.original_actual_id))|length)==0 and
+                  ($root.payroll_postgres_readback.lines|map(select(.segment_id==$t.actual_correction.corrected_actual_id and .payable_seconds==30))|length)==1 and
+                  ($root.authenticated_actor_postgres_readback|length)==8 and
+                  ($root.authenticated_actor_postgres_readback|map(.id)|sort)==([$root.actor_business_user_ids[]]|sort) and
+                  ($root.authenticated_actor_postgres_readback|map(.auth_user_id)|unique|length)==8 and
+                  $t.gallery.session_continuity=={logout_scope:"local",before_auth_user_id:$member_auth,after_auth_user_id:$member_auth,reauthenticated_auth_user_id:$member_auth} and
+                  $root.replacement_lifecycle.member_session_continuity=={logout_scope:"local",before_auth_user_id:$member_auth,after_auth_user_id:$member_auth,reauthenticated_auth_user_id:$member_auth} and
                   $t.missing_rate.status=="PASS" and $t.missing_rate.expected_unreconciled==5 and
                   $t.missing_rate.actual.prepared_count==0 and $t.missing_rate.actual.reconciliation.unreconciled_count==5 and
                   $t.missing_rate.actual.reconciliation.is_fully_reconciled==false and $t.missing_rate.postgres_readback[0].count==0)

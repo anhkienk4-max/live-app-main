@@ -447,6 +447,11 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       other_brand_leader: otherLeader.businessUserId, second_segment_member: segmentMember.businessUserId,
       replacement_member: replacementMember.businessUserId,
     }
+    const authenticatedActors=(await pool.query('select id,auth_user_id,system_permission from public.business_users where id=any($1::text[]) order by id',
+      [Object.values(actorIdentities)])).rows
+    assert.deepEqual(authenticatedActors,[creator,administrator,leader,member,outsider,otherLeader,segmentMember,replacementMember]
+      .map(actor=>({id:actor.businessUserId,auth_user_id:actor.authUserId,system_permission:actor.permission}))
+      .sort((a,b)=>a.id.localeCompare(b.id)),'COMBINED_AUTH_ACTOR_DATABASE_IDENTITY_MISMATCH')
     executionStage = 'provision_scoped_fixtures'
     const sessions = new Map([creator, administrator, leader, member, outsider, otherLeader, segmentMember, replacementMember]
       .map(actor => [actor.token, actor.client]))
@@ -844,7 +849,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     let crossSegmentAttendanceDenial = null
     let replacementLifecycleEvidence = null
     let replacement, replacementRow, oldK02AttendancePg, newK02AttendancePg, replacementVersion
-    let galleryTemporal = null, observedK02ActualEndAt = null, temporalActualEvidence = null, reportReopenEvidence = null
+    let galleryTemporal = null, observedK02ActualEndAt = null, temporalActualEvidence = null, reportReopenEvidence = null, actualCorrectionEvidence = null
     const k02Assignment = k02AssignmentPg.rows[0]
     const attendanceTiming = []
     const verifyAttendanceWindow = async (actor, assignmentId, segment, eventKind, stage) => {
@@ -1105,7 +1110,17 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       }), 'COMBINED_REAUTHENTICATED_ATTENDANCE_READBACK')
       assert.deepEqual(new Set(reauthenticatedEvents.map(event => event.event_id)), new Set(attendanceIds),
         'COMBINED_ATTENDANCE_NOT_PERSISTED_ACROSS_REAUTH')
-      await freshMemberClient.auth.signOut()
+      const originalBeforeLogout=await member.client.auth.getUser(member.token)
+      assert.ifError(originalBeforeLogout.error)
+      assert.equal(originalBeforeLogout.data.user.id,member.authUserId,'COMBINED_ORIGINAL_SESSION_BEFORE_LOGOUT')
+      const localLogout=await freshMemberClient.auth.signOut({scope:'local'})
+      assert.ifError(localLogout.error)
+      const originalAfterLogout=await member.client.auth.getUser(member.token)
+      assert.ifError(originalAfterLogout.error)
+      assert.equal(originalAfterLogout.data.user.id,member.authUserId,'COMBINED_ORIGINAL_SESSION_AFTER_LOCAL_LOGOUT')
+      replacementLifecycleEvidence.member_session_continuity={logout_scope:'local',
+        before_auth_user_id:originalBeforeLogout.data.user.id,after_auth_user_id:originalAfterLogout.data.user.id,
+        reauthenticated_auth_user_id:reauthenticated.data.user.id}
       const oldWorkerAttendance = requireOk(await segmentMember.client.rpc('get_my_self_attendance', {
         p_shift_id: shift.id, p_limit: 10,
       }), 'COMBINED_OLD_K02_AUTHENTICATED_READBACK')
@@ -1282,11 +1297,46 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       'REPLACEMENT_ASSIGNMENT')
     if (temporalClosureRequested) {
       executionStage = 'same_worker_multiple_segment_actual_intervals'
+      // Correct a disputed draft through existing authorized review/resubmission.
+      // Never reopen or rewrite an approved actual or a locked historical line.
+      const disputed=await responseBody(await actualHandler.POST(apiRequest('/api/workforce/actual',creator.token,{
+        action:'record',shift_id:shift.id,staff_id:member.businessUserId,operational_role:'technical',assignment_id:k03Assignment.id,
+        event_kind:'worked',coverage_kind:'planned',actual_start_at:galleryTemporal.interval.start_at,
+        actual_end_at:new Date(Date.parse(galleryTemporal.interval.split_at)+5000).toISOString(),
+        evidence_note:'Disputed synthetic K03 duration: independent Admin must retain and reject the original submission before correction',
+      })),'COMBINED_DISPUTED_ACTUAL',201)
+      const readDisputed=async()=>(await pool.query(`select to_jsonb(a) as actual,
+        (select count(*)::integer from public.workforce_payroll_lines l where l.segment_id=a.id) as payroll_count
+        from public.workforce_actual_segments a where a.id=$1`,[disputed.segment.id])).rows
+      const unreviewed=await readDisputed()
+      const rejectionBody={action:'review',segment_id:disputed.segment.id,expected_version:disputed.segment.version,
+        decision:'rejected',review_note:'Admin rejects disputed 35 seconds; corrected submission retains the original ID and approves exactly 30 seconds'}
+      const unauthorizedCorrection=await actualHandler.POST(apiRequest('/api/workforce/actual',member.token,rejectionBody))
+      assert.equal(unauthorizedCorrection.status,403,'COMBINED_MEMBER_ACTUAL_CORRECTION_DENIED')
+      assert.deepEqual(await readDisputed(),unreviewed)
+      await responseBody(await actualHandler.POST(apiRequest('/api/workforce/actual',administrator.token,rejectionBody)),'COMBINED_ADMIN_REJECT_DISPUTED')
+      const rejected=await readDisputed()
+      assert.equal(rejected[0].actual.review_status,'rejected')
+      assert.equal(rejected[0].actual.reviewed_by,administrator.businessUserId)
+      assert.equal(rejected[0].actual.review_note,rejectionBody.review_note)
+      assert.ok(rejected[0].actual.reviewed_at)
+      assert.equal(rejected[0].actual.version,disputed.segment.version+1)
+      assert.equal(rejected[0].actual.actual_start_at,unreviewed[0].actual.actual_start_at)
+      assert.equal(rejected[0].actual.actual_end_at,unreviewed[0].actual.actual_end_at)
+      assert.equal(rejected[0].payroll_count,0)
       const firstK03Actual = await recordAdditionalActual(creator, member.businessUserId, k03Assignment.id,
-        galleryTemporal.interval.start_at, galleryTemporal.interval.split_at, 'K03_FIRST_INTERVAL')
+        galleryTemporal.interval.start_at, galleryTemporal.interval.split_at, 'K03_CORRECTED_FROM_'+disputed.segment.id)
       const secondK03Actual = await recordAdditionalActual(creator, member.businessUserId, k03Assignment.id,
         galleryTemporal.interval.split_at, galleryTemporal.interval.end_at, 'K03_SECOND_INTERVAL')
-      const readAllActual = async () => (await pool.query('select to_jsonb(a) as actual from public.workforce_actual_segments a where a.shift_id=$1 order by a.id', [shift.id])).rows
+      const forbiddenReopen=await actualHandler.POST(apiRequest('/api/workforce/actual',administrator.token,{
+        ...rejectionBody,expected_version:rejected[0].actual.version,decision:'approved',review_note:'Rejected original cannot be silently reopened after reviewed correction'}))
+      assert.equal(forbiddenReopen.status,409,'COMBINED_REJECTED_ACTUAL_IMMUTABLE')
+      assert.deepEqual(await readDisputed(),rejected)
+      actualCorrectionEvidence={status:'PASS',workflow:'reject_draft_then_new_reviewed_submission',original_actual_id:disputed.segment.id,
+        corrected_actual_id:firstK03Actual,original_worked_seconds:35,corrected_worked_seconds:30,
+        unauthorized_http:unauthorizedCorrection.status,reopen_http:forbiddenReopen.status,before:unreviewed,rejected,
+        original_sha256:createHash('sha256').update(JSON.stringify(rejected)).digest('hex')}
+      const readAllActual = async () => (await pool.query("select to_jsonb(a) as actual from public.workforce_actual_segments a where a.shift_id=$1 and a.review_status='approved' order by a.id", [shift.id])).rows
       const before = await readAllActual()
       assert.equal(before.length, expectedActualCount)
       const overlaps = []
@@ -1321,7 +1371,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       from public.workforce_actual_segments a
       join public.shift_registrations r on r.id=a.assignment_id
       join public.shift_staffing_segments s on s.id=r.staffing_segment_id
-      where a.shift_id=$1 order by s.segment_index,a.actual_start_at,a.id`, [shift.id])
+      where a.shift_id=$1 and a.review_status='approved' order by s.segment_index,a.actual_start_at,a.id`, [shift.id])
     assert.equal(linkedActualReadback.rows.length, expectedActualCount, 'COMBINED_REPLACEMENT_LINKED_ACTUAL_COUNT')
     const oldHistoricalActual = linkedActualReadback.rows.find(actual => actual.id === oldK02ActualId)
     const newReplacementActual = linkedActualReadback.rows.find(actual => actual.id === newK02ActualId)
@@ -1623,6 +1673,19 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         (select count(*)::integer from public.shifts s where s.brand_id=$3) as brand_shift_count
       `, [shift.id, periodId, brandId])).rows[0]
     const beforeReimport = await readHistory()
+    if(temporalClosureRequested){
+      const rejected=beforeReimport.actual.find(a=>a.id===actualCorrectionEvidence.original_actual_id)
+      const corrected=beforeReimport.actual.find(a=>a.id===actualCorrectionEvidence.corrected_actual_id)
+      assert.deepEqual(rejected,actualCorrectionEvidence.rejected[0].actual,'COMBINED_DISPUTED_ACTUAL_HISTORY_REWRITTEN')
+      assert.equal(beforeReimport.payroll.filter(l=>l.segment_id===rejected.id).length,0)
+      assert.equal(beforeReimport.payroll.filter(l=>l.segment_id===corrected.id).length,1)
+      assert.equal(corrected.review_status,'approved')
+      assert.ok(corrected.evidence_note.includes(rejected.id))
+      assert.equal(Date.parse(corrected.actual_end_at)-Date.parse(corrected.actual_start_at),30000)
+      actualCorrectionEvidence.corrected_postgres_readback=corrected
+      actualCorrectionEvidence.after_sha256=createHash('sha256').update(JSON.stringify([{actual:rejected,payroll_count:0}])).digest('hex')
+      assert.equal(actualCorrectionEvidence.after_sha256,actualCorrectionEvidence.original_sha256)
+    }
     assert.equal(beforeReimport.shift.status, 'completed')
     assert.equal(beforeReimport.brand_shift_count, 1)
     for (const key of ['segments','registrations','replacements','incidents','actual','attendance','photos','payroll','reports','revisions','notes','report_sources'])
@@ -1672,7 +1735,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         replacement_lifecycle: 'PASS', replacement_rollback: 'PASS', ...(browserPayroll?{payslip:'PASS',browser_csv:'PASS'}:{}),
         ...(temporalClosureRequested?{gallery_attendance:'PASS',multi_interval_payroll:'PASS'}:{}) },
       application_sha: actualApplicationSha, module_sha256: testModuleSha256,
-      runtime_marker: marker, actor_business_user_ids: actorIdentities,
+      runtime_marker: marker, actor_business_user_ids: actorIdentities, authenticated_actor_postgres_readback:authenticatedActors,
       fixture: { batch_id: batch.id, shift_id: shift.id, segment_id: staffingSegment.id,
         segment_ids: staffingSegments.map(segment => segment.id), assignment_id: assignment.id,
         registration_ids_by_segment: allSegmentAssignmentsPg.rows.map(registration => ({
@@ -1695,7 +1758,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       browser: browserEvidence.observations,
       browser_execution:browserEvidence.execution,
       browser_payroll:browserPayroll,
-      temporal_closure:temporalClosureRequested?{gallery:galleryTemporal,multiple_intervals:temporalActualEvidence,report_reopen:reportReopenEvidence,missing_rate:missingRateEvidence}:null,
+      temporal_closure:temporalClosureRequested?{gallery:galleryTemporal,multiple_intervals:temporalActualEvidence,report_reopen:reportReopenEvidence,missing_rate:missingRateEvidence,actual_correction:actualCorrectionEvidence}:null,
       live_monitoring_postgres_readback: { before_denial: liveLinkPgReadback.rows[0],
         after_unassigned_mutation_denial: afterDeniedLiveMutation.rows[0] },
       negative_authorization: { unassigned_calendar_and_live: browserEvidence.observations.unassigned_calendar_denied

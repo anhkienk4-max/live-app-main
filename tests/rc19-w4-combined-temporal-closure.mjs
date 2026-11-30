@@ -162,11 +162,19 @@ export async function executeGalleryTemporalClosure({ pool, marker, shift, segme
     assert.equal(Date.parse(actual.recorded_at), Date.parse(expected.recorded_at))
     assert.equal(actual.assignment_id, assignment.id)
   }
-  await fresh.auth.signOut()
+  const originalBeforeLogout=await member.client.auth.getUser(member.token)
+  assert.ifError(originalBeforeLogout.error)
+  assert.equal(originalBeforeLogout.data.user.id,member.authUserId)
+  assert.ifError((await fresh.auth.signOut({scope:'local'})).error)
+  const originalAfterLogout=await member.client.auth.getUser(member.token)
+  assert.ifError(originalAfterLogout.error)
+  assert.equal(originalAfterLogout.data.user.id,member.authUserId,'COMBINED_GALLERY_ORIGINAL_SESSION_AFTER_LOCAL_LOGOUT')
+  const sessionContinuity={logout_scope:'local',before_auth_user_id:originalBeforeLogout.data.user.id,
+    after_auth_user_id:originalAfterLogout.data.user.id,reauthenticated_auth_user_id:signedIn.data.user.id}
   await awaitBoundary(actualEnd, Date.parse(segment.end_at), 15_000)
   return { schema: 'rc19-w4-gallery-temporal-closure/v1', helper_sha256: temporalClosureHash, runtime_marker: marker,
     shift_id: shift.id, shift_business_date: shift.date, staffing_segment_id: segment.id, assignment_id: assignment.id,
     actor_business_user_id: member.businessUserId, actor_auth_user_id: member.authUserId,
     interval: { start_at: new Date(start).toISOString(), split_at: new Date(start + 30_000).toISOString(), end_at: new Date(actualEnd).toISOString() },
-    cases, original_events: requests, reauthenticated_readback_count: requests.length, provider_scope: 'synthetic_adapter_not_G11', credentials_included: false }
+    cases, original_events: requests, reauthenticated_readback_count: requests.length, session_continuity:sessionContinuity, provider_scope: 'synthetic_adapter_not_G11', credentials_included: false }
 }
