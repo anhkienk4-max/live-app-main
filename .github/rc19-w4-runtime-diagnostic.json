@@ -2,9 +2,9 @@
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
   "application_sha": "dd1248be3bcc8198994e38f52023f0ab2a134fb5",
-  "harness_sha": "760350fc9d2fb8f8fb7f96ca2017ff2204d7eb24",
-  "browser_uat_requested": true,
-  "targeted_batch": "",
-  "browser_grep": "D06",
-  "diagnostic_id": "RC19-W4-D06-DELAYED-RESPONSE-20261201"
+  "harness_sha": "616d1e2ad04409663e5aec1b3896975ae01cad6e",
+  "browser_uat_requested": false,
+  "targeted_batch": "SWAP_DISTINCT_KEYS_ONLY",
+  "browser_grep": "",
+  "diagnostic_id": "RC19-W4-SWAP-DISTINCT-KEYS-20261201"
 }
