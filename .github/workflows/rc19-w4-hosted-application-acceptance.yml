@@ -1903,7 +1903,16 @@ jobs:
                 .browser_uat.expected == 1 and .browser_uat.failed == 0 and .browser_uat.skipped == 0 and .browser_uat.flaky == 0 and
                 ([.browser_cases[].case_id] | sort) == ["D06"] and
                 all(.browser_cases[]; .status == "PASS" and .browser_interaction.authenticated == true and
-                  .browser_interaction.interaction_count > 0 and .database_readback.status == "passed" and .database_readback.matches_expected == true) and
+                  .browser_interaction.interaction_count > 0 and .database_readback.status == "passed" and .database_readback.matches_expected == true and
+                  (.database_readback.fixture_identity as $i | $i.async_response_checks as $a |
+                    $i.version==3 and $i.workflow_state=="submitted" and
+                    $a.late_load_note_id==$i.note_id and $a.late_load_version==1 and
+                    $a.late_save_note_id==$i.note_id and $a.late_save_version==2 and
+                    $a.late_submit_note_id==$i.note_id and $a.late_submit_version==3 and
+                    ($a.late_save_idempotency_key|test("^[a-f0-9-]{36}$")) and
+                    ($a.late_submit_idempotency_key|test("^[a-f0-9-]{36}$")) and
+                    $a.late_save_idempotency_key!=$a.late_submit_idempotency_key and
+                    ($a.unsubmitted_text_sha256s|length)==3 and ($a.unsubmitted_text_sha256s|unique|length)==3)) and
                 ([.cases[] | select(.case_id == "operational-note-draft-submit-review-revisions" and .status == "PASS" and
                   .actual.rpc_code == "DRAFT_EDIT_SUBMIT_REVIEW_OK" and .actual.diagnostics.fresh_session == true and
                   .actual.diagnostics.prior_session_cleared == true and .actual.diagnostics.shift_a_b_a_readback == true and
