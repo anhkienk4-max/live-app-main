@@ -1,9 +1,9 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "06c03c567770b07bca17984788bb9b6b41ade890",
-  "harness_sha": "a0b0035288a7e5e59cd621b5361a9dc7e2110984",
+  "application_sha": "fb1020240be9bff28e62c1d1ec9a0cad596e0df4",
+  "harness_sha": "a4fb823da3ae3eaf8e9c655f1dead4eb925b761d",
   "browser_uat_requested": true,
   "targeted_batch": "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY",
-  "diagnostic_id": "RC19-W4-TEMPORAL-OVERNIGHT-FIXTURE-ORACLE-2026-11-30"
+  "diagnostic_id": "RC19-W4-TEMPORAL-SESSION-OVERNIGHT-RECOVERY-2026-11-30"
 }
