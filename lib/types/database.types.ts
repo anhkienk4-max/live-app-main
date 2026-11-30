@@ -1188,6 +1188,8 @@ export interface ShiftOperationalNote {
   affected_user_id?: string | null
   status?: 'draft' | 'published'
   incident_id?: string | null
+  staffing_segment_id?: string | null
+  canonical_incident_id?: string | null
   version: number
   created_at: string
   updated_at: string
