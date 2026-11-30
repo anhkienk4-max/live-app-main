@@ -1,9 +1,9 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "0c963de6df10c09cbafa7aba03963b2a5329c145",
-  "harness_sha": "231a933ef64cee61a57975c86daa09cfce3b365a",
+  "application_sha": "06c03c567770b07bca17984788bb9b6b41ade890",
+  "harness_sha": "a0b0035288a7e5e59cd621b5361a9dc7e2110984",
   "browser_uat_requested": true,
   "targeted_batch": "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY",
-  "diagnostic_id": "RC19-W4-COMBINED-GALLERY-MULTIPLE-ACTUAL-HOLD-2026-11-30"
+  "diagnostic_id": "RC19-W4-TEMPORAL-OVERNIGHT-FIXTURE-ORACLE-2026-11-30"
 }
