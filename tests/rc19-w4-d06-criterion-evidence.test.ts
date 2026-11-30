@@ -22,7 +22,7 @@ test('D06 original criterion is proven by retained browser and independent Postg
   assert.equal(report.business_cases.find(c => c.case_id === 'D06').actor.business_user_id, '0f9efb59-ccf8-4e14-bb40-b3b62de3889b')
 })
 
-const invalid = [
+const invalid: Array<[string, (report: ReturnType<typeof copy>) => void]> = [
   ['SHA mismatch', r => { r.application_sha = 'a'.repeat(40) }],
   ['runtime mismatch', r => { r.runtime_database_marker = 'RC19_W4_APPLICATION_1_1' }],
   ['database binding missing', r => { r.database_binding.application_target_match = false }],
