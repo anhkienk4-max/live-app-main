@@ -4,6 +4,7 @@ import {
   getShiftNoteDraftKey,
   resolveShiftNoteDraftState,
   executeSaveNoteOperation,
+  canPublishShiftNoteDraft,
   type ShiftNoteDraftEntry,
 } from '../components/features/shifts/ShiftOperationalNotesSection.tsx'
 import type { ShiftOperationalNote, ShiftOperationalNoteCategory } from '../lib/types/database.types.ts'
@@ -139,13 +140,8 @@ test('D06 Persistent Draft: Mutation payload for saveDraft and submitNote includ
     idempotencyKey: string
   }
   interface SubmitPayload {
-    noteId: string | null
-    expectedVersion: number | null
-    shiftId: string
-    businessDate: string
-    category: ShiftOperationalNoteCategory
-    note: string
-    affectedUserId: string | null
+    noteId: string
+    expectedVersion: number
     idempotencyKey: string
   }
 
@@ -204,7 +200,8 @@ test('D06 Persistent Draft: Mutation payload for saveDraft and submitNote includ
     shiftId: 'shift-103',
     shiftDate: '2026-11-28',
     currentUser: { id: 'user-author-1' },
-    noteText: 'Final submitted content',
+    noteText: 'Updated draft content',
+    persistedDraft: makeDraft({ id: 'existing-draft-id-999', shift_id: 'shift-103', author_id: 'user-author-1', version: 6, note: 'Updated draft content', category: 'incident', affected_user_id: 'affected-user-55' }),
     category: 'incident',
     affectedUserId: 'affected-user-55',
     editingNoteId: 'existing-draft-id-999',
@@ -218,7 +215,7 @@ test('D06 Persistent Draft: Mutation payload for saveDraft and submitNote includ
   assert.ok(submitNotePayload)
   assert.equal(submitNotePayload?.noteId, 'existing-draft-id-999')
   assert.equal(submitNotePayload?.expectedVersion, 6)
-  assert.equal(submitNotePayload?.note, 'Final submitted content')
+  assert.deepEqual(submitNotePayload, { noteId: 'existing-draft-id-999', expectedVersion: 6, idempotencyKey: 'idemp-submit-1' })
 
   // Cache entry deleted after submit
   assert.equal(testCache.has('shift-103:user-author-1'), false)
@@ -373,4 +370,34 @@ test('D06 Persistent Draft: Idempotency key preserved on retry, new key generate
   // MUST generate a fresh idempotency key for subsequent operations
   assert.ok(secondAttempt.nextIdempotencyKey)
   assert.notEqual(secondAttempt.nextIdempotencyKey, initialKey)
+})
+
+test('D06 Publish: new or edited unsaved text never invokes the transition RPC', async () => {
+  let calls = 0
+  const service = { saveDraft: async () => { throw new Error('unexpected save') }, submitNote: async () => { calls++ } }
+  const cache = new Map<string, ShiftNoteDraftEntry>([['shift-101:user-actor-1', { text: 'Unsaved', dirty: true }]])
+  const params = {
+    asDraft: false, shiftId: 'shift-101', shiftDate: '2026-11-28', currentUser: { id: 'user-actor-1' },
+    noteText: 'Unsaved', category: 'incident' as const, editingVersion: 4, idempotencyKey: 'submit-key',
+    service, draftCache: cache,
+  }
+  const newDraft = await executeSaveNoteOperation({ ...params, editingNoteId: null })
+  const editedDraft = await executeSaveNoteOperation({ ...params, editingNoteId: 'draft-a', persistedDraft: makeDraft() })
+  for (const result of [newDraft, editedDraft]) {
+    assert.equal(result.success, false)
+    assert.equal((result.error as Error).message, 'NOTE_SAVE_DRAFT_REQUIRED')
+  }
+  assert.equal(calls, 0)
+  assert.equal(cache.get('shift-101:user-actor-1')?.text, 'Unsaved')
+})
+
+test('D06 Publish: validates identity, state, exact content, category and subject', () => {
+  const input = { shiftId: 'shift-101', userId: 'user-actor-1', noteId: 'draft-a', version: 4,
+    text: 'Server text', category: 'incident' as const }
+  assert.equal(canPublishShiftNoteDraft(makeDraft(), input), true)
+  for (const patch of [
+    { version: 5 }, { id: 'other' }, { shift_id: 'other' }, { author_id: 'other' },
+    { note: 'Different text' }, { category: 'normal' as const }, { affected_user_id: 'other' },
+    { status: 'submitted' as const },
+  ]) assert.equal(canPublishShiftNoteDraft(makeDraft(patch), input), false)
 })
