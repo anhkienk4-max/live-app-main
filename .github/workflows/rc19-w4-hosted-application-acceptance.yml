@@ -142,6 +142,7 @@ jobs:
           }
           install -D scripts/rc19-w4-application-acceptance.mjs "$app_dir/scripts/rc19-w4-application-acceptance.mjs"
           install -D scripts/rc19-w4-browser-evidence.mjs "$app_dir/scripts/rc19-w4-browser-evidence.mjs"
+          install -D scripts/rc19-w4-d06-criterion-evidence.mjs "$app_dir/scripts/rc19-w4-d06-criterion-evidence.mjs"
           install -D e2e/rc19-w4-browser-acceptance.spec.ts "$app_dir/e2e/rc19-w4-browser-acceptance.spec.ts"
           install -D playwright.rc19-w4-hosted-acceptance.config.ts "$app_dir/playwright.rc19-w4-hosted-acceptance.config.ts"
           install -D tests/rc19-w4-temporal-payroll-acceptance.integration.mjs \

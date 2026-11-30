@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { createClient } from '@supabase/supabase-js'
 import { classifyBrowserCase, classifyBrowserFailure, readCaseEvidence, readCaseEvidenceAttempts } from './rc19-w4-browser-evidence.mjs'
+import { reconcileOriginalD06 } from './rc19-w4-d06-criterion-evidence.mjs'
 
 const schema = 'rc19-w4-application-acceptance/v2'
 const root = process.cwd()
@@ -3917,6 +3918,7 @@ async function main() {
       agency_membership_readback_rows: membershipRows.length,
     },
   }
+  reconcileOriginalD06(report, { application_sha: sha, runtime_marker: marker })
   persistWorkflowEvidence(report)
   process.stdout.write(`${JSON.stringify(report)}\n`)
 }

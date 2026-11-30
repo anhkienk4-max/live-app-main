@@ -261,6 +261,7 @@
     "tests/rc19-w4-attendance-drive-acl-failclosed.test.ts",
     "tests/rc19-w4-attendance-payroll-contract.test.ts",
     "tests/rc19-w4-d06-async-response.test.ts",
+    "tests/rc19-w4-d06-criterion-evidence.test.mjs",
     "tests/rc19-w4-d06-persistent-draft-behavioral.test.ts",
     "tests/rc19-w4-delta-d-frontend-contract.test.ts",
     "tests/rc19-w4-deltac-live-monitoring.test.ts",
