@@ -1,9 +1,9 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "53008722a2d1d616509c15903d05a385ef5f3c9e",
-  "harness_sha": "687400846b6e3515b1f91dc29ab11e6209d5c3cc",
+  "application_sha": "8c2636ef7dfce06c132105de11e8fcbecbfdad7b",
+  "harness_sha": "07d2fb921e2f6c0a2c5feb4f0b3098aba6f3e697",
   "browser_uat_requested": true,
-  "targeted_batch": "COMBINED_TEMPORAL_FOLLOWUP_ONLY",
-  "diagnostic_id": "RC19-W4-TEMPORAL-FULL-HARNESS-PROVENANCE-2026-11-30"
+  "targeted_batch": "",
+  "diagnostic_id": "RC19-W4-D06-CACHE-CAS-2026-11-30"
 }
