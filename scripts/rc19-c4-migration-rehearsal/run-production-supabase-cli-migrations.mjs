@@ -29,6 +29,7 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { buildHistoricalForwardPlan, assertHistoricalRunnerCoverage, assertHistoricalBaselineVersions } from '../rc19-w4-historical-forward-plan.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(__dirname, '..', '..')
@@ -395,6 +396,8 @@ export function validateProductionReleaseGates(attestation, expectedHeadSha = ''
 
 export function parseArgs(argv) {
   const opts = {
+    historicalPlanOnly: argv.includes('--historical-plan-only'),
+    historicalFullPlan: argv.includes('--historical-full-plan'),
     execute: argv.includes('--execute'),
     dryRun: !argv.includes('--execute'),
     targetMode: 'production',
@@ -453,12 +456,12 @@ function runPsql(psqlBin, psqlEnv, sql) {
   }).trim()
 }
 
-function verifyAllowlistedFiles(migrationsSourceDir, allowFaultInjection) {
+function verifyAllowlistedFiles(migrationsSourceDir, allowFaultInjection, allowlist = W4_ALLOWED_MIGRATIONS) {
   if (!allowFaultInjection && path.resolve(migrationsSourceDir) !== path.resolve(DEFAULT_MIGRATIONS_DIR)) {
     throw new RunnerGuardError('OVERRIDE_MIGRATION_DIR_FORBIDDEN', 'Requires --allow-fault-injection-workdir explicitly')
   }
   const files = []
-  for (const fileName of W4_ALLOWED_MIGRATIONS) {
+  for (const fileName of allowlist) {
     const fullPath = path.join(migrationsSourceDir, fileName)
     if (!existsSync(fullPath)) {
       throw new RunnerGuardError('MISSING_ALLOWLIST_MIGRATION', `Missing allowlisted migration file: ${fileName}`)
@@ -483,6 +486,11 @@ function snapshotLedger(psqlBin, psqlEnv) {
   })
 }
 
+function loadHistoricalForwardPlan() {
+  execFileSync(process.execPath, [path.join(REPO_ROOT, 'scripts', 'verify-rc19-w4-historical-upgrade-inventory.mjs')], { cwd: REPO_ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  return buildHistoricalForwardPlan(JSON.parse(readFileSync(path.join(REPO_ROOT, 'docs', 'rc19', 'W4_HISTORICAL_UPGRADE_INVENTORY.json'), 'utf8')))
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2))
   const secretsToScrub = [
@@ -493,6 +501,11 @@ function main() {
 
   let redactedTarget = '<unset>'
   try {
+    if (opts.historicalPlanOnly) {
+      if (opts.execute || opts.historicalFullPlan) throw new RunnerGuardError('HISTORICAL_PLAN_MODE_CONFLICT', 'Offline plan must not execute')
+      console.log(JSON.stringify(loadHistoricalForwardPlan(), null, 2))
+      return
+    }
     if (opts.dbUrl) redactedTarget = redactDbUrl(opts.dbUrl)
 
     const target = validateTargetIdentity({
@@ -532,10 +545,31 @@ function main() {
       verifiedCandidateSha = validateProductionReleaseGates(attestation, liveHeadSha).candidate_sha
     }
 
+    let historicalPlan = null
+    let allowlist = W4_ALLOWED_MIGRATIONS
+    if (target.targetMode === 'production' || opts.historicalFullPlan) {
+      historicalPlan = loadHistoricalForwardPlan()
+      if (target.targetMode === 'production') {
+        // The legacy 13-file runner must not report a complete 37-file cutover.
+        // Do not expand Production execution until the historical gate is proven.
+        try { assertHistoricalRunnerCoverage(allowlist, historicalPlan) } catch {
+          throw new RunnerGuardError('HISTORICAL_RUNNER_ALLOWLIST_INCOMPLETE_OR_CHANGED', 'Use --historical-plan-only; full historical upgrade is not approved')
+        }
+        throw new RunnerGuardError('HISTORICAL_UPGRADE_NOT_VERIFIED', 'Production cutover requires independently reviewed historical upgrade evidence')
+      }
+      if (opts.allowPartialResume || opts.allowFaultInjectionWorkdir || path.resolve(opts.migrationsSourceDir) !== path.resolve(DEFAULT_MIGRATIONS_DIR)
+        || opts.expectBaselineCount !== historicalPlan.baseline_versions.length || !/^rc19_w4_[a-z0-9_]+$/u.test(target.dbName)) {
+        throw new RunnerGuardError('HISTORICAL_REHEARSAL_TARGET_INVALID', 'Full rehearsal requires the marked, unchanged historical baseline')
+      }
+      allowlist = historicalPlan.files.map(row => path.basename(row.file))
+    }
     const supabaseBin = resolveSupabaseBin(opts.supabaseBin)
     const rawVersionOutput = execFileSync(supabaseBin, ['--version'], { encoding: 'utf8' })
     const cliVersion = assertPinnedCliVersion(parseCliVersion(rawVersionOutput), opts.requireCliVersion)
-    const allowlistedFiles = verifyAllowlistedFiles(opts.migrationsSourceDir, opts.allowFaultInjectionWorkdir)
+    const allowlistedFiles = verifyAllowlistedFiles(opts.migrationsSourceDir, opts.allowFaultInjectionWorkdir, allowlist)
+    if (historicalPlan && allowlistedFiles.some((row, i) => row.sha256 !== historicalPlan.files[i].sha256)) {
+      throw new RunnerGuardError('HISTORICAL_PLAN_SOURCE_CHANGED', 'Migration bytes changed after inventory validation')
+    }
 
     const psqlEnv = buildSafePsqlEnv(process.env, target, target.password)
 
@@ -552,7 +586,16 @@ function main() {
     const hasLedger = runPsql(opts.psqlBin, psqlEnv, "SELECT to_regclass('supabase_migrations.schema_migrations') IS NOT NULL;")
     if (hasLedger !== 't') throw new RunnerGuardError('PRECHECK_FAILED', 'supabase_migrations.schema_migrations missing')
 
+    if (historicalPlan) {
+      const marker = runPsql(opts.psqlBin, psqlEnv, "SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database();")
+      if (marker !== 'RC19_W4_DISPOSABLE_PG17_REHEARSAL_ONLY') throw new RunnerGuardError('HISTORICAL_REHEARSAL_MARKER_REQUIRED', 'Marked disposable database required')
+    }
     const baselineLedger = snapshotLedger(opts.psqlBin, psqlEnv)
+    if (historicalPlan) {
+      try { assertHistoricalBaselineVersions(baselineLedger, historicalPlan) } catch {
+        throw new RunnerGuardError('HISTORICAL_BASELINE_VERSION_SET_MISMATCH', 'Exact historical ledger versions required; matching count is insufficient')
+      }
+    }
     if (opts.expectBaselineCount > 0 && baselineLedger.length !== opts.expectBaselineCount) {
       throw new RunnerGuardError('PRECHECK_FAILED', `Expected ${opts.expectBaselineCount} receipts, found ${baselineLedger.length}`)
     }
@@ -562,7 +605,7 @@ function main() {
         throw new RunnerGuardError('PRECHECK_FAILED', `Missing required baseline receipt ${reqVer}`)
       }
     }
-    const alreadyPresent = CANDIDATE_VERSIONS.filter((v) => baselineVersions.has(v))
+    const alreadyPresent = (historicalPlan ? historicalPlan.files.map(row => row.version) : CANDIDATE_VERSIONS).filter((v) => baselineVersions.has(v))
     if (alreadyPresent.length > 0 && !opts.allowPartialResume) {
       throw new RunnerGuardError('PRECHECK_FAILED', `Candidate migrations already in ledger: ${alreadyPresent.join(', ')}`)
     }
@@ -570,7 +613,7 @@ function main() {
       ? allowlistedFiles.filter((f) => !baselineVersions.has(f.version))
       : allowlistedFiles
     if (pendingFiles.length === 0) {
-      throw new RunnerGuardError('PRECHECK_FAILED', 'All 13 candidate migrations are already applied')
+      throw new RunnerGuardError('PRECHECK_FAILED', 'All selected candidate migrations are already applied')
     }
     const replExists = runPsql(opts.psqlBin, psqlEnv, "SELECT to_regclass('public.rc19_shift_assignment_replacements') IS NOT NULL;")
     if (replExists !== 'f' && !baselineVersions.has('20261113084154')) {
@@ -682,6 +725,7 @@ function main() {
         verified_candidate_sha: verifiedCandidateSha,
         baseline_receipts_count: baselineLedger.length,
         candidate_migrations_count: pendingFiles.length,
+        ...(historicalPlan ? { historical_upgrade_scope: 'local_disposable_rehearsal_only', production_authorized: false, full_05_20: false } : {}),
         post_receipts_count: postLedger.length,
         historical_receipts_modified: historicalModified,
         rls_verified_on_new_table: opts.dryRun ? null : true,

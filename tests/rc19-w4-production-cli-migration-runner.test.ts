@@ -1,3 +1,4 @@
+import './rc19-w4-historical-forward-plan.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
