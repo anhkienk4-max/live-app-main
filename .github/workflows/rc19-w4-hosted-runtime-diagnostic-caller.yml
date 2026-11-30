@@ -6,6 +6,7 @@ on:
       - integration/rc19-w4-codex02
     paths:
       - .github/rc19-w4-runtime-diagnostic.json
+      - .github/rc19-w4-runtime-artifact-inspection.json
 
 permissions:
   contents: read
@@ -22,6 +23,7 @@ jobs:
       application_sha: ${{ steps.reviewed.outputs.application_sha }}
       browser_uat: ${{ steps.reviewed.outputs.browser_uat }}
       targeted_batch: ${{ steps.reviewed.outputs.targeted_batch }}
+      inspect_only: ${{ steps.reviewed.outputs.inspect_only }}
     steps:
       - name: Checkout triggering integration commit without credentials
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -58,11 +60,18 @@ jobs:
           echo "application_sha=$application_sha" >> "$GITHUB_OUTPUT"
           echo "browser_uat=$browser_uat" >> "$GITHUB_OUTPUT"
           echo "targeted_batch=$targeted_batch" >> "$GITHUB_OUTPUT"
+          inspect_only=false
+          inspection=.github/rc19-w4-runtime-artifact-inspection.json
+          if [[ -f "$inspection" ]] && [[ "$(git rev-parse HEAD^)" == "$(jq -r '.source_parent_sha' "$inspection")" ]]; then
+            jq -e '.schema=="rc19-w4-read-existing-artifact/v1" and .run_id==46403370762 and .artifact_id==15370794030 and .source_parent_sha=="f99e003ab951696871761b672179754de13974c0" and .artifact_sha256=="de0f5c05902d772fe06284877bf6fc4f9bafe29315f966222ed51394ca77c73c"' "$inspection" > /dev/null
+            inspect_only=true
+          fi
+          echo "inspect_only=$inspect_only" >> "$GITHUB_OUTPUT"
 
   hosted-runtime-diagnostic:
     name: Call exact-SHA bounded disposable runtime diagnostic
     needs: verify-diagnostic-pins
-    if: github.ref == 'refs/heads/integration/rc19-w4-codex02'
+    if: github.ref == 'refs/heads/integration/rc19-w4-codex02' && needs.verify-diagnostic-pins.outputs.inspect_only != 'true'
     uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@645a5db26f87d7ebe3d0fefe6a8dc7ea58cf9d95
     with:
       harness_sha: 645a5db26f87d7ebe3d0fefe6a8dc7ea58cf9d95
@@ -72,3 +81,47 @@ jobs:
       diagnostic_browser_uat: ${{ fromJSON(needs.verify-diagnostic-pins.outputs.browser_uat) }}
       diagnostic_realtime: false
       targeted_batch: ${{ needs.verify-diagnostic-pins.outputs.targeted_batch }}
+
+  inspect-existing-runtime-artifact:
+    name: Read existing sanitized acceptance artifact without runtime execution
+    needs: verify-diagnostic-pins
+    if: github.ref == 'refs/heads/integration/rc19-w4-codex02' && needs.verify-diagnostic-pins.outputs.inspect_only == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Read exact failed-run artifact and print bounded sanitized diagnostic
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          expected_head=f99e003ab951696871761b672179754de13974c0
+          gh api repos/anhkienk4-max/live-app-main/actions/runs/46403370762 > "$RUNNER_TEMP/rc19-inspected-run.json"
+          jq -e --arg sha "$expected_head" '.head_sha==$sha and .head_branch=="integration/rc19-w4-codex02" and .status=="completed"' "$RUNNER_TEMP/rc19-inspected-run.json" > /dev/null
+          gh api repos/anhkienk4-max/live-app-main/actions/artifacts/15370794030 > "$RUNNER_TEMP/rc19-inspected-artifact.json"
+          jq -e '.id==15370794030 and .workflow_run.id==46403370762 and .expired==false and .digest=="sha256:de0f5c05902d772fe06284877bf6fc4f9bafe29315f966222ed51394ca77c73c"' "$RUNNER_TEMP/rc19-inspected-artifact.json" > /dev/null
+          gh api repos/anhkienk4-max/live-app-main/actions/artifacts/15370794030/zip > "$RUNNER_TEMP/rc19-inspected.zip"
+          echo "de0f5c05902d772fe06284877bf6fc4f9bafe29315f966222ed51394ca77c73c  $RUNNER_TEMP/rc19-inspected.zip" | sha256sum --check --status
+          python3 - "$RUNNER_TEMP/rc19-inspected.zip" <<'PY'
+          import json,re,sys,zipfile
+          def clean(value):
+              if value is None or isinstance(value,(bool,int,float)): return value
+              if isinstance(value,str) and len(value)<200 and re.fullmatch(r"[A-Za-z0-9_:./ -]+",value): return value
+              return None
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              item=archive.getinfo("acceptance.json")
+              assert item.file_size<=5*1024*1024,"SANITIZED_EVIDENCE_TOO_LARGE"
+              value=json.loads(archive.read(item))
+          result={"source_run":46403370762,"artifact_id":15370794030,"application_sha":value.get("application_sha"),"harness_sha":value.get("harness_sha"),"steps":{}}
+          for name in ("combined_lifecycle","swap_overnight","next"):
+              step=value.get("steps",{}).get(name,{})
+              result["steps"][name]={key:clean(step.get(key)) for key in ("status","failure_stage","safe_error_code","exit_code","browser_substage","browser_failure_kind") if key in step}
+              diagnostic=step.get("diagnostic")
+              if isinstance(diagnostic,dict): result["steps"][name]["diagnostic"]={k:clean(v) for k,v in diagnostic.items() if k in ("stage","kind","assertion_code","expected","actual","operator","module_line","code")}
+              evidence=step.get("evidence")
+              if isinstance(evidence,dict):
+                  result["steps"][name]["case_results"]=[{"id":clean(c.get("id")),"status":clean(c.get("status"))} for c in evidence.get("cases",[])]
+                  result["steps"][name]["runtime_marker"]=clean(evidence.get("runtime_marker"))
+          print("RC19_SANITIZED_EXISTING_ARTIFACT "+json.dumps(result,sort_keys=True))
+          PY
