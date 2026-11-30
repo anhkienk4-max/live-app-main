@@ -1105,7 +1105,15 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       }), 'COMBINED_REAUTHENTICATED_ATTENDANCE_READBACK')
       assert.deepEqual(new Set(reauthenticatedEvents.map(event => event.event_id)), new Set(attendanceIds),
         'COMBINED_ATTENDANCE_NOT_PERSISTED_ACROSS_REAUTH')
-      await freshMemberClient.auth.signOut()
+      executionStage = 'combined_reauth_session_isolation'
+      const originalBeforeLogout = await member.client.auth.getUser(member.token)
+      assert.ok(!originalBeforeLogout.error && originalBeforeLogout.data.user?.id === member.authUserId,
+        'COMBINED_ORIGINAL_MEMBER_TOKEN_BEFORE_LOGOUT')
+      const localLogout = await freshMemberClient.auth.signOut({ scope: 'local' })
+      assert.ok(!localLogout.error, 'COMBINED_FRESH_MEMBER_LOCAL_LOGOUT')
+      const originalAfterLogout = await member.client.auth.getUser(member.token)
+      assert.ok(!originalAfterLogout.error && originalAfterLogout.data.user?.id === member.authUserId,
+        'COMBINED_ORIGINAL_MEMBER_TOKEN_AFTER_LOGOUT')
       const oldWorkerAttendance = requireOk(await segmentMember.client.rpc('get_my_self_attendance', {
         p_shift_id: shift.id, p_limit: 10,
       }), 'COMBINED_OLD_K02_AUTHENTICATED_READBACK')
