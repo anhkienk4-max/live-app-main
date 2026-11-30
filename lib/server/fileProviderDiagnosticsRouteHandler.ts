@@ -16,6 +16,8 @@ import {
   isFileStorageEnabled,
 } from '@/lib/server/fileProviderResolver'
 import { resolveGoogleDriveAuthMode } from '@/lib/server/googleDriveAuth'
+import { createSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
+import { verifySupabaseBinding, type ServerBindingReadback, type ServerBindingReader, type ServerBindingRow } from '@/lib/server/supabaseBindingReadback'
 import {
   PRODUCTION_SUPABASE_REF,
   STAGING_SUPABASE_REF,
@@ -89,8 +91,17 @@ function supabaseDiagnostics(env: Environment) {
   }
 }
 
+async function readServerBusinessUser(businessUserId: string): Promise<ServerBindingRow | null> {
+  const { data, error } = await createSupabaseAdminClient().from('business_users')
+    .select('id,auth_user_id,system_permission,status,account_status,archived_at,deleted_at')
+    .eq('id', businessUserId).maybeSingle()
+  if (error) throw new Error('SERVER_BINDING_READBACK_FAILED')
+  return data as ServerBindingRow | null
+}
+
 async function providerDiagnostics(
   env: Environment,
+  supabase: ReturnType<typeof supabaseDiagnostics> & { server_binding_readback: ServerBindingReadback },
   googleDriveHealthCheck?: (env: Environment) => Promise<{ root_readable?: boolean | null; root_can_add_children?: boolean | null }>,
 ) {
   const googleDriveAuth = (() => {
@@ -139,7 +150,7 @@ async function providerDiagnostics(
       }
     }
     return {
-      supabase: supabaseDiagnostics(env),
+      supabase,
       file_storage_enabled: isFileStorageEnabled(env),
       file_provider: registry.defaultProviderName,
       google_drive: googleDrive,
@@ -153,7 +164,7 @@ async function providerDiagnostics(
   } catch (error) {
     const providerError = safeErrorCode(error, 'FILE_PROVIDER_CONFIGURATION_ERROR')
     return {
-      supabase: supabaseDiagnostics(env),
+      supabase,
       file_storage_enabled: isFileStorageEnabled(env),
       file_provider: providerError,
       google_drive: googleDrive,
@@ -170,6 +181,7 @@ async function providerDiagnostics(
 export function createFileProviderDiagnosticsGetHandler(options: {
   env?: Environment
   resolveUser?: ServerUserResolver
+  readServerBusinessUser?: ServerBindingReader
   googleDriveHealthCheck?: (env: Environment) => Promise<{ root_readable?: boolean | null; root_can_add_children?: boolean | null }>
 } = {}) {
   return async function GET(request: Request) {
@@ -187,8 +199,20 @@ export function createFileProviderDiagnosticsGetHandler(options: {
         }
       : resolverRequest => resolveServerUser(resolverRequest, resolution)
     try {
-      await requireRole(request, 'admin', resolveUser)
-      return Response.json(await providerDiagnostics(env, options.googleDriveHealthCheck), {
+      const actor = await requireRole(request, 'admin', resolveUser)
+      const configured = supabaseDiagnostics(env)
+      const readback = await verifySupabaseBinding(
+        configured.production_uat_ready || configured.staging_preview_ready,
+        actor,
+        options.readServerBusinessUser ?? readServerBusinessUser,
+      )
+      const supabase = {
+        ...configured,
+        production_uat_ready: configured.production_uat_ready && readback === 'verified',
+        staging_preview_ready: configured.staging_preview_ready && readback === 'verified',
+        server_binding_readback: readback,
+      }
+      return Response.json(await providerDiagnostics(env, supabase, options.googleDriveHealthCheck), {
         headers: { 'Cache-Control': 'no-store' },
       })
     } catch (error) {
