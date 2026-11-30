@@ -2,8 +2,8 @@
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
   "application_sha": "53008722a2d1d616509c15903d05a385ef5f3c9e",
-  "harness_sha": "7cdec290e81d8dbe8d354993c10791757cc20804",
+  "harness_sha": "687400846b6e3515b1f91dc29ab11e6209d5c3cc",
   "browser_uat_requested": true,
   "targeted_batch": "COMBINED_TEMPORAL_FOLLOWUP_ONLY",
-  "diagnostic_id": "RC19-W4-GALLERY-ISOLATED-RATE-BUDGET-2026-11-30"
+  "diagnostic_id": "RC19-W4-TEMPORAL-FULL-HARNESS-PROVENANCE-2026-11-30"
 }
