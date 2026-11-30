@@ -64,20 +64,29 @@ test('RC19 W4: overnight PASS and reciprocal exchange preserve nonempty locked h
     const businessDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(tomorrow)
     const brandName = ok(await service.from('brands').select('name').eq('id', brandId).single(), 'SWAP_OVERNIGHT_BRAND').name
     const platformName = ok(await service.from('platforms').select('name').eq('id', platformId).single(), 'SWAP_OVERNIGHT_PLATFORM').name
+    stage = 'future_overnight_parse_import'
     const parsed = normalizeScheduleImportResult(parseScheduleRows([{
       Date: businessDate, Time: '23:00 - 02:00', Brand: brandName, Platform: platformName,
       'Shift title': 'Synthetic overnight swap ' + marker, 'Execution Source': 'Internal',
-      Host: '', Support: '', Technical: 'K01/K02/K03', 'Host count': 0, 'Support count': 0, 'Technical count': 1,
+      Host: '', Support: '', Technical: '', 'Host count': 0, 'Support count': 0, 'Technical count': 1,
       custom_fields: { 'Khung nhân sự': 'K01 23:00 - 00:00 H0 T0 KT1\nK02 00:00 - 01:00 H0 T0 KT1\nK03 01:00 - 02:00 H0 T0 KT1', 'Số khung': '3' },
     }], { brands: new Map([[brandName, brandId]]), platforms: new Map([[platformName, platformId]]), campaigns: new Map() }))
-    assert.deepEqual(parsed.errors, [])
-    assert.equal(parsed.validShifts.length, 1)
+    assert.equal(parsed.errors.length, 0, 'SWAP_OVERNIGHT_PARSE_ERRORS')
+    assert.equal(parsed.validShifts.length, 1, 'SWAP_OVERNIGHT_PARSE_CARDINALITY')
+    assert.equal(parsed.validShifts[0].staffing_segments?.length, 3, 'SWAP_OVERNIGHT_PARSED_SEGMENT_COUNT')
+    assert.deepEqual(parsed.validShifts[0].staffing_segments.map(s => s.required_technical_count), [1, 1, 1],
+      'SWAP_OVERNIGHT_PARSED_SEGMENT_CAPACITY')
+    stage = 'future_overnight_repository_create'
     const repository = createSupabaseShiftRepository(creator.client)
     const shift = await repository.create(parsed.validShifts[0])
+    assert.ok(shift.id, 'SWAP_OVERNIGHT_CREATED_SHIFT_REQUIRED')
+    stage = 'future_overnight_agency_fixture'
     const agencyId = seedTemporalAgencyFixture({ databaseContainer: fixture.databaseContainer, marker,
       shiftId: shift.id, brandId, shiftDate: businessDate, actorIds: [member.businessUserId, other.businessUserId, leader.businessUserId] })
+    stage = 'future_overnight_segment_readback'
     const segments = (await pool.query('select id,segment_index,start_at,end_at from public.shift_staffing_segments where shift_id=$1 order by segment_index', [shift.id])).rows
-    assert.equal(segments.length, 3)
+    assert.equal(segments.length, 3, 'SWAP_OVERNIGHT_PERSISTED_SEGMENT_COUNT')
+    stage = 'future_overnight_exact_boundaries'
     const start = Date.parse(businessDate + 'T23:00:00+07:00')
     assert.ok(start - Date.parse(dbClock) > 2 * 3600000, 'SWAP_OVERNIGHT_REAL_LEAD_TIME')
     for (let i = 0; i < 3; i++) {
@@ -171,6 +180,10 @@ test('RC19 W4: overnight PASS and reciprocal exchange preserve nonempty locked h
     }, null, 2) + '\n', { flag: 'wx' })
   } catch (error) {
     console.error('SWAP_OVERNIGHT_FAILURE_STAGE=' + stage)
+    const kind = ['AssertionError','TypeError','ReferenceError','RangeError','SyntaxError','Error'].includes(error?.name) ? error.name : 'OTHER'
+    const code = String(error?.message ?? '').match(/\b(?:SWAP_OVERNIGHT|SHIFT|SEGMENT|TEMPORAL)_[A-Z0-9_]{3,110}(?::[A-Z0-9_]{3,40})?\b/u)?.[0] ?? null
+    const scalar = value => typeof value === 'number' && Number.isFinite(value) ? value : typeof value === 'boolean' ? value : null
+    console.error('SWAP_OVERNIGHT_FAILURE_DIAGNOSTIC ' + JSON.stringify({ stage, kind, code, expected: scalar(error?.expected), actual: scalar(error?.actual) }))
     throw error
   } finally { await fixture?.pool.end() }
 })
