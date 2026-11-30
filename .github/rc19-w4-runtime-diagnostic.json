@@ -1,9 +1,9 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "0180bb6972b2a2140e71b66229dc99357b591b16",
-  "harness_sha": "ab0f24951dccb146af9976432191d030ce1c2376",
+  "application_sha": "bd3f703d32b1007f33f228851e285ee1ea69f3a8",
+  "harness_sha": "5161c627d9d8c60da25a3bc03cc5b760ec525c74",
   "browser_uat_requested": false,
-  "targeted_batch": "TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY",
-  "diagnostic_id": "RC19-W4-OT-COMPENSATION-AUTH-PG17-2026-11-30"
+  "targeted_batch": "TEMPORAL_PAYROLL_COMPENSATION_ONLY",
+  "diagnostic_id": "RC19-W4-COMPENSATION-VALID-LIFECYCLE-2026-11-30"
 }
