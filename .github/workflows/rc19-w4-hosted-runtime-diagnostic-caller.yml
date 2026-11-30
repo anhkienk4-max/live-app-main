@@ -23,6 +23,7 @@ jobs:
       application_sha: ${{ steps.reviewed.outputs.application_sha }}
       browser_uat: ${{ steps.reviewed.outputs.browser_uat }}
       targeted_batch: ${{ steps.reviewed.outputs.targeted_batch }}
+      browser_grep: ${{ steps.reviewed.outputs.browser_grep }}
       inspect_only: ${{ steps.reviewed.outputs.inspect_only }}
     steps:
       - name: Checkout triggering integration commit without credentials
@@ -35,7 +36,7 @@ jobs:
       - name: Verify exact application and reusable harness pins
         id: reviewed
         env:
-          PINNED_HARNESS_SHA: 260a9137b50f0bec6f10b3e8ea5353583144bce5
+          PINNED_HARNESS_SHA: 760350fc9d2fb8f8fb7f96ca2017ff2204d7eb24
         run: |
           set -euo pipefail
           marker=.github/rc19-w4-runtime-diagnostic.json
@@ -59,6 +60,10 @@ jobs:
           targeted_batch="$(jq -r '.targeted_batch // "COMBINED_LIFECYCLE_SCOPED_ONLY"' "$marker")"
           echo "application_sha=$application_sha" >> "$GITHUB_OUTPUT"
           echo "browser_uat=$browser_uat" >> "$GITHUB_OUTPUT"
+          browser_grep="$(jq -r '.browser_grep // ""' "$marker")"
+          case "$browser_grep" in ""|'D06') ;; *) echo "::error::Unreviewed browser selector"; exit 1 ;; esac
+          [[ -z "$browser_grep" || ( "$browser_uat" == true && -z "$targeted_batch" ) ]] || { echo "::error::D06 requires bounded browser mode without a competing batch"; exit 1; }
+          echo "browser_grep=$browser_grep" >> "$GITHUB_OUTPUT"
           echo "targeted_batch=$targeted_batch" >> "$GITHUB_OUTPUT"
           inspect_only=false
           inspection=.github/rc19-w4-runtime-artifact-inspection.json
@@ -72,15 +77,16 @@ jobs:
     name: Call exact-SHA bounded disposable runtime diagnostic
     needs: verify-diagnostic-pins
     if: github.ref == 'refs/heads/integration/rc19-w4-codex02' && needs.verify-diagnostic-pins.outputs.inspect_only != 'true'
-    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@260a9137b50f0bec6f10b3e8ea5353583144bce5
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@760350fc9d2fb8f8fb7f96ca2017ff2204d7eb24
     with:
-      harness_sha: 260a9137b50f0bec6f10b3e8ea5353583144bce5
+      harness_sha: 760350fc9d2fb8f8fb7f96ca2017ff2204d7eb24
       application_sha: ${{ needs.verify-diagnostic-pins.outputs.application_sha }}
       run_browser_uat: ${{ fromJSON(needs.verify-diagnostic-pins.outputs.browser_uat) }}
       diagnostic_only: true
       diagnostic_browser_uat: ${{ fromJSON(needs.verify-diagnostic-pins.outputs.browser_uat) }}
       diagnostic_realtime: false
       targeted_batch: ${{ needs.verify-diagnostic-pins.outputs.targeted_batch }}
+      browser_grep: ${{ needs.verify-diagnostic-pins.outputs.browser_grep }}
 
   inspect-existing-runtime-artifact:
     name: Read existing sanitized acceptance artifact without runtime execution
