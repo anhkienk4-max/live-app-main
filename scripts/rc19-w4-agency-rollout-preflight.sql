@@ -1,7 +1,7 @@
 -- RC19 read-only operational Agency preflight, no business or personnel data.
 -- Run against an approved DB connection. Input scope is current/future
 -- scheduled/preparing/live shifts; old completed shifts are not selected.
--- psql -XAt -v ON_ERROR_STOP=1 -f <this file> | node scripts/rc19-w4-agency-rollout-preflight.mjs
+-- Run in a shell with pipefail enabled: psql -XqAt -v ON_ERROR_STOP=1 -f scripts/rc19-w4-agency-rollout-preflight.sql | node scripts/rc19-w4-agency-rollout-preflight.mjs
 BEGIN READ ONLY;
 SELECT jsonb_build_object(
   'canonicalSchema', EXISTS (
