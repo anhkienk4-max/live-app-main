@@ -234,12 +234,12 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
           const hasValidNoteId = typeof noteId === 'string'
             && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(noteId)
 
-          if (uiStatus === 'PASS' && hasValidNoteId && shiftId && segmentId && /^[0-9a-f]{64}$/u.test(originalHash ?? '') && /^[0-9a-f]{64}$/u.test(editedHash ?? '') && Number(version) === 2 && options.databaseContainer) {
+          if (uiStatus === 'PASS' && hasValidNoteId && shiftId && segmentId && /^[0-9a-f]{64}$/u.test(originalHash ?? '') && /^[0-9a-f]{64}$/u.test(editedHash ?? '') && Number(version) === 3 && options.databaseContainer) {
             const notePostgresReadback = JSON.parse(readDatabase(
               options.databaseContainer,
               `SELECT jsonb_build_object(
-                'notes',(SELECT coalesce(jsonb_agg(jsonb_build_object('note',note,'staffing_segment_id',staffing_segment_id)),'[]'::jsonb) FROM public.shift_operational_notes WHERE id=${sqlLiteral(noteId)} AND shift_id=${sqlLiteral(shiftId)} AND author_id=${sqlLiteral(authorId)} AND version=2 AND workflow_state='draft' AND deleted_at IS NULL),
-                'revisions',(SELECT coalesce(jsonb_agg(jsonb_build_object('version',version,'note',snapshot->>'note','segment',snapshot->>'staffing_segment_id') ORDER BY version),'[]'::jsonb) FROM public.shift_operational_note_revisions WHERE note_id=${sqlLiteral(noteId)}),
+                'notes',(SELECT coalesce(jsonb_agg(jsonb_build_object('note',note,'staffing_segment_id',staffing_segment_id)),'[]'::jsonb) FROM public.shift_operational_notes WHERE id=${sqlLiteral(noteId)} AND shift_id=${sqlLiteral(shiftId)} AND author_id=${sqlLiteral(authorId)} AND version=3 AND workflow_state='submitted' AND deleted_at IS NULL),
+                'revisions',(SELECT coalesce(jsonb_agg(jsonb_build_object('version',version,'note',snapshot->>'note','segment',snapshot->>'staffing_segment_id','workflow_state',snapshot->>'workflow_state') ORDER BY version),'[]'::jsonb) FROM public.shift_operational_note_revisions WHERE note_id=${sqlLiteral(noteId)}),
                 'receipt_count',(SELECT count(*)::integer FROM private.rc19_shift_note_idempotency WHERE note_id=${sqlLiteral(noteId)})
               )::text`
             ))
@@ -247,11 +247,13 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
             const revisions = notePostgresReadback.revisions ?? []
             const persisted = notePostgresReadback.notes ?? []
             const matched = persisted.length === 1 && persisted[0].staffing_segment_id === segmentId
-              && sha256(persisted[0].note) === editedHash && revisions.length === 2
-              && revisions[0].version === 1 && revisions[1].version === 2
+              && sha256(persisted[0].note) === editedHash && revisions.length === 3
+              && revisions[0].version === 1 && revisions[1].version === 2 && revisions[2].version === 3
+              && revisions[0].workflow_state === 'draft' && revisions[1].workflow_state === 'draft' && revisions[2].workflow_state === 'submitted'
               && revisions.every(row => row.segment === segmentId)
               && sha256(revisions[0].note) === originalHash && sha256(revisions[1].note) === editedHash
-              && notePostgresReadback.receipt_count === 2
+              && sha256(revisions[2].note) === editedHash
+              && notePostgresReadback.receipt_count === 3
             if (matched) {
               readback = {
                 role: 'admin',
@@ -265,17 +267,17 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                   staffing_segment_id: persisted[0].staffing_segment_id,
                   original_note_sha256: sha256(revisions[0].note),
                   edited_note_sha256: sha256(persisted[0].note),
-                  workflow_state: 'draft',
+                  workflow_state: 'submitted',
                 },
-                source: 'Post-UI-save PostgreSQL readback confirms exact draft content hashes, original segment, two immutable revisions and two receipts.',
+                source: 'Post-UI-publish PostgreSQL readback confirms exact content hashes, original segment, three immutable revisions and three receipts.',
               }
             } else {
               readback = {
                 role: 'admin',
                 status: 'failed',
                 matches_expected: false,
-                fixture_identity: { note_id: noteId, shift_id: shiftId, version: Number(version), author_id: authorId, workflow_state: 'draft' },
-                source: 'Post-draft-edit PostgreSQL content, segment, revision or receipt mismatch.',
+                fixture_identity: { note_id: noteId, shift_id: shiftId, version: Number(version), author_id: authorId, workflow_state: 'submitted' },
+                source: 'Post-publish PostgreSQL content, segment, revision or receipt mismatch.',
               }
             }
           } else {
