@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "231ef43681825cd154932dfcb72b96718ab901fa",
+    "head": "6b355c7f25ddf4d429389f464431cfd199daa601",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -129,12 +129,12 @@
       "roots": {
         "app": 103,
         "components": 202,
-        "lib": 313,
-        "scripts": 203,
+        "lib": 314,
+        "scripts": 204,
         "supabase": 184,
-        "tests": 463
+        "tests": 464
       },
-      "total": 1468
+      "total": 1471
     },
     "tests": {
       "files": [
@@ -399,6 +399,7 @@
         "tests/rc19-w4-attendance-drive-acl-failclosed.test.ts",
         "tests/rc19-w4-attendance-payroll-contract.test.ts",
         "tests/rc19-w4-d06-async-response.test.ts",
+        "tests/rc19-w4-d06-criterion-evidence.test.ts",
         "tests/rc19-w4-d06-persistent-draft-behavioral.test.ts",
         "tests/rc19-w4-delta-d-frontend-contract.test.ts",
         "tests/rc19-w4-deltac-live-monitoring.test.ts",
@@ -488,7 +489,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 349
+      "count": 350
     },
     "migrations": {
       "files": [
@@ -663,5 +664,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-11-30T17:58:08Z"
+  "synced_at": "2026-11-30T18:03:15Z"
 }
