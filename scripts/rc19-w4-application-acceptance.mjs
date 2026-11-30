@@ -228,15 +228,31 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
           const shiftId = observation?.fixture_identity?.shift_id
           const version = observation?.fixture_identity?.version
           const authorId = observation?.fixture_identity?.author_id
+          const segmentId = observation?.fixture_identity?.staffing_segment_id
+          const originalHash = observation?.fixture_identity?.original_note_sha256
+          const editedHash = observation?.fixture_identity?.edited_note_sha256
           const hasValidNoteId = typeof noteId === 'string'
             && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(noteId)
 
-          if (uiStatus === 'PASS' && hasValidNoteId && shiftId && Number.isInteger(Number(version)) && options.databaseContainer) {
-            const notePostgresReadback = readDatabase(
+          if (uiStatus === 'PASS' && hasValidNoteId && shiftId && segmentId && /^[0-9a-f]{64}$/u.test(originalHash ?? '') && /^[0-9a-f]{64}$/u.test(editedHash ?? '') && Number(version) === 2 && options.databaseContainer) {
+            const notePostgresReadback = JSON.parse(readDatabase(
               options.databaseContainer,
-              `SELECT count(*) FROM public.shift_operational_notes WHERE id=${sqlLiteral(noteId)} AND shift_id=${sqlLiteral(shiftId)} AND author_id=${sqlLiteral(authorId)} AND version=${Number(version)} AND workflow_state='draft'`
-            )
-            if (notePostgresReadback === '1') {
+              `SELECT jsonb_build_object(
+                'notes',(SELECT coalesce(jsonb_agg(jsonb_build_object('note',note,'staffing_segment_id',staffing_segment_id)),'[]'::jsonb) FROM public.shift_operational_notes WHERE id=${sqlLiteral(noteId)} AND shift_id=${sqlLiteral(shiftId)} AND author_id=${sqlLiteral(authorId)} AND version=2 AND workflow_state='draft' AND deleted_at IS NULL),
+                'revisions',(SELECT coalesce(jsonb_agg(jsonb_build_object('version',version,'note',snapshot->>'note','segment',snapshot->>'staffing_segment_id') ORDER BY version),'[]'::jsonb) FROM public.shift_operational_note_revisions WHERE note_id=${sqlLiteral(noteId)}),
+                'receipt_count',(SELECT count(*)::integer FROM private.rc19_shift_note_idempotency WHERE note_id=${sqlLiteral(noteId)})
+              )::text`
+            ))
+            const sha256 = value => typeof value === 'string' ? createHash('sha256').update(value).digest('hex') : null
+            const revisions = notePostgresReadback.revisions ?? []
+            const persisted = notePostgresReadback.notes ?? []
+            const matched = persisted.length === 1 && persisted[0].staffing_segment_id === segmentId
+              && sha256(persisted[0].note) === editedHash && revisions.length === 2
+              && revisions[0].version === 1 && revisions[1].version === 2
+              && revisions.every(row => row.segment === segmentId)
+              && sha256(revisions[0].note) === originalHash && sha256(revisions[1].note) === editedHash
+              && notePostgresReadback.receipt_count === 2
+            if (matched) {
               readback = {
                 role: 'admin',
                 status: 'passed',
@@ -246,9 +262,12 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                   shift_id: shiftId,
                   version: Number(version),
                   author_id: authorId,
+                  staffing_segment_id: persisted[0].staffing_segment_id,
+                  original_note_sha256: sha256(revisions[0].note),
+                  edited_note_sha256: sha256(persisted[0].note),
                   workflow_state: 'draft',
                 },
-                source: 'Post-draft-edit PostgreSQL readback confirms draft persistence, exact note id, shift id, actor, version 2, and draft workflow state.',
+                source: 'Post-UI-save PostgreSQL readback confirms exact draft content hashes, original segment, two immutable revisions and two receipts.',
               }
             } else {
               readback = {
@@ -256,7 +275,7 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                 status: 'failed',
                 matches_expected: false,
                 fixture_identity: { note_id: noteId, shift_id: shiftId, version: Number(version), author_id: authorId, workflow_state: 'draft' },
-                source: `Post-draft-edit PostgreSQL readback mismatch: ${notePostgresReadback}`,
+                source: 'Post-draft-edit PostgreSQL content, segment, revision or receipt mismatch.',
               }
             }
           } else {

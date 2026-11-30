@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import * as path from 'node:path'
 import * as fs from 'node:fs'
+import { createHash } from 'node:crypto'
 import { readEnvIdentities, type CoreRole } from './harness/core-v1-harness.ts'
 
 const evidenceDir = path.join(process.cwd(), 'docs', 'handoffs', 'evidence')
@@ -1435,7 +1436,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(notesTab).toBeVisible({ timeout: 15_000 })
       await notesTab.click()
 
-      const noteInput = detailModal.locator('textarea, [data-testid="operational-note-input"]').first()
+      const noteInput = detailModal.getByTestId('shift-operational-notes-section').getByTestId('operational-note-input')
       await expect(noteInput).toBeVisible({ timeout: 15_000 })
       await expect(noteInput).toHaveValue(draftContent)
 
@@ -1485,39 +1486,25 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(detailModal).toBeVisible({ timeout: 15_000 })
       await notesTab.click()
       await expect(noteInput).toHaveValue(draftContent)
-      await page.keyboard.press('Escape')
-
-      // Step 4: Resume and edit the same persisted draft (version increments to 2)
+      // Step 4: Use the actual Save Draft UI, not a direct API edit. The
+      // existing segment association must survive a text-only draft edit.
       const editedContent = `${draftContent} resumed and edited v2`
-      const idempKey2 = crypto.randomUUID()
-      const editDraftResponse = await page.evaluate(async ({ shiftId, segmentId, noteId, note, idempotencyKey }) => {
-        const res = await fetch('/api/operational-notes/workflow-v1', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'save_draft',
-            noteId,
-            expectedVersion: 1,
-            shiftId,
-            businessDate: '2099-12-04',
-            category: 'attendance',
-            note,
-            actualEventTime: null,
-            affectedRole: null,
-            affectedUserId: null,
-            staffingSegmentId: segmentId,
-            canonicalIncidentId: null,
-            idempotencyKey,
-          }),
-        })
-        return { status: res.status, body: await res.json() }
-      }, { shiftId: SYNTHETIC_FIXTURES.shiftA, segmentId: SYNTHETIC_FIXTURES.sourceSegmentId, noteId, note: editedContent, idempotencyKey: idempKey2 })
-
-      expect(editDraftResponse.status).toBe(200)
-      const editedNote = editDraftResponse.body?.data?.note ?? editDraftResponse.body?.note
+      await noteInput.fill(editedContent)
+      const responsePromise = page.waitForResponse(response => response.url().includes('/api/operational-notes/workflow-v1')
+        && response.request().method() === 'POST', { timeout: 20_000 })
+      await detailModal.getByTestId('save-draft-operational-note-btn').click()
+      const editedResponse = await responsePromise
+      expect(editedResponse.status()).toBe(200)
+      const editedBody = await editedResponse.json()
+      const editedNote = editedBody?.data?.note ?? editedBody?.note
       expect(editedNote?.id).toBe(noteId)
       expect(editedNote?.version).toBe(2)
       expect(editedNote?.workflow_state).toBe('draft')
+      expect(editedNote?.staffing_segment_id).toBe(SYNTHETIC_FIXTURES.sourceSegmentId)
+      expect(editedNote?.note).toBe(editedContent)
+      recordObservedUiAction()
+      await expect(noteInput).toHaveValue(editedContent)
+      await page.keyboard.press('Escape')
 
       // Step 5: Verify stale-version conflict rejection (expectedVersion: 1 rejected with 409)
       const idempConflict = crypto.randomUUID()
@@ -1554,6 +1541,9 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
           shift_id: SYNTHETIC_FIXTURES.shiftA,
           version: 2,
           author_id: SYNTHETIC_FIXTURES.actors.admin.authUserId,
+          staffing_segment_id: SYNTHETIC_FIXTURES.sourceSegmentId,
+          original_note_sha256: createHash('sha256').update(draftContent).digest('hex'),
+          edited_note_sha256: createHash('sha256').update(editedContent).digest('hex'),
           workflow_state: 'draft',
         }
       }

@@ -225,6 +225,7 @@ export interface ExecuteSaveNoteParams {
   noteText: string
   category: ShiftOperationalNoteCategory
   affectedUserId?: string | null
+  existingNoteContext?: Pick<ShiftOperationalNote, 'actual_event_time' | 'affected_role' | 'affected_user_id' | 'staffing_segment_id' | 'canonical_incident_id'>
   editingNoteId: string | null
   editingVersion: number
   idempotencyKey: string
@@ -237,6 +238,10 @@ export interface ExecuteSaveNoteParams {
       category: ShiftOperationalNoteCategory
       note: string
       affectedUserId: string | null
+      actualEventTime?: string | null
+      affectedRole?: ShiftOperationalNote['affected_role']
+      staffingSegmentId?: string | null
+      canonicalIncidentId?: string | null
       idempotencyKey: string
     }) => Promise<{ note?: { id?: string; version?: number } } | null | void>
     submitNote: (params: {
@@ -299,6 +304,13 @@ export async function executeSaveNoteOperation(
         category,
         note: noteText.trim(),
         affectedUserId: affectedUserId || null,
+        ...(editingNoteId && params.existingNoteContext ? {
+          actualEventTime: params.existingNoteContext.actual_event_time ?? null,
+          affectedRole: (affectedUserId || null) === (params.existingNoteContext.affected_user_id ?? null)
+            ? params.existingNoteContext.affected_role ?? null : null,
+          staffingSegmentId: params.existingNoteContext.staffing_segment_id ?? null,
+          canonicalIncidentId: params.existingNoteContext.canonical_incident_id ?? null,
+        } : {}),
         idempotencyKey: currentKey,
       })
       const resolvedId = (res as { note?: { id?: string } })?.note?.id ?? editingNoteId
@@ -534,6 +546,17 @@ export function ShiftOperationalNotesSection({
   const handleSaveNote = async (asDraft: boolean) => {
     if (!currentUser || !noteText.trim()) return
 
+    // Editing a persisted draft must retain its segment/incident/event context.
+    // Do not send default nulls if the selected persisted note is unavailable.
+    const existingNoteContext = editingNoteId
+      ? notes.find(note => note.id === editingNoteId && note.shift_id === shift.id)
+      : undefined
+    if (editingNoteId && (loading || !existingNoteContext)) {
+      setSaveState('error')
+      toast({ title: isVi ? 'Lỗi' : 'Error', description: isVi ? 'Vui lòng tải lại bản nháp trước khi lưu.' : 'Reload the draft before saving.', variant: 'destructive' })
+      return
+    }
+
     const currentIdempotencyKey = idempotencyKeyRef.current || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `idemp-${Date.now()}`)
     idempotencyKeyRef.current = currentIdempotencyKey
 
@@ -548,6 +571,7 @@ export function ShiftOperationalNotesSection({
         noteText,
         category,
         affectedUserId,
+        existingNoteContext,
         editingNoteId,
         editingVersion,
         idempotencyKey: currentIdempotencyKey,
