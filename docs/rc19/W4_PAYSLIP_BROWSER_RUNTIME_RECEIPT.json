@@ -1,0 +1,244 @@
+{
+  "schema": "rc19-w4-scoped-browser-payroll-receipt/v1",
+  "status": "SCOPED_PASS",
+  "full_02_09": false,
+  "full_06_05": false,
+  "run_url": "https://github.com/anhkienk4-max/live-app-main/actions/runs/46348152803",
+  "artifact_id": 15345870387,
+  "artifact_zip_sha256": "eb08d3d6fc823d0adfbefad95e248fc4e157005b8c0af4280dd962662701359b",
+  "application_sha": "4da5a305cbc1d35fb0b27b235b7c9dba91be04db",
+  "harness_sha": "9347cbdee7a263cc1b493fb9e0a928c66407fce1",
+  "caller_sha": "91db70fef0f01291a34bf4302c13453b5cf403e5",
+  "runtime": {
+    "status": "passed",
+    "database": "supabase_db_rc19-w4-46348152803-1",
+    "marker": "RC19_W4_APPLICATION_46348152803_1",
+    "postgres_version": "17.12",
+    "gotrue": "public.ecr.aws/supabase/gotrue:v2.198.0",
+    "gotrue_image_id": "sha256:68f9d8079dbfc35e784a97faeb39e36918aa662e3f1b5ea326cdda5c4b042993",
+    "postgrest": "public.ecr.aws/supabase/postgrest:v16.6",
+    "postgrest_image_id": "sha256:e58a8520c6a74b78db98a1e7bbe9cc578ea500009c81ff68b9cc2b7eff4987db",
+    "gotrue_database_identity": "supabase_db_rc19-w4-46348152803-1:5432/postgres",
+    "postgrest_database_identity": "supabase_db_rc19-w4-46348152803-1:5432/postgres",
+    "auth_health": true,
+    "postgrest_ready": true
+  },
+  "fixture": {
+    "batch_id": "1b17b20a-955a-4cbe-8117-6b420a4a7775",
+    "shift_id": "1721a176-eacb-48a2-8bda-5be08d4d1a0d",
+    "segment_id": "2b00cfb5-54b4-4b54-a871-62ed1d10bc64",
+    "segment_ids": [
+      "2b00cfb5-54b4-4b54-a871-62ed1d10bc64",
+      "598209fa-36db-4145-8e39-e4e72a981696",
+      "e9714aac-c42e-4f4c-b6b8-e4386f4802e9"
+    ],
+    "assignment_id": "0347302b-f90a-48e1-b656-3e80a5f2d5a5",
+    "registration_ids_by_segment": [
+      {
+        "segment_index": 1,
+        "assignment_id": "0347302b-f90a-48e1-b656-3e80a5f2d5a5",
+        "actor_id": "tpay_2686a34826af41859905a4da"
+      },
+      {
+        "segment_index": 2,
+        "assignment_id": "37c8ac50-5c42-4469-80f1-771adcc3df8a",
+        "actor_id": "tpay_ee3b11e0d6ac464fb594cffb"
+      },
+      {
+        "segment_index": 3,
+        "assignment_id": "0d69b6d4-7fcd-4b91-b13c-2461f8a3a188",
+        "actor_id": "tpay_2686a34826af41859905a4da"
+      }
+    ],
+    "actor_id": "tpay_2686a34826af41859905a4da",
+    "brand_id": "brand_tpay_e26d0950f42d4141ac30",
+    "agency_id": "46c127b0-adfc-45cd-aef3-0b7d29e27a86",
+    "other_scope_shift_id": "c5b4aada-eb73-4a29-b9a7-59ee97101241"
+  },
+  "steps": {
+    "import": "PASS",
+    "calendar_browser": "PASS",
+    "staffing": "PASS",
+    "assignment": "PASS",
+    "authenticated_attendance": "PASS",
+    "actual_work": "PASS",
+    "approval": "PASS",
+    "payroll": "PASS",
+    "reporting": "PASS",
+    "live_monitoring": "PASS",
+    "multi_segment_assignment": "PASS",
+    "replacement_lifecycle": "PASS",
+    "replacement_rollback": "PASS",
+    "payslip": "PASS",
+    "browser_csv": "PASS"
+  },
+  "browser_payroll": {
+    "schema": "rc19-w4-combined-browser-payroll/v1",
+    "application_sha": "4da5a305cbc1d35fb0b27b235b7c9dba91be04db",
+    "runtime_marker": "RC19_W4_APPLICATION_46348152803_1",
+    "helper_sha256": "2f53e6fd0b7dc797620e6e89b9355cbcbe092d06eea332ac5c510054266d7746",
+    "period_id": "cdb4df4b-5bfb-4c1f-b7d3-c4579f3e6877",
+    "shift_id": "1721a176-eacb-48a2-8bda-5be08d4d1a0d",
+    "actor_business_user_ids": {
+      "admin": "tpay_655c62c20fb744f9950ea2b8",
+      "member": "tpay_2686a34826af41859905a4da",
+      "leader": "tpay_27f078753dec427db886552f",
+      "outsider": "tpay_7e22ff987d4b4a4ea916bf7b"
+    },
+    "interaction_count": 7,
+    "download_count": 2,
+    "download_bytes": 974,
+    "csv_sha256": "794a3f118ae63fc486b2f2566624b09ce6e3d733fd161abfe0f2ac191323d88d",
+    "matched_lines": [
+      {
+        "line_id": "08eed23c-5492-4937-8986-dd2a01936c1d",
+        "segment_id": "96867209-782d-48ad-b07c-711cd1152147",
+        "actual_seconds": 1,
+        "payable_seconds": 1,
+        "net_vnd": 100,
+        "csv_net_vnd": 100
+      },
+      {
+        "line_id": "b3f756c7-6ff0-445a-b085-505794cfed69",
+        "segment_id": "925b34bc-ac62-4d82-93b3-731464bed809",
+        "actual_seconds": 7200,
+        "payable_seconds": 7200,
+        "net_vnd": 720000,
+        "csv_net_vnd": 720000
+      },
+      {
+        "line_id": "c2e4af36-2d25-4159-aa8f-b28114df6796",
+        "segment_id": "205e156a-5cf1-49cd-b314-cb3c12d824af",
+        "actual_seconds": 1,
+        "payable_seconds": 1,
+        "net_vnd": 100,
+        "csv_net_vnd": 100
+      }
+    ],
+    "csv_total_net_vnd": 720200,
+    "own_payslip_line_ids": [
+      "b3f756c7-6ff0-445a-b085-505794cfed69"
+    ],
+    "own_payslip_net_vnd": 720000,
+    "reauthenticated_payslip": true,
+    "negative_authorization": {
+      "forged_owner": 400,
+      "member_export": 403,
+      "leader_export": 403,
+      "anonymous_export": 401,
+      "other_member_lines": 0
+    },
+    "locked_snapshot_sha256_before": "6f01b3fddd82985f79650d91b0db75229695924b5ea5a42d38f6c1b20dfc9668",
+    "locked_snapshot_sha256_after": "6f01b3fddd82985f79650d91b0db75229695924b5ea5a42d38f6c1b20dfc9668",
+    "independent_postgres_readback": [
+      {
+        "period": {
+          "id": "cdb4df4b-5bfb-4c1f-b7d3-c4579f3e6877",
+          "status": "locked",
+          "revision": 1,
+          "locked_at": "2026-11-30T03:45:03.674314+00:00",
+          "locked_by": "tpay_655c62c20fb744f9950ea2b8",
+          "created_at": "2026-11-30T03:45:03.468712+00:00",
+          "created_by": "tpay_655c62c20fb744f9950ea2b8",
+          "period_end": "2026-11-30",
+          "updated_at": "2026-11-30T03:45:03.674314+00:00",
+          "reviewed_by": "tpay_dd18d92579f141f38c3e758a",
+          "confirmed_by": "tpay_655c62c20fb744f9950ea2b8",
+          "period_start": "2026-11-30"
+        },
+        "lines": [
+          {
+            "id": "08eed23c-5492-4937-8986-dd2a01936c1d",
+            "net_vnd": 100,
+            "version": 1,
+            "staff_id": "tpay_d4ea05f95ef3435c94512d01",
+            "gross_vnd": 100,
+            "period_id": "cdb4df4b-5bfb-4c1f-b7d3-c4579f3e6877",
+            "voided_at": null,
+            "created_at": "2026-11-30T03:45:03.504366+00:00",
+            "segment_id": "96867209-782d-48ad-b07c-711cd1152147",
+            "updated_at": "2026-11-30T03:45:03.504366+00:00",
+            "rate_card_id": "31f5db4f-7cae-4c87-951e-2d7a20aee0a1",
+            "actual_minutes": 0,
+            "actual_seconds": 1,
+            "adjustment_vnd": 0,
+            "payable_minutes": 0,
+            "payable_seconds": 1,
+            "operational_role": "technical",
+            "overtime_minutes": 0,
+            "overtime_seconds": 0,
+            "adjustment_reason": null,
+            "rate_vnd_per_hour": 360000,
+            "overtime_day_class": null,
+            "calculation_version": "rc19-seconds-v1",
+            "overtime_request_id": null,
+            "overtime_time_class": null,
+            "overtime_multiplier_basis_points": 10000
+          },
+          {
+            "id": "b3f756c7-6ff0-445a-b085-505794cfed69",
+            "net_vnd": 720000,
+            "version": 1,
+            "staff_id": "tpay_2686a34826af41859905a4da",
+            "gross_vnd": 720000,
+            "period_id": "cdb4df4b-5bfb-4c1f-b7d3-c4579f3e6877",
+            "voided_at": null,
+            "created_at": "2026-11-30T03:45:03.504366+00:00",
+            "segment_id": "925b34bc-ac62-4d82-93b3-731464bed809",
+            "updated_at": "2026-11-30T03:45:03.504366+00:00",
+            "rate_card_id": "0f229458-ba35-470e-a815-e090cbed2653",
+            "actual_minutes": 120,
+            "actual_seconds": 7200,
+            "adjustment_vnd": 0,
+            "payable_minutes": 120,
+            "payable_seconds": 7200,
+            "operational_role": "technical",
+            "overtime_minutes": 0,
+            "overtime_seconds": 0,
+            "adjustment_reason": null,
+            "rate_vnd_per_hour": 360000,
+            "overtime_day_class": null,
+            "calculation_version": "rc19-seconds-v1",
+            "overtime_request_id": null,
+            "overtime_time_class": null,
+            "overtime_multiplier_basis_points": 10000
+          },
+          {
+            "id": "c2e4af36-2d25-4159-aa8f-b28114df6796",
+            "net_vnd": 100,
+            "version": 1,
+            "staff_id": "tpay_ee3b11e0d6ac464fb594cffb",
+            "gross_vnd": 100,
+            "period_id": "cdb4df4b-5bfb-4c1f-b7d3-c4579f3e6877",
+            "voided_at": null,
+            "created_at": "2026-11-30T03:45:03.504366+00:00",
+            "segment_id": "205e156a-5cf1-49cd-b314-cb3c12d824af",
+            "updated_at": "2026-11-30T03:45:03.504366+00:00",
+            "rate_card_id": "1c4939bd-5287-4607-b94f-c144cbd0cff8",
+            "actual_minutes": 0,
+            "actual_seconds": 1,
+            "adjustment_vnd": 0,
+            "payable_minutes": 0,
+            "payable_seconds": 1,
+            "operational_role": "technical",
+            "overtime_minutes": 0,
+            "overtime_seconds": 0,
+            "adjustment_reason": null,
+            "rate_vnd_per_hour": 360000,
+            "overtime_day_class": null,
+            "calculation_version": "rc19-seconds-v1",
+            "overtime_request_id": null,
+            "overtime_time_class": null,
+            "overtime_multiplier_basis_points": 10000
+          }
+        ]
+      }
+    ],
+    "credentials_included": false,
+    "scope": "Same-fixture three locked lines, own Payslip UI and actual CSV download; no overtime or compensation claim"
+  },
+  "limitations": [
+    "Photo bytes use the in-process synthetic Drive-contract adapter; this is not Google Drive G11 evidence.",
+    "This executable scenario does not by itself close every canonical Delta A/B/C/D criterion or the full 06.05 acceptance."
+  ]
+}
