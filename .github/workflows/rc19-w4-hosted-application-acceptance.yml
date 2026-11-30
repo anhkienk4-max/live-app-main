@@ -75,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$TARGETED_BATCH" in
-            ""|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
+            ""|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
             *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
           esac
           [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
@@ -147,9 +147,14 @@ jobs:
           install -D tests/rc19-w4-temporal-payroll-acceptance.integration.mjs \
             "$app_dir/tests/rc19-w4-temporal-payroll-acceptance.integration.mjs"
           install -D tests/rc19-w4-temporal-agency-fixture.mjs "$app_dir/tests/rc19-w4-temporal-agency-fixture.mjs"
-          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY" ]]; then
+          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERTIME_ONLY" ]]; then
             for probe in a2 a2-overnight b1-b2 c1-c2 a2-cohost c1-c2-changed-rate; do
               install -D "tests/rc19-w4-temporal-payroll-$probe.integration.mjs" "$app_dir/tests/rc19-w4-temporal-payroll-$probe.integration.mjs"
+            done
+          fi
+          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERTIME_ONLY" ]]; then
+            for file in rc19-w4-temporal-approval-fixture.mjs rc19-w4-temporal-payroll-overtime.integration.mjs rc19-w4-combined-payroll-browser.mjs; do
+              install -D "tests/$file" "$app_dir/tests/$file"
             done
           fi
           if [[ "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" ]]; then
@@ -983,7 +988,7 @@ jobs:
             > "$RUNNER_TEMP/rc19-w4-app-artifact/next.json"
           mv "$RUNNER_TEMP/rc19-w4-app-artifact/next.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
 
-          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY" ]]; then
+          if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERTIME_ONLY" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "false" && "$DIAGNOSTIC_BROWSER_UAT" == "false" && -z "$REQUESTED_BROWSER_GREP" ]] || {
               echo "::error::Temporal probes require bounded non-browser diagnostic mode"; exit 1;
             }
@@ -998,6 +1003,8 @@ jobs:
               probes=(a2-cohost c1-c2-changed-rate)
             elif [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY" ]]; then
               probes=(c1-c2)
+            elif [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERTIME_ONLY" ]]; then
+              probes=(overtime)
             fi
             result_files=()
             for probe in "${probes[@]}"; do
@@ -1043,12 +1050,32 @@ jobs:
               if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY" ]] && ! jq -e '.status == "PASS" and .evidence.d05_locked_replacement.exact_history_unchanged == true and .evidence.d05_locked_replacement.approved_actual_count > 0 and .evidence.d05_locked_replacement.locked_payroll_count > 0 and .evidence.d05_locked_replacement.raw_error == "SHIFT_NOT_REPLACEABLE" and .evidence.d05_locked_replacement.facade_error == "SHIFT_NOT_REPLACEABLE"' "$probe_results/$probe.json" >/dev/null; then
                 probe_status=FAIL
               fi
+              if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERTIME_ONLY" ]] && ! jq -e --arg fixture_digest "$(sha256sum tests/rc19-w4-temporal-approval-fixture.mjs | cut -d' ' -f1)" '
+                .status=="PASS" and (.evidence as $e |
+                  $e.schema=="rc19-w4-temporal-overtime/v1" and $e.fixture_sha256==$fixture_digest and
+                  ($e.cases|map(.id)|sort)==(["OT-LEADER-PENDING","OT-AUTHORIZATION","OT-REQUEST-REPLAY","OT-ADMIN-ATOMIC-SYNC","OT-CONFIRM-REPLAY","OT-LOCKED-STATEMENT"]|sort) and
+                  all($e.cases[]; .status=="PASS") and
+                  ($e.cases|map(select(.id=="OT-ADMIN-ATOMIC-SYNC"))|.[0] |
+                    .expected=={actual_seconds:7200,regular_seconds:7139,overtime_seconds:61,gross_vnd:723050,net_vnd:723050} and
+                    .actual.segment_id==$e.actual_id and .actual.period_id==$e.period_id and
+                    .actual.overtime_seconds==61 and (.actual.gross_vnd|tonumber)==723050 and
+                    .actual.rate_card_id==$e.rate_card_id and .postgres_readback[0].request.state=="admin_confirmed" and
+                    .postgres_readback[0].request.admin_confirmed_by==$e.actor_business_user_ids.approving_admin) and
+                  ($e.cases|map(select(.id=="OT-LOCKED-STATEMENT"))|.[0] |
+                    .expected_net_vnd==723050 and .payslip_net_vnd==723050 and .csv_net_vnd==723050 and
+                    .locked_period[0].period.status=="locked" and .locked_recalculation_http==409 and
+                    .actual_history_sha256_before==.actual_history_sha256_after) and
+                  ($e.cases|map(select(.id=="OT-AUTHORIZATION"))|.[0] |
+                    .member_http==403 and .leader_admin_confirmation_http==403 and .member_rpc_sqlstate=="42501"))
+              ' "$probe_results/$probe.json" >/dev/null; then
+                probe_status=FAIL
+              fi
               jq -r '"Temporal probe " + .probe + ": " + .status + " (exit " + (.exit_code|tostring) + ")"' "$probe_results/$probe.json" >> "$GITHUB_STEP_SUMMARY"
             done
             jq -s '.' "${result_files[@]}" > "$probe_results/all.json"
-            jq --arg status "$probe_status" --slurpfile probes "$probe_results/all.json" '
+            jq --arg status "$probe_status" --arg harness "$EXPECTED_HARNESS_SHA" --slurpfile probes "$probe_results/all.json" '
               .scope="temporal-payroll-partial-probes" | .strict_acceptance=false | .browser_uat_requested=false |
-              .steps.temporal_payroll_probes={status:$status,scope:"partial_probes_not_full_02_09",lane01_source_sha:"64bc294ba76835223c19d74ad3e8edc0263191f5",probes:$probes[0]} |
+              .steps.temporal_payroll_probes={status:$status,scope:"partial_probes_not_full_02_09",lane01_source_sha:"64bc294ba76835223c19d74ad3e8edc0263191f5",test_module_source_sha:$harness,probes:$probes[0]} |
               .steps.application={status:"not_run",reason:"TEMPORAL_PROBES_ONLY"}
             ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$probe_results/final.json"
             mv "$probe_results/final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
