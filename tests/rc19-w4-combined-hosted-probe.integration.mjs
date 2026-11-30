@@ -873,8 +873,11 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       assert.equal(utcIso(result.data.end_at), evidence.segment_end, 'COMBINED_ATTENDANCE_PREFLIGHT_END_MISMATCH')
     }
     try {
-      const wrongSegmentAttendance = await submitCombinedAttendance(photoAdapter.post, member, shift.id,
-        k02Assignment.id, 'check_in')
+      // Use the K02-assigned worker for the cross-segment negative probe.
+      // The K01/K03 member needs 3 camera + 9 gallery POSTs in this run;
+      // preserve the actual 12-per-hour actor limiter without resetting it.
+      const wrongSegmentAttendance = await submitCombinedAttendance(photoAdapter.post, segmentMember, shift.id,
+        assignment.id, 'check_in')
       assert.equal(wrongSegmentAttendance.response.status, 403,
         'COMBINED_CROSS_SEGMENT_ATTENDANCE_STATUS_MISMATCH')
       assert.equal(wrongSegmentAttendance.body?.error?.code, 'ATTENDANCE_PHOTO_SHIFT_NOT_ELIGIBLE',
@@ -885,7 +888,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       [wrongSegmentAttendance.requestId])
       assert.deepEqual(deniedSegmentRows.rows, [{ events: 0, photos: 0 }],
         'COMBINED_CROSS_SEGMENT_ATTENDANCE_PERSISTED')
-      crossSegmentAttendanceDenial = { http_status: wrongSegmentAttendance.response.status,
+      crossSegmentAttendanceDenial = { actor_business_user_id: segmentMember.businessUserId, target_assignment_id: assignment.id, http_status: wrongSegmentAttendance.response.status,
         error_code: wrongSegmentAttendance.body?.error?.code ?? null,
         request_id: wrongSegmentAttendance.requestId, postgres_readback: deniedSegmentRows.rows[0] }
       const deniedOutsider = await submitCombinedAttendance(photoAdapter.post, outsider, shift.id, assignment.id, 'check_in')
