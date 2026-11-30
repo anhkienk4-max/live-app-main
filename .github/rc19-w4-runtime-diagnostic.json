@@ -1,9 +1,9 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "4da5a305cbc1d35fb0b27b235b7c9dba91be04db",
-  "harness_sha": "9347cbdee7a263cc1b493fb9e0a928c66407fce1",
-  "browser_uat_requested": true,
-  "targeted_batch": "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY",
-  "diagnostic_id": "RC19-W4-COMBINED-PAYSLIP-CSV-SELECTION-FIX-2026-11-30"
+  "application_sha": "dafa508575829fe54f060e22331e3698d0b310aa",
+  "harness_sha": "5aef5dea6410db0d0a1e781cff2a142c753c1cbc",
+  "browser_uat_requested": false,
+  "targeted_batch": "TEMPORAL_PAYROLL_OVERTIME_ONLY",
+  "diagnostic_id": "RC19-W4-AUTHENTICATED-61-SECOND-OVERTIME-2026-11-30"
 }
