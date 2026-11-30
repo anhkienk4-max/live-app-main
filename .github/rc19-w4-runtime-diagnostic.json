@@ -1,9 +1,9 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "bd3f703d32b1007f33f228851e285ee1ea69f3a8",
-  "harness_sha": "5161c627d9d8c60da25a3bc03cc5b760ec525c74",
+  "application_sha": "5f0f1ab4bf07a5fc5f1a55bbd1caa3c2f4ba2603",
+  "harness_sha": "a56210b79742332c8ee002870392622924c95793",
   "browser_uat_requested": false,
   "targeted_batch": "TEMPORAL_PAYROLL_COMPENSATION_ONLY",
-  "diagnostic_id": "RC19-W4-COMPENSATION-VALID-LIFECYCLE-2026-11-30"
+  "diagnostic_id": "RC19-W4-COMPENSATION-EXACT-PAYSLIP-LINE-2026-11-30"
 }
