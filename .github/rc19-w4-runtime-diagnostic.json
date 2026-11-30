@@ -1,9 +1,9 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "ab736ea5e0d1028525694564bafc00c65232f9a5",
-  "harness_sha": "c9f14d5859c7d70cb27facbbf0439f0d4a5d9962",
+  "application_sha": "016e57196666f27592caabf90fa1c9bfc2b4a75a",
+  "harness_sha": "09701dc9bb3d257172d742421aca7c23e736f748",
   "browser_uat_requested": true,
   "targeted_batch": "",
-  "diagnostic_id": "RC19-W4-D06-UI-NOTE-CONTEXT-2026-11-30"
+  "diagnostic_id": "RC19-W4-D06-EXACT-NOTE-EDITOR-2026-11-30"
 }
