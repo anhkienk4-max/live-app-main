@@ -1490,6 +1490,9 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       // existing segment association must survive a text-only draft edit.
       const editedContent = `${draftContent} resumed and edited v2`
       await noteInput.fill(editedContent)
+      const publishButton = detailModal.getByTestId('submit-operational-note-btn')
+      await expect(publishButton).toBeDisabled()
+      await expect(detailModal.getByTestId('note-publish-save-first')).toBeVisible()
       const responsePromise = page.waitForResponse(response => response.url().includes('/api/operational-notes/workflow-v1')
         && response.request().method() === 'POST', { timeout: 20_000 })
       await detailModal.getByTestId('save-draft-operational-note-btn').click()
@@ -1504,7 +1507,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       expect(editedNote?.note).toBe(editedContent)
       recordObservedUiAction()
       await expect(noteInput).toHaveValue(editedContent)
-      await page.keyboard.press('Escape')
+      await expect(publishButton).toBeEnabled({ timeout: 20_000 })
 
       // Step 5: Verify stale-version conflict rejection (expectedVersion: 1 rejected with 409)
       const idempConflict = crypto.randomUUID()
@@ -1534,17 +1537,41 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       expect(conflictResponse.status).toBe(409)
       expect(conflictResponse.body?.error?.code).toBe('NOTE_VERSION_CONFLICT')
 
+      // Publish via the actual button. The transition must carry only the
+      // persisted ID/version, never content or editable metadata.
+      const publishResponsePromise = page.waitForResponse(response => response.url().includes('/api/operational-notes/workflow-v1')
+        && response.request().method() === 'POST', { timeout: 20_000 })
+      await publishButton.click()
+      const publishResponse = await publishResponsePromise
+      expect(publishResponse.status()).toBe(200)
+      const transition = publishResponse.request().postDataJSON()
+      expect(transition.action).toBe('submit')
+      expect(transition.noteId).toBe(noteId)
+      expect(transition.expectedVersion).toBe(2)
+      for (const field of ['shiftId','businessDate','category','note','actualEventTime','affectedRole','affectedUserId','staffingSegmentId','canonicalIncidentId']) {
+        expect(transition[field]).toBeNull()
+      }
+      const submitted = (await publishResponse.json())?.data?.note
+      expect(submitted?.id).toBe(noteId)
+      expect(submitted?.version).toBe(3)
+      expect(submitted?.workflow_state).toBe('submitted')
+      expect(submitted?.note).toBe(editedContent)
+      expect(submitted?.staffing_segment_id).toBe(SYNTHETIC_FIXTURES.sourceSegmentId)
+      recordObservedUiAction()
+      await expect(noteInput).toHaveValue('')
+      await page.keyboard.press('Escape')
+
       // Bind exact fixture identity for independent PostgreSQL readback
       if (activeObservation) {
         activeObservation.fixtureIdentity = {
           note_id: noteId,
           shift_id: SYNTHETIC_FIXTURES.shiftA,
-          version: 2,
+          version: 3,
           author_id: SYNTHETIC_FIXTURES.actors.admin.authUserId,
           staffing_segment_id: SYNTHETIC_FIXTURES.sourceSegmentId,
           original_note_sha256: createHash('sha256').update(draftContent).digest('hex'),
           edited_note_sha256: createHash('sha256').update(editedContent).digest('hex'),
-          workflow_state: 'draft',
+          workflow_state: 'submitted',
         }
       }
 
@@ -1552,7 +1579,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       recordCaseResult(
         'D06',
         'PASS',
-        `Verified operational notes persistent draft lifecycle: real draft ${noteId} persisted to DB, survives tab switch and page reload, rejects stale version conflict with 409, and successfully updates to version 2.`
+        `Verified operational notes persistent draft lifecycle: real draft ${noteId} persisted to DB, survives tab switch and page reload, rejects stale version conflict with 409, successfully updates to version 2 and publishes the same saved content at version 3.`
       )
     })
   })

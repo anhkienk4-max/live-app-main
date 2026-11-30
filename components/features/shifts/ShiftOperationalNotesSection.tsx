@@ -228,6 +228,20 @@ export function resolveShiftNoteDraftState(
   }
 }
 
+// The v1 RPC submit action is a state transition, not a content mutation.
+// Require the exact persisted payload and CAS identity before publishing.
+export function canPublishShiftNoteDraft(
+  draft: ShiftOperationalNote | undefined,
+  input: { shiftId: string; userId: string; noteId: string | null; version: number; text: string; category: ShiftOperationalNoteCategory; affectedUserId?: string | null },
+): boolean {
+  return Boolean(draft && input.noteId && draft.id === input.noteId
+    && draft.shift_id === input.shiftId && draft.author_id === input.userId
+    && ((draft as { workflow_state?: string }).workflow_state ?? draft.status) === 'draft'
+    && draft.version === input.version && draft.note === input.text.trim()
+    && draft.category === input.category
+    && (draft.affected_user_id || null) === (input.affectedUserId || null))
+}
+
 export interface ExecuteSaveNoteParams {
   asDraft: boolean
   shiftId: string
@@ -236,6 +250,7 @@ export interface ExecuteSaveNoteParams {
   noteText: string
   category: ShiftOperationalNoteCategory
   affectedUserId?: string | null
+  persistedDraft?: ShiftOperationalNote
   existingNoteContext?: Pick<ShiftOperationalNote, 'actual_event_time' | 'affected_role' | 'affected_user_id' | 'staffing_segment_id' | 'canonical_incident_id'>
   editingNoteId: string | null
   editingVersion: number
@@ -256,13 +271,8 @@ export interface ExecuteSaveNoteParams {
       idempotencyKey: string
     }) => Promise<{ note?: { id?: string; version?: number } } | null | void>
     submitNote: (params: {
-      noteId: string | null
-      expectedVersion: number | null
-      shiftId: string
-      businessDate: string
-      category: ShiftOperationalNoteCategory
-      note: string
-      affectedUserId: string | null
+      noteId: string
+      expectedVersion: number
       idempotencyKey: string
     }) => Promise<unknown>
   }
@@ -345,14 +355,15 @@ export async function executeSaveNoteOperation(
         nextIdempotencyKey: nextKey,
       }
     } else {
+      if (!editingNoteId || !canPublishShiftNoteDraft(params.persistedDraft, {
+        shiftId, userId: currentUser.id, noteId: editingNoteId, version: editingVersion,
+        text: noteText, category, affectedUserId,
+      })) {
+        return { success: false, error: new Error('NOTE_SAVE_DRAFT_REQUIRED'), retainedIdempotencyKey: currentKey }
+      }
       await service.submitNote({
         noteId: editingNoteId,
-        expectedVersion: editingNoteId ? editingVersion : null,
-        shiftId,
-        businessDate: shiftDate,
-        category,
-        note: noteText.trim(),
-        affectedUserId: affectedUserId || null,
+        expectedVersion: editingVersion,
         idempotencyKey: currentKey,
       })
       if (draftKey && draftCache) {
@@ -567,8 +578,14 @@ export function ShiftOperationalNotesSection({
     cacheLocalEdit(text, tmpl.category)
   }
 
+  const persistedDraft = editingNoteId ? notes.find(note => note.id === editingNoteId && note.shift_id === shift.id) : undefined
+  const publishReady = Boolean(currentUser && canPublishShiftNoteDraft(persistedDraft, {
+    shiftId: shift.id, userId: currentUser.id, noteId: editingNoteId, version: editingVersion,
+    text: noteText, category, affectedUserId,
+  }))
+
   const handleSaveNote = async (asDraft: boolean) => {
-    if (!currentUser || !noteText.trim() || loading || draftConflict || submitting) return
+    if (!currentUser || !noteText.trim() || loading || draftConflict || submitting || (!asDraft && !publishReady)) return
 
     // Editing a persisted draft must retain its segment/incident/event context.
     // Do not send default nulls if the selected persisted note is unavailable.
@@ -596,6 +613,7 @@ export function ShiftOperationalNotesSection({
         category,
         affectedUserId,
         existingNoteContext,
+        persistedDraft,
         editingNoteId,
         editingVersion,
         idempotencyKey: currentIdempotencyKey,
@@ -944,6 +962,9 @@ export function ShiftOperationalNotesSection({
                 />
               </div>
 
+              {!publishReady && !draftConflict && noteText.trim() && (
+                <p data-testid="note-publish-save-first" className="text-xs text-muted-foreground">{isVi ? 'Lưu nháp nội dung hiện tại trước khi gửi.' : 'Save the current draft before publishing.'}</p>
+              )}
               {draftConflict && (
                 <div role="alert" data-testid="note-draft-conflict" className="rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
                   {isVi ? 'Bản nháp trên server đã thay đổi. Nội dung chưa lưu vẫn được giữ; hãy sao chép nếu cần rồi mở lại bản nháp từ lịch sử hoặc hủy sửa.' : 'The server draft changed. Your unsaved text is retained; copy it if needed, then reopen the server draft from history or cancel editing.'}
@@ -980,7 +1001,7 @@ export function ShiftOperationalNotesSection({
                   type="button"
                   size="sm"
                   data-testid="submit-operational-note-btn"
-                  disabled={loading || submitting || draftConflict || !noteText.trim()}
+                  disabled={loading || submitting || draftConflict || !publishReady}
                   onClick={() => void handleSaveNote(false)}
                   className="h-8 text-xs font-medium"
                 >

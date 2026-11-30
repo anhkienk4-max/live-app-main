@@ -393,7 +393,11 @@ export const shiftNoteService = {
       throw new ShiftNoteServiceError(message, code)
     }
 
-    return payload as ShiftOperationalNoteWorkflowV1Response
+    const result = payload?.ok === true ? payload.data : payload
+    if (!result?.note?.id || !Number.isInteger(result.note.version) || result.revision !== result.note.version) {
+      throw new ShiftNoteServiceError('SHIFT_NOTE_READBACK_REQUIRED', 'SHIFT_NOTE_READBACK_REQUIRED')
+    }
+    return result as ShiftOperationalNoteWorkflowV1Response
   },
 
   async saveDraft(input: {
