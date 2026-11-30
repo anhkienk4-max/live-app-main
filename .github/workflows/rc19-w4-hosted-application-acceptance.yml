@@ -75,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$TARGETED_BATCH" in
-            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
+            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
             *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
           esac
           [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
@@ -147,6 +147,10 @@ jobs:
           install -D tests/rc19-w4-temporal-payroll-acceptance.integration.mjs \
             "$app_dir/tests/rc19-w4-temporal-payroll-acceptance.integration.mjs"
           install -D tests/rc19-w4-temporal-agency-fixture.mjs "$app_dir/tests/rc19-w4-temporal-agency-fixture.mjs"
+          if [[ "$TARGETED_BATCH" == "SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY" ]]; then
+            install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
+            install -D tests/rc19-w4-pass-swap-supplements.integration.mjs "$app_dir/tests/rc19-w4-pass-swap-supplements.integration.mjs"
+          fi
           if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERTIME_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_COMPENSATION_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY" ]]; then
             for probe in a2 a2-overnight b1-b2 c1-c2 a2-cohost c1-c2-changed-rate; do
               install -D "tests/rc19-w4-temporal-payroll-$probe.integration.mjs" "$app_dir/tests/rc19-w4-temporal-payroll-$probe.integration.mjs"
@@ -993,6 +997,69 @@ jobs:
             "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" \
             > "$RUNNER_TEMP/rc19-w4-app-artifact/next.json"
           mv "$RUNNER_TEMP/rc19-w4-app-artifact/next.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+
+          if [[ "$TARGETED_BATCH" == "SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY" ]]; then
+            [[ "$DIAGNOSTIC_ONLY" == true && "$RUN_BROWSER_UAT" == false && "$DIAGNOSTIC_BROWSER_UAT" == false && -z "$REQUESTED_BROWSER_GREP" ]] || {
+              echo "::error::Swap supplements require bounded non-browser diagnostic mode"; exit 1;
+            }
+            export RC19_W4_TEMPORAL_APPLICATION_SHA="$EXPECTED_APPLICATION_SHA"
+            export RC19_W4_TEMPORAL_EVIDENCE_DIR="$RUNNER_TEMP/rc19-w4-swap-supplements"
+            mkdir -p "$RC19_W4_TEMPORAL_EVIDENCE_DIR"
+            module="$PWD/tests/rc19-w4-pass-swap-supplements.integration.mjs"
+            module_hash="$(sha256sum "$module" | cut -d' ' -f1)"
+            fixture_hash="$(sha256sum tests/rc19-w4-temporal-approval-fixture.mjs | cut -d' ' -f1)"
+            node --check "$module"
+            pnpm exec eslint "$module" --no-warn-ignored --max-warnings=0
+            log="$RUNNER_TEMP/rc19-w4-swap-supplements.tap"
+            probe_exit=0
+            pnpm exec node --import "$PWD/tests/typescript-alias-loader.mjs" --test --test-isolation=none --test-reporter=tap "$module" > "$log" 2>&1 || probe_exit=$?
+            evidence="$(find "$RC19_W4_TEMPORAL_EVIDENCE_DIR" -maxdepth 1 -type f -name 'rc19-w4-pass-swap-supplements-*.json' -print -quit)"
+            complete=false
+            valid=false
+            if [[ -n "$evidence" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" --arg fixture "$fixture_hash" '
+              .schema=="rc19-w4-pass-swap-supplements/v1" and .application_sha==$sha and .runtime_marker==$marker and
+              .module_sha256==$digest and .fixture_sha256==$fixture and .credentials_included==false and .full_06_04==false and .expiry=="POLICY_PENDING" and
+              (.cases|map(.id)|sort)==(["SWAP-WRONG-BRAND-APPROVAL","SWAP-RECEIPT-FAULT-ROLLBACK-RETRY","SWAP-REVOKED-BRAND-REPLAY"]|sort) and all(.cases[];.status=="PASS" or .status=="FAIL" or .status=="BLOCKED")
+            ' "$evidence" > /dev/null; then
+              valid=true
+              if [[ "$probe_exit" -eq 0 ]] && jq -e '
+                .status=="PASS" and all(.cases[];.status=="PASS") and
+                (.actor_postgres_readback|length)==5 and (.actor_postgres_readback|map(.auth_user_id)|unique|length)==5 and
+                (. as $root | [.cases[]|select(.id=="SWAP-WRONG-BRAND-APPROVAL")][0] as $b |
+                  $b.sqlstate=="42501" and $b.before_sha256==$b.after_sha256 and $b.postgres_readback.request.status=="accepted" and
+                  ($b.allowed_brand_ids|index($b.target_brand_id))==null and
+                  ($root.actor_postgres_readback|map(select(.id==$b.actor_id and .auth_user_id==$b.actor_auth_id and .system_permission=="leader"))|length)==1) and
+                ([.cases[]|select(.id=="SWAP-RECEIPT-FAULT-ROLLBACK-RETRY")][0] |
+                  .fault_sqlstate=="P0001" and .fault_message=="RC19_W4_SWAP_RECEIPT_FAILPOINT" and
+                  .before_sha256==.after_fault_sha256 and .fault_postgres_readback.request.status=="accepted" and
+                  (.fault_postgres_readback.receipts|length)==2 and .completed_postgres_readback.request.status=="completed" and
+                  (.completed_postgres_readback.receipts|length)==3 and .receipt_count==1 and .authorized_replay_unchanged==true) and
+                ([.cases[]|select(.id=="SWAP-REVOKED-BRAND-REPLAY")][0] | . as $r |
+                  .sqlstate=="42501" and .before_sha256==.after_sha256 and
+                  ($r.allowed_brand_ids|index($r.target_brand_id))==null and .postgres_readback.request.status=="completed")
+              ' "$evidence" > /dev/null; then complete=true; fi
+            fi
+            if [[ "$valid" == true ]]; then
+              jq --arg complete "$complete" --argjson exit_code "$probe_exit" --slurpfile evidence "$evidence" '
+                .scope="swap-scope-and-receipt-rollback-supplements" | .strict_acceptance=false | .browser_uat_requested=false |
+                .steps.swap_supplements={status:(if $complete=="true" then "SCOPED_PASS" else "FAIL" end),exit_code:$exit_code,full_06_04:false,evidence:$evidence[0]} |
+                .steps.application={status:"not_run",reason:"SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY"}
+              ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-swap-supplements-final.json"
+            else
+              python3 - "$log" "$probe_exit" "$RUNNER_TEMP/rc19-w4-swap-supplements-failure.json" <<'PY'
+          import json,re,sys
+          from pathlib import Path
+          raw=Path(sys.argv[1]).read_text(errors="replace")
+          stage=re.search(r"SWAP_SUPPLEMENT_FAILURE_STAGE=([a-z_]{1,80})",raw)
+          codes=[c for c in re.findall(r"SWAP_SUPPLEMENT_[A-Z_]{3,100}(?::[A-Z0-9_]{3,110}){0,2}",raw) if c!="SWAP_SUPPLEMENT_FAILURE_STAGE"]
+          Path(sys.argv[3]).write_text(json.dumps({"status":"FAIL","failure_class":"SETUP_OR_MODULE_FAILURE","failure_stage":stage.group(1) if stage else "unresolved","safe_error_code":codes[0] if codes else "MISSING_OR_INVALID_EVIDENCE","exit_code":int(sys.argv[2]),"raw_log_in_artifact":False}))
+          PY
+              jq --slurpfile failure "$RUNNER_TEMP/rc19-w4-swap-supplements-failure.json" '.scope="swap-scope-and-receipt-rollback-supplements" | .strict_acceptance=false | .steps.swap_supplements=$failure[0]' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-swap-supplements-final.json"
+            fi
+            mv "$RUNNER_TEMP/rc19-w4-swap-supplements-final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+            [[ "$complete" == true ]] || exit 1
+            exit 0
+          fi
 
           if [[ "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_PARTIAL_PROBES" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_OVERTIME_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_COMPENSATION_ONLY" || "$TARGETED_BATCH" == "TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "false" && "$DIAGNOSTIC_BROWSER_UAT" == "false" && -z "$REQUESTED_BROWSER_GREP" ]] || {
@@ -2370,11 +2437,18 @@ jobs:
           value=json.loads(path.read_text()) if path.is_file() else {}
           result=fields(value,["application_sha","harness_sha","scope"])
           result["steps"]={}
-          for name in ("combined_lifecycle","swap_overnight","next"):
+          for name in ("combined_lifecycle","swap_overnight","swap_supplements","next"):
               item=value.get("steps",{}).get(name,{})
               result["steps"][name]=fields(item,["status","failure_stage","safe_error_code","exit_code","reason","prior_run_id"])
               if isinstance(item.get("diagnostic"),dict):
                   result["steps"][name]["diagnostic"]=fields(item["diagnostic"],["stage","kind","assertion_code","expected","actual","operator","module_line"])
+          supplement=value.get("steps",{}).get("swap_supplements",{}).get("evidence",{})
+          if isinstance(supplement,dict):
+              result["swap_supplement_cases"]=[]
+              for case in supplement.get("cases",[]):
+                  selected=fields(case,["id","status","failure_stage","safe_error_code","expected","actual","sqlstate","fault_sqlstate","fault_message","request_id","actor_id","receipt_count"])
+                  if isinstance(case.get("observed"),dict): selected["observed"]=fields(case["observed"],["rpc_code","status"])
+                  result["swap_supplement_cases"].append(selected)
           candidates=list(Path(sys.argv[2]).glob("rc19-w4-combined-lifecycle-*.json"))
           if len(candidates)==1 and candidates[0].stat().st_size<=5*1024*1024:
               item=json.loads(candidates[0].read_text())
