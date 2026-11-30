@@ -75,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$TARGETED_BATCH" in
-            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
+            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
             *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
           esac
           [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
@@ -157,10 +157,11 @@ jobs:
               install -D "tests/$file" "$app_dir/tests/$file"
             done
           fi
-          if [[ "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" ]]; then
+          if [[ "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
             install -D tests/rc19-w4-combined-hosted-probe.integration.mjs "$app_dir/tests/rc19-w4-combined-hosted-probe.integration.mjs"
-            if [[ "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" ]]; then
+            if [[ "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
               install -D tests/rc19-w4-combined-payroll-browser.mjs "$app_dir/tests/rc19-w4-combined-payroll-browser.mjs"
+              install -D tests/rc19-w4-combined-temporal-closure.mjs "$app_dir/tests/rc19-w4-combined-temporal-closure.mjs"
             fi
           fi
           [[ "$(git -C "$app_dir" rev-parse HEAD)" == "$EXPECTED_APPLICATION_SHA" ]]
@@ -876,9 +877,9 @@ jobs:
           # Workforce D-cases must exercise the real feature-gated UI on the
           # isolated acceptance runtime. This does not change project settings.
           FEATURE_ACTUAL_STAFFING: 'true'
-          FEATURE_PAYROLL: ${{ inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' && 'true' || 'false' }}
-          FEATURE_MY_PAYSLIP: ${{ inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' && 'true' || 'false' }}
-          NEXT_PUBLIC_FEATURE_MY_PAYSLIP: ${{ inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' && 'true' || 'false' }}
+          FEATURE_PAYROLL: ${{ (inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY') && 'true' || 'false' }}
+          FEATURE_MY_PAYSLIP: ${{ (inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY') && 'true' || 'false' }}
+          NEXT_PUBLIC_FEATURE_MY_PAYSLIP: ${{ (inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY') && 'true' || 'false' }}
           RUN_BROWSER_UAT: ${{ inputs.run_browser_uat }}
           DIAGNOSTIC_ONLY: ${{ inputs.diagnostic_only }}
           DIAGNOSTIC_BROWSER_UAT: ${{ inputs.diagnostic_browser_uat }}
@@ -1180,7 +1181,7 @@ jobs:
             exit 1
           fi
 
-          if [[ "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" ]]; then
+          if [[ "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" && -z "$REQUESTED_BROWSER_GREP" ]] || {
               echo "::error::Combined scoped probe requires bounded browser diagnostic mode"; exit 1;
             }
@@ -1189,12 +1190,27 @@ jobs:
             mkdir -p "$RC19_W4_TEMPORAL_EVIDENCE_DIR"
             browser_payroll=false
             helper_hash=''
-            if [[ "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" ]]; then
+            if [[ "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
               export RC19_W4_COMBINED_PAYSLIP_BROWSER=true
               browser_payroll=true
               helper_hash="$(sha256sum tests/rc19-w4-combined-payroll-browser.mjs | cut -d' ' -f1)"
             else
               unset RC19_W4_COMBINED_PAYSLIP_BROWSER
+            fi
+            temporal_closure=false
+            temporal_helper_hash=''
+            expected_line_count=3
+            expected_own_lines=1
+            expected_own_net=720000
+            if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
+              export RC19_W4_COMBINED_TEMPORAL_CLOSURE=true
+              temporal_closure=true
+              expected_line_count=5
+              expected_own_lines=3
+              expected_own_net=726000
+              temporal_helper_hash="$(sha256sum tests/rc19-w4-combined-temporal-closure.mjs | cut -d' ' -f1)"
+            else
+              unset RC19_W4_COMBINED_TEMPORAL_CLOSURE
             fi
             module="$PWD/tests/rc19-w4-combined-hosted-probe.integration.mjs"
             module_hash="$(sha256sum "$module" | cut -d' ' -f1)"
@@ -1202,10 +1218,10 @@ jobs:
             probe_exit=0
             pnpm exec node --import "$PWD/tests/typescript-alias-loader.mjs" --test --test-isolation=none --test-reporter=tap "$module" > "$log" 2>&1 || probe_exit=$?
             evidence="$(find "$RC19_W4_TEMPORAL_EVIDENCE_DIR" -maxdepth 1 -type f -name 'rc19-w4-combined-lifecycle-*.json' -print -quit)"
-            if [[ "$probe_exit" -eq 0 && -n "$evidence" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" --argjson browser_payroll "$browser_payroll" --arg helper_hash "$helper_hash" '
+            if [[ "$probe_exit" -eq 0 && -n "$evidence" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" --argjson browser_payroll "$browser_payroll" --arg helper_hash "$helper_hash" --argjson temporal_closure "$temporal_closure" --arg temporal_helper_hash "$temporal_helper_hash" --argjson expected_line_count "$expected_line_count" --argjson expected_own_lines "$expected_own_lines" --argjson expected_own_net "$expected_own_net" '
               .schema=="rc19-w4-combined-lifecycle/v2" and .status=="SCOPED_PASS" and .credentials_included==false and
               .application_sha==$sha and .runtime_marker==$marker and .module_sha256==$digest and
-              (.steps | keys | sort)==(["import","calendar_browser","staffing","assignment","authenticated_attendance","actual_work","approval","payroll","reporting","live_monitoring","multi_segment_assignment","replacement_lifecycle","replacement_rollback"]+(if $browser_payroll then ["payslip","browser_csv"] else [] end)|sort) and
+              (.steps | keys | sort)==(["import","calendar_browser","staffing","assignment","authenticated_attendance","actual_work","approval","payroll","reporting","live_monitoring","multi_segment_assignment","replacement_lifecycle","replacement_rollback"]+(if $browser_payroll then ["payslip","browser_csv"] else [] end)+(if $temporal_closure then ["gallery_attendance","multi_interval_payroll"] else [] end)|sort) and
               ([.steps[]]|all(.=="PASS")) and (.limitations|length)>0 and
               (if $browser_payroll then
                 (. as $root | .browser_payroll as $p |
@@ -1216,26 +1232,51 @@ jobs:
                   $p.actor_business_user_ids.admin==.actor_business_user_ids.approving_admin and $p.actor_business_user_ids.member==.actor_business_user_ids.member and
                   $p.actor_business_user_ids.leader==.actor_business_user_ids.leader and
                   $p.actor_business_user_ids.outsider==.actor_business_user_ids.outsider and
-                  ($p.matched_lines|length)==3 and ($p.matched_lines|map(.line_id)|sort)==(.payroll_postgres_readback.lines|map(.id)|sort) and
+                  ($p.matched_lines|length)==$expected_line_count and ($p.matched_lines|map(.line_id)|sort)==(.payroll_postgres_readback.lines|map(.id)|sort) and
                   all($p.matched_lines[]; . as $l | ($root.payroll_postgres_readback.lines|map(select(.id==$l.line_id and .segment_id==$l.segment_id and .actual_seconds==$l.actual_seconds and .payable_seconds==$l.payable_seconds and (.net_vnd|tonumber)==$l.csv_net_vnd))|length)==1) and
                   $p.csv_total_net_vnd==([.payroll_postgres_readback.lines[].net_vnd|tonumber]|add) and
-                  $p.own_payslip_net_vnd==720000 and ($p.own_payslip_line_ids|sort)==([.payroll_postgres_readback.lines[]|select(.staff_id==$root.actor_business_user_ids.member)|.id]|sort) and ($p.own_payslip_line_ids|length)==1 and $p.reauthenticated_payslip==true and
+                  $p.own_payslip_net_vnd==$expected_own_net and ($p.own_payslip_line_ids|sort)==([.payroll_postgres_readback.lines[]|select(.staff_id==$root.actor_business_user_ids.member)|.id]|sort) and ($p.own_payslip_line_ids|length)==$expected_own_lines and $p.reauthenticated_payslip==true and
                   $p.negative_authorization=={forged_owner:400,member_export:403,leader_export:403,anonymous_export:401,other_member_lines:0} and
                   ($p.locked_snapshot_sha256_before|test("^[a-f0-9]{64}$")) and $p.locked_snapshot_sha256_before==$p.locked_snapshot_sha256_after and
                   ($p.independent_postgres_readback|length)==1 and $p.independent_postgres_readback[0].period.status=="locked" and
-                  ($p.independent_postgres_readback[0].lines|length)==3)
+                  ($p.independent_postgres_readback[0].lines|length)==$expected_line_count)
               else .browser_payroll==null end) and
               (.endpoint_precision_readback as $e | .linked_actual_postgres_readback as $a | .payroll_postgres_readback.lines as $l |
-                ($e|length)==3 and ($e|map(.actual_id)|sort)==($a|map(.id)|sort) and
+                ($e|length)==$expected_line_count and ($e|map(.actual_id)|sort)==($a|map(.id)|sort) and
                 all($e[]; . as $r | ($a|map(select(.id==$r.actual_id and .assignment_id==$r.assignment_id and .worked_seconds==$r.expected_seconds))|length)==1 and
                   ($l|map(select(.segment_id==$r.actual_id and .actual_seconds==$r.expected_seconds and .payable_seconds==$r.expected_seconds and (.gross_vnd|tonumber)==($r.expected_seconds*100)))|length)==1)) and
               (.note_report_history as $n |
-                $n.note_version==1 and $n.note_replay_same==true and
+                $n.note_version==(if $temporal_closure then 2 else 1 end) and $n.note_replay_same==true and
                 $n.incident_id==.replacement_lifecycle.postgres_readback.incident_id and $n.report_id==.report_postgres_readback.id and
                 $n.revision_version==.report_postgres_readback.version_number and
                 $n.source_snapshot_exact==true and $n.external_projection_exact==true and $n.external_private_values_absent==true and
                 $n.original_history_count==1 and $n.replacement_inherited_count==0 and $n.cross_staff_denial_sqlstate=="42501" and
                 .import_confirmation_and_reimport.history_counts.notes>0 and .import_confirmation_and_reimport.history_counts.report_sources>0) and
+              (if $temporal_closure then
+                (. as $root | .temporal_closure as $t |
+                  $t.gallery.schema=="rc19-w4-gallery-temporal-closure/v1" and $t.gallery.helper_sha256==$temporal_helper_hash and
+                  $t.gallery.runtime_marker==$marker and $t.gallery.shift_id==.fixture.shift_id and
+                  $t.gallery.actor_business_user_id==.actor_business_user_ids.member and
+                  $t.gallery.provider_scope=="synthetic_adapter_not_G11" and $t.gallery.credentials_included==false and
+                  ($t.gallery.cases|map(.id)|sort)==(["P14-WRONG-ACTOR","P14-FAILED-CHECK_IN","P14-SERVER-CHECK_IN","P14-FAILED-CHECK_OUT","P14-SERVER-CHECK_OUT","P14-CORRECTION-AUDIT"]|sort) and
+                  all($t.gallery.cases[];.status=="PASS") and ($t.gallery.original_events|length)==2 and
+                  $t.gallery.reauthenticated_readback_count==2 and
+                  (.fixture.registration_ids_by_segment|map(select(.segment_index==3 and .assignment_id==$t.gallery.assignment_id and .actor_id==$t.gallery.actor_business_user_id))|length)==1 and
+                  $t.multiple_intervals.status=="PASS" and $t.multiple_intervals.staff_id==.actor_business_user_ids.member and
+                  $t.multiple_intervals.k03_assignment_id==$t.gallery.assignment_id and
+                  ($t.multiple_intervals.actual_ids|length)==3 and $t.multiple_intervals.expected_worked_seconds==7260 and
+                  $t.multiple_intervals.expected_net_vnd==726000 and ($t.multiple_intervals.overlap_denials|length)==2 and
+                  all($t.multiple_intervals.overlap_denials[];.http_status==409 and .error_code=="WORKFORCE_APPROVED_STAFF_OVERLAP") and
+                  $t.multiple_intervals.before_sha256==$t.multiple_intervals.after_sha256 and
+                  ($root.linked_actual_postgres_readback|map(select(.staff_id==$t.multiple_intervals.staff_id))|map(.id)|sort)==($t.multiple_intervals.actual_ids|sort) and
+                  ($root.payroll_postgres_readback.lines|map(select(.staff_id==$t.multiple_intervals.staff_id))|map(.payable_seconds)|add)==7260 and
+                  $t.report_reopen.status=="PASS" and $t.report_reopen.edited_note_version==2 and
+                  $t.report_reopen.stale_note_sqlstate=="40001" and $t.report_reopen.leader_final_release_http==403 and
+                  $t.report_reopen.frozen_sha256_before==$t.report_reopen.frozen_sha256_after and
+                  $t.missing_rate.status=="PASS" and $t.missing_rate.expected_unreconciled==5 and
+                  $t.missing_rate.actual.prepared_count==0 and $t.missing_rate.actual.reconciliation.unreconciled_count==5 and
+                  $t.missing_rate.actual.reconciliation.is_fully_reconciled==false and $t.missing_rate.postgres_readback[0].count==0)
+              else .temporal_closure==null end) and
               (.attendance.postgres_readback|length)==2 and (.browser|length)>0 and ([.browser[]]|all(.==true)) and
               .browser_execution.interaction_count>0 and (.browser_execution.calendar_fragment_count==1 or .browser_execution.calendar_fragment_count==2) and
               .browser_execution.actor_business_user_ids==[.actor_business_user_ids.member,.actor_business_user_ids.outsider] and (.browser_execution.actor_auth_user_ids|length)==2 and

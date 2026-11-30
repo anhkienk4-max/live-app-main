@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { chromium } from '@playwright/test'
+import { chromium, expect } from '@playwright/test'
 
 // The production exporter uses quoted cells, CRLF records and a UTF-8 BOM.
 // Keep an independent parser: the browser download must reconcile actual bytes.
@@ -37,7 +37,8 @@ const money = amount => new Intl.NumberFormat('vi-VN').format(amount) + ' đ'
 // Credentials are passed in-process from the canonical Combined fixture. They
 // are never returned, written to the manifest, or included in failure messages.
 export async function executeCombinedPayrollBrowser({ appOrigin, applicationSha, marker, pool,
-  admin, member, outsider, leader, periodId, shiftId, shiftDate, shiftTitle, stage }) {
+  admin, member, outsider, leader, periodId, shiftId, shiftDate, shiftTitle, stage,
+  expectedLineCount = 3, expectedOwnLines = 1, expectedOwnSeconds = 7200 }) {
   const target = new URL(appOrigin)
   assert.equal(target.protocol, 'http:')
   assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(target.hostname), 'COMBINED_EXPORT_LOOPBACK_REQUIRED')
@@ -54,7 +55,7 @@ export async function executeCombinedPayrollBrowser({ appOrigin, applicationSha,
   assert.equal(before.length, 1)
   assert.equal(before[0].period.status, 'locked')
   const lines = before[0].lines
-  assert.equal(lines.length, 3, 'COMBINED_EXPORT_THREE_LINES_REQUIRED')
+  assert.equal(lines.length, expectedLineCount, 'COMBINED_EXPORT_LINE_COUNT_REQUIRED')
   for (const line of lines) {
     assert.equal(Number(line.rate_vnd_per_hour), 360000)
     assert.equal(Number(line.overtime_seconds), 0, 'COMBINED_EXPORT_SCOPE_NO_OVERTIME')
@@ -63,8 +64,8 @@ export async function executeCombinedPayrollBrowser({ appOrigin, applicationSha,
     assert.equal(Number(line.net_vnd), Number(line.gross_vnd))
   }
   const own = lines.filter(line => line.staff_id === member.businessUserId)
-  assert.equal(own.length, 1)
-  assert.equal(own[0].actual_seconds, 7200)
+  assert.equal(own.length, expectedOwnLines)
+  assert.equal(own.reduce((sum, line) => sum + line.actual_seconds, 0), expectedOwnSeconds)
   const unchanged = async () => assert.deepEqual(await readLocked(), before, 'COMBINED_BROWSER_CHANGED_LOCKED_HISTORY')
   let interactions = 0, downloadCount = 0
   const browser = await chromium.launch({ headless: true })
@@ -114,11 +115,14 @@ export async function executeCombinedPayrollBrowser({ appOrigin, applicationSha,
       for (const key of numbers) assert.equal(actual[key], Number(expected[key]), 'COMBINED_PAYSLIP_FIELD_' + key.toUpperCase())
     }
     assert.equal(statement.total_net_vnd, own.reduce((sum, line) => sum + Number(line.net_vnd), 0))
-    const ownRow = memberPage.getByRole('table').getByRole('row').filter({ hasText: shiftTitle })
-    await ownRow.waitFor({ state: 'visible', timeout: 20_000 })
-    const rendered = await ownRow.innerText()
-    assert.ok(rendered.includes(duration(7200)), 'COMBINED_PAYSLIP_RENDERED_SECONDS')
-    assert.ok(rendered.includes(money(720000)), 'COMBINED_PAYSLIP_RENDERED_NET')
+    const ownRows = memberPage.getByRole('table').getByRole('row').filter({ hasText: shiftTitle })
+    await expect(ownRows).toHaveCount(own.length, { timeout: 20_000 })
+    const rendered = await ownRows.allInnerTexts()
+    for (const expected of own) {
+      assert.equal(rendered.filter(text => text.includes(duration(expected.actual_seconds)) && text.includes(money(Number(expected.net_vnd)))).length,
+        own.filter(line => line.actual_seconds === expected.actual_seconds && Number(line.net_vnd) === Number(expected.net_vnd)).length,
+        'COMBINED_PAYSLIP_RENDERED_SECONDS_AND_NET')
+    }
     const freshPage = await login(member)
     const reauthenticated = await freshPage.request.get(new URL(payslipPath, appOrigin).href)
     assert.equal(reauthenticated.status(), 200)
@@ -217,7 +221,7 @@ export async function executeCombinedPayrollBrowser({ appOrigin, applicationSha,
         leader_export: leaderExport.status(), anonymous_export: anonymousExport.status(), other_member_lines: 0 },
       locked_snapshot_sha256_before: digest(JSON.stringify(before)), locked_snapshot_sha256_after: digest(JSON.stringify(after)),
       independent_postgres_readback: after, credentials_included: false,
-      scope: 'Same-fixture three locked lines, own Payslip UI and actual CSV download; no overtime or compensation claim' }
+      scope: 'Same-fixture locked lines, own Payslip UI and actual CSV download; no overtime or compensation claim' }
   } finally {
     for (const context of contexts) await context.close()
     await browser.close()

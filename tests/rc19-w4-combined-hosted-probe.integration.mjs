@@ -168,6 +168,7 @@ async function seedActor(service, runtimeUrl, anonKey, name, permission, operati
 
 function createSyntheticPhotoAdapter({ service, resolveUser, createScopeClient }) {
   const files = new Map()
+  let failUpload = false
   const destinations = new Set()
   const driveFor = parentId => ({
     read: async id => {
@@ -192,6 +193,7 @@ function createSyntheticPhotoAdapter({ service, resolveUser, createScopeClient }
       const parentId = `synthetic-combined-${input.eventKind}-${randomUUID()}`
       destinations.add(parentId)
       const storage = { upload: async asset => {
+        if (failUpload) { failUpload = false; throw new Error('COMBINED_SYNTHETIC_PROVIDER_FAULT') }
         const id = `synthetic-combined-file-${randomUUID()}`
         const bytes = new Uint8Array(asset.content)
         assert.equal(bytes.byteLength, asset.size_bytes, 'COMBINED_PHOTO_SIZE_MISMATCH')
@@ -206,6 +208,7 @@ function createSyntheticPhotoAdapter({ service, resolveUser, createScopeClient }
   }
   return {
     files,
+    failNextUpload: () => { failUpload = true },
     parents: destinations,
     post: createSelfAttendancePhotoPostHandler(options),
     get: createSelfAttendancePhotoGetHandler(options),
@@ -406,6 +409,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
   const serviceKey = required('RC19_W4_RUNTIME_SERVICE_ROLE_KEY')
   const evidenceDir = required('RC19_W4_TEMPORAL_EVIDENCE_DIR')
   const pool = createReadOnlyPostgres(databaseContainer)
+  const temporalClosureRequested = process.env.RC19_W4_COMBINED_TEMPORAL_CLOSURE === 'true'
+  const expectedActualCount = temporalClosureRequested ? 5 : 3
   let executionStage = 'verify_runtime_identity'
   let assignmentSubstage = 'NOT_STARTED'
   let actorIdentities = {}
@@ -499,8 +504,16 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     // actual only after crossing that boundary so both K01 attendance receipts
     // lie inside approved actual time, not after its end.
     const firstSegmentEnd = minuteFloor(new Date(fixtureClock + 5 * 60_000))
-    const scheduledStart = new Date(firstSegmentEnd.getTime() - 120 * 60_000)
-    const scheduledEnd = new Date(firstSegmentEnd.getTime() + 120 * 60_000)
+    const payableStart = new Date(firstSegmentEnd.getTime() - 120 * 60_000)
+    const scheduledEnd = new Date(firstSegmentEnd.getTime() + (temporalClosureRequested ? 4 : 120) * 60_000)
+    let scheduledStart = payableStart
+    if (temporalClosureRequested) {
+      const parts = localPartsAt(scheduledEnd)
+      const midnight = Date.parse(`${parts.year}-${parts.month}-${parts.day}T00:00:00+07:00`)
+      // A real overnight parent and partial approved K01 interval; no clock
+      // override and no automatic pay for its longer scheduled coverage.
+      scheduledStart = new Date(Math.min(midnight - 60_000, payableStart.getTime() - 15 * 60_000))
+    }
     const awaitDatabaseBoundary = async (notBefore, notAfter, maxWaitMs) => {
       const deadline = performance.now() + maxWaitMs
       while (true) {
@@ -517,10 +530,10 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     const shiftDate = `${startParts.year}-${startParts.month}-${startParts.day}`
     const localTime = parts => `${parts.hour}:${parts.minute}`
     const localTimeAt = value => localTime(localPartsAt(new Date(value)))
-    const actualStartAt = scheduledStart.toISOString()
-    const actualEndAt = new Date(scheduledStart.getTime() + 120 * 60_000).toISOString()
+    const actualStartAt = payableStart.toISOString()
+    const actualEndAt = firstSegmentEnd.toISOString()
     const firstSegmentEndAt = firstSegmentEnd.toISOString()
-    const secondSegmentEndAt = new Date(firstSegmentEnd.getTime() + 60 * 60_000).toISOString()
+    const secondSegmentEndAt = new Date(firstSegmentEnd.getTime() + (temporalClosureRequested ? 2 : 60) * 60_000).toISOString()
     const actualWorkedSeconds = Math.floor((Date.parse(actualEndAt) - Date.parse(actualStartAt)) / 1000)
     assert.equal(actualWorkedSeconds, 7200, 'COMBINED_ACTUAL_WORK_DURATION_MISMATCH')
     assert.ok(Date.parse(firstSegmentEndAt) > fixtureClock, 'COMBINED_K01_FIXTURE_WINDOW_EXPIRED')
@@ -818,9 +831,10 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       [{ live_link: browserEvidence.liveUrl, version: liveLinkVersion }], 'COMBINED_LIVE_LINK_DENIAL_DID_NOT_ROLL_BACK')
 
     executionStage = 'authenticated_attendance_check_in_out'
-    const oldFlags = { feature: process.env.FEATURE_SELF_ATTENDANCE_PHOTO, storage: process.env.FILE_STORAGE_ENABLED }
+    const oldFlags = { feature: process.env.FEATURE_SELF_ATTENDANCE_PHOTO, storage: process.env.FILE_STORAGE_ENABLED, review: process.env.FEATURE_SELF_ATTENDANCE_REVIEW }
     process.env.FEATURE_SELF_ATTENDANCE_PHOTO = 'true'
     process.env.FILE_STORAGE_ENABLED = 'true'
+    if (temporalClosureRequested) process.env.FEATURE_SELF_ATTENDANCE_REVIEW = 'true'
     const photoAdapter = createSyntheticPhotoAdapter({ service, resolveUser, createScopeClient })
     let attendancePgReadback = []
     let attendanceDenial = null
@@ -829,6 +843,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     let crossSegmentAttendanceDenial = null
     let replacementLifecycleEvidence = null
     let replacement, replacementRow, oldK02AttendancePg, newK02AttendancePg, replacementVersion
+    let galleryTemporal = null, observedK02ActualEndAt = null, temporalActualEvidence = null, reportReopenEvidence = null
     const k02Assignment = k02AssignmentPg.rows[0]
     const attendanceTiming = []
     const verifyAttendanceWindow = async (actor, assignmentId, segment, eventKind, stage) => {
@@ -1028,6 +1043,10 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       assert.ok(newK02AttendancePg.rows.every(event => event.shift_id === shift.id
         && event.staff_id === replacementMember.businessUserId && event.assignment_id === replacement.registration.id))
       replacementLifecycleEvidence.post_replacement_attendance_postgres_readback = newK02AttendancePg.rows
+      if (temporalClosureRequested) {
+        await awaitDatabaseBoundary(Date.parse(replacementRow.effective_at) + 1000, Date.parse(secondStaffingSegment.end_at), 10_000)
+        observedK02ActualEndAt = utcIso((await pool.query('select clock_timestamp() as effective_at')).rows[0].effective_at)
+      }
       const authenticatedEvents = requireOk(await member.client.rpc('get_my_self_attendance', {
         p_shift_id: shift.id, p_limit: 10,
       }), 'COMBINED_AUTHENTICATED_ATTENDANCE_READBACK')
@@ -1093,14 +1112,23 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       assert.equal(oldWorkerAttendance.length, 2, 'COMBINED_OLD_K02_AUTHENTICATED_EVENT_COUNT')
       replacementLifecycleEvidence.old_worker_attendance_authenticated_readback = oldWorkerAttendance
       replacementLifecycleEvidence.attendance_timing = attendanceTiming
+      if (temporalClosureRequested) {
+        const { executeGalleryTemporalClosure } = await import('./rc19-w4-combined-temporal-closure.mjs')
+        galleryTemporal = await executeGalleryTemporalClosure({ pool, marker, shift, segment: thirdStaffingSegment,
+          assignment: k03Assignment, member, administrator, outsider, resolveUser, adapter: photoAdapter,
+          runtimeUrl, anonKey, awaitBoundary: awaitDatabaseBoundary, stage: value => { executionStage = value } })
+      }
     } finally {
       if (oldFlags.feature === undefined) delete process.env.FEATURE_SELF_ATTENDANCE_PHOTO
       else process.env.FEATURE_SELF_ATTENDANCE_PHOTO = oldFlags.feature
       if (oldFlags.storage === undefined) delete process.env.FILE_STORAGE_ENABLED
       else process.env.FILE_STORAGE_ENABLED = oldFlags.storage
+      if (oldFlags.review === undefined) delete process.env.FEATURE_SELF_ATTENDANCE_REVIEW
+      else process.env.FEATURE_SELF_ATTENDANCE_REVIEW = oldFlags.review
     }
     executionStage = 'combined_saved_note_before_completion'
-    const noteText='Combined internal operational note '+randomUUID()
+    let expectedNoteVersion = 1
+    let noteText='Combined internal operational note '+randomUUID()
     const noteArgs={p_action:'save_draft',p_note_id:null,p_expected_version:null,p_idempotency_key:randomUUID(),
       p_shift_id:shift.id,p_business_date:shiftDate,p_category:'normal',p_note:noteText,p_actual_event_time:null,
       p_affected_role:null,p_affected_user_id:null,p_staffing_segment_id:staffingSegment.id,p_canonical_incident_id:null}
@@ -1244,13 +1272,45 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     const oldK02ActualId = await recordAdditionalActual(creator, segmentMember.businessUserId,
       k02AssignmentPg.rows[0].id, staffingSegments[1].start_at, replacementRow.effective_at,
       'REMOVED_ASSIGNMENT_HISTORICAL')
-    await awaitDatabaseBoundary(Date.parse(replacementRow.effective_at) + 1000, Date.parse(secondStaffingSegment.end_at), 10_000)
-    const newK02ActualEndAt = utcIso((await pool.query('select clock_timestamp() as effective_at')).rows[0].effective_at)
+    if (!observedK02ActualEndAt) await awaitDatabaseBoundary(Date.parse(replacementRow.effective_at) + 1000, Date.parse(secondStaffingSegment.end_at), 10_000)
+    const newK02ActualEndAt = observedK02ActualEndAt ?? utcIso((await pool.query('select clock_timestamp() as effective_at')).rows[0].effective_at)
     assert.ok(Date.parse(newK02ActualEndAt) > Date.parse(replacementRow.effective_at),
       'COMBINED_REPLACEMENT_ACTUAL_WINDOW_EMPTY')
     const newK02ActualId = await recordAdditionalActual(creator, replacementMember.businessUserId,
       replacement.registration.id, replacementRow.effective_at, newK02ActualEndAt,
       'REPLACEMENT_ASSIGNMENT')
+    if (temporalClosureRequested) {
+      executionStage = 'same_worker_multiple_segment_actual_intervals'
+      const firstK03Actual = await recordAdditionalActual(creator, member.businessUserId, k03Assignment.id,
+        galleryTemporal.interval.start_at, galleryTemporal.interval.split_at, 'K03_FIRST_INTERVAL')
+      const secondK03Actual = await recordAdditionalActual(creator, member.businessUserId, k03Assignment.id,
+        galleryTemporal.interval.split_at, galleryTemporal.interval.end_at, 'K03_SECOND_INTERVAL')
+      const readAllActual = async () => (await pool.query('select to_jsonb(a) as actual from public.workforce_actual_segments a where a.shift_id=$1 order by a.id', [shift.id])).rows
+      const before = await readAllActual()
+      assert.equal(before.length, expectedActualCount)
+      const overlaps = []
+      for (const [startAt,endAt] of [[galleryTemporal.interval.start_at,galleryTemporal.interval.split_at],
+        [new Date(Date.parse(galleryTemporal.interval.start_at)+1000).toISOString(),new Date(Date.parse(galleryTemporal.interval.split_at)-1000).toISOString()]]) {
+        const denied = await actualHandler.POST(apiRequest('/api/workforce/actual', creator.token, {
+          action:'record',shift_id:shift.id,staff_id:member.businessUserId,operational_role:'technical',
+          assignment_id:k03Assignment.id,event_kind:'worked',coverage_kind:'planned',actual_start_at:startAt,actual_end_at:endAt,
+          evidence_note:'Duplicate or overlapping actual must not produce duplicate payable time' }))
+        assert.equal(denied.status,409,'COMBINED_SAME_PERSON_OVERLAP_NOT_DENIED')
+        const body = await denied.json()
+        assert.equal(body.error.code,'WORKFORCE_APPROVED_STAFF_OVERLAP')
+        assert.deepEqual(await readAllActual(),before,'COMBINED_REJECTED_OVERLAP_CHANGED_ACTUAL')
+        overlaps.push({http_status:denied.status,error_code:body.error.code})
+      }
+      const own = before.map(row=>row.actual).filter(a=>a.staff_id===member.businessUserId)
+      assert.equal(own.length,3)
+      assert.deepEqual(own.map(a=>Math.floor(Date.parse(a.actual_end_at)/1000)-Math.floor(Date.parse(a.actual_start_at)/1000)).sort((a,b)=>a-b),[30,30,7200])
+      temporalActualEvidence = { schema:'rc19-w4-multiple-interval-actual/v1',status:'PASS',staff_id:member.businessUserId,
+        k01_assignment_id:assignment.id,k03_assignment_id:k03Assignment.id,
+        actual_ids:[created.segment.id,firstK03Actual,secondK03Actual],expected_worked_seconds:7260,
+        expected_net_vnd:726000,overlap_denials:overlaps,postgres_readback:own,
+        before_sha256:createHash('sha256').update(JSON.stringify(before)).digest('hex'),
+        after_sha256:createHash('sha256').update(JSON.stringify(await readAllActual())).digest('hex') }
+    }
     const linkedActualReadback = await pool.query(`select a.id,a.shift_id,a.staff_id,a.assignment_id,
       a.actual_start_at,a.actual_end_at,a.review_status,
       extract(epoch from (date_trunc('second',a.actual_end_at)-date_trunc('second',a.actual_start_at)))::integer as worked_seconds,
@@ -1261,7 +1321,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       join public.shift_registrations r on r.id=a.assignment_id
       join public.shift_staffing_segments s on s.id=r.staffing_segment_id
       where a.shift_id=$1 order by s.segment_index,a.actual_start_at,a.id`, [shift.id])
-    assert.equal(linkedActualReadback.rows.length, 3, 'COMBINED_REPLACEMENT_LINKED_ACTUAL_COUNT')
+    assert.equal(linkedActualReadback.rows.length, expectedActualCount, 'COMBINED_REPLACEMENT_LINKED_ACTUAL_COUNT')
     const oldHistoricalActual = linkedActualReadback.rows.find(actual => actual.id === oldK02ActualId)
     const newReplacementActual = linkedActualReadback.rows.find(actual => actual.id === newK02ActualId)
     assert.ok(oldHistoricalActual, 'COMBINED_HISTORICAL_ACTUAL_NOT_READ_BACK')
@@ -1296,7 +1356,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
 
     const actualIds=linkedActualReadback.rows.map(row=>row.id)
     const beforeReportDecisions=(await pool.query('select segment_id,state,missing_evidence,version from public.workforce_payroll_segment_decisions where segment_id=any($1::text[]) order by segment_id',[actualIds])).rows
-    assert.equal(beforeReportDecisions.length,3,'COMBINED_HOLD_DECISION_CARDINALITY')
+    assert.equal(beforeReportDecisions.length,expectedActualCount,'COMBINED_HOLD_DECISION_CARDINALITY')
     assert.ok(beforeReportDecisions.every(row=>row.state==='payroll_hold'&&row.missing_evidence.includes('final_report')&&row.missing_evidence.includes('visibility_kv')),'COMBINED_MANDATORY_REPORT_EVIDENCE_HOLD')
 
     const report = requireOk(await creator.client.rpc('create_report', { p_data: {
@@ -1321,6 +1381,48 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       p_expected_version: Number(reportVersion.version_number),
       p_reason: 'Synthetic combined replacement actual report fixture', p_event: 'confirm',
     }), 'SYNTHETIC_REPORT_CONFIRM')
+    if (temporalClosureRequested) {
+      executionStage = 'admin_report_reopen_correction_and_hold_resolution'
+      const firstVersion = (await pool.query('select version_number from public.reports where id=$1',[report.id])).rows[0].version_number
+      const readFrozen = async () => (await pool.query(`select to_jsonb(v) as revision,
+        (select to_jsonb(x) from private.rc19_report_revision_sources x where x.report_id=v.report_id and x.revision_version=v.version) as sources
+        from public.report_revisions v where v.report_id=$1 and v.version=$2::integer`,[report.id,String(firstVersion)])).rows
+      const frozen = await readFrozen()
+      assert.equal(frozen.length,1)
+      assert.equal(frozen[0].revision.status,'confirmed')
+      const editArgs = {...noteArgs,p_note_id:savedNote.note.id,p_expected_version:1,
+        p_note:noteText+'; Admin factual correction after first report snapshot',p_idempotency_key:randomUUID()}
+      const editedNote = requireOk(await creator.client.rpc('mutate_shift_operational_note_v1',editArgs),'COMBINED_NOTE_CORRECTION')
+      assert.equal(editedNote.note.version,2)
+      const editedReplay = requireOk(await creator.client.rpc('mutate_shift_operational_note_v1',editArgs),'COMBINED_NOTE_CORRECTION_REPLAY')
+      assert.equal(editedReplay.replayed,true)
+      assert.equal(editedReplay.note.version,2)
+      assert.deepEqual(await readFrozen(),frozen,'COMBINED_NOTE_CORRECTION_REWROTE_REPORT')
+      const staleEdit = await creator.client.rpc('mutate_shift_operational_note_v1',{...editArgs,p_note:'Stale correction must never overwrite a newer draft',p_idempotency_key:randomUUID()})
+      assert.equal(staleEdit.error?.code,'40001','COMBINED_NOTE_CORRECTION_CAS_REQUIRED')
+      const reopened = requireOk(await administrator.client.rpc('update_report',{
+        p_report_id:report.id,p_patch:{status:'reopened',metrics_confirmed:false},p_expected_version:firstVersion,
+        p_reason:'Admin reopens report for corrected operational evidence before explicit payroll release',p_event:'reopen'
+      }),'COMBINED_REPORT_REOPEN')
+      assert.equal(reopened.status,'reopened')
+      assert.equal(reopened.metrics_confirmed,false)
+      const holds = (await pool.query('select segment_id,state,missing_evidence from public.workforce_payroll_segment_decisions where segment_id=any($1::text[]) order by segment_id',[actualIds])).rows
+      assert.equal(holds.length,expectedActualCount)
+      assert.ok(holds.every(d=>d.state==='payroll_hold'))
+      requireOk(await administrator.client.rpc('update_report',{
+        p_report_id:report.id,p_patch:{status:'confirmed',metrics_confirmed:true,confirmed_at:new Date().toISOString(),confirmed_by:administrator.businessUserId},
+        p_expected_version:reopened.version_number,p_reason:'Admin confirms corrected evidence; actuals still require explicit payroll release',p_event:'confirm'
+      }),'COMBINED_REPORT_RECONFIRM')
+      assert.deepEqual(await readFrozen(),frozen,'COMBINED_REOPEN_REWROTE_HISTORICAL_REPORT')
+      noteText=editArgs.p_note
+      expectedNoteVersion=2
+      reportReopenEvidence={status:'PASS',first_revision:firstVersion,report_id:report.id,edited_note_id:editedNote.note.id,
+        edited_note_version:2,note_replay:true,stale_note_sqlstate:staleEdit.error.code,
+        reopened_version:reopened.version_number,payroll_holds_before_explicit_release:holds,
+        frozen_before:frozen,frozen_after:await readFrozen(),
+        frozen_sha256_before:createHash('sha256').update(JSON.stringify(frozen)).digest('hex'),
+        frozen_sha256_after:createHash('sha256').update(JSON.stringify(await readFrozen())).digest('hex')}
+    }
     executionStage = 'reporting_readback'
     const authenticatedReport = requireOk(await creator.client.from('reports')
       .select('id,shift_id,status,metrics_confirmed,version_number').eq('id', report.id).single(),
@@ -1353,13 +1455,13 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     const capturedIncidents=internal.sourceSnapshot.incidents.filter(i=>i.incidentId===replacementRow.incident_id)
     assert.equal(capturedNotes.length,1)
     assert.equal(capturedNotes[0].note,noteText)
-    assert.equal(capturedNotes[0].version,1)
+    assert.equal(capturedNotes[0].version,expectedNoteVersion)
     assert.equal(capturedNotes[0].workflowState,'draft')
     assert.equal(capturedIncidents.length,1)
     assert.equal(capturedIncidents[0].originalStaffId,segmentMember.businessUserId)
     assert.equal(capturedIncidents[0].replacementStaffId,replacementMember.businessUserId)
     assert.equal(capturedIncidents[0].type,'planned_reassignment')
-    assert.equal(internal.sourceSnapshot.noteRefs.filter(n=>n.noteId===savedNote.note.id&&n.version===1).length,1)
+    assert.equal(internal.sourceSnapshot.noteRefs.filter(n=>n.noteId===savedNote.note.id&&n.version===expectedNoteVersion).length,1)
     assert.equal(internal.sourceSnapshot.incidentRefs.filter(i=>i.incidentId===replacementRow.incident_id).length,1)
     const externalSerialized=JSON.stringify(external)
     for(const privateValue of [noteText,savedNote.note.id,replacementRow.incident_id,segmentMember.businessUserId,replacementMember.businessUserId])
@@ -1372,12 +1474,21 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.equal(replacementHistory.items.filter(i=>i.id===replacementRow.incident_id).length,0)
     const deniedHistory=await replacementMember.client.rpc('rc19_staff_incident_history_v1',{...historyArgs,p_staff_id:segmentMember.businessUserId})
     assert.equal(deniedHistory.error?.code,'42501','COMBINED_CROSS_STAFF_HISTORY_DENIAL')
-    const noteReportEvidence={note_id:savedNote.note.id,note_version:1,note_replay_same:true,incident_id:replacementRow.incident_id,
+    const noteReportEvidence={note_id:savedNote.note.id,note_version:expectedNoteVersion,note_replay_same:true,incident_id:replacementRow.incident_id,
       report_id:report.id,revision_version:authenticatedReport.version_number,source_snapshot_exact:true,external_projection_exact:true,
       external_private_values_absent:true,original_history_count:1,replacement_inherited_count:0,cross_staff_denial_sqlstate:deniedHistory.error.code}
 
     executionStage='admin_confirm_after_report_evidence'
     const confirmations=[]
+    if (temporalClosureRequested) {
+      const before = (await pool.query('select to_jsonb(d) as decision from public.workforce_payroll_segment_decisions d where d.segment_id=any($1::text[]) order by d.segment_id',[actualIds])).rows
+      const denied = await actualHandler.POST(apiRequest('/api/workforce/actual',leader.token,{
+        action:'confirm_payroll',segment_id:actualIds[0],expected_version:before.find(x=>x.decision.segment_id===actualIds[0]).decision.version,
+        idempotency_key:randomUUID(),reason:'Leader cannot finally release corrected report payroll holds'}))
+      assert.equal(denied.status,403,'COMBINED_LEADER_FINAL_RELEASE_DENIED')
+      assert.deepEqual((await pool.query('select to_jsonb(d) as decision from public.workforce_payroll_segment_decisions d where d.segment_id=any($1::text[]) order by d.segment_id',[actualIds])).rows,before)
+      reportReopenEvidence.leader_final_release_http=denied.status
+    }
     for(const id of actualIds){
       const decision=(await pool.query('select version from public.workforce_payroll_segment_decisions where segment_id=$1',[id])).rows[0]
       const confirmation=await responseBody(await actualHandler.POST(apiRequest('/api/workforce/actual',administrator.token,{
@@ -1387,13 +1498,27 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       confirmations.push({segment_id:id,state:confirmation.decision.state,version:confirmation.decision.version})
     }
     const afterReportDecisions=(await pool.query('select segment_id,state,missing_evidence,version from public.workforce_payroll_segment_decisions where segment_id=any($1::text[]) order by segment_id',[actualIds])).rows
-    assert.equal(afterReportDecisions.length,3);assert.ok(afterReportDecisions.every(row=>row.state==='admin_confirmed'&&row.missing_evidence.length===0),'COMBINED_CONFIRMED_DECISION_READBACK')
+    assert.equal(afterReportDecisions.length,expectedActualCount);assert.ok(afterReportDecisions.every(row=>row.state==='admin_confirmed'&&row.missing_evidence.length===0),'COMBINED_CONFIRMED_DECISION_READBACK')
     const evidenceGate={before_report:beforeReportDecisions,report_id:report.id,confirmations,after_report:afterReportDecisions}
 
     executionStage = 'payroll_calculation_and_lock'
     const payroll = createWorkforcePayrollHandler({ createClient: () => service,
       createSessionClient: async () => administrator.client, resolveUser, isEnabled: () => true })
     const postPayroll = (actor, body) => payroll.POST(apiRequest('/api/workforce/payroll', actor.token, body))
+    let earlyPeriod = null, missingRateEvidence = null
+    if (temporalClosureRequested) {
+      executionStage='missing_rate_requires_review_without_zero_salary'
+      earlyPeriod = await responseBody(await postPayroll(administrator,{action:'create_period',period_start:shiftDate,period_end:shiftDate}),'COMBINED_EARLY_PERIOD',201)
+      const missing = await responseBody(await postPayroll(administrator,{action:'auto_calculate_draft',period_id:earlyPeriod.period.id}),'COMBINED_MISSING_RATE')
+      assert.equal(missing.prepared_count,0)
+      assert.equal(missing.reconciliation.unreconciled_count,expectedActualCount)
+      assert.equal(missing.reconciliation.is_fully_reconciled,false)
+      assert.deepEqual(missing.skipped.map(x=>x.reason),Array(expectedActualCount).fill('WORKFORCE_RATE_NOT_APPROVED'))
+      const empty = (await pool.query('select count(*)::integer as count from public.workforce_payroll_lines where period_id=$1',[earlyPeriod.period.id])).rows
+      assert.equal(empty[0].count,0,'COMBINED_MISSING_RATE_CREATED_ZERO_SALARY')
+      missingRateEvidence={status:'PASS',expected_unreconciled:expectedActualCount,actual:missing,postgres_readback:empty}
+      executionStage='payroll_calculation_and_lock'
+    }
     const rate = await responseBody(await postPayroll(administrator, {
       action: 'register_rate', staff_id: member.businessUserId, operational_role: 'technical',
       effective_from: shiftDate, effective_through: null, vnd_per_hour: 360000,
@@ -1406,7 +1531,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         overtime_multiplier_basis_points: 10000, approval_note: 'Synthetic replacement lifecycle rate',
       }), `COMBINED_REGISTER_RATE_${actor.businessUserId}`, 201)
     }
-    const period = await responseBody(await postPayroll(administrator, {
+    const period = earlyPeriod ?? await responseBody(await postPayroll(administrator, {
       action: 'create_period', period_start: shiftDate, period_end: shiftDate,
     }), 'COMBINED_CREATE_PERIOD', 201)
     const periodId = period.period.id
@@ -1460,7 +1585,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       const {executeCombinedPayrollBrowser}=await import('./rc19-w4-combined-payroll-browser.mjs')
       browserPayroll=await executeCombinedPayrollBrowser({appOrigin:required('RC19_W4_NEXT_BASE_URL'),
         applicationSha:actualApplicationSha,marker,pool,admin:administrator,member,outsider,leader,
-        periodId,shiftId:shift.id,shiftDate,shiftTitle:shift.title,stage:value=>{executionStage=value}})
+        periodId,shiftId:shift.id,shiftDate,shiftTitle:shift.title,expectedLineCount:expectedActualCount,
+        expectedOwnSeconds:temporalClosureRequested?7260:7200,expectedOwnLines:temporalClosureRequested?3:1,stage:value=>{executionStage=value}})
       assert.deepEqual(await readLines(),lines,'COMBINED_BROWSER_EXPORT_CHANGED_LOCKED_LINES')
     }
 
@@ -1542,7 +1668,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       steps: { import: 'PASS', calendar_browser: 'PASS', staffing: 'PASS', assignment: 'PASS',
         authenticated_attendance: 'PASS', actual_work: 'PASS', approval: 'PASS', payroll: 'PASS',
         reporting: 'PASS', live_monitoring: 'PASS', multi_segment_assignment: 'PASS',
-        replacement_lifecycle: 'PASS', replacement_rollback: 'PASS', ...(browserPayroll?{payslip:'PASS',browser_csv:'PASS'}:{}) },
+        replacement_lifecycle: 'PASS', replacement_rollback: 'PASS', ...(browserPayroll?{payslip:'PASS',browser_csv:'PASS'}:{}),
+        ...(temporalClosureRequested?{gallery_attendance:'PASS',multi_interval_payroll:'PASS'}:{}) },
       application_sha: actualApplicationSha, module_sha256: testModuleSha256,
       runtime_marker: marker, actor_business_user_ids: actorIdentities,
       fixture: { batch_id: batch.id, shift_id: shift.id, segment_id: staffingSegment.id,
@@ -1567,6 +1694,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       browser: browserEvidence.observations,
       browser_execution:browserEvidence.execution,
       browser_payroll:browserPayroll,
+      temporal_closure:temporalClosureRequested?{gallery:galleryTemporal,multiple_intervals:temporalActualEvidence,report_reopen:reportReopenEvidence,missing_rate:missingRateEvidence}:null,
       live_monitoring_postgres_readback: { before_denial: liveLinkPgReadback.rows[0],
         after_unassigned_mutation_denial: afterDeniedLiveMutation.rows[0] },
       negative_authorization: { unassigned_calendar_and_live: browserEvidence.observations.unassigned_calendar_denied
