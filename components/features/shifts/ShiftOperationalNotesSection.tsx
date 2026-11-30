@@ -740,7 +740,7 @@ export function ShiftOperationalNotesSection({
   }
 
   const handleResumeDraft = (note: ShiftOperationalNote) => {
-    if (submitting || loading || (note.author_id !== currentUser?.id && note.author_id !== currentUser?.business_user_id)) return
+    if (submitting || loading || (note.author_id !== currentUser?.id)) return
     if (draftKey && SHIFT_NOTE_DRAFT_CACHE.get(draftKey)?.dirty && !window.confirm(isVi ? 'Bỏ nội dung chưa lưu và mở phiên bản trên server?' : 'Discard unsaved content and open the server version?')) return
     setDraftConflict(false)
     setEditingNoteId(note.id)
@@ -1086,7 +1086,7 @@ export function ShiftOperationalNotesSection({
                       <time className="text-[11px] text-muted-foreground mr-1">
                         {formatNoteTime(note.actual_event_time || note.created_at || note.event_time || '')}
                       </time>
-                      {isDraft && canAddNote && (note.author_id === currentUser?.id || note.author_id === currentUser?.business_user_id) && (
+                      {isDraft && canAddNote && note.author_id === currentUser?.id && (
                         <Button
                           type="button"
                           variant="outline"
