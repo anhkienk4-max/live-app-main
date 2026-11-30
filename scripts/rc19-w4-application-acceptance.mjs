@@ -231,21 +231,43 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
           const segmentId = observation?.fixture_identity?.staffing_segment_id
           const originalHash = observation?.fixture_identity?.original_note_sha256
           const editedHash = observation?.fixture_identity?.edited_note_sha256
+          const asyncChecks = observation?.fixture_identity?.async_response_checks
+          const validAsyncChecks = asyncChecks && typeof asyncChecks === 'object'
+            && /^[a-f0-9-]{36}$/iu.test(asyncChecks.late_save_idempotency_key ?? '')
+            && /^[a-f0-9-]{36}$/iu.test(asyncChecks.late_submit_idempotency_key ?? '')
+            && asyncChecks.late_submit_idempotency_key !== asyncChecks.late_save_idempotency_key
+            && Array.isArray(asyncChecks.unsubmitted_text_sha256s)
+            && asyncChecks.unsubmitted_text_sha256s.length === 3
+            && new Set(asyncChecks.unsubmitted_text_sha256s).size === 3
+            && asyncChecks.unsubmitted_text_sha256s.every(value => /^[a-f0-9]{64}$/u.test(value))
           const hasValidNoteId = typeof noteId === 'string'
             && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(noteId)
 
-          if (uiStatus === 'PASS' && hasValidNoteId && shiftId && segmentId && /^[0-9a-f]{64}$/u.test(originalHash ?? '') && /^[0-9a-f]{64}$/u.test(editedHash ?? '') && Number(version) === 3 && options.databaseContainer) {
+          if (uiStatus === 'PASS' && hasValidNoteId && shiftId && segmentId && validAsyncChecks && /^[0-9a-f]{64}$/u.test(originalHash ?? '') && /^[0-9a-f]{64}$/u.test(editedHash ?? '') && Number(version) === 3 && options.databaseContainer) {
             const notePostgresReadback = JSON.parse(readDatabase(
               options.databaseContainer,
               `SELECT jsonb_build_object(
-                'notes',(SELECT coalesce(jsonb_agg(jsonb_build_object('note',note,'staffing_segment_id',staffing_segment_id)),'[]'::jsonb) FROM public.shift_operational_notes WHERE id=${sqlLiteral(noteId)} AND shift_id=${sqlLiteral(shiftId)} AND author_id=${sqlLiteral(authorId)} AND version=3 AND workflow_state='submitted' AND deleted_at IS NULL),
-                'revisions',(SELECT coalesce(jsonb_agg(jsonb_build_object('version',version,'note',snapshot->>'note','segment',snapshot->>'staffing_segment_id','workflow_state',snapshot->>'workflow_state') ORDER BY version),'[]'::jsonb) FROM public.shift_operational_note_revisions WHERE note_id=${sqlLiteral(noteId)}),
+                'notes',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'shift_id',shift_id,'author_id',author_id,'version',version,'workflow_state',workflow_state,'note',note,'staffing_segment_id',staffing_segment_id)),'[]'::jsonb) FROM public.shift_operational_notes WHERE id=${sqlLiteral(noteId)} AND shift_id=${sqlLiteral(shiftId)} AND author_id=${sqlLiteral(authorId)} AND version=3 AND workflow_state='submitted' AND deleted_at IS NULL),
+                'revisions',(SELECT coalesce(jsonb_agg(jsonb_build_object('note_id',note_id,'version',version,'note',snapshot->>'note','segment',snapshot->>'staffing_segment_id','workflow_state',snapshot->>'workflow_state') ORDER BY version),'[]'::jsonb) FROM public.shift_operational_note_revisions WHERE note_id=${sqlLiteral(noteId)}),
+                'delayed_receipt',(SELECT jsonb_build_object('note_id',note_id,'actor_id',actor_id,'version',resulting_version,'action',action,'key',idempotency_key) FROM private.rc19_shift_note_idempotency WHERE note_id=${sqlLiteral(noteId)} AND actor_id=${sqlLiteral(authorId)} AND idempotency_key=${sqlLiteral(asyncChecks.late_save_idempotency_key)}::uuid),
+                'delayed_submit_receipt',(SELECT jsonb_build_object('note_id',note_id,'actor_id',actor_id,'version',resulting_version,'action',action,'key',idempotency_key) FROM private.rc19_shift_note_idempotency WHERE note_id=${sqlLiteral(noteId)} AND actor_id=${sqlLiteral(authorId)} AND idempotency_key=${sqlLiteral(asyncChecks.late_submit_idempotency_key)}::uuid),
                 'receipt_count',(SELECT count(*)::integer FROM private.rc19_shift_note_idempotency WHERE note_id=${sqlLiteral(noteId)})
               )::text`
             ))
             const sha256 = value => typeof value === 'string' ? createHash('sha256').update(value).digest('hex') : null
             const revisions = notePostgresReadback.revisions ?? []
             const persisted = notePostgresReadback.notes ?? []
+            const delayedReceipt = notePostgresReadback.delayed_receipt
+            const delayedSubmit = notePostgresReadback.delayed_submit_receipt
+            const matchedAsync = revisions.length === 3 && delayedReceipt && delayedSubmit
+              && delayedReceipt.action === 'save_draft' && delayedReceipt.version === 2
+              && delayedReceipt.note_id === revisions[1].note_id && delayedReceipt.actor_id === authorId
+              && asyncChecks.late_load_note_id === revisions[0].note_id && asyncChecks.late_load_version === revisions[0].version
+              && asyncChecks.late_save_note_id === revisions[1].note_id && asyncChecks.late_save_version === revisions[1].version
+              && delayedSubmit.action === 'submit' && delayedSubmit.version === 3 && delayedSubmit.actor_id === authorId
+              && delayedSubmit.note_id === revisions[2].note_id
+              && asyncChecks.late_submit_note_id === delayedSubmit.note_id && asyncChecks.late_submit_version === delayedSubmit.version
+              && revisions.every(row => !asyncChecks.unsubmitted_text_sha256s.includes(sha256(row.note)))
             const matched = persisted.length === 1 && persisted[0].staffing_segment_id === segmentId
               && sha256(persisted[0].note) === editedHash && revisions.length === 3
               && revisions[0].version === 1 && revisions[1].version === 2 && revisions[2].version === 3
@@ -253,23 +275,34 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
               && revisions.every(row => row.segment === segmentId)
               && sha256(revisions[0].note) === originalHash && sha256(revisions[1].note) === editedHash
               && sha256(revisions[2].note) === editedHash
-              && notePostgresReadback.receipt_count === 3
+              && notePostgresReadback.receipt_count === 3 && matchedAsync
             if (matched) {
               readback = {
                 role: 'admin',
                 status: 'passed',
                 matches_expected: true,
                 fixture_identity: {
-                  note_id: noteId,
-                  shift_id: shiftId,
-                  version: Number(version),
-                  author_id: authorId,
+                  note_id: persisted[0].id,
+                  shift_id: persisted[0].shift_id,
+                  version: persisted[0].version,
+                  author_id: persisted[0].author_id,
                   staffing_segment_id: persisted[0].staffing_segment_id,
                   original_note_sha256: sha256(revisions[0].note),
                   edited_note_sha256: sha256(persisted[0].note),
                   workflow_state: 'submitted',
+                  async_response_checks: {
+                    late_load_note_id: revisions[0].note_id,
+                    late_load_version: revisions[0].version,
+                    late_save_note_id: delayedReceipt.note_id,
+                    late_save_version: delayedReceipt.version,
+                    late_save_idempotency_key: delayedReceipt.key,
+                    late_submit_note_id: delayedSubmit.note_id,
+                    late_submit_version: delayedSubmit.version,
+                    late_submit_idempotency_key: delayedSubmit.key,
+                    unsubmitted_text_sha256s: asyncChecks.unsubmitted_text_sha256s,
+                  },
                 },
-                source: 'Post-UI-publish PostgreSQL readback confirms exact content hashes, original segment, three immutable revisions and three receipts.',
+                source: 'Post-UI-publish PostgreSQL readback confirms exact content hashes, segment, three immutable revisions/receipts, delayed save/submit receipt versions and absence of the three unsaved texts after actual delayed response interactions.',
               }
             } else {
               readback = {

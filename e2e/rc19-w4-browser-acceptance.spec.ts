@@ -1,10 +1,36 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type Browser, type BrowserContext, type Page, type Request } from '@playwright/test'
 import * as path from 'node:path'
 import * as fs from 'node:fs'
 import { createHash } from 'node:crypto'
 import { readEnvIdentities, type CoreRole } from './harness/core-v1-harness.ts'
 
 const evidenceDir = path.join(process.cwd(), 'docs', 'handoffs', 'evidence')
+
+// Delay only delivery of a response that the real authenticated server has
+// already produced. Never substitute an Auth result or invent a success body.
+async function holdD06Response(page: Page, pattern: string, matches: (request: Request) => boolean) {
+  let release!: () => void
+  let captured!: (value: { body: unknown; payload: Record<string, unknown> | null }) => void
+  let rejectCapture!: (error: unknown) => void
+  let finished!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  const ready = new Promise<{ body: unknown; payload: Record<string, unknown> | null }>((resolve, reject) => { captured = resolve; rejectCapture = reject })
+  const done = new Promise<void>(resolve => { finished = resolve })
+  let used = false
+  await page.route(pattern, async route => {
+    if (used || !matches(route.request())) return route.continue()
+    used = true
+    try {
+      const response = await route.fetch()
+      expect(response.status()).toBe(200)
+      captured({ body: await response.json(), payload: route.request().method() === 'POST' ? route.request().postDataJSON() : null })
+      await gate
+      await route.fulfill({ response })
+    } catch (error) { rejectCapture(error); throw error }
+    finally { finished() }
+  })
+  return { ready, async release() { release(); await done } }
+}
 
 export interface SharedFixtures {
   schema: string
@@ -1446,6 +1472,13 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await notesTab.click()
       await expect(noteInput).toHaveValue(draftContent)
 
+      const delayedLoad = await holdD06Response(page, '**/rest/v1/shift_operational_notes?*', request =>
+        request.method() === 'GET' && new URL(request.url()).searchParams.get('shift_id') === `eq.${SYNTHETIC_FIXTURES.shiftA}`)
+      await detailModal.getByTestId('refresh-operational-notes-btn').click()
+      const capturedLoad = await delayedLoad.ready
+      const loadedNote = (capturedLoad.body as Array<{ id: string; version: number }>).find(row => row.id === noteId)
+      expect(loadedNote?.version).toBe(1)
+
       // Close Shift A modal
       await page.keyboard.press('Escape')
       await expect(detailModal).not.toBeVisible({ timeout: 10_000 })
@@ -1467,6 +1500,26 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(noteInput).not.toHaveValue(draftContent)
       await page.keyboard.press('Escape')
       await expect(detailModal).not.toBeVisible({ timeout: 10_000 })
+
+      // Return to a fresh A editor while the previous A response is held.
+      // Its completion must not revive the previous component lifetime.
+      await shiftAEvent.click()
+      await expect(viewFullBtn).toBeVisible()
+      await viewFullBtn.click()
+      await notesTab.click()
+      await expect(noteInput).toHaveValue(draftContent)
+      const unsavedDuringLoad = `${draftContent} unsaved after A-B-A`
+      await noteInput.fill(unsavedDuringLoad)
+      await delayedLoad.release()
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+      await expect(noteInput).toHaveValue(unsavedDuringLoad)
+      recordObservedUiAction()
+      page.once('dialog', dialog => dialog.accept())
+      await detailModal.getByTestId('cancel-edit-note-btn').click()
+      await detailModal.getByTestId(`resume-draft-btn-${noteId}`).click()
+      await expect(noteInput).toHaveValue(draftContent)
+      await page.keyboard.press('Escape')
+      await expect(detailModal).not.toBeVisible()
 
       // Step 3: Relogin - verify draft survives session reload and is retrieved from DB
       await page.context().clearCookies()
@@ -1493,9 +1546,18 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       const publishButton = detailModal.getByTestId('submit-operational-note-btn')
       await expect(publishButton).toBeDisabled()
       await expect(detailModal.getByTestId('note-publish-save-first')).toBeVisible()
+      const delayedSave = await holdD06Response(page, '**/api/operational-notes/workflow-v1', request => {
+        if (request.method() !== 'POST') return false
+        const payload = request.postDataJSON()
+        return payload.action === 'save_draft' && payload.noteId === noteId
+      })
       const responsePromise = page.waitForResponse(response => response.url().includes('/api/operational-notes/workflow-v1')
         && response.request().method() === 'POST', { timeout: 20_000 })
       await detailModal.getByTestId('save-draft-operational-note-btn').click()
+      const capturedSave = await delayedSave.ready
+      const unsavedDuringSave = `${editedContent} newer unsaved text while response pending`
+      await noteInput.fill(unsavedDuringSave)
+      await delayedSave.release()
       const editedResponse = await responsePromise
       expect(editedResponse.status()).toBe(200)
       const editedBody = await editedResponse.json()
@@ -1505,6 +1567,17 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       expect(editedNote?.workflow_state).toBe('draft')
       expect(editedNote?.staffing_segment_id).toBe(SYNTHETIC_FIXTURES.sourceSegmentId)
       expect(editedNote?.note).toBe(editedContent)
+      recordObservedUiAction()
+      // The server committed v2, but it did not save the new keystrokes.
+      // Keep them and require explicit conflict resolution instead of silently
+      // marking the new text clean or publishing the earlier saved payload.
+      await expect(noteInput).toHaveValue(unsavedDuringSave)
+      await expect(detailModal.getByTestId('note-draft-conflict')).toBeVisible()
+      await expect(publishButton).toBeDisabled()
+      expect(capturedSave.payload?.idempotencyKey).toMatch(/^[a-f0-9-]{36}$/i)
+      page.once('dialog', dialog => dialog.accept())
+      await detailModal.getByTestId('cancel-edit-note-btn').click()
+      await detailModal.getByTestId(`resume-draft-btn-${noteId}`).click()
       recordObservedUiAction()
       await expect(noteInput).toHaveValue(editedContent)
       await expect(publishButton).toBeEnabled({ timeout: 20_000 })
@@ -1539,9 +1612,34 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
       // Publish via the actual button. The transition must carry only the
       // persisted ID/version, never content or editable metadata.
+      const delayedSubmit = await holdD06Response(page, '**/api/operational-notes/workflow-v1', request => {
+        if (request.method() !== 'POST') return false
+        const payload = request.postDataJSON()
+        return payload.action === 'submit' && payload.noteId === noteId
+      })
       const publishResponsePromise = page.waitForResponse(response => response.url().includes('/api/operational-notes/workflow-v1')
-        && response.request().method() === 'POST', { timeout: 20_000 })
+        && response.request().method() === 'POST', { timeout: 60_000 })
       await publishButton.click()
+      const capturedSubmit = await delayedSubmit.ready
+      // The submit committed v3 already, while its UI acknowledgement is held.
+      // Leave and return, then enter a different local draft in the new editor.
+      await page.keyboard.press('Escape')
+      await expect(detailModal).not.toBeVisible()
+      await shiftBEvent.click()
+      await expect(viewFullBtnB).toBeVisible()
+      await viewFullBtnB.click()
+      await notesTab.click()
+      await expect(noteInput).not.toHaveValue(editedContent)
+      await page.keyboard.press('Escape')
+      await expect(detailModal).not.toBeVisible()
+      await shiftAEvent.click()
+      await expect(viewFullBtn).toBeVisible()
+      await viewFullBtn.click()
+      await notesTab.click()
+      await expect(noteInput).toHaveValue('')
+      const unsavedDuringSubmit = `${editedContent} new draft after publish request`
+      await noteInput.fill(unsavedDuringSubmit)
+      await delayedSubmit.release()
       const publishResponse = await publishResponsePromise
       expect(publishResponse.status()).toBe(200)
       const transition = publishResponse.request().postDataJSON()
@@ -1558,6 +1656,11 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       expect(submitted?.note).toBe(editedContent)
       expect(submitted?.staffing_segment_id).toBe(SYNTHETIC_FIXTURES.sourceSegmentId)
       recordObservedUiAction()
+      await attendanceTab.click()
+      await notesTab.click()
+      await expect(noteInput).toHaveValue(unsavedDuringSubmit)
+      // Explicit user clearing is separate from an old response erasing input.
+      await noteInput.fill('')
       await expect(noteInput).toHaveValue('')
       await page.keyboard.press('Escape')
 
@@ -1572,6 +1675,17 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
           original_note_sha256: createHash('sha256').update(draftContent).digest('hex'),
           edited_note_sha256: createHash('sha256').update(editedContent).digest('hex'),
           workflow_state: 'submitted',
+          async_response_checks: {
+            late_load_note_id: loadedNote?.id,
+            late_load_version: loadedNote?.version,
+            late_save_note_id: editedNote.id,
+            late_save_version: editedNote.version,
+            late_save_idempotency_key: capturedSave.payload?.idempotencyKey,
+            late_submit_note_id: submitted.id,
+            late_submit_version: submitted.version,
+            late_submit_idempotency_key: capturedSubmit.payload?.idempotencyKey,
+            unsubmitted_text_sha256s: [unsavedDuringLoad, unsavedDuringSave, unsavedDuringSubmit].map(value => createHash('sha256').update(value).digest('hex')),
+          },
         }
       }
 

@@ -10,6 +10,7 @@ import type {
 } from '@/lib/types/database.types'
 import { StandaloneIncidentPanel } from '@/components/features/shifts/StandaloneIncidentPanel'
 import { shiftNoteService } from '@/lib/services/shiftNoteService'
+import { createShiftNoteRequestGuard } from '@/lib/utils/shiftNoteRequestGuard'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
@@ -165,12 +166,15 @@ export function resolveShiftNoteDraftState(
 
   const ownDrafts = input.serverNotes.filter(n =>
     n.shift_id === input.shiftId &&
-    (n.status === 'draft' || (n as unknown as { workflow_state?: string }).workflow_state === 'draft') &&
+    ((n as unknown as { workflow_state?: string }).workflow_state ?? n.status) === 'draft' &&
     (n.author_id === input.currentUser?.id || n.author_id === input.currentUser?.business_user_id)
   )
   const cached = input.cachedEntry?.authorId && input.cachedEntry.authorId !== input.currentUserId
     ? null : input.cachedEntry
   const matchingDraft = cached?.noteId ? ownDrafts.find(n => n.id === cached.noteId) : undefined
+  if (matchingDraft && cached?.version && matchingDraft.version < cached.version) {
+    return { isStale: true, editingNoteId: cached.noteId ?? null, editingVersion: cached.version }
+  }
 
   if (cached && cached.dirty !== false) {
     // A locally edited payload is bound to the version and identity it was
@@ -277,10 +281,12 @@ export interface ExecuteSaveNoteParams {
     }) => Promise<unknown>
   }
   draftCache?: Map<string, ShiftNoteDraftEntry>
+  canApplyResult?: () => boolean
 }
 
 export interface ExecuteSaveNoteResult {
   success: boolean
+  isStale?: boolean
   resolvedNoteId?: string | null
   resolvedVersion?: number
   isConflict?: boolean
@@ -315,6 +321,8 @@ export async function executeSaveNoteOperation(
   const draftKey = getShiftNoteDraftKey(shiftId, currentUser.id)
   const currentKey = idempotencyKey || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `idemp-${Date.now()}`)
 
+  const staleResult = (): ExecuteSaveNoteResult => ({ success: false, isStale: true, retainedIdempotencyKey: currentKey })
+  if (params.canApplyResult?.() === false) return staleResult()
   try {
     if (asDraft) {
       const res = await service.saveDraft({
@@ -334,6 +342,7 @@ export async function executeSaveNoteOperation(
         } : {}),
         idempotencyKey: currentKey,
       })
+      if (params.canApplyResult?.() === false) return staleResult()
       const resolvedId = (res as { note?: { id?: string } })?.note?.id ?? editingNoteId
       const resolvedVersion = (res as { note?: { version?: number } })?.note?.version ?? editingVersion
       if (draftKey && draftCache) {
@@ -366,6 +375,7 @@ export async function executeSaveNoteOperation(
         expectedVersion: editingVersion,
         idempotencyKey: currentKey,
       })
+      if (params.canApplyResult?.() === false) return staleResult()
       if (draftKey && draftCache) {
         draftCache.delete(draftKey)
       }
@@ -378,6 +388,7 @@ export async function executeSaveNoteOperation(
       }
     }
   } catch (err: unknown) {
+    if (params.canApplyResult?.() === false) return staleResult()
     const isConflict =
       err instanceof Error &&
       (err.message.includes('NOTE_VERSION_CONFLICT') ||
@@ -399,7 +410,11 @@ export async function executeSaveNoteOperation(
   }
 }
 
-export function ShiftOperationalNotesSection({
+export function ShiftOperationalNotesSection(props: ShiftOperationalNotesSectionProps) {
+  return <ShiftOperationalNotesEditor key={`${props.shift.id}:${props.currentUser?.id ?? 'anonymous'}`} {...props} />
+}
+
+function ShiftOperationalNotesEditor({
   shift,
   currentUser,
   registrations,
@@ -409,6 +424,11 @@ export function ShiftOperationalNotesSection({
   const isVi = language === 'vi'
   const draftKey = currentUser ? `${shift.id}:${currentUser.id}` : ''
   const initialCached = draftKey ? SHIFT_NOTE_DRAFT_CACHE.get(draftKey) : null
+  const [requests] = React.useState(createShiftNoteRequestGuard)
+  React.useEffect(() => {
+    requests.activate()
+    return () => requests.dispose()
+  }, [requests])
 
   const [notes, setNotes] = React.useState<ShiftOperationalNote[]>([])
   const [loading, setLoading] = React.useState(true)
@@ -490,17 +510,16 @@ export function ShiftOperationalNotesSection({
   const currentUserId = currentUser?.id
 
   const loadNotes = React.useCallback(async () => {
+    const request = requests.beginLoad()
+    if (!request) return
     try {
       setLoading(true)
       const data = await shiftNoteService.getForShift(currentShiftId)
 
       // Protect against stale asynchronous responses when switching shifts or accounts
-      if (shift.id !== currentShiftId || currentUser?.id !== currentUserId) {
+      if (!requests.isCurrent(request)) {
         return
       }
-
-      setNotes(data)
-      setSchemaUnavailable(false)
 
       const draftResult = resolveShiftNoteDraftState({
         shiftId: shift.id,
@@ -515,6 +534,8 @@ export function ShiftOperationalNotesSection({
         return
       }
 
+      setNotes(data)
+      setSchemaUnavailable(false)
       setDraftConflict(Boolean(draftResult.conflict))
       setEditingNoteId(draftResult.editingNoteId)
       setEditingVersion(draftResult.editingVersion)
@@ -533,7 +554,7 @@ export function ShiftOperationalNotesSection({
         SHIFT_NOTE_DRAFT_CACHE.delete(draftKey)
       }
     } catch (err: unknown) {
-      if (shift.id !== currentShiftId || currentUser?.id !== currentUserId) {
+      if (!requests.isCurrent(request)) {
         return
       }
       if (
@@ -550,11 +571,11 @@ export function ShiftOperationalNotesSection({
         })
       }
     } finally {
-      if (shift.id === currentShiftId && currentUser?.id === currentUserId) {
+      if (requests.isCurrent(request)) {
         setLoading(false)
       }
     }
-  }, [shift.id, currentShiftId, isVi, toast, draftKey, currentUser, currentUserId])
+  }, [shift.id, currentShiftId, isVi, toast, draftKey, currentUser, currentUserId, requests])
 
   React.useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load of notes for shift
@@ -562,6 +583,7 @@ export function ShiftOperationalNotesSection({
   }, [loadNotes])
 
   const cacheLocalEdit = (text: string, nextCategory = category, nextUser = affectedUserId) => {
+    requests.editorChanged()
     if (draftKey) {
       SHIFT_NOTE_DRAFT_CACHE.set(draftKey, {
         text, noteId: editingNoteId, version: editingVersion, category: nextCategory,
@@ -601,6 +623,8 @@ export function ShiftOperationalNotesSection({
     const currentIdempotencyKey = idempotencyKeyRef.current || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `idemp-${Date.now()}`)
     idempotencyKeyRef.current = currentIdempotencyKey
 
+    const request = requests.beginMutation()
+    if (!request) return
     setSubmitting(true)
     setSaveState('saving')
     try {
@@ -618,8 +642,18 @@ export function ShiftOperationalNotesSection({
         editingVersion,
         idempotencyKey: currentIdempotencyKey,
         draftCache: SHIFT_NOTE_DRAFT_CACHE,
+        canApplyResult: () => requests.isEditorCurrent(request),
       })
 
+      if (!requests.isCurrent(request)) return
+      requests.finishMutation(request)
+      if (res.isStale) {
+        setSaveState('dirty')
+        // The server may have committed. Keep newer input and fetch the real
+        // CAS identity; never acknowledge an old response as the current edit.
+        await loadNotes()
+        return
+      }
       if (res.success) {
         if (asDraft) {
           toast({
@@ -630,17 +664,6 @@ export function ShiftOperationalNotesSection({
           if (res.resolvedNoteId) {
             setEditingNoteId(res.resolvedNoteId)
             setEditingVersion(res.resolvedVersion ?? 1)
-          }
-          if (draftKey) {
-            SHIFT_NOTE_DRAFT_CACHE.set(draftKey, {
-              text: noteText.trim(),
-              noteId: res.resolvedNoteId ?? editingNoteId,
-              version: res.resolvedVersion ?? editingVersion,
-              category,
-              affectedUserId,
-              authorId: currentUser.id,
-              dirty: false,
-            })
           }
           setSaveState('saved')
         } else {
@@ -678,11 +701,16 @@ export function ShiftOperationalNotesSection({
         }
       }
     } finally {
-      setSubmitting(false)
+      if (requests.isCurrent(request)) {
+        requests.finishMutation(request)
+        setSubmitting(false)
+      }
     }
   }
 
   const handleApproveNote = async (note: ShiftOperationalNote) => {
+    const request = requests.beginMutation()
+    if (!request) return
     setActionInProgress(note.id)
     const actionKey = `approve-${note.id}`
     const idempotencyKey = getReviewActionKey(actionKey)
@@ -692,6 +720,8 @@ export function ShiftOperationalNotesSection({
         expectedVersion: note.version || 1,
         idempotencyKey,
       })
+      if (!requests.isCurrent(request)) return
+      requests.finishMutation(request)
       reviewActionIdempotencyKeysRef.current.delete(actionKey)
       toast({
         title: isVi ? 'Thành công' : 'Success',
@@ -700,6 +730,7 @@ export function ShiftOperationalNotesSection({
       })
       await loadNotes()
     } catch (err: unknown) {
+      if (!requests.isCurrent(request)) return
       const isConflict = err instanceof Error && err.message.includes('NOTE_VERSION_CONFLICT')
       toast({
         title: isVi ? 'Lỗi' : 'Error',
@@ -709,12 +740,17 @@ export function ShiftOperationalNotesSection({
         variant: 'destructive',
       })
     } finally {
-      setActionInProgress(null)
+      if (requests.isCurrent(request)) {
+        requests.finishMutation(request)
+        setActionInProgress(null)
+      }
     }
   }
 
   const handleConfirmReviewDialog = async () => {
     if (!reviewDialog) return
+    const request = requests.beginMutation()
+    if (!request) return
     const { note, action } = reviewDialog
     setActionInProgress(note.id)
     const actionKey = `${action}-${note.id}`
@@ -735,6 +771,8 @@ export function ShiftOperationalNotesSection({
           idempotencyKey,
         })
       }
+      if (!requests.isCurrent(request)) return
+      requests.finishMutation(request)
       reviewActionIdempotencyKeysRef.current.delete(actionKey)
       toast({
         title: isVi ? 'Thành công' : 'Success',
@@ -743,23 +781,30 @@ export function ShiftOperationalNotesSection({
           : (isVi ? 'Đã từ chối ghi chú.' : 'Note rejected.'),
         variant: 'success',
       })
-      setReviewDialog(null)
-      setReviewReason('')
+      if (requests.isEditorCurrent(request)) {
+        setReviewDialog(null)
+        setReviewReason('')
+      }
       await loadNotes()
     } catch (err: unknown) {
+      if (!requests.isCurrent(request)) return
       toast({
         title: isVi ? 'Lỗi' : 'Error',
         description: err instanceof Error ? err.message : 'Thao tác thất bại.',
         variant: 'destructive',
       })
     } finally {
-      setActionInProgress(null)
+      if (requests.isCurrent(request)) {
+        requests.finishMutation(request)
+        setActionInProgress(null)
+      }
     }
   }
 
   const handleResumeDraft = (note: ShiftOperationalNote) => {
     if (submitting || loading || (note.author_id !== currentUser?.id)) return
     if (draftKey && SHIFT_NOTE_DRAFT_CACHE.get(draftKey)?.dirty && !window.confirm(isVi ? 'Bỏ nội dung chưa lưu và mở phiên bản trên server?' : 'Discard unsaved content and open the server version?')) return
+    requests.editorChanged()
     setDraftConflict(false)
     setEditingNoteId(note.id)
     setEditingVersion(note.version || 1)
@@ -785,6 +830,7 @@ export function ShiftOperationalNotesSection({
   const handleCancelEditing = () => {
     if (submitting || loading) return
     if (draftKey && SHIFT_NOTE_DRAFT_CACHE.get(draftKey)?.dirty && !window.confirm(isVi ? 'Bỏ nội dung chưa lưu?' : 'Discard unsaved content?')) return
+    requests.editorChanged()
     setDraftConflict(false)
     idempotencyKeyRef.current = ''
     setEditingNoteId(null)
@@ -1038,6 +1084,7 @@ export function ShiftOperationalNotesSection({
             type="button"
             variant="ghost"
             size="sm"
+            data-testid="refresh-operational-notes-btn"
             onClick={() => void loadNotes()}
             disabled={loading}
             className="h-6 px-2 text-[11px] text-muted-foreground"
@@ -1061,7 +1108,7 @@ export function ShiftOperationalNotesSection({
           <div className="space-y-2 max-h-[350px] overflow-y-auto pr-1" data-testid="notes-history-list">
             {notes.map(note => {
               const tmpl = CATEGORY_TEMPLATES.find(c => c.category === note.category)
-              const isDraft = note.status === 'draft'
+              const isDraft = ((note as { workflow_state?: string }).workflow_state ?? note.status) === 'draft'
               const subjectStaff = note.affected_user_id
                 ? assignedStaff.find(s => s.id === note.affected_user_id)?.name || note.affected_user_id
                 : null
@@ -1141,6 +1188,7 @@ export function ShiftOperationalNotesSection({
                             className="h-6 px-2 text-[11px] text-amber-700 hover:text-amber-800 hover:bg-amber-50"
                             disabled={actionInProgress === note.id}
                             onClick={() => {
+                              requests.editorChanged()
                               setReviewDialog({ note, action: 'request_correction' })
                               setReviewReason('')
                             }}
@@ -1156,6 +1204,7 @@ export function ShiftOperationalNotesSection({
                             className="h-6 px-2 text-[11px] text-red-700 hover:text-red-800 hover:bg-red-50"
                             disabled={actionInProgress === note.id}
                             onClick={() => {
+                              requests.editorChanged()
                               setReviewDialog({ note, action: 'reject' })
                               setReviewReason('')
                             }}
@@ -1179,7 +1228,7 @@ export function ShiftOperationalNotesSection({
       </div>
 
       {/* Review Dialog for Correction or Rejection */}
-      <Dialog open={Boolean(reviewDialog)} onOpenChange={(open) => !open && setReviewDialog(null)}>
+      <Dialog open={Boolean(reviewDialog)} onOpenChange={(open) => { if (!open) { requests.editorChanged(); setReviewDialog(null) } }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-sm font-semibold">
@@ -1197,7 +1246,7 @@ export function ShiftOperationalNotesSection({
             <Textarea
               data-testid="note-review-reason-input"
               value={reviewReason}
-              onChange={(e) => setReviewReason(e.target.value)}
+              onChange={(e) => { requests.editorChanged(); setReviewReason(e.target.value) }}
               placeholder={isVi ? 'Lý do...' : 'Reason...'}
               className="text-xs min-h-[80px]"
               rows={3}
@@ -1208,7 +1257,7 @@ export function ShiftOperationalNotesSection({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setReviewDialog(null)}
+              onClick={() => { requests.editorChanged(); setReviewDialog(null) }}
               className="text-xs"
             >
               {isVi ? 'Hủy' : 'Cancel'}
