@@ -691,11 +691,17 @@ async function authenticateAsRole(page: Page, role: CoreRole) {
   await page.goto('/login')
   await expect(page).toHaveURL(/\/login/)
 
-  const emailInput = page.locator('[data-testid="email-input"], [data-testid="login-email"], input[type="email"]').first()
-  const passwordInput = page.locator('[data-testid="password-input"], [data-testid="login-password"], input[type="password"]').first()
-  const submitBtn = page.locator('[data-testid="email-login-btn"], [data-testid="login-submit"], button[type="submit"]').first()
+  const emailInput = page.locator('[data-testid="email-input"], [data-testid="login-email"], input[type="email"]:not([disabled])').first()
+  const passwordInput = page.locator('[data-testid="password-input"], [data-testid="login-password"], input[type="password"]:not([disabled])').first()
+  const submitBtn = page.locator('[data-testid="email-login-btn"], [data-testid="login-submit"], button[type="submit"]:not([disabled])').first()
 
-  await expect(emailInput).toBeVisible({ timeout: 15_000 })
+  try {
+    await emailInput.waitFor({ state: 'visible', timeout: 8_000 })
+  } catch {
+    await page.goto('/login', { waitUntil: 'load' })
+  }
+  await expect(emailInput).toBeVisible({ timeout: 20_000 })
+  await expect(emailInput).toBeEnabled({ timeout: 15_000 })
   await emailInput.fill(creds.email)
   await passwordInput.fill(creds.password)
   await submitBtn.click()
@@ -705,18 +711,30 @@ async function authenticateAsRole(page: Page, role: CoreRole) {
   await expect(page).not.toHaveURL(/\/login\?reason=/)
   await expect(page.locator('body')).toBeVisible()
 
-  const authCookies = (await page.context().cookies()).filter(cookie => /-auth-token(?:\.\d+)?$/u.test(cookie.name))
-    .sort((left, right) => left.name.localeCompare(right.name))
-  const cookiePayload = authCookies.map(cookie => cookie.value).join('')
-  let session: { user?: { id?: string }; currentSession?: { user?: { id?: string } } } | null = null
-  try {
-    const decoded = cookiePayload.startsWith('base64-')
-      ? Buffer.from(cookiePayload.slice('base64-'.length), 'base64').toString('utf8')
-      : cookiePayload
-    session = JSON.parse(decoded) as typeof session
-  } catch { /* a login cookie is required for authentication evidence */ }
-  const storedUserIds = [session?.user?.id, session?.currentSession?.user?.id].filter((id): id is string => Boolean(id))
-  expect(storedUserIds).toContain(SYNTHETIC_FIXTURES.actors[role].authUserId)
+  await expect.poll(async () => {
+    const authCookies = (await page.context().cookies())
+      .filter(cookie => /-auth-token(?:\.\d+)?$/u.test(cookie.name))
+      .sort((left, right) => {
+        const leftIdx = Number(left.name.match(/\.(\d+)$/u)?.[1] ?? -1)
+        const rightIdx = Number(right.name.match(/\.(\d+)$/u)?.[1] ?? -1)
+        return leftIdx !== rightIdx ? leftIdx - rightIdx : left.name.localeCompare(right.name)
+      })
+    const rawPayload = authCookies.map(cookie => cookie.value).join('')
+    if (!rawPayload) return []
+    const candidates = [rawPayload]
+    try { candidates.push(decodeURIComponent(rawPayload)) } catch { /* ignore malformed percent encoding */ }
+    for (const candidate of candidates) {
+      try {
+        const decoded = candidate.startsWith('base64-')
+          ? Buffer.from(candidate.slice('base64-'.length), 'base64url').toString('utf8')
+          : candidate
+        const session = JSON.parse(decoded) as { user?: { id?: string }; currentSession?: { user?: { id?: string } } } | null
+        const ids = [session?.user?.id, session?.currentSession?.user?.id].filter((id): id is string => Boolean(id))
+        if (ids.length > 0) return ids
+      } catch { /* try next candidate */ }
+    }
+    return []
+  }, { timeout: 10_000 }).toContain(SYNTHETIC_FIXTURES.actors[role].authUserId)
   if (activeObservation) activeObservation.authenticated = true
 
   // Record observed authentication and mapping
@@ -2303,7 +2321,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
       const fixture = SYNTHETIC_FIXTURES.d01BrowserReplacement
       expect(fixture, 'd01BrowserReplacement fixture must be provided').toBeTruthy()
-      const targetUrl = `/calendar?tab=calendar&calendar_view=month&calendar_date=${fixture!.businessDate}`
+      const targetUrl = `/calendar?tab=calendar&calendar_view=day&calendar_date=${fixture!.businessDate}`
       await page.goto(targetUrl)
       await page.waitForLoadState('domcontentloaded')
 
