@@ -1,8 +1,8 @@
 {
   "application_sha": "eff2302a1a31a82b97420cffbb901e5192fc2b28",
-  "harness_sha": "c8d3493412f2b017330a3b6e6d13eecbed7a4e3f",
+  "harness_sha": "0874ee0d743284a7dc380176bce71d9c6272ee28",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "browser-d01-d02-integrated-antigravity-20261201",
-  "browser_grep": "D01|D02",
+  "diagnostic_batch": "browser-d07-d09-xlsx-relogin-privacy-20261201",
+  "browser_grep": "D07 & D09|D07-D09-PRIVACY",
   "reviewed": true
 }
