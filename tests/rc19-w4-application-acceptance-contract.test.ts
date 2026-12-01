@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { correlateOriginalDScopedEvidence } from '../scripts/rc19-w4-browser-evidence.mjs'
+// The canonical release manifest enumerates TS tests; register the existing
+// Combined evidence suite here so its MJS tests also run in the required gate.
+import './rc19-w4-combined-evidence.test.mjs'
 
 const entrypoint = readFileSync(new URL('../scripts/rc19-w4-application-acceptance.mjs', import.meta.url), 'utf8')
 const browserAcceptance = readFileSync(new URL('../e2e/rc19-w4-browser-acceptance.spec.ts', import.meta.url), 'utf8')
