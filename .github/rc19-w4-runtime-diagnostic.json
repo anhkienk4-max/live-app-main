@@ -1,10 +1,11 @@
 {
-  "mode": "bounded-runtime-diagnostic",
+  "mode": "strict-temporal-acceptance",
+  "strict_temporal_acceptance": true,
   "reviewed": true,
-  "application_sha": "52ca0e3463ba0e101d2cac8dea8e9a9067f1b173",
-  "harness_sha": "b1565c8d01bceff927172fbb33e3d726507006d8",
-  "browser_uat_requested": true,
-  "targeted_batch": "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY",
+  "application_sha": "eff2302a1a31a82b97420cffbb901e5192fc2b28",
+  "harness_sha": "3ccf068d107fb0f49ec3a7edb2d8a63da4b97135",
+  "browser_uat_requested": false,
+  "targeted_batch": "",
   "browser_grep": "",
-  "diagnostic_id": "RC19-W4-COMBINED-ABCD-CLOSURE-20261201"
+  "acceptance_id": "RC19-W4-STRICT-COMBINED-TEMPORAL-20261201"
 }
