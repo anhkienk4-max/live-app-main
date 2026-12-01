@@ -1444,7 +1444,8 @@
       "execution_order": 39,
       "previous_ordered_version": "20261201053955",
       "historical_upgrade": "NOT_RUN",
-      "fresh_runtime_receipt": "NOT_RUN"
+      "fresh_runtime_receipt": "observed",
+      "fresh_runtime_evidence": "docs/rc19/W4_REPORT_NOTE_RUNTIME_RECEIPT.json"
     }
   ],
   "limitations": [
@@ -1481,6 +1482,29 @@
       "full_row_receipt_parity_proven": false,
       "historical_upgrade_proven": false,
       "evidence_file": "docs/rc19/W4_NOTE_REVIEW_REASON_RUNTIME_RECEIPT.json",
+      "scope": "additional fresh marked disposable replay, not historical baseline or strict CLI receipt parity"
+    },
+    {
+      "run_id": 46598439128,
+      "artifact_id": 15462073295,
+      "artifact_zip_sha256": "f0ec9bfaddb2fb4a0474cc35a4a6514a209efa65d29238c473a88d1dc040cdc8",
+      "application_sha": "d4fa8f430f3160c91b87a827eba33223adfd870a",
+      "harness_sha": "b298dcc2a77d0982e33a8597fc707cfcbd5464f9",
+      "runtime_marker": "RC19_W4_APPLICATION_46598439128_1",
+      "canonical_files_sha256_verified": 158,
+      "canonical_receipts": 158,
+      "total_receipts": 161,
+      "bridge_versions": [
+        "20261011092014",
+        "20261103195518",
+        "20261108135225"
+      ],
+      "latest": "20261201071532",
+      "exact_version_set_verified": true,
+      "new_function_authenticated_acceptance": "SCOPED_PASS",
+      "full_row_receipt_parity_proven": false,
+      "historical_upgrade_proven": false,
+      "evidence_file": "docs/rc19/W4_REPORT_NOTE_RUNTIME_RECEIPT.json",
       "scope": "additional fresh marked disposable replay, not historical baseline or strict CLI receipt parity"
     }
   ]
