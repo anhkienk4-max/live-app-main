@@ -10,15 +10,20 @@ export const COMBINED_STAGES = Object.freeze([
 const isSha256 = value => typeof value === 'string' && /^[a-f0-9]{64}$/u.test(value)
 const hasText = value => typeof value === 'string' && value.trim().length > 0
 
-function validatePassSwapEvidence(item, fixture, fail) {
+function validatePassSwapEvidence(item, fixture, fail, notRun) {
   const evidence = item?.pass_swap
-  if (!evidence || !Array.isArray(evidence.operations) || evidence.operations.length < 2) {
-    fail('PASS_SWAP_OPERATIONS_MISSING')
+  if (!evidence) {
+    notRun.add('pass_swap')
+    return
+  }
+  if (!Array.isArray(evidence.operations) || evidence.operations.length < 2) {
+    fail('PASS_SWAP_OPERATIONS_INCOMPLETE')
     return
   }
   for (const operation of evidence.operations) {
     const { request, response, receipt } = operation ?? {}
     if (!hasText(operation?.actor_id) || !request || !response || !receipt
+      || !hasText(receipt.id)
       || !hasText(request.action) || !hasText(request.idempotency_key)
       || request.idempotency_key !== receipt.idempotency_key
       || operation.actor_id !== receipt.actor_id
@@ -35,6 +40,8 @@ function validatePassSwapEvidence(item, fixture, fail) {
     }
   }
   if (evidence.same_key_replay_original !== true
+    || evidence.same_key_replay_readback !== true
+    || !isDeepStrictEqual(evidence.same_key_replay_response, evidence.operations.at(-1)?.response)
     || !Number.isInteger(evidence.concurrent_waiters) || evidence.concurrent_waiters < 2
     || evidence.concurrent_winners !== 1
     || !isSha256(evidence.history_sha256_before)
@@ -44,13 +51,21 @@ function validatePassSwapEvidence(item, fixture, fail) {
   const downstream = evidence.downstream_readback
   if (!downstream || downstream.assignment_id !== fixture.assignment_id
     || downstream.segment_id !== fixture.segment_id || downstream.independent_postgres !== true
-    || downstream.persisted === false) {
+    || downstream.persisted !== true) {
     fail('PASS_SWAP_DOWNSTREAM_SEGMENT_READBACK_MISMATCH')
   }
 }
 
-function validateStorageEvidence(item, fixture, fail) {
+function validateStorageEvidence(item, fixture, fail, notRun, blocked) {
   const evidence = item?.storage
+  if (!evidence) {
+    notRun.add('storage')
+    return
+  }
+  if (evidence.provider_scope === 'synthetic_adapter_not_G11' || evidence.synthetic_adapter === true) {
+    blocked.add('storage')
+    return
+  }
   const provider = evidence?.provider_readback
   const reference = evidence?.database_artifact_reference
   if (evidence?.provider_scope !== 'actual_google_drive'
@@ -77,6 +92,8 @@ function validateStorageEvidence(item, fixture, fail) {
 
 export function assessCombinedEvidence(report) {
   const errors = []
+  const notRun = new Set()
+  const blocked = new Set()
   const fail = message => errors.push(message)
   if (report?.schema !== 'rc19-w4-combined-abcd/v1') fail('INVALID_SCHEMA')
   if (!/^[a-f0-9]{40}$/u.test(report?.application_sha ?? '')) fail('INVALID_APPLICATION_SHA')
@@ -99,10 +116,12 @@ export function assessCombinedEvidence(report) {
     results[stage] = valid ? 'PASS' : 'FAIL'
     if (!valid) fail(`INVALID_STAGE_${stage.toUpperCase()}`)
   }
-  validatePassSwapEvidence(report?.stages?.pass_swap, fixture, fail)
-  validateStorageEvidence(report?.stages?.storage, fixture, fail)
+  validatePassSwapEvidence(report?.stages?.pass_swap, fixture, fail, notRun)
+  validateStorageEvidence(report?.stages?.storage, fixture, fail, notRun, blocked)
   const reportEvidence = report?.stages?.reporting?.reporting
-  if (!hasText(reportEvidence?.revision_id) || !hasText(reportEvidence?.artifact_reference_id)
+  if (!reportEvidence) {
+    notRun.add('reporting')
+  } else if (!hasText(reportEvidence?.revision_id) || !hasText(reportEvidence?.artifact_reference_id)
     || !reportEvidence?.immutable_revision_readback
     || reportEvidence.immutable_revision_readback.before_sha256 !== reportEvidence.immutable_revision_readback.after_sha256
     || !isSha256(reportEvidence.immutable_revision_readback.before_sha256)
@@ -125,13 +144,22 @@ export function assessCombinedEvidence(report) {
   }
   const delta = {
     A: ['attendance', 'actual_work', 'approval', 'payroll'],
-    B: ['import', 'calendar', 'segments', 'assignment'],
-    C: ['live_monitoring'],
+    B: ['import', 'calendar', 'segments', 'assignment', 'pass_swap'],
+    C: ['storage', 'live_monitoring'],
     D: ['approval', 'reporting'],
   }
   const deltas = Object.fromEntries(Object.entries(delta).map(([name, stages]) => [name,
     stages.every(stage => results[stage] === 'PASS') ? 'PASS'
       : stages.some(stage => results[stage] === 'FAIL') ? 'FAIL' : 'NOT RUN']))
-  return { schema: 'rc19-w4-combined-assessment/v1', stages: results, deltas,
-    status: errors.length ? 'FAIL' : Object.values(results).every(value => value === 'PASS') ? 'PASS' : 'NOT RUN', errors }
+  for (const stage of notRun) results[stage] = 'NOT RUN'
+  for (const stage of blocked) results[stage] = 'BLOCKED'
+  for (const [name, stageNames] of Object.entries(delta)) {
+    deltas[name] = stageNames.every(stage => results[stage] === 'PASS') ? 'PASS'
+      : stageNames.some(stage => results[stage] === 'FAIL') ? 'FAIL'
+        : stageNames.some(stage => results[stage] === 'BLOCKED') ? 'BLOCKED' : 'NOT RUN'
+  }
+  const status = errors.length ? 'FAIL'
+    : Object.values(results).some(value => value === 'BLOCKED') ? 'BLOCKED'
+      : Object.values(results).some(value => value === 'NOT RUN') ? 'NOT RUN' : 'PASS'
+  return { schema: 'rc19-w4-combined-assessment/v1', stages: results, deltas, status, errors }
 }

@@ -14,7 +14,7 @@ function complete() {
     actor_id: 'actor',
     request: { action, idempotency_key: key, request_id: 'request', payload: { segment_id: 'segment' } },
     response,
-    receipt: { actor_id: 'actor', action, idempotency_key: key, request_id: 'request',
+    receipt: { id: 'receipt-' + action, actor_id: 'actor', action, idempotency_key: key, request_id: 'request',
       request_payload: { segment_id: 'segment' }, response },
   })
   stages.pass_swap.pass_swap = {
@@ -23,6 +23,8 @@ function complete() {
       passOperation('approve', '22222222-2222-4222-8222-222222222222', { status: 'completed' }),
     ],
     same_key_replay_original: true,
+    same_key_replay_readback: true,
+    same_key_replay_response: { status: 'completed' },
     concurrent_waiters: 2,
     concurrent_winners: 1,
     history_sha256_before: 'b'.repeat(64),
@@ -78,6 +80,7 @@ test('PASS/Swap requires actor-bound receipts, retry, concurrency, segment readb
   const input = complete()
   input.stages.pass_swap.pass_swap.operations[0].receipt.request_payload.segment_id = 'other-segment'
   input.stages.pass_swap.pass_swap.same_key_replay_original = false
+  input.stages.pass_swap.pass_swap.same_key_replay_readback = false
   input.stages.pass_swap.pass_swap.downstream_readback.assignment_id = 'other-assignment'
   const result = assessCombinedEvidence(input)
   assert.equal(result.status, 'FAIL')
@@ -93,6 +96,20 @@ test('synthetic Storage and unlinked report artifacts cannot satisfy strict Comb
   input.stages.reporting.reporting.artifact_reference_readback.revision_id = 'other-revision'
   const result = assessCombinedEvidence(input)
   assert.equal(result.status, 'FAIL')
-  assert.ok(result.errors.includes('ACTUAL_STORAGE_PROVIDER_READBACK_UNPROVEN'))
+  assert.equal(result.stages.storage, 'BLOCKED')
   assert.ok(result.errors.includes('REPORT_REVISION_ARTIFACT_REFERENCE_UNPROVEN'))
+})
+
+test('missing criteria remain NOT RUN and synthetic provider evidence remains BLOCKED', () => {
+  const input = complete()
+  delete input.stages.pass_swap.pass_swap
+  input.stages.storage.storage.provider_scope = 'synthetic_adapter_not_G11'
+  input.stages.storage.storage.synthetic_adapter = true
+  const result = assessCombinedEvidence(input)
+  assert.equal(result.status, 'BLOCKED')
+  assert.equal(result.stages.pass_swap, 'NOT RUN')
+  assert.equal(result.stages.storage, 'BLOCKED')
+  assert.equal(result.deltas.B, 'NOT RUN')
+  assert.equal(result.deltas.C, 'BLOCKED')
+  assert.deepEqual(result.errors, [])
 })
