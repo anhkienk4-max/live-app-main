@@ -25,7 +25,7 @@ const ok = (result, code) => {
 test('D07: saved notes bind preview, report revisions, correction and fresh-session reads', async () => {
   const f = await createTemporalApprovalFixture()
   const { pool, creator, member, other } = f
-  let shift, staffingSegment, assignment, shiftDate, baselineBefore, baselineAfter
+  let shift, staffingSegment, assignment, shiftDate, baselineBefore, baselineAfter, setupReadback
   let stage = 'isolated_canonical_shift', reportId, noteId, failure, diagnostic, frozen, originalRevision, finalRevision, freshSession
   const cases = [], operations = [], negatives = [], apiObservations = []
   const rpc = async (actor, name, args) => {
@@ -75,24 +75,29 @@ test('D07: saved notes bind preview, report revisions, correction and fresh-sess
     const brand = ok(await f.service.from('brands').select('name').eq('id', f.brandId).single(), 'REPORT_FIXTURE_BRAND')
     const platform = ok(await f.service.from('platforms').select('name').eq('id', f.platformId).single(), 'REPORT_FIXTURE_PLATFORM')
     const parsed = normalizeScheduleImportResult(parseScheduleRows([{
-      Date: shiftDate, Time: '07:00 - 09:00', Brand: brand.name, Platform: platform.name,
+      Date: shiftDate, Time: '00:00 - 23:59', Brand: brand.name, Platform: platform.name,
       'Shift title': 'Independent report-note ' + f.marker, 'Execution Source': 'Internal',
-      Host: '', Support: '', Technical: '', 'Host count': 0, 'Support count': 0, 'Technical count': 1,
+      Host: '', Support: '', Technical: 'K01: Synthetic technical worker', 'Host count': 0, 'Support count': 0, 'Technical count': 1,
       custom_fields: { 'Khung nhân sự': 'K01 07:00 - 09:00 H0 T0 KT1', 'Số khung': '1' },
     }], { brands: new Map([[brand.name, f.brandId]]), platforms: new Map([[platform.name, f.platformId]]), campaigns: new Map() }))
     assert.deepEqual(parsed.errors, [])
     assert.equal(parsed.validShifts.length, 1)
+    stage = 'canonical_repository_create'
     const repository = createSupabaseShiftRepository(creator.client)
     shift = await repository.create(parsed.validShifts[0])
+    stage = 'canonical_agency_fixture'
     seedTemporalAgencyFixture({ databaseContainer: f.databaseContainer, marker: f.marker, shiftId: shift.id, brandId: f.brandId, shiftDate,
       actorIds: [f.leader.businessUserId, member.businessUserId, other.businessUserId] })
+    stage = 'canonical_segment_readback'
     const segments = (await pool.query('select id,start_at,end_at from public.shift_staffing_segments where shift_id=$1', [shift.id])).rows
     assert.equal(segments.length, 1)
     staffingSegment = segments[0]
     assert.equal(Date.parse(staffingSegment.start_at), Date.parse(shiftDate + 'T07:00:00+07:00'))
     assert.equal(Date.parse(staffingSegment.end_at), Date.parse(shiftDate + 'T09:00:00+07:00'))
-    const version = (await pool.query('select version from public.shifts where id=$1', [shift.id])).rows[0].version
-    assignment = ok(await creator.client.rpc('manual_assign_shift_staff_to_segment', {
+    setupReadback = (await pool.query(`select id,date,start_at,end_at,status,version,registration_locked,required_technical_count,authoritative_agency_id from public.shifts where id=$1`, [shift.id])).rows[0]
+    const version = setupReadback.version
+    stage = 'canonical_manual_assignment'
+    assignment = ok(await rpc(creator, 'manual_assign_shift_staff_to_segment', {
       p_shift_id: shift.id, p_user_id: member.businessUserId, p_role: 'technical', p_staffing_segment_id: staffingSegment.id,
       p_notes: 'Isolated saved-note/report actor assignment', p_expected_version: version,
     }), 'REPORT_FIXTURE_ASSIGNMENT')
@@ -100,6 +105,7 @@ test('D07: saved notes bind preview, report revisions, correction and fresh-sess
     assert.equal(registration.user_id, member.businessUserId)
     assert.equal(registration.staffing_segment_id, staffingSegment.id)
     assert.equal(registration.status, 'manually_assigned')
+    stage = 'canonical_completed_lifecycle'
     let current = await repository.getById(shift.id)
     for (const status of ['preparing', 'live', 'completed']) {
       current = await repository.update(shift.id, { status }, false, current.version)
@@ -252,16 +258,19 @@ test('D07: saved notes bind preview, report revisions, correction and fresh-sess
     failure = error
     diagnostic = { code: /^[A-Z0-9_]{3,100}$/u.test(error?.code ?? '') ? error.code : null,
       assertion_code: /^[A-Z0-9_]{3,100}$/u.test(error?.message ?? '') ? error.message : null,
+      wrapped_rpc_code: /^(REPORT_[A-Z_]+:[A-Z0-9]{5})$/u.exec(error?.actual?.message ?? '')?.[1] ?? null,
       expected: typeof error?.expected === 'number' ? error.expected : null, actual: typeof error?.actual === 'number' ? error.actual : null }
     console.error('REPORT_NOTE_FAILURE_STAGE=' + stage)
     throw error
   } finally {
     const persisted = await read()
+    if (baselineBefore && !baselineAfter) baselineAfter = hash(await readBaseline())
     mkdirSync(f.evidenceDir, { recursive: true })
     writeFileSync(join(f.evidenceDir, 'rc19-w4-report-note-' + f.marker + '.json'), JSON.stringify({
       schema: 'rc19-w4-report-note-snapshots/v1', status: failure ? 'FAIL' : 'SCOPED_PASS', application_sha: f.actualApplicationSha, runtime_marker: f.marker,
       module_sha256: createHash('sha256').update(readFileSync(new URL(import.meta.url))).digest('hex'), fixture_sha256: f.fixture_sha256,
       fixture: { shift_id: shift?.id ?? null, registration_id: assignment?.id ?? null, staffing_segment_id: staffingSegment?.id ?? null, report_id: reportId ?? null, note_id: noteId ?? null },
+      setup_readback: setupReadback ?? null,
       canonical_fixture_before_sha256: baselineBefore ?? null, canonical_fixture_after_sha256: baselineAfter ?? null,
       cases, operations, negatives, api_observations: apiObservations, fresh_session: freshSession ?? null, failure_stage: failure ? stage : null, diagnostic: diagnostic ?? null,
       postgres_readback: persisted, original_revision: originalRevision ?? null, final_revision: finalRevision ?? null,
