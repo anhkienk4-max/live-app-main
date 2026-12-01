@@ -1,0 +1,214 @@
+import assert from 'node:assert/strict'
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { createClient } from '@supabase/supabase-js'
+import { createTemporalApprovalFixture } from './rc19-w4-temporal-approval-fixture.mjs'
+import { createReportRevisionSnapshotHandler } from '../lib/server/reportRevisionSnapshotHandler.ts'
+
+const canonical = value => Array.isArray(value) ? value.map(canonical) : value !== null && typeof value === 'object'
+  ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value
+const hash = value => createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex')
+const ok = (result, code) => {
+  assert.ifError(result.error && new Error(code + ':' + result.error.code))
+  assert.ok(result.data, code + ':EMPTY')
+  return result.data
+}
+
+// Independent backend D07 supplement. Uses the existing marked PG17/Auth
+// fixture; no browser, provider transport, export download or full D07 claim.
+test('D07: saved notes bind preview, report revisions, correction and fresh-session reads', async () => {
+  const f = await createTemporalApprovalFixture()
+  const { pool, creator, member, other, shift, staffingSegment } = f
+  let stage = 'saved_note', reportId, noteId, failure, diagnostic, frozen, originalRevision, finalRevision, freshSession
+  const cases = [], operations = [], negatives = [], apiObservations = []
+  const rpc = async (actor, name, args) => {
+    const result = await actor.client.rpc(name, args)
+    operations.push({ rpc: name, actor_id: actor.businessUserId, auth_user_id: actor.authUserId,
+      action: args.p_action ?? args.p_event ?? null, expected_version: args.p_expected_version ?? null,
+      idempotency_key: args.p_idempotency_key ?? null, sqlstate: result.error?.code ?? null,
+      error_code: /^[A-Z0-9_]{3,100}$/u.test(result.error?.message ?? '') ? result.error.message : null,
+      response_version: result.data?.revisionVersion ?? result.data?.version_number ?? result.data?.note?.version ?? null,
+      replayed: result.data?.replayed ?? null })
+    return result
+  }
+  const read = async () => reportId ? (await pool.query(`select
+    (select to_jsonb(r) from public.reports r where r.id=$1) as report,
+    (select coalesce(jsonb_agg(to_jsonb(v) order by v.version),'[]'::jsonb) from public.report_revisions v where v.report_id=$1) as revisions,
+    (select coalesce(jsonb_agg(to_jsonb(s) order by s.revision_version),'[]'::jsonb) from private.rc19_report_revision_sources s where s.report_id=$1) as sources,
+    (select coalesce(jsonb_agg(to_jsonb(i) order by i.revision_version),'[]'::jsonb) from private.rc19_report_revision_idempotency i where i.report_id=$1) as receipts`, [reportId])).rows[0] : null
+  const get = async (actor, audience = 'internal', version) => {
+    const handler = createReportRevisionSnapshotHandler({ createClient: () => actor.client, resolveUser: f.resolveUser })
+    const request = new Request('http://127.0.0.1/api/reports/revision-snapshots?report_id=' + reportId + '&audience=' + audience + (version === undefined ? '' : '&revision_version=' + version), {
+      headers: actor.token ? { Authorization: 'Bearer ' + actor.token } : {},
+    })
+    const response = await handler.GET(request), body = await response.json()
+    apiObservations.push({ path: '/api/reports/revision-snapshots', actor_id: actor.token ? actor.businessUserId : null, auth_user_id: actor.token ? actor.authUserId : null, audience, revision_version: version ?? null, http_status: response.status, response: body })
+    return { status: response.status, body }
+  }
+  const noteTextA = 'Synthetic saved report note ' + randomUUID(), noteTextB = noteTextA + '; author factual correction'
+  let noteArgs, saveArgs
+  const noteFrom = snapshot => snapshot.notes.filter(n => n.noteId === noteId)
+  try {
+    noteArgs = { p_action: 'save_draft', p_note_id: null, p_expected_version: null, p_idempotency_key: randomUUID(),
+      p_shift_id: shift.id, p_business_date: f.shiftDate, p_category: 'normal', p_note: noteTextA,
+      p_actual_event_time: new Date(Date.parse(staffingSegment.start_at) + 600000).toISOString(),
+      p_affected_role: 'technical', p_affected_user_id: member.businessUserId,
+      p_staffing_segment_id: staffingSegment.id, p_canonical_incident_id: null }
+    const note = ok(await rpc(member, 'mutate_shift_operational_note_v1', noteArgs), 'REPORT_NOTE_SAVE')
+    noteId = note.note.id
+    stage = 'member_report_create'
+    const report = ok(await rpc(member, 'create_report', { p_data: { shift_id: shift.id, dashboard_platform: 'other', revenue: 12300, orders: 3 } }), 'REPORT_CREATE')
+    reportId = report.id
+    let persisted = await read()
+    assert.equal(persisted.report.submitted_by, member.businessUserId)
+    assert.equal(persisted.report.version_number, 1)
+    assert.equal(persisted.revisions.length, 1)
+    stage = 'saved_note_preview'
+    const preview = await get(creator)
+    assert.equal(preview.status, 200, 'REPORT_NOTE_PREVIEW_HTTP')
+    assert.equal(preview.body.data.reportId, reportId)
+    assert.equal(preview.body.data.shiftId, shift.id)
+    const previewNotes = noteFrom(preview.body.data.sourceSnapshot)
+    assert.equal(previewNotes.length, 1)
+    assert.equal(previewNotes[0].version, 1)
+    assert.equal(previewNotes[0].note, noteTextA)
+    assert.equal(previewNotes[0].staffingSegmentId, staffingSegment.id)
+    assert.equal(previewNotes[0].authorId, member.businessUserId)
+    stage = 'same_key_save_and_review'
+    saveArgs = { p_report_id: reportId, p_patch: { revenue: 12400 }, p_expected_version: 1,
+      p_reason: 'Member saves report before authorized review', p_event: 'save', p_idempotency_key: randomUUID() }
+    const saved = await Promise.all([rpc(member, 'update_report_with_revision_snapshot_v1', saveArgs), rpc(member, 'update_report_with_revision_snapshot_v1', saveArgs)])
+    const savedData = saved.map(r => ok(r, 'REPORT_NOTE_SAME_KEY_SAVE'))
+    assert.deepEqual(savedData.map(r => r.replayed).sort(), [false, true])
+    assert.ok(savedData.every(r => r.revisionVersion === 2 && r.revisionId === savedData[0].revisionId))
+    persisted = await read()
+    assert.equal(persisted.revisions.length, 2)
+    assert.equal(persisted.receipts.length, 1)
+    const inReview = ok(await rpc(creator, 'start_report_review', { p_report_id: reportId }), 'REPORT_START_REVIEW')
+    assert.equal(inReview.status, 'in_review')
+    assert.equal(inReview.version_number, 3)
+    const confirm = { p_report_id: reportId, p_patch: { status: 'confirmed', metrics_confirmed: true,
+      confirmed_at: new Date().toISOString(), confirmed_by: creator.businessUserId }, p_expected_version: 3,
+      p_reason: 'Admin confirms initial saved-note report', p_event: 'confirm', p_idempotency_key: randomUUID() }
+    const confirmed = ok(await rpc(creator, 'update_report_with_revision_snapshot_v1', confirm), 'REPORT_CONFIRM')
+    assert.equal(confirmed.revisionVersion, 4)
+    originalRevision = confirmed.revisionVersion
+    frozen = await read()
+    assert.equal(frozen.report.status, 'confirmed')
+    assert.equal(frozen.sources.length, 4)
+    assert.ok(frozen.sources.every(s => noteFrom(s.source_snapshot).length === 1 && noteFrom(s.source_snapshot)[0].version === 1 && noteFrom(s.source_snapshot)[0].note === noteTextA))
+    cases.push({ id: 'REPORT-NOTE-PREVIEW-SUBMIT', status: 'PASS', report_id: reportId, note_id: noteId,
+      note_version: 1, report_revision: originalRevision, same_key_receipts: 1, postgres_readback_sha256: hash(frozen) })
+    stage = 'later_note_correction'
+    const corrected = ok(await rpc(member, 'mutate_shift_operational_note_v1', { ...noteArgs, p_note_id: noteId, p_expected_version: 1, p_note: noteTextB, p_idempotency_key: randomUUID() }), 'REPORT_NOTE_CORRECTION')
+    assert.equal(corrected.note.version, 2)
+    assert.deepEqual(await read(), frozen, 'NOTE_EDIT_REWROTE_PRIOR_REPORT_SNAPSHOT')
+    const livePreview = await get(creator)
+    assert.equal(livePreview.status, 200)
+    assert.equal(noteFrom(livePreview.body.data.sourceSnapshot)[0].version, 2)
+    assert.equal(noteFrom(livePreview.body.data.sourceSnapshot)[0].note, noteTextB)
+    const locked = await rpc(creator, 'update_report_with_revision_snapshot_v1', { ...saveArgs, p_expected_version: 4, p_idempotency_key: randomUUID() })
+    assert.equal(locked.error?.code, 'P0001')
+    assert.equal(locked.error?.message, 'REPORT_CONFIRMED')
+    assert.deepEqual(await read(), frozen)
+    negatives.push({ id: 'CONFIRMED_EDIT_DENIAL', sqlstate: locked.error.code, error_code: locked.error.message, postgres_unchanged: true })
+    stage = 'authorized_reopen_and_reconfirm'
+    const reopened = ok(await rpc(creator, 'update_report_with_revision_snapshot_v1', {
+      p_report_id: reportId, p_patch: { status: 'reopened', metrics_confirmed: false }, p_expected_version: 4,
+      p_reason: 'Admin reopens to capture factual correction', p_event: 'reopen', p_idempotency_key: randomUUID(),
+    }), 'REPORT_REOPEN')
+    assert.equal(reopened.revisionVersion, 5)
+    const reconfirmed = ok(await rpc(creator, 'update_report_with_revision_snapshot_v1', {
+      ...confirm, p_expected_version: 5, p_reason: 'Admin confirms corrected source snapshot', p_idempotency_key: randomUUID(),
+    }), 'REPORT_RECONFIRM')
+    assert.equal(reconfirmed.revisionVersion, 6)
+    finalRevision = reconfirmed.revisionVersion
+    persisted = await read()
+    assert.deepEqual(persisted.sources.slice(0, 4), frozen.sources)
+    assert.deepEqual(persisted.revisions.slice(0, 4), frozen.revisions)
+    assert.equal(noteFrom(persisted.sources[5].source_snapshot)[0].version, 2)
+    assert.equal(noteFrom(persisted.sources[5].source_snapshot)[0].note, noteTextB)
+    assert.equal(persisted.receipts.length, 4)
+    cases.push({ id: 'REPORT-NOTE-CORRECTION-IMMUTABILITY', status: 'PASS', original_revision: originalRevision, corrected_revision: finalRevision,
+      original_sources_sha256: hash(frozen.sources), retained_sources_sha256: hash(persisted.sources.slice(0, 4)), postgres_readback_sha256: hash(persisted) })
+    stage = 'fresh_gotrue_revision_read_and_privacy'
+    const link = await f.service.auth.admin.generateLink({ type: 'magiclink', email: creator.email })
+    assert.ifError(link.error)
+    const client = createClient(process.env.RC19_W4_RUNTIME_URL, process.env.RC19_W4_RUNTIME_ANON_KEY, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } })
+    const signed = await client.auth.verifyOtp({ token_hash: link.data.properties.hashed_token, type: 'magiclink' })
+    assert.ifError(signed.error)
+    const verified = await client.auth.getUser()
+    assert.ifError(verified.error)
+    assert.equal(verified.data.user.id, creator.authUserId)
+    const sessionId = token => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).session_id
+    const oldSessionId = sessionId(creator.token), newSessionId = sessionId(signed.data.session.access_token)
+    assert.notEqual(oldSessionId, newSessionId)
+    const sessionRows = (await pool.query('select id,user_id from auth.sessions where id=any($1::uuid[]) order by id', [[oldSessionId, newSessionId]])).rows
+    assert.equal(sessionRows.length, 2)
+    assert.ok(sessionRows.every(r => r.user_id === creator.authUserId))
+    const fresh = { ...creator, client, token: signed.data.session.access_token }
+    const oldView = await get(fresh, 'internal', originalRevision), newView = await get(fresh, 'internal', finalRevision)
+    assert.equal(oldView.status, 200)
+    assert.equal(newView.status, 200)
+    assert.equal(oldView.body.data.revisionId, persisted.sources[3].report_revision_id)
+    assert.deepEqual(oldView.body.data.sourceSnapshot, frozen.sources[3].source_snapshot)
+    assert.deepEqual(newView.body.data.sourceSnapshot, persisted.sources[5].source_snapshot)
+    const external = await get(fresh, 'external', originalRevision)
+    assert.equal(external.status, 200)
+    assert.deepEqual(external.body.data.externalProjection, frozen.sources[3].external_projection)
+    const externalBytes = JSON.stringify(external.body.data)
+    for (const privateValue of [noteId, noteTextA, noteTextB, member.businessUserId, staffingSegment.id]) assert.equal(externalBytes.includes(privateValue), false, 'REPORT_EXTERNAL_PERSONNEL_LEAK')
+    const memberInternal = await get(member), wrongMember = await get(other, 'external'), anonymous = await get({ ...creator, token: null })
+    assert.equal(memberInternal.status, 403)
+    assert.equal(wrongMember.status, 404)
+    assert.equal(anonymous.status, 401)
+    negatives.push({ id: 'MEMBER_INTERNAL_SNAPSHOT_DENIAL', http_status: memberInternal.status },
+      { id: 'UNASSIGNED_MEMBER_READ_DENIAL', http_status: wrongMember.status }, { id: 'ANONYMOUS_READ_DENIAL', http_status: anonymous.status })
+    stage = 'receipt_and_version_negative_assertions'
+    const replay = ok(await rpc(member, 'update_report_with_revision_snapshot_v1', saveArgs), 'REPORT_SAVE_REPLAY')
+    assert.equal(replay.replayed, true)
+    assert.equal(replay.revisionVersion, 2)
+    const changed = await rpc(member, 'update_report_with_revision_snapshot_v1', { ...saveArgs, p_patch: { revenue: 99999 } })
+    assert.equal(changed.error?.code, '22023')
+    assert.equal(changed.error?.message, 'REPORT_IDEMPOTENCY_CONFLICT')
+    const wrong = await rpc(other, 'update_report_with_revision_snapshot_v1', { ...saveArgs, p_expected_version: 6, p_idempotency_key: randomUUID() })
+    assert.equal(wrong.error?.code, '42501')
+    const stale = await rpc(creator, 'update_report_with_revision_snapshot_v1', { ...confirm, p_expected_version: 5, p_idempotency_key: randomUUID() })
+    assert.equal(stale.error?.code, 'P0001')
+    assert.equal(stale.error?.message, 'REPORT_VERSION_CONFLICT')
+    assert.deepEqual(await read(), persisted, 'REPORT_NEGATIVES_OR_REPLAY_MUTATED_HISTORY')
+    negatives.push({ id: 'CHANGED_PAYLOAD_SAME_KEY', sqlstate: changed.error.code, postgres_unchanged: true },
+      { id: 'WRONG_ACTOR_WRITE_DENIAL', sqlstate: wrong.error.code, postgres_unchanged: true },
+      { id: 'STALE_VERSION_DENIAL', sqlstate: stale.error.code, error_code: stale.error.message, postgres_unchanged: true })
+    freshSession = { actor_id: creator.businessUserId, auth_user_id: creator.authUserId, old_session_sha256: hash(oldSessionId), new_session_sha256: hash(newSessionId),
+      postgres_session_readback: sessionRows.map(r => ({ session_sha256: hash(r.id), user_id: r.user_id })),
+      original_revision_id: oldView.body.data.revisionId, corrected_revision_id: newView.body.data.revisionId,
+      original_api_snapshot_sha256: hash(oldView.body.data.sourceSnapshot), original_pg_snapshot_sha256: hash(frozen.sources[3].source_snapshot),
+      corrected_api_snapshot_sha256: hash(newView.body.data.sourceSnapshot), corrected_pg_snapshot_sha256: hash(persisted.sources[5].source_snapshot),
+      external_personnel_data_absent: true, handler_transport: 'in_process_real_handler_real_GoTrue_PostgREST' }
+    cases.push({ id: 'REPORT-NOTE-RELOGIN-REPLAY-PRIVACY', status: 'PASS', original_revision: originalRevision, corrected_revision: finalRevision,
+      receipt_count: persisted.receipts.length, revision_count: persisted.revisions.length, source_count: persisted.sources.length, postgres_unchanged: true })
+  } catch (error) {
+    failure = error
+    diagnostic = { code: /^[A-Z0-9_]{3,100}$/u.test(error?.code ?? '') ? error.code : null,
+      assertion_code: /^[A-Z0-9_]{3,100}$/u.test(error?.message ?? '') ? error.message : null,
+      expected: typeof error?.expected === 'number' ? error.expected : null, actual: typeof error?.actual === 'number' ? error.actual : null }
+    console.error('REPORT_NOTE_FAILURE_STAGE=' + stage)
+    throw error
+  } finally {
+    const persisted = await read()
+    mkdirSync(f.evidenceDir, { recursive: true })
+    writeFileSync(join(f.evidenceDir, 'rc19-w4-report-note-' + f.marker + '.json'), JSON.stringify({
+      schema: 'rc19-w4-report-note-snapshots/v1', status: failure ? 'FAIL' : 'SCOPED_PASS', application_sha: f.actualApplicationSha, runtime_marker: f.marker,
+      module_sha256: createHash('sha256').update(readFileSync(new URL(import.meta.url))).digest('hex'), fixture_sha256: f.fixture_sha256,
+      fixture: { shift_id: shift.id, registration_id: f.assignment.id, staffing_segment_id: staffingSegment.id, report_id: reportId ?? null, note_id: noteId ?? null },
+      cases, operations, negatives, api_observations: apiObservations, fresh_session: freshSession ?? null, failure_stage: failure ? stage : null, diagnostic: diagnostic ?? null,
+      postgres_readback: persisted, original_revision: originalRevision ?? null, final_revision: finalRevision ?? null,
+      original_source_fingerprint: frozen ? hash(frozen.sources) : null, original_source_fingerprint_after: frozen && persisted ? hash(persisted.sources.slice(0, frozen.sources.length)) : null,
+      browser_executed: false, export_download_executed: false, full_D07: false, full_06_03: false, credentials_included: false,
+    }, null, 2) + '\n', { flag: 'wx' })
+    await pool.end()
+  }
+})

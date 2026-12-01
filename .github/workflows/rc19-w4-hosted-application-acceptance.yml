@@ -75,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$TARGETED_BATCH" in
-            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|NOTE_REVIEW_REASONS_ONLY|REMAINING_CONTRACTS_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
+            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|NOTE_REVIEW_REASONS_ONLY|REMAINING_CONTRACTS_ONLY|REPORT_NOTE_SNAPSHOTS_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
             *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
           esac
           [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
@@ -152,6 +152,10 @@ jobs:
             install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
             install -D tests/rc19-w4-rollback-swap-contract.integration.mjs "$app_dir/tests/rc19-w4-rollback-swap-contract.integration.mjs"
             install -D scripts/rc19-w4-swap-recovery-fixture.mjs "$app_dir/scripts/rc19-w4-swap-recovery-fixture.mjs"
+          fi
+          if [[ "$TARGETED_BATCH" == "REPORT_NOTE_SNAPSHOTS_ONLY" ]]; then
+            install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
+            install -D tests/rc19-w4-report-note-snapshots.integration.mjs "$app_dir/tests/rc19-w4-report-note-snapshots.integration.mjs"
           fi
           if [[ "$TARGETED_BATCH" == "NOTE_REVIEW_REASONS_ONLY" || "$TARGETED_BATCH" == "REMAINING_CONTRACTS_ONLY" ]]; then
             install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
@@ -1063,6 +1067,48 @@ jobs:
               [[ "$complete" == true ]] || exit 1
               exit 0
             fi
+          fi
+
+          if [[ "$TARGETED_BATCH" == "REPORT_NOTE_SNAPSHOTS_ONLY" ]]; then
+            [[ "$DIAGNOSTIC_ONLY" == true && "$RUN_BROWSER_UAT" == false && "$DIAGNOSTIC_BROWSER_UAT" == false && -z "$REQUESTED_BROWSER_GREP" ]] || exit 1
+            export RC19_W4_TEMPORAL_APPLICATION_SHA="$EXPECTED_APPLICATION_SHA"
+            export RC19_W4_TEMPORAL_EVIDENCE_DIR="$RUNNER_TEMP/rc19-w4-report-note"
+            mkdir -p "$RC19_W4_TEMPORAL_EVIDENCE_DIR"
+            module="$PWD/tests/rc19-w4-report-note-snapshots.integration.mjs"
+            module_hash="$(sha256sum "$module" | cut -d' ' -f1)"
+            fixture_hash="$(sha256sum tests/rc19-w4-temporal-approval-fixture.mjs | cut -d' ' -f1)"
+            node --check "$module"
+            pnpm exec eslint "$module" --no-warn-ignored --max-warnings=0
+            probe_exit=0
+            pnpm exec node --import "$PWD/tests/typescript-alias-loader.mjs" --test --test-isolation=none "$module" > "$RUNNER_TEMP/rc19-w4-report-note.tap" 2>&1 || probe_exit=$?
+            evidence="$(find "$RC19_W4_TEMPORAL_EVIDENCE_DIR" -maxdepth 1 -type f -name 'rc19-w4-report-note-*.json' -print -quit)"
+            complete=false
+            if [[ -n "$evidence" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" --arg fixture "$fixture_hash" '
+              .schema=="rc19-w4-report-note-snapshots/v1" and .application_sha==$sha and .runtime_marker==$marker and .module_sha256==$digest and .fixture_sha256==$fixture and
+              .browser_executed==false and .export_download_executed==false and .full_D07==false and .full_06_03==false and .credentials_included==false
+            ' "$evidence" > /dev/null; then
+              if [[ "$probe_exit" -eq 0 ]] && jq -e '
+                . as $r | .status=="SCOPED_PASS" and .failure_stage==null and
+                ([.cases[].id]|sort)==(["REPORT-NOTE-PREVIEW-SUBMIT","REPORT-NOTE-CORRECTION-IMMUTABILITY","REPORT-NOTE-RELOGIN-REPLAY-PRIVACY"]|sort) and all(.cases[];.status=="PASS") and
+                .postgres_readback.report.id==.fixture.report_id and .postgres_readback.report.shift_id==.fixture.shift_id and .postgres_readback.report.version_number==6 and .postgres_readback.report.status=="confirmed" and
+                (.postgres_readback.revisions|length)==6 and (.postgres_readback.sources|length)==6 and (.postgres_readback.receipts|length)==4 and
+                .original_revision==4 and .final_revision==6 and
+                all(.postgres_readback.sources[];.report_id==$r.fixture.report_id and (.source_snapshot.notes|map(select(.noteId==$r.fixture.note_id and .staffingSegmentId==$r.fixture.staffing_segment_id))|length)==1) and
+                .original_source_fingerprint==.original_source_fingerprint_after and (.original_source_fingerprint|test("^[a-f0-9]{64}$")) and
+                (.negatives|length)==7 and ([.negatives[]|select(.http_status!=null)|.http_status]|sort)==[401,403,404] and
+                ([.negatives[]|select(.sqlstate!=null)|.sqlstate]|sort)==(["P0001","P0001","22023","42501"]|sort) and all(.negatives[]|select(.sqlstate!=null);.postgres_unchanged==true) and
+                .fresh_session.original_api_snapshot_sha256==.fresh_session.original_pg_snapshot_sha256 and .fresh_session.corrected_api_snapshot_sha256==.fresh_session.corrected_pg_snapshot_sha256 and
+                .fresh_session.external_personnel_data_absent==true and .fresh_session.old_session_sha256!=.fresh_session.new_session_sha256 and
+                (.fresh_session.postgres_session_readback|length)==2 and all(.fresh_session.postgres_session_readback[];.user_id==$r.fresh_session.auth_user_id) and
+                ([.fresh_session.postgres_session_readback[].session_sha256]|sort)==([.fresh_session.old_session_sha256,.fresh_session.new_session_sha256]|sort)
+              ' "$evidence" > /dev/null; then complete=true; fi
+              jq --arg complete "$complete" --argjson exit_code "$probe_exit" --slurpfile evidence "$evidence" '.scope="report-note-revision-backend-supplement" | .strict_acceptance=false | .steps.report_note={status:(if $complete=="true" then "SCOPED_PASS" else "FAIL" end),exit_code:$exit_code,evidence:$evidence[0]} | .steps.application={status:"not_run",reason:"BOUNDED_REPORT_NOTE_BACKEND_SUPPLEMENT"}' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-report-note-final.json"
+            else
+              jq --argjson exit_code "$probe_exit" '.scope="report-note-revision-backend-supplement" | .strict_acceptance=false | .steps.report_note={status:"FAIL",code:"MISSING_OR_INVALID_REPORT_NOTE_EVIDENCE",exit_code:$exit_code}' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-report-note-final.json"
+            fi
+            mv "$RUNNER_TEMP/rc19-w4-report-note-final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+            [[ "$complete" == true ]] || exit 1
+            exit 0
           fi
 
           if [[ "$TARGETED_BATCH" == "NOTE_REVIEW_REASONS_ONLY" || "$TARGETED_BATCH" == "REMAINING_CONTRACTS_ONLY" ]]; then
@@ -2616,7 +2662,7 @@ jobs:
           value=json.loads(path.read_text()) if path.is_file() else {}
           result=fields(value,["application_sha","harness_sha","scope"])
           result["steps"]={}
-          for name in ("combined_lifecycle","swap_overnight","swap_supplements","swap_distinct_keys","rollback_swap","note_review","next"):
+          for name in ("combined_lifecycle","swap_overnight","swap_supplements","swap_distinct_keys","rollback_swap","note_review","report_note","next"):
               item=value.get("steps",{}).get(name,{})
               result["steps"][name]=fields(item,["status","failure_stage","safe_error_code","exit_code","reason","prior_run_id"])
               if isinstance(item.get("diagnostic"),dict):

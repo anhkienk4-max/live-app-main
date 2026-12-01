@@ -67,6 +67,9 @@ Source comparison, 2026-11-30 ICT (read-only, no runtime or deployment action):
 
 Do not re-grant these retired entrypoints, remove receipt checks, reset the migration ledger, or apply destructive down migrations to make an old app work. Do not claim that a compatible unique index makes the full application compatible.
 
+Actual bounded contract evidence: [hosted46592170494](https://github.com/anhkienk4-max/live-app-main/actions/runs/46592170494), artifact15459393953, appd4c493cd/harness67b08af4, markerRC19_W4_APPLICATION_46592170494_1. All9 retired overloads lack effective authenticated EXECUTE; all5 old-client calls return42501 with unchanged independent PG fingerprints. Current receipt client completes exact-segment replacement with1 request/3 receipts/1 approved recipient; same-key replay through a distinct real GoTrue session preserves the entire roster/request/receipt fingerprint. See `docs/rc19/W4_SWAP_RECOVERY_RUNTIME_RECEIPT.json`. This proves old-client incompatibility and current-contract session replay on a fresh marked disposable runtime. It does not attest a deployed rollback candidate, deployment ID, historical-compatible database, restoreability or full07.07. Recovery and Production remain NO-GO.
+
+
 Required recovery decision before any migration or production release:
 1. Verify the actual current alias/deployment ID, complete build SHA, intended database project and exact migration ledger. Preserve the current live deployment reference; do not use a stale hardcoded ID.
 2. Identify an already retained, exact-SHA rollback candidate with the new receipt contract and other changed DB/API contracts. If none exists, use an explicitly reviewed forward-fix plan; an untested older build is not an approved rollback option.
