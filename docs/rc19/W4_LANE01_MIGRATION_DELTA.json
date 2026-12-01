@@ -159,9 +159,9 @@
       {
         "version": "20261201120000",
         "file": "supabase/migrations/20261201120000_rc19_w4_pass_swap_preparing_eligibility.sql",
-        "size_bytes": 41445,
-        "git_blob": "d6fb29d6f2e87c25f4cfc7c686d1a96c164df042",
-        "sha256": "0ff50d049aa744b448a4fd28c646724ddc1d43ceb50df5bfe0e7ac7e9039bca2",
+        "size_bytes": 41446,
+        "git_blob": "767d1590cc5415191daae1cf5288d30efcb85f7f",
+        "sha256": "de3e9ca657184671a18737fe96b2556b843c0e063c7f7d49e9a62609e64e406d",
         "dependencies_before": [
           "20261126150000_rc19_w4_segment_aware_pass_swap",
           "20261127100000_rc19_w4_segment_aware_swap_receipts"

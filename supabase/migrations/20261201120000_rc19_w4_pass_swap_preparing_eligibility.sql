@@ -1,7 +1,8 @@
+BEGIN;
+
 -- RC19 W4: automatic registration scheduling may move an unstarted shift to preparing before the Issue #93 PASS cutoff.
 -- PASS/Exchange remain available in scheduled or preparing only while the actual shift start is in the future.
 -- Existing Daily/Campaign timing, authorization, receipt wrappers, segment checks and no-live guards remain authoritative.
-BEGIN;
 
 
 CREATE OR REPLACE FUNCTION public.get_swap_exchange_candidates_v2(
