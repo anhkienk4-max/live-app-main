@@ -835,6 +835,48 @@ test('Drive probe fails closed without reading or trashing unverified provider m
   }
 })
 
+test('Drive probe never interprets a foreign provider receipt as a Google Drive cleanup target', async () => {
+  const bytes = new TextEncoder().encode('ADA Ops RC19 synthetic Drive probe. No business or personal data.\n')
+  const storageState = probeStorage(bytes)
+  const dbState = probeClient(true)
+  let fileMetadataCalls = 0
+  const storage = {
+    ...storageState.storage,
+    async upload(input: FileUploadInput) {
+      const result = await storageState.storage.upload(input)
+      return { asset: { ...result.asset, provider: 'one_drive' } }
+    },
+    async getMetadata(reference: string | { external_file_id: string }) {
+      if (typeof reference !== 'string') fileMetadataCalls += 1
+      return storageState.storage.getMetadata(reference)
+    },
+  }
+  const handler = createOperationalStorageDriveProbeHandler({
+    env: { RC19_STORAGE_DRIVE_PROBE_ENABLED: 'true' },
+    createClient: () => dbState.client,
+    resolveUser: async () => ({ id: 'admin-auth', systemPermission: 'admin', businessUserId: 'admin' }),
+    storage: storage as never,
+  })
+  const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' }, body: JSON.stringify({ mode: 'upload_readback' }),
+  }))
+  assert.equal(response.status, 502)
+  const result = await response.json()
+  assert.equal(result.error.code, 'STORAGE_PROBE_UPLOAD_PROVIDER_MISMATCH')
+  assert.equal(result.provider_file_id, null)
+  assert.equal(result.provider_parent_id, null)
+  assert.equal(result.readback_verified, false)
+  assert.equal(result.cleanup_status, 'pending_reconciliation')
+  assert.equal(storageState.uploads, 1)
+  assert.equal(fileMetadataCalls, 0)
+  assert.equal(storageState.reads, 0)
+  assert.equal(storageState.deletes, 0)
+  assert.equal(dbState.updated[0]?.status, 'failed')
+  assert.equal(dbState.updated[0]?.provider_file_id, null)
+  assert.equal(dbState.updated[0]?.provider_parent_id, null)
+  assert.equal(dbState.updated[0]?.cleanup_status, 'pending_reconciliation')
+})
+
 test('Drive probe rejects an unknown or trashed UAT folder before any upload', async () => {
   const bytes = new TextEncoder().encode('ADA Ops RC19 synthetic Drive probe. No business or personal data.\n')
   for (const trashed of [undefined, true]) {

@@ -136,10 +136,15 @@ export function createOperationalStorageDriveProbeHandler(dependencies: {
             external_parent_id: UAT_FOLDER_ID,
             destination: { provider: 'google_drive', external_folder_id: UAT_FOLDER_ID },
           })
+          cleanupStatus = 'pending_reconciliation'
+          // A foreign provider ID is not a Google Drive file reference. Never
+          // persist or use it for Drive metadata lookup or failure cleanup.
+          if (uploaded.asset.provider !== 'google_drive') {
+            throw new Error('STORAGE_PROBE_UPLOAD_PROVIDER_MISMATCH')
+          }
           providerFileId = uploaded.asset.external_file_id
           providerParentId = uploaded.asset.external_parent_id ?? null
-          cleanupStatus = 'pending_reconciliation'
-          if (!providerFileId || uploaded.asset.provider !== 'google_drive' || providerParentId !== UAT_FOLDER_ID) {
+          if (!providerFileId || providerParentId !== UAT_FOLDER_ID) {
             throw new Error('STORAGE_PROBE_UPLOAD_PARENT_MISMATCH')
           }
 
