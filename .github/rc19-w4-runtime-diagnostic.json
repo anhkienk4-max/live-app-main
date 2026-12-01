@@ -1,10 +1,10 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "dd1248be3bcc8198994e38f52023f0ab2a134fb5",
-  "harness_sha": "616d1e2ad04409663e5aec1b3896975ae01cad6e",
+  "application_sha": "55cd6da69e41884e4f153e67834c5380099bcd28",
+  "harness_sha": "863279fbe6471e8cb76cfb8c8a39efa015c99b8e",
   "browser_uat_requested": false,
-  "targeted_batch": "SWAP_DISTINCT_KEYS_ONLY",
+  "targeted_batch": "REMAINING_CONTRACTS_ONLY",
   "browser_grep": "",
-  "diagnostic_id": "RC19-W4-SWAP-DISTINCT-KEYS-20261201"
+  "diagnostic_id": "RC19-W4-REMAINING-NOTE-RECOVERY-20261201"
 }
