@@ -1093,6 +1093,7 @@ jobs:
                 .postgres_readback.report.id==.fixture.report_id and .postgres_readback.report.shift_id==.fixture.shift_id and .postgres_readback.report.version_number==6 and .postgres_readback.report.status=="confirmed" and
                 (.postgres_readback.revisions|length)==6 and (.postgres_readback.sources|length)==6 and (.postgres_readback.receipts|length)==4 and
                 .original_revision==4 and .final_revision==6 and
+                (.canonical_fixture_before_sha256|test("^[a-f0-9]{64}$")) and .canonical_fixture_before_sha256==.canonical_fixture_after_sha256 and
                 all(.postgres_readback.sources[];.report_id==$r.fixture.report_id and (.source_snapshot.notes|map(select(.noteId==$r.fixture.note_id and .staffingSegmentId==$r.fixture.staffing_segment_id))|length)==1) and
                 .original_source_fingerprint==.original_source_fingerprint_after and (.original_source_fingerprint|test("^[a-f0-9]{64}$")) and
                 (.negatives|length)==7 and ([.negatives[]|select(.http_status!=null)|.http_status]|sort)==[401,403,404] and

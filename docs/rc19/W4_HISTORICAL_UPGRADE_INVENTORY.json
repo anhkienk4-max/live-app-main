@@ -1428,7 +1428,8 @@
       "execution_order": 38,
       "previous_ordered_version": "20261130120000",
       "historical_upgrade": "NOT_RUN",
-      "fresh_runtime_receipt": "NOT_RUN"
+      "fresh_runtime_receipt": "observed",
+      "fresh_runtime_evidence": "docs/rc19/W4_NOTE_REVIEW_REASON_RUNTIME_RECEIPT.json"
     }
   ],
   "limitations": [
@@ -1436,9 +1437,35 @@
     "Execution order is chronological, not independent proof of semantic dependencies or historical schema compatibility.",
     "Existing 13-file production CLI allowlist is intentionally untouched; this is not a cutover manifest or authorization.",
     "Do not include disposable bridges or historical aliases in forward application. No receipt repairs, managed Auth schema edits, backup or restore authorized.",
-    "Historical compatible baseline and exact receipt SQL provenance, GoTrue 42703 and rollback/retry on all forward migrations remain required."
+    "Historical compatible baseline and exact receipt SQL provenance, GoTrue 42703 and rollback/retry on all forward migrations remain required.",
+    "The frozen fresh_runtime record and its Git-tree delta remain unchanged. Additional fresh runtime evidence records later source/receipt-version execution separately; it does not promote historical upgrade or full-row statement equality."
   ],
   "source_migrations_not_covered_by_retained_runtime": [
     "20261201053955"
+  ],
+  "additional_fresh_runtime_evidence": [
+    {
+      "run_id": 46589355516,
+      "artifact_id": 15457899956,
+      "artifact_zip_sha256": "e9257f1e0a0c6a35ece255a8f5daed0b5cafdeccf9cbbe79dbdf1e425cdf0a7e",
+      "application_sha": "d4c493cd5b7a943718c3a27d7279d836a9853876",
+      "harness_sha": "bccbc01f5f53ee1d630c9c7114dfbca107adf128",
+      "runtime_marker": "RC19_W4_APPLICATION_46589355516_1",
+      "canonical_files_sha256_verified": 157,
+      "canonical_receipts": 157,
+      "total_receipts": 160,
+      "bridge_versions": [
+        "20261011092014",
+        "20261103195518",
+        "20261108135225"
+      ],
+      "latest": "20261201053955",
+      "exact_version_set_verified": true,
+      "new_function_authenticated_acceptance": "SCOPED_PASS",
+      "full_row_receipt_parity_proven": false,
+      "historical_upgrade_proven": false,
+      "evidence_file": "docs/rc19/W4_NOTE_REVIEW_REASON_RUNTIME_RECEIPT.json",
+      "scope": "additional fresh marked disposable replay, not historical baseline or strict CLI receipt parity"
+    }
   ]
 }

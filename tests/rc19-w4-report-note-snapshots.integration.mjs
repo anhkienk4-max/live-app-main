@@ -6,6 +6,10 @@ import { test } from 'node:test'
 import { createClient } from '@supabase/supabase-js'
 import { createTemporalApprovalFixture } from './rc19-w4-temporal-approval-fixture.mjs'
 import { createReportRevisionSnapshotHandler } from '../lib/server/reportRevisionSnapshotHandler.ts'
+import { seedTemporalAgencyFixture } from './rc19-w4-temporal-agency-fixture.mjs'
+import { createSupabaseShiftRepository } from '../lib/services/supabaseShiftService.ts'
+import { parseScheduleRows } from '../lib/utils/excelUtils.ts'
+import { normalizeScheduleImportResult } from '../lib/utils/scheduleImportPreview.ts'
 
 const canonical = value => Array.isArray(value) ? value.map(canonical) : value !== null && typeof value === 'object'
   ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value
@@ -20,8 +24,9 @@ const ok = (result, code) => {
 // fixture; no browser, provider transport, export download or full D07 claim.
 test('D07: saved notes bind preview, report revisions, correction and fresh-session reads', async () => {
   const f = await createTemporalApprovalFixture()
-  const { pool, creator, member, other, shift, staffingSegment } = f
-  let stage = 'saved_note', reportId, noteId, failure, diagnostic, frozen, originalRevision, finalRevision, freshSession
+  const { pool, creator, member, other } = f
+  let shift, staffingSegment, assignment, shiftDate, baselineBefore, baselineAfter
+  let stage = 'isolated_canonical_shift', reportId, noteId, failure, diagnostic, frozen, originalRevision, finalRevision, freshSession
   const cases = [], operations = [], negatives = [], apiObservations = []
   const rpc = async (actor, name, args) => {
     const result = await actor.client.rpc(name, args)
@@ -33,6 +38,12 @@ test('D07: saved notes bind preview, report revisions, correction and fresh-sess
       replayed: result.data?.replayed ?? null })
     return result
   }
+  const readBaseline = async () => (await pool.query(`select
+    (select to_jsonb(s) from public.shifts s where s.id=$1) as shift,
+    (select coalesce(jsonb_agg(to_jsonb(a) order by a.id),'[]'::jsonb) from public.workforce_actual_segments a where a.shift_id=$1) as actuals,
+    (select coalesce(jsonb_agg(to_jsonb(r) order by r.id),'[]'::jsonb) from public.reports r where r.shift_id=$1) as reports,
+    (select coalesce(jsonb_agg(to_jsonb(v) order by v.report_id,v.version),'[]'::jsonb) from public.report_revisions v join public.reports r on r.id=v.report_id where r.shift_id=$1) as revisions,
+    (select coalesce(jsonb_agg(to_jsonb(x) order by x.report_id,x.revision_version),'[]'::jsonb) from private.rc19_report_revision_sources x join public.reports r on r.id=x.report_id where r.shift_id=$1) as sources`, [f.shift.id])).rows[0]
   const read = async () => reportId ? (await pool.query(`select
     (select to_jsonb(r) from public.reports r where r.id=$1) as report,
     (select coalesce(jsonb_agg(to_jsonb(v) order by v.version),'[]'::jsonb) from public.report_revisions v where v.report_id=$1) as revisions,
@@ -51,8 +62,53 @@ test('D07: saved notes bind preview, report revisions, correction and fresh-sess
   let noteArgs, saveArgs
   const noteFrom = snapshot => snapshot.notes.filter(n => n.noteId === noteId)
   try {
+    const baseline = await readBaseline()
+    assert.equal(baseline.actuals.length, 1)
+    assert.equal(baseline.actuals[0].review_status, 'approved')
+    assert.equal(baseline.reports.length, 1)
+    assert.equal(baseline.reports[0].status, 'confirmed')
+    baselineBefore = hash(baseline)
+    // The shared fixture already owns a confirmed report. Do not delete,
+    // reopen, transfer its submitter or bypass create_report's unique guard.
+    // A different past business date also avoids changing cross-parent policy.
+    shiftDate = new Date(Date.parse(f.shiftDate + 'T12:00:00+07:00') - 86400000).toISOString().slice(0, 10)
+    const brand = ok(await f.service.from('brands').select('name').eq('id', f.brandId).single(), 'REPORT_FIXTURE_BRAND')
+    const platform = ok(await f.service.from('platforms').select('name').eq('id', f.platformId).single(), 'REPORT_FIXTURE_PLATFORM')
+    const parsed = normalizeScheduleImportResult(parseScheduleRows([{
+      Date: shiftDate, Time: '07:00 - 09:00', Brand: brand.name, Platform: platform.name,
+      'Shift title': 'Independent report-note ' + f.marker, 'Execution Source': 'Internal',
+      Host: '', Support: '', Technical: '', 'Host count': 0, 'Support count': 0, 'Technical count': 1,
+      custom_fields: { 'Khung nhân sự': 'K01 07:00 - 09:00 H0 T0 KT1', 'Số khung': '1' },
+    }], { brands: new Map([[brand.name, f.brandId]]), platforms: new Map([[platform.name, f.platformId]]), campaigns: new Map() }))
+    assert.deepEqual(parsed.errors, [])
+    assert.equal(parsed.validShifts.length, 1)
+    const repository = createSupabaseShiftRepository(creator.client)
+    shift = await repository.create(parsed.validShifts[0])
+    seedTemporalAgencyFixture({ databaseContainer: f.databaseContainer, marker: f.marker, shiftId: shift.id, brandId: f.brandId, shiftDate,
+      actorIds: [f.leader.businessUserId, member.businessUserId, other.businessUserId] })
+    const segments = (await pool.query('select id,start_at,end_at from public.shift_staffing_segments where shift_id=$1', [shift.id])).rows
+    assert.equal(segments.length, 1)
+    staffingSegment = segments[0]
+    assert.equal(Date.parse(staffingSegment.start_at), Date.parse(shiftDate + 'T07:00:00+07:00'))
+    assert.equal(Date.parse(staffingSegment.end_at), Date.parse(shiftDate + 'T09:00:00+07:00'))
+    const version = (await pool.query('select version from public.shifts where id=$1', [shift.id])).rows[0].version
+    assignment = ok(await creator.client.rpc('manual_assign_shift_staff_to_segment', {
+      p_shift_id: shift.id, p_user_id: member.businessUserId, p_role: 'technical', p_staffing_segment_id: staffingSegment.id,
+      p_notes: 'Isolated saved-note/report actor assignment', p_expected_version: version,
+    }), 'REPORT_FIXTURE_ASSIGNMENT')
+    const registration = (await pool.query('select id,user_id,staffing_segment_id,status from public.shift_registrations where id=$1', [assignment.id])).rows[0]
+    assert.equal(registration.user_id, member.businessUserId)
+    assert.equal(registration.staffing_segment_id, staffingSegment.id)
+    assert.equal(registration.status, 'manually_assigned')
+    let current = await repository.getById(shift.id)
+    for (const status of ['preparing', 'live', 'completed']) {
+      current = await repository.update(shift.id, { status }, false, current.version)
+      assert.equal(current.status, status)
+    }
+    assert.equal((await pool.query('select count(*)::integer as count from public.reports where shift_id=$1', [shift.id])).rows[0].count, 0)
+    stage = 'saved_note'
     noteArgs = { p_action: 'save_draft', p_note_id: null, p_expected_version: null, p_idempotency_key: randomUUID(),
-      p_shift_id: shift.id, p_business_date: f.shiftDate, p_category: 'normal', p_note: noteTextA,
+      p_shift_id: shift.id, p_business_date: shiftDate, p_category: 'normal', p_note: noteTextA,
       p_actual_event_time: new Date(Date.parse(staffingSegment.start_at) + 600000).toISOString(),
       p_affected_role: 'technical', p_affected_user_id: member.businessUserId,
       p_staffing_segment_id: staffingSegment.id, p_canonical_incident_id: null }
@@ -188,6 +244,8 @@ test('D07: saved notes bind preview, report revisions, correction and fresh-sess
       original_api_snapshot_sha256: hash(oldView.body.data.sourceSnapshot), original_pg_snapshot_sha256: hash(frozen.sources[3].source_snapshot),
       corrected_api_snapshot_sha256: hash(newView.body.data.sourceSnapshot), corrected_pg_snapshot_sha256: hash(persisted.sources[5].source_snapshot),
       external_personnel_data_absent: true, handler_transport: 'in_process_real_handler_real_GoTrue_PostgREST' }
+    baselineAfter = hash(await readBaseline())
+    assert.equal(baselineAfter, baselineBefore, 'REPORT_PROBE_MUTATED_EXISTING_FIXTURE')
     cases.push({ id: 'REPORT-NOTE-RELOGIN-REPLAY-PRIVACY', status: 'PASS', original_revision: originalRevision, corrected_revision: finalRevision,
       receipt_count: persisted.receipts.length, revision_count: persisted.revisions.length, source_count: persisted.sources.length, postgres_unchanged: true })
   } catch (error) {
@@ -203,7 +261,8 @@ test('D07: saved notes bind preview, report revisions, correction and fresh-sess
     writeFileSync(join(f.evidenceDir, 'rc19-w4-report-note-' + f.marker + '.json'), JSON.stringify({
       schema: 'rc19-w4-report-note-snapshots/v1', status: failure ? 'FAIL' : 'SCOPED_PASS', application_sha: f.actualApplicationSha, runtime_marker: f.marker,
       module_sha256: createHash('sha256').update(readFileSync(new URL(import.meta.url))).digest('hex'), fixture_sha256: f.fixture_sha256,
-      fixture: { shift_id: shift.id, registration_id: f.assignment.id, staffing_segment_id: staffingSegment.id, report_id: reportId ?? null, note_id: noteId ?? null },
+      fixture: { shift_id: shift?.id ?? null, registration_id: assignment?.id ?? null, staffing_segment_id: staffingSegment?.id ?? null, report_id: reportId ?? null, note_id: noteId ?? null },
+      canonical_fixture_before_sha256: baselineBefore ?? null, canonical_fixture_after_sha256: baselineAfter ?? null,
       cases, operations, negatives, api_observations: apiObservations, fresh_session: freshSession ?? null, failure_stage: failure ? stage : null, diagnostic: diagnostic ?? null,
       postgres_readback: persisted, original_revision: originalRevision ?? null, final_revision: finalRevision ?? null,
       original_source_fingerprint: frozen ? hash(frozen.sources) : null, original_source_fingerprint_after: frozen && persisted ? hash(persisted.sources.slice(0, frozen.sources.length)) : null,
