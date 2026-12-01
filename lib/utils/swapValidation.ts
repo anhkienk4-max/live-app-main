@@ -77,15 +77,6 @@ export function validateSwapTiming(
   mode: 'replacement' | 'exchange' = 'replacement',
   campaigns?: Array<{ id: string; status?: string; archived_at?: string | null; deleted_at?: string | null }>,
 ): SwapTimingValidationResult {
-  if (shift.status !== 'scheduled') {
-    return {
-      allowed: false,
-      code: 'SHIFT_NOT_SCHEDULED',
-      messageVi: 'Ca làm việc không ở trạng thái đã lên lịch (scheduled).',
-      messageEn: 'Shift is not in scheduled status.',
-    }
-  }
-
   const timing = resolveShiftDateTime(shift.date, shift.start_time, shift.end_time, shift.timezone)
   if (!timing || !timing.valid) {
     return {
@@ -130,6 +121,18 @@ export function validateSwapTiming(
         messageVi: 'Không cho phép đổi ca (Exchange) khi ca đang diễn ra trực tiếp.',
         messageEn: 'Shift exchange is not allowed while the shift is live.',
       }
+    }
+  }
+
+  // Automatic status scheduling may mark an unstarted shift as preparing at
+  // registration cutoff. Issue #93 timing remains authoritative until live
+  // start, so preparing is eligible for the same server-enforced timing rules.
+  if (shift.status !== 'scheduled' && shift.status !== 'preparing') {
+    return {
+      allowed: false,
+      code: 'SHIFT_NOT_SCHEDULED',
+      messageVi: 'Ca làm việc không còn ở trạng thái trước giờ bắt đầu.',
+      messageEn: 'Shift is not in a pre-start status.',
     }
   }
 
@@ -190,15 +193,6 @@ export function validateSwapApprovalTiming(params: {
 }): SwapTimingValidationResult {
   const { sourceShift, mode, targetShift, approvalTime = new Date(), campaigns } = params
 
-  if (sourceShift.status !== 'scheduled') {
-    return {
-      allowed: false,
-      code: 'SHIFT_NOT_SCHEDULED',
-      messageVi: 'Ca nguồn không ở trạng thái đã lên lịch (scheduled).',
-      messageEn: 'Source shift is not in scheduled status.',
-    }
-  }
-
   const srcTiming = resolveShiftDateTime(
     sourceShift.date,
     sourceShift.start_time,
@@ -237,6 +231,15 @@ export function validateSwapApprovalTiming(params: {
     }
   }
 
+  if (sourceShift.status !== 'scheduled' && sourceShift.status !== 'preparing') {
+    return {
+      allowed: false,
+      code: 'SHIFT_NOT_SCHEDULED',
+      messageVi: 'Ca nguồn không còn ở trạng thái trước giờ bắt đầu.',
+      messageEn: 'Source shift is not in a pre-start status.',
+    }
+  }
+
   if (mode === 'replacement') {
     const isCampaign = isCampaignShift(sourceShift, campaigns)
     if (isCampaign) {
@@ -253,6 +256,14 @@ export function validateSwapApprovalTiming(params: {
       }
     }
   } else if (mode === 'exchange' && targetShift) {
+    if (targetShift.status !== 'scheduled' && targetShift.status !== 'preparing') {
+      return {
+        allowed: false,
+        code: 'SHIFT_NOT_SCHEDULED',
+        messageVi: 'Ca mục tiêu không còn ở trạng thái trước giờ bắt đầu.',
+        messageEn: 'Target shift is not in a pre-start status.',
+      }
+    }
     const tgtTiming = resolveShiftDateTime(
       targetShift.date,
       targetShift.start_time,

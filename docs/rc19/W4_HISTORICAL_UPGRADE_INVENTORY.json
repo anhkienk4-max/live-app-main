@@ -189,12 +189,12 @@
     "managed_auth_compatibility": "UNRESOLVED"
   },
   "counts": {
-    "canonical": 159,
+    "canonical": 160,
     "common": 98,
     "historical_aliases": 21,
-    "forward": 40,
-    "post_cutoff": 27,
-    "expected_ledger_after_forward_if_baseline_unchanged": 157
+    "forward": 41,
+    "post_cutoff": 28,
+    "expected_ledger_after_forward_if_baseline_unchanged": 158
   },
   "aliases": [
     "20260919074349",
@@ -222,7 +222,8 @@
   "added_since_readonly_observation": [
     "20261130100000",
     "20261130110000",
-    "20261130120000"
+    "20261130120000",
+    "20261201120000"
   ],
   "changed_existing_migration_blobs_since_observation": [],
   "canonical_inventory": [
@@ -1020,6 +1021,11 @@
       "version": "20261201100000",
       "file": "supabase/migrations/20261201100000_rc19_w4_media_session_authority.sql",
       "git_blob": "7418b0ee25516d6e46fa526c07091d791e149ec8"
+    },
+    {
+      "version": "20261201120000",
+      "file": "supabase/migrations/20261201120000_rc19_w4_pass_swap_preparing_eligibility.sql",
+      "git_blob": "e6b72e9447a0a936b2b1d089a47d39b116e3a752"
     }
   ],
   "forward": [
@@ -1462,6 +1468,17 @@
       "classification": "post_cutoff_extension",
       "historical_upgrade": "NOT_RUN",
       "fresh_runtime_receipt": "NOT_RUN"
+    },
+    {
+      "version": "20261201120000",
+      "file": "supabase/migrations/20261201120000_rc19_w4_pass_swap_preparing_eligibility.sql",
+      "git_blob": "e6b72e9447a0a936b2b1d089a47d39b116e3a752",
+      "sha256": "a5dd7bb975c106bd200ee10a0a2ad237be175ba03428a5658bc63576c318e6c6",
+      "execution_order": 41,
+      "previous_ordered_version": "20261201100000",
+      "classification": "post_cutoff_extension",
+      "historical_upgrade": "NOT_RUN",
+      "fresh_runtime_receipt": "NOT_RUN"
     }
   ],
   "limitations": [
@@ -1475,7 +1492,8 @@
   "source_migrations_not_covered_by_retained_runtime": [
     "20261201053955",
     "20261201071532",
-    "20261201100000"
+    "20261201100000",
+    "20261201120000"
   ],
   "additional_fresh_runtime_evidence": [
     {

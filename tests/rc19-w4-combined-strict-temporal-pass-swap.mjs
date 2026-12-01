@@ -40,6 +40,37 @@ export async function executeCombinedStrictTemporalPassSwap({
   }
   const roster = async () => (await pool.query(`select id,user_id,operational_role,status,staffing_segment_id,version
     from public.shift_registrations where shift_id=$1 order by created_at,id`, [shift.id])).rows
+  const readShiftEligibilitySnapshot = async label => {
+    await ensureFreshSessions()
+    const auth = await member.client.auth.getUser()
+    assert.ifError(auth.error)
+    assert.equal(auth.data.user?.id, member.authUserId, `COMBINED_STRICT_${label}_MEMBER_AUTH`)
+    const database = (await pool.query(`select id,status,status_mode,registration_cutoff_at,start_at,
+        clock_timestamp() as observed_at
+      from public.shifts where id=$1`, [shift.id])).rows[0]
+    assert.ok(database, `COMBINED_STRICT_${label}_SHIFT_POSTGRES_READBACK`)
+    assert.ok(database.registration_cutoff_at, `COMBINED_STRICT_${label}_REGISTRATION_CUTOFF_REQUIRED`)
+    assert.ok(['auto', 'manual'].includes(database.status_mode), `COMBINED_STRICT_${label}_STATUS_MODE_REQUIRED`)
+    const memberRead = await member.client.from('shifts')
+      .select('id,status,status_mode,registration_cutoff_at,start_at')
+      .eq('id', shift.id).single()
+    assert.ifError(memberRead.error)
+    assert.equal(memberRead.data?.id, shift.id, `COMBINED_STRICT_${label}_MEMBER_SHIFT_READ`)
+    assert.equal(memberRead.data?.status, database.status, `COMBINED_STRICT_${label}_MEMBER_STATUS_DIVERGENCE`)
+    assert.equal(memberRead.data?.status_mode, database.status_mode, `COMBINED_STRICT_${label}_MEMBER_STATUS_MODE_DIVERGENCE`)
+    assert.equal(Date.parse(memberRead.data?.registration_cutoff_at), Date.parse(database.registration_cutoff_at),
+      `COMBINED_STRICT_${label}_MEMBER_REGISTRATION_CUTOFF_DIVERGENCE`)
+    assert.equal(Date.parse(memberRead.data?.start_at), Date.parse(database.start_at),
+      `COMBINED_STRICT_${label}_MEMBER_START_DIVERGENCE`)
+    return {
+      label,
+      member_auth_user_id: auth.data.user.id,
+      member_business_user_id: member.businessUserId,
+      member_can_read: true,
+      postgres: database,
+      member_api: memberRead.data,
+    }
+  }
 
   assert.equal(initialK01Assignment.shift_id, shift.id)
   assert.equal(initialK01Assignment.staffing_segment_id, segments[0].id)
@@ -48,6 +79,14 @@ export async function executeCombinedStrictTemporalPassSwap({
   assert.equal(initialK02Assignment.user_id, member.businessUserId)
   assert.equal(initialK03Assignment.staffing_segment_id, segments[2].id)
   assert.equal(initialK03Assignment.user_id, member.businessUserId)
+
+  const shiftStateBeforeCutoff = await readShiftEligibilitySnapshot('BEFORE_CUTOFF')
+  assert.ok(Date.parse(shiftStateBeforeCutoff.postgres.start_at) === shiftStartAt,
+    'COMBINED_STRICT_BEFORE_CUTOFF_START_AT_MISMATCH')
+  assert.ok(Date.parse(shiftStateBeforeCutoff.postgres.observed_at) < cutoffAt,
+    'COMBINED_STRICT_BEFORE_CUTOFF_CLOCK_ALREADY_PASSED')
+  assert.ok(['scheduled', 'preparing'].includes(shiftStateBeforeCutoff.postgres.status),
+    'COMBINED_STRICT_BEFORE_CUTOFF_INVALID_STATUS')
 
   const beforePass = await roster()
   const passPayload = { source_registration_id: initialK01Assignment.id, mode: 'replacement', target_shift_id: null,
@@ -85,6 +124,14 @@ export async function executeCombinedStrictTemporalPassSwap({
   await awaitDatabaseBoundary(cutoffAt + 1000, shiftStartAt - 1000, Math.max(1, cutoffAt + 5000 - await readDatabaseClock()))
   const afterCutoffAt = await readDatabaseClock()
   assert.ok(afterCutoffAt < shiftStartAt, 'COMBINED_STRICT_CUTOFF_TEST_AFTER_SHIFT_START')
+  assert.ok(afterCutoffAt >= cutoffAt, 'COMBINED_STRICT_CUTOFF_TEST_BEFORE_CUTOFF')
+  const shiftStateAfterCutoff = await readShiftEligibilitySnapshot('AFTER_CUTOFF')
+  assert.ok(Date.parse(shiftStateAfterCutoff.postgres.observed_at) >= cutoffAt,
+    'COMBINED_STRICT_AFTER_CUTOFF_CLOCK_BEFORE_CUTOFF')
+  assert.ok(Date.parse(shiftStateAfterCutoff.postgres.observed_at) < shiftStartAt,
+    'COMBINED_STRICT_AFTER_CUTOFF_CLOCK_AFTER_START')
+  assert.ok(['scheduled', 'preparing'].includes(shiftStateAfterCutoff.postgres.status),
+    'COMBINED_STRICT_AFTER_CUTOFF_INVALID_STATUS')
   const negativeKey = randomUUID()
   const negativePayload = { source_registration_id: initialK03Assignment.id, mode: 'replacement', target_shift_id: null,
     replacement_staff_id: segmentMember.businessUserId, counterpart_registration_id: null,
@@ -160,6 +207,14 @@ export async function executeCombinedStrictTemporalPassSwap({
     negative_daily_pass: { status: 'DENIED', sqlstate: negative.error.code, error_code: negative.error.message,
       request_count_before: beforeNegativeRequests, independent_postgres_readback: negativeAfter.rows[0],
       roster_unchanged: true },
+    scheduler_and_member_readback: {
+      registration_cutoff_at: shiftStateBeforeCutoff.postgres.registration_cutoff_at,
+      status_mode: shiftStateBeforeCutoff.postgres.status_mode,
+      before_two_hour_pass_cutoff: shiftStateBeforeCutoff,
+      after_two_hour_pass_cutoff: shiftStateAfterCutoff,
+      status_transition_observed: shiftStateBeforeCutoff.postgres.status !== shiftStateAfterCutoff.postgres.status,
+      scheduler_transition_is_not_assumed: true,
+    },
     reciprocal_exchange: { request_id: exchange.data.id, final_status: exchangeApproved.data.status,
       operation_receipts: operations.slice(3), independent_request_readback: requests },
     final_assignment_postgres_readback: finalAssignments,

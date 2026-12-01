@@ -117,7 +117,7 @@ export function SwapRequestDialog({
     let active = true
     void shiftService.getPage({
       page: targetPage, pageSize,
-      filters: {statuses: ['scheduled'], search: targetSearch.trim(), from: new Date().toISOString().slice(0, 10)},
+      filters: {statuses: ['scheduled', 'preparing'], search: targetSearch.trim(), from: new Date().toISOString().slice(0, 10)},
     }).then(result => {
       if (!active) return
       setTargetSnapshot({key: targetKey, items: result.items, total: result.total, error: null})
@@ -149,7 +149,7 @@ export function SwapRequestDialog({
   const sourceRows = shifts.length > 0 ? shifts : targetSnapshot?.key === targetKey ? targetSnapshot.items : EMPTY_SHIFT_ROWS
   const targetShifts = React.useMemo(
     () => {
-      const base = sourceRows.filter(shift => shift.status === 'scheduled' && !shift.deleted_at && !shift.archived_at)
+      const base = sourceRows.filter(shift => ['scheduled', 'preparing'].includes(shift.status) && !shift.deleted_at && !shift.archived_at)
         .filter(shift => shifts.length === 0 || !targetSearch || [shift.id, shift.title ?? '', shift.date, shift.studio ?? ''].some(field => field.toLowerCase().includes(targetSearch.trim().toLowerCase())))
       const list = sourceShift && !base.some(s => s.id === sourceShift.id)
         ? [sourceShift, ...base]

@@ -1,7 +1,7 @@
 {
   "schema": "rc19-w4-migration-provenance/v1",
-  "source_branch": "codex/rc19-w4-lane01-backend",
-  "source_base_sha": "db7c3b4a4fdd8b2a9ea8f07767aff47022d1496d",
+  "source_branch": "integration/rc19-w4-codex02",
+  "source_base_sha": "54d0f826b403d5d11c1b940a9bc831bcdb092c04",
   "environment_scope": "candidate source only; no Production or Staging access or writes",
   "provenance": {
     "source": "Repository SQL migration files reviewed in dependency order; hashes are SHA-256 of exact working-tree bytes.",
@@ -121,6 +121,18 @@
       ],
       "execution_order": 8,
       "acceptance_scope": "PG17 disposable fixture execution required for heartbeat authorization, viewer revocation, OBS ACL preservation, and migration receipt."
+    },
+    {
+      "version": "20261201120000",
+      "file": "supabase/migrations/20261201120000_rc19_w4_pass_swap_preparing_eligibility.sql",
+      "sha256": "a5dd7bb975c106bd200ee10a0a2ad237be175ba03428a5658bc63576c318e6c6",
+      "source_provenance": "Forward correction for Issue #93 temporal eligibility: automatic preparing status can precede PASS cutoff; operation timing and no-live rules remain unchanged.",
+      "depends_on": [
+        "20261126150000",
+        "20261127100000"
+      ],
+      "execution_order": 9,
+      "acceptance_scope": "Verify scheduled/preparing before/after cutoff across authenticated create/preflight/candidate/approval, actor authorization, receipt replay and independent PostgreSQL readback on the marked disposable PG17 runtime. Historical upgrade remains NOT_RUN."
     }
   ],
   "required_disposable_runtime_ledger_evidence": [
