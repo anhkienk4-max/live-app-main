@@ -1,10 +1,10 @@
-export type ReportExportKind = 'reports' | 'report' | 'images'
+export type ReportExportKind = 'reports' | 'report' | 'images' | 'external_revision'
 
-export async function downloadReportExport(kind: ReportExportKind, reportIds: string[]): Promise<void> {
+export async function downloadReportExport(kind: ReportExportKind, reportIds: string[], revisionVersion?: number): Promise<void> {
   const response = await fetch('/api/reports/export', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ kind, report_ids: reportIds }),
+    body: JSON.stringify({ kind, report_ids: reportIds, ...(revisionVersion !== undefined ? { revision_version: revisionVersion } : {}) }),
     cache: 'no-store',
   })
   if (!response.ok) {

@@ -6,13 +6,18 @@ import { buildReportExportRows, buildReportImageMetadataRows, buildWorkbookBytes
 import { reportFromRow } from '@/lib/services/supabaseReportService'
 import { authorizationErrorResponse, isAuthorizationError, requirePermission, type ServerUserResolver } from '@/lib/server/authGuards'
 import { readJsonBody, RequestBodyError } from '@/lib/server/apiSecurity'
+import { ReportRevisionSnapshotResponseSchema } from '@/lib/types/reportRevisionSnapshot'
 
 const PAGE_SIZE = 200
 const ID_CHUNK_SIZE = 100
 const inputSchema = z.object({
-  kind: z.enum(['reports', 'report', 'images']),
+  kind: z.enum(['reports', 'report', 'images', 'external_revision']),
+  revision_version: z.number().int().positive().safe().optional(),
   report_ids: z.array(z.string().trim().min(1).max(128)).min(1).max(5000),
 }).strict().refine(input => new Set(input.report_ids).size === input.report_ids.length)
+  .refine(input => input.kind === 'external_revision'
+    ? input.report_ids.length === 1 && input.revision_version !== undefined
+    : input.revision_version === undefined)
 const fail = (code: string, status: number) => Response.json({ ok: false, error: { code } },
   { status, headers: { 'Cache-Control': 'no-store' } })
 
@@ -74,6 +79,80 @@ export function createReportExportHandler(dependencies: {
       const client = dependencies.createClient
         ? await dependencies.createClient()
         : await (await import('@/lib/supabase/server')).createClient()
+
+      // An external revision is a separate export contract. Never build it
+      // from the current report, recap, roster or internal note payload.
+      if (input.kind === 'external_revision') {
+        const reportId = input.report_ids[0]
+        const revisionVersion = input.revision_version!
+        // Reuse the DB-owned export authority/audit; the snapshot RPC separately
+        // requires report-read authorization. Do not expand export-only scope.
+        const authorization = await client.rpc('rc19_export_report_bundle', { p_report_ids: [reportId], p_kind: 'report' })
+        const bundle = authorization.data as { reports?: unknown; shifts?: unknown } | null
+        if (authorization.error || !Array.isArray(bundle?.reports) || !Array.isArray(bundle?.shifts)
+          || bundle.reports.length !== 1 || bundle.shifts.length !== 1
+          || bundle.reports[0]?.id !== reportId || typeof bundle.reports[0]?.shift_id !== 'string'
+          || bundle.shifts[0]?.id !== bundle.reports[0].shift_id || typeof bundle.shifts[0]?.brand_id !== 'string') {
+          return fail('REPORT_EXPORT_SCOPE_DENIED', 403)
+        }
+        const brandId = bundle.shifts[0].brand_id
+        const snapshot = await client.rpc('get_report_revision_sources_v1', {
+          p_report_id: reportId, p_revision_version: revisionVersion, p_audience: 'external',
+        })
+        if (snapshot.error) {
+          const message = snapshot.error.message ?? ''
+          if (snapshot.error.code === '42501' || /FORBIDDEN|SCOPE_DENIED|PERMISSION_DENIED/u.test(message))
+            return fail('REPORT_EXPORT_SCOPE_DENIED', 403)
+          if (/REPORT_NOT_FOUND|REPORT_REVISION_SNAPSHOT_NOT_FOUND/u.test(message))
+            return fail('REPORT_SNAPSHOT_NOT_FOUND', 404)
+          return fail('REPORT_SNAPSHOT_UNAVAILABLE', 503)
+        }
+        const checked = ReportRevisionSnapshotResponseSchema.safeParse(snapshot.data)
+        if (!checked.success || checked.data.kind !== 'revision' || checked.data.audience !== 'external'
+          || checked.data.reportId !== reportId || checked.data.revisionVersion !== revisionVersion
+          || checked.data.externalProjection.reportId !== reportId
+          || checked.data.externalProjection.revisionVersion !== revisionVersion) {
+          return fail('REPORT_SNAPSHOT_INVALID', 502)
+        }
+        const projection = checked.data.externalProjection
+        const metrics = projection.metrics
+        const rows = [{
+          'Report ID': projection.reportId,
+          'Revision': projection.revisionVersion,
+          'Status': projection.status,
+          'Revenue': metrics.revenue,
+          'Orders': metrics.orders,
+          'Peak Viewers': metrics.peakViewer,
+          'Average Viewers': metrics.averageViewer,
+          'GMV': metrics.gmv,
+          'Viewers': metrics.viewers,
+          'Product Clicks': metrics.productClicks,
+          'CTR': metrics.ctr,
+          'CVR': metrics.cvr,
+          'Average Order Value': metrics.averageOrderValue,
+          'Live Duration Minutes': metrics.liveDurationMinutes,
+          'Dashboard Platform': metrics.dashboardPlatform,
+          'Approved Summary Version': projection.operationalSummary?.version ?? null,
+          'Approved Operational Summary': projection.operationalSummary?.content ?? '',
+        }]
+        const bytes = buildWorkbookBytes([{ name: 'External Revision', rows, currencyColumns: ['Revenue', 'GMV', 'Average Order Value'] }])
+        const latestActor = await requirePermission(request, 'reports.export', dependencies.resolveUser, dependencies.createPermissionClient)
+        if (latestActor.systemPermission !== actor.systemPermission || latestActor.id !== actor.id
+          || latestActor.businessUserId !== actor.businessUserId) return fail('REPORT_EXPORT_SCOPE_CHANGED', 409)
+        if (actor.systemPermission === 'leader') {
+          const scope = await (await (dependencies.createPermissionClient ?? (async () => client))()).rpc('rc19_current_leader_brand_ids', { p_scope_key: 'reports.export' })
+          if (scope.error || !Array.isArray(scope.data) || !scope.data.includes(brandId))
+            return fail('REPORT_EXPORT_SCOPE_CHANGED', 409)
+        }
+        const filename = `report_${reportId.replace(/[^a-zA-Z0-9._-]/gu, '_')}_external_v${revisionVersion}.xlsx`
+        return new Response(bytes as BodyInit, { headers: {
+          'Cache-Control': 'private, no-store',
+          'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Content-Disposition': `attachment; filename="${filename}"`,
+          'X-Export-Record-Count': '1',
+          'X-Content-Type-Options': 'nosniff',
+        } })
+      }
 
       let reportRows: Record<string, unknown>[]
       let shifts: Record<string, unknown>[]

@@ -32,6 +32,7 @@ import {
 import type { ReportExternalSummaryWorkflowResponse } from '@/lib/types/reportExternalSummary'
 import type { ShiftOperationalNote, User } from '@/lib/types/database.types'
 import { hasPermission } from '@/lib/permissions'
+import { downloadReportExport } from '@/lib/services/reportExportService'
 
 interface ReportOperationalNotesReviewProps {
   reportId?: string
@@ -64,6 +65,9 @@ export function ReportOperationalNotesReview({
   const isVi = language === 'vi'
 
   const canReview = Boolean(currentUser && hasPermission(currentUser, 'reports.review'))
+  const canExport = Boolean(currentUser && hasPermission(currentUser, 'reports.export'))
+  const [exportPending, setExportPending] = React.useState(false)
+  const [exportError, setExportError] = React.useState<string | null>(null)
 
   const [notes, setNotes] = React.useState<ShiftOperationalNote[]>([])
   const [incidentsCount, setIncidentsCount] = React.useState(0)
@@ -976,10 +980,26 @@ export function ReportOperationalNotesReview({
                     : 'External-Safe Projection (Client-safe)'}
                 </span>
               </div>
-              <Badge variant="outline" className="text-[10px] bg-white border-emerald-300 text-emerald-800">
-                v{externalProjection.revisionVersion} ({externalProjection.status})
-              </Badge>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Badge variant="outline" className="text-[10px] bg-white border-emerald-300 text-emerald-800">
+                  v{externalProjection.revisionVersion} ({externalProjection.status})
+                </Badge>
+                {canExport && reportId && selectedRevisionVersion !== undefined
+                  && externalProjection.reportId === reportId && externalProjection.revisionVersion === selectedRevisionVersion && (
+                  <Button type="button" variant="outline" size="sm" data-testid="export-external-report-revision"
+                    disabled={exportPending} onClick={() => {
+                      setExportError(null)
+                      setExportPending(true)
+                      void downloadReportExport('external_revision', [reportId], selectedRevisionVersion)
+                        .catch(() => setExportError(isVi ? 'Không thể xuất phiên bản này. Vui lòng kiểm tra quyền và thử lại.' : 'Cannot export this revision. Check permissions and retry.'))
+                        .finally(() => setExportPending(false))
+                    }}>
+                    {exportPending ? (isVi ? 'Đang xuất...' : 'Exporting...') : (isVi ? 'Xuất bản đối tác XLSX' : 'Export external XLSX')}
+                  </Button>
+                )}
+              </div>
             </div>
+            {exportError && <p role="alert" className="text-xs text-destructive">{exportError}</p>}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
               <div className="bg-white p-2 rounded border border-emerald-100 text-center">
                 <span className="text-[10px] text-muted-foreground block">{isVi ? 'Doanh thu' : 'Revenue'}</span>

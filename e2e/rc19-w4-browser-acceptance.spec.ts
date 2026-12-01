@@ -2,6 +2,7 @@ import { expect, test, type Browser, type BrowserContext, type Page, type Reques
 import * as path from 'node:path'
 import * as fs from 'node:fs'
 import { createHash } from 'node:crypto'
+import * as XLSX from 'xlsx'
 import { readEnvIdentities, type CoreRole } from './harness/core-v1-harness.ts'
 
 const evidenceDir = path.join(process.cwd(), 'docs', 'handoffs', 'evidence')
@@ -1953,15 +1954,61 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       } finally {
         releaseRevisionA?.()
       }
+      const assertExternalWorkbook = async (version: number, expectedSummary: string) => {
+        const button = dialog.getByTestId('export-external-report-revision')
+        await expect(button).toBeEnabled({ timeout: 15_000 })
+        const query = new URLSearchParams({ report_id: SYNTHETIC_FIXTURES.reportId, revision_version: String(version), audience: 'external' })
+        const sourceResponse = await page.request.get('/api/reports/revision-snapshots?' + query.toString())
+        expect(sourceResponse.status()).toBe(200)
+        const source = (await sourceResponse.json()).data
+        expect(source.kind).toBe('revision')
+        expect(source.revisionVersion).toBe(version)
+        expect(source.externalProjection.operationalSummary.content).toBe(expectedSummary)
+        const responseReady = page.waitForResponse(response => new URL(response.url()).pathname === '/api/reports/export'
+          && response.request().method() === 'POST')
+        const downloadReady = page.waitForEvent('download')
+        await button.click()
+        const response = await responseReady
+        expect(response.status()).toBe(200)
+        expect(response.request().postDataJSON()).toEqual({
+          kind: 'external_revision', report_ids: [SYNTHETIC_FIXTURES.reportId], revision_version: version,
+        })
+        const download = await downloadReady
+        expect(download.suggestedFilename()).toContain('_external_v' + version + '.xlsx')
+        const file = await download.path()
+        expect(file).toBeTruthy()
+        if (!file) throw new Error('EXTERNAL_REVISION_DOWNLOAD_MISSING')
+        const workbook = XLSX.read(fs.readFileSync(file), { type: 'buffer' })
+        expect(workbook.SheetNames).toEqual(['External Revision'])
+        const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(workbook.Sheets['External Revision'])
+        expect(rows).toHaveLength(1)
+        expect(rows[0]['Report ID']).toBe(SYNTHETIC_FIXTURES.reportId)
+        expect(rows[0].Revision).toBe(version)
+        expect(rows[0]['Approved Operational Summary']).toBe(expectedSummary)
+        expect(rows[0]['Approved Summary Version']).toBe(source.externalProjection.operationalSummary.version)
+        expect(rows[0].Revenue ?? null).toBe(source.externalProjection.metrics.revenue)
+        expect(rows[0].Orders ?? null).toBe(source.externalProjection.metrics.orders)
+        expect(rows[0]['Peak Viewers'] ?? null).toBe(source.externalProjection.metrics.peakViewer)
+        expect(rows[0]['Average Viewers'] ?? null).toBe(source.externalProjection.metrics.averageViewer)
+        const serialized = JSON.stringify(rows)
+        expect(serialized).not.toMatch(/synthetic private report fixture|Internal note|Allegation|usr_[a-z0-9-]+/i)
+        for (const actor of Object.values(SYNTHETIC_FIXTURES.actors)) {
+          expect(serialized).not.toContain(actor.authUserId)
+          expect(serialized).not.toContain(actor.businessUserId)
+        }
+        recordObservedUiAction()
+      }
       await revisionA.click()
       await expect(dialog.getByTestId('immutable-revision-badge')).toBeVisible({ timeout: 15_000 })
       await expect(dialog.getByTestId('historical-revision-immutable-notice')).toBeVisible({ timeout: 15_000 })
       await expect(dialog.getByTestId('report-external-projection-view')).toContainText(`v${SYNTHETIC_FIXTURES.approvedSummaryRevision}`)
       await expect(approvedSummaryBox).toContainText(SYNTHETIC_FIXTURES.approvedSummaryContent)
       await expect(approvedSummaryBox).not.toContainText(SYNTHETIC_FIXTURES.approvedSummaryContentB)
+      await assertExternalWorkbook(SYNTHETIC_FIXTURES.approvedSummaryRevision, SYNTHETIC_FIXTURES.approvedSummaryContent)
       await revisionB.click()
       await expect(approvedSummaryBox).toContainText(SYNTHETIC_FIXTURES.approvedSummaryContentB, { timeout: 15_000 })
       await expect(approvedSummaryBox).not.toContainText(SYNTHETIC_FIXTURES.approvedSummaryContent)
+      await assertExternalWorkbook(SYNTHETIC_FIXTURES.approvedSummaryRevisionB, SYNTHETIC_FIXTURES.approvedSummaryContentB)
 
       // Strictly assert NO internal personnel details, staff IDs, or allegations leaked
       await expect(approvedSummaryBox).not.toContainText(/Staff: usr_|Vi phạm|Allegation|Internal note/i)
@@ -1981,7 +2028,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       expect(forbiddenInternalRequests).toEqual([])
       recordObservedUiAction()
 
-      recordCaseResult('D07/D09', 'PASS', 'Verified exact persisted approved revision A and B content, immutable historical projection, delayed response isolation, and external privacy.')
+      recordCaseResult('D07/D09', 'PASS', 'Verified exact persisted approved revision A and B content, immutable historical projection, delayed response isolation, external privacy, and two downloaded revision-specific XLSX files.')
     })
   })
 
