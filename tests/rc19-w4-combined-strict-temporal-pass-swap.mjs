@@ -38,7 +38,7 @@ export async function executeCombinedStrictTemporalPassSwap({
     operations.push(saved)
     return { data: response.data, receipt }
   }
-  const roster = async () => (await pool.query(`select id,user_id,operational_role,status,staffing_segment_id,version
+  const roster = async () => (await pool.query(`select id,shift_id,user_id,operational_role,status,staffing_segment_id,version
     from public.shift_registrations where shift_id=$1 order by created_at,id`, [shift.id])).rows
   const readShiftEligibilitySnapshot = async label => {
     await ensureFreshSessions()
