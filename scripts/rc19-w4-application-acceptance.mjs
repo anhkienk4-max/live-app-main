@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { createClient } from '@supabase/supabase-js'
-import { classifyBrowserCase, classifyBrowserFailure, readCaseEvidence, readCaseEvidenceAttempts, resolveBrowserAcceptanceGrep } from './rc19-w4-browser-evidence.mjs'
+import { classifyBrowserCase, classifyBrowserFailure, readCaseEvidence, readCaseEvidenceAttempts, resolveBrowserAcceptanceGrep, correlateOriginalDScopedEvidence } from './rc19-w4-browser-evidence.mjs'
 import { reconcileOriginalD06 } from './rc19-w4-d06-criterion-evidence.mjs'
 
 const schema = 'rc19-w4-application-acceptance/v2'
@@ -3663,23 +3663,9 @@ async function main() {
     ['D10', 'import_staffing_updates', 'combined_import_reimport_replacement_attendance_actual_payroll_report_history'],
     ['D11', 'storage_authorization_upload_readback', 'authenticated_api_database_browser_migration_and_provider_evidence'],
   ].map(([case_id, area, criterion]) => {
-    const backendResult = case_id === 'D01' ? caseResults.find(item => item.case_id === 'delta-d01-atomic-skip-replacement')
-      : (case_id === 'D03' || case_id === 'D08') ? caseResults.find(item => item.case_id === 'workforce-full-scope-pagination')
-      : case_id === 'D05' ? caseResults.find(item => item.case_id === 'agency-membership-effective-scope' || item.case_id === 'agency-wrong-agency-denial')
-      : case_id === 'D06' ? caseResults.find(item => item.case_id === 'operational-note-draft-submit-review-revisions')
-      : (case_id === 'D07' || case_id === 'D09') ? caseResults.find(item => item.case_id === 'external-summary-approval-revisions-privacy-retry')
-      : null
-    const browserCaseItem = (browserResult.cases ?? browserResult.suiteCases)?.find(item =>
-      item.case_id === case_id
-      || item.case_id === `browser:${case_id}`
-      || item.case_id.startsWith(`browser:${case_id}:`)
-      || item.case_id.startsWith(`${case_id}:`)
-      || (case_id === 'D07' && item.case_id.includes('D07'))
-      || (case_id === 'D09' && item.case_id.includes('D09'))
-    )
+    const { backendResult, browserCaseItem, status: resultStatus, scoped_case_evidence } =
+      correlateOriginalDScopedEvidence(case_id, caseResults, browserResult.cases ?? browserResult.suiteCases ?? [])
     // Partial browser and backend cases do not cover the original complete criterion.
-    const resultStatus = backendResult?.status === 'FAIL' || browserCaseItem?.status === 'FAIL'
-      ? 'fail' : backendResult || browserCaseItem ? 'blocked' : 'not_run'
     return ({
     case_id, area, source_case_ids: [case_id], source_criteria: [{ id: case_id, criterion }],
     actor: { role: 'Admin, Leader, Member per original D case', scope_key: 'synthetic-disposable-runtime' },
@@ -3694,6 +3680,7 @@ async function main() {
       interaction_count: browserCaseItem.browser_interaction?.interaction_count ?? 0,
       status: browserCaseItem.browser_interaction?.status ?? 'NOT RUN',
     } : { performed: false, authenticated: false, status: 'NOT RUN' },
+    scoped_case_evidence,
     status: resultStatus,
   })})
   const originalL = [

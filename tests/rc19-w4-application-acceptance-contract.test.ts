@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { correlateOriginalDScopedEvidence } from '../scripts/rc19-w4-browser-evidence.mjs'
 
 const entrypoint = readFileSync(new URL('../scripts/rc19-w4-application-acceptance.mjs', import.meta.url), 'utf8')
 const browserAcceptance = readFileSync(new URL('../e2e/rc19-w4-browser-acceptance.spec.ts', import.meta.url), 'utf8')
@@ -226,4 +227,42 @@ test('canonical Staff Incident History uses scoped RPC and independent exact-row
   assert.match(migration, /private\.rc19_has_active_agency_membership\(v_actor,s\.authoritative_agency_id\)/u)
   assert.match(entrypoint, /INCIDENT_HISTORY_EXACT_ROW_MISMATCH/u)
   assert.match(entrypoint, /INCIDENT_HISTORY_SCOPE_OR_CURSOR_DENIAL_MISMATCH/u)
+})
+
+test('original D correlation records measured backend and browser evidence without promoting partial criteria', () => {
+  const backend = [
+    { case_id: 'delta-d04-standalone-incident-workflow', status: 'PASS' },
+    { case_id: 'workforce-full-scope-pagination', status: 'PASS' },
+    { case_id: 'delta-d08-d09-canonical-staff-history', status: 'PASS' },
+  ]
+  const browser = [
+    { case_id: 'D04', status: 'PASS' },
+    { case_id: 'D04-MANAGER', status: 'PASS' },
+    { case_id: 'D08-DETAIL', status: 'PASS' },
+  ]
+  const d04 = correlateOriginalDScopedEvidence('D04', backend, browser)
+  assert.equal(d04.backendResult.case_id, 'delta-d04-standalone-incident-workflow')
+  assert.equal(d04.status, 'blocked')
+  assert.deepEqual(d04.scoped_case_evidence.browser.map(item => item.case_id), ['D04', 'D04-MANAGER'])
+  assert.equal(correlateOriginalDScopedEvidence('D08', backend, browser).backendResult.case_id, 'delta-d08-d09-canonical-staff-history')
+  assert.equal(correlateOriginalDScopedEvidence('D02', backend, browser).status, 'not_run')
+  assert.match(entrypoint, /correlateOriginalDScopedEvidence\(case_id, caseResults,/u)
+})
+
+test('original D correlation never hides a later backend or paired browser failure', () => {
+  const backend = [
+    { case_id: 'agency-membership-effective-scope', status: 'PASS' },
+    { case_id: 'agency-wrong-agency-denial', status: 'FAIL' },
+    { case_id: 'delta-d05-incident-replacement-concurrent-reconciliation', status: 'PASS' },
+  ]
+  const d05 = correlateOriginalDScopedEvidence('D05', backend, [{ case_id: 'D05', status: 'PASS' }])
+  assert.equal(d05.status, 'fail')
+  assert.equal(d05.backendResult.case_id, 'agency-wrong-agency-denial')
+  const browser = [{ case_id: 'D07 & D09', status: 'PASS' }, { case_id: 'D07-D09-PRIVACY', status: 'FAIL' }]
+  for (const id of ['D07', 'D09']) {
+    const result = correlateOriginalDScopedEvidence(id, [], browser)
+    assert.equal(result.status, 'fail')
+    assert.equal(result.browserCaseItem.case_id, 'D07-D09-PRIVACY')
+  }
+  assert.equal(correlateOriginalDScopedEvidence('D01', [], [{ case_id: 'D010', status: 'FAIL' }]).status, 'not_run')
 })
