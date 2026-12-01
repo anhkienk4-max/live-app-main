@@ -2193,10 +2193,15 @@ jobs:
                 .application_sha == $sha and .runtime_database_marker == $marker and
                 .database_binding.runtime_marker_match == true and .database_binding.application_target_match == true and
                 .browser_uat.ran == true and .browser_uat.passed == true and .browser_uat.authenticated == true and
-                .browser_uat.expected == 2 and .browser_uat.failed == 0 and .browser_uat.skipped == 0 and .browser_uat.flaky == 0 and
-                ([.browser_cases[].case_id] | sort) == ["D03","D08"] and
+                .browser_uat.expected == 3 and .browser_uat.failed == 0 and .browser_uat.skipped == 0 and .browser_uat.flaky == 0 and
+                ([.browser_cases[].case_id] | sort) == ["D03","D08","D08-DETAIL"] and
                 all(.browser_cases[]; .status == "PASS" and .browser_interaction.authenticated == true and
                   .browser_interaction.interaction_count > 0 and .database_readback.status == "passed" and .database_readback.matches_expected == true) and
+                ([.browser_cases[] | select(.case_id == "D08-DETAIL" and .actor.role == "admin" and
+                  .browser_interaction.interaction_count >= 4 and
+                  .database_readback.fixture_identity.original_ids != "" and
+                  .database_readback.fixture_identity.replacement_ids == "" and
+                  .database_readback.fixture_identity.original_ids == .database_readback.fixture_identity.restored_ids)] | length) == 1 and
                 ([.cases[] | select(.case_id == "delta-d03-d08-pass-swap-no-automatic-penalty" and .status == "PASS" and
                   .actual.rpc_code == "D03_D08_NEUTRALITY_OK" and
                   .actual.diagnostics.completed_requests == 2 and .actual.diagnostics.before == .actual.diagnostics.after and
@@ -2204,7 +2209,7 @@ jobs:
                   .database_readback.status == "passed" and .database_readback.matches_expected == true and
                   .negative_authorization.tested == true and .negative_authorization.passed == true)] | length) == 1
               ' "$report" >/dev/null; then neutrality_status="SCOPED_PASS"; fi
-              jq --arg status "$neutrality_status" '.steps.target_browser={status:$status,required_cases:["D03","D08"],required_backend:"delta-d03-d08-pass-swap-no-automatic-penalty",full_06_03:false,evidence_source:"lane01-acceptance.json"}' \
+              jq --arg status "$neutrality_status" '.steps.target_browser={status:$status,required_cases:["D03","D08","D08-DETAIL"],required_backend:"delta-d03-d08-pass-swap-no-automatic-penalty",full_06_03:false,evidence_source:"lane01-acceptance.json"}' \
                 "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d03-d08-target.json"
               mv "$RUNNER_TEMP/rc19-w4-app-artifact/d03-d08-target.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               [[ "$neutrality_status" == "SCOPED_PASS" ]] || exit 1
