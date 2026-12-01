@@ -305,9 +305,42 @@ test('domain materialization requires positive Google Drive write capability on 
     .resolveDomainCategoryPlacement('schedule_export', 'synthetic.csv')
   const materialize = createOperationalStorageFolderMaterializer(
     async (parentId, name, provider) => ({ id: `${parentId}/${name}`, parentId, name, provider }),
-    async id => ({ id, kind: 'folder', parent_ids: [placement.expectedBaseParentId!], capabilities: { canAddChildren: false } }),
+    async id => ({ id, kind: 'folder', trashed: false, parent_ids: [placement.expectedBaseParentId!], capabilities: { canAddChildren: false } }),
   )
   await assert.rejects(() => materialize(placement), /GOOGLE_DRIVE_FOLDER_NOT_WRITABLE/u)
+})
+
+test('domain folder materializer rejects unknown or ambiguous Drive identity before creating descendants', async () => {
+  const placement = await createOperationalStorageDomainRouteRepository({ client: registryClient().client })
+    .resolveAttendancePhotoPlacement({
+      shiftId: 'shift-123', shiftDate: '2026-11-01', operationalRole: 'host',
+      eventKind: 'check_in', fileName: 'synthetic.jpg',
+    })
+  for (const scenario of ['base-unknown', 'base-multi-parent', 'child-unknown', 'child-multi-parent', 'child-provider', 'child-parent'] as const) {
+    let ensures = 0
+    let callbacks = 0
+    let childParent = ''
+    const materialize = createOperationalStorageFolderMaterializer(
+      async (parentId, name, provider) => {
+        ensures++
+        childParent = parentId
+        return { id: 'child-folder', parentId: scenario === 'child-parent' ? 'wrong-parent' : parentId,
+          name, provider: scenario === 'child-provider' ? 'onedrive' : provider }
+      },
+      async id => {
+        const base = id === placement.baseFolderId
+        const parent = base ? placement.expectedBaseParentId! : childParent
+        const prefix = base ? 'base' : 'child'
+        return { id, kind: 'folder', trashed: scenario === prefix + '-unknown' ? undefined : false,
+          parent_ids: scenario === prefix + '-multi-parent' ? [parent, 'unapproved-parent'] : [parent],
+          capabilities: { canAddChildren: true } }
+      },
+    )
+    await assert.rejects(() => materialize(placement, async () => { callbacks++ }),
+      scenario.startsWith('base-') ? /STORAGE_ROUTE_CONFIG_INVALID/u : /GOOGLE_DRIVE_FOLDER_NOT_WRITABLE/u, scenario)
+    assert.equal(ensures, scenario.startsWith('base-') ? 0 : 1, scenario)
+    assert.equal(callbacks, 0, scenario)
+  }
 })
 
 test('folder materializer reports the actual Drive parent and leaf IDs for persistence', async () => {
@@ -325,7 +358,7 @@ test('folder materializer reports the actual Drive parent and leaf IDs for persi
       parents.set(id, [parentId])
       return { id, parentId, name, provider }
     },
-    async id => ({ id, kind: 'folder', parent_ids: parents.get(id), capabilities: { canAddChildren: true } }),
+    async id => ({ id, kind: 'folder', trashed: false, parent_ids: parents.get(id), capabilities: { canAddChildren: true } }),
   )
   const leafId = await materialize(placement, async folder => { folders.push(folder) })
   assert.equal(leafId, folders.at(-1)?.id)
@@ -367,7 +400,7 @@ test('attendance folder materialization reuses verified shift prefixes across ph
     },
     async id => {
       metadataReads += 1
-      return { id, kind: 'folder', parent_ids: parents.get(id), capabilities: { canAddChildren: true } }
+      return { id, kind: 'folder', trashed: false, parent_ids: parents.get(id), capabilities: { canAddChildren: true } }
     },
     true,
   )
@@ -404,11 +437,11 @@ test('concurrent attendance folder retries share each in-flight Drive folder cre
   }
   const materializeA = createOperationalStorageFolderMaterializer(
     ensureFolder,
-    async id => ({ id, kind: 'folder', parent_ids: parents.get(id), capabilities: { canAddChildren: true } }),
+    async id => ({ id, kind: 'folder', trashed: false, parent_ids: parents.get(id), capabilities: { canAddChildren: true } }),
   )
   const materializeB = createOperationalStorageFolderMaterializer(
     ensureFolder,
-    async id => ({ id, kind: 'folder', parent_ids: parents.get(id), capabilities: { canAddChildren: true } }),
+    async id => ({ id, kind: 'folder', trashed: false, parent_ids: parents.get(id), capabilities: { canAddChildren: true } }),
   )
 
   const [leafA, leafB] = await Promise.all([materializeA(placement), materializeB(placement)])
