@@ -124,3 +124,29 @@ test('JWKS emits only public P-256 key and no private signing bytes',async()=>{
  const credential=signMediaViewerGrant({settings,path:'studio_poc_01',now:t0})
  assert.equal(credential.token.split('.').length,3)
 })
+
+test('OBS read token never outlives the exact grant or shift window',async()=>{
+ const cases: Array<[Fixture,number]> = [
+  [{media_viewer_grants:[{...grant,valid_until:new Date(t0+12_999).toISOString()}]},t0+12_000],
+  [{shifts:[{...shift,end_at:new Date(t0-15*60_000+8_900).toISOString()}]},t0+8_000],
+ ]
+ for(const [fixture,expected] of cases){
+  const response=await handler(fakeClient(fixture)).POST(post({shiftId:'s1'}))
+  assert.equal(response.status,200)
+  const body=await response.json()
+  const claims=JSON.parse(Buffer.from(body.token.split('.')[1],'base64url').toString())
+  assert.equal(claims.exp*1000,expected)
+  assert.equal(Date.parse(body.expiresAt),expected)
+ }
+ const expiredInFraction=await handler(fakeClient({media_viewer_grants:[{...grant,valid_until:new Date(t0+500).toISOString()}]})).POST(post({shiftId:'s1'}))
+ assert.equal(expiredInFraction.status,403)
+ assert.equal((await expiredInFraction.json()).token,undefined)
+ for(const invalid of [NaN,Infinity,t0,t0+500]){
+  assert.throws(()=>signMediaViewerGrant({settings,path:'studio_poc_01',now:t0,validUntil:invalid}),/MEDIA_GRANT_EXPIRED/)
+ }
+})
+test('OBS refuses a different shift even if a database response is internally consistent',async()=>{
+ const response=await handler(fakeClient({shifts:[{...shift,id:'foreign'}],media_viewer_grants:[{...grant,shift_id:'foreign'}],media_stream_routes:[{...route,active_shift_id:'foreign'}]})).POST(post({shiftId:'s1'}))
+ assert.equal(response.status,403)
+ assert.equal((await response.json()).token,undefined)
+})
