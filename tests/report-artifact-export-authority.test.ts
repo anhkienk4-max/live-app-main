@@ -402,7 +402,7 @@ test('G11 download verifies exact provider receipt and denies late deletion, cha
   const checksum = (await import('node:crypto')).createHash('sha256').update(bytes).digest('hex')
   const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   const admin: AuthenticatedServerUser = { id: 'auth-admin', businessUserId: 'admin-1', systemPermission: 'admin' }
-  for (const scenario of ['valid', 'missing-parent', 'wrong-id', 'extra-parent', 'wrong-mime', 'wrong-size', 'wrong-bytes',
+  for (const scenario of ['valid', 'missing-parent', 'wrong-id', 'extra-parent', 'wrong-mime', 'wrong-size', 'wrong-bytes', 'unknown-trash', 'trashed',
     'late-delete', 'changed-receipt', 'changed-actor'] as const) {
     const row = { id: 'file-1', report_id: 'report-1', shift_id: 'shift-1', logical_category: 'data_source',
       provider: 'google_drive', external_file_id: 'drive-1', external_parent_id: scenario === 'missing-parent' ? null : 'parent-1',
@@ -430,7 +430,7 @@ test('G11 download verifies exact provider receipt and denies late deletion, cha
       routingMode: 'domain_first',
       storage: {
         async getMetadata() {
-          return { id: scenario === 'wrong-id' ? 'other' : 'drive-1', kind: 'file', trashed: false,
+          return { id: scenario === 'wrong-id' ? 'other' : 'drive-1', kind: 'file', trashed: scenario === 'unknown-trash' ? undefined : scenario === 'trashed',
             parent_ids: scenario === 'extra-parent' ? ['parent-1', 'other'] : ['parent-1'],
             mime_type: scenario === 'wrong-mime' ? 'text/plain' : mime, size_bytes: scenario === 'wrong-size' ? 4 : 3 }
         },
@@ -448,6 +448,6 @@ test('G11 download verifies exact provider receipt and denies late deletion, cha
       assert.equal(response.headers.get('Content-Disposition'), null, scenario)
       assert.equal((await response.json()).ok, false, scenario)
     }
-    if (['missing-parent', 'wrong-id', 'extra-parent', 'wrong-mime', 'wrong-size'].includes(scenario)) assert.equal(providerReads, 0, scenario)
+    if (['missing-parent', 'wrong-id', 'extra-parent', 'wrong-mime', 'wrong-size', 'unknown-trash', 'trashed'].includes(scenario)) assert.equal(providerReads, 0, scenario)
   }
 })

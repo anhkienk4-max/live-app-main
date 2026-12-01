@@ -21,7 +21,8 @@ export async function verifyReportArtifactReadback(
   if (!parentId.trim() || !/^[a-f0-9]{64}$/u.test(checksum) || !Number.isSafeInteger(sizeBytes) || sizeBytes < 0 || !mimeType.trim()) throw fail()
   const reference: Reference = { provider, external_file_id: row.external_file_id }
   const metadata = await storage.getMetadata(reference)
-  if (metadata.id !== reference.external_file_id || metadata.kind !== 'file' || metadata.trashed === true
+  if (metadata.id !== reference.external_file_id || metadata.kind !== 'file'
+    || metadata.trashed === true || (provider === 'google_drive' && metadata.trashed !== false)
     || metadata.parent_ids?.length !== 1 || metadata.parent_ids[0] !== parentId
     || metadata.mime_type !== mimeType || metadata.size_bytes !== sizeBytes) throw fail()
   const bytes = await storage.read(reference)

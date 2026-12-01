@@ -7,8 +7,16 @@ const row = { id:'stored-1', provider:'google_drive', external_file_id:'file-1',
 const meta = { id:'file-1', kind:'file', parent_ids:['parent-1'], trashed:false, mime_type:mime, size_bytes:3 }
 const verify = (r = row, m = meta, b = bytes) => verifyReportArtifactReadback({getMetadata:async()=>m,read:async()=>b},r,'google_drive','parent-1',checksum,3,mime)
 test('valid provider metadata and bytes', async()=>{assert.deepEqual(await verify(),bytes)})
-for(const [key,value] of [['id','other'],['kind','folder'],['trashed',true],['parent_ids',['other']],['parent_ids',['parent-1','other']],['mime_type',undefined],['mime_type','text/plain'],['size_bytes',undefined],['size_bytes',4]]) test('provider rejects '+key+' '+JSON.stringify(value),async()=>assert.rejects(verify(row,{...meta,[key]:value}),/READBACK_FAILED/))
+for(const [key,value] of [['id','other'],['kind','folder'],['trashed',true],['trashed',undefined],['parent_ids',['other']],['parent_ids',['parent-1','other']],['mime_type',undefined],['mime_type','text/plain'],['size_bytes',undefined],['size_bytes',4]]) test('provider rejects '+key+' '+JSON.stringify(value),async()=>assert.rejects(verify(row,{...meta,[key]:value}),/READBACK_FAILED/))
 for(const [key,value] of [['provider','onedrive'],['external_file_id',''],['external_parent_id','other'],['checksum_sha256','wrong'],['mime_type','text/plain'],['size_bytes',4]]) test('receipt rejects '+key,async()=>assert.rejects(verify({...row,[key]:value}),/READBACK_FAILED/))
+test('unknown Drive trash state denies before content read', async()=>{
+  let reads=0
+  await assert.rejects(verifyReportArtifactReadback({getMetadata:async()=>({...meta,trashed:undefined}),read:async()=>{reads++;return bytes}},row,'google_drive','parent-1',checksum,3,mime),/READBACK_FAILED/)
+  assert.equal(reads,0)
+})
+test('OneDrive retains its provider-specific metadata contract',async()=>{
+  assert.deepEqual(await verifyReportArtifactReadback({getMetadata:async()=>({...meta,trashed:undefined}),read:async()=>bytes},{...row,provider:'onedrive'},'onedrive','parent-1',checksum,3,mime),bytes)
+})
 test('corrupt content rejected',async()=>assert.rejects(verify(row,meta,new Uint8Array([1,2,4])),/READBACK_FAILED/))
 test('truncated content rejected',async()=>assert.rejects(verify(row,meta,new Uint8Array([1,2])),/READBACK_FAILED/))
 const race = (winner, overrides={}) => {
