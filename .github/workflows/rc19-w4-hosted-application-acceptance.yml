@@ -1536,7 +1536,15 @@ jobs:
               expected_own_lines=3
               expected_own_net=726000
               temporal_helper_hash="$(sha256sum tests/rc19-w4-combined-temporal-closure.mjs | cut -d' ' -f1)"
-              if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
+              if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" ]]; then
+                # Strict mode must execute its own prospective same-fixture PASS/Swap.
+                # The separate old overnight diagnostic is neither a prerequisite nor
+                # reusable evidence for this mode. No historical equivalence is claimed.
+                jq '.steps.swap_overnight={status:"not_run",reason:"STRICT_MODE_REQUIRES_OWN_SAME_FIXTURE_PASS_SWAP",full_06_04:false}' \
+                  "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-strict-overnight-scope.json"
+                mv "$RUNNER_TEMP/rc19-w4-strict-overnight-scope.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+                echo "Strict temporal mode: executing prospective same-fixture lifecycle; separate overnight diagnostic is not reused."
+              elif [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
               supplement_module="$PWD/tests/rc19-w4-pass-swap-overnight.integration.mjs"
               supplement_hash="$(sha256sum "$supplement_module" | cut -d' ' -f1)"
               supplement_log="$RUNNER_TEMP/rc19-w4-swap-overnight.tap"
@@ -1652,7 +1660,7 @@ jobs:
                   (. as $root | ([.strict_temporal.actual_postgres_readback[]|select(.staff_id==$root.actor_business_user_ids.member)|.worked_seconds]|add) as $own_seconds |
                     .strict_temporal.payroll_reconciliation.browser_payroll.own_payslip_net_vnd==$own_seconds*100) and
                   .strict_temporal.payroll_reconciliation.browser_payroll.negative_authorization.member_export==403 and
-                  .strict_temporal.runtime_health_checks|length>=1 and
+                  (.strict_temporal.runtime_health_checks|length)>=1 and
                   all(.strict_temporal.runtime_health_checks[];.runtime_marker_matches==true and .next_login_http==200) and
                   .credentials_included==false
                 ' "$evidence" > /dev/null
