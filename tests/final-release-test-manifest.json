@@ -269,6 +269,7 @@
     "tests/rc19-w4-exact-segment-attendance-behavioral.test.ts",
     "tests/rc19-w4-external-summary-revision-integrity.test.ts",
     "tests/rc19-w4-historical-replacement-actual-contract.test.ts",
+    "tests/rc19-w4-ledger-transition.test.ts",
     "tests/rc19-w4-legacy-segment-compatibility.test.ts",
     "tests/rc19-w4-payroll-browser-csv.test.ts",
     "tests/rc19-w4-production-cli-migration-runner.test.ts",

@@ -30,6 +30,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildHistoricalForwardPlan, assertHistoricalRunnerCoverage, assertHistoricalBaselineVersions } from '../rc19-w4-historical-forward-plan.mjs'
+import { LEDGER_SNAPSHOT_SQL, parseLedgerSnapshot, verifyLedgerTransition } from '../rc19-w4-ledger-transition.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(__dirname, '..', '..')
@@ -474,16 +475,7 @@ function verifyAllowlistedFiles(migrationsSourceDir, allowFaultInjection, allowl
 }
 
 function snapshotLedger(psqlBin, psqlEnv) {
-  const raw = runPsql(
-    psqlBin,
-    psqlEnv,
-    "SELECT version, coalesce(name, ''), coalesce(array_length(statements, 1), 0), md5(coalesce(name, '') || '|' || coalesce(array_to_string(statements, E'\\n'), '')) FROM supabase_migrations.schema_migrations ORDER BY version;",
-  )
-  if (!raw) return []
-  return raw.split(/\r?\n/).filter(Boolean).map((line) => {
-    const [version, name, stmtCount, stmtMd5] = line.split('|')
-    return { version, name, statement_count: Number(stmtCount), receipt_md5: stmtMd5 }
-  })
+  return parseLedgerSnapshot(runPsql(psqlBin, psqlEnv, LEDGER_SNAPSHOT_SQL))
 }
 
 function loadHistoricalForwardPlan() {
@@ -678,33 +670,15 @@ function main() {
 
       // Step 3: Post-execution verification
       const postLedger = snapshotLedger(opts.psqlBin, psqlEnv)
-      const postMap = new Map(postLedger.map((r) => [r.version, r]))
-      let historicalModified = 0
-      for (const baseRow of baselineLedger) {
-        const after = postMap.get(baseRow.version)
-        if (!after || after.receipt_md5 !== baseRow.receipt_md5 || after.name !== baseRow.name) {
-          historicalModified += 1
-        }
+      let appliedReceipts
+      try {
+        appliedReceipts = verifyLedgerTransition(baselineLedger, postLedger, pendingFiles, opts.dryRun)
+      } catch (error) {
+        throw new RunnerGuardError('POSTCHECK_FAILED', String(error?.message ?? error).split('\n')[0])
       }
-
-      const appliedReceipts = []
+      // Both dry-run and execute must preserve every historical receipt exactly.
+      const historicalModified = 0
       if (!opts.dryRun) {
-        if (postLedger.length !== baselineLedger.length + pendingFiles.length) {
-          throw new RunnerGuardError(
-            'POSTCHECK_FAILED',
-            `Expected ${baselineLedger.length + pendingFiles.length} receipts, got ${postLedger.length}`,
-          )
-        }
-        if (historicalModified !== 0) {
-          throw new RunnerGuardError('POSTCHECK_FAILED', `${historicalModified} historical receipt(s) modified`)
-        }
-        for (const item of pendingFiles) {
-          const rec = postMap.get(item.version)
-          if (!rec || rec.statement_count < 1) {
-            throw new RunnerGuardError('POSTCHECK_FAILED', `Missing or empty statements array for canonical CLI receipt ${item.version}`)
-          }
-          appliedReceipts.push(rec)
-        }
         const rlsEnabled = runPsql(
           opts.psqlBin,
           psqlEnv,
@@ -728,6 +702,7 @@ function main() {
         ...(historicalPlan ? { historical_upgrade_scope: 'local_disposable_rehearsal_only', production_authorized: false, full_05_20: false } : {}),
         post_receipts_count: postLedger.length,
         historical_receipts_modified: historicalModified,
+        receipt_fingerprint_contract: 'sha256-full-row-jsonb-and-statement-array-dimensions-v1',
         rls_verified_on_new_table: opts.dryRun ? null : true,
         applied_canonical_receipts: appliedReceipts,
         cli_stdout: redactSecrets(cliProc.stdout.trim(), secretsToScrub),
