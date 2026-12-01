@@ -11,6 +11,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from auth_schema_restore_contract import capture_auth_catalog, verify_auth_restore
+
 ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE = ROOT / "scripts/rc19-c4-migration-rehearsal/evidence"
 BASELINE_DIR = EVIDENCE / "c5.3-final-pg176-20261108T191556Z"
@@ -168,6 +170,7 @@ def main() -> None:
         source_auth_users = query("select count(*) from auth.users").strip()
         if source_auth_users != "0":
             raise RuntimeError("REFUSED_LOCAL_AUTH_SOURCE_HAS_USERS")
+        source_auth_catalog = capture_auth_catalog(query, SOURCE_DB)
         auth_schema = run(["pg_dump", "-U", "postgres", "-d", SOURCE_DB, "--schema-only",
                            "--no-owner", "--no-acl", "--schema=auth"], timeout=90)
         run(["psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", "supabase_admin", "-d", db_name],
@@ -203,6 +206,10 @@ def main() -> None:
         source_auth_ledger_count = query("select count(*) from auth.schema_migrations", SOURCE_DB).strip()
         if auth_ledger_count != source_auth_ledger_count or not int(auth_ledger_count):
             raise RuntimeError("AUTH_MIGRATION_LEDGER_RESTORE_MISMATCH:" + auth_ledger_count)
+        auth_restore_contract = verify_auth_restore(
+            source_auth_catalog, capture_auth_catalog(query, db_name), capture_auth_catalog(query, SOURCE_DB),
+        )
+        log.append("local_auth_metadata_parity=" + json.dumps(auth_restore_contract, sort_keys=True))
         log.append("local_auth_schema_dump_restored=true")
         log.append("local_auth_schema_migration_receipts_copied=" + auth_ledger_count)
         postgrest_grants = """
@@ -352,6 +359,7 @@ def main() -> None:
             "c6_migration_sha256": c6_entry["sha256"] if c6_entry else None,
             "c515_migrations": c515_receipts,
             "forward_migrations_reconciled": forward_receipts,
+            "auth_restore_contract": auth_restore_contract,
             "auth_users_after_restore": 0,
             "storage_objects_after_restore": 0,
             "shift_staffing_segments_created": 0,
