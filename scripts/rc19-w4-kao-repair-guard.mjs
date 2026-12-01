@@ -18,6 +18,7 @@ const slots = [
 ].map(([index, start, end, host]) => ({ segment_index: index,
   start_at: `2026-11-01T${start}.000Z`, end_at: `2026-11-01T${end}.000Z`,
   required_host_count: host, required_support_count: 1, required_technical_count: 0 }))
+const record = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const sha = value => typeof value === 'string' && /^[a-f0-9]{64}$/u.test(value)
 const instant = value => { try { return new Date(value).toISOString() } catch { return null } }
 const project = row => ({ segment_index: row.segment_index, start_at: instant(row.start_at), end_at: instant(row.end_at),
@@ -38,10 +39,14 @@ export function assessKaoRepair(snapshot, approved, mode = 'repair') {
   need(b?.id === TARGET.batch_id && b?.status === 'confirmed' && b?.total_rows === 1 && b?.imported_rows === 1, 'BATCH_IDENTITY_MISMATCH')
   need(r?.batch_id === TARGET.batch_id && r?.row_number === TARGET.row_number && r?.shift_id === TARGET.shift_id && r?.outcome === 'imported', 'RECEIPT_IDENTITY_MISMATCH')
   need(snapshot?.collision_count === 0, 'COLLISION_OR_UNVERIFIED')
-  need(snapshot?.dependency_inventory_complete === true, 'DEPENDENCY_INVENTORY_UNVERIFIED')
-  for (const key of DEPENDENCIES) need(snapshot?.dependencies?.[key] === 0, `DEPENDENCY_${key.toUpperCase()}_BLOCKED`)
+  const dependencies = snapshot?.dependencies
+  const complete = record(dependencies) && DEPENDENCIES.every(key => Object.hasOwn(dependencies, key))
+  need(snapshot?.dependency_inventory_complete === true && complete, 'DEPENDENCY_INVENTORY_UNVERIFIED')
+  for (const key of DEPENDENCIES) need(record(dependencies) && Object.hasOwn(dependencies, key) && dependencies[key] === 0, `DEPENDENCY_${key.toUpperCase()}_BLOCKED`)
+  if (record(dependencies)) need(Object.values(dependencies).every(count => count === 0), 'ADDITIONAL_DEPENDENCY_BLOCKED')
   need(Number.isSafeInteger(s?.version) && s.version > 0, 'SHIFT_VERSION_UNVERIFIED')
-  need(Array.isArray(snapshot?.segments), 'SEGMENTS_UNVERIFIED')
+  const segmentsVerified = Array.isArray(snapshot?.segments) && snapshot.segments.every(row => record(row) && Number.isSafeInteger(row.segment_index) && row.segment_index > 0)
+  need(segmentsVerified, 'SEGMENTS_UNVERIFIED')
   if (mode === 'repair') {
     need(s?.version === approved?.expected_version, 'STALE_SHIFT_VERSION')
     need(s?.date === '2026-01-11' && instant(s?.start_at) === '2026-01-11T03:00:00.000Z' && instant(s?.end_at) === '2026-01-11T11:00:00.000Z', 'UNEXPECTED_ORIGINAL_INTERVAL')
@@ -49,7 +54,7 @@ export function assessKaoRepair(snapshot, approved, mode = 'repair') {
   } else if (mode === 'rollback') {
     need(s?.date === '2026-11-01' && instant(s?.start_at) === '2026-11-01T03:00:00.000Z' && instant(s?.end_at) === '2026-11-01T11:00:00.000Z' && s?.required_host_count === 2 && s?.required_support_count === 1 && s?.required_technical_count === 0, 'REPAIRED_PARENT_MISMATCH')
     need(isDeepStrictEqual(s, approved?.post_repair_shift), 'POST_REPAIR_PARENT_CHANGED')
-    const current = Array.isArray(snapshot?.segments) ? [...snapshot.segments].sort((a,b) => a.segment_index-b.segment_index) : []
+    const current = segmentsVerified ? [...snapshot.segments].sort((a,b) => a.segment_index-b.segment_index) : []
     need(isDeepStrictEqual(current.map(project), slots), 'REPAIRED_SEGMENT_CONTRACT_MISMATCH')
     need(current.length === 3 && new Set(current.map(x=>x.id)).size === 3 && current.every(x=>typeof x.id === 'string' && x.id.length > 0 && x.shift_id === TARGET.shift_id), 'SEGMENT_IDENTITY_MISMATCH')
     need(isDeepStrictEqual(current, approved?.post_repair_segments), 'POST_REPAIR_SEGMENTS_CHANGED')

@@ -33,3 +33,10 @@ test('matching rollback snapshot never authorizes production',()=>{const {snapsh
 test('rollback blocks same-count child change',()=>deny((s,a)=>{repaired(s,a);s.segments[1].version++},'POST_REPAIR_SEGMENTS_CHANGED','rollback'))
 test('rollback blocks wrong slot capacities',()=>deny((s,a)=>{repaired(s,a);s.segments[1].required_host_count=1},'REPAIRED_SEGMENT_CONTRACT_MISMATCH','rollback'))
 test('rollback blocks parent drift without version bump',()=>deny((s,a)=>{repaired(s,a);s.shift.title='changed'},'POST_REPAIR_PARENT_CHANGED','rollback'))
+
+test('new nonzero dependency group blocks repair',()=>deny(s=>{s.dependencies.future_table=1},'ADDITIONAL_DEPENDENCY_BLOCKED'))
+test('unknown dependency count must be verified numeric zero',()=>deny(s=>{s.dependencies.future_table=null},'ADDITIONAL_DEPENDENCY_BLOCKED'))
+test('additional verified zero dependencies are accepted',()=>{const {snapshot,approved}=fixture();snapshot.dependencies.future_table=0;assert.equal(assessKaoRepair(snapshot,approved).status,'SNAPSHOT_MATCH_ONLY')})
+test('dependency counts must be an own-property record',()=>deny(s=>{s.dependencies=Object.create(s.dependencies)},'DEPENDENCY_INVENTORY_UNVERIFIED'))
+test('rollback blocks newly discovered references',()=>deny((s,a)=>{repaired(s,a);s.dependencies.future_table=1},'ADDITIONAL_DEPENDENCY_BLOCKED','rollback'))
+for(const malformed of [null, 0, 'segment', [], {}]) test('rollback rejects malformed segment: '+JSON.stringify(malformed),()=>deny((s,a)=>{repaired(s,a);s.segments[1]=malformed},'SEGMENTS_UNVERIFIED','rollback'))
