@@ -1,0 +1,72 @@
+diff --git a/lib/server/mediaPublisherSessionHandler.ts b/lib/server/mediaPublisherSessionHandler.ts
+--- a/lib/server/mediaPublisherSessionHandler.ts
++++ b/lib/server/mediaPublisherSessionHandler.ts
+@@ -450,20 +450,21 @@
+ 
+         if (data.action === 'heartbeat') {
+-          const activeCheck = await db
+-            .from('media_publish_sessions')
+-            .select('id, shift_id, media_path, publisher_auth_user_id, publisher_business_user_id, status')
+-            .eq('id', data.sessionId)
+-            .eq('shift_id', data.shiftId)
+-            .eq('status', 'active')
+-            .limit(1)
+-          if (activeCheck.error) return mapSupabaseRpcError(activeCheck.error)
+-          const row = activeCheck.data?.[0] as
+-            | { id: string; shift_id: string; media_path: string; publisher_auth_user_id: string; publisher_business_user_id: string; status: string }
+-            | undefined
+-          if (!row) return errorResponse('MEDIA_SESSION_NOT_ACTIVE', 404)
+-          if (!actor.businessUserId || row.publisher_auth_user_id !== actor.id
+-            || row.publisher_business_user_id !== actor.businessUserId) return errorResponse('MEDIA_PERMISSION_DENIED', 403)
+-          if (row.id !== data.sessionId || row.shift_id !== data.shiftId || row.status !== 'active'
+-            || row.media_path !== deterministicShiftMediaPath(data.shiftId)) return errorResponse('MEDIA_ACL_UNAVAILABLE', 503)
++          const heartbeat = await db.rpc('heartbeat_shift_media_publish_session', {
++            p_shift_id: data.shiftId,
++            p_session_id: data.sessionId,
++          })
++          if (heartbeat.error) return mapSupabaseRpcError(heartbeat.error)
++          const row = heartbeat.data as {
++            id: string; shift_id: string; media_path: string; publisher_auth_user_id: string;
++            publisher_business_user_id: string; status: string; last_heartbeat_at: string;
++          } | null
++          if (!row) return errorResponse('MEDIA_SESSION_NOT_ACTIVE', 404)
++          if (!actor.businessUserId || row.publisher_auth_user_id !== actor.id
++            || row.publisher_business_user_id !== actor.businessUserId) return errorResponse('MEDIA_PERMISSION_DENIED', 403)
++          if (row.id !== data.sessionId || row.shift_id !== data.shiftId || row.status !== 'active'
++            || row.media_path !== deterministicShiftMediaPath(data.shiftId)
++            || typeof row.last_heartbeat_at !== 'string' || !Number.isFinite(Date.parse(row.last_heartbeat_at))) {
++            return errorResponse('MEDIA_ACL_UNAVAILABLE', 503)
++          }
+           const credential = signMediaPublishGrant({
+             settings,
+diff --git a/tests/rc19-w4-deltac-live-monitoring.test.ts b/tests/rc19-w4-deltac-live-monitoring.test.ts
+--- a/tests/rc19-w4-deltac-live-monitoring.test.ts
++++ b/tests/rc19-w4-deltac-live-monitoring.test.ts
+@@ -314,12 +314,9 @@
+   let payload: Record<string, unknown> = base
+   let row: Record<string, unknown> = { id: 'session-1', shift_id: 's1', media_path: base.media_path,
+-    publisher_auth_user_id: actor.id, publisher_business_user_id: actor.businessUserId, status: 'active' }
+-  const db = {
+-    async rpc() { return { data: payload, error: null } },
+-    from() {
+-      const q = { select() { return q }, eq() { return q }, async limit() { return { data: [row], error: null } } }
+-      return q
+-    },
+-  }
++    publisher_auth_user_id: actor.id, publisher_business_user_id: actor.businessUserId, status: 'active',
++    last_heartbeat_at: new Date(now).toISOString() }
++  const db = {
++    async rpc(name: string) { return { data: name === 'heartbeat_shift_media_publish_session' ? row : payload, error: null } },
++  }
+   const handler = createMediaPublisherSessionHandler({ settings: () => testSettings, now: () => now,
+     mode: () => 'supabase', resolveUser: async () => actor, createClient: async () => db as never })
+@@ -349,5 +346,7 @@
+   const heartbeat = {action:'heartbeat',shiftId:'s1',sessionId:'session-1'}
+   assert.equal((await post(heartbeat)).status,200)
+-  row={...row,publisher_business_user_id:'other'}
+-  assert.equal((await post(heartbeat)).status,403)
++  row={...row,last_heartbeat_at:'invalid'}
++  assert.equal((await post(heartbeat)).status,503)
++  row={...row,last_heartbeat_at:new Date(now).toISOString(),publisher_business_user_id:'other'}
++  assert.equal((await post(heartbeat)).status,403)
+ })
