@@ -118,6 +118,7 @@ test('bounded D04/D05 and D08 selectors match exactly the cases required by host
     ['D04|D05', ['D04', 'D05']],
     ['D08', ['D08']],
     ['D03|D08', ['D03', 'D08', 'D08-DETAIL']],
+    ['D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11', ["D01","D02","D03","D04","D04-MANAGER","D05","D06","D07 & D09","D07-D09-PRIVACY","D08","D08-DETAIL","D10","D11"]],
   ]
   for (const [selector, ids] of expected) {
     const grep = new RegExp(resolveBrowserAcceptanceGrep(selector), 'u')
