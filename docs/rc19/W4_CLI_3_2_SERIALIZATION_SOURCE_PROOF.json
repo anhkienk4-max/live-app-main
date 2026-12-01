@@ -335,6 +335,22 @@
       "statement_count": 6,
       "statement_array_json_sha256": "f6a44867f8690b3913612b2ad978181a039ba90d77d5333118324236be6082aa",
       "expected_array_dims": "[1:6]"
+    },
+    {
+      "version": "20261201100000",
+      "file": "supabase/migrations/20261201100000_rc19_w4_media_session_authority.sql",
+      "source_sha256": "fe724dbbc34123379e5427a90b4312d3c836c148261832441c5b834c02b3d495",
+      "statement_count": 11,
+      "statement_array_json_sha256": "e7b71b7b6bd0eaaead5e2f7c6f361292e486ca30556ae0de7d91f0cd3e864d5b",
+      "expected_array_dims": "[1:11]"
+    },
+    {
+      "version": "20261201120000",
+      "file": "supabase/migrations/20261201120000_rc19_w4_pass_swap_preparing_eligibility.sql",
+      "source_sha256": "de3e9ca657184671a18737fe96b2556b843c0e063c7f7d49e9a62609e64e406d",
+      "statement_count": 24,
+      "statement_array_json_sha256": "0f1d1437fd9f0a599a22ca746df08bab3412dc42693e7c620615a54044b8d70a",
+      "expected_array_dims": "[1:24]"
     }
   ],
   "actual_historical_receipt_pair_comparison": "BLOCKED_MISSING_MATCHING_RAW_130_ROW_PAIR",

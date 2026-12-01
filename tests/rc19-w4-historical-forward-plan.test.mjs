@@ -1,7 +1,8 @@
+import { bindHistoricalSerialization } from '../scripts/rc19-w4-ledger-transition.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { buildHistoricalForwardPlan, assertHistoricalRunnerCoverage, assertHistoricalBaselineVersions, assertRetainedRuntimeSource, assessLegacyRehearsal } from '../scripts/rc19-w4-historical-forward-plan.mjs'
+import { buildHistoricalForwardPlan, assertHistoricalRunnerCoverage, assertHistoricalBaselineVersions, assertRetainedRuntimeSource, assessLegacyRehearsal, assertHistoricalBaselineDigest } from '../scripts/rc19-w4-historical-forward-plan.mjs'
 const row = (version, order, prev) => ({version, file:`supabase/migrations/${version}_fixture.sql`, sha256:'a'.repeat(64),git_blob:'b'.repeat(40),execution_order:order,previous_ordered_version:prev})
 const fixture=()=>({schema:'rc19-w4-historical-upgrade-inventory/v1',production_authorized:false,full_05_20:false,historical_upgrade:'BLOCKED',production_observation:{production_receipts:2,versions:['20261110000000','20261111200000'],latest_receipt:'20261111200000'},aliases:['20261101000000'],fresh_runtime:{bridge_versions:['20261102000000']},forward:[row('20261112000000',1,null),row('20261124000000',2,'20261112000000')],counts:{forward:2,expected_ledger_after_forward_if_baseline_unchanged:4}})
 test('ordered full plan preserves scope',()=>{const p=buildHistoricalForwardPlan(fixture());assert.equal(p.files.length,2);assert.equal(p.expected_receipts,4);assert.equal(p.production_authorized,false);assert.equal(p.historical_upgrade,'BLOCKED')})
@@ -45,4 +46,27 @@ test('even matching aggregate digests cannot certify exact historical receipts',
   assert.equal(result.reported_parity_contradiction, false)
   assert.equal(result.exact_receipt_equivalence, 'UNVERIFIED')
   assert.equal(result.historical_upgrade, 'BLOCKED')
+})
+
+test('historical reconstructed 117 receipts fail the observed Production digest gate', () => {
+  const historical = retainedHistory()
+  assert.throws(() => assertHistoricalBaselineDigest(historical.baseline_117_receipts_sha256),
+    /HISTORICAL_BASELINE_RECEIPT_DIGEST_MISMATCH/)
+})
+test('observed legacy fingerprint match never certifies full historical acceptance', () => {
+  const result = assertHistoricalBaselineDigest('13c5db7b7e8d02c2eb30a8a78be12a06d62aabef96d0ced41315d3a7be3ddd3f')
+  assert.equal(result.legacy_digest_match, true)
+  assert.equal(result.exact_receipt_equivalence, 'UNVERIFIED')
+  assert.equal(result.full_05_20, false)
+  assert.equal(result.production_authorized, false)
+  for (const malformed of ['', 'x', null]) assert.throws(() => assertHistoricalBaselineDigest(malformed))
+})
+
+test('current complete historical plan binds to the pinned official CLI proof', () => {
+  const inventory = JSON.parse(readFileSync(new URL('../docs/rc19/W4_HISTORICAL_UPGRADE_INVENTORY.json', import.meta.url), 'utf8'))
+  const proof = JSON.parse(readFileSync(new URL('../docs/rc19/W4_CLI_3_2_SERIALIZATION_SOURCE_PROOF.json', import.meta.url), 'utf8'))
+  const plan = buildHistoricalForwardPlan(inventory)
+  const files = plan.files.map(row => ({ ...row, fileName: row.file.split('/').at(-1) }))
+  assert.equal(bindHistoricalSerialization(files, plan, proof, '3.2.0').length, inventory.counts.forward)
+  assert.throws(() => bindHistoricalSerialization(files, plan, { ...proof, forward: proof.forward.slice(0, -1) }, '3.2.0'), /CLI_SERIALIZATION_VERSION_SET_MISMATCH/)
 })

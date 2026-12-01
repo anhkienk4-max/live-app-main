@@ -29,7 +29,7 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildHistoricalForwardPlan, assertHistoricalRunnerCoverage, assertHistoricalBaselineVersions } from '../rc19-w4-historical-forward-plan.mjs'
+import { buildHistoricalForwardPlan, assertHistoricalRunnerCoverage, assertHistoricalBaselineVersions, HISTORICAL_BASELINE_LEGACY_SQL, assertHistoricalBaselineDigest } from '../rc19-w4-historical-forward-plan.mjs'
 import { LEDGER_SNAPSHOT_SQL, parseLedgerSnapshot, verifyLedgerTransition, bindHistoricalSerialization } from '../rc19-w4-ledger-transition.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -591,6 +591,14 @@ function main() {
     if (historicalPlan) {
       try { assertHistoricalBaselineVersions(baselineLedger, historicalPlan) } catch {
         throw new RunnerGuardError('HISTORICAL_BASELINE_VERSION_SET_MISMATCH', 'Exact historical ledger versions required; matching count is insufficient')
+      }
+    }
+    if (historicalPlan) {
+      // Version/name equality cannot detect reconstructed whole-file receipts.
+      // Refuse before staging the CLI workdir or executing any forward SQL.
+      const digest = runPsql(opts.psqlBin, psqlEnv, HISTORICAL_BASELINE_LEGACY_SQL)
+      try { assertHistoricalBaselineDigest(digest) } catch {
+        throw new RunnerGuardError('HISTORICAL_BASELINE_RECEIPT_DIGEST_MISMATCH', 'Baseline differs from retained Production observation; do not reconstruct or rewrite receipts')
       }
     }
     if (opts.expectBaselineCount > 0 && baselineLedger.length !== opts.expectBaselineCount) {

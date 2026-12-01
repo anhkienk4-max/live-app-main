@@ -84,3 +84,19 @@ export function assessLegacyRehearsal(history) {
     production_authorized: false,
   }
 }
+
+// Exact legacy projection used by the retained 117 -> 130 rehearsal and the
+// Owner-supplied read-only observation (#80 comment 7320035110). Matching this
+// diagnostic is necessary, never sufficient for full-row/catalog equivalence.
+export const HISTORICAL_BASELINE_LEGACY_SQL = `SELECT encode(sha256(convert_to(
+  btrim(string_agg(version || '|' || coalesce(name, '<NULL>') || '|' ||
+    coalesce(md5(array_to_string(statements, E'\\n')), '<NULL>'), E'\\n' ORDER BY version), E' \\t\\n\\r'),
+  'UTF8')), 'hex') FROM supabase_migrations.schema_migrations;`
+
+export function assertHistoricalBaselineDigest(actual) {
+  assert.match(actual, /^[a-f0-9]{64}$/u, 'HISTORICAL_BASELINE_DIGEST_INVALID')
+  assert.equal(actual, '13c5db7b7e8d02c2eb30a8a78be12a06d62aabef96d0ced41315d3a7be3ddd3f',
+    'HISTORICAL_BASELINE_RECEIPT_DIGEST_MISMATCH')
+  return { legacy_digest_match: true, exact_receipt_equivalence: 'UNVERIFIED',
+    historical_upgrade: 'BLOCKED', full_05_20: false, production_authorized: false }
+}
