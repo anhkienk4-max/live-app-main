@@ -31,6 +31,7 @@ test('D07 supplement: authenticated note correction/rejection reasons preserve i
     })
     operations.push({ action, actor_id: actor.businessUserId, auth_user_id: actor.authUserId,
       key, expected_version: version, sqlstate: result.error?.code ?? null,
+      rpc_error_code: /^[A-Z0-9_]{3,160}$/u.test(result.error?.message ?? '') ? result.error.message : null,
       response: result.data ?? null, content_sha256: content === null ? null : digest(content) })
     return result
   }

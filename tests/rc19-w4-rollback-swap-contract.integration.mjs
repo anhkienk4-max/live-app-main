@@ -25,7 +25,7 @@ test('RC19 recovery: retired legacy swap calls deny without mutation, receipt cl
   const fixture = await createTemporalApprovalFixture()
   const { service, pool, marker, databaseContainer, creator, member, other, leader, brandId, platformId } = fixture
   const cases = []
-  let stage = 'retired_rpc_catalog', failure, currentClient, sessionReplay, fixtureIdentity, retiredPrivileges
+  let stage = 'retired_rpc_catalog', failure, currentClient, sessionReplay, fixtureIdentity, retiredPrivileges, lastLegacyObservation
   try {
     const signatures = [
       'create_shift_swap_request(text,text,text,text,text,text,text)',
@@ -34,7 +34,11 @@ test('RC19 recovery: retired legacy swap calls deny without mutation, receipt cl
       'reject_shift_swap_request(text,text)', 'reject_shift_swap_request(text,text,integer)',
       'cancel_own_shift_swap_request(text,text)', 'cancel_own_shift_swap_request(text,text,integer)',
     ].map(value => 'public.' + value)
-    retiredPrivileges = (await pool.query("select signature,has_function_privilege('authenticated',signature,'EXECUTE') as can_execute from unnest($1::text[]) signature order by signature", [signatures])).rows
+    // The shared readback helper accepts IDs only. These function signatures
+    // are a closed source constant, validated separately; never widen its guard.
+    for (const signature of signatures) assert.match(signature, /^public\.[a-z_]+\((?:text|integer)(?:,(?:text|integer))*\)$/u)
+    const signatureArray = 'ARRAY[' + signatures.map(value => "'" + value + "'").join(',') + ']::text[]'
+    retiredPrivileges = (await pool.query("select signature,has_function_privilege('authenticated',signature,'EXECUTE') as can_execute from unnest(" + signatureArray + ") signature order by signature")).rows
     assert.equal(retiredPrivileges.length, 9)
     assert.ok(retiredPrivileges.every(row => row.can_execute === false), 'RETIRED_RPC_EXECUTE_REOPENED')
     stage = 'canonical_shift'
@@ -74,6 +78,7 @@ test('RC19 recovery: retired legacy swap calls deny without mutation, receipt cl
       const before = await snapshot()
       const result = await actor.client.rpc(rpc, args).single()
       const after = await snapshot()
+      lastLegacyObservation = { rpc, actor_id: actor.businessUserId, sqlstate: result.error?.code ?? null, before_sha256: hash(before), after_sha256: hash(after) }
       assert.equal(result.error?.code, '42501', rpc + ':AUTHENTICATED_DENIAL_REQUIRED')
       assert.deepEqual(after, before, rpc + ':DENIED_CALL_MUTATED_STATE')
       cases.push({ rpc, status: 'PASS', actor_id: actor.businessUserId, auth_user_id: actor.authUserId, sqlstate: result.error.code,
@@ -153,7 +158,7 @@ test('RC19 recovery: retired legacy swap calls deny without mutation, receipt cl
       module_sha256: createHash('sha256').update(readFileSync(new URL(import.meta.url))).digest('hex'),
       fixture_sha256: fixture.fixture_sha256, fixture: fixtureIdentity ?? null,
       failure_stage: failure ? stage : null, safe_error_code: failure ? 'ROLLBACK_SWAP_CASE_FAILED' : null,
-      retired_rpc_privileges: retiredPrivileges ?? null, legacy_client_source_blob: '5f79e87633b08d17b202ac1ba058ed2e511afed5',
+      retired_rpc_privileges: retiredPrivileges ?? null, last_legacy_observation: lastLegacyObservation ?? null, legacy_client_source_blob: '5f79e87633b08d17b202ac1ba058ed2e511afed5',
       legacy_denials: cases, current_client: currentClient ?? null, fresh_session_replay: sessionReplay ?? null,
       full_07_07: false, full_06_04: false, expiry: 'POLICY_PENDING', production_authorized: false, credentials_included: false,
     }, null, 2) + '\n', { flag: 'wx' })

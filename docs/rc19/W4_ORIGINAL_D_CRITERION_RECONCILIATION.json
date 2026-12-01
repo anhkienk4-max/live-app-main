@@ -245,7 +245,7 @@
     {
       "id": "D07",
       "original_criterion": "End-of-shift report auto-populates saved notes, preview/review, submit/readback/relogin/export snapshot; duplicate/retry/reopen and later correction preserve prior revision.",
-      "strict_original_status": "NOT RUN",
+      "strict_original_status": "FAIL",
       "existing_backend_scopes": [
         {
           "source_case_id": "external-summary-approval-revisions-privacy-retry",
@@ -269,7 +269,22 @@
       ],
       "remaining_assertions": [
         "Execute independent correction/rejection reason probe; then prove end-of-shift saved-note IDs/versions in report preview, submit, relogin/export and immutable prior report revision after later correction."
-      ]
+      ],
+      "new_runtime_failure": {
+        "run_id": 46583816199,
+        "artifact_id": 15455927024,
+        "application_sha": "55cd6da69e41884e4f153e67834c5380099bcd28",
+        "stage": "request_correction_with_reason",
+        "sqlstate": "22023",
+        "draft_submit_versions": [
+          1,
+          2
+        ],
+        "expected": "Authorized Admin requests correction with separate review reason; preserve author content",
+        "actual": "Non-save guard rejects all nonnull p_note values before review branch",
+        "status": "FAIL"
+      },
+      "correction_source_migration": "supabase/migrations/20261201053955_rc19_w4_note_review_reasons.sql"
     },
     {
       "id": "D08",
