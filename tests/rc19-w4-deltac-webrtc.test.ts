@@ -11,8 +11,10 @@ import {
   generateSyntheticSdpOffer,
   isWebRtcSupported,
   publishWhipSession,
+  resolveWebRtcIceServers,
   subscribeWhepSession,
 } from '@/lib/media/webrtcClient'
+import { requestPublishSessionStop } from '@/lib/media/liveTabGatewayClient'
 
 describe('RC19 W4 Delta C: WebRTC WHIP/WHEP Protocol Contracts', () => {
   it('isWebRtcSupported reports false in Node environment without global window', () => {
@@ -219,6 +221,47 @@ describe('RC19 W4 Delta C: WebRTC WHIP/WHEP Protocol Contracts', () => {
     } finally {
       gateway.close()
       jwksServer.close()
+    }
+  })
+
+  it('resolveWebRtcIceServers isolates loopback, preserves validated TURN/STUN credentials, and rejects invalid schemes', () => {
+    assert.deepEqual(resolveWebRtcIceServers('http://127.0.0.1:8889/shift_1/whip', undefined, ''), [])
+    assert.deepEqual(resolveWebRtcIceServers('https://media.ops5729.top/shift_1/whip', undefined, ''), [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' },
+    ])
+    const turnGrant = resolveWebRtcIceServers('https://media.ops5729.top/shift_1/whep', [
+      { urls: ['turns:turn.ops5729.top:5349?transport=tcp', 'turn:turn.ops5729.top:3478'], username: 'u1', credential: 'c1' },
+    ])
+    assert.deepEqual(turnGrant, [
+      { urls: ['turns:turn.ops5729.top:5349?transport=tcp', 'turn:turn.ops5729.top:3478'], username: 'u1', credential: 'c1' },
+    ])
+    const envParsed = resolveWebRtcIceServers(
+      'https://media.ops5729.top/shift_1/whep',
+      undefined,
+      JSON.stringify([{ urls: 'turns:relay.example.test:5349', username: 't', credential: 's' }, { urls: 'https://malicious.example.test' }]),
+    )
+    assert.deepEqual(envParsed, [{ urls: 'turns:relay.example.test:5349', username: 't', credential: 's' }])
+    assert.throws(
+      () => resolveWebRtcIceServers('https://media.ops5729.top/shift_1/whip', [{ urls: 'https://not-an-ice-server.example.test' }]),
+      /MEDIA_ICE_SERVERS_INVALID/,
+    )
+  })
+
+  it('requestPublishSessionStop passes keepalive: true when requested for browser pagehide teardown', async () => {
+    const originalFetch = globalThis.fetch
+    let capturedInit: RequestInit | undefined
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      capturedInit = init
+      return new Response(JSON.stringify({ ok: true, stopped: true }), { status: 200 })
+    }) as typeof fetch
+    try {
+      await requestPublishSessionStop({ shiftId: 'shift_unload_1', sessionId: 'sess_1', keepalive: true })
+      assert.equal(capturedInit?.method, 'POST')
+      assert.equal(capturedInit?.keepalive, true)
+      assert.equal(capturedInit?.credentials, 'same-origin')
+    } finally {
+      globalThis.fetch = originalFetch
     }
   })
 })

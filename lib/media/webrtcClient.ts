@@ -172,6 +172,82 @@ export interface WhepSubscriberHandle {
   stop: () => Promise<void>
 }
 
+const ALLOWED_ICE_SCHEMES = /^(?:stuns?|turns?):/iu
+const DEFAULT_WAN_ICE_SERVERS: RTCIceServer[] = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+]
+
+function sanitizeIceServer(entry: unknown): RTCIceServer | null {
+  if (!entry || typeof entry !== 'object') return null
+  const candidate = entry as Record<string, unknown>
+  const rawUrls = typeof candidate.urls === 'string'
+    ? [candidate.urls]
+    : Array.isArray(candidate.urls)
+      ? candidate.urls.filter((u): u is string => typeof u === 'string')
+      : []
+  const validUrls = rawUrls.map(u => u.trim()).filter(u => u.length > 0 && ALLOWED_ICE_SCHEMES.test(u))
+  if (validUrls.length === 0) return null
+  const server: RTCIceServer = { urls: validUrls.length === 1 ? validUrls[0] : validUrls }
+  if (typeof candidate.username === 'string' && candidate.username.trim().length > 0) {
+    server.username = candidate.username
+  }
+  if (typeof candidate.credential === 'string' && candidate.credential.length > 0) {
+    server.credential = candidate.credential
+  }
+  return server
+}
+
+function parseConfiguredIceServers(rawEnv?: string): RTCIceServer[] {
+  const trimmed = rawEnv?.trim()
+  if (!trimmed) return []
+  try {
+    const parsed: unknown = JSON.parse(trimmed)
+    if (!Array.isArray(parsed)) return []
+    return parsed.map(sanitizeIceServer).filter((item): item is RTCIceServer => item !== null)
+  } catch {
+    return trimmed
+      .split(',')
+      .map(url => sanitizeIceServer({ urls: url }))
+      .filter((item): item is RTCIceServer => item !== null)
+  }
+}
+
+/**
+ * Resolves validated ICE servers for WHIP/WHEP negotiation.
+ * - Rejects non-STUN/TURN URL schemes fail-closed.
+ * - Uses empty ICE server list on loopback endpoints unless explicitly provided
+ *   so isolated/loopback sessions avoid unnecessary external STUN timeouts.
+ * - Supports explicit per-session TURN/STUN servers or NEXT_PUBLIC_MEDIA_ICE_SERVERS
+ *   for WAN NAT traversal.
+ */
+export function resolveWebRtcIceServers(
+  endpoint: string,
+  explicitIceServers?: RTCIceServer[],
+  envConfig: string | undefined = typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_MEDIA_ICE_SERVERS : undefined,
+): RTCIceServer[] {
+  if (Array.isArray(explicitIceServers)) {
+    const validated = explicitIceServers
+      .map(sanitizeIceServer)
+      .filter((item): item is RTCIceServer => item !== null)
+    if (explicitIceServers.length > 0 && validated.length === 0) {
+      throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    }
+    return validated
+  }
+  const configured = parseConfiguredIceServers(envConfig)
+  if (configured.length > 0) return configured
+  try {
+    const parsed = new URL(endpoint)
+    if (['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)) {
+      return []
+    }
+  } catch {
+    // Endpoint validation occurs inside negotiateRtcSession.
+  }
+  return DEFAULT_WAN_ICE_SERVERS
+}
+
 export function isWebRtcSupported(): boolean {
   return typeof window !== 'undefined' && typeof window.RTCPeerConnection !== 'undefined'
 }
@@ -179,7 +255,8 @@ export function isWebRtcSupported(): boolean {
 /** Publishes captured video and optional audio through an authorized WHIP session. */
 export async function publishWhipSession(options: WhipPublishOptions): Promise<WhipPublisherHandle> {
   if (!isWebRtcSupported()) throw new Error('WEBRTC_UNSUPPORTED')
-  const pc = new RTCPeerConnection({ iceServers: options.iceServers ?? [{ urls: 'stun:stun.l.google.com:19302' }] })
+  const iceServers = resolveWebRtcIceServers(options.whipUrl, options.iceServers)
+  const pc = new RTCPeerConnection({ iceServers })
   return negotiateRtcSession({
     pc, protocol: 'whip', endpoint: options.whipUrl, token: options.token,
     signal: options.signal, onConnectionStateChange: options.onConnectionStateChange,
@@ -190,7 +267,8 @@ export async function publishWhipSession(options: WhipPublishOptions): Promise<W
 /** Receives authorized video and audio through a WHEP session. */
 export async function subscribeWhepSession(options: WhepSubscribeOptions): Promise<WhepSubscriberHandle> {
   if (!isWebRtcSupported()) throw new Error('WEBRTC_UNSUPPORTED')
-  const pc = new RTCPeerConnection({ iceServers: options.iceServers ?? [{ urls: 'stun:stun.l.google.com:19302' }] })
+  const iceServers = resolveWebRtcIceServers(options.whepUrl, options.iceServers)
+  const pc = new RTCPeerConnection({ iceServers })
   return negotiateRtcSession({
     pc, protocol: 'whep', endpoint: options.whepUrl, token: options.token,
     signal: options.signal, onConnectionStateChange: options.onConnectionStateChange,

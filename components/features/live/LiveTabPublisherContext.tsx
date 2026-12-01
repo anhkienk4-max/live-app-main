@@ -167,10 +167,11 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
     }
   }, [currentUserActive, currentUserId, stopCapture])
 
-  // Clean up on full app shell unmount (window close / navigation out of dashboard shell).
+  // Clean up on full app shell unmount and browser tab close/reload (L12).
   React.useEffect(() => {
-    return () => {
+    const teardownOnUnload = () => {
       trackEndedCleanupRef.current?.()
+      trackEndedCleanupRef.current = null
       nativeGenerationRef.current += 1
       nativeAttemptRef.current?.abort()
       nativeAttemptRef.current = null
@@ -178,7 +179,9 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
         void whipPublisherRef.current.stop().catch(() => undefined)
         whipPublisherRef.current = null
       }
-      streamRef.current?.getTracks().forEach(track => track.stop())
+      streamRef.current?.getTracks().forEach(track => {
+        try { track.stop() } catch { /* ignore already stopped tracks */ }
+      })
       const grant = publishGrantRef.current
       if (grant) {
         if (frameAttemptedRef.current) void deleteGatewayStream(grant)
@@ -186,10 +189,16 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
           shiftId: grant.shiftId,
           sessionId: grant.sessionId,
           actorId: publisherUserIdRef.current,
+          keepalive: true,
         })
       }
       publishGrantRef.current = null
       streamRef.current = null
+    }
+    window.addEventListener('pagehide', teardownOnUnload)
+    return () => {
+      window.removeEventListener('pagehide', teardownOnUnload)
+      teardownOnUnload()
     }
   }, [])
 
@@ -210,7 +219,7 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
       await previous?.stop().catch(() => undefined)
       if (!matches()) return
       const handle = await publishWhipSession({
-        stream: source, whipUrl: grant.whipUrl, token: grant.token, signal: attempt.signal,
+        stream: source, whipUrl: grant.whipUrl, token: grant.token, iceServers: grant.iceServers, signal: attempt.signal,
         onConnectionStateChange: state => {
           if (!matches()) return
           if (state === 'connected') {

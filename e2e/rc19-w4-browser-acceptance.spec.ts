@@ -2948,15 +2948,10 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('L01: Saved live_link persistence and real readback in Shift Detail', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
-      await page.goto('/calendar')
+      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-04')
       await page.waitForLoadState('domcontentloaded')
 
-      const targetShift = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first()
-      await expect(targetShift).toBeVisible({ timeout: 20_000 })
-      await targetShift.click()
-
-      const detailModal = page.getByTestId('shift-detail-modal')
-      await expect(detailModal).toBeVisible({ timeout: 15_000 })
+      const detailModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
 
       // Open details tab
       const detailsTab = detailModal.getByRole('tab', { name: /Chi tiết|Details/i }).first()
@@ -2985,15 +2980,10 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('L02 & L03: Live stream panel displays source video without modal-switch interruption', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
-      await page.goto('/calendar')
+      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-04')
       await page.waitForLoadState('domcontentloaded')
 
-      const targetShift = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first()
-      await expect(targetShift).toBeVisible({ timeout: 20_000 })
-      await targetShift.click()
-
-      const detailModal = page.getByTestId('shift-detail-modal')
-      await expect(detailModal).toBeVisible({ timeout: 15_000 })
+      const detailModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
 
       const tabsList = detailModal.getByTestId('shift-detail-permanent-tabs')
       await expect(tabsList).toBeVisible({ timeout: 15_000 })
@@ -3048,15 +3038,10 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('ATT-01: Shift detail attendance tab loads self-attendance panel with segment-scoped context', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'member', async (page) => {
-      await page.goto('/calendar')
+      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-04')
       await page.waitForLoadState('domcontentloaded')
 
-      const targetShift = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first()
-      await expect(targetShift).toBeVisible({ timeout: 20_000 })
-      await targetShift.click()
-
-      const detailModal = page.getByTestId('shift-detail-modal')
-      await expect(detailModal).toBeVisible({ timeout: 15_000 })
+      const detailModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
 
       const attendanceTab = detailModal.getByTestId('tab-attendance')
       await expect(attendanceTab).toBeVisible({ timeout: 15_000 })

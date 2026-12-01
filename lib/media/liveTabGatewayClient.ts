@@ -8,6 +8,7 @@ export type PublishSessionGrant = {
   whipUrl: string
   whepUrl?: string
   hlsUrl?: string
+  iceServers?: RTCIceServer[]
   token: string
   expiresAt: string
 }
@@ -20,6 +21,7 @@ export type ViewerSessionGrant = {
   whepUrl?: string
   hlsUrl?: string
   frameUrl?: string
+  iceServers?: RTCIceServer[]
   token: string
   expiresAt: string
   publisherBusinessUserId?: string
@@ -102,11 +104,13 @@ export async function requestPublishSessionStop(input: {
   shiftId: string
   sessionId?: string
   actorId?: string | null
+  keepalive?: boolean
 }): Promise<void> {
   await fetch('/api/media/publisher-session', {
     method: 'POST',
     credentials: 'same-origin',
     redirect: 'error',
+    keepalive: Boolean(input.keepalive),
     headers: {
       'Content-Type': 'application/json',
       ...buildMediaActorHeaders(input.actorId),
@@ -116,7 +120,7 @@ export async function requestPublishSessionStop(input: {
       shiftId: input.shiftId,
       ...(input.sessionId ? { sessionId: input.sessionId } : {}),
     }),
-    signal: AbortSignal.timeout(5_000),
+    ...(input.keepalive ? {} : { signal: AbortSignal.timeout(5_000) }),
   }).catch(() => undefined)
 }
 
