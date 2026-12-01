@@ -1,0 +1,471 @@
+{
+  "schema": "rc19-w4-antigravity-p0-acceptance-receipt/v1",
+  "generated_at_utc": "2026-12-01T10:21:40.707Z",
+  "credentials_included": false,
+  "single_run_pass_claimed": false,
+  "master_checklist_promotion_claimed": false,
+  "production_deployment_status": "HOLD_NO_GO",
+  "selective_integration_handoff": {
+    "owned_branch": "feat/rc19-w4-antigravity-frontend",
+    "base_sync_commit": "bbfef317f6e9a98108f891a5d5948f85a3a5e78c",
+    "published_p0_head": "8edfc2ff3dc53d929b04459a1fd1146f72b7b964",
+    "exact_5_files_for_codex1": [
+      "components/features/calendar/DayView.tsx",
+      "components/features/reports/ReportOperationalNotesReview.tsx",
+      "e2e/rc19-w4-browser-acceptance.spec.ts",
+      "scripts/rc19-w4-application-acceptance.mjs",
+      "tests/rc19-reports-export-authority.test.ts"
+    ],
+    "canonical_memory_modified": false,
+    "integration_branch_modified": false
+  },
+  "separate_runs": [
+    {
+      "run_label": "local_disposable_suite1_full",
+      "runtime_type": "local_disposable_pg17_12_gotrue_postgrest_storage_nextjs_chromium",
+      "runtime_marker": "RC19_W4_APPLICATION_90003_1",
+      "application_sha": "bbcdad29ce43348a59da608970b8c600080f3887",
+      "harness_sha": "bbcdad29ce43348a59da608970b8c600080f3887",
+      "raw_artifact_retained": true,
+      "raw_artifact_sha256": "88ce75421e289b53ced26d7932d962301d77faf6ef8405adedbb1738809d4856",
+      "raw_artifact_bytes": 1513638,
+      "backend_api_rpc_summary": {
+        "pass": 24,
+        "fail": 0,
+        "blocked": 1,
+        "blocked_cases": [
+          "pass-swap-expiry"
+        ]
+      },
+      "backend_cases": [
+        {
+          "case_id": "auth-canonical-business-identity",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": true,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "reports-agency-code-filter-rpc-matrix",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": true,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "delta-d01-atomic-skip-replacement",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": true,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "agency-membership-effective-scope",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": false,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "agency-wrong-agency-denial",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": true,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "agency-revocation-denial",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": true,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "workforce-full-scope-pagination",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": true,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "delta-d08-d09-canonical-staff-history",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": true,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "operational-note-draft-submit-review-revisions",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": true,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "pass-swap-same-key-concurrency-and-replay",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": true,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "delta-d03-d08-pass-swap-no-automatic-penalty",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": true,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "pass-swap-expiry",
+          "status": "BLOCKED",
+          "database_readback_status": "not_run",
+          "database_readback_matches": false,
+          "negative_authorization_passed": false,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "delta-d04-standalone-incident-workflow",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": true,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "delta-d05-incident-replacement-concurrent-reconciliation",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": true,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "external-summary-approval-revisions-privacy-retry",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": true,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "pass-swap-concurrent-create-replay",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": false,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "pass-swap-reauthenticated-replay",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": false,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "pass-swap-payload-action-actor-binding",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": true,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "pass-swap-cross-agency-and-clear-preflight",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": true,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "pass-swap-stale-version-and-candidate-acceptance",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": true,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "pass-swap-leader-approval-exact-segment-pass",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": false,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "pass-swap-reciprocal-segment-exchange",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": false,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "pass-swap-candidate-rejection-and-requester-cancellation",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": false,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "pass-swap-approval-conflict-invalidation",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": false,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "pass-swap-revoked-membership-replay",
+          "status": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization_passed": true,
+          "fixture_identity": null
+        }
+      ],
+      "browser_operational_summary": {
+        "pass": 18,
+        "fail": 7,
+        "blocked": 8,
+        "passed_case_ids": [
+          "BROWSER-AUTH-01",
+          "REPORT-WORKSPACE-01",
+          "SWAP-01",
+          "SWAP-03",
+          "SWAP-04",
+          "D03",
+          "D05",
+          "D06",
+          "D08",
+          "D01",
+          "D02",
+          "D04",
+          "D08-DETAIL",
+          "D04-MANAGER",
+          "D10",
+          "D11",
+          "CALENDAR-STAFFING-01",
+          "PAY-01"
+        ],
+        "failed_case_ids": [
+          "CALENDAR-DETAIL-01",
+          "D07-D09-PRIVACY",
+          "D07 & D09",
+          "L01",
+          "L02",
+          "ATT-01",
+          "RESPONSIVE-OPERATIONAL"
+        ]
+      },
+      "d01_populated_segments_readback": {
+        "role": "admin",
+        "status": "passed",
+        "matches_expected": true,
+        "fixture_identity": {
+          "shift_id": "7ad86aa5-1a6f-4efb-9f4e-6277dacc3bc9",
+          "segment_id": "bdf29d9c-788a-4fd4-809d-edbc3917952e",
+          "replacement_id": "817fcc36-f4c5-4cfb-8620-69ce4279aaad",
+          "incident_id": "b9aa3fc3-53ce-44c3-b0a1-1e8763b02bc3",
+          "original_registration_id": "49e7cafc-234e-497f-a28d-119140937c64",
+          "replacement_registration_id": "99ab49ef-565e-4f59-a869-5d4ed2458ec6",
+          "original_staff_id": "16ea83c1-b96f-496e-94b9-730605f48c8d",
+          "replacement_staff_id": "bc941add-13db-45db-9cb4-7e138f648d1e",
+          "idempotency_key": "adc3c26d-6e49-437e-99d4-e4bbfe9ba49d"
+        },
+        "source": "Independent PostgreSQL readback confirms atomic replacement receipt, linked pending skip incident, original removed registration, replacement manually_assigned registration on exact K02 segment, populated K01/K03 registrations preserved byte-for-version untouched, and zero inherited skip violations."
+      }
+    },
+    {
+      "run_label": "local_disposable_targeted_d07_d09_and_calendar_detail",
+      "runtime_type": "local_disposable_pg17_12_gotrue_nextjs_chromium",
+      "runtime_marker": "RC19_W4_APPLICATION_90003_1",
+      "application_sha": "bbcdad29ce43348a59da608970b8c600080f3887",
+      "harness_shas": [
+        "131610c62e0dcd3d749bd63c4adbaefeb9103d58",
+        "8edfc2ff3dc53d929b04459a1fd1146f72b7b964"
+      ],
+      "raw_artifact_retained": false,
+      "raw_artifact_limitation": "Targeted Playwright runs used --reporter=list against the live 90003 fixture; raw JSONL observation files were not persisted before local container cleanup. Verified by exit 0 + independent PG17 readback.",
+      "passed_cases": [
+        {
+          "case_id": "CALENDAR-DETAIL-01",
+          "duration_s": 7.3,
+          "harness_sha": "131610c62e0dcd3d749bd63c4adbaefeb9103d58"
+        },
+        {
+          "case_id": "D07-D09-PRIVACY",
+          "duration_s": 6.2,
+          "harness_sha": "131610c62e0dcd3d749bd63c4adbaefeb9103d58"
+        },
+        {
+          "case_id": "D07 & D09",
+          "duration_s": 35.8,
+          "harness_sha": "8edfc2ff3dc53d929b04459a1fd1146f72b7b964"
+        }
+      ],
+      "independent_postgres_readback": {
+        "report_id": "519086fa-fd62-4528-a50a-202c3ae92bfe",
+        "report_version": 4,
+        "approved_revision_a": 2,
+        "approved_revision_b": 4,
+        "revisions": [
+          {
+            "version": 1,
+            "status": "draft",
+            "event": "create"
+          },
+          {
+            "version": 2,
+            "status": "draft",
+            "event": "save"
+          },
+          {
+            "version": 3,
+            "status": "draft",
+            "event": "save"
+          },
+          {
+            "version": 4,
+            "status": "draft",
+            "event": "save"
+          }
+        ]
+      }
+    },
+    {
+      "run_label": "local_disposable_payroll_browser_payslip_and_csv",
+      "runtime_type": "local_disposable_pg17_12_gotrue_nextjs_chromium",
+      "runtime_marker": "RC19_W4_APPLICATION_90003_1",
+      "application_sha": "bbcdad29ce43348a59da608970b8c600080f3887",
+      "harness_sha": "bbcdad29ce43348a59da608970b8c600080f3887",
+      "helper_module": "tests/rc19-w4-combined-payroll-browser.mjs",
+      "helper_sha256": "2475b2ad04d816b475dfdef3cf41e975146766de494d9f29585ca31e14f4d3d6",
+      "raw_artifact_retained": true,
+      "raw_artifact_sha256": "172edeff2ef4ea7c5b53d25e293a9c0f6d32105dae1e1b1c15fadc3f03f227cd",
+      "period_id": "da2fcd54-a13f-4123-8a0e-0cb17eb61e1b",
+      "shift_id": "35f62119-5880-4c3a-b5a8-502e0af98b72",
+      "interaction_count": 7,
+      "download_count": 2,
+      "download_bytes": 596,
+      "csv_sha256": "88f9cfb245f6e06a84ab015882c4f5624b1ffe1093a603a679a45cdb4bfdf99a",
+      "csv_total_net_vnd": 720000,
+      "own_payslip_net_vnd": 720000,
+      "reauthenticated_payslip": true,
+      "negative_authorization": {
+        "forged_owner": 400,
+        "member_export": 403,
+        "leader_export": 403,
+        "anonymous_export": 401,
+        "other_member_lines": 0
+      },
+      "locked_snapshot_sha256_before": "7a9a5f56e8057e4e74cb932a815fda6dfdfd63a82d18159a488ab5816ccb4248",
+      "locked_snapshot_sha256_after": "7a9a5f56e8057e4e74cb932a815fda6dfdfd63a82d18159a488ab5816ccb4248",
+      "snapshot_unchanged": true,
+      "matched_lines": [
+        {
+          "line_id": "a0c9d8f6-fa1e-4df0-b625-cadd46f681b6",
+          "segment_id": "284a50e6-d3a7-4fad-9fbb-8f2866d66763",
+          "actual_seconds": 7200,
+          "payable_seconds": 7200,
+          "net_vnd": 720000,
+          "csv_net_vnd": 720000
+        }
+      ],
+      "scope": "Same-fixture locked lines, own Payslip UI and actual CSV download; no overtime or compensation claim"
+    },
+    {
+      "run_label": "local_disposable_temporal_payroll_and_d07_note_snapshots_pg17",
+      "runtime_type": "local_disposable_pg17_12_gotrue_handlers",
+      "runtime_markers": [
+        "RC19_W4_APPLICATION_90001_1",
+        "RC19_W4_APPLICATION_90002_1"
+      ],
+      "application_shas": [
+        "d4bcc00b976722f6f9962fda925a3f52d2b79a05",
+        "bbcdad29ce43348a59da608970b8c600080f3887"
+      ],
+      "raw_artifact_retained": false,
+      "raw_artifact_limitation": "Per-suite JSON receipts under /tmp/rc19-disposable-run/temp/ev-payroll-clean from 90002_1 and 90001_1 were overwritten when the 90003_1 disposable stack booted. Not reconstructed; hosted exact-SHA CI re-run required for converged archive.",
+      "suites_observed_pass": [
+        {
+          "file": "tests/rc19-w4-report-note-snapshots.integration.mjs",
+          "marker": "RC19_W4_APPLICATION_90002_1",
+          "application_sha": "bbcdad29ce43348a59da608970b8c600080f3887"
+        },
+        {
+          "file": "tests/rc19-w4-temporal-payroll-acceptance.integration.mjs",
+          "marker": "RC19_W4_APPLICATION_90002_1",
+          "application_sha": "bbcdad29ce43348a59da608970b8c600080f3887"
+        },
+        {
+          "file": "tests/rc19-w4-temporal-payroll-a2.integration.mjs",
+          "marker": "RC19_W4_APPLICATION_90002_1",
+          "application_sha": "bbcdad29ce43348a59da608970b8c600080f3887"
+        },
+        {
+          "file": "tests/rc19-w4-temporal-payroll-a2-cohost.integration.mjs",
+          "marker": "RC19_W4_APPLICATION_90002_1",
+          "application_sha": "bbcdad29ce43348a59da608970b8c600080f3887"
+        },
+        {
+          "file": "tests/rc19-w4-temporal-payroll-a2-overnight.integration.mjs",
+          "marker": "RC19_W4_APPLICATION_90002_1",
+          "application_sha": "bbcdad29ce43348a59da608970b8c600080f3887"
+        },
+        {
+          "file": "tests/rc19-w4-temporal-payroll-b1-b2.integration.mjs",
+          "marker": "RC19_W4_APPLICATION_90002_1",
+          "application_sha": "bbcdad29ce43348a59da608970b8c600080f3887"
+        },
+        {
+          "file": "tests/rc19-w4-temporal-payroll-c1-c2.integration.mjs",
+          "marker": "RC19_W4_APPLICATION_90002_1",
+          "application_sha": "bbcdad29ce43348a59da608970b8c600080f3887"
+        },
+        {
+          "file": "tests/rc19-w4-temporal-payroll-c1-c2-changed-rate.integration.mjs",
+          "marker": "RC19_W4_APPLICATION_90002_1",
+          "application_sha": "bbcdad29ce43348a59da608970b8c600080f3887"
+        },
+        {
+          "file": "tests/rc19-w4-temporal-payroll-compensation.integration.mjs",
+          "marker": "RC19_W4_APPLICATION_90002_1",
+          "application_sha": "bbcdad29ce43348a59da608970b8c600080f3887"
+        },
+        {
+          "file": "tests/rc19-w4-temporal-payroll-overtime.integration.mjs",
+          "marker": "RC19_W4_APPLICATION_90001_1",
+          "application_sha": "d4bcc00b976722f6f9962fda925a3f52d2b79a05",
+          "note": "Failed 409 WORKFORCE_PAYROLL_TRANSITION_REJECTED when run after a2/b1-b2 on shared 90002_1 DB due to unpriced earlier-suite segments on same date; passed cleanly on isolated date in 90001_1."
+        }
+      ]
+    },
+    {
+      "run_label": "static_and_focused_unit_regression",
+      "application_sha": "8edfc2ff3dc53d929b04459a1fd1146f72b7b964",
+      "eslint_passed": true,
+      "tsc_noemit_passed": true,
+      "next_build_passed_at": "bbcdad29ce43348a59da608970b8c600080f3887",
+      "focused_unit_tests": {
+        "pass": 73,
+        "fail": 0
+      }
+    }
+  ]
+}

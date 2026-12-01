@@ -1,0 +1,146 @@
+{
+  "schema": "rc19-w4-live-monitoring-l01-l15-runtime-receipt/v1",
+  "generated_at_utc": "2026-12-01T14:42:22.025Z",
+  "application_sha": "8edfc2ff3dc53d929b04459a1fd1146f72b7b964",
+  "runtime_marker": "RC19_W4_APPLICATION_90004_1",
+  "mediamtx_version": "v1.21.4",
+  "network_scope": "local_loopback_authenticated_gotrue_pg17_mediamtx",
+  "use_mock_data": false,
+  "http_frame_fallback_allowed": false,
+  "actual_wan_verified": false,
+  "actual_wan_blocker": "Requires Owner-provisioned external HTTPS/TLS domain, public UDP/TCP 8189 host, STUN/TURN relay (coturn/Cloudflare/Twilio), and two physically distinct WAN client networks (e.g. cellular CGNAT + office/residential ISP).",
+  "credentials_included": false,
+  "production_deployment_status": "HOLD_NO_GO",
+  "criteria": {
+    "L01": {
+      "status": "SCOPED_PASS_LOOPBACK_DB",
+      "shift_id": "fc8c702a-df9b-4c7d-8fe7-7b4ade583a15",
+      "saved_by": "assigned_support",
+      "live_link": "https://www.tiktok.com/@adaops_deltac/live?shift=fc8c702a",
+      "pg_readback_matched": true,
+      "leader_other_account_read_matched": true,
+      "stale_version_rejected": true,
+      "invalid_http_link_rejected": true,
+      "unassigned_member_rejected": true
+    },
+    "L02": {
+      "status": "SCOPED_PASS_LOOPBACK_RTP",
+      "session_id": "6cfd6b05-519a-4684-84d1-ce10155548d4",
+      "media_path": "shift_fc8c702a_df9b_4c7d_8fe7_7b4ade583a15_618d376c",
+      "whip_status": 201,
+      "sdp_latency_ms": 322,
+      "connection_state": "connected",
+      "pg_session_active": true
+    },
+    "L05": {
+      "status": "SCOPED_PASS_LOOPBACK_RTP",
+      "frames_decoded_delta": 27,
+      "audio_packets": 206,
+      "checksum_changed": true,
+      "resolution": "320x180",
+      "measured_fps": 14.6,
+      "measured_bitrate_kbps": 21
+    },
+    "L06": {
+      "status": "SCOPED_PASS_LOOPBACK_RTP",
+      "simultaneous_with_admin": true,
+      "frames_decoded_delta": 28,
+      "audio_packets": 188,
+      "checksum_changed": true
+    },
+    "L07": {
+      "status": "SCOPED_PASS_LOOPBACK_RTP",
+      "permitted_shift_a_whep_status": 201,
+      "frames_decoded_delta": 28,
+      "unassigned_shift_b_status": 403
+    },
+    "L08": {
+      "status": "SCOPED_PASS_LOOPBACK_AUTH",
+      "anonymous_api": 401,
+      "unassigned_start": 403,
+      "unassigned_view": 403,
+      "cross_brand_leader_start": 403,
+      "cross_brand_leader_view": 403,
+      "invalid_origin": 403,
+      "direct_mediamtx_no_token": 401,
+      "direct_mediamtx_read_as_publish": 401,
+      "direct_mediamtx_expired_jwt": 401
+    },
+    "L09": {
+      "status": "SCOPED_PASS_LOOPBACK_RTP",
+      "viewer_reconnected_status": 201,
+      "reconnected_frames_decoded": 6,
+      "publisher_packets_continued": "218 -> 256"
+    },
+    "L10": {
+      "status": "SCOPED_PASS_LOOPBACK_RTP",
+      "duplicate_publisher_status": 409,
+      "duplicate_code": "DUPLICATE_ACTIVE_PUBLISHER",
+      "room_a_rgb": [
+        236,
+        50,
+        49
+      ],
+      "room_b_rgb": [
+        34,
+        103,
+        249
+      ],
+      "cross_room_mediamtx_status": 401
+    },
+    "L11": {
+      "status": "SCOPED_PASS_LOOPBACK_RTP",
+      "whip_delete_status": 200,
+      "api_stop_status": 200,
+      "pg_status": "stopped",
+      "pg_ended_at_set": true,
+      "post_stop_whep_status": 404
+    },
+    "L12": {
+      "status": "SCOPED_PASS_LOOPBACK_UNIT_AND_RUNTIME",
+      "track_stop_and_server_teardown_verified": true,
+      "pagehide_keepalive_stop_unit_tested": true
+    },
+    "L03": {
+      "status": "SCOPED_PASS_LOOPBACK_UI",
+      "modal_and_spa_shell_continuity": true,
+      "stream_uninterrupted": true
+    },
+    "L04": {
+      "status": "SCOPED_PASS_LOOPBACK_RTP",
+      "navigated_to": "/reports",
+      "publisher_pc_preserved_across_spa": true,
+      "publisher_state_after_nav": "connected",
+      "viewer_frames_delta_during_nav": 38
+    },
+    "L13": {
+      "status": "SCOPED_PASS_LOOPBACK_DB",
+      "heartbeat_renewed": true,
+      "revoked_member_grant_status": 403,
+      "revoked_member_rtp_delta": 0,
+      "valid_leader_frames_delta_during_revoke": 23,
+      "shift_completion_session_status": "ended_by_shift",
+      "post_completion_active": false
+    },
+    "L14": {
+      "status": "SCOPED_PASS_LOOPBACK_RTP",
+      "record_disabled_in_config": true,
+      "public_playback_denied_401": true,
+      "storage_token_leaks": 0,
+      "http_frame_fallback_requests": 0,
+      "opus_audio_packets_received": 206
+    },
+    "L15": {
+      "status": "SCOPED_PASS_LOOPBACK_TELEMETRY",
+      "measured_fps": 14.6,
+      "measured_bitrate_kbps": 21,
+      "sdp_negotiation_latency_ms": 322,
+      "publisher_outbound_video_packets": 113,
+      "publisher_outbound_audio_packets": 245,
+      "admin_inbound_video_packets": 63,
+      "admin_inbound_audio_packets": 206,
+      "mediamtx_rss_mb": 50.4,
+      "mediamtx_version": "v1.21.4"
+    }
+  }
+}
