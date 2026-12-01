@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "85d82dac7b21a462a6128a5274aff38a292874b8",
+    "head": "ed0697e4356afa8e91edecbb6dd496dd4cdbe43f",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -130,11 +130,11 @@
         "app": 103,
         "components": 202,
         "lib": 314,
-        "scripts": 205,
+        "scripts": 207,
         "supabase": 185,
-        "tests": 468
+        "tests": 469
       },
-      "total": 1477
+      "total": 1480
     },
     "tests": {
       "files": [
@@ -395,6 +395,7 @@
         "tests/rc19-ui-functional-integration.test.tsx",
         "tests/rc19-unified-import-postgres17.test.ts",
         "tests/rc19-w4-agency-filter-contract.test.ts",
+        "tests/rc19-w4-agency-rollout-preflight.test.ts",
         "tests/rc19-w4-application-acceptance-contract.test.ts",
         "tests/rc19-w4-attendance-drive-acl-failclosed.test.ts",
         "tests/rc19-w4-attendance-payroll-contract.test.ts",
@@ -490,7 +491,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 351
+      "count": 352
     },
     "migrations": {
       "files": [
@@ -666,5 +667,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-01T05:57:42Z"
+  "synced_at": "2026-12-01T06:17:30Z"
 }
