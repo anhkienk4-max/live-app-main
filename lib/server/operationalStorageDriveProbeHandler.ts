@@ -6,6 +6,7 @@ import type { FileProviderMetadata } from '@/lib/files/fileProvider'
 
 import { fileStorageService, createFileStorageService } from '@/lib/services/fileStorageService'
 import { createSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
+import { verifyAttendanceDriveWriteAcl } from '@/lib/server/attendanceDriveAcl'
 import {
   authorizationErrorResponse,
   isAuthorizationError,
@@ -58,10 +59,14 @@ export function createOperationalStorageDriveProbeHandler(dependencies: {
   resolveUser?: ServerUserResolver
   createClient?: () => SupabaseClient
   storage?: ProbeStorage
+  verifyPrivateFolderAcl?: (folderId: string) => Promise<void>
 } = {}) {
   const env = dependencies.env ?? process.env
   const clientFactory = dependencies.createClient ?? createSupabaseAdminClient
   const storage = dependencies.storage ?? fileStorageService
+  const verifyPrivateFolderAcl = dependencies.verifyPrivateFolderAcl ?? (async (folderId: string) => {
+    await verifyAttendanceDriveWriteAcl(folderId, env)
+  })
 
   return async function POST(request: Request) {
     if (!hasExactOrigin(request)) {
@@ -110,6 +115,7 @@ export function createOperationalStorageDriveProbeHandler(dependencies: {
       let checksum: string | null = null
       let canAddChildren: boolean | null = null
       let readbackVerified = false
+      let folderAclVerified = false
       let cleanupStatus: 'not_applicable' | 'trashed' | 'pending_reconciliation' = 'not_applicable'
       let errorCode: string | null = null
 
@@ -120,6 +126,11 @@ export function createOperationalStorageDriveProbeHandler(dependencies: {
           || folder.parent_ids?.length !== 1 || folder.parent_ids[0] !== EXPECTED_PARENT_ID || canAddChildren !== true) {
           throw new Error('STORAGE_PROBE_FOLDER_VALIDATION_FAILED')
         }
+
+        // The provider runtime must verify the actual UAT folder's ACL. Owner
+        // connector metadata or writable capability alone is not proof of privacy.
+        await verifyPrivateFolderAcl(UAT_FOLDER_ID)
+        folderAclVerified = true
 
         if (body.mode === 'upload_readback') {
           checksum = createHash('sha256').update(PROBE_BYTES).digest('hex')
@@ -195,6 +206,7 @@ export function createOperationalStorageDriveProbeHandler(dependencies: {
         provider_parent_id: providerParentId,
         checksum_sha256: checksum,
         readback_verified: readbackVerified,
+        folder_acl_verified: folderAclVerified,
         cleanup_status: cleanupStatus,
         ...(errorCode ? { error: { code: errorCode } } : {}),
       }, { status: passed ? 200 : 502, headers: { 'Cache-Control': 'no-store' } })

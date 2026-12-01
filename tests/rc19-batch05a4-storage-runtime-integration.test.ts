@@ -793,6 +793,7 @@ test('Drive probe is admin-only, feature-disabled by default, rate-limited, audi
     createClient: () => dbState.client,
     resolveUser: async () => ({ id: 'admin-auth', systemPermission: 'admin', businessUserId: 'admin' }),
     storage: storageState.storage as never,
+    verifyPrivateFolderAcl: async folderId => { assert.equal(folderId, '1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P') },
   })
   const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' }, body: JSON.stringify({ mode: 'upload_readback' }),
@@ -803,6 +804,7 @@ test('Drive probe is admin-only, feature-disabled by default, rate-limited, audi
   assert.equal(result.provider_parent_id, result.folder_id)
   assert.equal(result.checksum_sha256, createHash('sha256').update(bytes).digest('hex'))
   assert.equal(result.readback_verified, true)
+  assert.equal(result.folder_acl_verified, true)
   assert.equal(result.cleanup_status, 'trashed')
   assert.equal(storageState.uploads, 1)
   assert.equal(storageState.reads, 1)
@@ -823,6 +825,7 @@ test('Drive probe is admin-only, feature-disabled by default, rate-limited, audi
     env: { RC19_STORAGE_DRIVE_PROBE_ENABLED: 'true' }, createClient: () => { throw new Error('not reached') },
     resolveUser: async () => ({ id: 'leader-auth', systemPermission: 'leader' as const }),
     storage: storageState.storage as never,
+    verifyPrivateFolderAcl: async folderId => { assert.equal(folderId, '1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P') },
   })
   assert.equal((await denied(new Request('https://example.test/api/internal/storage-drive-probe', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' }, body: JSON.stringify({ mode: 'metadata' }),
@@ -849,6 +852,7 @@ test('Drive probe fails closed without reading or trashing unverified provider m
       createClient: () => dbState.client,
       resolveUser: async () => ({ id: 'admin-auth', systemPermission: 'admin', businessUserId: 'admin' }),
       storage: storageState.storage as never,
+      verifyPrivateFolderAcl: async folderId => { assert.equal(folderId, '1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P') },
     })
     const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' }, body: JSON.stringify({ mode: 'upload_readback' }),
@@ -889,6 +893,7 @@ test('Drive probe never interprets a foreign provider receipt as a Google Drive 
     createClient: () => dbState.client,
     resolveUser: async () => ({ id: 'admin-auth', systemPermission: 'admin', businessUserId: 'admin' }),
     storage: storage as never,
+    verifyPrivateFolderAcl: async folderId => { assert.equal(folderId, '1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P') },
   })
   const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' }, body: JSON.stringify({ mode: 'upload_readback' }),
@@ -927,6 +932,7 @@ test('Drive probe rejects an unknown or trashed UAT folder before any upload', a
       createClient: () => dbState.client,
       resolveUser: async () => ({ id: 'admin-auth', systemPermission: 'admin', businessUserId: 'admin' }),
       storage: storage as never,
+      verifyPrivateFolderAcl: async folderId => { assert.equal(folderId, '1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P') },
     })
     const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' },
@@ -939,6 +945,42 @@ test('Drive probe rejects an unknown or trashed UAT folder before any upload', a
     assert.equal(storageState.reads, 0)
     assert.equal(storageState.deletes, 0)
     assert.equal(dbState.updated[0]?.status, 'failed')
+  }
+})
+
+test('Drive probe requires runtime ACL verification for metadata and upload, with no writes on denied or unknown ACL', async () => {
+  const bytes = new TextEncoder().encode('ADA Ops RC19 synthetic Drive probe. No business or personal data.\n')
+  for (const mode of ['metadata', 'upload_readback'] as const) {
+    for (const code of ['ATTENDANCE_DRIVE_PUBLIC_ACCESS_BLOCKED', 'ATTENDANCE_DRIVE_ACL_UNVERIFIED']) {
+      const storageState = probeStorage(bytes)
+      const dbState = probeClient(true)
+      let aclCalls = 0
+      const handler = createOperationalStorageDriveProbeHandler({
+        env: { RC19_STORAGE_DRIVE_PROBE_ENABLED: 'true' },
+        createClient: () => dbState.client,
+        resolveUser: async () => ({ id: 'admin-auth', systemPermission: 'admin', businessUserId: 'admin' }),
+        storage: storageState.storage as never,
+        verifyPrivateFolderAcl: async id => {
+          assert.equal(id, '1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P')
+          aclCalls++
+          throw new Error(code)
+        },
+      })
+      const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' },
+        body: JSON.stringify({ mode }),
+      }))
+      assert.equal(response.status, 502)
+      const result = await response.json()
+      assert.equal(result.error.code, code)
+      assert.equal(result.folder_acl_verified, false)
+      assert.equal(result.cleanup_status, 'not_applicable')
+      assert.equal(aclCalls, 1)
+      assert.equal(storageState.uploads, 0)
+      assert.equal(storageState.reads, 0)
+      assert.equal(storageState.deletes, 0)
+      assert.equal(dbState.updated[0]?.status, 'failed')
+    }
   }
 })
 
