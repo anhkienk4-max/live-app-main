@@ -145,10 +145,11 @@ export function createOperationalStorageDriveProbeHandler(dependencies: {
 
           const reference = { provider: 'google_drive' as const, external_file_id: providerFileId }
           const metadata = await storage.getMetadata(reference)
+          if (!isExpectedDriveProbeFile(metadata, providerFileId, probeName) || metadata.trashed !== false) {
+            throw new Error('STORAGE_PROBE_READBACK_MISMATCH')
+          }
           const bytes = await storage.read(reference)
-          readbackVerified = isExpectedDriveProbeFile(metadata, providerFileId, probeName)
-            && metadata.trashed === false
-            && bytes.byteLength === PROBE_BYTES.byteLength
+          readbackVerified = bytes.byteLength === PROBE_BYTES.byteLength
             && createHash('sha256').update(bytes).digest('hex') === checksum
           if (!readbackVerified) throw new Error('STORAGE_PROBE_READBACK_MISMATCH')
 

@@ -772,6 +772,8 @@ test('Drive probe is admin-only, feature-disabled by default, rate-limited, audi
   assert.equal(result.readback_verified, true)
   assert.equal(result.cleanup_status, 'trashed')
   assert.equal(storageState.uploads, 1)
+  assert.equal(storageState.reads, 1)
+  assert.equal(storageState.deletes, 1)
   assert.equal(dbState.updated[0]?.status, 'passed')
   assert.equal(dbState.updated[0]?.provider_file_id, 'probe-file')
 
@@ -795,13 +797,16 @@ test('Drive probe is admin-only, feature-disabled by default, rate-limited, audi
   assert.equal(calls, 0)
 })
 
-test('Drive probe fails closed for wrong or missing provider MIME and size even when bytes match', async () => {
+test('Drive probe fails closed without reading or trashing unverified provider metadata even when bytes match', async () => {
   const bytes = new TextEncoder().encode('ADA Ops RC19 synthetic Drive probe. No business or personal data.\n')
   for (const metadataOverride of [
     { mime_type: 'application/pdf' },
     { mime_type: undefined },
     { size_bytes: bytes.byteLength + 1 },
     { size_bytes: undefined },
+    { name: 'unrelated.txt' },
+    { parent_ids: ['unrelated-parent'] },
+    { parent_ids: ['1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P', 'unrelated-parent'] },
   ]) {
     const storageState = probeStorage(bytes, metadataOverride)
     const dbState = probeClient(true)
@@ -819,8 +824,11 @@ test('Drive probe fails closed for wrong or missing provider MIME and size even 
     assert.equal(result.ok, false)
     assert.equal(result.error.code, 'STORAGE_PROBE_READBACK_MISMATCH')
     assert.equal(result.readback_verified, false)
-    assert.equal(result.cleanup_status, 'trashed')
+    assert.equal(result.cleanup_status, 'pending_reconciliation')
     assert.equal(storageState.uploads, 1)
+    assert.equal(storageState.reads, 0)
+    assert.equal(storageState.deletes, 0)
+    assert.equal(dbState.updated[0]?.cleanup_status, 'pending_reconciliation')
     assert.equal(dbState.updated[0]?.status, 'failed')
     assert.equal(dbState.updated[0]?.readback_verified, false)
   }
@@ -960,29 +968,36 @@ function probeClient(allowed: boolean) {
   return { client: client as unknown as SupabaseClient, updated }
 }
 
-function probeStorage(bytes: Uint8Array, metadataOverride: { mime_type?: string; size_bytes?: number } = {}) {
+function probeStorage(bytes: Uint8Array, metadataOverride: {
+  mime_type?: string; size_bytes?: number; name?: string; parent_ids?: string[]
+} = {}) {
   let trashed = false
   let uploads = 0
+  let reads = 0
+  let deletes = 0
+  let uploadedName = ''
   const storage = {
     async getMetadata(reference: string | { external_file_id: string }) {
       if (typeof reference === 'string') return {
         id: reference, kind: 'folder' as const, parent_ids: ['177g-GBHRY06rHx9ID8rpQOqR-uve9-kj'],
         capabilities: { canAddChildren: true }, trashed: false,
       }
-      return { id: reference.external_file_id, kind: 'file' as const,
+      return { id: reference.external_file_id, kind: 'file' as const, name: uploadedName,
         parent_ids: ['1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P'], trashed,
         mime_type: 'text/plain', size_bytes: bytes.byteLength, ...metadataOverride }
     },
     async upload(input: FileUploadInput) {
       uploads += 1
+      uploadedName = input.name
+      assert.equal(uploadedName, 'rc19-synthetic-probe-run-1.txt')
       assert.equal(input.external_parent_id, '1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P')
       return { asset: { id: 'probe-file', provider: 'google_drive', external_file_id: 'probe-file',
         external_parent_id: input.external_parent_id, name: input.name, mime_type: 'text/plain', size_bytes: input.size_bytes,
         entity_type: 'attachment', entity_id: 'run-1', status: 'active', created_by: input.created_by,
         created_at: new Date().toISOString() } }
     },
-    async read() { return bytes },
-    async delete() { trashed = true },
+    async read() { reads += 1; return bytes },
+    async delete() { deletes += 1; trashed = true },
   }
-  return { storage, get uploads() { return uploads } }
+  return { storage, get uploads() { return uploads }, get reads() { return reads }, get deletes() { return deletes } }
 }
