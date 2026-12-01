@@ -2113,7 +2113,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
     await withAuthenticatedRole(browser, 'admin', async (reloginPage) => {
       await reloginPage.goto('/reports?reports_view=table')
       await reloginPage.waitForLoadState('domcontentloaded')
-      const searchInput = reloginPage.getByPlaceholder(/Tìm theo mã ca, nhân sự, brand|Search by shift, staff, brand/i).first()
+      const searchInput = reloginPage.getByTestId('reports-search-filter')
       await expect(searchInput).toBeVisible({ timeout: 20_000 })
       await searchInput.fill(SYNTHETIC_FIXTURES.reportId)
       await reloginPage.getByTestId('reports-apply-filters').click()
