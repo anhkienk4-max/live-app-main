@@ -10,6 +10,39 @@ function complete() {
     status: 'PASS', fixture: { ...fixture }, application_sha, runtime_marker,
     authenticated_api: { passed: true }, database_readback: { passed: true },
   }]))
+  const passOperation = (action, key, response) => ({
+    actor_id: 'actor',
+    request: { action, idempotency_key: key, request_id: 'request', payload: { segment_id: 'segment' } },
+    response,
+    receipt: { actor_id: 'actor', action, idempotency_key: key, request_id: 'request',
+      request_payload: { segment_id: 'segment' }, response },
+  })
+  stages.pass_swap.pass_swap = {
+    operations: [
+      passOperation('create', '11111111-1111-4111-8111-111111111111', { status: 'pending' }),
+      passOperation('approve', '22222222-2222-4222-8222-222222222222', { status: 'completed' }),
+    ],
+    same_key_replay_original: true,
+    concurrent_waiters: 2,
+    concurrent_winners: 1,
+    history_sha256_before: 'b'.repeat(64),
+    history_sha256_after: 'b'.repeat(64),
+    downstream_readback: { assignment_id: 'assignment', segment_id: 'segment', independent_postgres: true, persisted: true },
+  }
+  stages.storage.storage = {
+    provider_scope: 'actual_google_drive', synthetic_adapter: false, provider: 'google_drive',
+    provider_file_id: 'drive-file-1', provider_parent_id: 'drive-parent-1', size_bytes: 12,
+    checksum_sha256: 'c'.repeat(64), authenticated_upload: true,
+    provider_readback: { id: 'drive-file-1', parent_id: 'drive-parent-1', size_bytes: 12,
+      checksum_sha256: 'c'.repeat(64), authenticated_readback: true },
+    database_artifact_reference: { shift_id: 'shift', segment_id: 'segment', provider_file_id: 'drive-file-1',
+      provider_parent_id: 'drive-parent-1', checksum_sha256: 'c'.repeat(64), independent_postgres: true },
+  }
+  stages.reporting.reporting = {
+    revision_id: 'revision-1', artifact_reference_id: 'artifact-reference-1',
+    immutable_revision_readback: { before_sha256: 'd'.repeat(64), after_sha256: 'd'.repeat(64) },
+    artifact_reference_readback: { revision_id: 'revision-1', artifact_reference_id: 'artifact-reference-1', independent_postgres: true },
+  }
   return { schema: 'rc19-w4-combined-abcd/v1', application_sha, runtime_marker, fixture, stages,
     temporal: { actual_seconds: 900, payroll_seconds: 900, reporting_actual_seconds: 900, assignment_id: 'assignment', segment_id: 'segment' },
     negative_checks: Object.fromEntries(['role_scope', 'wrong_agency', 'wrong_brand', 'unauthorized_mutation', 'idempotency', 'duplicate_prevention', 'stale_version', 'rollback'].map(key => [key, true])) }
@@ -39,4 +72,27 @@ test('missing payroll, negative checks and mismatched seconds cannot pass', () =
   assert.equal(result.stages.payroll, 'BLOCKED')
   assert.ok(result.errors.includes('TEMPORAL_LINKAGE_UNPROVEN'))
   assert.ok(result.errors.includes('MISSING_CHECK_ROLLBACK'))
+})
+
+test('PASS/Swap requires actor-bound receipts, retry, concurrency, segment readback and immutable history', () => {
+  const input = complete()
+  input.stages.pass_swap.pass_swap.operations[0].receipt.request_payload.segment_id = 'other-segment'
+  input.stages.pass_swap.pass_swap.same_key_replay_original = false
+  input.stages.pass_swap.pass_swap.downstream_readback.assignment_id = 'other-assignment'
+  const result = assessCombinedEvidence(input)
+  assert.equal(result.status, 'FAIL')
+  assert.ok(result.errors.includes('PASS_SWAP_RECEIPT_BINDING_MISMATCH'))
+  assert.ok(result.errors.includes('PASS_SWAP_RETRY_CONCURRENCY_OR_HISTORY_UNPROVEN'))
+  assert.ok(result.errors.includes('PASS_SWAP_DOWNSTREAM_SEGMENT_READBACK_MISMATCH'))
+})
+
+test('synthetic Storage and unlinked report artifacts cannot satisfy strict Combined acceptance', () => {
+  const input = complete()
+  input.stages.storage.storage.provider_scope = 'synthetic_adapter_not_G11'
+  input.stages.storage.storage.synthetic_adapter = true
+  input.stages.reporting.reporting.artifact_reference_readback.revision_id = 'other-revision'
+  const result = assessCombinedEvidence(input)
+  assert.equal(result.status, 'FAIL')
+  assert.ok(result.errors.includes('ACTUAL_STORAGE_PROVIDER_READBACK_UNPROVEN'))
+  assert.ok(result.errors.includes('REPORT_REVISION_ARTIFACT_REFERENCE_UNPROVEN'))
 })
