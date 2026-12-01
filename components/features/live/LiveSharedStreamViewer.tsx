@@ -4,6 +4,8 @@ import * as React from 'react'
 import { Eye, Lock, Radio } from 'lucide-react'
 import type { Shift } from '@/lib/types/database.types'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
+import { startLiveViewerPolling } from '@/lib/media/liveViewerPolling'
+import { isMediaLeaseLive, sameMediaLeaseScope, mediaFrameFallbackAllowed } from '@/lib/media/mediaGrantLifecycle'
 import {
   fetchAuthorizedGatewayFrame,
   fetchPublishSessionStatus,
@@ -73,12 +75,19 @@ export function LiveSharedStreamViewer({
     let pollingFrame = false
     let lastStatusProbeMs = 0
     let consecutiveUnauthorized = 0
+    let transportGeneration = 0
+    let transportAbort: AbortController | null = null
+    const frameFallbackAllowed = mediaFrameFallbackAllowed(process.env.NODE_ENV, process.env.NEXT_PUBLIC_ALLOW_MEDIA_FRAME_FALLBACK)
+    const useNative = isWebRtcSupported() && !(frameFallbackAllowed && process.env.NEXT_PUBLIC_USE_FRAME_FALLBACK === 'true')
     const controller = new AbortController()
     const offscreenCanvas = canvasRef.current ?? document.createElement('canvas')
     canvasRef.current = offscreenCanvas
 
     const clearPlayback = (nextStatus: 'idle' | 'denied' | 'ended', message = '') => {
       grantRef.current = null
+      transportGeneration += 1
+      transportAbort?.abort()
+      transportAbort = null
       if (whepHandleRef.current) {
         void whepHandleRef.current.stop().catch(() => undefined)
         whepHandleRef.current = null
@@ -95,6 +104,7 @@ export function LiveSharedStreamViewer({
 
     const ensureGrant = async (forceStatusCheck = false): Promise<ViewerSessionGrant | null> => {
       if (deniedRef.current) return null
+      if (grantRef.current && !isMediaLeaseLive(grantRef.current)) clearPlayback('idle')
       const existing = grantRef.current
       if (existing && !forceStatusCheck) {
         const exp = Date.parse(existing.expiresAt)
@@ -104,54 +114,68 @@ export function LiveSharedStreamViewer({
       }
       if (pollingGrant) return grantRef.current
 
-      if (!existing && !forceStatusCheck) {
-        const now = Date.now()
-        if (now - lastStatusProbeMs < 850) return null
-        lastStatusProbeMs = now
-        const probe = await fetchPublishSessionStatus({
-          shiftId: shift.id,
-          actorId,
-          signal: controller.signal,
-        }).catch(() => ({ active: false, denied: false }))
-        if (cancelled) return null
-        if (probe.denied) {
-          clearPlayback('denied', 'Tài khoản của bạn chưa được cấp quyền xem luồng LIVE của ca này.')
-          return null
-        }
-        if (!probe.active) {
-          clearPlayback(hadActiveSessionRef.current ? 'ended' : 'idle')
-          return null
-        }
-      }
-
       pollingGrant = true
+      const requestGeneration = transportGeneration
       try {
+        if (!existing && !forceStatusCheck) {
+          const now = Date.now()
+          if (now - lastStatusProbeMs < 850) return null
+          lastStatusProbeMs = now
+          const probe = await fetchPublishSessionStatus({
+            shiftId: shift.id,
+            actorId,
+            signal: controller.signal,
+          }).catch(() => ({ active: false, denied: false }))
+          if (cancelled || deniedRef.current || requestGeneration !== transportGeneration) return null
+          if (probe.denied) {
+            clearPlayback('denied', 'Tài khoản của bạn chưa được cấp quyền xem luồng LIVE của ca này.')
+            return null
+          }
+          if (!probe.active) {
+            clearPlayback(hadActiveSessionRef.current ? 'ended' : 'idle')
+            return null
+          }
+        }
+
         const result = await requestViewerSessionGrant({
           shiftId: shift.id,
           actorId,
           signal: controller.signal,
         })
-        if (cancelled) return null
+        if (cancelled || deniedRef.current || requestGeneration !== transportGeneration) return null
         if (!result.active || !result.grant) {
-          if (result.deniedCode === 'MEDIA_PERMISSION_DENIED' || result.deniedCode === 'AUTHENTICATION_REQUIRED') {
+          if (result.deniedCode === 'MEDIA_PERMISSION_DENIED' || result.deniedCode === 'MEDIA_VIEWER_DENIED' || result.deniedCode === 'AUTHENTICATION_REQUIRED') {
             clearPlayback('denied', 'Tài khoản của bạn chưa được cấp quyền xem luồng LIVE của ca này.')
           } else {
             clearPlayback(hadActiveSessionRef.current ? 'ended' : 'idle')
           }
           return null
         }
+        if (!isMediaLeaseLive(result.grant) || result.grant.shiftId !== shift.id) {
+          clearPlayback('idle')
+          return null
+        }
+        if (existing && !sameMediaLeaseScope(existing, result.grant)) {
+          clearPlayback('idle')
+        }
         grantRef.current = result.grant
         hadActiveSessionRef.current = true
         setPublisherLabel(result.grant.publisherBusinessUserId ?? '')
 
         // Initiate real WebRTC WHEP connection if gateway and browser support it
-        if (result.grant.whepUrl && isWebRtcSupported() && !whepHandleRef.current && process.env.NEXT_PUBLIC_USE_FRAME_FALLBACK !== 'true') {
+        if (result.grant.whepUrl && useNative && !whepHandleRef.current) {
+          transportAbort?.abort()
+          const attempt = new AbortController()
+          transportAbort = attempt
+          const generation = ++transportGeneration
           try {
             const handle = await subscribeWhepSession({
               whepUrl: result.grant.whepUrl,
               token: result.grant.token,
-              signal: controller.signal,
+              signal: attempt.signal,
               onTrack: (_track, stream) => {
+                if (cancelled || deniedRef.current || generation !== transportGeneration || !grantRef.current
+                  || grantRef.current.sessionId !== result.grant?.sessionId || !isMediaLeaseLive(grantRef.current)) return
                 remoteStreamRef.current = stream
                 if (videoRef.current) {
                   videoRef.current.srcObject = stream
@@ -160,18 +184,30 @@ export function LiveSharedStreamViewer({
                 setStatus('active')
               },
               onConnectionStateChange: state => {
-                if (state === 'failed') {
+                if (cancelled || deniedRef.current || generation !== transportGeneration || grantRef.current?.sessionId !== result.grant?.sessionId) return
+                if (state === 'failed' || state === 'closed') {
+                  transportGeneration += 1
+                  transportAbort?.abort()
+                  transportAbort = null
+                  const failedHandle = whepHandleRef.current
                   whepHandleRef.current = null
+                  if (failedHandle) void failedHandle.stop().catch(() => undefined)
+                  remoteStreamRef.current?.getTracks().forEach(track => track.stop())
+                  remoteStreamRef.current = null
+                  if (videoRef.current) videoRef.current.srcObject = null
+                  setStatus('idle')
                 }
               },
             })
-            if (!cancelled && grantRef.current) {
+            if (!cancelled && !deniedRef.current && generation === transportGeneration && grantRef.current?.sessionId === result.grant.sessionId
+              && isMediaLeaseLive(grantRef.current) && !['failed', 'closed'].includes(handle.connectionState)) {
               whepHandleRef.current = handle
               if (typeof window !== 'undefined') {
                 ;(window as unknown as { __adaViewerPc?: RTCPeerConnection }).__adaViewerPc = handle.pc
               }
             } else {
-              void handle.stop()
+              if (generation === transportGeneration) transportGeneration += 1
+              void handle.stop().catch(() => undefined)
             }
           } catch (whepError) {
             console.warn('[ADA Live] WebRTC WHEP subscription fallback to frames:', whepError)
@@ -186,7 +222,7 @@ export function LiveSharedStreamViewer({
       }
     }
 
-    const drawFrame = async (dataUrl: string, width: number, height: number) => {
+    const drawFrame = async (dataUrl: string, width: number, height: number, frameGrant: ViewerSessionGrant) => {
       const canvas = canvasRef.current
       if (!canvas) return
       const ctx = canvas.getContext('2d')
@@ -198,7 +234,7 @@ export function LiveSharedStreamViewer({
         img.onerror = () => reject(new Error('IMAGE_DECODE_FAILED'))
         img.src = dataUrl
       })
-      if (cancelled || deniedRef.current || !grantRef.current) return
+      if (cancelled || deniedRef.current || !grantRef.current || !isMediaLeaseLive(grantRef.current) || !sameMediaLeaseScope(frameGrant, grantRef.current)) return
 
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width
@@ -224,26 +260,26 @@ export function LiveSharedStreamViewer({
         return
       }
       // Fail-closed in Production: HTTP frame fallback is strictly forbidden outside dev/test
-      if (process.env.NODE_ENV === 'production' && process.env.NEXT_PUBLIC_ALLOW_MEDIA_FRAME_FALLBACK !== 'true') {
+      if (!frameFallbackAllowed || useNative) {
         return
       }
       pollingFrame = true
       try {
         const grant = await ensureGrant()
-        if (cancelled || !grant) return
+        if (cancelled || !grant || !isMediaLeaseLive(grant)) return
         const frame = await fetchAuthorizedGatewayFrame({
           grant,
           signal: controller.signal,
         })
-        if (cancelled || deniedRef.current || !grantRef.current) return
+        if (cancelled || deniedRef.current || !grantRef.current || !isMediaLeaseLive(grantRef.current) || !sameMediaLeaseScope(grant, grantRef.current)) return
         if (frame.kind === 'frame') {
           consecutiveUnauthorized = 0
-          await drawFrame(frame.dataUrl, frame.width, frame.height)
+          await drawFrame(frame.dataUrl, frame.width, frame.height, grant)
           return
         }
         if (frame.kind === 'unauthorized') {
           consecutiveUnauthorized += 1
-          grantRef.current = null
+          clearPlayback('idle')
           if (consecutiveUnauthorized >= 2) {
             clearPlayback('denied', 'Quyền xem luồng LIVE đã bị thu hồi hoặc hết hạn.')
             return
@@ -263,19 +299,28 @@ export function LiveSharedStreamViewer({
       }
     }
 
+    // Native WHEP discovery must run even when HTTP frame fallback is disabled.
+    const stopSessionPolling = startLiveViewerPolling({
+      poll: () => ensureGrant(Boolean(grantRef.current)),
+      canPoll: () => !cancelled && !deniedRef.current,
+      setInterval: (callback, ms) => window.setInterval(callback, ms),
+      clearInterval: id => window.clearInterval(id),
+    })
+    const expiryInterval = window.setInterval(() => {
+      if (!cancelled && grantRef.current && !isMediaLeaseLive(grantRef.current)) clearPlayback('idle')
+    }, 1000)
     void tick()
     const frameInterval = window.setInterval(() => void tick(), 220)
-    const sessionInterval = window.setInterval(() => {
-      if (!deniedRef.current && grantRef.current) {
-        void ensureGrant(true)
-      }
-    }, 1_500)
 
     return () => {
       cancelled = true
+      transportGeneration += 1
+      transportAbort?.abort()
+      transportAbort = null
       controller.abort()
+      window.clearInterval(expiryInterval)
       window.clearInterval(frameInterval)
-      window.clearInterval(sessionInterval)
+      stopSessionPolling()
       if (whepHandleRef.current) {
         void whepHandleRef.current.stop().catch(() => undefined)
         whepHandleRef.current = null
