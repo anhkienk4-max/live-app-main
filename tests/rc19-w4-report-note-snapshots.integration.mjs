@@ -26,6 +26,7 @@ test('D07: saved notes bind preview, report revisions, correction and fresh-sess
   const f = await createTemporalApprovalFixture()
   const { pool, creator, member, other } = f
   let shift, staffingSegment, assignment, shiftDate, baselineBefore, baselineAfter, setupReadback
+  let reviewFunctionSecurity
   let stage = 'isolated_canonical_shift', reportId, noteId, failure, diagnostic, frozen, originalRevision, finalRevision, freshSession
   const cases = [], operations = [], negatives = [], apiObservations = []
   const rpc = async (actor, name, args) => {
@@ -68,6 +69,13 @@ test('D07: saved notes bind preview, report revisions, correction and fresh-sess
     assert.equal(baseline.reports.length, 1)
     assert.equal(baseline.reports[0].status, 'confirmed')
     baselineBefore = hash(baseline)
+    stage = 'review_function_security'
+    reviewFunctionSecurity = (await pool.query("select pg_get_userbyid(p.proowner) as owner,p.prosecdef as security_definer,p.proconfig,has_function_privilege('authenticated',p.oid,'EXECUTE') as authenticated_execute,has_function_privilege('anon',p.oid,'EXECUTE') as anonymous_execute from pg_proc p where p.oid='public.start_report_review(text)'::regprocedure")).rows[0]
+    assert.equal(reviewFunctionSecurity.owner, 'postgres')
+    assert.equal(reviewFunctionSecurity.security_definer, true)
+    assert.ok(reviewFunctionSecurity.proconfig.includes('search_path=""'))
+    assert.equal(reviewFunctionSecurity.authenticated_execute, true)
+    assert.equal(reviewFunctionSecurity.anonymous_execute, false)
     // The shared fixture already owns a confirmed report. Do not delete,
     // reopen, transfer its submitter or bypass create_report's unique guard.
     // A different past business date also avoids changing cross-parent policy.
@@ -148,6 +156,11 @@ test('D07: saved notes bind preview, report revisions, correction and fresh-sess
     persisted = await read()
     assert.equal(persisted.revisions.length, 2)
     assert.equal(persisted.receipts.length, 1)
+    const beforeMemberReview = await read()
+    const memberReview = await rpc(member, 'start_report_review', { p_report_id: reportId })
+    assert.equal(memberReview.error?.code, '42501')
+    assert.deepEqual(await read(), beforeMemberReview, 'MEMBER_REVIEW_MUTATED_REPORT')
+    negatives.push({ id: 'MEMBER_START_REVIEW_DENIAL', sqlstate: memberReview.error.code, postgres_unchanged: true })
     const inReview = ok(await rpc(creator, 'start_report_review', { p_report_id: reportId }), 'REPORT_START_REVIEW')
     assert.equal(inReview.status, 'in_review')
     const reviewReadback = await read()
@@ -273,7 +286,7 @@ test('D07: saved notes bind preview, report revisions, correction and fresh-sess
       schema: 'rc19-w4-report-note-snapshots/v1', status: failure ? 'FAIL' : 'SCOPED_PASS', application_sha: f.actualApplicationSha, runtime_marker: f.marker,
       module_sha256: createHash('sha256').update(readFileSync(new URL(import.meta.url))).digest('hex'), fixture_sha256: f.fixture_sha256,
       fixture: { shift_id: shift?.id ?? null, registration_id: assignment?.id ?? null, staffing_segment_id: staffingSegment?.id ?? null, report_id: reportId ?? null, note_id: noteId ?? null },
-      setup_readback: setupReadback ?? null,
+      setup_readback: setupReadback ?? null, review_function_security: reviewFunctionSecurity ?? null,
       canonical_fixture_before_sha256: baselineBefore ?? null, canonical_fixture_after_sha256: baselineAfter ?? null,
       cases, operations, negatives, api_observations: apiObservations, fresh_session: freshSession ?? null, failure_stage: failure ? stage : null, diagnostic: diagnostic ?? null,
       postgres_readback: persisted, original_revision: originalRevision ?? null, final_revision: finalRevision ?? null,
