@@ -781,29 +781,32 @@ end;
 $$;
 
 ALTER FUNCTION public.create_shift_swap_request(text,text,text,text,text,text,text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.create_shift_swap_request(text,text,text,text,text,text,text)
-  FROM PUBLIC, anon, service_role;
-GRANT EXECUTE ON FUNCTION public.create_shift_swap_request(text,text,text,text,text,text,text)
-  TO authenticated;
 ALTER FUNCTION public.approve_shift_swap_request(text,text) OWNER TO postgres;
--- The two-argument implementation remains an internal SECURITY DEFINER core.
--- Client callers must use the version-fenced three-argument wrapper.
-REVOKE ALL ON FUNCTION public.approve_shift_swap_request(text,text)
-  FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.approve_shift_swap_request(text,text,integer)
-  FROM PUBLIC, anon, service_role;
-GRANT EXECUTE ON FUNCTION public.approve_shift_swap_request(text,text,integer)
-  TO authenticated;
+-- These mutation cores remain internal after the receipt migration. Only
+-- shift_swap_operation_v1 may invoke them for an authenticated client.
+REVOKE ALL ON FUNCTION public.create_shift_swap_request(text,text,text,text,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.approve_shift_swap_request(text,text) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.approve_shift_swap_request(text,text,integer) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.respond_shift_swap_request(text,text,text) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.respond_shift_swap_request(text,text,text,integer) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.reject_shift_swap_request(text,text) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.reject_shift_swap_request(text,text,integer) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.cancel_own_shift_swap_request(text,text) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.cancel_own_shift_swap_request(text,text,integer) FROM PUBLIC, anon, authenticated, service_role;
 
 DO $privileges$
 BEGIN
   IF NOT has_function_privilege('authenticated', 'public.check_shift_swap_conflict(text,text,text,text,text)', 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', 'public.create_shift_swap_request(text,text,text,text,text,text,text)', 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', 'public.approve_shift_swap_request(text,text,integer)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.get_swap_exchange_candidates_v2(text,text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.shift_swap_operation_v1(text,text,jsonb,uuid)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.check_shift_swap_conflict(text,text,text,text,text)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.create_shift_swap_request(text,text,text,text,text,text,text)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.approve_shift_swap_request(text,text)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.approve_shift_swap_request(text,text,integer)', 'EXECUTE') THEN
+     OR has_function_privilege('anon', 'public.get_swap_exchange_candidates_v2(text,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.shift_swap_operation_v1(text,text,jsonb,uuid)', 'EXECUTE')
+     OR EXISTS (
+       SELECT 1 FROM unnest(ARRAY['public.create_shift_swap_request(text,text,text,text,text,text,text)', 'public.approve_shift_swap_request(text,text)', 'public.approve_shift_swap_request(text,text,integer)', 'public.respond_shift_swap_request(text,text,text)', 'public.respond_shift_swap_request(text,text,text,integer)', 'public.reject_shift_swap_request(text,text)', 'public.reject_shift_swap_request(text,text,integer)', 'public.cancel_own_shift_swap_request(text,text)', 'public.cancel_own_shift_swap_request(text,text,integer)']::text[]) AS retired(signature)
+       CROSS JOIN unnest(ARRAY['authenticated','anon','service_role']::text[]) AS client(role_name)
+       WHERE has_function_privilege(client.role_name, retired.signature, 'EXECUTE')
+     ) THEN
     RAISE EXCEPTION USING ERRCODE = '55000', MESSAGE = 'W4_SEGMENT_SWAP_RPC_PRIVILEGE_CHECK_FAILED';
   END IF;
 END

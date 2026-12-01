@@ -125,7 +125,7 @@
     {
       "version": "20261201120000",
       "file": "supabase/migrations/20261201120000_rc19_w4_pass_swap_preparing_eligibility.sql",
-      "sha256": "a5dd7bb975c106bd200ee10a0a2ad237be175ba03428a5658bc63576c318e6c6",
+      "sha256": "0ff50d049aa744b448a4fd28c646724ddc1d43ceb50df5bfe0e7ac7e9039bca2",
       "source_provenance": "Forward correction for Issue #93 temporal eligibility: automatic preparing status can precede PASS cutoff; operation timing and no-live rules remain unchanged.",
       "depends_on": [
         "20261126150000",

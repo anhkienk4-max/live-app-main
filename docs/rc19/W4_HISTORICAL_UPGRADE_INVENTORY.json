@@ -1025,7 +1025,7 @@
     {
       "version": "20261201120000",
       "file": "supabase/migrations/20261201120000_rc19_w4_pass_swap_preparing_eligibility.sql",
-      "git_blob": "e6b72e9447a0a936b2b1d089a47d39b116e3a752"
+      "git_blob": "d6fb29d6f2e87c25f4cfc7c686d1a96c164df042"
     }
   ],
   "forward": [
@@ -1472,8 +1472,8 @@
     {
       "version": "20261201120000",
       "file": "supabase/migrations/20261201120000_rc19_w4_pass_swap_preparing_eligibility.sql",
-      "git_blob": "e6b72e9447a0a936b2b1d089a47d39b116e3a752",
-      "sha256": "a5dd7bb975c106bd200ee10a0a2ad237be175ba03428a5658bc63576c318e6c6",
+      "git_blob": "d6fb29d6f2e87c25f4cfc7c686d1a96c164df042",
+      "sha256": "0ff50d049aa744b448a4fd28c646724ddc1d43ceb50df5bfe0e7ac7e9039bca2",
       "execution_order": 41,
       "previous_ordered_version": "20261201100000",
       "classification": "post_cutoff_extension",

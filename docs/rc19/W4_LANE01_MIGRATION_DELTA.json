@@ -1,7 +1,7 @@
 {
   "schema": "rc19-w4-lane01-migration-delta/v1",
   "scope": "source reconciliation only; not historical upgrade or runtime receipt proof",
-  "source_head_before_delta": "2e9d03b0a51a8724a36031eb163d87cbe1a1748b",
+  "source_head_before_delta": "fe0c19c5a195aa0c89d7618f5644e489f9b3ae69",
   "base_inventory": {
     "commit": "443346caa5ac57ec050ebc4e84a7ed3c8d4e6214",
     "file": "docs/rc19/W4_INCREMENTAL_MIGRATION_INVENTORY.json",
@@ -11,9 +11,9 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 159,
+    "canonical_migration_count": 160,
     "duplicate_versions": 0,
-    "delta_migration_count": 10,
+    "delta_migration_count": 11,
     "delta_migrations": [
       {
         "version": "20261129074442",
@@ -155,6 +155,20 @@
         "transactional": true,
         "historical_file_modified": false,
         "acceptance": "Forward replacement for media session authority; PG17 fixture execution pending exact-SHA gate."
+      },
+      {
+        "version": "20261201120000",
+        "file": "supabase/migrations/20261201120000_rc19_w4_pass_swap_preparing_eligibility.sql",
+        "size_bytes": 41445,
+        "git_blob": "d6fb29d6f2e87c25f4cfc7c686d1a96c164df042",
+        "sha256": "0ff50d049aa744b448a4fd28c646724ddc1d43ceb50df5bfe0e7ac7e9039bca2",
+        "dependencies_before": [
+          "20261126150000_rc19_w4_segment_aware_pass_swap",
+          "20261127100000_rc19_w4_segment_aware_swap_receipts"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Pre-start preparing eligibility, exact cutoff and real-time exchange; all nine retired mutation overloads remain denied, receipt entrypoint retained. Exact disposable runtime pending."
       }
     ]
   },

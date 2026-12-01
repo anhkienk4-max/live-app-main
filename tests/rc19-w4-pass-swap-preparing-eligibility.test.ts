@@ -28,7 +28,27 @@ test('forward RPC retains approved timing, segment checks, receipt grants, and n
   assert.match(migration, /rc19_swap_assignment_range/)
   assert.match(migration, /rc19_assert_swap_agency_scope/)
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.approve_shift_swap_request\(text,text\)[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/)
-  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.approve_shift_swap_request\(text,text,integer\)[\s\S]*?TO authenticated/)
+  assert.match(migration, /NOT has_function_privilege\('authenticated', 'public\.shift_swap_operation_v1\(text,text,jsonb,uuid\)', 'EXECUTE'\)/)
   assert.match(migration, /W4_SEGMENT_SWAP_RPC_PRIVILEGE_CHECK_FAILED/)
   assert.doesNotMatch(migration, /GRANT EXECUTE ON FUNCTION public\.approve_shift_swap_request\(text,text\)[\s\S]*?TO authenticated/)
+})
+
+test('all nine retired mutation overloads remain non-executable and receipt entrypoint remains authoritative', () => {
+  const retired = [
+    "create_shift_swap_request(text,text,text,text,text,text,text)",
+    "approve_shift_swap_request(text,text)",
+    "approve_shift_swap_request(text,text,integer)",
+    "respond_shift_swap_request(text,text,text)",
+    "respond_shift_swap_request(text,text,text,integer)",
+    "reject_shift_swap_request(text,text)",
+    "reject_shift_swap_request(text,text,integer)",
+    "cancel_own_shift_swap_request(text,text)",
+    "cancel_own_shift_swap_request(text,text,integer)"
+  ]
+  for (const signature of retired) {
+    assert.ok(migration.includes('REVOKE ALL ON FUNCTION public.' + signature + ' FROM PUBLIC, anon, authenticated, service_role;'), signature)
+    assert.ok(!migration.includes('GRANT EXECUTE ON FUNCTION public.' + signature), signature)
+    assert.ok(migration.includes("'public." + signature + "'"), signature)
+  }
+  assert.match(migration, /WHERE has_function_privilege\(client\.role_name, retired\.signature, 'EXECUTE'\)/)
 })
