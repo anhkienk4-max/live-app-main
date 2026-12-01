@@ -1,10 +1,10 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "d4c493cd5b7a943718c3a27d7279d836a9853876",
-  "harness_sha": "65551127865b172757f2954256a1275366fa9c88",
+  "application_sha": "d4fa8f430f3160c91b87a827eba33223adfd870a",
+  "harness_sha": "b298dcc2a77d0982e33a8597fc707cfcbd5464f9",
   "browser_uat_requested": false,
   "targeted_batch": "REPORT_NOTE_SNAPSHOTS_ONLY",
   "browser_grep": "",
-  "diagnostic_id": "RC19-W4-D07-CANONICAL-PARENT-ASSIGNMENT-DIAGNOSTIC-20261201"
+  "diagnostic_id": "RC19-W4-D07-PERSISTED-REVIEW-VERSION-FORWARD-FIX-20261201"
 }
