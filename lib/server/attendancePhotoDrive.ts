@@ -90,16 +90,36 @@ async function createWritableDestination(
     GOOGLE_DRIVE_ROOT_FOLDER_ID: placement.baseFolderId,
   })
   const storage = createFileStorageService({ provider: drive })
+  const aclEnv = { ...process.env, GOOGLE_DRIVE_ROOT_FOLDER_ID: placement.baseFolderId }
+  const materialize = createOperationalStorageFolderMaterializer(
+    (parentId, name, provider) => withAttendanceFolderCreationLock(
+      client, parentId, name, async () => {
+        // The folder tree can be shared independently after its root was checked.
+        // Never create a child beneath a parent whose current ACL is unsafe.
+        await verifyWriteAcl(parentId, aclEnv)
+        return storage.ensureFolder(parentId, name, provider)
+      },
+    ),
+    (folderId, provider) => storage.getMetadata(folderId, provider),
+  )
   return {
     drive,
     storage,
-    materialize: createOperationalStorageFolderMaterializer(
-      (parentId, name, provider) => withAttendanceFolderCreationLock(
-        client, parentId, name, () => storage.ensureFolder(parentId, name, provider),
-      ),
-      (folderId, provider) => storage.getMetadata(folderId, provider),
-      true,
-    ),
+    materialize: async (route, onFolderMaterialized) => {
+      // Also check reused destinations and coalesced folder results. No ACL or
+      // metadata cache is an authorization receipt for a later upload.
+      await verifyWriteAcl(route.baseFolderId, aclEnv)
+      return materialize(route, async folder => {
+        const observed = await storage.getMetadata(folder.id, route.provider)
+        if (observed.id !== folder.id || observed.kind !== 'folder'
+          || observed.name !== folder.name || observed.trashed === true
+          || observed.parent_ids?.length !== 1 || observed.parent_ids[0] !== folder.parentId) {
+          throw new Error('ATTENDANCE_DRIVE_ACL_UNVERIFIED')
+        }
+        await verifyWriteAcl(folder.id, aclEnv)
+        await onFolderMaterialized?.(folder)
+      })
+    },
   }
 }
 
