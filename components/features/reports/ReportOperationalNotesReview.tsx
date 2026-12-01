@@ -103,6 +103,8 @@ export function ReportOperationalNotesReview({
 
   // Revision inspection state
   const [selectedRevisionVersion, setSelectedRevisionVersion] = React.useState<number | undefined>(revisionVersion)
+  const prevReportIdRef = React.useRef(reportId)
+  const prevRevisionVersionRef = React.useRef(revisionVersion)
   const latestVersion = revisionVersion ?? (availableRevisions.length ? Math.max(...availableRevisions.map(r => r.version)) : undefined)
   const isHistoricalSnapshot = selectedRevisionVersion !== undefined && latestVersion !== undefined && selectedRevisionVersion !== latestVersion
 
@@ -119,13 +121,27 @@ export function ReportOperationalNotesReview({
 
   const notesRequestSeq = React.useRef(0)
   const workflowRequestSeq = React.useRef(0)
+  const exportRequestSeq = React.useRef(0)
+
+  React.useEffect(() => {
+    const reportChanged = prevReportIdRef.current !== reportId
+    const versionChanged = revisionVersion !== undefined && revisionVersion !== prevRevisionVersionRef.current
+    prevReportIdRef.current = reportId
+    prevRevisionVersionRef.current = revisionVersion
+    if (reportChanged || versionChanged) {
+      setSelectedRevisionVersion(revisionVersion)
+    }
+  }, [reportId, revisionVersion])
 
   // Clear stale projection data immediately on report, revision, audience or identity changes
   React.useEffect(() => {
+    exportRequestSeq.current += 1
     const frame = requestAnimationFrame(() => {
       setExternalProjection(null)
       setNotes([])
       setError(null)
+      setExportPending(false)
+      setExportError(null)
       setSchemaUnavailable(false)
       setSnapshotUnavailable(false)
       setSummaryError(null)
@@ -988,11 +1004,18 @@ export function ReportOperationalNotesReview({
                   && externalProjection.reportId === reportId && externalProjection.revisionVersion === selectedRevisionVersion && (
                   <Button type="button" variant="outline" size="sm" data-testid="export-external-report-revision"
                     disabled={exportPending} onClick={() => {
+                      const seq = ++exportRequestSeq.current
                       setExportError(null)
                       setExportPending(true)
                       void downloadReportExport('external_revision', [reportId], selectedRevisionVersion)
-                        .catch(() => setExportError(isVi ? 'Không thể xuất phiên bản này. Vui lòng kiểm tra quyền và thử lại.' : 'Cannot export this revision. Check permissions and retry.'))
-                        .finally(() => setExportPending(false))
+                        .catch(() => {
+                          if (seq === exportRequestSeq.current) {
+                            setExportError(isVi ? 'Không thể xuất phiên bản này. Vui lòng kiểm tra quyền và thử lại.' : 'Cannot export this revision. Check permissions and retry.')
+                          }
+                        })
+                        .finally(() => {
+                          if (seq === exportRequestSeq.current) setExportPending(false)
+                        })
                     }}>
                     {exportPending ? (isVi ? 'Đang xuất...' : 'Exporting...') : (isVi ? 'Xuất bản đối tác XLSX' : 'Export external XLSX')}
                   </Button>

@@ -330,3 +330,19 @@ test('external revision rejects Member, wrong Brand and revoked export scope', a
     assert.equal(response.headers.get('Content-Disposition'), null)
   }
 })
+test('external revision export retry is deterministic and never leaks internal notes, incidents, evidence or staff identities', async () => {
+  const { client } = externalRevisionClient({ revision: 6 })
+  const handler = staticHandler(leader('leader-a'), client)
+  const payload = { kind: 'external_revision', report_ids: ['r1'], revision_version: 6 }
+  const first = await handler.POST(request(payload))
+  const second = await handler.POST(request(payload))
+  assert.equal(first.status, 200)
+  assert.equal(second.status, 200)
+  assert.equal(first.headers.get('Content-Disposition'), second.headers.get('Content-Disposition'))
+  const rowsA = XLSX.utils.sheet_to_json<Row>(XLSX.read(new Uint8Array(await first.arrayBuffer()), { type: 'array' }).Sheets['External Revision'])
+  const rowsB = XLSX.utils.sheet_to_json<Row>(XLSX.read(new Uint8Array(await second.arrayBuffer()), { type: 'array' }).Sheets['External Revision'])
+  assert.deepEqual(rowsA, rowsB)
+  assert.equal(rowsA[0]['Report ID'], 'r1')
+  assert.equal(rowsA[0].Revision, 6)
+  assert.doesNotMatch(JSON.stringify(rowsA), /PRIVATE-NOTE|PRIVATE-STAFF|9999|incident|evidence|author/i)
+})

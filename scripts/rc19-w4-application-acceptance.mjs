@@ -512,6 +512,7 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
           const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
           if (uiStatus === 'PASS' && options.databaseContainer && shiftId && segmentId && origRegId && repRegId
             && origStaffId && repStaffId && uuidRe.test(replacementId ?? '') && uuidRe.test(incidentId ?? '') && uuidRe.test(idempKey ?? '')) {
+            const d01Fixture = options.browserFixtures?.d01BrowserReplacement
             const d01Db = JSON.parse(readDatabase(
               options.databaseContainer,
               `SELECT jsonb_build_object(
@@ -519,7 +520,9 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                 'incident_linked', (SELECT count(*)::integer FROM private.rc19_staff_incidents i WHERE i.id=${sqlLiteral(incidentId)}::uuid AND i.shift_id=${sqlLiteral(shiftId)} AND i.staffing_segment_id=${sqlLiteral(segmentId)} AND i.original_registration_id=${sqlLiteral(origRegId)} AND i.original_staff_id=${sqlLiteral(origStaffId)} AND i.replacement_registration_id=${sqlLiteral(repRegId)} AND i.replacement_staff_id=${sqlLiteral(repStaffId)} AND i.replacement_receipt_id=${sqlLiteral(replacementId)}::uuid AND i.incident_type='skip' AND i.review_state='pending'),
                 'original_removed', (SELECT count(*)::integer FROM public.shift_registrations r WHERE r.id=${sqlLiteral(origRegId)} AND r.shift_id=${sqlLiteral(shiftId)} AND r.staffing_segment_id=${sqlLiteral(segmentId)} AND r.user_id=${sqlLiteral(origStaffId)} AND r.status='removed'),
                 'replacement_assigned', (SELECT count(*)::integer FROM public.shift_registrations r WHERE r.id=${sqlLiteral(repRegId)} AND r.shift_id=${sqlLiteral(shiftId)} AND r.staffing_segment_id=${sqlLiteral(segmentId)} AND r.user_id=${sqlLiteral(repStaffId)} AND r.status='manually_assigned'),
-                'other_segments_untouched', (SELECT count(*)::integer FROM public.shift_registrations r WHERE r.shift_id=${sqlLiteral(shiftId)} AND r.staffing_segment_id IS DISTINCT FROM ${sqlLiteral(segmentId)}),
+                'k01_preserved', (SELECT count(*)::integer FROM public.shift_registrations r WHERE r.id=${sqlLiteral(d01Fixture?.k01RegistrationId ?? '')} AND r.shift_id=${sqlLiteral(shiftId)} AND r.staffing_segment_id=${sqlLiteral(d01Fixture?.k01SegmentId ?? '')} AND r.user_id=${sqlLiteral(d01Fixture?.k01StaffId ?? '')} AND r.status='manually_assigned' AND r.version=${Number(d01Fixture?.k01Version ?? 0)}),
+                'k03_preserved', (SELECT count(*)::integer FROM public.shift_registrations r WHERE r.id=${sqlLiteral(d01Fixture?.k03RegistrationId ?? '')} AND r.shift_id=${sqlLiteral(shiftId)} AND r.staffing_segment_id=${sqlLiteral(d01Fixture?.k03SegmentId ?? '')} AND r.user_id=${sqlLiteral(d01Fixture?.k03StaffId ?? '')} AND r.status='manually_assigned' AND r.version=${Number(d01Fixture?.k03Version ?? 0)}),
+                'other_segments_total', (SELECT count(*)::integer FROM public.shift_registrations r WHERE r.shift_id=${sqlLiteral(shiftId)} AND r.staffing_segment_id IS DISTINCT FROM ${sqlLiteral(segmentId)}),
                 'replacement_inherited_skips', (SELECT count(*)::integer FROM private.rc19_staff_incidents i WHERE i.shift_id=${sqlLiteral(shiftId)} AND i.original_staff_id=${sqlLiteral(repStaffId)} AND i.incident_type IN ('skip','absent'))
               )::text`
             ))
@@ -527,7 +530,9 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
               && d01Db.incident_linked === 1
               && d01Db.original_removed === 1
               && d01Db.replacement_assigned === 1
-              && d01Db.other_segments_untouched === 0
+              && d01Db.k01_preserved === 1
+              && d01Db.k03_preserved === 1
+              && d01Db.other_segments_total === 2
               && d01Db.replacement_inherited_skips === 0
             if (passed) {
               readback = {
@@ -545,7 +550,7 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                   replacement_staff_id: repStaffId,
                   idempotency_key: idempKey,
                 },
-                source: 'Independent PostgreSQL readback confirms atomic replacement receipt, linked pending skip incident, original removed registration, replacement manually_assigned registration on exact K02 segment, untouched K01/K03 segments, and zero inherited skip violations.',
+                source: 'Independent PostgreSQL readback confirms atomic replacement receipt, linked pending skip incident, original removed registration, replacement manually_assigned registration on exact K02 segment, populated K01/K03 registrations preserved byte-for-version untouched, and zero inherited skip violations.',
               }
             } else {
               readback = {
@@ -3127,9 +3132,23 @@ async function main() {
       const d01BrowserSegsRes = await service.from('shift_staffing_segments')
         .select('id,segment_index,start_at,end_at').eq('shift_id', d01BrowserShiftId).order('segment_index')
       const d01BrowserSegs = await requireNoError(d01BrowserSegsRes, 'D01_BROWSER_SEGMENTS_READ_FAILED')
+      const d01BrowserK01 = d01BrowserSegs.find(row => row.segment_index === 1)
       const d01BrowserK02 = d01BrowserSegs.find(row => row.segment_index === 2)
-      if (!d01BrowserK02?.id || !d01BrowserK02.start_at) stop('D01_BROWSER_K02_MISSING')
-      const d01BrowserShiftVer = await requireNoError(
+      const d01BrowserK03 = d01BrowserSegs.find(row => row.segment_index === 3)
+      if (!d01BrowserK01?.id || !d01BrowserK02?.id || !d01BrowserK02.start_at || !d01BrowserK03?.id) stop('D01_BROWSER_SEGMENTS_MISSING')
+      const d01BrowserShiftVer0 = await requireNoError(
+        await service.from('shifts').select('version').eq('id', d01BrowserShiftId).single(),
+        'D01_BROWSER_SHIFT_VERSION_FAILED',
+      )
+      const d01BrowserK01Assigned = await requireNoError(
+        await admin.client.rpc('manual_assign_shift_staff_to_segment', {
+          p_shift_id: d01BrowserShiftId, p_user_id: memberSupport.id, p_role: 'host',
+          p_notes: 'D01 browser populated unaffected K01 assignment',
+          p_expected_version: d01BrowserShiftVer0.version, p_staffing_segment_id: d01BrowserK01.id,
+        }).single(),
+        'D01_BROWSER_K01_ASSIGNMENT_FAILED',
+      )
+      const d01BrowserShiftVer1 = await requireNoError(
         await service.from('shifts').select('version').eq('id', d01BrowserShiftId).single(),
         'D01_BROWSER_SHIFT_VERSION_FAILED',
       )
@@ -3137,9 +3156,21 @@ async function main() {
         await admin.client.rpc('manual_assign_shift_staff_to_segment', {
           p_shift_id: d01BrowserShiftId, p_user_id: realtimeMember.id, p_role: 'host',
           p_notes: 'D01 browser atomic replacement original K02 assignment',
-          p_expected_version: d01BrowserShiftVer.version, p_staffing_segment_id: d01BrowserK02.id,
+          p_expected_version: d01BrowserShiftVer1.version, p_staffing_segment_id: d01BrowserK02.id,
         }).single(),
         'D01_BROWSER_ASSIGNMENT_FAILED',
+      )
+      const d01BrowserShiftVer2 = await requireNoError(
+        await service.from('shifts').select('version').eq('id', d01BrowserShiftId).single(),
+        'D01_BROWSER_SHIFT_VERSION_FAILED',
+      )
+      const d01BrowserK03Assigned = await requireNoError(
+        await admin.client.rpc('manual_assign_shift_staff_to_segment', {
+          p_shift_id: d01BrowserShiftId, p_user_id: leader.id, p_role: 'host',
+          p_notes: 'D01 browser populated unaffected K03 assignment',
+          p_expected_version: d01BrowserShiftVer2.version, p_staffing_segment_id: d01BrowserK03.id,
+        }).single(),
+        'D01_BROWSER_K03_ASSIGNMENT_FAILED',
       )
       const d01BrowserPostVer = await requireNoError(
         await service.from('shifts').select('version').eq('id', d01BrowserShiftId).single(),
@@ -3465,6 +3496,14 @@ async function main() {
           expectedShiftVersion: d01BrowserPostVer.version,
           expectedRegistrationVersion: d01BrowserAssigned.version ?? 1,
           effectiveAt: d01BrowserK02.start_at,
+          k01SegmentId: d01BrowserK01.id,
+          k01RegistrationId: d01BrowserK01Assigned.id,
+          k01StaffId: memberSupport.id,
+          k01Version: d01BrowserK01Assigned.version ?? 1,
+          k03SegmentId: d01BrowserK03.id,
+          k03RegistrationId: d01BrowserK03Assigned.id,
+          k03StaffId: leader.id,
+          k03Version: d01BrowserK03Assigned.version ?? 1,
         },
         d02Attendance: {
           shiftId: d02ShiftId,

@@ -1861,6 +1861,17 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(insightsTab).toBeVisible({ timeout: 15_000 })
       await insightsTab.click()
 
+      // Verify saved Shift Notes auto-populate in Internal view before switching to External Preview
+      const internalAudienceBtn = dialog.getByTestId('preview-audience-internal-btn')
+      await expect(internalAudienceBtn).toBeVisible({ timeout: 15_000 })
+      const internalNoteItems = dialog.locator('[data-testid^="report-note-item-"]')
+      await expect(internalNoteItems.first()).toBeVisible({ timeout: 15_000 })
+      const observedInternalNoteTexts = (await internalNoteItems.allInnerTexts())
+        .map(text => text.trim())
+        .filter(text => text.length >= 12)
+      expect(observedInternalNoteTexts.length).toBeGreaterThan(0)
+      recordObservedUiAction()
+
       const externalAudienceBtn = dialog.getByTestId('preview-audience-external-btn')
       await expect(externalAudienceBtn).toBeVisible({ timeout: 15_000 })
       const forbiddenInternalRequests: string[] = []
@@ -1992,11 +2003,18 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
         expect(rows[0]['Average Viewers'] ?? null).toBe(source.externalProjection.metrics.averageViewer)
         const serialized = JSON.stringify(rows)
         expect(serialized).not.toMatch(/synthetic private report fixture|Internal note|Allegation|usr_[a-z0-9-]+/i)
+        for (const noteText of observedInternalNoteTexts) {
+          expect(serialized).not.toContain(noteText)
+        }
+        for (const incidentId of [SYNTHETIC_FIXTURES.pendingIncidentId, SYNTHETIC_FIXTURES.confirmedIncidentId]) {
+          if (incidentId) expect(serialized).not.toContain(incidentId)
+        }
         for (const actor of Object.values(SYNTHETIC_FIXTURES.actors)) {
           expect(serialized).not.toContain(actor.authUserId)
           expect(serialized).not.toContain(actor.businessUserId)
         }
         recordObservedUiAction()
+        return rows
       }
       await revisionA.click()
       await expect(dialog.getByTestId('immutable-revision-badge')).toBeVisible({ timeout: 15_000 })
@@ -2008,28 +2026,124 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await revisionB.click()
       await expect(approvedSummaryBox).toContainText(SYNTHETIC_FIXTURES.approvedSummaryContentB, { timeout: 15_000 })
       await expect(approvedSummaryBox).not.toContainText(SYNTHETIC_FIXTURES.approvedSummaryContent)
-      await assertExternalWorkbook(SYNTHETIC_FIXTURES.approvedSummaryRevisionB, SYNTHETIC_FIXTURES.approvedSummaryContentB)
+      const revisionBRowsFirst = await assertExternalWorkbook(SYNTHETIC_FIXTURES.approvedSummaryRevisionB, SYNTHETIC_FIXTURES.approvedSummaryContentB)
+      // Deterministic retry: downloading the same external revision a second time returns identical workbook rows
+      const revisionBRowsRetry = await assertExternalWorkbook(SYNTHETIC_FIXTURES.approvedSummaryRevisionB, SYNTHETIC_FIXTURES.approvedSummaryContentB)
+      expect(revisionBRowsRetry).toEqual(revisionBRowsFirst)
 
-      // Strictly assert NO internal personnel details, staff IDs, or allegations leaked
+      // Strictly assert NO internal personnel details, staff IDs, internal notes, or allegations leaked
       await expect(approvedSummaryBox).not.toContainText(/Staff: usr_|Vi phạm|Allegation|Internal note/i)
       const externalProjection = dialog.getByTestId('report-external-projection-view')
       await expect(externalProjection).not.toContainText(/synthetic private report fixture|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|usr_[a-z0-9-]+/i)
+      for (const noteText of observedInternalNoteTexts) {
+        await expect(externalProjection).not.toContainText(noteText)
+      }
       for (const actor of Object.values(SYNTHETIC_FIXTURES.actors)) {
         await expect(externalProjection).not.toContainText(actor.authUserId)
         await expect(externalProjection).not.toContainText(actor.businessUserId)
       }
-      const internalAudienceBtn = dialog.getByTestId('preview-audience-internal-btn')
-      await expect(internalAudienceBtn).toBeVisible({ timeout: 15_000 })
       await internalAudienceBtn.click()
       await expect(dialog.getByTestId('report-approved-external-summary')).not.toBeVisible({ timeout: 15_000 })
+      await expect(internalNoteItems.first()).toBeVisible({ timeout: 15_000 })
       await externalAudienceBtn.click()
       await expect(dialog.locator('[data-testid^="report-note-item-"]')).toHaveCount(0)
       await expect(approvedSummaryBox).toContainText(SYNTHETIC_FIXTURES.approvedSummaryContentB, { timeout: 15_000 })
       expect(forbiddenInternalRequests).toEqual([])
-      recordObservedUiAction()
 
-      recordCaseResult('D07/D09', 'PASS', 'Verified exact persisted approved revision A and B content, immutable historical projection, delayed response isolation, external privacy, and two downloaded revision-specific XLSX files.')
+      // Malformed/forged external_revision export payloads fail closed with 400
+      const malformedExportStatuses = await page.evaluate(async (reportId) => {
+        const send = async (body: Record<string, unknown>) => {
+          const res = await fetch('/api/reports/export', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          })
+          return { status: res.status, disposition: res.headers.get('content-disposition') }
+        }
+        return [
+          await send({ kind: 'external_revision', report_ids: [reportId] }),
+          await send({ kind: 'external_revision', report_ids: [reportId], revision_version: 2, audience: 'internal' }),
+        ]
+      }, SYNTHETIC_FIXTURES.reportId)
+      expect(malformedExportStatuses).toEqual([
+        { status: 400, disposition: null },
+        { status: 400, disposition: null },
+      ])
+      recordObservedUiAction()
     })
+
+    // Negative authorization: Member cannot export external revision (403)
+    await withAuthenticatedRole(browser, 'member', async (memberPage) => {
+      await memberPage.goto('/reports')
+      await memberPage.waitForLoadState('domcontentloaded')
+      const memberExport = await memberPage.evaluate(async ({ reportId, version }) => {
+        const res = await fetch('/api/reports/export', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind: 'external_revision', report_ids: [reportId], revision_version: version }),
+        })
+        return { status: res.status, disposition: res.headers.get('content-disposition') }
+      }, { reportId: SYNTHETIC_FIXTURES.reportId, version: SYNTHETIC_FIXTURES.approvedSummaryRevision })
+      expect(memberExport).toEqual({ status: 403, disposition: null })
+      recordObservedUiAction()
+    })
+
+    // Negative authorization: Leader cannot export out-of-scope Brand report (403)
+    const outOfScopeReport = SYNTHETIC_FIXTURES.agencyFilterRows.find(row => row.brandId !== SYNTHETIC_FIXTURES.brandId)
+    if (outOfScopeReport) {
+      await withAuthenticatedRole(browser, 'leader', async (leaderPage) => {
+        await leaderPage.goto('/reports')
+        await leaderPage.waitForLoadState('domcontentloaded')
+        const leaderOutOfScope = await leaderPage.evaluate(async (reportId) => {
+          const res = await fetch('/api/reports/export', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ kind: 'external_revision', report_ids: [reportId], revision_version: 1 }),
+          })
+          return { status: res.status, disposition: res.headers.get('content-disposition') }
+        }, outOfScopeReport.reportId)
+        expect(leaderOutOfScope).toEqual({ status: 403, disposition: null })
+        recordObservedUiAction()
+      })
+    }
+
+    // Relogin and reopen in a fresh authenticated Admin session (final actor stays Admin)
+    await withAuthenticatedRole(browser, 'admin', async (reloginPage) => {
+      await reloginPage.goto('/reports?reports_view=table')
+      await reloginPage.waitForLoadState('domcontentloaded')
+      const searchInput = reloginPage.getByPlaceholder(/Tìm theo mã ca, nhân sự, brand|Search by shift, staff, brand/i).first()
+      await expect(searchInput).toBeVisible({ timeout: 20_000 })
+      await searchInput.fill(SYNTHETIC_FIXTURES.reportId)
+      await reloginPage.getByTestId('reports-apply-filters').click()
+      const reloginActions = reloginPage.locator(`[data-testid="report-action-menu-${SYNTHETIC_FIXTURES.reportId}"]:visible`)
+      await expect(reloginActions).toHaveCount(1, { timeout: 20_000 })
+      await reloginActions.click()
+      await reloginPage.getByRole('menuitem', { name: 'Xem bản đầy đủ' }).click()
+      const reloginDialog = reloginPage.getByRole('dialog')
+      await expect(reloginDialog).toBeVisible({ timeout: 15_000 })
+      await reloginDialog.getByRole('tab', { name: /Insights|Phân tích/i }).click()
+      await reloginDialog.getByTestId('preview-audience-external-btn').click()
+      const reloginSummaryBox = reloginDialog.getByTestId('report-approved-external-summary')
+      await expect(reloginSummaryBox).toContainText(SYNTHETIC_FIXTURES.approvedSummaryContentB, { timeout: 15_000 })
+      await reloginDialog.getByTestId(`revision-selector-v${SYNTHETIC_FIXTURES.approvedSummaryRevision}`).click()
+      await expect(reloginDialog.getByTestId('immutable-revision-badge')).toBeVisible({ timeout: 15_000 })
+      await expect(reloginSummaryBox).toContainText(SYNTHETIC_FIXTURES.approvedSummaryContent, { timeout: 15_000 })
+      recordObservedUiAction()
+    })
+
+    // Unauthenticated export request fails closed with 401 without overwriting final Admin observation
+    const unauthContext = await browser.newContext()
+    try {
+      const unauthExport = await unauthContext.request.post('/api/reports/export', {
+        data: { kind: 'external_revision', report_ids: [SYNTHETIC_FIXTURES.reportId], revision_version: SYNTHETIC_FIXTURES.approvedSummaryRevision },
+      })
+      expect(unauthExport.status()).toBe(401)
+      expect(unauthExport.headers()['content-disposition']).toBeUndefined()
+    } finally {
+      await unauthContext.close()
+    }
+
+    recordCaseResult('D07/D09', 'PASS', 'Verified saved shift note auto-population, persisted approved revision A and B content, immutable historical projection, delayed response isolation, external privacy, deterministic XLSX download and retry for A/B, relogin/reopen persistence, and negative authorization denials.')
   })
 
   test('REP-AGENCY-01: Reports workspace enforces scope banners and renders Agency and Brand filter controls', async ({ browser }) => {
