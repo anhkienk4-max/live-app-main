@@ -2477,22 +2477,19 @@ jobs:
                   .database_readback.fixture_identity.leader_raw_read_denied==true and .database_readback.fixture_identity.private_attendance_create_denied==true and
                   .database_readback.fixture_identity.duplicate_registry_denied==true and .database_readback.fixture_identity.public_redirect_denied==true)] | length) == 1 and
                 ([.cases[] | select(.case_id == "delta-d01-atomic-skip-replacement" and .status == "PASS" and
-                  .database_readback.status == "passed" and .database_readback.matches_expected == true)] | length) == 1
- and
+                  .database_readback.status == "passed" and .database_readback.matches_expected == true)] | length) == 1 and
                 ([.cases[] | select(.case_id == "delta-d03-d08-pass-swap-no-automatic-penalty" and .status == "PASS" and
                   .actual.rpc_code == "D03_D08_NEUTRALITY_OK" and
                   .actual.diagnostics.completed_requests == 2 and .actual.diagnostics.before == .actual.diagnostics.after and
                   .actual.diagnostics.before.incident_count == 2 and .actual.diagnostics.before.photo_count == 0 and
                   .database_readback.status == "passed" and .database_readback.matches_expected == true and
-                  .negative_authorization.tested == true and .negative_authorization.passed == true)] | length) == 1
- and
+                  .negative_authorization.tested == true and .negative_authorization.passed == true)] | length) == 1 and
                 ([.cases[] | select(.case_id == "delta-d04-standalone-incident-workflow" and .status == "PASS" and
                   .actual.rpc_code == "D04_STANDALONE_OK" and (.actual.diagnostics.roles | sort) == ["host","support","technical"] and
                   .actual.diagnostics.exact_rows == 3 and .actual.diagnostics.confirmed == 2 and .actual.diagnostics.rejected == 1 and
                   .actual.diagnostics.unknown_late_minutes == true and .actual.diagnostics.roster_actual_payroll_unchanged == true and
                   .database_readback.status == "passed" and .database_readback.matches_expected == true and
-                  .negative_authorization.tested == true and .negative_authorization.passed == true)] | length) == 1
- and
+                  .negative_authorization.tested == true and .negative_authorization.passed == true)] | length) == 1 and
                 ([.cases[] | select(.case_id == "delta-d05-incident-replacement-concurrent-reconciliation" and .status == "PASS" and
                   .actual.rpc_code == "D05_DEDUP_OK" and .actual.diagnostics.winner_count == 1 and .actual.diagnostics.loser_count == 1 and
                   .actual.diagnostics.canonical_incident_count == 1 and .actual.diagnostics.receipt_count == 1 and
@@ -2500,8 +2497,7 @@ jobs:
                   .actual.diagnostics.existing_review_preserved == true and .actual.diagnostics.denials_rolled_back == true and
                   .actual.diagnostics.replay_unchanged == true and
                   .database_readback.status == "passed" and .database_readback.matches_expected == true and
-                  .negative_authorization.tested == true and .negative_authorization.passed == true)] | length) == 1
- and
+                  .negative_authorization.tested == true and .negative_authorization.passed == true)] | length) == 1 and
                 ([.cases[] | select(.case_id == "operational-note-draft-submit-review-revisions" and .status == "PASS" and
                   .actual.rpc_code == "DRAFT_EDIT_SUBMIT_REVIEW_OK" and .actual.diagnostics.fresh_session == true and
                   .actual.diagnostics.prior_session_cleared == true and .actual.diagnostics.shift_a_b_a_readback == true and
@@ -2509,8 +2505,7 @@ jobs:
                   .actual.diagnostics.original_revision_count == 4 and .actual.diagnostics.other_draft_revision_count == 1 and
                   .actual.diagnostics.exact_draft_rows == 2 and
                   .database_readback.status == "passed" and .database_readback.matches_expected == true and
-                  .negative_authorization.tested == true and .negative_authorization.passed == true)] | length) == 1
- and
+                  .negative_authorization.tested == true and .negative_authorization.passed == true)] | length) == 1 and
                 ([.cases[] | select(.case_id == "delta-d08-d09-canonical-staff-history" and .status == "PASS" and
                   .actual.rpc_code == "INCIDENT_HISTORY_SCOPED_OK" and .actual.diagnostics.exact_pg_rows == 2 and
                   .actual.diagnostics.admin_rows == 2 and .actual.diagnostics.leader_rows == 2 and .actual.diagnostics.member_rows == 2 and
@@ -2519,8 +2514,7 @@ jobs:
                   .actual.diagnostics.anonymous_denied == true and .actual.diagnostics.invalid_cursor_denied == true and
                   .actual.diagnostics.cursor_pages == 2 and .database_readback.status == "passed" and
                   .database_readback.matches_expected == true and .negative_authorization.tested == true and
-                  .negative_authorization.passed == true)] | length) == 1
- and
+                  .negative_authorization.passed == true)] | length) == 1 and
                 ([.cases[] | select(.case_id == "external-summary-approval-revisions-privacy-retry" and .status == "PASS" and .database_readback.status == "passed" and .database_readback.matches_expected == true)] | length) == 1
 
               ' "$report" >/dev/null; then matrix_status="SCOPED_PASS"; fi
