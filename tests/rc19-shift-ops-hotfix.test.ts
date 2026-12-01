@@ -159,27 +159,43 @@ test('RC19 Shift Ops: Open Shifts Filtering Logic (Contract Aligned)', async (t)
 test('RC19 Shift Ops: Real Open Shifts Read Path (Finding 1)', async (t) => {
   await t.test('shiftService.getRegistrationPage("open") invokes correct read path and applies role filtering before pagination', async () => {
     const uniqueBrandId = 'brand-readpath-test'
+    // Repository creation derives UTC bounds from the canonical ICT date/time.
+    // Keep this open-shift fixture in the future; the old fixed Dec 1 fixture
+    // expired at 12:00 ICT even though its overridden end_at said 23:59 UTC.
+    const futureDate = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)
+    const pastDate = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10)
     const openHostShift = await shiftService.create(makeShift({
       id: 'shift-open-host-1',
       brand_id: uniqueBrandId,
-      date: '2026-12-01',
+      date: futureDate,
       required_host_count: 1,
       required_support_count: 0,
       registration_locked: false,
       status: 'scheduled',
-      end_at: '2026-12-01T23:59:59.000Z',
+      start_at: `${futureDate}T02:00:00.000Z`,
+      end_at: `${futureDate}T05:00:00.000Z`,
     }))
 
     const openSupportShift = await shiftService.create(makeShift({
       id: 'shift-open-supp-1',
       brand_id: uniqueBrandId,
-      date: '2026-12-01',
+      date: futureDate,
       required_host_count: 0,
       required_support_count: 1,
       registration_locked: false,
       status: 'scheduled',
-      end_at: '2026-12-01T23:59:59.000Z',
+      start_at: `${futureDate}T02:00:00.000Z`,
+      end_at: `${futureDate}T05:00:00.000Z`,
     }))
+
+    const expiredHostShift = await shiftService.create(makeShift({
+      id: 'shift-expired-host', brand_id: uniqueBrandId, date: pastDate,
+      start_at: `${pastDate}T02:00:00.000Z`, end_at: `${pastDate}T05:00:00.000Z`,
+      required_host_count: 1, required_support_count: 0,
+      registration_locked: false, status: 'scheduled',
+    }))
+    assert.ok(Date.parse(openHostShift.end_at!) > Date.now(), 'Host fixture must remain future after canonical normalization')
+    assert.ok(Date.parse(expiredHostShift.end_at!) < Date.now(), 'Expired fixture must remain closed after canonical normalization')
 
     // Query for host roles
     const hostPage = await shiftService.getRegistrationPage('open', {
@@ -188,6 +204,7 @@ test('RC19 Shift Ops: Real Open Shifts Read Path (Finding 1)', async (t) => {
       filters: { brands: [uniqueBrandId], roles: ['host'] },
     })
     assert.ok(hostPage.items.some(s => s.id === openHostShift.id), 'Host shift should be returned')
+    assert.ok(!hostPage.items.some(s => s.id === expiredHostShift.id), 'Expired Host shift must not be returned')
     assert.ok(!hostPage.items.some(s => s.id === openSupportShift.id), 'Support-only shift should NOT be returned for host filter')
 
     // Query for support roles
