@@ -1,10 +1,10 @@
 {
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
-  "application_sha": "d4fa8f430f3160c91b87a827eba33223adfd870a",
-  "harness_sha": "b298dcc2a77d0982e33a8597fc707cfcbd5464f9",
-  "browser_uat_requested": false,
-  "targeted_batch": "REPORT_NOTE_SNAPSHOTS_ONLY",
+  "application_sha": "52ca0e3463ba0e101d2cac8dea8e9a9067f1b173",
+  "harness_sha": "b1565c8d01bceff927172fbb33e3d726507006d8",
+  "browser_uat_requested": true,
+  "targeted_batch": "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY",
   "browser_grep": "",
-  "diagnostic_id": "RC19-W4-D07-PERSISTED-REVIEW-VERSION-FORWARD-FIX-20261201"
+  "diagnostic_id": "RC19-W4-COMBINED-ABCD-CLOSURE-20261201"
 }
