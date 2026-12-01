@@ -11,9 +11,9 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 158,
+    "canonical_migration_count": 159,
     "duplicate_versions": 0,
-    "delta_migration_count": 9,
+    "delta_migration_count": 10,
     "delta_migrations": [
       {
         "version": "20261129074442",
@@ -142,6 +142,19 @@
         "transactional": true,
         "historical_file_modified": false,
         "acceptance": "Return persisted report CAS version after review revision capture, preserving existing authority, lifecycle and immutable source snapshots."
+      },
+      {
+        "version": "20261201100000",
+        "file": "supabase/migrations/20261201100000_rc19_w4_media_session_authority.sql",
+        "size_bytes": 8669,
+        "git_blob": "cb08eb68e5434c38f366747c258d43c6cec40b8b",
+        "sha256": "a178f745dd7e86b987b51fe3d7dc7e29e346d49cebd1726d2af46953a823a8dd",
+        "dependencies_before": [
+          "20261124150000_rc19_w4_deltac_live_monitoring_sharing"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Forward replacement for media session authority; PG17 fixture execution remains required."
       }
     ]
   },

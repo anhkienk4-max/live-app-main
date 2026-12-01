@@ -312,14 +312,14 @@ test('C3 Supabase credential signing rejects foreign RPC identity and caps viewe
   const base = { session_id: 'session-1', shift_id: 's1', media_path: deterministicShiftMediaPath('s1'),
     publisher_auth_user_id: actor.id, publisher_business_user_id: actor.businessUserId, valid_until: new Date(now + 12_999).toISOString() }
   let payload: Record<string, unknown> = base
-  let row: Record<string, unknown> = { id: 'session-1', shift_id: 's1', media_path: base.media_path,
-    publisher_auth_user_id: actor.id, publisher_business_user_id: actor.businessUserId, status: 'active' }
+  let heartbeatPayload: Record<string, unknown> = { id: 'session-1', shift_id: 's1', media_path: base.media_path,
+    publisher_auth_user_id: actor.id, publisher_business_user_id: actor.businessUserId, status: 'active',
+    last_heartbeat_at: new Date(now).toISOString() }
   const db = {
-    async rpc() { return { data: payload, error: null } },
-    from() {
-      const q = { select() { return q }, eq() { return q }, async limit() { return { data: [row], error: null } } }
-      return q
+    async rpc(name: string) {
+      return { data: name === 'heartbeat_shift_media_publish_session' ? heartbeatPayload : payload, error: null }
     },
+    from() { throw new Error('MEDIA_HEARTBEAT_MUST_USE_AUTHORIZED_RPC') },
   }
   const handler = createMediaPublisherSessionHandler({ settings: () => testSettings, now: () => now,
     mode: () => 'supabase', resolveUser: async () => actor, createClient: async () => db as never })
@@ -348,6 +348,6 @@ test('C3 Supabase credential signing rejects foreign RPC identity and caps viewe
   }
   const heartbeat = {action:'heartbeat',shiftId:'s1',sessionId:'session-1'}
   assert.equal((await post(heartbeat)).status,200)
-  row={...row,publisher_business_user_id:'other'}
+  heartbeatPayload={...heartbeatPayload,publisher_business_user_id:'other'}
   assert.equal((await post(heartbeat)).status,403)
 })

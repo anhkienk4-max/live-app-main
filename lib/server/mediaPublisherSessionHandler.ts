@@ -449,18 +449,21 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
         }
 
         if (data.action === 'heartbeat') {
-          const activeCheck = await db
-            .from('media_publish_sessions')
-            .select('id, shift_id, media_path, publisher_auth_user_id, publisher_business_user_id, status')
-            .eq('id', data.sessionId)
-            .eq('shift_id', data.shiftId)
-            .eq('status', 'active')
-            .limit(1)
-          if (activeCheck.error) return mapSupabaseRpcError(activeCheck.error)
-          const row = activeCheck.data?.[0] as
-            | { id: string; shift_id: string; media_path: string; publisher_auth_user_id: string; publisher_business_user_id: string; status: string }
-            | undefined
-          if (!row) return errorResponse('MEDIA_SESSION_NOT_ACTIVE', 404)
+          const rpc = await db.rpc('heartbeat_shift_media_publish_session', {
+            p_shift_id: data.shiftId,
+            p_session_id: data.sessionId,
+          })
+          if (rpc.error || !rpc.data || typeof rpc.data !== 'object') {
+            return mapSupabaseRpcError(rpc.error)
+          }
+          const row = rpc.data as {
+            id: string
+            shift_id: string
+            media_path: string
+            publisher_auth_user_id: string
+            publisher_business_user_id: string
+            status: string
+          }
           if (!actor.businessUserId || row.publisher_auth_user_id !== actor.id
             || row.publisher_business_user_id !== actor.businessUserId) return errorResponse('MEDIA_PERMISSION_DENIED', 403)
           if (row.id !== data.sessionId || row.shift_id !== data.shiftId || row.status !== 'active'
