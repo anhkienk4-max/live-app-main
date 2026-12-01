@@ -2,6 +2,7 @@ import 'server-only'
 
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { FileProviderMetadata } from '@/lib/files/fileProvider'
 
 import { fileStorageService, createFileStorageService } from '@/lib/services/fileStorageService'
 import { createSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
@@ -18,6 +19,30 @@ const EXPECTED_PARENT_ID = '177g-GBHRY06rHx9ID8rpQOqR-uve9-kj'
 const PROBE_BYTES = new TextEncoder().encode('ADA Ops RC19 synthetic Drive probe. No business or personal data.\n')
 
 type ProbeStorage = Pick<ReturnType<typeof createFileStorageService>, 'upload' | 'read' | 'getMetadata' | 'delete'>
+/** Only a uniquely named synthetic file in the exact approved UAT folder may be trashed. */
+export function isExpectedDriveProbeFile(metadata: FileProviderMetadata, fileId: string, probeName: string): boolean {
+  return metadata.id === fileId && metadata.kind === 'file'
+    && metadata.name === probeName && metadata.mime_type === 'text/plain'
+    && metadata.size_bytes === PROBE_BYTES.byteLength
+    && metadata.parent_ids?.length === 1 && metadata.parent_ids[0] === UAT_FOLDER_ID
+}
+
+export async function cleanupExpectedDriveProbeFile(
+  storage: Pick<ProbeStorage, 'getMetadata' | 'delete'>,
+  fileId: string,
+  probeName: string,
+): Promise<'trashed' | 'pending_reconciliation'> {
+  const reference = { provider: 'google_drive' as const, external_file_id: fileId }
+  const before = await storage.getMetadata(reference)
+  if (!isExpectedDriveProbeFile(before, fileId, probeName)) return 'pending_reconciliation'
+  if (before.trashed === true) return 'trashed'
+  if (before.trashed !== false) return 'pending_reconciliation'
+  await storage.delete(reference)
+  const after = await storage.getMetadata(reference)
+  return isExpectedDriveProbeFile(after, fileId, probeName) && after.trashed === true
+    ? 'trashed' : 'pending_reconciliation'
+}
+
 const unavailable = () => Response.json({ ok: false, error: { code: 'STORAGE_PROBE_DISABLED' } }, {
   status: 404,
   headers: { 'Cache-Control': 'no-store' },
@@ -79,6 +104,7 @@ export function createOperationalStorageDriveProbeHandler(dependencies: {
       if (run.error || !run.data) throw new Error('STORAGE_PROBE_AUDIT_WRITE_FAILED')
 
       const runId = String((run.data as { id: string }).id)
+      const probeName = `rc19-synthetic-probe-${runId}.txt`
       let providerFileId: string | null = null
       let providerParentId: string | null = null
       let checksum: string | null = null
@@ -91,14 +117,14 @@ export function createOperationalStorageDriveProbeHandler(dependencies: {
         const folder = await storage.getMetadata(UAT_FOLDER_ID, 'google_drive')
         canAddChildren = folder.capabilities?.canAddChildren ?? null
         if (folder.id !== UAT_FOLDER_ID || folder.kind !== 'folder' || folder.trashed === true
-          || !folder.parent_ids?.includes(EXPECTED_PARENT_ID) || canAddChildren !== true) {
+          || folder.parent_ids?.length !== 1 || folder.parent_ids[0] !== EXPECTED_PARENT_ID || canAddChildren !== true) {
           throw new Error('STORAGE_PROBE_FOLDER_VALIDATION_FAILED')
         }
 
         if (body.mode === 'upload_readback') {
           checksum = createHash('sha256').update(PROBE_BYTES).digest('hex')
           const uploaded = await storage.upload({
-            name: `rc19-synthetic-probe-${runId}.txt`,
+            name: probeName,
             mime_type: 'text/plain',
             size_bytes: PROBE_BYTES.byteLength,
             checksum_sha256: checksum,
@@ -113,31 +139,27 @@ export function createOperationalStorageDriveProbeHandler(dependencies: {
           providerFileId = uploaded.asset.external_file_id
           providerParentId = uploaded.asset.external_parent_id ?? null
           cleanupStatus = 'pending_reconciliation'
-          if (!providerFileId || providerParentId !== UAT_FOLDER_ID) {
+          if (!providerFileId || uploaded.asset.provider !== 'google_drive' || providerParentId !== UAT_FOLDER_ID) {
             throw new Error('STORAGE_PROBE_UPLOAD_PARENT_MISMATCH')
           }
 
           const reference = { provider: 'google_drive' as const, external_file_id: providerFileId }
           const metadata = await storage.getMetadata(reference)
           const bytes = await storage.read(reference)
-          readbackVerified = metadata.id === providerFileId && metadata.kind === 'file'
-            && metadata.trashed !== true && metadata.parent_ids?.includes(UAT_FOLDER_ID) === true
-            && metadata.mime_type === 'text/plain' && metadata.size_bytes === PROBE_BYTES.byteLength
+          readbackVerified = isExpectedDriveProbeFile(metadata, providerFileId, probeName)
+            && metadata.trashed === false
             && bytes.byteLength === PROBE_BYTES.byteLength
             && createHash('sha256').update(bytes).digest('hex') === checksum
           if (!readbackVerified) throw new Error('STORAGE_PROBE_READBACK_MISMATCH')
 
-          await storage.delete(reference)
-          cleanupStatus = (await storage.getMetadata(reference)).trashed === true ? 'trashed' : 'pending_reconciliation'
+          cleanupStatus = await cleanupExpectedDriveProbeFile(storage, providerFileId, probeName)
           if (cleanupStatus !== 'trashed') throw new Error('STORAGE_PROBE_CLEANUP_UNVERIFIED')
         }
       } catch (error) {
         errorCode = safeErrorCode(error)
         if (providerFileId && cleanupStatus !== 'trashed') {
           try {
-            const reference = { provider: 'google_drive' as const, external_file_id: providerFileId }
-            await storage.delete(reference)
-            cleanupStatus = (await storage.getMetadata(reference)).trashed === true ? 'trashed' : 'pending_reconciliation'
+            cleanupStatus = await cleanupExpectedDriveProbeFile(storage, providerFileId, probeName)
           } catch {
             cleanupStatus = 'pending_reconciliation'
           }
