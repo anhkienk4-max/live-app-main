@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "f5482d315868110b009ca9b2d8eb738be6795942",
+    "head": "dc2d9b48d2a20858ac2486b762a74556bfb17067",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -129,12 +129,12 @@
       "roots": {
         "app": 103,
         "components": 202,
-        "lib": 314,
+        "lib": 317,
         "scripts": 208,
         "supabase": 186,
-        "tests": 472
+        "tests": 476
       },
-      "total": 1485
+      "total": 1492
     },
     "tests": {
       "files": [
@@ -669,5 +669,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-01T07:33:04Z"
+  "synced_at": "2026-12-01T14:52:49+07:00"
 }
