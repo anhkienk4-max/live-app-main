@@ -691,11 +691,17 @@ async function authenticateAsRole(page: Page, role: CoreRole) {
   await page.goto('/login')
   await expect(page).toHaveURL(/\/login/)
 
-  const emailInput = page.locator('[data-testid="email-input"], [data-testid="login-email"], input[type="email"]').first()
-  const passwordInput = page.locator('[data-testid="password-input"], [data-testid="login-password"], input[type="password"]').first()
-  const submitBtn = page.locator('[data-testid="email-login-btn"], [data-testid="login-submit"], button[type="submit"]').first()
+  const emailInput = page.locator('[data-testid="email-input"], [data-testid="login-email"], input[type="email"]:not([disabled])').first()
+  const passwordInput = page.locator('[data-testid="password-input"], [data-testid="login-password"], input[type="password"]:not([disabled])').first()
+  const submitBtn = page.locator('[data-testid="email-login-btn"], [data-testid="login-submit"], button[type="submit"]:not([disabled])').first()
 
-  await expect(emailInput).toBeVisible({ timeout: 15_000 })
+  try {
+    await emailInput.waitFor({ state: 'visible', timeout: 8_000 })
+  } catch {
+    await page.goto('/login', { waitUntil: 'load' })
+  }
+  await expect(emailInput).toBeVisible({ timeout: 20_000 })
+  await expect(emailInput).toBeEnabled({ timeout: 15_000 })
   await emailInput.fill(creds.email)
   await passwordInput.fill(creds.password)
   await submitBtn.click()
@@ -705,18 +711,30 @@ async function authenticateAsRole(page: Page, role: CoreRole) {
   await expect(page).not.toHaveURL(/\/login\?reason=/)
   await expect(page.locator('body')).toBeVisible()
 
-  const authCookies = (await page.context().cookies()).filter(cookie => /-auth-token(?:\.\d+)?$/u.test(cookie.name))
-    .sort((left, right) => left.name.localeCompare(right.name))
-  const cookiePayload = authCookies.map(cookie => cookie.value).join('')
-  let session: { user?: { id?: string }; currentSession?: { user?: { id?: string } } } | null = null
-  try {
-    const decoded = cookiePayload.startsWith('base64-')
-      ? Buffer.from(cookiePayload.slice('base64-'.length), 'base64').toString('utf8')
-      : cookiePayload
-    session = JSON.parse(decoded) as typeof session
-  } catch { /* a login cookie is required for authentication evidence */ }
-  const storedUserIds = [session?.user?.id, session?.currentSession?.user?.id].filter((id): id is string => Boolean(id))
-  expect(storedUserIds).toContain(SYNTHETIC_FIXTURES.actors[role].authUserId)
+  await expect.poll(async () => {
+    const authCookies = (await page.context().cookies())
+      .filter(cookie => /-auth-token(?:\.\d+)?$/u.test(cookie.name))
+      .sort((left, right) => {
+        const leftIdx = Number(left.name.match(/\.(\d+)$/u)?.[1] ?? -1)
+        const rightIdx = Number(right.name.match(/\.(\d+)$/u)?.[1] ?? -1)
+        return leftIdx !== rightIdx ? leftIdx - rightIdx : left.name.localeCompare(right.name)
+      })
+    const rawPayload = authCookies.map(cookie => cookie.value).join('')
+    if (!rawPayload) return []
+    const candidates = [rawPayload]
+    try { candidates.push(decodeURIComponent(rawPayload)) } catch { /* ignore malformed percent encoding */ }
+    for (const candidate of candidates) {
+      try {
+        const decoded = candidate.startsWith('base64-')
+          ? Buffer.from(candidate.slice('base64-'.length), 'base64url').toString('utf8')
+          : candidate
+        const session = JSON.parse(decoded) as { user?: { id?: string }; currentSession?: { user?: { id?: string } } } | null
+        const ids = [session?.user?.id, session?.currentSession?.user?.id].filter((id): id is string => Boolean(id))
+        if (ids.length > 0) return ids
+      } catch { /* try next candidate */ }
+    }
+    return []
+  }, { timeout: 10_000 }).toContain(SYNTHETIC_FIXTURES.actors[role].authUserId)
   if (activeObservation) activeObservation.authenticated = true
 
   // Record observed authentication and mapping
@@ -1861,6 +1879,17 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(insightsTab).toBeVisible({ timeout: 15_000 })
       await insightsTab.click()
 
+      // Verify saved Shift Notes auto-populate in Internal view before switching to External Preview
+      const internalAudienceBtn = dialog.getByTestId('preview-audience-internal-btn')
+      await expect(internalAudienceBtn).toBeVisible({ timeout: 15_000 })
+      const internalNoteItems = dialog.locator('[data-testid^="report-note-item-"]')
+      await expect(internalNoteItems.first()).toBeVisible({ timeout: 15_000 })
+      const observedInternalNoteTexts = (await internalNoteItems.allInnerTexts())
+        .map(text => text.trim())
+        .filter(text => text.length >= 12)
+      expect(observedInternalNoteTexts.length).toBeGreaterThan(0)
+      recordObservedUiAction()
+
       const externalAudienceBtn = dialog.getByTestId('preview-audience-external-btn')
       await expect(externalAudienceBtn).toBeVisible({ timeout: 15_000 })
       const forbiddenInternalRequests: string[] = []
@@ -1992,11 +2021,18 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
         expect(rows[0]['Average Viewers'] ?? null).toBe(source.externalProjection.metrics.averageViewer)
         const serialized = JSON.stringify(rows)
         expect(serialized).not.toMatch(/synthetic private report fixture|Internal note|Allegation|usr_[a-z0-9-]+/i)
+        for (const noteText of observedInternalNoteTexts) {
+          expect(serialized).not.toContain(noteText)
+        }
+        for (const incidentId of [SYNTHETIC_FIXTURES.pendingIncidentId, SYNTHETIC_FIXTURES.confirmedIncidentId]) {
+          if (incidentId) expect(serialized).not.toContain(incidentId)
+        }
         for (const actor of Object.values(SYNTHETIC_FIXTURES.actors)) {
           expect(serialized).not.toContain(actor.authUserId)
           expect(serialized).not.toContain(actor.businessUserId)
         }
         recordObservedUiAction()
+        return rows
       }
       await revisionA.click()
       await expect(dialog.getByTestId('immutable-revision-badge')).toBeVisible({ timeout: 15_000 })
@@ -2008,28 +2044,108 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await revisionB.click()
       await expect(approvedSummaryBox).toContainText(SYNTHETIC_FIXTURES.approvedSummaryContentB, { timeout: 15_000 })
       await expect(approvedSummaryBox).not.toContainText(SYNTHETIC_FIXTURES.approvedSummaryContent)
-      await assertExternalWorkbook(SYNTHETIC_FIXTURES.approvedSummaryRevisionB, SYNTHETIC_FIXTURES.approvedSummaryContentB)
+      const revisionBRowsFirst = await assertExternalWorkbook(SYNTHETIC_FIXTURES.approvedSummaryRevisionB, SYNTHETIC_FIXTURES.approvedSummaryContentB)
+      // Deterministic retry: downloading the same external revision a second time returns identical workbook rows
+      const revisionBRowsRetry = await assertExternalWorkbook(SYNTHETIC_FIXTURES.approvedSummaryRevisionB, SYNTHETIC_FIXTURES.approvedSummaryContentB)
+      expect(revisionBRowsRetry).toEqual(revisionBRowsFirst)
 
-      // Strictly assert NO internal personnel details, staff IDs, or allegations leaked
+      // Strictly assert NO internal personnel details, staff IDs, internal notes, or allegations leaked
       await expect(approvedSummaryBox).not.toContainText(/Staff: usr_|Vi phạm|Allegation|Internal note/i)
       const externalProjection = dialog.getByTestId('report-external-projection-view')
       await expect(externalProjection).not.toContainText(/synthetic private report fixture|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|usr_[a-z0-9-]+/i)
+      for (const noteText of observedInternalNoteTexts) {
+        await expect(externalProjection).not.toContainText(noteText)
+      }
       for (const actor of Object.values(SYNTHETIC_FIXTURES.actors)) {
         await expect(externalProjection).not.toContainText(actor.authUserId)
         await expect(externalProjection).not.toContainText(actor.businessUserId)
       }
-      const internalAudienceBtn = dialog.getByTestId('preview-audience-internal-btn')
-      await expect(internalAudienceBtn).toBeVisible({ timeout: 15_000 })
       await internalAudienceBtn.click()
       await expect(dialog.getByTestId('report-approved-external-summary')).not.toBeVisible({ timeout: 15_000 })
+      await expect(internalNoteItems.first()).toBeVisible({ timeout: 15_000 })
       await externalAudienceBtn.click()
       await expect(dialog.locator('[data-testid^="report-note-item-"]')).toHaveCount(0)
       await expect(approvedSummaryBox).toContainText(SYNTHETIC_FIXTURES.approvedSummaryContentB, { timeout: 15_000 })
       expect(forbiddenInternalRequests).toEqual([])
-      recordObservedUiAction()
 
-      recordCaseResult('D07/D09', 'PASS', 'Verified exact persisted approved revision A and B content, immutable historical projection, delayed response isolation, external privacy, and two downloaded revision-specific XLSX files.')
+      // Malformed/forged external_revision export payloads fail closed with 400
+      const sendExport = async (targetPage: Page, body: Record<string, unknown>) => {
+        const res = await targetPage.request.post('/api/reports/export', { data: body })
+        return { status: res.status(), disposition: res.headers()['content-disposition'] ?? null }
+      }
+      const malformedExportStatuses = [
+        await sendExport(page, { kind: 'external_revision', report_ids: [SYNTHETIC_FIXTURES.reportId] }),
+        await sendExport(page, { kind: 'external_revision', report_ids: [SYNTHETIC_FIXTURES.reportId], revision_version: 2, audience: 'internal' }),
+      ]
+      expect(malformedExportStatuses).toEqual([
+        { status: 400, disposition: null },
+        { status: 400, disposition: null },
+      ])
+      recordObservedUiAction()
     })
+
+    // Negative authorization: Member cannot export external revision (403)
+    await withAuthenticatedRole(browser, 'member', async (memberPage) => {
+      await memberPage.goto('/reports')
+      await memberPage.waitForLoadState('domcontentloaded')
+      const res = await memberPage.request.post('/api/reports/export', {
+        data: { kind: 'external_revision', report_ids: [SYNTHETIC_FIXTURES.reportId], revision_version: SYNTHETIC_FIXTURES.approvedSummaryRevision },
+      })
+      expect({ status: res.status(), disposition: res.headers()['content-disposition'] ?? null }).toEqual({ status: 403, disposition: null })
+      recordObservedUiAction()
+    })
+
+    // Negative authorization: Leader cannot export out-of-scope Brand report (403)
+    const outOfScopeReport = SYNTHETIC_FIXTURES.agencyFilterRows.find(row => row.brandId !== SYNTHETIC_FIXTURES.brandId)
+    if (outOfScopeReport) {
+      await withAuthenticatedRole(browser, 'leader', async (leaderPage) => {
+        await leaderPage.goto('/reports')
+        await leaderPage.waitForLoadState('domcontentloaded')
+        const res = await leaderPage.request.post('/api/reports/export', {
+          data: { kind: 'external_revision', report_ids: [outOfScopeReport.reportId], revision_version: 1 },
+        })
+        expect({ status: res.status(), disposition: res.headers()['content-disposition'] ?? null }).toEqual({ status: 403, disposition: null })
+        recordObservedUiAction()
+      })
+    }
+
+    // Relogin and reopen in a fresh authenticated Admin session (final actor stays Admin)
+    await withAuthenticatedRole(browser, 'admin', async (reloginPage) => {
+      await reloginPage.goto('/reports?reports_view=table')
+      await reloginPage.waitForLoadState('domcontentloaded')
+      const searchInput = reloginPage.getByTestId('reports-search-filter')
+      await expect(searchInput).toBeVisible({ timeout: 20_000 })
+      await searchInput.fill(SYNTHETIC_FIXTURES.reportId)
+      await reloginPage.getByTestId('reports-apply-filters').click()
+      const reloginActions = reloginPage.locator(`[data-testid="report-action-menu-${SYNTHETIC_FIXTURES.reportId}"]:visible`)
+      await expect(reloginActions).toHaveCount(1, { timeout: 20_000 })
+      await reloginActions.click()
+      await reloginPage.getByRole('menuitem', { name: 'Xem bản đầy đủ' }).click()
+      const reloginDialog = reloginPage.getByRole('dialog')
+      await expect(reloginDialog).toBeVisible({ timeout: 15_000 })
+      await reloginDialog.getByRole('tab', { name: /Insights|Phân tích/i }).click()
+      await reloginDialog.getByTestId('preview-audience-external-btn').click()
+      const reloginSummaryBox = reloginDialog.getByTestId('report-approved-external-summary')
+      await expect(reloginSummaryBox).toContainText(SYNTHETIC_FIXTURES.approvedSummaryContentB, { timeout: 15_000 })
+      await reloginDialog.getByTestId(`revision-selector-v${SYNTHETIC_FIXTURES.approvedSummaryRevision}`).click()
+      await expect(reloginDialog.getByTestId('immutable-revision-badge')).toBeVisible({ timeout: 15_000 })
+      await expect(reloginSummaryBox).toContainText(SYNTHETIC_FIXTURES.approvedSummaryContent, { timeout: 15_000 })
+      recordObservedUiAction()
+    })
+
+    // Unauthenticated export request fails closed with 401 without overwriting final Admin observation
+    const unauthContext = await browser.newContext()
+    try {
+      const unauthExport = await unauthContext.request.post('/api/reports/export', {
+        data: { kind: 'external_revision', report_ids: [SYNTHETIC_FIXTURES.reportId], revision_version: SYNTHETIC_FIXTURES.approvedSummaryRevision },
+      })
+      expect(unauthExport.status()).toBe(401)
+      expect(unauthExport.headers()['content-disposition']).toBeUndefined()
+    } finally {
+      await unauthContext.close()
+    }
+
+    recordCaseResult('D07/D09', 'PASS', 'Verified saved shift note auto-population, persisted approved revision A and B content, immutable historical projection, delayed response isolation, external privacy, deterministic XLSX download and retry for A/B, relogin/reopen persistence, and negative authorization denials.')
   })
 
   test('REP-AGENCY-01: Reports workspace enforces scope banners and renders Agency and Brand filter controls', async ({ browser }) => {
@@ -2189,7 +2305,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
       const fixture = SYNTHETIC_FIXTURES.d01BrowserReplacement
       expect(fixture, 'd01BrowserReplacement fixture must be provided').toBeTruthy()
-      const targetUrl = `/calendar?tab=calendar&calendar_view=month&calendar_date=${fixture!.businessDate}`
+      const targetUrl = `/calendar?tab=calendar&calendar_view=day&calendar_date=${fixture!.businessDate}`
       await page.goto(targetUrl)
       await page.waitForLoadState('domcontentloaded')
 
