@@ -20,6 +20,7 @@ export function sameMediaLeaseScope(a: MediaLease, b: MediaLease): boolean {
 }
 
 export function mediaFrameFallbackAllowed(environment: string | undefined, explicitlyAllowed: string | undefined): boolean {
+  if (explicitlyAllowed === 'false') return false
   return environment === 'development' || environment === 'test'
     || (environment === 'production' && explicitlyAllowed === 'true')
 }
@@ -57,5 +58,27 @@ export function startMediaLeaseMonitor<T extends MediaLease>(options: {
     if (stopped) return
     stopped = true
     options.clearInterval(interval)
+  }
+}
+
+
+/** Recover from a persistently disconnected peer, without restarting a healthy
+ * session on a short network hiccup or reusing a prior session's timer. */
+export function createMediaDisconnectWatchdog(graceMs = 5_000) {
+  let previous: object | null = null
+  let disconnectedSince: number | null = null
+  return (peer: object | null, state: string | undefined, now: number): boolean => {
+    if (peer !== previous) {
+      previous = peer
+      disconnectedSince = null
+    }
+    if (!peer || state !== 'disconnected' || !Number.isFinite(now)) {
+      disconnectedSince = null
+      return false
+    }
+    if (disconnectedSince === null || now < disconnectedSince) disconnectedSince = now
+    if (now - disconnectedSince < graceMs) return false
+    disconnectedSince = null
+    return true
   }
 }

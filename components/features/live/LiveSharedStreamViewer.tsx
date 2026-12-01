@@ -5,7 +5,7 @@ import { Eye, Lock, Radio } from 'lucide-react'
 import type { Shift } from '@/lib/types/database.types'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { startLiveViewerPolling } from '@/lib/media/liveViewerPolling'
-import { isMediaLeaseLive, sameMediaLeaseScope, mediaFrameFallbackAllowed } from '@/lib/media/mediaGrantLifecycle'
+import { isMediaLeaseLive, sameMediaLeaseScope, mediaFrameFallbackAllowed, createMediaDisconnectWatchdog } from '@/lib/media/mediaGrantLifecycle'
 import {
   fetchAuthorizedGatewayFrame,
   fetchPublishSessionStatus,
@@ -77,6 +77,7 @@ export function LiveSharedStreamViewer({
     let consecutiveUnauthorized = 0
     let transportGeneration = 0
     let transportAbort: AbortController | null = null
+    const checkDisconnected = createMediaDisconnectWatchdog()
     const frameFallbackAllowed = mediaFrameFallbackAllowed(process.env.NODE_ENV, process.env.NEXT_PUBLIC_ALLOW_MEDIA_FRAME_FALLBACK)
     const useNative = isWebRtcSupported() && !(frameFallbackAllowed && process.env.NEXT_PUBLIC_USE_FRAME_FALLBACK === 'true')
     const controller = new AbortController()
@@ -85,6 +86,7 @@ export function LiveSharedStreamViewer({
 
     const clearPlayback = (nextStatus: 'idle' | 'denied' | 'ended', message = '') => {
       grantRef.current = null
+      checkDisconnected(null, undefined, performance.now())
       transportGeneration += 1
       transportAbort?.abort()
       transportAbort = null
@@ -210,7 +212,7 @@ export function LiveSharedStreamViewer({
               void handle.stop().catch(() => undefined)
             }
           } catch (whepError) {
-            console.warn('[ADA Live] WebRTC WHEP subscription fallback to frames:', whepError)
+            console.warn('[ADA Live] WebRTC WHEP subscription failed; authorized discovery will retry:', whepError)
           }
         }
 
@@ -307,7 +309,17 @@ export function LiveSharedStreamViewer({
       clearInterval: id => window.clearInterval(id),
     })
     const expiryInterval = window.setInterval(() => {
-      if (!cancelled && grantRef.current && !isMediaLeaseLive(grantRef.current)) clearPlayback('idle')
+      if (cancelled) return
+      if (grantRef.current && !isMediaLeaseLive(grantRef.current)) {
+        clearPlayback('idle')
+        return
+      }
+      const handle = whepHandleRef.current
+      if (checkDisconnected(handle, handle?.connectionState, performance.now())) {
+        // Stop the old peer; discovery obtains a fresh scoped grant and
+        // creates a new WHEP connection rather than keeping a dead handle.
+        clearPlayback('idle')
+      }
     }, 1000)
     void tick()
     const frameInterval = window.setInterval(() => void tick(), 220)

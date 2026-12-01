@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isMediaLeaseLive, sameMediaLeaseScope, mediaFrameFallbackAllowed, startMediaLeaseMonitor } from '../lib/media/mediaGrantLifecycle.ts'
+import { isMediaLeaseLive, sameMediaLeaseScope, mediaFrameFallbackAllowed, startMediaLeaseMonitor, createMediaDisconnectWatchdog } from '../lib/media/mediaGrantLifecycle.ts'
 const at = Date.parse('2026-12-01T06:00:00Z')
 const lease = {sessionId:'s1',shiftId:'shift1',mediaPath:'room_a',mediaOrigin:'https://media.example.test',whipUrl:'https://media.example.test/room_a/whip',expiresAt:new Date(at+90000).toISOString()}
 test('valid only before expiry',()=>{assert.equal(isMediaLeaseLive(lease,at),true);assert.equal(isMediaLeaseLive(lease,at+90000),false);assert.equal(isMediaLeaseLive(lease,at+90001),false)})
@@ -17,3 +17,10 @@ test('no lease no maintenance',()=>{const x=fixture();x.change(null);x.tick();as
 test('failure on current lease reported',async()=>{const x=fixture(async()=>{throw Error('denial')});x.tick();await flush();assert.equal(x.failed,1);x.stop()})
 test('late failure cannot affect replacement lease',async()=>{let reject;const x=fixture(()=>new Promise((_,r)=>reject=r));x.tick();x.change({...lease,sessionId:'s2'});reject(Error('late'));await flush();assert.equal(x.failed,0);x.stop()})
 test('stop is idempotent and suppresses queued callbacks',async()=>{const x=fixture();x.stop();x.stop();x.tick();assert.equal(x.calls,0);assert.equal(x.clears,1)})
+
+
+test('native-only override disables HTTP fallback in development and test',()=>{for(const env of ['development','test','production'])assert.equal(mediaFrameFallbackAllowed(env,'false'),false)})
+test('brief viewer disconnect recovers without transport recreation',()=>{const peer={},check=createMediaDisconnectWatchdog();assert.equal(check(peer,'disconnected',0),false);assert.equal(check(peer,'disconnected',4999),false);assert.equal(check(peer,'connected',4999),false);assert.equal(check(peer,'disconnected',5000),false);assert.equal(check(peer,'disconnected',9999),false);assert.equal(check(peer,'disconnected',10000),true)})
+test('persistently disconnected viewer requests one recovery after grace',()=>{const peer={},check=createMediaDisconnectWatchdog();assert.equal(check(peer,'disconnected',100),false);assert.equal(check(peer,'disconnected',5099),false);assert.equal(check(peer,'disconnected',5100),true);assert.equal(check(peer,'disconnected',5101),false)})
+test('replacement peer cannot inherit old disconnect timer',()=>{const a={},b={},check=createMediaDisconnectWatchdog();check(a,'disconnected',0);assert.equal(check(b,'disconnected',6000),false);assert.equal(check(b,'disconnected',10999),false);assert.equal(check(b,'disconnected',11000),true)})
+test('peer cleanup and invalid or backwards clock reset disconnect observation',()=>{const peer={},check=createMediaDisconnectWatchdog();check(peer,'disconnected',100);check(null,undefined,10000);assert.equal(check(peer,'disconnected',10000),false);assert.equal(check(peer,'disconnected',NaN),false);assert.equal(check(peer,'disconnected',20000),false);assert.equal(check(peer,'disconnected',100),false);assert.equal(check(peer,'disconnected',5100),true)})
