@@ -52,6 +52,7 @@ import {
   type ServerUserResolver,
 } from '@/lib/server/authGuards'
 import { readFormDataBody, readJsonBody, RequestBodyError } from '@/lib/server/apiSecurity'
+import { verifyReportArtifactReadback, reconcileConcurrentReportArtifact } from '@/lib/server/reportArtifactReadback'
 
 type CloudProvider = 'google_drive' | 'onedrive'
 type StorageGateway = Pick<ReturnType<typeof createFileStorageService>, 'upload' | 'read' | 'getMetadata' | 'delete' | 'ensureFolder'>
@@ -398,29 +399,6 @@ async function findExisting(
   return result.data as Record<string, unknown> | null
 }
 
-async function verifyProviderArtifact(
-  storage: StorageGateway,
-  row: Record<string, unknown>,
-  provider: CloudProvider,
-  parentId: string,
-  checksum: string,
-  sizeBytes: number,
-) {
-  if (row.provider !== provider || row.external_parent_id !== parentId
-    || typeof row.external_file_id !== 'string' || row.checksum_sha256 !== checksum) {
-    throw new Error('REPORT_ARTIFACT_PROVIDER_READBACK_FAILED')
-  }
-  const reference = { provider, external_file_id: row.external_file_id }
-  const metadata = await storage.getMetadata(reference)
-  if (metadata.kind !== 'file' || metadata.trashed === true || !metadata.parent_ids?.includes(parentId)) {
-    throw new Error('REPORT_ARTIFACT_PROVIDER_READBACK_FAILED')
-  }
-  const bytes = await storage.read(reference)
-  if (bytes.byteLength !== sizeBytes || createHash('sha256').update(bytes).digest('hex') !== checksum) {
-    throw new Error('REPORT_ARTIFACT_PROVIDER_READBACK_FAILED')
-  }
-}
-
 async function persistUploadedArtifact(input: {
   client: SupabaseClient
   storage: StorageGateway
@@ -482,7 +460,7 @@ async function persistUploadedArtifact(input: {
       throw new Error('REPORT_ARTIFACT_DELETE_IN_PROGRESS')
     }
     if (existing.provider !== input.provider) throw new Error('REPORT_ARTIFACT_PROVIDER_CONFLICT')
-    await verifyProviderArtifact(input.storage, existing, input.provider, parentId, checksum, input.bytes.byteLength)
+    await verifyReportArtifactReadback(input.storage, existing, input.provider, parentId, checksum, input.bytes.byteLength, input.mimeType)
     return publicArtifact(existing)
   }
 
@@ -513,12 +491,14 @@ async function persistUploadedArtifact(input: {
   })
 
   try {
-    await verifyProviderArtifact(input.storage, {
+    await verifyReportArtifactReadback(input.storage, {
       provider: uploaded.asset.provider,
       external_file_id: uploaded.asset.external_file_id,
       external_parent_id: uploaded.asset.external_parent_id,
       checksum_sha256: checksum,
-    }, input.provider, parentId, checksum, input.bytes.byteLength)
+      size_bytes: uploaded.asset.size_bytes,
+      mime_type: uploaded.asset.mime_type,
+    }, input.provider, parentId, checksum, input.bytes.byteLength, input.mimeType)
   } catch {
     try { await input.storage.delete({ provider: input.provider, external_file_id: uploaded.asset.external_file_id }) }
     catch { console.error('REPORT_ARTIFACT_UPLOAD_CLEANUP_FAILED') }
@@ -553,14 +533,15 @@ async function persistUploadedArtifact(input: {
     input.artifactKey,
   )
   if (winner) {
-    if (winner.provider !== input.provider) throw new Error('REPORT_ARTIFACT_PROVIDER_CONFLICT')
-    if (winner.external_file_id === uploaded.asset.external_file_id) {
-      await verifyProviderArtifact(input.storage, winner, input.provider, parentId, checksum, input.bytes.byteLength)
-      return publicArtifact(winner)
-    }
-    try { await input.storage.delete({ provider: input.provider, external_file_id: uploaded.asset.external_file_id }) }
-    catch { console.error('REPORT_ARTIFACT_UPLOAD_CLEANUP_FAILED') }
-    return publicArtifact(winner)
+    const reference = { provider: input.provider, external_file_id: uploaded.asset.external_file_id }
+    const verified = await reconcileConcurrentReportArtifact({
+      winner,
+      uploaded: reference,
+      cleanup: () => input.storage.delete(reference),
+      verify: row => verifyReportArtifactReadback(input.storage, row, input.provider, parentId, checksum, input.bytes.byteLength, input.mimeType),
+      hasDeletion: id => artifactHasDeletion(input.client, id),
+    })
+    return publicArtifact(verified)
   }
   try { await input.storage.delete({ provider: input.provider, external_file_id: uploaded.asset.external_file_id }) }
   catch { console.error('REPORT_ARTIFACT_UPLOAD_CLEANUP_FAILED') }
