@@ -4,6 +4,7 @@
   "credentials_included": false,
   "single_run_pass_claimed": false,
   "master_checklist_promotion_claimed": false,
+  "actual_wan_verified": false,
   "production_deployment_status": "HOLD_NO_GO",
   "selective_integration_handoff": {
     "owned_branch": "feat/rc19-w4-antigravity-frontend",
@@ -465,6 +466,133 @@
       "focused_unit_tests": {
         "pass": 73,
         "fail": 0
+      }
+    },
+    {
+      "run_label": "static_build_and_focused_unit_regression_ee9696f6",
+      "application_sha": "ee9696f66a105100051ef687bd3e5d722dd2245c",
+      "harness_sha": "ee9696f66a105100051ef687bd3e5d722dd2245c",
+      "eslint_passed": true,
+      "eslint_error_count": 0,
+      "tsc_noemit_passed": true,
+      "next_build_passed": true,
+      "next_build_static_pages": 50,
+      "focused_unit_tests": {
+        "suites": 7,
+        "pass": 91,
+        "fail": 0
+      }
+    },
+    {
+      "run_label": "local_disposable_live_monitoring_l01_l15_ee9696f6",
+      "runtime_type": "local_disposable_pg17_12_gotrue_postgrest_storage_nextjs_chromium_mediamtx",
+      "runtime_marker": "RC19_W4_APPLICATION_90004_1",
+      "application_sha": "ee9696f66a105100051ef687bd3e5d722dd2245c",
+      "harness_sha": "ee9696f66a105100051ef687bd3e5d722dd2245c",
+      "receipt_file": "docs/rc19/W4_LIVE_MONITORING_L01_L15_RUNTIME_RECEIPT.json",
+      "receipt_sha256": "51eb2677a813c7a52e7134b63bf0fc01196afa54acbc9a2721f874569419acee",
+      "raw_log_sha256": "d8898ae3c64be6e4dc02db3dfcc633718ef19d62c95a24c69a5aed913156b257",
+      "criteria_total": 15,
+      "criteria_scoped_loopback_pass": 15,
+      "actual_wan_verified": false,
+      "l13_direct_sql_hack_used": false,
+      "l13_manual_pc_close_used": false
+    },
+    {
+      "run_label": "local_disposable_targeted_p3_warmed_run_ee9696f6",
+      "runtime_type": "local_disposable_pg17_12_gotrue_postgrest_storage_nextjs_chromium",
+      "runtime_marker": "RC19_W4_APPLICATION_90004_1",
+      "application_sha": "ee9696f66a105100051ef687bd3e5d722dd2245c",
+      "harness_sha": "ee9696f66a105100051ef687bd3e5d722dd2245c",
+      "browser_grep": "(L01:|L02 & L03:|ATT-01:|RESPONSIVE-OPERATIONAL:)",
+      "raw_artifact_retained": true,
+      "raw_artifact_path": "/tmp/rc19-final-p3-app.json",
+      "raw_artifact_sha256": "ce9aaabfc22c35334c2e16b90c224bcd72fd642c0410edd8325d0b2c44f25a74",
+      "raw_artifact_bytes": 357855,
+      "backend_api_rpc_summary": {
+        "pass": 24,
+        "fail": 0,
+        "blocked": 1,
+        "blocked_cases": [
+          "pass-swap-expiry"
+        ]
+      },
+      "targeted_browser_cases": [
+        {
+          "case_id": "L01",
+          "harness_status": "BLOCKED",
+          "actual_rpc": "PASS",
+          "attempts": [
+            {
+              "attempt": 0,
+              "result_status": "passed"
+            }
+          ],
+          "database_readback_status": "not_asserted_by_browser_suite",
+          "note": "Attempt 0 Playwright UI PASS; marked BLOCKED by rc19-w4-application-acceptance.mjs because that runner lacks a browser DB readback hook for L01 (separately proven with PG17 readback in W4_LIVE_MONITORING_L01_L15_RUNTIME_RECEIPT.json)."
+        },
+        {
+          "case_id": "L02",
+          "harness_status": "BLOCKED",
+          "actual_rpc": "PASS",
+          "attempts": [
+            {
+              "attempt": 0,
+              "result_status": "passed"
+            }
+          ],
+          "database_readback_status": "not_asserted_by_browser_suite",
+          "note": "Attempt 0 Playwright UI PASS; marked BLOCKED by rc19-w4-application-acceptance.mjs due to no browser DB readback hook (separately proven with PG17 + WebRTC RTP in W4_LIVE_MONITORING_L01_L15_RUNTIME_RECEIPT.json)."
+        },
+        {
+          "case_id": "ATT-01",
+          "harness_status": "FAIL",
+          "actual_rpc": "FAIL",
+          "attempts": [
+            {
+              "attempt": 0,
+              "result_status": "failed"
+            },
+            {
+              "attempt": 1,
+              "result_status": "passed"
+            }
+          ],
+          "note": "Playwright passed on retry 1 after attempt 0 20s locator timeout; rc19-w4-application-acceptance.mjs line 108 rejects flaky retry status."
+        },
+        {
+          "case_id": "RESPONSIVE-OPERATIONAL",
+          "harness_status": "FAIL",
+          "actual_rpc": "FAIL",
+          "attempts": [
+            {
+              "attempt": 0,
+              "result_status": "failed"
+            },
+            {
+              "attempt": 1,
+              "result_status": "failed"
+            }
+          ],
+          "note": "Attempt 0 hit 307 redirect on /swaps -> /login during rapid 16-route viewport sweep; attempt 1 hit Chromium Page crashed on /calendar."
+        }
+      ]
+    },
+    {
+      "run_label": "local_disposable_targeted_p3_prior_run_ee9696f6",
+      "runtime_type": "local_disposable_pg17_12_gotrue_postgrest_storage_nextjs_chromium",
+      "runtime_marker": "RC19_W4_APPLICATION_90004_1",
+      "application_sha": "ee9696f66a105100051ef687bd3e5d722dd2245c",
+      "harness_sha": "ee9696f66a105100051ef687bd3e5d722dd2245c",
+      "browser_grep": "(L01:|L02 & L03:|ATT-01:|RESPONSIVE-OPERATIONAL:)",
+      "raw_artifact_retained": false,
+      "raw_artifact_sha256": "49a8278a006f6a9fed39b7e940fc80f10f1e259444e389925466ac00c3d2a55e",
+      "raw_artifact_limitation": "Overwritten at /tmp/rc19-final-p3-app.json by the subsequent warmed-up run on the same SHA; preserved here as separate run record.",
+      "targeted_browser_cases_observed": {
+        "L01": "attempt 0 failed (waitForURL 20s timeout), attempt 1 passed (harness FAIL due to flaky line 108)",
+        "L02": "attempt 0 passed (actual_rpc PASS, harness BLOCKED due to missing DB readback hook)",
+        "ATT-01": "attempt 0 passed (actual_rpc PASS, harness BLOCKED due to missing DB readback hook)",
+        "RESPONSIVE-OPERATIONAL": "attempt 0 passed (actual_rpc PASS, harness BLOCKED due to missing DB readback hook)"
       }
     }
   ]

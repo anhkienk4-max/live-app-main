@@ -1,12 +1,14 @@
 {
   "schema": "rc19-w4-live-monitoring-l01-l15-runtime-receipt/v1",
-  "generated_at_utc": "2026-12-01T14:42:22.025Z",
-  "application_sha": "8edfc2ff3dc53d929b04459a1fd1146f72b7b964",
+  "generated_at_utc": "2026-12-01T18:03:05.922Z",
+  "application_sha": "ee9696f66a105100051ef687bd3e5d722dd2245c",
+  "harness_sha": "ee9696f66a105100051ef687bd3e5d722dd2245c",
   "runtime_marker": "RC19_W4_APPLICATION_90004_1",
   "mediamtx_version": "v1.21.4",
   "network_scope": "local_loopback_authenticated_gotrue_pg17_mediamtx",
   "use_mock_data": false,
   "http_frame_fallback_allowed": false,
+  "runtime_schema_note": "Disposable PG17 runtime includes integration commit 54d0f826 migration 20261201100000_rc19_w4_media_session_authority.sql so remove_shift_staffing revocation authority matches integrated DB without duplicating Codex 1 migration files on feat/rc19-w4-antigravity-frontend.",
   "actual_wan_verified": false,
   "actual_wan_blocker": "Requires Owner-provisioned external HTTPS/TLS domain, public UDP/TCP 8189 host, STUN/TURN relay (coturn/Cloudflare/Twilio), and two physically distinct WAN client networks (e.g. cellular CGNAT + office/residential ISP).",
   "credentials_included": false,
@@ -14,44 +16,46 @@
   "criteria": {
     "L01": {
       "status": "SCOPED_PASS_LOOPBACK_DB",
-      "shift_id": "fc8c702a-df9b-4c7d-8fe7-7b4ade583a15",
-      "saved_by": "assigned_support",
-      "live_link": "https://www.tiktok.com/@adaops_deltac/live?shift=fc8c702a",
+      "shift_id": "2f124e7f-7e1b-4f3f-9dca-ebd56196e687",
+      "saved_via_ui_by": "assigned_support",
+      "live_link": "https://www.tiktok.com/@adaops_deltac/live?shift=2f124e7f",
       "pg_readback_matched": true,
-      "leader_other_account_read_matched": true,
+      "ui_reload_persisted": true,
+      "leader_other_account_ui_matched": true,
       "stale_version_rejected": true,
       "invalid_http_link_rejected": true,
       "unassigned_member_rejected": true
     },
     "L02": {
       "status": "SCOPED_PASS_LOOPBACK_RTP",
-      "session_id": "6cfd6b05-519a-4684-84d1-ce10155548d4",
-      "media_path": "shift_fc8c702a_df9b_4c7d_8fe7_7b4ade583a15_618d376c",
-      "whip_status": 201,
-      "sdp_latency_ms": 322,
+      "session_id": "fdc650be-f7a2-4029-9504-e0ac1b4ed437",
+      "media_path": "shift_2f124e7f_7e1b_4f3f_9dca_ebd56196e687_aba96200",
+      "app_publisher_manager": "LiveTabPublisherContext",
       "connection_state": "connected",
+      "ice_servers_converged": true,
       "pg_session_active": true
     },
     "L05": {
       "status": "SCOPED_PASS_LOOPBACK_RTP",
-      "frames_decoded_delta": 27,
-      "audio_packets": 206,
+      "viewer_component": "LiveSharedStreamViewer",
+      "frames_decoded_delta": 28,
+      "audio_packets": 549,
       "checksum_changed": true,
       "resolution": "320x180",
-      "measured_fps": 14.6,
-      "measured_bitrate_kbps": 21
+      "measured_fps": 15.1,
+      "measured_bitrate_kbps": 87
     },
     "L06": {
       "status": "SCOPED_PASS_LOOPBACK_RTP",
       "simultaneous_with_admin": true,
       "frames_decoded_delta": 28,
-      "audio_packets": 188,
+      "audio_packets": 888,
       "checksum_changed": true
     },
     "L07": {
       "status": "SCOPED_PASS_LOOPBACK_RTP",
-      "permitted_shift_a_whep_status": 201,
-      "frames_decoded_delta": 28,
+      "permitted_shift_a_active": true,
+      "frames_decoded_delta": 27,
       "unassigned_shift_b_status": 403
     },
     "L08": {
@@ -68,59 +72,71 @@
     },
     "L09": {
       "status": "SCOPED_PASS_LOOPBACK_RTP",
-      "viewer_reconnected_status": 201,
-      "reconnected_frames_decoded": 6,
-      "publisher_packets_continued": "218 -> 256"
+      "viewer_reconnected_in_ui": true,
+      "reconnected_frames_decoded": 8,
+      "publisher_packets_continued": "382 -> 501"
+    },
+    "L03": {
+      "status": "SCOPED_PASS_LOOPBACK_UI",
+      "switched_sequence": "ShiftA -> ShiftA2 -> ShiftA",
+      "other_shift_notice_shown": true,
+      "publisher_reinit_count": 0,
+      "preserved_session_id": "fdc650be-f7a2-4029-9504-e0ac1b4ed437",
+      "viewer_frames_delta": 36
+    },
+    "L04": {
+      "status": "SCOPED_PASS_LOOPBACK_RTP",
+      "navigation_path": "/live -> /calendar -> /reports -> /calendar -> /live?shift=shiftA",
+      "publisher_reinit_count": 0,
+      "publisher_state_after_return": "connected",
+      "publisher_packets_delta": 99,
+      "viewer_frames_delta_during_nav": 35
     },
     "L10": {
       "status": "SCOPED_PASS_LOOPBACK_RTP",
       "duplicate_publisher_status": 409,
       "duplicate_code": "DUPLICATE_ACTIVE_PUBLISHER",
       "room_a_rgb": [
-        236,
-        50,
-        49
+        220,
+        31,
+        30
       ],
       "room_b_rgb": [
-        34,
-        103,
-        249
+        60,
+        111,
+        219
       ],
       "cross_room_mediamtx_status": 401
-    },
-    "L11": {
-      "status": "SCOPED_PASS_LOOPBACK_RTP",
-      "whip_delete_status": 200,
-      "api_stop_status": 200,
-      "pg_status": "stopped",
-      "pg_ended_at_set": true,
-      "post_stop_whep_status": 404
-    },
-    "L12": {
-      "status": "SCOPED_PASS_LOOPBACK_UNIT_AND_RUNTIME",
-      "track_stop_and_server_teardown_verified": true,
-      "pagehide_keepalive_stop_unit_tested": true
-    },
-    "L03": {
-      "status": "SCOPED_PASS_LOOPBACK_UI",
-      "modal_and_spa_shell_continuity": true,
-      "stream_uninterrupted": true
-    },
-    "L04": {
-      "status": "SCOPED_PASS_LOOPBACK_RTP",
-      "navigated_to": "/reports",
-      "publisher_pc_preserved_across_spa": true,
-      "publisher_state_after_nav": "connected",
-      "viewer_frames_delta_during_nav": 38
     },
     "L13": {
       "status": "SCOPED_PASS_LOOPBACK_DB",
       "heartbeat_renewed": true,
+      "direct_sql_hack_used": false,
+      "manual_pc_close_used": false,
+      "app_auto_revoked_within_ms": 8000,
+      "app_viewer_denied_ui_visible": true,
+      "app_viewer_pc_state_after_deny": "closed",
       "revoked_member_grant_status": 403,
       "revoked_member_rtp_delta": 0,
-      "valid_leader_frames_delta_during_revoke": 23,
+      "valid_leader_frames_delta_during_revoke": 5,
       "shift_completion_session_status": "ended_by_shift",
       "post_completion_active": false
+    },
+    "L12": {
+      "status": "SCOPED_PASS_LOOPBACK_RUNTIME",
+      "active_reload_pagehide_status": "stopped",
+      "post_reload_mediamtx_whep_status": 404,
+      "fresh_consent_required_after_reload": true,
+      "reconnected_session_id": "e4f5a136-64f6-4674-8364-eb2071bf7c00",
+      "track_ended_teardown_status": "stopped"
+    },
+    "L11": {
+      "status": "SCOPED_PASS_LOOPBACK_RTP",
+      "ui_stop_clicked": true,
+      "viewer_ended_banner_visible": true,
+      "pg_status": "stopped",
+      "pg_ended_at_set": true,
+      "post_stop_whep_status": 404
     },
     "L14": {
       "status": "SCOPED_PASS_LOOPBACK_RTP",
@@ -128,18 +144,17 @@
       "public_playback_denied_401": true,
       "storage_token_leaks": 0,
       "http_frame_fallback_requests": 0,
-      "opus_audio_packets_received": 206
+      "opus_audio_packets_received": 549
     },
     "L15": {
       "status": "SCOPED_PASS_LOOPBACK_TELEMETRY",
-      "measured_fps": 14.6,
-      "measured_bitrate_kbps": 21,
-      "sdp_negotiation_latency_ms": 322,
-      "publisher_outbound_video_packets": 113,
-      "publisher_outbound_audio_packets": 245,
-      "admin_inbound_video_packets": 63,
-      "admin_inbound_audio_packets": 206,
-      "mediamtx_rss_mb": 50.4,
+      "measured_fps": 15.1,
+      "measured_bitrate_kbps": 87,
+      "publisher_outbound_video_packets": 317,
+      "publisher_outbound_audio_packets": 921,
+      "admin_inbound_video_packets": 175,
+      "admin_inbound_audio_packets": 549,
+      "mediamtx_rss_mb": 56.8,
       "mediamtx_version": "v1.21.4"
     }
   }
