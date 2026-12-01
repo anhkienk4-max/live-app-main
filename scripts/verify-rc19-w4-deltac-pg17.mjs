@@ -159,6 +159,7 @@ try {
   }
 
   psql('postgres', `
+    DO $$ BEGIN CREATE ROLE postgres NOLOGIN SUPERUSER; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
     DO $$ BEGIN CREATE ROLE anon NOLOGIN NOINHERIT; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
     DO $$ BEGIN CREATE ROLE authenticated NOLOGIN NOINHERIT; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
     DO $$ BEGIN CREATE ROLE service_role NOLOGIN NOINHERIT BYPASSRLS; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
@@ -178,7 +179,7 @@ try {
   const rbacSql = readFileSync(path.join(ROOT, 'supabase/migrations/20261104085945_rc19_rbac01_role_permission_enforcement.sql'), 'utf8')
   const rbacMatch = rbacSql.match(/INSERT INTO private\.rbac_permission_catalog\b[\s\S]*?ON CONFLICT \(permission\) DO NOTHING;/i)
   assert.ok(rbacMatch, 'RBAC seed statement must exist')
-  const migrationOwner = HOSTED_DISPOSABLE ? 'rc19_ci' : 'postgres'
+  const migrationOwner = 'postgres'
   psql(DB_NAME, `
     GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role, supabase_auth_admin;
     GRANT USAGE ON SCHEMA private TO authenticated;

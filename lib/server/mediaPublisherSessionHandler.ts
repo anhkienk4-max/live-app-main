@@ -463,11 +463,15 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
             publisher_auth_user_id: string
             publisher_business_user_id: string
             status: string
+            last_heartbeat_at: string
           }
           if (!actor.businessUserId || row.publisher_auth_user_id !== actor.id
             || row.publisher_business_user_id !== actor.businessUserId) return errorResponse('MEDIA_PERMISSION_DENIED', 403)
           if (row.id !== data.sessionId || row.shift_id !== data.shiftId || row.status !== 'active'
-            || row.media_path !== deterministicShiftMediaPath(data.shiftId)) return errorResponse('MEDIA_ACL_UNAVAILABLE', 503)
+            || row.media_path !== deterministicShiftMediaPath(data.shiftId)
+            || typeof row.last_heartbeat_at !== 'string' || !Number.isFinite(Date.parse(row.last_heartbeat_at))) {
+            return errorResponse('MEDIA_ACL_UNAVAILABLE', 503)
+          }
           const credential = signMediaPublishGrant({
             settings,
             path: row.media_path,

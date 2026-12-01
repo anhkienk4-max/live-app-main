@@ -348,6 +348,9 @@ test('C3 Supabase credential signing rejects foreign RPC identity and caps viewe
   }
   const heartbeat = {action:'heartbeat',shiftId:'s1',sessionId:'session-1'}
   assert.equal((await post(heartbeat)).status,200)
+  heartbeatPayload={...heartbeatPayload,last_heartbeat_at:'invalid'}
+  assert.equal((await post(heartbeat)).status,503)
+  heartbeatPayload={...heartbeatPayload,last_heartbeat_at:new Date(now).toISOString()}
   heartbeatPayload={...heartbeatPayload,publisher_business_user_id:'other'}
   assert.equal((await post(heartbeat)).status,403)
 })
