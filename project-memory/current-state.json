@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "dc15b661cb38c7204a9a4221c02a4b68a5416f66",
+    "head": "3149e5c8155d2b860de41584231d3837173f1826",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -131,10 +131,10 @@
         "components": 202,
         "lib": 317,
         "scripts": 208,
-        "supabase": 189,
-        "tests": 476
+        "supabase": 190,
+        "tests": 477
       },
-      "total": 1495
+      "total": 1497
     },
     "tests": {
       "files": [
@@ -653,9 +653,10 @@
         "supabase/migrations/20261130110000_rc19_w4_standalone_incident_workflow.sql",
         "supabase/migrations/20261130120000_rc19_w4_incident_replacement_dedup.sql",
         "supabase/migrations/20261201053955_rc19_w4_note_review_reasons.sql",
-        "supabase/migrations/20261201071532_rc19_w4_report_review_version.sql"
+        "supabase/migrations/20261201071532_rc19_w4_report_review_version.sql",
+        "supabase/migrations/20261201100000_rc19_w4_media_session_authority.sql"
       ],
-      "count": 158
+      "count": 159
     }
   },
   "verification": {
@@ -669,5 +670,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-01T16:23:25+07:00"
+  "synced_at": "2026-12-01T09:58:02Z"
 }
