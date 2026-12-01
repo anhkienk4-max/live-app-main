@@ -2,9 +2,9 @@
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
   "application_sha": "d4c493cd5b7a943718c3a27d7279d836a9853876",
-  "harness_sha": "bccbc01f5f53ee1d630c9c7114dfbca107adf128",
+  "harness_sha": "67b08af47ec5a5df297f0e25b418c6318fddfc18",
   "browser_uat_requested": false,
-  "targeted_batch": "REMAINING_CONTRACTS_ONLY",
+  "targeted_batch": "SWAP_ROLLBACK_COMPATIBILITY_ONLY",
   "browser_grep": "",
-  "diagnostic_id": "RC19-W4-REMAINING-NOTE-RECOVERY-20261201-ATTEMPT2"
+  "diagnostic_id": "RC19-W4-SWAP-RECOVERY-EFFECTIVE-MEMBERSHIP-20261201"
 }
