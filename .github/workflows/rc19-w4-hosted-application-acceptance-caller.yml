@@ -32,7 +32,7 @@ jobs:
       - name: Verify release-ready marker against pinned source refs
         id: reviewed
         env:
-          REVIEWED_HARNESS_SHA: da0f04e5b2f705faed3b9fa6b0b2fff3ea8fde2c
+          REVIEWED_HARNESS_SHA: 333cf62aed10a1928d100603a580ff430b84942d
         run: |
           set -euo pipefail
           marker=.github/rc19-w4-acceptance-ready.json
@@ -52,7 +52,7 @@ jobs:
           | grep -E 'rc19-w4-application-acceptance/v2' >/dev/null || {
               echo "::error::Pinned harness does not implement the v2 acceptance contract"; exit 1;
             }
-          [[ "$(tr -d '[:space:]' < .github/rc19-w4-reviewed-application.sha)" == "$application_sha" ]]
+          [[ "$(git show "${REVIEWED_HARNESS_SHA}:.github/rc19-w4-reviewed-application.sha" | tr -d '[:space:]')" == "$application_sha" ]]
           git cat-file -e "${application_sha}^{commit}"
           git cat-file -e "${application_sha}:scripts/rc19-w4-application-acceptance.mjs"
           git show "${application_sha}:scripts/rc19-w4-application-acceptance.mjs" \
@@ -61,7 +61,7 @@ jobs:
             }
           browser_grep="$(jq -er '.browser_grep // "" | strings' "$marker")"
           case "$browser_grep" in
-            ''|'D01|D02'|'D03|D08'|'D06'|'D08'|'D04'|'D04|D05'|'D04-MANAGER'|'D08-DETAIL'|'D07-D09-PRIVACY'|'D04-MANAGER|D07-D09-PRIVACY'|'D07 & D09|D07-D09-PRIVACY'|'D11') ;;
+            ''|'D01|D02'|'D03|D08'|'D06'|'D08'|'D04'|'D04|D05'|'D04-MANAGER'|'D08-DETAIL'|'D07-D09-PRIVACY'|'D04-MANAGER|D07-D09-PRIVACY'|'D07 & D09|D07-D09-PRIVACY'|'D11'|'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11') ;;
             *) echo "::error::Unreviewed browser selector"; exit 1 ;;
           esac
           echo "application_sha=$application_sha" >> "$GITHUB_OUTPUT"
@@ -71,9 +71,9 @@ jobs:
     name: Call pinned disposable hosted acceptance harness
     needs: verify-reviewed-candidate-marker
     if: github.ref == 'refs/heads/integration/rc19-w4-codex02'
-    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@da0f04e5b2f705faed3b9fa6b0b2fff3ea8fde2c
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@333cf62aed10a1928d100603a580ff430b84942d
     with:
-      harness_sha: da0f04e5b2f705faed3b9fa6b0b2fff3ea8fde2c
+      harness_sha: 333cf62aed10a1928d100603a580ff430b84942d
       application_sha: ${{ needs.verify-reviewed-candidate-marker.outputs.application_sha }}
       run_browser_uat: true
       diagnostic_only: true
