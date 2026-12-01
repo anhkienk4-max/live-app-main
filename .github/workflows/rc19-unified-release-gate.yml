@@ -187,10 +187,11 @@ jobs:
           RC19_CONCURRENCY_DISPOSABLE_TEST_DATABASE: I_UNDERSTAND
         run: node tests/rc19-w4-ledger-projection-postgres17.mjs
 
-      - name: Historical Auth metadata and KAO dependency guard regressions
+      - name: Historical Auth metadata, KAO dependencies and authoritative Agency input regressions
         run: |
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/rc19-c4-migration-rehearsal -p test_auth_schema_restore_contract.py
           node --test tests/rc19-w4-kao-repair-guard.test.mjs
+          node --test tests/rc19-agency-membership-dry-run.test.mjs
 
       - name: Owner ID 23 Segmented Staffing & Database Identity Suites
         env:
