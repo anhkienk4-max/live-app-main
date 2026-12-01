@@ -4,7 +4,9 @@
 BEGIN;
 DO $$
 BEGIN
-  IF current_database() <> 'rc19_w4_deltac_verify'
+  IF current_database() NOT IN ('rc19_w4_deltac_verify', 'rc19_deltac_authority_disposable')
+     OR coalesce((SELECT shobj_description(oid, 'pg_database') FROM pg_database
+       WHERE datname = current_database()), '') <> 'RC19_DELTAC_MEDIA_AUTHORITY_DISPOSABLE_TEST_DATABASE'
      OR current_setting('server_version_num')::int / 10000 <> 17
      OR NOT EXISTS (SELECT 1 FROM public.business_users
        WHERE id = 'u_support_a' AND email = 'supporta@deltac.test'
