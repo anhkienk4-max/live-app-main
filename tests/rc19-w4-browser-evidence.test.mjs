@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { classifyBrowserCase, classifyBrowserFailure, readCaseEvidence, readCaseEvidenceAttempts, BROWSER_CASE_EVIDENCE_ATTACHMENT } from '../scripts/rc19-w4-browser-evidence.mjs'
+import { classifyBrowserCase, classifyBrowserFailure, readCaseEvidence, readCaseEvidenceAttempts, BROWSER_CASE_EVIDENCE_ATTACHMENT, resolveBrowserAcceptanceGrep } from '../scripts/rc19-w4-browser-evidence.mjs'
 
 const identity = {
   testId: 'spec-42', projectName: 'hosted-chromium', attempt: 0,
@@ -106,4 +106,26 @@ test('D07 classifies the observed revision endpoint failure instead of an unrela
   assert.equal(classifyBrowserFailure({ caseId: 'D07', failureClass: 'TIMEOUT',
     observation: { ...observation, failure: 'failed while selecting report-view-123' },
     expectedReportId: 'report-expected' }), 'TEST_VIEW_MODE_LOCATOR_MISMATCH')
+})
+
+// Use the real current spec titles, including the full Playwright title prefix,
+// so adding a similarly named case cannot silently inflate a scoped run.
+test('bounded D04/D05 and D08 selectors match exactly the cases required by hosted gates', () => {
+  const spec = readFileSync(new URL('../e2e/rc19-w4-browser-acceptance.spec.ts', import.meta.url), 'utf8')
+  const titles = [...spec.matchAll(/^\s*test\('([^']+)'/gmu)].map(match => match[1])
+  const expected = [
+    ['D04', ['D04']],
+    ['D04|D05', ['D04', 'D05']],
+    ['D08', ['D08']],
+    ['D03|D08', ['D03', 'D08', 'D08-DETAIL']],
+  ]
+  for (const [selector, ids] of expected) {
+    const grep = new RegExp(resolveBrowserAcceptanceGrep(selector), 'u')
+    const actual = titles.filter(title => grep.test('hosted-chromium e2e spec ' + title)).map(title => title.split(':')[0]).sort()
+    assert.deepEqual(actual, [...ids].sort(), selector)
+    assert.equal(grep.test('hosted-chromium unrelated XD04: fake'), false)
+  }
+  for (const selector of ['D04-MANAGER', 'D08-DETAIL', 'D07 & D09|D07-D09-PRIVACY', 'D01|D02', 'BROWSER-AUTH-01|D03|D04|D08']) {
+    assert.equal(resolveBrowserAcceptanceGrep(selector), selector)
+  }
 })

@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { createClient } from '@supabase/supabase-js'
-import { classifyBrowserCase, classifyBrowserFailure, readCaseEvidence, readCaseEvidenceAttempts } from './rc19-w4-browser-evidence.mjs'
+import { classifyBrowserCase, classifyBrowserFailure, readCaseEvidence, readCaseEvidenceAttempts, resolveBrowserAcceptanceGrep } from './rc19-w4-browser-evidence.mjs'
 import { reconcileOriginalD06 } from './rc19-w4-d06-criterion-evidence.mjs'
 
 const schema = 'rc19-w4-application-acceptance/v2'
@@ -55,7 +55,7 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
   const byRole = Object.fromEntries(credentials.map(item => [item.role, item]))
   const browserArgs = [cli, 'test', spec, `--config=${config}`, '--reporter=json']
   const requestedGrep = process.env.RC19_W4_BROWSER_GREP?.trim()
-  if (requestedGrep) browserArgs.push(`--grep=${requestedGrep}`)
+  if (requestedGrep) browserArgs.push(`--grep=${resolveBrowserAcceptanceGrep(requestedGrep)}`)
   const result = spawnSync(process.execPath, browserArgs, {
     cwd: root,
     encoding: 'utf8',

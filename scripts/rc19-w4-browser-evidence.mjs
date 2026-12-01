@@ -2,6 +2,20 @@ import { isDeepStrictEqual } from 'node:util'
 
 export const BROWSER_CASE_EVIDENCE_ATTACHMENT = 'rc19-w4-case-evidence.json'
 
+// The existing hosted gates expect exact case IDs, not substring matches.
+// D03/D08 deliberately includes D08-DETAIL (three-case retained contract).
+// Keep unrelated selectors unchanged, including the full operational suite.
+export function resolveBrowserAcceptanceGrep(selector) {
+  const exactCases = {
+    D04: ['D04'],
+    'D04|D05': ['D04', 'D05'],
+    D08: ['D08'],
+    'D03|D08': ['D03', 'D08', 'D08-DETAIL'],
+  }
+  if (!Object.hasOwn(exactCases, selector)) return selector
+  return '(?:^|\\s)(?:' + exactCases[selector].join('|') + '):'
+}
+
 /**
  * Read the observation attached to one specific Playwright attempt. A missing,
  * stale, or cross-test attachment is not evidence and is never correlated by
