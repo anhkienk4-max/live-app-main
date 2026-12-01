@@ -25,8 +25,19 @@ test('RC19 recovery: retired legacy swap calls deny without mutation, receipt cl
   const fixture = await createTemporalApprovalFixture()
   const { service, pool, marker, databaseContainer, creator, member, other, leader, brandId, platformId } = fixture
   const cases = []
-  let stage = 'canonical_shift', failure, currentClient, sessionReplay, fixtureIdentity
+  let stage = 'retired_rpc_catalog', failure, currentClient, sessionReplay, fixtureIdentity, retiredPrivileges
   try {
+    const signatures = [
+      'create_shift_swap_request(text,text,text,text,text,text,text)',
+      'approve_shift_swap_request(text,text)', 'approve_shift_swap_request(text,text,integer)',
+      'respond_shift_swap_request(text,text,text)', 'respond_shift_swap_request(text,text,text,integer)',
+      'reject_shift_swap_request(text,text)', 'reject_shift_swap_request(text,text,integer)',
+      'cancel_own_shift_swap_request(text,text)', 'cancel_own_shift_swap_request(text,text,integer)',
+    ].map(value => 'public.' + value)
+    retiredPrivileges = (await pool.query("select signature,has_function_privilege('authenticated',signature,'EXECUTE') as can_execute from unnest($1::text[]) signature order by signature", [signatures])).rows
+    assert.equal(retiredPrivileges.length, 9)
+    assert.ok(retiredPrivileges.every(row => row.can_execute === false), 'RETIRED_RPC_EXECUTE_REOPENED')
+    stage = 'canonical_shift'
     const clock = (await pool.query('select clock_timestamp() as instant')).rows[0].instant
     const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' })
       .format(new Date(Date.parse(clock) + 2 * 86400000))
@@ -142,6 +153,7 @@ test('RC19 recovery: retired legacy swap calls deny without mutation, receipt cl
       module_sha256: createHash('sha256').update(readFileSync(new URL(import.meta.url))).digest('hex'),
       fixture_sha256: fixture.fixture_sha256, fixture: fixtureIdentity ?? null,
       failure_stage: failure ? stage : null, safe_error_code: failure ? 'ROLLBACK_SWAP_CASE_FAILED' : null,
+      retired_rpc_privileges: retiredPrivileges ?? null, legacy_client_source_blob: '5f79e87633b08d17b202ac1ba058ed2e511afed5',
       legacy_denials: cases, current_client: currentClient ?? null, fresh_session_replay: sessionReplay ?? null,
       full_07_07: false, full_06_04: false, expiry: 'POLICY_PENDING', production_authorized: false, credentials_included: false,
     }, null, 2) + '\n', { flag: 'wx' })
