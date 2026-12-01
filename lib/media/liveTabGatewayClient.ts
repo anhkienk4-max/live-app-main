@@ -116,6 +116,7 @@ export async function requestPublishSessionStop(input: {
       shiftId: input.shiftId,
       ...(input.sessionId ? { sessionId: input.sessionId } : {}),
     }),
+    signal: AbortSignal.timeout(5_000),
   }).catch(() => undefined)
 }
 
@@ -151,9 +152,12 @@ export async function pushGatewayVideoFrame(input: {
 export async function deleteGatewayStream(grant: PublishSessionGrant): Promise<void> {
   await fetch(grant.whipUrl, {
     method: 'DELETE',
+    redirect: 'error',
+    credentials: 'omit',
     headers: {
       Authorization: `Bearer ${grant.token}`,
     },
+    signal: AbortSignal.timeout(5_000),
   }).catch(() => undefined)
 }
 

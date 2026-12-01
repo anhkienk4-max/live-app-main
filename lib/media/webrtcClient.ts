@@ -4,6 +4,142 @@
  * compatible with MediaMTX and modern WebRTC media servers.
  */
 
+type Protocol = 'whip' | 'whep'
+
+type SessionOptions = {
+  pc: RTCPeerConnection
+  endpoint: string
+  token: string
+  protocol: Protocol
+  prepare: () => void
+  signal?: AbortSignal
+  onConnectionStateChange?: (state: RTCPeerConnectionState) => void
+  negotiationTimeoutMs?: number
+  cleanupTimeoutMs?: number
+}
+
+function endpointUrl(value: string, protocol: Protocol): URL {
+  const url = new URL(value)
+  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  if ((url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback))
+    || url.username || url.password || url.search || url.hash
+    || !url.pathname.endsWith('/' + protocol)) throw new Error('MEDIA_ENDPOINT_INVALID')
+  return url
+}
+
+export function sessionResourceUrl(endpoint: URL, location: string | null): string {
+  if (!location) throw new Error('MEDIA_SESSION_LOCATION_INVALID')
+  const url = new URL(location, endpoint)
+  const prefix = endpoint.pathname + '/'
+  const id = url.pathname.slice(prefix.length)
+  if (url.origin !== endpoint.origin || url.username || url.password || url.search || url.hash
+    || !url.pathname.startsWith(prefix) || !/^[a-zA-Z0-9_-]+$/u.test(id)) {
+    throw new Error('MEDIA_SESSION_LOCATION_INVALID')
+  }
+  return url.href
+}
+
+function abortable<T>(operation: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(new Error('MEDIA_NEGOTIATION_ABORTED'))
+    signal.addEventListener('abort', abort, { once: true })
+    operation.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort))
+    if (signal.aborted) abort()
+  })
+}
+
+function waitForIce(pc: RTCPeerConnection, signal: AbortSignal): Promise<void> {
+  if (pc.iceGatheringState === 'complete') return Promise.resolve()
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      pc.removeEventListener('icegatheringstatechange', change)
+      signal.removeEventListener('abort', abort)
+    }
+    const change = () => {
+      if (pc.iceGatheringState === 'complete') { cleanup(); resolve() }
+    }
+    const abort = () => { cleanup(); reject(new Error('MEDIA_NEGOTIATION_ABORTED')) }
+    pc.addEventListener('icegatheringstatechange', change)
+    signal.addEventListener('abort', abort, { once: true })
+    if (signal.aborted) abort()
+    else change()
+  })
+}
+
+export async function negotiateRtcSession(options: SessionOptions) {
+  const { pc, token, protocol } = options
+  let locationUrl: string | null = null
+  let stopPromise: Promise<void> | null = null
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  const deadline = setTimeout(cancel, options.negotiationTimeoutMs ?? 20_000)
+  options.signal?.addEventListener('abort', cancel, { once: true })
+  if (options.signal?.aborted) cancel()
+  const signal = controller.signal
+  const check = () => { if (signal.aborted) throw new Error('MEDIA_NEGOTIATION_ABORTED') }
+  const stop = () => {
+    if (stopPromise) return stopPromise
+    pc.onconnectionstatechange = null
+    pc.ontrack = null
+    pc.close()
+    options.signal?.removeEventListener('abort', onExternalAbort)
+    stopPromise = (async () => {
+      if (!locationUrl) return
+      // Best effort remote teardown; local capture/receive stops immediately even offline.
+      await fetch(locationUrl, {
+        method: 'DELETE', redirect: 'error', credentials: 'omit',
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(options.cleanupTimeoutMs ?? 5_000),
+      }).catch(() => undefined)
+    })()
+    return stopPromise
+  }
+  const onExternalAbort = () => { void stop() }
+  try {
+    check()
+    const endpoint = endpointUrl(options.endpoint, protocol)
+    options.prepare()
+    const offer = await abortable(pc.createOffer(), signal)
+    check()
+    await abortable(pc.setLocalDescription(offer), signal)
+    // No trickle PATCH implementation: do not send an incomplete candidate set.
+    await waitForIce(pc, signal)
+    check()
+    const sdp = pc.localDescription?.sdp
+    if (!sdp) throw new Error('SDP_OFFER_FAILED')
+    const response = await fetch(endpoint.href, {
+      method: 'POST', redirect: 'error', credentials: 'omit',
+      headers: { 'Content-Type': 'application/sdp', Authorization: `Bearer ${token}` },
+      body: sdp, signal,
+    })
+    if (response.status === 409 && protocol === 'whip') throw new Error('DUPLICATE_ACTIVE_PUBLISHER')
+    if (response.status === 404 && protocol === 'whep') throw new Error('MEDIA_SESSION_NOT_ACTIVE')
+    if (response.status === 401 || response.status === 403) {
+      throw new Error(protocol === 'whip' ? 'MEDIA_PERMISSION_DENIED' : 'MEDIA_VIEWER_DENIED')
+    }
+    if (response.status !== 201) throw new Error(`${protocol.toUpperCase()}_OFFER_FAILED:${response.status}`)
+    locationUrl = sessionResourceUrl(endpoint, response.headers.get('location'))
+    check()
+    if (response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/sdp') {
+      throw new Error('MEDIA_ANSWER_CONTENT_TYPE_INVALID')
+    }
+    const answer = await abortable(response.text(), signal)
+    check()
+    if (!answer.trim()) throw new Error('MEDIA_ANSWER_EMPTY')
+    await abortable(pc.setRemoteDescription({ type: 'answer', sdp: answer }), signal)
+    check()
+    pc.onconnectionstatechange = () => options.onConnectionStateChange?.(pc.connectionState)
+    options.signal?.addEventListener('abort', onExternalAbort, { once: true })
+    return { pc, locationUrl, get connectionState() { return pc.connectionState }, stop }
+  } catch (error) {
+    await stop()
+    throw error
+  } finally {
+    clearTimeout(deadline)
+    options.signal?.removeEventListener('abort', cancel)
+  }
+}
+
 export interface WhipPublishOptions {
   stream: MediaStream
   whipUrl: string
@@ -40,222 +176,33 @@ export function isWebRtcSupported(): boolean {
   return typeof window !== 'undefined' && typeof window.RTCPeerConnection !== 'undefined'
 }
 
-/**
- * Initiates an actual WebRTC WHIP publication to the media gateway.
- * Publishes both video and audio tracks (if present).
- */
+/** Publishes captured video and optional audio through an authorized WHIP session. */
 export async function publishWhipSession(options: WhipPublishOptions): Promise<WhipPublisherHandle> {
-  if (!isWebRtcSupported()) {
-    throw new Error('WEBRTC_UNSUPPORTED')
-  }
-
-  const iceServers = options.iceServers ?? [
-    { urls: 'stun:stun.l.google.com:19302' },
-  ]
-
-  const pc = new RTCPeerConnection({ iceServers })
-
-  // Attach all tracks from the captured MediaStream (video + optional tab audio)
-  options.stream.getTracks().forEach(track => {
-    pc.addTrack(track, options.stream)
+  if (!isWebRtcSupported()) throw new Error('WEBRTC_UNSUPPORTED')
+  const pc = new RTCPeerConnection({ iceServers: options.iceServers ?? [{ urls: 'stun:stun.l.google.com:19302' }] })
+  return negotiateRtcSession({
+    pc, protocol: 'whip', endpoint: options.whipUrl, token: options.token,
+    signal: options.signal, onConnectionStateChange: options.onConnectionStateChange,
+    prepare: () => { options.stream.getTracks().forEach(track => pc.addTrack(track, options.stream)) },
   })
-
-  // Create WebRTC Offer
-  const offer = await pc.createOffer()
-  await pc.setLocalDescription(offer)
-
-  // Wait for ICE gathering to complete or timeout after 1500ms
-  if (pc.iceGatheringState !== 'complete') {
-    await new Promise<void>(resolve => {
-      const onIce = () => {
-        if (pc.iceGatheringState === 'complete') {
-          pc.removeEventListener('icegatheringstatechange', onIce)
-          resolve()
-        }
-      }
-      pc.addEventListener('icegatheringstatechange', onIce)
-      setTimeout(() => {
-        pc.removeEventListener('icegatheringstatechange', onIce)
-        resolve()
-      }, 1500)
-    })
-  }
-
-  const sdpOffer = pc.localDescription?.sdp
-  if (!sdpOffer) {
-    pc.close()
-    throw new Error('SDP_OFFER_FAILED')
-  }
-
-  // Send WHIP HTTP POST to MediaMTX
-  const response = await fetch(options.whipUrl, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/sdp',
-      Authorization: `Bearer ${options.token}`,
-    },
-    body: sdpOffer,
-    signal: options.signal,
-  })
-
-  if (response.status === 409) {
-    pc.close()
-    throw new Error('DUPLICATE_ACTIVE_PUBLISHER')
-  }
-  if (response.status === 401 || response.status === 403) {
-    pc.close()
-    throw new Error('MEDIA_PERMISSION_DENIED')
-  }
-  if (!response.ok) {
-    const text = await response.text().catch(() => '')
-    pc.close()
-    throw new Error(`WHIP_OFFER_FAILED: ${response.status} ${text}`)
-  }
-
-  const locationHeader = response.headers.get('location')
-  const locationUrl = locationHeader
-    ? new URL(locationHeader, options.whipUrl).href
-    : options.whipUrl
-
-  const answerSdp = await response.text()
-  await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp })
-
-  pc.onconnectionstatechange = () => {
-    options.onConnectionStateChange?.(pc.connectionState)
-  }
-
-  let stopped = false
-  return {
-    pc,
-    locationUrl,
-    get connectionState() {
-      return pc.connectionState
-    },
-    async stop() {
-      if (stopped) return
-      stopped = true
-      try {
-        await fetch(locationUrl, {
-          method: 'DELETE',
-          headers: {
-            Authorization: `Bearer ${options.token}`,
-          },
-        }).catch(() => undefined)
-      } finally {
-        pc.close()
-      }
-    },
-  }
 }
 
-/**
- * Initiates an actual WebRTC WHEP subscription from the media gateway.
- * Subscribes to video and audio tracks with sub-second latency.
- */
+/** Receives authorized video and audio through a WHEP session. */
 export async function subscribeWhepSession(options: WhepSubscribeOptions): Promise<WhepSubscriberHandle> {
-  if (!isWebRtcSupported()) {
-    throw new Error('WEBRTC_UNSUPPORTED')
-  }
-
-  const iceServers = options.iceServers ?? [
-    { urls: 'stun:stun.l.google.com:19302' },
-  ]
-
-  const pc = new RTCPeerConnection({ iceServers })
-
-  // Request video and audio tracks
-  pc.addTransceiver('video', { direction: 'recvonly' })
-  pc.addTransceiver('audio', { direction: 'recvonly' })
-
-  pc.ontrack = event => {
-    const stream = event.streams[0] ?? new MediaStream([event.track])
-    options.onTrack(event.track, stream)
-  }
-
-  const offer = await pc.createOffer()
-  await pc.setLocalDescription(offer)
-
-  if (pc.iceGatheringState !== 'complete') {
-    await new Promise<void>(resolve => {
-      const onIce = () => {
-        if (pc.iceGatheringState === 'complete') {
-          pc.removeEventListener('icegatheringstatechange', onIce)
-          resolve()
-        }
+  if (!isWebRtcSupported()) throw new Error('WEBRTC_UNSUPPORTED')
+  const pc = new RTCPeerConnection({ iceServers: options.iceServers ?? [{ urls: 'stun:stun.l.google.com:19302' }] })
+  return negotiateRtcSession({
+    pc, protocol: 'whep', endpoint: options.whepUrl, token: options.token,
+    signal: options.signal, onConnectionStateChange: options.onConnectionStateChange,
+    prepare: () => {
+      pc.addTransceiver('video', { direction: 'recvonly' })
+      pc.addTransceiver('audio', { direction: 'recvonly' })
+      pc.ontrack = event => {
+        const stream = event.streams[0] ?? new MediaStream([event.track])
+        options.onTrack(event.track, stream)
       }
-      pc.addEventListener('icegatheringstatechange', onIce)
-      setTimeout(() => {
-        pc.removeEventListener('icegatheringstatechange', onIce)
-        resolve()
-      }, 1500)
-    })
-  }
-
-  const sdpOffer = pc.localDescription?.sdp
-  if (!sdpOffer) {
-    pc.close()
-    throw new Error('SDP_OFFER_FAILED')
-  }
-
-  // Send WHEP HTTP POST to MediaMTX
-  const response = await fetch(options.whepUrl, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/sdp',
-      Authorization: `Bearer ${options.token}`,
     },
-    body: sdpOffer,
-    signal: options.signal,
   })
-
-  if (response.status === 404) {
-    pc.close()
-    throw new Error('MEDIA_SESSION_NOT_ACTIVE')
-  }
-  if (response.status === 401 || response.status === 403) {
-    pc.close()
-    throw new Error('MEDIA_VIEWER_DENIED')
-  }
-  if (!response.ok) {
-    const text = await response.text().catch(() => '')
-    pc.close()
-    throw new Error(`WHEP_OFFER_FAILED: ${response.status} ${text}`)
-  }
-
-  const locationHeader = response.headers.get('location')
-  const locationUrl = locationHeader
-    ? new URL(locationHeader, options.whepUrl).href
-    : options.whepUrl
-
-  const answerSdp = await response.text()
-  await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp })
-
-  pc.onconnectionstatechange = () => {
-    options.onConnectionStateChange?.(pc.connectionState)
-  }
-
-  let stopped = false
-  return {
-    pc,
-    locationUrl,
-    get connectionState() {
-      return pc.connectionState
-    },
-    async stop() {
-      if (stopped) return
-      stopped = true
-      try {
-        await fetch(locationUrl, {
-          method: 'DELETE',
-          headers: {
-            Authorization: `Bearer ${options.token}`,
-          },
-        }).catch(() => undefined)
-      } finally {
-        pc.close()
-      }
-    },
-  }
 }
 
 /**

@@ -1,3 +1,6 @@
+import './rc19-live-viewer-polling.test.mjs'
+import './webrtc-session-transport.test.mjs'
+import './media-grant-lifecycle.test.mjs'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign as signEs256 } from 'node:crypto'

@@ -6,6 +6,7 @@ import { Radio, ScreenShareOff, ArrowUpRight, AlertCircle } from 'lucide-react'
 import type { Shift } from '@/lib/types/database.types'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { Button } from '@/components/ui/button'
+import { isMediaLeaseLive, sameMediaLeaseScope, mediaFrameFallbackAllowed, startMediaLeaseMonitor } from '@/lib/media/mediaGrantLifecycle'
 import {
   deleteGatewayStream,
   pushGatewayVideoFrame,
@@ -80,6 +81,14 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
   const publishVideoRef = React.useRef<HTMLVideoElement | null>(null)
   const publishGrantRef = React.useRef<PublishSessionGrant | null>(null)
   const whipPublisherRef = React.useRef<WhipPublisherHandle | null>(null)
+  const nativeAttemptRef = React.useRef<AbortController | null>(null)
+  const nativeGenerationRef = React.useRef(0)
+  const nextNativeAttemptAtRef = React.useRef(0)
+  const nativeUnhealthySinceRef = React.useRef<number | null>(null)
+  const lastRenewAtRef = React.useRef(0)
+  const frameAttemptedRef = React.useRef(false)
+  const frameFallbackAllowed = mediaFrameFallbackAllowed(process.env.NODE_ENV, process.env.NEXT_PUBLIC_ALLOW_MEDIA_FRAME_FALLBACK)
+  const useNative = isWebRtcSupported() && !(frameFallbackAllowed && process.env.NEXT_PUBLIC_USE_FRAME_FALLBACK === 'true')
   const activeShiftRef = React.useRef<ActiveSharedShiftSummary | null>(null)
   const publisherUserIdRef = React.useRef<string | null>(null)
   const trackEndedCleanupRef = React.useRef<(() => void) | null>(null)
@@ -100,11 +109,15 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
       trackEndedCleanupRef.current?.()
       trackEndedCleanupRef.current = null
 
-      if (whipPublisherRef.current) {
-        await whipPublisherRef.current.stop().catch(() => undefined)
-        whipPublisherRef.current = null
-      }
-
+      nativeGenerationRef.current += 1
+      nativeAttemptRef.current?.abort()
+      nativeAttemptRef.current = null
+      const nativeHandle = whipPublisherRef.current
+      whipPublisherRef.current = null
+      const activeGrant = publishGrantRef.current
+      publishGrantRef.current = null
+      const frameAttempted = frameAttemptedRef.current
+      frameAttemptedRef.current = false
       const currentStream = streamRef.current
       streamRef.current = null
       setStream(null)
@@ -116,20 +129,7 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
         }
       })
 
-      const activeGrant = publishGrantRef.current
-      publishGrantRef.current = null
       const actorForStop = publisherUserIdRef.current ?? currentUserId
-      if (activeGrant) {
-        await Promise.all([
-          deleteGatewayStream(activeGrant),
-          requestPublishSessionStop({
-            shiftId: activeGrant.shiftId,
-            sessionId: activeGrant.sessionId,
-            actorId: actorForStop,
-          }),
-        ])
-      }
-
       setAudioAvailable(false)
       setCaptureState(nextState)
       setPublishStatus('idle')
@@ -140,6 +140,15 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
         setActiveShift(null)
         setPublisherUserId(null)
       }
+      await Promise.all([
+        nativeHandle?.stop().catch(() => undefined),
+        activeGrant && frameAttempted ? deleteGatewayStream(activeGrant) : undefined,
+        activeGrant ? requestPublishSessionStop({
+          shiftId: activeGrant.shiftId,
+          sessionId: activeGrant.sessionId,
+          actorId: actorForStop,
+        }) : undefined,
+      ])
     })()
     stopInFlightRef.current = runner
     try {
@@ -162,6 +171,9 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
   React.useEffect(() => {
     return () => {
       trackEndedCleanupRef.current?.()
+      nativeGenerationRef.current += 1
+      nativeAttemptRef.current?.abort()
+      nativeAttemptRef.current = null
       if (whipPublisherRef.current) {
         void whipPublisherRef.current.stop().catch(() => undefined)
         whipPublisherRef.current = null
@@ -169,7 +181,7 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
       streamRef.current?.getTracks().forEach(track => track.stop())
       const grant = publishGrantRef.current
       if (grant) {
-        void deleteGatewayStream(grant)
+        if (frameAttemptedRef.current) void deleteGatewayStream(grant)
         void requestPublishSessionStop({
           shiftId: grant.shiftId,
           sessionId: grant.sessionId,
@@ -181,12 +193,67 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
     }
   }, [])
 
+  const connectNative = React.useCallback(async (grant: PublishSessionGrant, source: MediaStream) => {
+    if (!useNative || nativeAttemptRef.current || !isMediaLeaseLive(grant) || streamRef.current !== source
+      || publishGrantRef.current !== grant || !grant.whipUrl) return
+    const attempt = new AbortController()
+    nativeAttemptRef.current = attempt
+    const generation = ++nativeGenerationRef.current
+    const matches = () => nativeGenerationRef.current === generation && !attempt.signal.aborted
+      && streamRef.current === source && publishGrantRef.current !== null
+      && sameMediaLeaseScope(grant, publishGrantRef.current) && isMediaLeaseLive(publishGrantRef.current)
+    const previous = whipPublisherRef.current
+    whipPublisherRef.current = null
+    nativeUnhealthySinceRef.current = null
+    setPublishStatus('starting')
+    try {
+      await previous?.stop().catch(() => undefined)
+      if (!matches()) return
+      const handle = await publishWhipSession({
+        stream: source, whipUrl: grant.whipUrl, token: grant.token, signal: attempt.signal,
+        onConnectionStateChange: state => {
+          if (!matches()) return
+          if (state === 'connected') {
+            nativeUnhealthySinceRef.current = null
+            setPublishStatus('publishing')
+            setPublishError(null)
+          } else {
+            nativeUnhealthySinceRef.current ??= Date.now()
+            setPublishStatus('starting')
+          }
+        },
+      })
+      if (!matches()) { void handle.stop().catch(() => undefined); return }
+      whipPublisherRef.current = handle
+      nativeUnhealthySinceRef.current = handle.connectionState === 'connected' ? null : Date.now()
+      setPublishStatus(handle.connectionState === 'connected' ? 'publishing' : 'starting')
+      if (typeof window !== 'undefined') {
+        ;(window as unknown as { __adaPublisherPc?: RTCPeerConnection }).__adaPublisherPc = handle.pc
+      }
+    } catch (cause) {
+      if (!matches()) return
+      const code = cause instanceof Error ? cause.message : ''
+      if (code === 'DUPLICATE_ACTIVE_PUBLISHER' || code === 'MEDIA_PERMISSION_DENIED') {
+        void stopCapture('idle')
+        return
+      }
+      setPublishStatus('starting')
+      setPublishError('Kết nối phát từ xa chưa sẵn sàng. Đang kiểm tra lại phiên.')
+    } finally {
+      if (nativeAttemptRef.current === attempt) {
+        nativeAttemptRef.current = null
+        nextNativeAttemptAtRef.current = Date.now() + 5_000
+      }
+    }
+  }, [stopCapture, useNative])
+
   // Background offscreen video -> frame publisher loop. Runs independently of /live route or active modal!
   React.useEffect(() => {
     if (captureState !== 'capturing' || !stream) return
     let cancelled = false
     let sending = false
     let seq = 0
+    const frameController = new AbortController()
 
     const video = publishVideoRef.current ?? document.createElement('video')
     video.muted = true
@@ -198,9 +265,9 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
     const ctx = canvas.getContext('2d')
 
     const frameTimer = window.setInterval(async () => {
-      if (cancelled || sending) return
+      if (cancelled || sending || !frameFallbackAllowed || useNative) return
       const grant = publishGrantRef.current
-      if (!grant || !ctx || video.videoWidth <= 0 || video.videoHeight <= 0) return
+      if (!grant || !isMediaLeaseLive(grant) || !ctx || video.videoWidth <= 0 || video.videoHeight <= 0) return
 
       // When actual WebRTC WHIP connection is active, native RTP/UDP delivers frames & audio
       if (whipPublisherRef.current && whipPublisherRef.current.connectionState === 'connected') {
@@ -221,14 +288,21 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
       sending = true
       try {
         seq += 1
+        frameAttemptedRef.current = true
         const result = await pushGatewayVideoFrame({
           grant,
           seq,
           width,
           height,
           dataUrl,
+          signal: frameController.signal,
         })
-        if (!cancelled && !result.ok) {
+        if (!cancelled && publishGrantRef.current && sameMediaLeaseScope(grant, publishGrantRef.current)
+          && isMediaLeaseLive(publishGrantRef.current) && result.ok) {
+          setPublishStatus('publishing')
+          setPublishError(null)
+        }
+        if (!cancelled && publishGrantRef.current && sameMediaLeaseScope(grant, publishGrantRef.current) && !result.ok) {
           if (result.status === 409) {
             setPublishStatus('duplicate-blocked')
             setPublishError('Đã có tài khoản khác đang phát cho ca này.')
@@ -237,46 +311,54 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
             setPublishStatus('error')
             setPublishError('Phiên phát không còn hiệu lực. Hãy thử chia sẻ lại.')
             await stopCapture('idle')
+          } else {
+            setPublishStatus('starting')
           }
         }
       } catch {
-        // Transient network jitter does not kill local capture immediately.
+        if (!cancelled && publishGrantRef.current && sameMediaLeaseScope(grant, publishGrantRef.current)) setPublishStatus('starting')
       } finally {
         sending = false
       }
     }, 100)
 
-    const renewTimer = window.setInterval(async () => {
-      if (cancelled) return
-      const currentGrant = publishGrantRef.current
-      if (!currentGrant) return
-      try {
+    const stopMonitor = startMediaLeaseMonitor({
+      read: () => cancelled ? null : publishGrantRef.current,
+      expired: () => { void stopCapture('idle') },
+      failed: () => { void stopCapture('idle') },
+      setInterval: (callback, ms) => window.setInterval(callback, ms),
+      clearInterval: id => window.clearInterval(id),
+      maintain: async currentGrant => {
+        const now = Date.now()
+        const state = whipPublisherRef.current?.connectionState
+        if (state === 'connected') nativeUnhealthySinceRef.current = null
+        else if (state) nativeUnhealthySinceRef.current ??= now
+        const reconnect = useNative && !nativeAttemptRef.current && now >= nextNativeAttemptAtRef.current
+          && (!state || state === 'failed' || state === 'closed'
+            || (nativeUnhealthySinceRef.current !== null && now - nativeUnhealthySinceRef.current >= 5_000))
+        if (!reconnect && now - lastRenewAtRef.current < 35_000) return
         const refreshed = await requestPublishSessionHeartbeat({
-          shiftId: currentGrant.shiftId,
-          sessionId: currentGrant.sessionId,
+          shiftId: currentGrant.shiftId, sessionId: currentGrant.sessionId,
           actorId: publisherUserIdRef.current,
         })
-        if (!cancelled) {
-          publishGrantRef.current = refreshed
-        }
-      } catch (cause) {
-        if (!cancelled) {
-          const message = cause instanceof Error ? cause.message : 'MEDIA_PUBLISH_REVOKED'
-          setPublishStatus('error')
-          setPublishError(`Phiên phát đã dừng: ${message}`)
-          await stopCapture('idle')
-        }
-      }
-    }, 35_000)
+        if (cancelled || streamRef.current !== stream || publishGrantRef.current !== currentGrant) return
+        if (!isMediaLeaseLive(currentGrant) || !isMediaLeaseLive(refreshed)
+          || !sameMediaLeaseScope(currentGrant, refreshed)) throw new Error('MEDIA_PUBLISH_LEASE_INVALID')
+        publishGrantRef.current = refreshed
+        lastRenewAtRef.current = Date.now()
+        if (reconnect) await connectNative(refreshed, stream)
+      },
+    })
 
     return () => {
       cancelled = true
+      frameController.abort()
       window.clearInterval(frameTimer)
-      window.clearInterval(renewTimer)
+      stopMonitor()
       video.pause()
       video.srcObject = null
     }
-  }, [captureState, stopCapture, stream])
+  }, [captureState, connectNative, frameFallbackAllowed, stopCapture, stream, useNative])
 
   const setRequesting = React.useCallback((shift: ActiveSharedShiftSummary | null) => {
     setError(null)
@@ -307,6 +389,7 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
       return
     }
 
+    if (stopInFlightRef.current) await stopInFlightRef.current
     if (streamRef.current && streamRef.current !== incomingStream) {
       await stopCapture('idle')
     }
@@ -345,39 +428,20 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
         actorId: currentUserId,
       })
       if (streamRef.current !== incomingStream) {
-        await deleteGatewayStream(grant)
         await requestPublishSessionStop({ shiftId: shift.id, sessionId: grant.sessionId, actorId: currentUserId })
         return
       }
-      publishGrantRef.current = grant
-      setPublishStatus('publishing')
-
-      // Attempt actual WebRTC WHIP publication to MediaMTX
-      if (isWebRtcSupported() && grant.whipUrl && process.env.NEXT_PUBLIC_USE_FRAME_FALLBACK !== 'true') {
-        try {
-          const whipHandle = await publishWhipSession({
-            stream: incomingStream,
-            whipUrl: grant.whipUrl,
-            token: grant.token,
-            onConnectionStateChange: state => {
-              if (state === 'failed') {
-                console.warn('[ADA Live] WebRTC WHIP connection state: failed')
-              }
-            },
-          })
-          if (streamRef.current === incomingStream) {
-            whipPublisherRef.current = whipHandle
-            if (typeof window !== 'undefined') {
-              ;(window as unknown as { __adaPublisherPc?: RTCPeerConnection }).__adaPublisherPc = whipHandle.pc
-            }
-          } else {
-            void whipHandle.stop()
-          }
-        } catch (whipError) {
-          // Graceful fallback: if WHIP is not supported or rejected by sidecar, continue with frame loop
-          console.warn('[ADA Live] WebRTC WHIP negotiation fallback:', whipError)
-        }
+      if (!isMediaLeaseLive(grant) || grant.shiftId !== shift.id) {
+        await requestPublishSessionStop({ shiftId: shift.id, sessionId: grant.sessionId, actorId: currentUserId })
+        throw new Error('MEDIA_PUBLISH_LEASE_INVALID')
       }
+      publishGrantRef.current = grant
+      lastRenewAtRef.current = Date.now()
+      nextNativeAttemptAtRef.current = 0
+      nativeUnhealthySinceRef.current = null
+      if (useNative) await connectNative(grant, incomingStream)
+      else if (!frameFallbackAllowed) setPublishStatus('local-only')
+
     } catch (cause) {
       if (streamRef.current !== incomingStream) return
       const code = cause instanceof Error ? cause.message : 'MEDIA_PUBLISH_UNAVAILABLE'
@@ -395,7 +459,7 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
         setPublishError('Chế độ xem cục bộ (chưa bật máy chủ phát đa tài khoản).')
       }
     }
-  }, [currentUserId, setCaptureFailure, stopCapture])
+  }, [connectNative, currentUserId, frameFallbackAllowed, setCaptureFailure, stopCapture, useNative])
 
   const reportShiftStatus = React.useCallback((shiftId: string, status: Shift['status']) => {
     if (
