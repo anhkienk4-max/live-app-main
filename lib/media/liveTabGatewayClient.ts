@@ -8,6 +8,7 @@ export type PublishSessionGrant = {
   whipUrl: string
   whepUrl?: string
   hlsUrl?: string
+  iceServers?: RTCIceServer[]
   token: string
   expiresAt: string
 }
@@ -20,6 +21,7 @@ export type ViewerSessionGrant = {
   whepUrl?: string
   hlsUrl?: string
   frameUrl?: string
+  iceServers?: RTCIceServer[]
   token: string
   expiresAt: string
   publisherBusinessUserId?: string

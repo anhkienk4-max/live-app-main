@@ -11,6 +11,7 @@ import {
   generateSyntheticSdpOffer,
   isWebRtcSupported,
   publishWhipSession,
+  resolveWebRtcIceServers,
   subscribeWhepSession,
 } from '@/lib/media/webrtcClient'
 
@@ -39,6 +40,30 @@ describe('RC19 W4 Delta C: WebRTC WHIP/WHEP Protocol Contracts', () => {
         }),
       /WEBRTC_UNSUPPORTED/,
     )
+  })
+
+  it('ICE resolution isolates loopback and preserves only validated explicit grant credentials', () => {
+    assert.deepEqual(resolveWebRtcIceServers('http://127.0.0.1:8889/shift_1/whip'), [])
+    assert.deepEqual(resolveWebRtcIceServers('http://[::1]:8889/shift_1/whep'), [])
+    assert.deepEqual(resolveWebRtcIceServers('https://media.example.test/shift_1/whip'), [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' },
+    ])
+    const grant = [{ urls: ['turns:relay.example.test:5349?transport=tcp', 'turn:relay.example.test:3478'], username: 'temporary-user', credential: 'temporary-password' }]
+    assert.deepEqual(resolveWebRtcIceServers('https://media.example.test/shift_1/whep', grant), grant)
+    assert.deepEqual(resolveWebRtcIceServers('https://media.example.test/shift_1/whep', []), [])
+    for (const invalid of [
+      [{ urls: ['stun:relay.example.test:3478', 'https://invalid.example.test'] }],
+      [{ urls: 'turn:relay.example.test:3478' }],
+      [{ urls: 'stun:relay.example.test:65536' }],
+      [{ urls: 'stun:user@relay.example.test' }],
+      [{ urls: 'stun:relay.example.test?transport=tcp' }],
+      [{ urls: 'stun:relay.example.test', credential: 'not-allowed' }],
+      [{ urls: '' }],
+      null,
+    ]) {
+      assert.throws(() => resolveWebRtcIceServers('https://media.example.test/shift_1/whep', invalid as RTCIceServer[]), /MEDIA_ICE_SERVERS_INVALID/)
+    }
   })
 
   it('generateSyntheticSdpOffer produces RFC-compliant SDP with bundle, video and audio m-lines', () => {

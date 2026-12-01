@@ -172,6 +172,43 @@ export interface WhepSubscriberHandle {
   stop: () => Promise<void>
 }
 
+// Session grants may supply short-lived TURN credentials. Never load TURN
+// usernames/passwords from NEXT_PUBLIC build variables.
+export function resolveWebRtcIceServers(endpoint: string, explicit?: RTCIceServer[]): RTCIceServer[] {
+  const url = new URL(endpoint)
+  if (explicit === undefined) {
+    if (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return []
+    return [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }]
+  }
+  if (!Array.isArray(explicit) || explicit.length > 16) throw new Error('MEDIA_ICE_SERVERS_INVALID')
+  return explicit.map(entry => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    const urls = typeof entry.urls === 'string' ? [entry.urls] : entry.urls
+    if (!Array.isArray(urls) || urls.length === 0 || urls.length > 16) throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    let needsTurnCredentials = false
+    for (const value of urls) {
+      const match = typeof value === 'string' && value.length <= 512
+        ? /^(stun|stuns|turn|turns):(?:\[[0-9a-f:]+\]|[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(?::([0-9]{1,5}))?(?:\?transport=(udp|tcp))?$/iu.exec(value)
+        : null
+      if (!match || (match[2] && (Number(match[2]) < 1 || Number(match[2]) > 65535))) throw new Error('MEDIA_ICE_SERVERS_INVALID')
+      const isTurn = match[1].toLowerCase().startsWith('turn')
+      if (!isTurn && match[3]) throw new Error('MEDIA_ICE_SERVERS_INVALID')
+      if (isTurn) needsTurnCredentials = true
+    }
+    if (needsTurnCredentials) {
+      if (typeof entry.username !== 'string' || !entry.username.trim() || typeof entry.credential !== 'string' || !entry.credential) {
+        throw new Error('MEDIA_ICE_SERVERS_INVALID')
+      }
+    } else if (entry.username !== undefined || entry.credential !== undefined) {
+      throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    }
+    return {
+      urls: typeof entry.urls === 'string' ? urls[0] : [...urls],
+      ...(needsTurnCredentials ? { username: entry.username, credential: entry.credential } : {}),
+    }
+  })
+}
+
 export function isWebRtcSupported(): boolean {
   return typeof window !== 'undefined' && typeof window.RTCPeerConnection !== 'undefined'
 }
@@ -179,7 +216,7 @@ export function isWebRtcSupported(): boolean {
 /** Publishes captured video and optional audio through an authorized WHIP session. */
 export async function publishWhipSession(options: WhipPublishOptions): Promise<WhipPublisherHandle> {
   if (!isWebRtcSupported()) throw new Error('WEBRTC_UNSUPPORTED')
-  const pc = new RTCPeerConnection({ iceServers: options.iceServers ?? [{ urls: 'stun:stun.l.google.com:19302' }] })
+  const pc = new RTCPeerConnection({ iceServers: resolveWebRtcIceServers(options.whipUrl, options.iceServers) })
   return negotiateRtcSession({
     pc, protocol: 'whip', endpoint: options.whipUrl, token: options.token,
     signal: options.signal, onConnectionStateChange: options.onConnectionStateChange,
@@ -190,7 +227,7 @@ export async function publishWhipSession(options: WhipPublishOptions): Promise<W
 /** Receives authorized video and audio through a WHEP session. */
 export async function subscribeWhepSession(options: WhepSubscribeOptions): Promise<WhepSubscriberHandle> {
   if (!isWebRtcSupported()) throw new Error('WEBRTC_UNSUPPORTED')
-  const pc = new RTCPeerConnection({ iceServers: options.iceServers ?? [{ urls: 'stun:stun.l.google.com:19302' }] })
+  const pc = new RTCPeerConnection({ iceServers: resolveWebRtcIceServers(options.whepUrl, options.iceServers) })
   return negotiateRtcSession({
     pc, protocol: 'whep', endpoint: options.whepUrl, token: options.token,
     signal: options.signal, onConnectionStateChange: options.onConnectionStateChange,

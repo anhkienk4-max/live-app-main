@@ -210,7 +210,7 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
       await previous?.stop().catch(() => undefined)
       if (!matches()) return
       const handle = await publishWhipSession({
-        stream: source, whipUrl: grant.whipUrl, token: grant.token, signal: attempt.signal,
+        stream: source, whipUrl: grant.whipUrl, token: grant.token, iceServers: grant.iceServers, signal: attempt.signal,
         onConnectionStateChange: state => {
           if (!matches()) return
           if (state === 'connected') {
