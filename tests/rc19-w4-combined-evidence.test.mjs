@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assessCombinedEvidence, COMBINED_STAGES } from '../scripts/rc19-w4-combined-evidence.mjs'
+import { combinedEndpointSeconds } from './rc19-w4-combined-strict-temporal-pass-swap.mjs'
+import { readFileSync } from 'node:fs'
 
 function complete() {
   const application_sha = 'a'.repeat(40)
@@ -112,4 +114,28 @@ test('missing criteria remain NOT RUN and synthetic provider evidence remains BL
   assert.equal(result.deltas.B, 'NOT RUN')
   assert.equal(result.deltas.C, 'BLOCKED')
   assert.deepEqual(result.errors, [])
+})
+
+
+test('strict temporal payable seconds use measured endpoints instead of a fixed two-hour fixture', () => {
+  const start = '2026-12-02T01:00:00.900Z'
+  assert.equal(combinedEndpointSeconds(start, '2026-12-02T03:00:01.100Z'), 7201)
+  assert.equal(combinedEndpointSeconds(start, '2026-12-02T03:00:03.900Z'), 7203)
+  assert.equal(combinedEndpointSeconds('2026-12-02T01:00:00Z', '2026-12-02T03:00:00Z'), 7200)
+  assert.equal(combinedEndpointSeconds('2026-12-02T01:00:00.999Z', '2026-12-02T01:00:01.001Z'), 1)
+  assert.throws(() => combinedEndpointSeconds(start, 'invalid'), /COMBINED_ENDPOINT_INTERVAL_INVALID/u)
+  assert.throws(() => combinedEndpointSeconds(start, start), /COMBINED_ENDPOINT_INTERVAL_INVALID/u)
+})
+
+test('strict real clock minimum and independently verified payroll expectations remain separate', () => {
+  const probe = readFileSync(new URL('./rc19-w4-combined-hosted-probe.integration.mjs', import.meta.url), 'utf8')
+  assert.match(probe, /Date\.parse\(actualEndAt\) - Date\.parse\(actualStartAt\) >= 7200_000/u)
+  assert.match(probe, /actualWorkedSeconds = combinedEndpointSeconds\(actualStartAt, actualEndAt\)/u)
+  assert.match(probe, /\[30,30,actualWorkedSeconds\]/u)
+  assert.match(probe, /COMBINED_OWN_ACTUAL_IDENTITY_MISMATCH/u)
+  assert.match(probe, /expected_worked_seconds:actualWorkedSeconds\+60/u)
+  assert.match(probe, /expected_net_vnd:\(actualWorkedSeconds\+60\)\*100/u)
+  assert.match(probe, /expectedOwnSeconds:temporalClosureRequested\?actualWorkedSeconds\+60:actualWorkedSeconds/u)
+  assert.match(probe, /assert\.equal\(row\.worked_seconds, actualWorkedSeconds,/u)
+  assert.match(probe, /assert\.equal\(line\.actual_seconds, actualRow\.worked_seconds\)/u)
 })

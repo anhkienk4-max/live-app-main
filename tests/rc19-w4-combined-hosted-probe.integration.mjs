@@ -11,7 +11,7 @@ import { chromium } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 import sharp from 'sharp'
 import { seedTemporalAgencyFixture } from './rc19-w4-temporal-agency-fixture.mjs'
-import { executeCombinedStrictTemporalPassSwap } from './rc19-w4-combined-strict-temporal-pass-swap.mjs'
+import { executeCombinedStrictTemporalPassSwap, combinedEndpointSeconds } from './rc19-w4-combined-strict-temporal-pass-swap.mjs'
 import { createAuthIdentity, isAuthBusinessIdentityConsistent, mapAuthIdentityToBusinessUser } from '../lib/auth/authIdentity.ts'
 import { createWorkforceActualHandler } from '../lib/server/workforceActualHandler.ts'
 import { createWorkforcePayrollHandler } from '../lib/server/workforcePayrollHandler.ts'
@@ -604,7 +604,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     const firstSegmentEndAt = firstSegmentEnd.toISOString()
     const k02Minutes = strictTemporalRequested ? 10 : temporalClosureRequested ? 2 : 60
     const secondSegmentEndAt = new Date(firstSegmentEnd.getTime() + k02Minutes * 60_000).toISOString()
-    let actualWorkedSeconds = Math.floor((Date.parse(actualEndAt) - Date.parse(actualStartAt)) / 1000)
+    let actualWorkedSeconds = combinedEndpointSeconds(actualStartAt, actualEndAt)
     assert.equal(actualWorkedSeconds, 7200, 'COMBINED_ACTUAL_WORK_DURATION_MISMATCH')
     assert.ok(Date.parse(firstSegmentEndAt) > fixtureClock, 'COMBINED_K01_FIXTURE_WINDOW_EXPIRED')
     const unusedPayrollDate = await pool.query(`
@@ -1038,8 +1038,11 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
           [checkOut.requestId])
         assert.equal(checkOutTime.rows.length, 1, 'COMBINED_STRICT_CHECK_OUT_TIMESTAMP_READBACK')
         actualEndAt = utcIso(checkOutTime.rows[0].recorded_at)
-        actualWorkedSeconds = Math.floor((Date.parse(actualEndAt) - Date.parse(actualStartAt)) / 1000)
-        assert.ok(actualWorkedSeconds >= 7200, 'COMBINED_STRICT_K01_ACTUAL_INTERVAL_SHORT')
+        // Keep the real elapsed two-hour requirement separate from the
+        // payable endpoint-truncation rule; crossing a second is not extra elapsed work.
+        assert.ok(Date.parse(actualEndAt) - Date.parse(actualStartAt) >= 7200_000,
+          'COMBINED_STRICT_K01_ACTUAL_INTERVAL_SHORT')
+        actualWorkedSeconds = combinedEndpointSeconds(actualStartAt, actualEndAt)
       }
       // Cross the actual PostgreSQL boundary, not the runner's wall clock.
       // K02 emergency handover and positive attendance need the same real interval.
@@ -1495,11 +1498,14 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       }
       const own = before.map(row=>row.actual).filter(a=>a.staff_id===member.businessUserId&&a.review_status==='approved')
       assert.equal(own.length,3)
-      assert.deepEqual(own.map(a=>Math.floor(Date.parse(a.actual_end_at)/1000)-Math.floor(Date.parse(a.actual_start_at)/1000)).sort((a,b)=>a-b),[30,30,7200])
+      assert.deepEqual(own.map(a=>combinedEndpointSeconds(a.actual_start_at,a.actual_end_at)).sort((a,b)=>a-b),
+        [30,30,actualWorkedSeconds])
+      assert.deepEqual(own.map(a=>a.id).sort(),[created.segment.id,firstK03Actual,secondK03Actual].sort(),
+        'COMBINED_OWN_ACTUAL_IDENTITY_MISMATCH')
       temporalActualEvidence = { schema:'rc19-w4-multiple-interval-actual/v1',status:'PASS',staff_id:member.businessUserId,
         k01_assignment_id:assignment.id,k03_assignment_id:k03Assignment.id,
-        actual_ids:[created.segment.id,firstK03Actual,secondK03Actual],expected_worked_seconds:7260,
-        expected_net_vnd:726000,overlap_denials:overlaps,postgres_readback:own,
+        actual_ids:[created.segment.id,firstK03Actual,secondK03Actual],expected_worked_seconds:actualWorkedSeconds+60,
+        expected_net_vnd:(actualWorkedSeconds+60)*100,overlap_denials:overlaps,postgres_readback:own,
         before_sha256:createHash('sha256').update(JSON.stringify(before)).digest('hex'),
         after_sha256:createHash('sha256').update(JSON.stringify(await readAllActual())).digest('hex') }
     }
@@ -1539,7 +1545,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     // RC19 C5.15 contract: independently truncate each endpoint, not the elapsed interval.
     // Keep the original microsecond timestamps and raw elapsed value for diagnosis.
     const endpointReadback=linkedActualReadback.rows.map(actual=>{
-      const expectedSeconds=Math.floor(Date.parse(actual.actual_end_at)/1000)-Math.floor(Date.parse(actual.actual_start_at)/1000)
+      const expectedSeconds=combinedEndpointSeconds(actual.actual_start_at,actual.actual_end_at)
       assert.equal(actual.worked_seconds,expectedSeconds,'COMBINED_ENDPOINT_SECOND_CONTRACT_MISMATCH')
       return {actual_id:actual.id,assignment_id:actual.assignment_id,raw_elapsed_seconds:actual.raw_elapsed_seconds,
         start_at:actual.actual_start_at,end_at:actual.actual_end_at,expected_seconds:expectedSeconds}
@@ -1778,7 +1784,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       browserPayroll=await executeCombinedPayrollBrowser({appOrigin:required('RC19_W4_NEXT_BASE_URL'),
         applicationSha:actualApplicationSha,marker,pool,admin:administrator,member,outsider,leader,
         periodId,shiftId:shift.id,shiftDate,shiftTitle:shift.title,expectedLineCount:expectedActualCount,
-        expectedOwnSeconds:temporalClosureRequested?(strictTemporalRequested?actualWorkedSeconds+60:7260):actualWorkedSeconds,
+        expectedOwnSeconds:temporalClosureRequested?actualWorkedSeconds+60:actualWorkedSeconds,
         expectedOwnLines:temporalClosureRequested?3:1,stage:value=>{executionStage=value}})
       assert.deepEqual(await readLines(),lines,'COMBINED_BROWSER_EXPORT_CHANGED_LOCKED_LINES')
     }
@@ -1936,7 +1942,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         attendance_denial: attendanceDenial, cross_segment_attendance_denial: crossSegmentAttendanceDenial,
         outsider_attendance_rows: outsiderAttendanceRows,
         foreign_photo_http_status: foreignPhotoStatus },
-      expected: { worked_seconds: 7200, payroll_lines_before_calculation: 0 },
+      expected: { worked_seconds: actualWorkedSeconds, payroll_lines_before_calculation: 0 },
       postgres_readback: row, boundary_denials: { before_segment_status: earlyBoundary.status,
         after_segment_status: lateBoundary.status, rows_before: beforeBoundary.rows[0].count,
         rows_after: afterBoundary.rows[0].count }, credentials_included: false }

@@ -3,6 +3,18 @@ import { randomUUID } from 'node:crypto'
 
 const ACTIVE = ['approved', 'manually_assigned']
 
+// Match the existing payroll contract: truncate each timestamp endpoint, not
+// the elapsed duration. This is an expectation derived from observed timestamps,
+// independent of the PostgreSQL worked_seconds and payroll readbacks.
+export function combinedEndpointSeconds(startAt, endAt) {
+  const start = Date.parse(startAt)
+  const end = Date.parse(endAt)
+  assert.ok(Number.isFinite(start) && Number.isFinite(end) && end > start,
+    'COMBINED_ENDPOINT_INTERVAL_INVALID')
+  return Math.floor(end / 1000) - Math.floor(start / 1000)
+}
+
+
 export async function executeCombinedStrictTemporalPassSwap({
   pool, actors, shift, segments, initialK01Assignment, initialK02Assignment,
   initialK03Assignment, cutoffAt, shiftStartAt, readDatabaseClock, awaitDatabaseBoundary, ensureFreshSessions,
