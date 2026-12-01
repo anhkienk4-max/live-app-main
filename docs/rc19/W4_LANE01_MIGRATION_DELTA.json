@@ -146,15 +146,15 @@
       {
         "version": "20261201100000",
         "file": "supabase/migrations/20261201100000_rc19_w4_media_session_authority.sql",
-        "size_bytes": 8669,
-        "git_blob": "cb08eb68e5434c38f366747c258d43c6cec40b8b",
-        "sha256": "a178f745dd7e86b987b51fe3d7dc7e29e346d49cebd1726d2af46953a823a8dd",
+        "size_bytes": 8686,
+        "git_blob": "7418b0ee25516d6e46fa526c07091d791e149ec8",
+        "sha256": "fe724dbbc34123379e5427a90b4312d3c836c148261832441c5b834c02b3d495",
         "dependencies_before": [
           "20261124150000_rc19_w4_deltac_live_monitoring_sharing"
         ],
         "transactional": true,
         "historical_file_modified": false,
-        "acceptance": "Forward replacement for media session authority; PG17 fixture execution remains required."
+        "acceptance": "Forward replacement for media session authority; PG17 fixture execution pending exact-SHA gate."
       }
     ]
   },

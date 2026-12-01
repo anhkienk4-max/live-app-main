@@ -235,7 +235,7 @@ try {
   assert.equal(countAfter, 134)
 
   console.log('=== [2b/5] Applying reviewed media authority forward migration and ledger receipt ===')
-  psql(DB_NAME, readFileSync(MEDIA_AUTHORITY_MIGRATION_PATH, 'utf8'), { singleTransaction: true })
+  psql(DB_NAME, readFileSync(MEDIA_AUTHORITY_MIGRATION_PATH, 'utf8'))
   psql(DB_NAME, `INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES ('20261201100000', 'rc19_w4_media_session_authority');`)
   assert.equal(Number(psql(DB_NAME, 'SELECT count(*) FROM supabase_migrations.schema_migrations;').stdout.trim()), 135)
 

@@ -1,3 +1,5 @@
+BEGIN;
+
 -- RC19 W4 #189 approved forward migration; supersedes media-session grant side effects.
 -- Derived from reviewed proposal ca252e57e34d1d635bba34ff003248f7ec1abdf3.
 -- Preserves existing explicit viewer grants and current role/Brand authority.
@@ -240,3 +242,5 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.authorize_shift_media_viewer(text) FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.authorize_shift_media_viewer(text) TO authenticated;
+
+COMMIT;

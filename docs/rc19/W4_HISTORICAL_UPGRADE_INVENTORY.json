@@ -189,12 +189,12 @@
     "managed_auth_compatibility": "UNRESOLVED"
   },
   "counts": {
-    "canonical": 158,
+    "canonical": 159,
     "common": 98,
     "historical_aliases": 21,
-    "forward": 39,
-    "post_cutoff": 26,
-    "expected_ledger_after_forward_if_baseline_unchanged": 156
+    "forward": 40,
+    "post_cutoff": 27,
+    "expected_ledger_after_forward_if_baseline_unchanged": 157
   },
   "aliases": [
     "20260919074349",
@@ -1015,6 +1015,11 @@
       "version": "20261201071532",
       "file": "supabase/migrations/20261201071532_rc19_w4_report_review_version.sql",
       "git_blob": "d86e254d1999dc65bc4ca7466a6a2828e3c6c352"
+    },
+    {
+      "version": "20261201100000",
+      "file": "supabase/migrations/20261201100000_rc19_w4_media_session_authority.sql",
+      "git_blob": "7418b0ee25516d6e46fa526c07091d791e149ec8"
     }
   ],
   "forward": [
@@ -1446,6 +1451,17 @@
       "historical_upgrade": "NOT_RUN",
       "fresh_runtime_receipt": "observed",
       "fresh_runtime_evidence": "docs/rc19/W4_REPORT_NOTE_RUNTIME_RECEIPT.json"
+    },
+    {
+      "version": "20261201100000",
+      "file": "supabase/migrations/20261201100000_rc19_w4_media_session_authority.sql",
+      "git_blob": "7418b0ee25516d6e46fa526c07091d791e149ec8",
+      "sha256": "fe724dbbc34123379e5427a90b4312d3c836c148261832441c5b834c02b3d495",
+      "execution_order": 40,
+      "previous_ordered_version": "20261201071532",
+      "classification": "post_cutoff_extension",
+      "historical_upgrade": "NOT_RUN",
+      "fresh_runtime_receipt": "NOT_RUN"
     }
   ],
   "limitations": [
@@ -1458,7 +1474,8 @@
   ],
   "source_migrations_not_covered_by_retained_runtime": [
     "20261201053955",
-    "20261201071532"
+    "20261201071532",
+    "20261201100000"
   ],
   "additional_fresh_runtime_evidence": [
     {
