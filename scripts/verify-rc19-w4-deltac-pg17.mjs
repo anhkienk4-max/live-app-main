@@ -178,14 +178,15 @@ try {
   const rbacSql = readFileSync(path.join(ROOT, 'supabase/migrations/20261104085945_rc19_rbac01_role_permission_enforcement.sql'), 'utf8')
   const rbacMatch = rbacSql.match(/INSERT INTO private\.rbac_permission_catalog\b[\s\S]*?ON CONFLICT \(permission\) DO NOTHING;/i)
   assert.ok(rbacMatch, 'RBAC seed statement must exist')
+  const migrationOwner = HOSTED_DISPOSABLE ? 'rc19_ci' : 'postgres'
   psql(DB_NAME, `
     GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role, supabase_auth_admin;
     GRANT USAGE ON SCHEMA private TO authenticated;
     GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
     GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
-    ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
-    ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
-    ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
+    ALTER DEFAULT PRIVILEGES FOR ROLE ${migrationOwner} IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+    ALTER DEFAULT PRIVILEGES FOR ROLE ${migrationOwner} IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
+    ALTER DEFAULT PRIVILEGES FOR ROLE ${migrationOwner} IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
     ${rbacMatch[0]}
   `)
 
