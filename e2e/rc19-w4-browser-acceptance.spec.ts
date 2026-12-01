@@ -2069,20 +2069,14 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       expect(forbiddenInternalRequests).toEqual([])
 
       // Malformed/forged external_revision export payloads fail closed with 400
-      const malformedExportStatuses = await page.evaluate(async (reportId) => {
-        const send = async (body: Record<string, unknown>) => {
-          const res = await fetch('/api/reports/export', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-          })
-          return { status: res.status, disposition: res.headers.get('content-disposition') }
-        }
-        return [
-          await send({ kind: 'external_revision', report_ids: [reportId] }),
-          await send({ kind: 'external_revision', report_ids: [reportId], revision_version: 2, audience: 'internal' }),
-        ]
-      }, SYNTHETIC_FIXTURES.reportId)
+      const sendExport = async (targetPage: Page, body: Record<string, unknown>) => {
+        const res = await targetPage.request.post('/api/reports/export', { data: body })
+        return { status: res.status(), disposition: res.headers()['content-disposition'] ?? null }
+      }
+      const malformedExportStatuses = [
+        await sendExport(page, { kind: 'external_revision', report_ids: [SYNTHETIC_FIXTURES.reportId] }),
+        await sendExport(page, { kind: 'external_revision', report_ids: [SYNTHETIC_FIXTURES.reportId], revision_version: 2, audience: 'internal' }),
+      ]
       expect(malformedExportStatuses).toEqual([
         { status: 400, disposition: null },
         { status: 400, disposition: null },
@@ -2094,15 +2088,10 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
     await withAuthenticatedRole(browser, 'member', async (memberPage) => {
       await memberPage.goto('/reports')
       await memberPage.waitForLoadState('domcontentloaded')
-      const memberExport = await memberPage.evaluate(async ({ reportId, version }) => {
-        const res = await fetch('/api/reports/export', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ kind: 'external_revision', report_ids: [reportId], revision_version: version }),
-        })
-        return { status: res.status, disposition: res.headers.get('content-disposition') }
-      }, { reportId: SYNTHETIC_FIXTURES.reportId, version: SYNTHETIC_FIXTURES.approvedSummaryRevision })
-      expect(memberExport).toEqual({ status: 403, disposition: null })
+      const res = await memberPage.request.post('/api/reports/export', {
+        data: { kind: 'external_revision', report_ids: [SYNTHETIC_FIXTURES.reportId], revision_version: SYNTHETIC_FIXTURES.approvedSummaryRevision },
+      })
+      expect({ status: res.status(), disposition: res.headers()['content-disposition'] ?? null }).toEqual({ status: 403, disposition: null })
       recordObservedUiAction()
     })
 
@@ -2112,15 +2101,10 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await withAuthenticatedRole(browser, 'leader', async (leaderPage) => {
         await leaderPage.goto('/reports')
         await leaderPage.waitForLoadState('domcontentloaded')
-        const leaderOutOfScope = await leaderPage.evaluate(async (reportId) => {
-          const res = await fetch('/api/reports/export', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ kind: 'external_revision', report_ids: [reportId], revision_version: 1 }),
-          })
-          return { status: res.status, disposition: res.headers.get('content-disposition') }
-        }, outOfScopeReport.reportId)
-        expect(leaderOutOfScope).toEqual({ status: 403, disposition: null })
+        const res = await leaderPage.request.post('/api/reports/export', {
+          data: { kind: 'external_revision', report_ids: [outOfScopeReport.reportId], revision_version: 1 },
+        })
+        expect({ status: res.status(), disposition: res.headers()['content-disposition'] ?? null }).toEqual({ status: 403, disposition: null })
         recordObservedUiAction()
       })
     }
