@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "6b355c7f25ddf4d429389f464431cfd199daa601",
+    "head": "103e5a8d0bb0ca6eaa85be2da1011dae5d6663f3",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -130,11 +130,11 @@
         "app": 103,
         "components": 202,
         "lib": 314,
-        "scripts": 204,
+        "scripts": 205,
         "supabase": 184,
-        "tests": 464
+        "tests": 467
       },
-      "total": 1471
+      "total": 1475
     },
     "tests": {
       "files": [
@@ -407,6 +407,7 @@
         "tests/rc19-w4-exact-segment-attendance-behavioral.test.ts",
         "tests/rc19-w4-external-summary-revision-integrity.test.ts",
         "tests/rc19-w4-historical-replacement-actual-contract.test.ts",
+        "tests/rc19-w4-ledger-transition.test.ts",
         "tests/rc19-w4-legacy-segment-compatibility.test.ts",
         "tests/rc19-w4-payroll-browser-csv.test.ts",
         "tests/rc19-w4-production-cli-migration-runner.test.ts",
@@ -489,7 +490,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 350
+      "count": 351
     },
     "migrations": {
       "files": [
@@ -664,5 +665,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-11-30T18:03:15Z"
+  "synced_at": "2026-12-01T05:07:15Z"
 }
