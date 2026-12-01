@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "7d52d539326a336a08b438b7c983afa558cb2519",
+    "head": "c883a4c16583372805b89e68f68b4f351abcbf0e",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -131,10 +131,10 @@
         "components": 202,
         "lib": 317,
         "scripts": 208,
-        "supabase": 190,
-        "tests": 479
+        "supabase": 191,
+        "tests": 480
       },
-      "total": 1499
+      "total": 1501
     },
     "tests": {
       "files": [
@@ -410,6 +410,7 @@
         "tests/rc19-w4-historical-replacement-actual-contract.test.ts",
         "tests/rc19-w4-ledger-transition.test.ts",
         "tests/rc19-w4-legacy-segment-compatibility.test.ts",
+        "tests/rc19-w4-pass-swap-preparing-eligibility.test.ts",
         "tests/rc19-w4-payroll-browser-csv.test.ts",
         "tests/rc19-w4-production-cli-migration-runner.test.ts",
         "tests/rc19-w4-segment-aware-pass-swap-contract.test.ts",
@@ -493,7 +494,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 354
+      "count": 355
     },
     "migrations": {
       "files": [
@@ -655,9 +656,10 @@
         "supabase/migrations/20261130120000_rc19_w4_incident_replacement_dedup.sql",
         "supabase/migrations/20261201053955_rc19_w4_note_review_reasons.sql",
         "supabase/migrations/20261201071532_rc19_w4_report_review_version.sql",
-        "supabase/migrations/20261201100000_rc19_w4_media_session_authority.sql"
+        "supabase/migrations/20261201100000_rc19_w4_media_session_authority.sql",
+        "supabase/migrations/20261201120000_rc19_w4_pass_swap_preparing_eligibility.sql"
       ],
-      "count": 159
+      "count": 160
     }
   },
   "verification": {
@@ -671,5 +673,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-01T16:19:28Z"
+  "synced_at": "2026-12-01T16:28:19Z"
 }
