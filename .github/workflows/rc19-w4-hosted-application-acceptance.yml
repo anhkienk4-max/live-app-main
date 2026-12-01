@@ -151,6 +151,7 @@ jobs:
           if [[ "$TARGETED_BATCH" == "SWAP_ROLLBACK_COMPATIBILITY_ONLY" || "$TARGETED_BATCH" == "REMAINING_CONTRACTS_ONLY" ]]; then
             install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
             install -D tests/rc19-w4-rollback-swap-contract.integration.mjs "$app_dir/tests/rc19-w4-rollback-swap-contract.integration.mjs"
+            install -D scripts/rc19-w4-swap-recovery-fixture.mjs "$app_dir/scripts/rc19-w4-swap-recovery-fixture.mjs"
           fi
           if [[ "$TARGETED_BATCH" == "NOTE_REVIEW_REASONS_ONLY" || "$TARGETED_BATCH" == "REMAINING_CONTRACTS_ONLY" ]]; then
             install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
@@ -1026,8 +1027,8 @@ jobs:
             pnpm exec node --import "$PWD/tests/typescript-alias-loader.mjs" --test --test-isolation=none "$module" > "$log" 2>&1 || probe_exit=$?
             evidence="$(find "$RC19_W4_TEMPORAL_EVIDENCE_DIR" -maxdepth 1 -type f -name 'rc19-w4-rollback-swap-contract-*.json' -print -quit)"
             complete=false
-            if [[ -n "$evidence" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" --arg fixture "$fixture_hash" '
-              .schema=="rc19-w4-rollback-swap-contract/v1" and .application_sha==$sha and .runtime_marker==$marker and
+            if [[ -n "$evidence" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" --arg fixture "$fixture_hash" --arg schedule_helper "$(sha256sum scripts/rc19-w4-swap-recovery-fixture.mjs | cut -d' ' -f1)" '
+              .schema=="rc19-w4-rollback-swap-contract/v1" and .schedule_helper_sha256==$schedule_helper and .application_sha==$sha and .runtime_marker==$marker and
               .module_sha256==$digest and .fixture_sha256==$fixture and .credentials_included==false and
               .full_07_07==false and .full_06_04==false and .expiry=="POLICY_PENDING" and .production_authorized==false
             ' "$evidence" > /dev/null; then

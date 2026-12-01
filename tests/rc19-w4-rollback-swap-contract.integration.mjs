@@ -10,6 +10,7 @@ import { createSupabaseShiftRepository } from '../lib/services/supabaseShiftServ
 import { createSupabaseSwapRequestRepository } from '../lib/services/supabaseSwapRequestService.ts'
 import { parseScheduleRows } from '../lib/utils/excelUtils.ts'
 import { normalizeScheduleImportResult } from '../lib/utils/scheduleImportPreview.ts'
+import { recoveryShiftSchedule } from '../scripts/rc19-w4-swap-recovery-fixture.mjs'
 
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const ok = (result, label) => {
@@ -25,7 +26,7 @@ test('RC19 recovery: retired legacy swap calls deny without mutation, receipt cl
   const fixture = await createTemporalApprovalFixture()
   const { service, pool, marker, databaseContainer, creator, member, other, leader, brandId, platformId } = fixture
   const cases = []
-  let stage = 'retired_rpc_catalog', failure, currentClient, sessionReplay, fixtureIdentity, retiredPrivileges, lastLegacyObservation
+  let stage = 'retired_rpc_catalog', failure, currentClient, sessionReplay, fixtureIdentity, retiredPrivileges, lastLegacyObservation, schedule, diagnostic
   try {
     const signatures = [
       'create_shift_swap_request(text,text,text,text,text,text,text)',
@@ -43,10 +44,13 @@ test('RC19 recovery: retired legacy swap calls deny without mutation, receipt cl
     assert.ok(retiredPrivileges.every(row => row.can_execute === false), 'RETIRED_RPC_EXECUTE_REOPENED')
     stage = 'canonical_shift'
     const clock = (await pool.query('select clock_timestamp() as instant')).rows[0].instant
-    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' })
-      .format(new Date(Date.parse(clock) + 2 * 86400000))
+    stage = 'canonical_business_date'
+    schedule = recoveryShiftSchedule(clock)
+    const date = schedule.business_date
+    stage = 'canonical_catalog_names'
     const brandName = ok(await service.from('brands').select('name').eq('id', brandId).single(), 'BRAND').name
     const platformName = ok(await service.from('platforms').select('name').eq('id', platformId).single(), 'PLATFORM').name
+    stage = 'canonical_parse_preview'
     const parsed = normalizeScheduleImportResult(parseScheduleRows([{
       Date: date, Time: '07:00 - 08:00', Brand: brandName, Platform: platformName,
       'Shift title': 'Synthetic recovery ' + marker, 'Execution Source': 'Internal',
@@ -55,13 +59,23 @@ test('RC19 recovery: retired legacy swap calls deny without mutation, receipt cl
     }], { brands: new Map([[brandName, brandId]]), platforms: new Map([[platformName, platformId]]), campaigns: new Map() }))
     assert.deepEqual(parsed.errors, [])
     assert.equal(parsed.validShifts.length, 1)
+    stage = 'canonical_repository_create'
     const shift = await createSupabaseShiftRepository(creator.client).create(parsed.validShifts[0])
-    seedTemporalAgencyFixture({ databaseContainer, marker, shiftId: shift.id, brandId, shiftDate: date,
+    stage = 'canonical_agency_fixture'
+    const agencyId = seedTemporalAgencyFixture({ databaseContainer, marker, shiftId: shift.id, brandId, shiftDate: date,
       actorIds: [leader.businessUserId, member.businessUserId, other.businessUserId] })
-    const segments = (await pool.query('select id,start_at from public.shift_staffing_segments where shift_id=$1', [shift.id])).rows
+    stage = 'canonical_segment_readback'
+    const segments = (await pool.query('select id,start_at,end_at from public.shift_staffing_segments where shift_id=$1', [shift.id])).rows
     assert.equal(segments.length, 1)
+    assert.equal(Date.parse(segments[0].start_at), Date.parse(schedule.start_at))
+    assert.equal(Date.parse(segments[0].end_at), Date.parse(schedule.end_at))
+    const memberships = (await pool.query('select business_user_id,agency_id,effective_from,status from private.rc19_business_user_agency_memberships where agency_id=$1 order by business_user_id', [agencyId])).rows
+    assert.equal(memberships.length, 3)
+    assert.deepEqual(memberships.map(row => row.business_user_id).sort(), [leader.businessUserId, member.businessUserId, other.businessUserId].sort())
+    assert.ok(memberships.every(row => row.status === 'active' && Date.parse(row.effective_from) === Date.parse(schedule.membership_effective_from) && Date.parse(row.effective_from) <= Date.parse(clock)))
     assert.ok(Date.parse(segments[0].start_at) - Date.parse(clock) > 2 * 3600000)
     const version = (await pool.query('select version from public.shifts where id=$1', [shift.id])).rows[0].version
+    stage = 'canonical_manual_assignment'
     const source = ok(await creator.client.rpc('manual_assign_shift_staff_to_segment', {
       p_shift_id: shift.id, p_user_id: member.businessUserId, p_role: 'technical', p_staffing_segment_id: segments[0].id,
       p_notes: 'Recovery contract assignment', p_expected_version: version,
@@ -72,7 +86,7 @@ test('RC19 recovery: retired legacy swap calls deny without mutation, receipt cl
       (select coalesce(jsonb_agg(to_jsonb(q) order by q.id),'[]'::jsonb) from public.swap_requests q where q.source_shift_id=$1) as requests,
       (select coalesce(jsonb_agg(to_jsonb(r) order by r.actor_id,r.idempotency_key),'[]'::jsonb) from private.rc19_swap_operation_receipts r where r.response->>'source_shift_id'=$1) as receipts`,
     [shift.id])).rows[0]
-    fixtureIdentity = { shift_id: shift.id, source_registration_id: source.id, staffing_segment_id: segments[0].id }
+    fixtureIdentity = { shift_id: shift.id, source_registration_id: source.id, staffing_segment_id: segments[0].id, agency_id: agencyId, schedule, memberships }
     const denied = async (actor, rpc, args) => {
       stage = rpc
       const before = await snapshot()
@@ -148,6 +162,9 @@ test('RC19 recovery: retired legacy swap calls deny without mutation, receipt cl
       receipt_key: key, before_sha256: hash(after), after_sha256: hash(await snapshot()) }
   } catch (error) {
     failure = error
+    const safeCode = value => typeof value === 'string' && /^[A-Z0-9_]{3,100}$/u.test(value) ? value : null
+    diagnostic = { code: safeCode(error?.code), assertion_code: safeCode(error?.message),
+      fixture_code: /\b(TEMPORAL_FIXTURE_[A-Z_]{3,100})\b/u.exec(String(error?.stderr ?? ''))?.[1] ?? null }
     console.error('ROLLBACK_SWAP_FAILURE_STAGE=' + stage)
     throw error
   } finally {
@@ -156,7 +173,7 @@ test('RC19 recovery: retired legacy swap calls deny without mutation, receipt cl
       schema: 'rc19-w4-rollback-swap-contract/v1', status: failure ? 'FAIL' : 'SCOPED_PASS',
       application_sha: fixture.actualApplicationSha, runtime_marker: marker,
       module_sha256: createHash('sha256').update(readFileSync(new URL(import.meta.url))).digest('hex'),
-      fixture_sha256: fixture.fixture_sha256, fixture: fixtureIdentity ?? null,
+      fixture_sha256: fixture.fixture_sha256, schedule_helper_sha256: createHash('sha256').update(readFileSync(new URL('../scripts/rc19-w4-swap-recovery-fixture.mjs', import.meta.url))).digest('hex'), schedule: schedule ?? null, diagnostic: diagnostic ?? null, fixture: fixtureIdentity ?? null,
       failure_stage: failure ? stage : null, safe_error_code: failure ? 'ROLLBACK_SWAP_CASE_FAILED' : null,
       retired_rpc_privileges: retiredPrivileges ?? null, last_legacy_observation: lastLegacyObservation ?? null, legacy_client_source_blob: '5f79e87633b08d17b202ac1ba058ed2e511afed5',
       legacy_denials: cases, current_client: currentClient ?? null, fresh_session_replay: sessionReplay ?? null,

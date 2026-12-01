@@ -281,6 +281,7 @@
     "tests/rc19-w4-swap-brand-security.test.ts",
     "tests/rc19-w4-swap-lifecycle-contract.test.ts",
     "tests/rc19-w4-swap-receipt-contract.test.ts",
+    "tests/rc19-w4-swap-recovery-fixture.test.ts",
     "tests/rc19-w4-taskb-issue184-kao-regression.test.ts",
     "tests/rc19-w4-taskb-staffing-semantics.test.ts",
     "tests/rc19-w4-workforce-monthly-v2-contract.test.ts",

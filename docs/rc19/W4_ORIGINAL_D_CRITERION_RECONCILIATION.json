@@ -245,7 +245,7 @@
     {
       "id": "D07",
       "original_criterion": "End-of-shift report auto-populates saved notes, preview/review, submit/readback/relogin/export snapshot; duplicate/retry/reopen and later correction preserve prior revision.",
-      "strict_original_status": "FAIL",
+      "strict_original_status": "NOT RUN",
       "existing_backend_scopes": [
         {
           "source_case_id": "external-summary-approval-revisions-privacy-retry",
@@ -265,10 +265,16 @@
             "approved_revision_a": 2,
             "approved_revision_b": 4
           }
+        },
+        {
+          "source_case_id": "authenticated-note-review-reasons",
+          "status": "PASS",
+          "receipt": "docs/rc19/W4_NOTE_REVIEW_REASON_RUNTIME_RECEIPT.json",
+          "scope": "correction/rejection reason, replay/payload binding, author content and revision immutability, terminal and unauthorized denial; full original report/UI criterion remains open"
         }
       ],
       "remaining_assertions": [
-        "Execute independent correction/rejection reason probe; then prove end-of-shift saved-note IDs/versions in report preview, submit, relogin/export and immutable prior report revision after later correction."
+        "Prove end-of-shift saved-note IDs/versions in report preview, submit, relogin/export and immutable prior report revision after later correction. Retain the independently passed note review supplement."
       ],
       "new_runtime_failure": {
         "run_id": 46583816199,
@@ -282,7 +288,13 @@
         ],
         "expected": "Authorized Admin requests correction with separate review reason; preserve author content",
         "actual": "Non-save guard rejects all nonnull p_note values before review branch",
-        "status": "FAIL"
+        "status": "FAIL",
+        "resolved_by": {
+          "run_id": 46589355516,
+          "artifact_id": 15457899956,
+          "status": "SCOPED_PASS",
+          "receipt": "docs/rc19/W4_NOTE_REVIEW_REASON_RUNTIME_RECEIPT.json"
+        }
       },
       "correction_source_migration": "supabase/migrations/20261201053955_rc19_w4_note_review_reasons.sql"
     },
@@ -451,7 +463,7 @@
     "docs/rc19/W4_COMBINED_RUNTIME_RECEIPT_108.json",
     "https://github.com/anhkienk4-max/live-app-main/issues/80#issuecomment-7261169975"
   ],
-  "next_executable_module": "tests/rc19-w4-note-review-reasons.integration.mjs",
+  "next_executable_module": "tests/rc19-w4-rollback-swap-contract.integration.mjs",
   "full_06_03": false,
   "master_promotion": false,
   "credentials_included": false
