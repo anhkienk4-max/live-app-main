@@ -31,6 +31,11 @@ on:
         required: false
         default: false
         type: boolean
+      strict_temporal_acceptance:
+        description: Run the same-fixture real-clock Combined lifecycle in its dedicated bounded long-runtime mode
+        required: false
+        default: false
+        type: boolean
       browser_grep:
         description: Bounded diagnostic Playwright grep; approved SWAP, D01/D02, D03/D08, D06, D08, D04 or D04/D05 regression only
         required: false
@@ -51,7 +56,7 @@ jobs:
   hosted-application-acceptance:
     name: Reviewed candidate on fresh job-local Supabase runtime
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: ${{ inputs.strict_temporal_acceptance && 330 || 60 }}
     steps:
       - name: Checkout exact harness commit
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -72,13 +77,24 @@ jobs:
           EXPECTED_APPLICATION_SHA: ${{ inputs.application_sha }}
           TARGETED_BATCH: ${{ inputs.targeted_batch }}
           DIAGNOSTIC_ONLY: ${{ inputs.diagnostic_only }}
+          STRICT_TEMPORAL_ACCEPTANCE: ${{ inputs.strict_temporal_acceptance }}
+          REQUESTED_BROWSER_GREP: ${{ inputs.browser_grep }}
+          RUN_BROWSER_UAT: ${{ inputs.run_browser_uat }}
+          DIAGNOSTIC_BROWSER_UAT: ${{ inputs.diagnostic_browser_uat }}
         run: |
           set -euo pipefail
+          printf 'RC19_W4_ACCEPTANCE_JOB_STARTED_AT_MS=%s\n' "$(date +%s%3N)" >> "$GITHUB_ENV"
           case "$TARGETED_BATCH" in
             ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|NOTE_REVIEW_REASONS_ONLY|REMAINING_CONTRACTS_ONLY|REPORT_NOTE_SNAPSHOTS_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
             *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
           esac
           [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
+          if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == true ]]; then
+            [[ "$DIAGNOSTIC_ONLY" == false && -z "$TARGETED_BATCH" && -z "$REQUESTED_BROWSER_GREP" &&
+               "$RUN_BROWSER_UAT" == false && "$DIAGNOSTIC_BROWSER_UAT" == false ]] || {
+              echo "::error::Strict temporal mode forbids diagnostic selectors and unrelated browser batches"; exit 1;
+            }
+          fi
           harness_sha="$(git rev-parse HEAD)"
           valid_sha() { [[ ${#1} -eq 40 && "$1" != *[!0-9a-f]* ]]; }
           valid_sha "$EXPECTED_HARNESS_SHA"
@@ -131,6 +147,7 @@ jobs:
           EXPECTED_HARNESS_SHA: ${{ inputs.harness_sha }}
           TARGETED_BATCH: ${{ inputs.targeted_batch }}
           EXPECTED_APPLICATION_SHA: ${{ inputs.application_sha }}
+          STRICT_TEMPORAL_ACCEPTANCE: ${{ inputs.strict_temporal_acceptance }}
         run: |
           set -euo pipefail
           [[ "$(git rev-parse HEAD)" == "$EXPECTED_HARNESS_SHA" ]] || {
@@ -179,13 +196,14 @@ jobs:
               install -D "tests/$file" "$app_dir/tests/$file"
             done
           fi
-          if [[ "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
+          if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
             install -D tests/rc19-w4-combined-hosted-probe.integration.mjs "$app_dir/tests/rc19-w4-combined-hosted-probe.integration.mjs"
-            if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
+            if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
               install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
               install -D tests/rc19-w4-pass-swap-overnight.integration.mjs "$app_dir/tests/rc19-w4-pass-swap-overnight.integration.mjs"
+              install -D tests/rc19-w4-combined-strict-temporal-pass-swap.mjs "$app_dir/tests/rc19-w4-combined-strict-temporal-pass-swap.mjs"
             fi
-            if [[ "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
+            if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
               install -D tests/rc19-w4-combined-payroll-browser.mjs "$app_dir/tests/rc19-w4-combined-payroll-browser.mjs"
               install -D tests/rc19-w4-combined-temporal-closure.mjs "$app_dir/tests/rc19-w4-combined-temporal-closure.mjs"
             fi
@@ -802,7 +820,7 @@ jobs:
             > "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
 
       - name: Install pinned Playwright browser for requested browser UAT
-        if: inputs.run_browser_uat && (!inputs.diagnostic_only || inputs.diagnostic_browser_uat)
+        if: (inputs.run_browser_uat && (!inputs.diagnostic_only || inputs.diagnostic_browser_uat)) || inputs.strict_temporal_acceptance
         working-directory: rc19-w4-application
         run: pnpm exec playwright install --with-deps chromium
 
@@ -852,6 +870,7 @@ jobs:
           EXPECTED_APPLICATION_SHA: ${{ inputs.application_sha }}
           DIAGNOSTIC_ONLY: ${{ inputs.diagnostic_only }}
           TARGETED_BATCH: ${{ inputs.targeted_batch }}
+          STRICT_TEMPORAL_ACCEPTANCE: ${{ inputs.strict_temporal_acceptance }}
         run: |
           set -euo pipefail
           [[ "$DIAGNOSTIC_ONLY" == true ]]
@@ -903,9 +922,9 @@ jobs:
           # Workforce D-cases must exercise the real feature-gated UI on the
           # isolated acceptance runtime. This does not change project settings.
           FEATURE_ACTUAL_STAFFING: 'true'
-          FEATURE_PAYROLL: ${{ (inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || (inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_FOLLOWUP_ONLY')) && 'true' || 'false' }}
-          FEATURE_MY_PAYSLIP: ${{ (inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || (inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_FOLLOWUP_ONLY')) && 'true' || 'false' }}
-          NEXT_PUBLIC_FEATURE_MY_PAYSLIP: ${{ (inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || (inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_FOLLOWUP_ONLY')) && 'true' || 'false' }}
+          FEATURE_PAYROLL: ${{ (inputs.strict_temporal_acceptance || inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_FOLLOWUP_ONLY') && 'true' || 'false' }}
+          FEATURE_MY_PAYSLIP: ${{ (inputs.strict_temporal_acceptance || inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_FOLLOWUP_ONLY') && 'true' || 'false' }}
+          NEXT_PUBLIC_FEATURE_MY_PAYSLIP: ${{ (inputs.strict_temporal_acceptance || inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_FOLLOWUP_ONLY') && 'true' || 'false' }}
           RUN_BROWSER_UAT: ${{ inputs.run_browser_uat }}
           DIAGNOSTIC_ONLY: ${{ inputs.diagnostic_only }}
           DIAGNOSTIC_BROWSER_UAT: ${{ inputs.diagnostic_browser_uat }}
@@ -913,6 +932,9 @@ jobs:
           EXPECTED_APPLICATION_SHA: ${{ inputs.application_sha }}
           REQUESTED_BROWSER_GREP: ${{ inputs.browser_grep }}
           TARGETED_BATCH: ${{ inputs.targeted_batch }}
+          STRICT_TEMPORAL_ACCEPTANCE: ${{ inputs.strict_temporal_acceptance }}
+          STRICT_TEMPORAL_APPLICATION_SHA: ${{ inputs.application_sha }}
+          STRICT_TEMPORAL_HARNESS_SHA: ${{ inputs.harness_sha }}
         run: |
           set -euo pipefail
           [[ -n "${DATABASE_URL:-}" && "$DATABASE_URL" == "$RC19_W4_RUNTIME_DATABASE_URL" ]] || {
@@ -1471,13 +1493,23 @@ jobs:
             exit 1
           fi
 
-          if [[ "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
-            [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" && -z "$REQUESTED_BROWSER_GREP" ]] || {
-              echo "::error::Combined scoped probe requires bounded browser diagnostic mode"; exit 1;
-            }
+          if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
+            if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" ]]; then
+              [[ "$DIAGNOSTIC_ONLY" == "false" && "$RUN_BROWSER_UAT" == "false" && "$DIAGNOSTIC_BROWSER_UAT" == "false" && -z "$REQUESTED_BROWSER_GREP" && -z "$TARGETED_BATCH" ]] || {
+                echo "::error::Strict temporal mode cannot inherit a diagnostic selector"; exit 1;
+              }
+              export RC19_W4_COMBINED_STRICT_TEMPORAL=true
+              export RC19_W4_COMBINED_TEMPORAL_CLOSURE=true
+              export RC19_W4_TEMPORAL_HARNESS_SHA="$STRICT_TEMPORAL_HARNESS_SHA"
+              export RC19_W4_STRICT_TEMPORAL_BUDGET_MINUTES=330
+            else
+              [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" && -z "$REQUESTED_BROWSER_GREP" ]] || {
+                echo "::error::Combined scoped probe requires bounded browser diagnostic mode"; exit 1;
+              }
+            fi
             export RC19_W4_TEMPORAL_APPLICATION_SHA="$EXPECTED_APPLICATION_SHA"
-            if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
-              for checked_module in tests/rc19-w4-combined-hosted-probe.integration.mjs tests/rc19-w4-combined-payroll-browser.mjs tests/rc19-w4-combined-temporal-closure.mjs tests/rc19-w4-pass-swap-overnight.integration.mjs; do
+            if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
+              for checked_module in tests/rc19-w4-combined-hosted-probe.integration.mjs tests/rc19-w4-combined-payroll-browser.mjs tests/rc19-w4-combined-temporal-closure.mjs tests/rc19-w4-pass-swap-overnight.integration.mjs tests/rc19-w4-combined-strict-temporal-pass-swap.mjs; do
                 node --check "$checked_module"
               done
             fi
@@ -1485,7 +1517,7 @@ jobs:
             mkdir -p "$RC19_W4_TEMPORAL_EVIDENCE_DIR"
             browser_payroll=false
             helper_hash=''
-            if [[ "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
+            if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
               export RC19_W4_COMBINED_PAYSLIP_BROWSER=true
               browser_payroll=true
               helper_hash="$(sha256sum tests/rc19-w4-combined-payroll-browser.mjs | cut -d' ' -f1)"
@@ -1497,7 +1529,7 @@ jobs:
             expected_line_count=3
             expected_own_lines=1
             expected_own_net=720000
-            if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
+            if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
               export RC19_W4_COMBINED_TEMPORAL_CLOSURE=true
               temporal_closure=true
               expected_line_count=5
@@ -1564,7 +1596,68 @@ jobs:
             probe_exit=0
             pnpm exec node --import "$PWD/tests/typescript-alias-loader.mjs" --test --test-isolation=none --test-reporter=tap "$module" > "$log" 2>&1 || probe_exit=$?
             evidence="$(find "$RC19_W4_TEMPORAL_EVIDENCE_DIR" -maxdepth 1 -type f -name 'rc19-w4-combined-lifecycle-*.json' -print -quit)"
-            if [[ "$probe_exit" -eq 0 && -n "$evidence" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" --argjson browser_payroll "$browser_payroll" --arg helper_hash "$helper_hash" --argjson temporal_closure "$temporal_closure" --arg temporal_helper_hash "$temporal_helper_hash" --argjson expected_line_count "$expected_line_count" --argjson expected_own_lines "$expected_own_lines" --argjson expected_own_net "$expected_own_net" '
+            if [[ "$probe_exit" -eq 0 && -n "$evidence" ]] && {
+              if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" ]]; then
+                jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg hsha "$STRICT_TEMPORAL_HARNESS_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" '
+                  .schema=="rc19-w4-combined-lifecycle/v3" and .status=="SCOPED_PASS" and .credentials_included==false and .full_06_05==false and
+                  .application_sha==$sha and .harness_sha==$hsha and .module_sha256==$digest and .runtime_marker==$marker and
+                  .strict_temporal.status=="PASS" and .strict_temporal.harness_sha==$hsha and .strict_temporal.job_budget_minutes==330 and
+                  .strict_temporal.provider_scope=="synthetic_drive_transport_not_G11" and .strict_temporal.full_06_05==false and
+                  .strict_temporal.shift.id==.fixture.shift_id and (.strict_temporal.shift.segment_postgres_readback|length)==3 and
+                  (.steps.daily_pass=="PASS" and .steps.segment_swap=="PASS" and .steps.prospective_temporal=="PASS") and
+                  .strict_temporal.pass_swap.status=="PASS" and (.strict_temporal.pass_swap.segment_ids|sort)==(.fixture.segment_ids|sort) and
+                  .strict_temporal.pass_swap.positive_daily_pass.approved_before_cutoff==true and
+                  (.strict_temporal.pass_swap.positive_daily_pass.operation_receipts|length)==3 and
+                  all(.strict_temporal.pass_swap.positive_daily_pass.operation_receipts[];
+                    .actor_business_user_id==.postgres_receipt.actor_id and .request.p_action==.postgres_receipt.action and
+                    .request.p_idempotency_key==.postgres_receipt.idempotency_key and .request.p_payload==.postgres_receipt.request_payload and .response==.postgres_receipt.response) and
+                  (.strict_temporal.pass_swap.reciprocal_exchange.operation_receipts|length)==3 and
+                  all(.strict_temporal.pass_swap.reciprocal_exchange.operation_receipts[];
+                    .actor_business_user_id==.postgres_receipt.actor_id and .request.p_action==.postgres_receipt.action and
+                    .request.p_idempotency_key==.postgres_receipt.idempotency_key and .request.p_payload==.postgres_receipt.request_payload and .response==.postgres_receipt.response) and
+                  .strict_temporal.pass_swap.negative_daily_pass.status=="DENIED" and
+                  .strict_temporal.pass_swap.negative_daily_pass.sqlstate=="P0001" and
+                  .strict_temporal.pass_swap.negative_daily_pass.error_code=="DAILY_PASS_DEADLINE_EXCEEDED" and
+                  .strict_temporal.pass_swap.negative_daily_pass.independent_postgres_readback.receipt_count==0 and
+                  (.fixture.registration_ids_by_segment|map(.actor_id))==[.actor_business_user_ids.member,.actor_business_user_ids.replacement_member,.actor_business_user_ids.member] and
+                  (.strict_temporal.post_replacement_assignment_postgres_readback|length)==3 and
+                  ([.strict_temporal.post_replacement_assignment_postgres_readback[].user_id])==[.actor_business_user_ids.member,.actor_business_user_ids.second_segment_member,.actor_business_user_ids.member] and
+                  .strict_temporal.replacement_transition.receipt_postgres_readback.shift_id==.fixture.shift_id and
+                  .strict_temporal.replacement_transition.receipt_postgres_readback.staffing_segment_id==.fixture.segment_ids[1] and
+                  .strict_temporal.replacement_transition.receipt_postgres_readback.old_user_id==.actor_business_user_ids.replacement_member and
+                  .strict_temporal.replacement_transition.receipt_postgres_readback.replacement_user_id==.actor_business_user_ids.second_segment_member and
+                  (.strict_temporal.replacement_transition.old_attendance_postgres_readback|length)==2 and
+                  (.strict_temporal.replacement_transition.new_attendance_postgres_readback|length)==2 and
+                  .browser_execution.interaction_count>0 and (.browser|length)>0 and ([.browser[]]|all(.==true)) and
+                  (.strict_temporal.attendance_postgres_readback|length)>=6 and
+                  (.strict_temporal.actual_postgres_readback|length)==5 and
+                  ([.strict_temporal.actual_postgres_readback[].id]|unique|length)==5 and
+                  all(.strict_temporal.actual_postgres_readback[];.review_status=="approved" and .worked_seconds>0) and
+                  ([.strict_temporal.actual_postgres_readback[]|select(.segment_index==1)|.worked_seconds]|add)>=7200 and
+                  .strict_temporal.actual_work_seconds==([.strict_temporal.actual_postgres_readback[].worked_seconds]|add) and
+                  .strict_temporal.report_reconciliation.report_postgres_readback.shift_id==.fixture.shift_id and
+                  .strict_temporal.report_reconciliation.reported_worked_seconds==.strict_temporal.actual_work_seconds and
+                  .strict_temporal.payroll_reconciliation.period.status=="locked" and
+                  (.strict_temporal.payroll_reconciliation.lines|length)==5 and
+                  ([.strict_temporal.payroll_reconciliation.lines[].segment_id]|sort)==([.strict_temporal.actual_postgres_readback[].id]|sort) and
+                  ([.strict_temporal.payroll_reconciliation.lines[].id]|unique|length)==5 and
+                  .strict_temporal.payroll_reconciliation.total_worked_seconds==.strict_temporal.actual_work_seconds and
+                  .strict_temporal.negative_authorization.payroll_locked_recalculation_http==409 and
+                  .strict_temporal.payroll_reconciliation.browser_payroll.interaction_count>0 and
+                  .strict_temporal.payroll_reconciliation.browser_payroll.download_count==2 and
+                  (.strict_temporal.payroll_reconciliation.browser_payroll.matched_lines|length)==5 and
+                  all(.strict_temporal.payroll_reconciliation.browser_payroll.matched_lines[];.csv_net_vnd==.net_vnd) and
+                  .strict_temporal.payroll_reconciliation.browser_payroll.csv_total_net_vnd==([.strict_temporal.payroll_reconciliation.lines[].net_vnd|tonumber]|add) and
+                  (.strict_temporal.payroll_reconciliation.browser_payroll.own_payslip_line_ids|length)==3 and
+                  (. as $root | ([.strict_temporal.actual_postgres_readback[]|select(.staff_id==$root.actor_business_user_ids.member)|.worked_seconds]|add) as $own_seconds |
+                    .strict_temporal.payroll_reconciliation.browser_payroll.own_payslip_net_vnd==$own_seconds*100) and
+                  .strict_temporal.payroll_reconciliation.browser_payroll.negative_authorization.member_export==403 and
+                  .strict_temporal.runtime_health_checks|length>=1 and
+                  all(.strict_temporal.runtime_health_checks[];.runtime_marker_matches==true and .next_login_http==200) and
+                  .credentials_included==false
+                ' "$evidence" > /dev/null
+              else
+                jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" --argjson browser_payroll "$browser_payroll" --arg helper_hash "$helper_hash" --argjson temporal_closure "$temporal_closure" --arg temporal_helper_hash "$temporal_helper_hash" --argjson expected_line_count "$expected_line_count" --argjson expected_own_lines "$expected_own_lines" --argjson expected_own_net "$expected_own_net" '
               .schema=="rc19-w4-combined-lifecycle/v2" and .status=="SCOPED_PASS" and .credentials_included==false and
               .application_sha==$sha and .runtime_marker==$marker and .module_sha256==$digest and
               (.steps | keys | sort)==(["import","calendar_browser","staffing","assignment","authenticated_attendance","actual_work","approval","payroll","reporting","live_monitoring","multi_segment_assignment","replacement_lifecycle","replacement_rollback"]+(if $browser_payroll then ["payslip","browser_csv"] else [] end)+(if $temporal_closure then ["gallery_attendance","multi_interval_payroll"] else [] end)|sort) and
@@ -1719,10 +1812,13 @@ jobs:
                 (.import_confirmation_and_reimport.history_counts.replacements==1) and
                 (.import_confirmation_and_reimport.history_counts.incidents>=1) and
                 (.import_confirmation_and_reimport.history_counts.attendance==(if $temporal_closure then 8 else 6 end)))
-            ' "$evidence" >/dev/null; then
-              jq --slurpfile evidence "$evidence" --arg hash "$module_hash" '
-                .scope="combined-lifecycle-scoped-diagnostic" | .strict_acceptance=false | .browser_uat_requested=true |
-                .steps.combined_lifecycle={status:"SCOPED_PASS",full_06_05:false,module_origin_sha:"4319d7bc0de0300fd8ea5f337a6f1e3cc64b89e4",module_sha256:$hash,evidence:$evidence[0]} |
+                ' "$evidence" >/dev/null
+              fi
+            }; then
+              jq --slurpfile evidence "$evidence" --arg hash "$module_hash" --arg strict "$STRICT_TEMPORAL_ACCEPTANCE" '
+                .scope=(if $strict=="true" then "strict-temporal-combined-scoped-acceptance" else "combined-lifecycle-scoped-diagnostic" end) |
+                .strict_acceptance=false | .browser_uat_requested=($strict!="true") |
+                .steps.combined_lifecycle={status:(if $strict=="true" then "SCOPED_PASS" else "SCOPED_PASS" end),full_06_05:false,module_origin_sha:"4319d7bc0de0300fd8ea5f337a6f1e3cc64b89e4",module_sha256:$hash,evidence:$evidence[0]} |
                 .steps.combined_lifecycle.application_sha=.application_sha | .steps.combined_lifecycle.test_module_source_sha=.harness_sha |
                 .steps.application={status:"not_run",reason:"COMBINED_SCOPED_ONLY"}
               ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-combined-final.json"
