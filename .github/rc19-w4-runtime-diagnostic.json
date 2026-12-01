@@ -2,9 +2,9 @@
   "mode": "bounded-runtime-diagnostic",
   "reviewed": true,
   "application_sha": "d4c493cd5b7a943718c3a27d7279d836a9853876",
-  "harness_sha": "cdc2836e6abb14f5fc6d326dc9c3c115297da3b0",
+  "harness_sha": "9c987845a2b51ee1564a7e14b953830097513d79",
   "browser_uat_requested": false,
   "targeted_batch": "REPORT_NOTE_SNAPSHOTS_ONLY",
   "browser_grep": "",
-  "diagnostic_id": "RC19-W4-D07-REPORT-NOTE-REVISION-BACKEND-20261201"
+  "diagnostic_id": "RC19-W4-D07-ISOLATED-REPORT-NOTE-20261201-ATTEMPT2"
 }
