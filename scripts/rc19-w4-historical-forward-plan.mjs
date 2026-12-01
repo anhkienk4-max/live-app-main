@@ -55,3 +55,32 @@ export function assertRetainedRuntimeSource(current, retained, runtime, pendingV
   assert.ok(delta.every(row => row.version > latest), 'NON_FORWARD_SOURCE_RUNTIME_DELTA')
   return delta
 }
+
+// A retained aggregate digest is not a receipt-by-receipt proof. Explicitly
+// compare every reported target, including official CLI, without rewriting
+// the original evidence or treating an equal legacy digest as exact parity.
+export function assessLegacyRehearsal(history) {
+  const keys = ['rc19_w4_stepwise', 'rc19_w4_manifest', 'rc19_w4_preexisting_audit', 'rc19_w4_supabase_cli']
+  const report = history.catalog_parity_across_stepwise_manifest_preexisting_cli
+  assert.equal(history.baseline_production_receipt_count, 117, 'LEGACY_BASELINE_COUNT')
+  assert.equal(history.total_receipts_after_cutover, 130, 'LEGACY_FORWARD_COUNT')
+  assert.match(history.baseline_117_receipts_sha256, /^[a-f0-9]{64}$/u)
+  assert.ok(report && typeof report === 'object', 'LEGACY_TARGETS_MISSING')
+  assert.equal(typeof history.ledger_parity_match, 'boolean', 'LEGACY_PARITY_FLAG_INVALID')
+  const digests = keys.map(key => {
+    assert.ok(Object.hasOwn(report, key), 'LEGACY_TARGET_MISSING:' + key)
+    const target = report[key]
+    assert.equal(target.preserved_117_receipts, history.baseline_117_receipts_sha256, 'LEGACY_BASELINE_DIGEST_DRIFT:' + key)
+    assert.match(target.receipts_130, /^[a-f0-9]{64}$/u)
+    return target.receipts_130
+  })
+  const all_targets_legacy_digest_match = new Set(digests).size === 1
+  return {
+    all_targets_legacy_digest_match,
+    reported_parity_contradiction: history.ledger_parity_match !== all_targets_legacy_digest_match,
+    exact_receipt_equivalence: 'UNVERIFIED',
+    historical_upgrade: 'BLOCKED',
+    full_05_20: false,
+    production_authorized: false,
+  }
+}
