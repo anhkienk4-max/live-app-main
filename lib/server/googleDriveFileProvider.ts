@@ -295,7 +295,7 @@ export function createGoogleDriveFileProvider(options: GoogleDriveOptions = {}):
       if (visited.has(currentId)) break
       visited.add(currentId)
       const folder = await driveFile(currentId, 'id,mimeType,trashed,parents')
-      if (folder.mimeType !== DRIVE_FOLDER_MIME || folder.trashed === true) {
+      if (folder.id !== currentId || folder.mimeType !== DRIVE_FOLDER_MIME || folder.trashed === true) {
         throw new GoogleDriveError('GOOGLE_DRIVE_FOLDER_INVALID')
       }
       if (!folder.parents || folder.parents.length !== 1) break
@@ -350,13 +350,17 @@ export function createGoogleDriveFileProvider(options: GoogleDriveOptions = {}):
       )
       const file = response.data
       const id = fileId(file, 'GOOGLE_DRIVE_UPLOAD_FAILED')
-      if (!file.parents?.includes(parentId)) throw new GoogleDriveError('GOOGLE_DRIVE_UPLOAD_FAILED')
+      // A receipt with more than one parent does not establish the requested destination.
+      // Never persist a provider file under an unverified or ambiguous folder identity.
+      if (file.parents?.length !== 1 || file.parents[0] !== parentId) {
+        throw new GoogleDriveError('GOOGLE_DRIVE_UPLOAD_FAILED')
+      }
       return {
         asset: {
           id,
           provider: 'google_drive',
           external_file_id: id,
-          external_parent_id: file.parents?.[0] ?? parentId,
+          external_parent_id: parentId,
           name: file.name ?? sanitizeFileName(input.name),
           mime_type: file.mimeType ?? input.mime_type,
           size_bytes: toSize(file.size) ?? input.size_bytes,

@@ -76,7 +76,7 @@ type FakeState = {
   rootMimeType: string
   rootCanAddChildren?: boolean
   rootDriveId?: string
-  customFolder?: { mimeType: string; trashed?: boolean; driveId?: string; parents?: string[]; capabilities?: { canAddChildren?: boolean; canEdit?: boolean } }
+  customFolder?: { id?: string; mimeType: string; trashed?: boolean; driveId?: string; parents?: string[]; capabilities?: { canAddChildren?: boolean; canEdit?: boolean } }
   allDriveFlags: { list: boolean; create: boolean; get: boolean; update: boolean }
   readData: unknown
   mediaGetCalls: Array<{
@@ -376,6 +376,46 @@ test('custom folder outside the configured root is rejected before upload', asyn
     (error: unknown) => error instanceof GoogleDriveError && error.code === 'GOOGLE_DRIVE_FOLDER_OUTSIDE_ROOT',
   )
   assert.equal(driveState.uploadCalls, 0)
+})
+
+test('custom folder ancestry rejects a provider response for a different folder ID before upload', async () => {
+  const driveState = state()
+  driveState.customFolder = {
+    id: 'different-folder',
+    mimeType: 'application/vnd.google-apps.folder',
+    trashed: false,
+    capabilities: { canAddChildren: true },
+  }
+  const provider = createGoogleDriveFileProvider({ env, drive: fakeDrive(driveState), retryDelayMs: 0 })
+  await assert.rejects(
+    () => provider.upload({ ...input, external_parent_id: 'custom-folder' }),
+    (error: unknown) => error instanceof GoogleDriveError && error.code === 'GOOGLE_DRIVE_FOLDER_INVALID',
+  )
+  assert.equal(driveState.uploadCalls, 0)
+  assert.equal(driveState.folderCreateAttempts, 0)
+})
+
+test('upload rejects ambiguous provider parent receipts regardless of ordering', async () => {
+  for (const parents of [['custom-folder', 'foreign-root'], ['foreign-root', 'custom-folder'], ['foreign-root'], []]) {
+    const driveState = state()
+    driveState.customFolder = { mimeType: 'application/vnd.google-apps.folder', trashed: false, capabilities: { canAddChildren: true } }
+    const drive = fakeDrive(driveState)
+    const provider = createGoogleDriveFileProvider({
+      env, retryDelayMs: 0,
+      drive: { ...drive, files: { ...drive.files,
+        async create(params: Parameters<typeof drive.files.create>[0]) {
+          const result = await drive.files.create(params)
+          return { data: { ...result.data, parents } }
+        },
+      } },
+    })
+    await assert.rejects(
+      () => provider.upload({ ...input, external_parent_id: 'custom-folder' }),
+      (error: unknown) => error instanceof GoogleDriveError && error.code === 'GOOGLE_DRIVE_UPLOAD_FAILED',
+    )
+    assert.equal(driveState.uploadCalls, 1)
+    assert.equal(driveState.trashed, undefined, 'do not delete a file whose destination was not verified')
+  }
 })
 
 test('exact external parent uploads directly and never materializes logical_path', async () => {
