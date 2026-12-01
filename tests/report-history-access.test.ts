@@ -158,6 +158,14 @@ test('Report detail modal delegates Excel visibility to centralized export autho
   assert.doesNotMatch(source, /hasPermission\(currentUser, 'reports\.submit'\).*report\.submitted_by/)
 })
 
+test('Report detail refreshes authoritative history when a workspace report has partial or stale revisions', () => {
+  const source = readFileSync(new URL('../components/features/reports/ReportDetailModal.tsx', import.meta.url), 'utf8')
+  assert.match(source, /if \(open\) \{[\s\S]*?reportService\.getReportRevisions\(report\.id\)/)
+  assert.doesNotMatch(source, /if \(open && \(!report\.revisions \|\| report\.revisions\.length === 0\)\)/)
+  assert.match(source, /reportService\.getReportRevisions\(report\.id\)/)
+  assert.match(source, /\}, \[open, report\.id, revisionReloadKey\]\)/)
+})
+
 const rc19ReportSecurityMigration = readFileSync(
   new URL('../supabase/migrations/20261023093000_rc19_p0_report_read_ownership_and_revisions.sql', import.meta.url), 'utf8',
 )

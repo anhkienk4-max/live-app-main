@@ -4,61 +4,87 @@ import {
   getShiftNoteDraftKey,
   resolveShiftNoteDraftState,
   executeSaveNoteOperation,
+  canPublishShiftNoteDraft,
   type ShiftNoteDraftEntry,
 } from '../components/features/shifts/ShiftOperationalNotesSection.tsx'
 import type { ShiftOperationalNote, ShiftOperationalNoteCategory } from '../lib/types/database.types.ts'
 
-test('D06 Persistent Draft: Server draft identity and version restored even when local unsaved text exists in cache', () => {
-  const serverDraftNote: ShiftOperationalNote = {
-    id: 'server-note-456',
-    shift_id: 'shift-101',
-    business_date: '2026-11-28',
-    date: '2026-11-28',
-    category: 'incident',
-    note: 'Server persisted draft text',
-    status: 'draft',
-    author_id: 'user-actor-1',
-    author_name: 'Author Name',
-    author_role: 'leader',
-    actual_event_time: '2026-11-28T10:00:00.000Z',
-    event_time: '2026-11-28T10:00:00.000Z',
-    version: 4,
-    affected_user_id: 'affected-user-99',
-    created_at: '2026-11-28T10:00:00.000Z',
-    updated_at: '2026-11-28T10:05:00.000Z',
-  }
-
-  const cachedUnsaved: ShiftNoteDraftEntry = {
-    text: 'Local unsaved draft text typed by user',
-    category: 'incident',
-    // noteId and version not yet attached in cache
-    noteId: null,
-    version: undefined,
-  }
-
-  const result = resolveShiftNoteDraftState({
-    shiftId: 'shift-101',
-    currentShiftId: 'shift-101',
-    currentUser: { id: 'user-actor-1' },
-    currentUserId: 'user-actor-1',
-    serverNotes: [serverDraftNote],
-    cachedEntry: cachedUnsaved,
+const makeDraft = (overrides: Partial<ShiftOperationalNote> = {}): ShiftOperationalNote => ({
+  id: 'draft-a', shift_id: 'shift-101', business_date: '2026-11-28',
+  date: '2026-11-28', category: 'incident', note: 'Server text',
+  status: 'draft', author_id: 'user-actor-1',
+  actual_event_time: '2026-11-28T10:00:00.000Z',
+  created_at: '2026-11-28T10:00:00.000Z', updated_at: '2026-11-28T10:05:00.000Z',
+  version: 4, ...overrides,
+})
+const resolve = (serverNotes: ShiftOperationalNote[], cachedEntry: ShiftNoteDraftEntry | null) =>
+  resolveShiftNoteDraftState({
+    shiftId: 'shift-101', currentShiftId: 'shift-101',
+    currentUser: { id: 'user-actor-1' }, currentUserId: 'user-actor-1', serverNotes, cachedEntry,
   })
 
-  assert.equal(result.isStale, false)
-  // Local unsaved text must be preserved
-  assert.equal(result.noteText, 'Local unsaved draft text typed by user')
-  // Server draft identity and expectedVersion must be authoritatively restored
-  assert.equal(result.editingNoteId, 'server-note-456')
-  assert.equal(result.editingVersion, 4)
-  assert.equal(result.affectedUserId, 'affected-user-99')
+test('D06 CAS: unbound local text is not silently attached to a server draft', () => {
+  const result = resolve([makeDraft()], { text: 'Unbound local text', noteId: null, dirty: true })
+  assert.equal(result.conflict, true)
+  assert.equal(result.noteText, 'Unbound local text')
+  assert.equal(result.editingNoteId, null)
+  assert.equal(result.updatedCacheEntry?.noteId, null)
+})
 
-  // Updated cache entry must retain local text while attaching server identity
-  assert.ok(result.updatedCacheEntry)
-  assert.equal(result.updatedCacheEntry?.text, 'Local unsaved draft text typed by user')
-  assert.equal(result.updatedCacheEntry?.noteId, 'server-note-456')
+test('D06 CAS: dirty stale text retains original version and reports conflict', () => {
+  const result = resolve([makeDraft({ version: 5 })], { text: 'Unsaved v4', noteId: 'draft-a', version: 4, dirty: true })
+  assert.equal(result.conflict, true)
+  assert.equal(result.noteText, 'Unsaved v4')
+  assert.equal(result.editingVersion, 4)
   assert.equal(result.updatedCacheEntry?.version, 4)
-  assert.equal(result.updatedCacheEntry?.authorId, 'user-actor-1')
+})
+
+test('D06 CAS: exact same draft/version preserves local edits without conflict', () => {
+  const result = resolve([makeDraft()], { text: 'Local change', noteId: 'draft-a', version: 4, dirty: true })
+  assert.equal(result.conflict, false)
+  assert.equal(result.noteText, 'Local change')
+  assert.equal(result.editingVersion, 4)
+})
+
+test('D06 CAS: no rebind to a different draft even if returned first', () => {
+  const result = resolve([makeDraft({ id: 'draft-b', version: 9 }), makeDraft()], { text: 'Local change', noteId: 'draft-a', version: 4, dirty: true })
+  assert.equal(result.conflict, false)
+  assert.equal(result.editingNoteId, 'draft-a')
+  assert.equal(result.editingVersion, 4)
+})
+
+test('D06 CAS: deleted or inaccessible dirty draft stays bound and blocked', () => {
+  const result = resolve([makeDraft({ id: 'draft-b' })], { text: 'Local change', noteId: 'draft-a', version: 4, dirty: true })
+  assert.equal(result.conflict, true)
+  assert.equal(result.editingNoteId, 'draft-a')
+  assert.equal(result.noteText, 'Local change')
+})
+
+test('D06 CAS: clean cache adopts authoritative content and version together', () => {
+  const result = resolve([makeDraft({ version: 5, note: 'Other session updated' })], { text: 'Old saved text', noteId: 'draft-a', version: 4, dirty: false })
+  assert.equal(result.conflict, false)
+  assert.equal(result.noteText, 'Other session updated')
+  assert.equal(result.editingVersion, 5)
+  assert.equal(result.updatedCacheEntry?.dirty, false)
+})
+
+test('D06 CAS: clean cache for removed note is cleared instead of rebinding', () => {
+  const result = resolve([makeDraft({ id: 'draft-b' })], { text: 'Old saved text', noteId: 'draft-a', version: 4, dirty: false })
+  assert.equal(result.editingNoteId, null)
+  assert.equal(result.noteText, '')
+  assert.equal(result.updatedCacheEntry, null)
+})
+
+test('D06 CAS: empty local edits do not restore stale server text', () => {
+  const result = resolve([makeDraft()], { text: '', noteId: 'draft-a', version: 4, dirty: true })
+  assert.equal(result.noteText, '')
+  assert.equal(result.conflict, false)
+})
+
+test('D06 CAS: wrong-shift and wrong-author drafts cannot become local edit targets', () => {
+  const result = resolve([makeDraft({ shift_id: 'other-shift' }), makeDraft({ author_id: 'other-user' })], { text: 'Own unsaved text', noteId: null, dirty: true })
+  assert.equal(result.conflict, false)
+  assert.equal(result.editingNoteId, null)
 })
 
 test('D06 Persistent Draft: Server draft restores content and seeds cache when local cache has no unsaved text', () => {
@@ -114,13 +140,8 @@ test('D06 Persistent Draft: Mutation payload for saveDraft and submitNote includ
     idempotencyKey: string
   }
   interface SubmitPayload {
-    noteId: string | null
-    expectedVersion: number | null
-    shiftId: string
-    businessDate: string
-    category: ShiftOperationalNoteCategory
-    note: string
-    affectedUserId: string | null
+    noteId: string
+    expectedVersion: number
     idempotencyKey: string
   }
 
@@ -179,7 +200,8 @@ test('D06 Persistent Draft: Mutation payload for saveDraft and submitNote includ
     shiftId: 'shift-103',
     shiftDate: '2026-11-28',
     currentUser: { id: 'user-author-1' },
-    noteText: 'Final submitted content',
+    noteText: 'Updated draft content',
+    persistedDraft: makeDraft({ id: 'existing-draft-id-999', shift_id: 'shift-103', author_id: 'user-author-1', version: 6, note: 'Updated draft content', category: 'incident', affected_user_id: 'affected-user-55' }),
     category: 'incident',
     affectedUserId: 'affected-user-55',
     editingNoteId: 'existing-draft-id-999',
@@ -193,7 +215,7 @@ test('D06 Persistent Draft: Mutation payload for saveDraft and submitNote includ
   assert.ok(submitNotePayload)
   assert.equal(submitNotePayload?.noteId, 'existing-draft-id-999')
   assert.equal(submitNotePayload?.expectedVersion, 6)
-  assert.equal(submitNotePayload?.note, 'Final submitted content')
+  assert.deepEqual(submitNotePayload, { noteId: 'existing-draft-id-999', expectedVersion: 6, idempotencyKey: 'idemp-submit-1' })
 
   // Cache entry deleted after submit
   assert.equal(testCache.has('shift-103:user-author-1'), false)
@@ -348,4 +370,34 @@ test('D06 Persistent Draft: Idempotency key preserved on retry, new key generate
   // MUST generate a fresh idempotency key for subsequent operations
   assert.ok(secondAttempt.nextIdempotencyKey)
   assert.notEqual(secondAttempt.nextIdempotencyKey, initialKey)
+})
+
+test('D06 Publish: new or edited unsaved text never invokes the transition RPC', async () => {
+  let calls = 0
+  const service = { saveDraft: async () => { throw new Error('unexpected save') }, submitNote: async () => { calls++ } }
+  const cache = new Map<string, ShiftNoteDraftEntry>([['shift-101:user-actor-1', { text: 'Unsaved', dirty: true }]])
+  const params = {
+    asDraft: false, shiftId: 'shift-101', shiftDate: '2026-11-28', currentUser: { id: 'user-actor-1' },
+    noteText: 'Unsaved', category: 'incident' as const, editingVersion: 4, idempotencyKey: 'submit-key',
+    service, draftCache: cache,
+  }
+  const newDraft = await executeSaveNoteOperation({ ...params, editingNoteId: null })
+  const editedDraft = await executeSaveNoteOperation({ ...params, editingNoteId: 'draft-a', persistedDraft: makeDraft() })
+  for (const result of [newDraft, editedDraft]) {
+    assert.equal(result.success, false)
+    assert.equal((result.error as Error).message, 'NOTE_SAVE_DRAFT_REQUIRED')
+  }
+  assert.equal(calls, 0)
+  assert.equal(cache.get('shift-101:user-actor-1')?.text, 'Unsaved')
+})
+
+test('D06 Publish: validates identity, state, exact content, category and subject', () => {
+  const input = { shiftId: 'shift-101', userId: 'user-actor-1', noteId: 'draft-a', version: 4,
+    text: 'Server text', category: 'incident' as const }
+  assert.equal(canPublishShiftNoteDraft(makeDraft(), input), true)
+  for (const patch of [
+    { version: 5 }, { id: 'other' }, { shift_id: 'other' }, { author_id: 'other' },
+    { note: 'Different text' }, { category: 'normal' as const }, { affected_user_id: 'other' },
+    { status: 'published' as const },
+  ]) assert.equal(canPublishShiftNoteDraft(makeDraft(patch), input), false)
 })

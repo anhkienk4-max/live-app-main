@@ -31,6 +31,17 @@ test('date and multi-select editors change only drafts, not applied server filte
   assert.match(source, /event\.key === 'Enter'/)
 })
 
+test('report deep links resolve exact reports outside the current page and open the requested tab', () => {
+  assert.match(source, /searchParams\.get\('reports_report_id'\) \|\| searchParams\.get\('report_id'\)/)
+  assert.match(source, /reportService\.getById\(reportDetailId\)/)
+  assert.match(source, /shiftService\.getById\(report\.shift_id\)/)
+  assert.match(source, /initialTab=\{searchParams\.get\('reports_tab'\) \|\| searchParams\.get\('tab'\)/)
+})
+
+test('report detail controls bind the opened report identity', () => {
+  assert.match(source, /data-testid=\{`report-view-\$\{report\.id\}`\}/)
+})
+
 
 test('REPORT-02 applied filters initialize from URL and are shared by queue, history and export', () => {
   assert.match(source, /React\.useState<Filters>\(filters\)/)

@@ -313,7 +313,10 @@ export function ReportDetailModal({
   const [revisionReloadKey, setRevisionReloadKey] = React.useState(0)
   React.useEffect(() => {
     let active = true
-    if (open && !report.revisions) {
+    if (open) {
+      // Workspace report rows can carry a partial, stale, or empty revision
+      // projection. Refresh from the authorized RPC so historical selectors
+      // use the complete report history before rendering.
       void reportService.getReportRevisions(report.id).then(revisions => {
         if (active) {
           setLoadedRevisions(revisions)
@@ -324,7 +327,7 @@ export function ReportDetailModal({
       })
     }
     return () => { active = false }
-  }, [open, report.id, report.revisions, revisionReloadKey])
+  }, [open, report.id, revisionReloadKey])
   const uploadInputRef = React.useRef<HTMLInputElement>(null)
   const dashboardImage = images.find(image => image.image_type === 'dashboard')
   React.useEffect(() => { if (open) void reportImageService.getByReport(report.id).then(setImages) }, [open, report.id])
@@ -797,7 +800,7 @@ export function ReportDetailModal({
             <TabsTrigger value="insights">{t('reportInsights')}</TabsTrigger>
             <TabsTrigger value="details">{t('reportDetails')}</TabsTrigger>
             <TabsTrigger value="images">{t('reportImages')}</TabsTrigger>
-            <TabsTrigger value="versions">{t('reportVersions')}</TabsTrigger>
+            <TabsTrigger value="versions" data-testid="report-versions-tab">{t('reportVersions')}</TabsTrigger>
           </TabsList>
           </div>
 
@@ -985,7 +988,7 @@ export function ReportDetailModal({
                   readOnly={true}
                   allowWorkflowActions={true}
                   currentUser={currentUser}
-                  availableRevisions={loadedRevisions.map(r => ({ version: r.version, createdAt: r.created_at }))}
+                  availableRevisions={loadedRevisions.map(revision => ({ version: revision.version, createdAt: revision.created_at }))}
                   className="mt-4"
                 />
               </CardContent>

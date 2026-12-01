@@ -156,6 +156,8 @@ export function ReportsList() {
   const [targetedShift, setTargetedShift] = React.useState<Shift | null>(null)
   const targetRequest = React.useRef<{ shiftId: string; userId: string; promise: Promise<ReportTarget> } | null>(null)
   const handledTarget = React.useRef<string | null>(null)
+  const reportDetailRequest = React.useRef<{ reportId: string; promise: Promise<{ report: Report; shift: Shift | null }> } | null>(null)
+  const handledReportDetail = React.useRef<string | null>(null)
   const [removeTarget, setRemoveTarget] = React.useState<Report | null>(null)
   const [removeImpact, setRemoveImpact] = React.useState<DeletionImpact | null>(null)
   const [loading, setLoading] = React.useState(true)
@@ -375,54 +377,57 @@ export function ReportsList() {
     return () => { active = false }
   }, [clearTargetQuery, currentUser, deepLinkShiftId, loadError, loading, myShiftIds, openReportDetail, t, toast, userLoading])
 
-  const deepLinkReportId = searchParams.get('reports_report_id') || searchParams.get('report_id')
-  const reportDetailRequest = React.useRef<{ reportId: string; promise: Promise<{ report: Report; shift: Shift | null }> } | null>(null)
-  const handledReportDetail = React.useRef<string | null>(null)
-
   React.useEffect(() => {
-    if (!deepLinkReportId) {
+    if (!reportDetailId) {
       handledReportDetail.current = null
       reportDetailRequest.current = null
       return
     }
-    if (loading || userLoading || loadError || !currentUser || handledReportDetail.current === deepLinkReportId) return
-    if (selectedReportState?.id === deepLinkReportId && (targetedShift || shifts.some(s => s.id === selectedReportState.shift_id))) return
+    if (loading || userLoading || loadError || !currentUser || handledReportDetail.current === reportDetailId) return
+    if (selectedReportState?.id === reportDetailId && (targetedShift || shifts.some(shift => shift.id === selectedReportState.shift_id))) return
 
-    if (reportDetailRequest.current?.reportId !== deepLinkReportId) {
-      const existingReport = reports.find(r => r.id === deepLinkReportId) ?? candidateReports.find(r => r.id === deepLinkReportId)
-      const existingShift = existingReport ? (shifts.find(s => s.id === existingReport.shift_id) ?? candidateShifts.find(s => s.id === existingReport.shift_id) ?? null) : null
+    if (reportDetailRequest.current?.reportId !== reportDetailId) {
+      const existingReport = reports.find(report => report.id === reportDetailId)
+        ?? candidateReports.find(report => report.id === reportDetailId)
+      const existingShift = existingReport
+        ? shifts.find(shift => shift.id === existingReport.shift_id)
+          ?? candidateShifts.find(shift => shift.id === existingReport.shift_id)
+          ?? null
+        : null
       reportDetailRequest.current = {
-        reportId: deepLinkReportId,
+        reportId: reportDetailId,
         promise: (async () => {
-          const rep = existingReport ?? await reportService.getById(deepLinkReportId)
-          if (!rep) throw new Error('REPORT_NOT_FOUND')
-          let sh = existingShift ?? shifts.find(s => s.id === rep.shift_id) ?? candidateShifts.find(s => s.id === rep.shift_id) ?? null
-          if (!sh && rep.shift_id) {
-            sh = await shiftService.getById(rep.shift_id).catch(() => null)
-          }
-          return { report: rep, shift: sh }
+          const report = existingReport ?? await reportService.getById(reportDetailId)
+          if (!report) throw new Error('REPORT_NOT_FOUND')
+          const shift = existingShift
+            ?? shifts.find(item => item.id === report.shift_id)
+            ?? candidateShifts.find(item => item.id === report.shift_id)
+            ?? (report.shift_id ? await shiftService.getById(report.shift_id).catch(() => null) : null)
+          if (!shift) throw new Error('REPORT_SHIFT_NOT_FOUND')
+          return { report, shift }
         })(),
       }
     }
 
     let active = true
-    void reportDetailRequest.current.promise.then(({ report: rep, shift: sh }) => {
-      if (!active || handledReportDetail.current === deepLinkReportId) return
-      handledReportDetail.current = deepLinkReportId
-      setSelectedReportState(rep)
+    void reportDetailRequest.current.promise.then(({ report, shift }) => {
+      if (!active || handledReportDetail.current === reportDetailId) return
+      handledReportDetail.current = reportDetailId
+      setSelectedReportState(report)
       setSelectedReportIdentity(identity)
-      if (sh) setTargetedShift(sh)
-    }).catch(err => {
-      if (!active || handledReportDetail.current === deepLinkReportId) return
-      handledReportDetail.current = deepLinkReportId
-      console.warn('Failed to load deep linked report detail', err)
+      setTargetedShift(shift)
+    }).catch(() => {
+      if (!active || handledReportDetail.current === reportDetailId) return
+      handledReportDetail.current = reportDetailId
+      toast({ title: t('error'), description: t('reportTargetUnavailable'), variant: 'destructive' })
+      navigate({ reports_report_id: null, report_id: null }, true)
     })
     return () => { active = false }
-  }, [candidateReports, candidateShifts, currentUser, deepLinkReportId, identity, loadError, loading, reports, selectedReportState?.id, selectedReportState?.shift_id, shifts, targetedShift, userLoading])
+  }, [candidateReports, candidateShifts, currentUser, identity, loadError, loading, navigate, reportDetailId, reports, selectedReportState?.id, selectedReportState?.shift_id, shifts, t, toast, targetedShift, userLoading])
 
   const closeReportModal = () => {
     handledTarget.current = deepLinkShiftId
-    handledReportDetail.current = deepLinkReportId
+    handledReportDetail.current = reportDetailId
     setShowForm(false)
     setSelectedReportState(null)
     setSelectedReportIdentity('')
@@ -671,7 +676,7 @@ export function ReportsList() {
           <div className="flex min-w-0 flex-1 flex-col gap-2 min-[420px]:flex-row min-[420px]:items-center">
             <div className="relative w-full min-w-0 flex-1 md:max-w-sm">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input className="pl-9 bg-background" value={draftFilters.search}
+              <Input className="pl-9 bg-background" value={draftFilters.search} data-testid="reports-search-filter"
                 onChange={event => updateFilters(current => ({ ...current, search: event.target.value }))}
                 onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); applyFilters() } }}
                 placeholder={t('reportSearchPlaceholder')} />
@@ -801,7 +806,7 @@ export function ReportsList() {
           <div>
             <div className="flex items-center gap-2">
               <h2 id="created-reports-heading" className="text-lg font-semibold tracking-tight">{t('createdReports')}</h2>
-              <Badge variant="secondary" className="font-semibold">{reportTotal} báo cáo sau bộ lọc ({filteredReports.length} trang này)</Badge>
+              <Badge variant="secondary" className="font-semibold" data-testid="reports-filtered-total">{reportTotal} báo cáo sau bộ lọc ({filteredReports.length} trang này)</Badge>
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">Danh sách các báo cáo livestream đã lập, cập nhật chỉ số hoặc lưu trữ theo quyền phân cấp.</p>
           </div>
@@ -976,6 +981,7 @@ export function ReportsList() {
                               size="sm"
                               variant={isEditableDraft ? 'secondary' : 'outline'}
                               className="h-7 px-2.5 text-xs font-medium"
+                              data-testid={`report-view-${report.id}`}
                               onClick={() => {
                                 if (isEditableDraft) { setEditingReport(report); setShowForm(true) }
                                 else openReportDetail(report)
@@ -1074,6 +1080,7 @@ export function ReportsList() {
                         size="sm"
                         variant={isEditableDraft ? 'secondary' : 'default'}
                         className="flex-1 text-xs h-8"
+                        data-testid={`report-view-${report.id}`}
                         onClick={() => {
                           if (isEditableDraft) { setEditingReport(report); setShowForm(true) }
                           else openReportDetail(report)
@@ -1113,7 +1120,7 @@ export function ReportsList() {
             </div>
           </>
         ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-testid="reports-cards-grid">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredReports.map(report => {
             const shift = shiftById.get(report.shift_id)
             if (!shift) {
@@ -1265,7 +1272,7 @@ export function ReportsList() {
           </div>}
         </DialogContent>
       </Dialog>
-      {selectedReport && modalShift && <ReportDetailModal open report={selectedReport} shift={modalShift} brands={brands} platforms={platforms} users={users} registrations={registrations} onOpenChange={open => { if (!open) closeReportModal() }} onUpdated={() => { void loadData(); closeReportModal() }} campaigns={campaigns} initialTab={searchParams.get('reports_tab') || searchParams.get('tab') || undefined} />}
+      {selectedReport && modalShift && <ReportDetailModal key={selectedReport.id} open report={selectedReport} shift={modalShift} brands={brands} platforms={platforms} users={users} registrations={registrations} onOpenChange={open => { if (!open) closeReportModal() }} onUpdated={() => { void loadData(); closeReportModal() }} campaigns={campaigns} initialTab={searchParams.get('reports_tab') || searchParams.get('tab') || undefined} />}
       <LifecycleActionDialog open={Boolean(removeTarget)} onOpenChange={open => { if (!open) { setRemoveTarget(null); setRemoveImpact(null) } }} title={removeTarget?.metrics_confirmed ? t('archiveConfirmedReport') : t('deleteUnconfirmedReport')} impact={removeImpact} confirmText={removeTarget?.metrics_confirmed ? t('archive') : t('delete')} onConfirm={removeReport} />
     </div>
   )

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
   ReportExternalProjectionSchema,
   ReportRevisionSnapshotResponseSchema,
 } from '../lib/types/reportRevisionSnapshot.ts'
+
+const reviewComponent = readFileSync(new URL('../components/features/reports/ReportOperationalNotesReview.tsx', import.meta.url), 'utf8')
 
 test('historical revision A preserves approved summary A even when current workflow approves summary B', () => {
   // Revision A snapshot with approved summary A
@@ -80,6 +83,11 @@ test('historical revision A preserves approved summary A even when current workf
   }
 })
 
+test('external preview renders approved summary only from the selected immutable revision projection', () => {
+  assert.match(reviewComponent, /externalProjection\.operationalSummary\?\.content\s*&&/u)
+  assert.doesNotMatch(reviewComponent, /workflowSummary\?\.workflowState\s*===\s*'approved'[\s\S]{0,120}\{workflowSummary\.content\}/u)
+})
+
 test('correction-requested revision omits unapproved summary content while prior revisions remain intact', () => {
   // Revision 1: Approved summary
   const rev1 = {
@@ -109,6 +117,39 @@ test('correction-requested revision omits unapproved summary content while prior
 
   assert.equal(parseRev1.data.operationalSummary?.content, 'Approved summary v1')
   assert.equal(parseRev2.data.operationalSummary, null, 'Correction-requested revision must have null operationalSummary')
+})
+
+test('draft external projections preserve missing nullable report metrics', () => {
+  const draftProjection = {
+    schemaVersion: 1,
+    reportId: 'rep-draft-001',
+    revisionVersion: 0,
+    status: 'draft',
+    metrics: {
+      revenue: null,
+      orders: null,
+      peakViewer: null,
+      averageViewer: null,
+      gmv: null,
+      viewers: null,
+      productClicks: null,
+      ctr: null,
+      cvr: null,
+      averageOrderValue: null,
+      liveDurationMinutes: null,
+      dashboardPlatform: 'other',
+    },
+    operationalSummary: null,
+  }
+
+  const parsed = ReportExternalProjectionSchema.safeParse(draftProjection)
+  assert.ok(parsed.success, 'A valid draft projection may have no submitted metrics')
+  if (parsed.success) {
+    assert.equal(parsed.data.metrics.revenue, null)
+    assert.equal(parsed.data.metrics.orders, null)
+    assert.equal(parsed.data.metrics.peakViewer, null)
+    assert.equal(parsed.data.metrics.averageViewer, null)
+  }
 })
 
 test('missing projection fails closed when audience is external', () => {

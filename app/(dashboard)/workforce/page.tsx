@@ -39,6 +39,7 @@ import { WorkforceIndividualView } from '@/components/features/workforce/Workfor
 import { WorkforceLeaderboard } from '@/components/features/workforce/WorkforceLeaderboard'
 import { AttendanceEvidenceReviewPanel } from '@/components/features/workforce/AttendanceEvidenceReviewPanel'
 import { CancellationCompensationPanel } from '@/components/features/workforce/CancellationCompensationPanel'
+import { WorkforceIncidentSummaryPanel } from '@/components/features/workforce/WorkforceIncidentSummaryPanel'
 import { useShiftChangeRefresh } from '@/lib/hooks/useShiftChangeRefresh'
 import { parseWorkforceYearDraft } from '@/lib/workforce/workforcePeriod'
 import { useListPagination } from '@/lib/hooks/useListPagination'
@@ -176,6 +177,12 @@ function WorkforceWorkspace({ currentUser, canViewTeam }: { currentUser: Busines
           </p>
         </div>
 
+        <WorkforceIncidentSummaryPanel
+          currentUser={currentUser}
+          initialPeriod={period}
+          initialRole={roleParam ?? 'all'}
+        />
+
         <WorkforceIndividualView
           key={`${myStaffId}:${role}:${period}`}
           staffId={myStaffId}
@@ -278,6 +285,14 @@ function WorkforceWorkspace({ currentUser, canViewTeam }: { currentUser: Busines
           </div>
         )}
       </div>
+
+      {/* Workforce Incident Summary Panel */}
+      <WorkforceIncidentSummaryPanel
+        currentUser={currentUser}
+        initialPeriod={period}
+        initialRole={roleParam ?? 'all'}
+        onSelectStaff={handleDrilldownStaff}
+      />
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">

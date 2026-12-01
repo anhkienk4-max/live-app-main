@@ -762,7 +762,7 @@ test('Drive probe is admin-only, feature-disabled by default, rate-limited, audi
     storage: storageState.storage as never,
   })
   const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'upload_readback' }),
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' }, body: JSON.stringify({ mode: 'upload_readback' }),
   }))
   assert.equal(response.status, 200)
   const result = await response.json() as Record<string, unknown>
@@ -782,7 +782,7 @@ test('Drive probe is admin-only, feature-disabled by default, rate-limited, audi
     storage: { ...storageState.storage, async getMetadata() { calls += 1; throw new Error('not reached') } } as never,
   })
   assert.equal((await off(new Request('https://example.test/api/internal/storage-drive-probe', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'upload_readback' }),
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' }, body: JSON.stringify({ mode: 'upload_readback' }),
   }))).status, 404)
   const denied = createOperationalStorageDriveProbeHandler({
     env: { RC19_STORAGE_DRIVE_PROBE_ENABLED: 'true' }, createClient: () => { throw new Error('not reached') },
@@ -790,9 +790,78 @@ test('Drive probe is admin-only, feature-disabled by default, rate-limited, audi
     storage: storageState.storage as never,
   })
   assert.equal((await denied(new Request('https://example.test/api/internal/storage-drive-probe', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'metadata' }),
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' }, body: JSON.stringify({ mode: 'metadata' }),
   }))).status, 403)
   assert.equal(calls, 0)
+})
+
+test('Drive probe fails closed for wrong or missing provider MIME and size even when bytes match', async () => {
+  const bytes = new TextEncoder().encode('ADA Ops RC19 synthetic Drive probe. No business or personal data.\n')
+  for (const metadataOverride of [
+    { mime_type: 'application/pdf' },
+    { mime_type: undefined },
+    { size_bytes: bytes.byteLength + 1 },
+    { size_bytes: undefined },
+  ]) {
+    const storageState = probeStorage(bytes, metadataOverride)
+    const dbState = probeClient(true)
+    const handler = createOperationalStorageDriveProbeHandler({
+      env: { RC19_STORAGE_DRIVE_PROBE_ENABLED: 'true' },
+      createClient: () => dbState.client,
+      resolveUser: async () => ({ id: 'admin-auth', systemPermission: 'admin', businessUserId: 'admin' }),
+      storage: storageState.storage as never,
+    })
+    const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' }, body: JSON.stringify({ mode: 'upload_readback' }),
+    }))
+    assert.equal(response.status, 502)
+    const result = await response.json()
+    assert.equal(result.ok, false)
+    assert.equal(result.error.code, 'STORAGE_PROBE_READBACK_MISMATCH')
+    assert.equal(result.readback_verified, false)
+    assert.equal(result.cleanup_status, 'trashed')
+    assert.equal(storageState.uploads, 1)
+    assert.equal(dbState.updated[0]?.status, 'failed')
+    assert.equal(dbState.updated[0]?.readback_verified, false)
+  }
+})
+
+test('Drive probe rejects missing or foreign Origin and invalid JSON shapes before DB/provider work', async () => {
+  let resolverCalls = 0
+  let dbCalls = 0
+  let providerCalls = 0
+  const handler = createOperationalStorageDriveProbeHandler({
+    env: { RC19_STORAGE_DRIVE_PROBE_ENABLED: 'true' },
+    resolveUser: async () => {
+      resolverCalls += 1
+      return { id: 'admin-auth', systemPermission: 'admin', businessUserId: 'admin' }
+    },
+    createClient: () => { dbCalls += 1; throw new Error('DB_NOT_EXPECTED') },
+    storage: {
+      async getMetadata() { providerCalls += 1; throw new Error('PROVIDER_NOT_EXPECTED') },
+    } as never,
+  })
+  for (const origin of [undefined, 'null', 'https://foreign.example', 'https://example.test, https://foreign.example']) {
+    const headers = new Headers({ 'Content-Type': 'application/json' })
+    if (origin !== undefined) headers.set('Origin', origin)
+    const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
+      method: 'POST', headers, body: JSON.stringify({ mode: 'upload_readback' }),
+    }))
+    assert.equal(response.status, 403)
+    assert.equal((await response.json()).error.code, 'STORAGE_PROBE_ORIGIN_INVALID')
+    assert.equal(response.headers.get('Cache-Control'), 'no-store')
+  }
+  assert.equal(resolverCalls, 0)
+  for (const body of [null, [], {}, 'metadata', { mode: 'other' }]) {
+    const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' }, body: JSON.stringify(body),
+    }))
+    assert.equal(response.status, 400)
+    assert.equal((await response.json()).error.code, 'STORAGE_PROBE_REQUEST_INVALID')
+  }
+  assert.equal(resolverCalls, 5)
+  assert.equal(dbCalls, 0)
+  assert.equal(providerCalls, 0)
 })
 
 function operationalClient() {
@@ -891,7 +960,7 @@ function probeClient(allowed: boolean) {
   return { client: client as unknown as SupabaseClient, updated }
 }
 
-function probeStorage(bytes: Uint8Array) {
+function probeStorage(bytes: Uint8Array, metadataOverride: { mime_type?: string; size_bytes?: number } = {}) {
   let trashed = false
   let uploads = 0
   const storage = {
@@ -901,7 +970,8 @@ function probeStorage(bytes: Uint8Array) {
         capabilities: { canAddChildren: true }, trashed: false,
       }
       return { id: reference.external_file_id, kind: 'file' as const,
-        parent_ids: ['1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P'], trashed }
+        parent_ids: ['1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P'], trashed,
+        mime_type: 'text/plain', size_bytes: bytes.byteLength, ...metadataOverride }
     },
     async upload(input: FileUploadInput) {
       uploads += 1

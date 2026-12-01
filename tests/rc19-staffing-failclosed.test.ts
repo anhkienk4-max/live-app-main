@@ -43,3 +43,12 @@ test('server-committed registration changes broadcast a same-tab refresh even if
   assert.match(source, /localStorage\.setItem\(`\$\{SHIFT_DATA_CHANGED_EVENT\}:storage`/)
   assert.match(source, /setSnapshot\(null\)/)
 })
+
+test('segment candidate scope must be selected before RPC and invalidate prior results', () => {
+  assert.match(source, /candidateSegmentReady = segmentReadReady && !segmentReadFailed/)
+  assert.match(source, /candidateKey = JSON\.stringify\(\[scope, shift\.version \?\? null, role, selectedSegmentId \?\? null, candidateSegmentReady/)
+  assert.match(source, /!hasCurrentSnapshot \|\| !candidateSegmentReady \|\| getAuthMode\(\) !== 'supabase'/)
+  assert.match(source, /readStaffingCandidates\(\{ shiftId: shift\.id, staffingSegmentId: selectedSegmentId/)
+  assert.match(source, /reg\.staffing_segment_id === selectedSegment\.id && reg\.operational_role === role/)
+  assert.match(source, /setStaffingSegmentId\(event\.target\.value\); setCandidatePage\(1\); setUserId\(''\); setDecision\(null\)/)
+})

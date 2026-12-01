@@ -144,7 +144,7 @@ export interface StaffAssignmentVerification {
   assignment_verified: boolean
   is_exception: boolean
   requires_exception_approval: boolean
-  matched_source: 'shift_roster' | 'shift_registration' | 'swap_request' | 'unverified_exception'
+  matched_source: 'shift_roster' | 'shift_registration' | 'replacement_receipt' | 'swap_request' | 'unverified_exception'
   exception_reason: string | null
 }
 
@@ -279,6 +279,9 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
       if (e instanceof RequestBodyError) return fail(e.code, e.status)
       if (e instanceof z.ZodError) return fail('WORKFORCE_REQUEST_INVALID', 400)
       if (e instanceof Error) {
+        if (e.message.includes('WORKFORCE_HISTORICAL_ACTUAL_OVERLAP')) {
+          return fail('WORKFORCE_HISTORICAL_ACTUAL_OVERLAP', 409)
+        }
         if (e.message.includes('WORKFORCE_APPROVED_STAFF_OVERLAP')) {
           return fail('WORKFORCE_APPROVED_STAFF_OVERLAP', 409)
         }
@@ -687,14 +690,14 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             client.from('shift_registrations')
               .select('id,user_id,operational_role,status')
               .eq('shift_id', action.shift_id)
-              .in('status', ['approved', 'manually_assigned']),
+              .in('status', ['approved', 'manually_assigned', 'removed']),
             client.from('swap_requests')
               .select('id,requester_id,counterpart_id,replacement_staff_id,source_shift_id,target_shift_id,shift_id,operational_role,mode,status,deleted_at')
               .or(`source_shift_id.eq.${action.shift_id},target_shift_id.eq.${action.shift_id},shift_id.eq.${action.shift_id}`),
           ])
           if (regsRes?.error || swapsRes?.error) return fail('WORKFORCE_SCOPE_LOOKUP_FAILED', 503)
 
-          const verification = resolveStaffAssignmentVerification({
+          let verification = resolveStaffAssignmentVerification({
             shiftId: action.shift_id,
             staffId: action.staff_id,
             operationalRole: action.operational_role,
@@ -702,6 +705,53 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             registrations: regsRes.data ?? [],
             swaps: swapsRes.data ?? [],
           })
+
+          // A removed registration can only create historical actual after the
+          // shift completes and an authenticated Admin validates its immutable
+          // replacement receipt, exact assignment, staff, role, segment and
+          // handover interval in PostgreSQL. Leaders retain the existing
+          // active-assignment path and receive no authority over this exception.
+          if (!verification.assignment_verified && action.assignment_id && action.event_kind === 'worked'
+            && shift.data.status === 'completed') {
+            const removedAssignment = (regsRes.data ?? []).find(registration =>
+              registration.id === action.assignment_id && registration.user_id === action.staff_id
+              && registration.operational_role === action.operational_role && registration.status === 'removed')
+            if (removedAssignment) {
+              const session = deps.createScopeClient
+                ? await deps.createScopeClient(request)
+                : await (await import('@/lib/supabase/server')).createClient()
+              const historical = await session.rpc('rc19_d1_historical_actual_registration_valid', {
+                p_shift_id: action.shift_id,
+                p_assignment_id: action.assignment_id,
+                p_staff_id: action.staff_id,
+                p_operational_role: action.operational_role,
+                p_actual_start_at: action.actual_start_at,
+                p_actual_end_at: action.actual_end_at,
+              })
+              if (historical.error) {
+                if (historical.error.code === '42501') return fail('WORKFORCE_HISTORICAL_ASSIGNMENT_NOT_AUTHORIZED', 403)
+                return fail('WORKFORCE_HISTORICAL_ASSIGNMENT_VALIDATION_UNAVAILABLE', 503)
+              }
+              if (historical.data !== true) return fail('WORKFORCE_HISTORICAL_ASSIGNMENT_INVALID', 409)
+              const { data: existingIntervals, error: intervalError } = await client.from('workforce_actual_segments')
+                .select('id')
+                .eq('assignment_id', action.assignment_id)
+                .eq('staff_id', action.staff_id)
+                .eq('event_kind', 'worked')
+                .lt('actual_start_at', action.actual_end_at!)
+                .gt('actual_end_at', action.actual_start_at!)
+                .limit(1)
+              if (intervalError) return fail('WORKFORCE_HISTORICAL_ASSIGNMENT_VALIDATION_UNAVAILABLE', 503)
+              if (existingIntervals?.length) return fail('WORKFORCE_HISTORICAL_ACTUAL_OVERLAP', 409)
+              verification = {
+                assignment_verified: true,
+                is_exception: false,
+                requires_exception_approval: false,
+                matched_source: 'replacement_receipt',
+                exception_reason: null,
+              }
+            }
+          }
 
           if (action.coverage_kind === 'planned') {
             if (!verification.assignment_verified) {
@@ -756,6 +806,8 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             actual_end_at: action.actual_end_at, evidence_note: storedEvidenceNote,
             created_by: actor, review_status: 'draft',
           }).select('id,shift_id,review_status,version').single()
+          if (error?.message?.includes('WORKFORCE_HISTORICAL_ACTUAL_OVERLAP'))
+            return fail('WORKFORCE_HISTORICAL_ACTUAL_OVERLAP', 409)
           if (error) return fail('WORKFORCE_ACTUAL_CONFLICT_OR_INVALID', 409)
 
           return Response.json({
@@ -831,14 +883,14 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             client.from('shift_registrations')
               .select('id,user_id,operational_role,status')
               .eq('shift_id', current.shift_id)
-              .in('status', ['approved', 'manually_assigned']),
+              .in('status', ['approved', 'manually_assigned', 'removed']),
             client.from('swap_requests')
               .select('id,requester_id,counterpart_id,replacement_staff_id,source_shift_id,target_shift_id,shift_id,operational_role,mode,status,deleted_at')
               .or(`source_shift_id.eq.${current.shift_id},target_shift_id.eq.${current.shift_id},shift_id.eq.${current.shift_id}`),
           ])
           if (regsRes?.error || swapsRes?.error) return fail('WORKFORCE_SCOPE_LOOKUP_FAILED', 503)
 
-          const verification = resolveStaffAssignmentVerification({
+          let verification = resolveStaffAssignmentVerification({
             shiftId: current.shift_id,
             staffId: current.staff_id,
             operationalRole: current.operational_role,
@@ -847,6 +899,33 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             swaps: swapsRes.data ?? [],
           })
 
+          const removedAssignment = current.assignment_id
+            ? (regsRes.data ?? []).find(registration => registration.id === current.assignment_id
+              && registration.user_id === current.staff_id
+              && registration.operational_role === current.operational_role
+              && registration.status === 'removed')
+            : undefined
+          if (removedAssignment && current.event_kind === 'worked' && action.decision === 'approved') {
+            const session = deps.createScopeClient
+              ? await deps.createScopeClient(request)
+              : await (await import('@/lib/supabase/server')).createClient()
+            const historical = await session.rpc('rc19_d1_historical_actual_assignment_valid', {
+              p_actual_id: current.id,
+            })
+            if (historical.error) {
+              if (historical.error.code === '42501') return fail('WORKFORCE_HISTORICAL_ASSIGNMENT_NOT_AUTHORIZED', 403)
+              return fail('WORKFORCE_HISTORICAL_ASSIGNMENT_VALIDATION_UNAVAILABLE', 503)
+            }
+            if (historical.data !== true) return fail('WORKFORCE_HISTORICAL_ASSIGNMENT_INVALID', 409)
+            verification = {
+              assignment_verified: true,
+              is_exception: false,
+              requires_exception_approval: false,
+              matched_source: 'replacement_receipt',
+              exception_reason: null,
+            }
+          }
+
           // Planned coverage without verified assignment CAN NEVER be approved
           if (current.coverage_kind === 'planned' && !verification.assignment_verified) {
             return fail('WORKFORCE_PLANNED_STAFF_UNSCHEDULED', 409)
@@ -854,11 +933,15 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
 
           // Clock events are immutable evidence, separate from the supervisor-approved minute interval.
           if (current.event_kind === 'worked' && current.coverage_kind === 'planned') {
-            const attendance = await client.from('self_attendance_events')
+            let attendanceQuery = client.from('self_attendance_events')
               .select('event_kind')
               .eq('shift_id', current.shift_id)
               .eq('staff_id', current.staff_id)
               .eq('operational_role', current.operational_role)
+            attendanceQuery = current.assignment_id
+              ? attendanceQuery.eq('assignment_id', current.assignment_id)
+              : attendanceQuery.is('assignment_id', null)
+            const attendance = await attendanceQuery
             if (attendance.error) return fail('SELF_ATTENDANCE_REVIEW_UNAVAILABLE', 503)
             const kinds = new Set((attendance.data ?? []).map(event => event.event_kind))
             if (!kinds.has('check_in') || !kinds.has('check_out'))
@@ -912,6 +995,9 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
           .eq('review_status', 'draft').select('id,review_status,version').maybeSingle()
 
         if (error) {
+          if (error.message?.includes('WORKFORCE_HISTORICAL_ACTUAL_OVERLAP')) {
+            return fail('WORKFORCE_HISTORICAL_ACTUAL_OVERLAP', 409)
+          }
           if (error.message?.includes('WORKFORCE_APPROVED_STAFF_OVERLAP')) {
             return fail('WORKFORCE_APPROVED_STAFF_OVERLAP', 409)
           }

@@ -244,3 +244,89 @@ test('Export bundle RPC is actor-bound, Brand-scoped and cannot grant direct Dat
   assert.match(sql, /rc19_report_export_audit[\s\S]*?report_count[\s\S]*?export_kind/i)
   assert.doesNotMatch(sql, /CREATE POLICY|GRANT SELECT ON public\.(reports|report_revisions|report_images|live_report_images|stored_files)/i)
 })
+
+
+// External revision export uses real XLSX serialization and never current
+// report fields, even though the export authority bundle contains them.
+function externalRevisionClient(options: { revision?: number; projectionPatch?: Record<string, unknown>; snapshotPatch?: Record<string, unknown>; deny?: boolean; revoked?: boolean } = {}) {
+  const rpcCalls: Array<{ name: string; args?: Record<string, unknown> }> = []
+  const revision = options.revision ?? 4
+  const client = {
+    rpc: async (name: string, args?: Record<string, unknown>) => {
+      rpcCalls.push({ name, args })
+      if (name === 'rc19_export_report_bundle') return options.deny
+        ? { data: null, error: { code: '42501' } }
+        : { data: { reports: [{ id: 'r1', shift_id: 's1', revenue: 9999, final_recap: 'PRIVATE-NOTE' }],
+          shifts: [{ id: 's1', brand_id: 'brand-a', host_id: 'PRIVATE-STAFF' }] }, error: null }
+      if (name === 'rc19_current_leader_brand_ids') return { data: options.revoked ? [] : ['brand-a'], error: null }
+      if (name === 'get_report_revision_sources_v1') return { data: {
+        kind: 'revision', audience: 'external', reportId: 'r1', revisionId: 'rev-' + revision,
+        revisionVersion: revision, createdAt: '2026-12-01T00:00:00Z',
+        externalProjection: { schemaVersion: 1, reportId: 'r1', revisionVersion: revision, status: 'confirmed',
+          metrics: { revenue: revision * 100, orders: 2, peakViewer: 3, averageViewer: 1, gmv: null, viewers: null,
+            productClicks: null, ctr: null, cvr: null, averageOrderValue: null, liveDurationMinutes: null, dashboardPlatform: 'TikTok' },
+          operationalSummary: { version: revision, content: 'Approved revision ' + revision },
+          ...options.projectionPatch },
+        ...options.snapshotPatch,
+      }, error: null }
+      throw Error('unexpected RPC ' + name)
+    },
+  } as unknown as SupabaseClient
+  return { client, rpcCalls }
+}
+test('external revision export downloads exact historical A/B values and never current or personnel content', async () => {
+  for (const version of [4, 6]) {
+    const { client, rpcCalls } = externalRevisionClient({ revision: version })
+    const response = await staticHandler(leader('leader-a'), client).POST(request({
+      kind: 'external_revision', report_ids: ['r1'], revision_version: version,
+    }))
+    assert.equal(response.status, 200)
+    assert.match(response.headers.get('Content-Disposition') ?? '', new RegExp('external_v' + version + '\\.xlsx'))
+    const workbook = XLSX.read(new Uint8Array(await response.arrayBuffer()), { type: 'array' })
+    assert.deepEqual(workbook.SheetNames, ['External Revision'])
+    const rows = XLSX.utils.sheet_to_json<Row>(workbook.Sheets['External Revision'])
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].Revision, version)
+    assert.equal(rows[0].Revenue, version * 100)
+    assert.equal(rows[0]['Approved Operational Summary'], 'Approved revision ' + version)
+    assert.doesNotMatch(JSON.stringify(rows), /PRIVATE-NOTE|PRIVATE-STAFF|9999/)
+    assert.deepEqual(rpcCalls.map(c => c.name), ['rc19_export_report_bundle', 'get_report_revision_sources_v1', 'rc19_current_leader_brand_ids'])
+    assert.deepEqual(rpcCalls[1].args, { p_report_id: 'r1', p_revision_version: version, p_audience: 'external' })
+  }
+})
+test('external revision rejects missing revision, forged scope, mismatched or extra internal snapshot data', async () => {
+  for (const payload of [
+    { kind: 'external_revision', report_ids: ['r1'] },
+    { kind: 'external_revision', report_ids: ['r1', 'r2'], revision_version: 4 },
+    { kind: 'report', report_ids: ['r1'], revision_version: 4 },
+    { kind: 'external_revision', report_ids: ['r1'], revision_version: 4, audience: 'internal' },
+  ]) {
+    const { client, rpcCalls } = externalRevisionClient()
+    const response = await staticHandler(admin, client).POST(request(payload))
+    assert.equal(response.status, 400)
+    assert.equal(rpcCalls.length, 0)
+  }
+  for (const options of [
+    { revision: 6 },
+    { projectionPatch: { reportId: 'other-report' } },
+    { projectionPatch: { revisionVersion: 9 } },
+    { projectionPatch: { sourceSnapshot: { note: 'PRIVATE-NOTE' } } },
+    { snapshotPatch: { sourceSnapshot: { note: 'PRIVATE-NOTE' } } },
+  ]) {
+    const { client } = externalRevisionClient(options)
+    const response = await staticHandler(admin, client).POST(request({ kind: 'external_revision', report_ids: ['r1'], revision_version: 4 }))
+    assert.equal(response.status, 502)
+    assert.doesNotMatch(await response.text(), /PRIVATE-NOTE/)
+  }
+})
+test('external revision rejects Member, wrong Brand and revoked export scope', async () => {
+  const payload = { kind: 'external_revision', report_ids: ['r1'], revision_version: 4 }
+  for (const [actor, options, status] of [
+    [member, {}, 403], [leader('leader-a'), { deny: true }, 403], [leader('leader-a'), { revoked: true }, 409],
+  ] as const) {
+    const { client } = externalRevisionClient(options)
+    const response = await staticHandler(actor, client).POST(request(payload))
+    assert.equal(response.status, status)
+    assert.equal(response.headers.get('Content-Disposition'), null)
+  }
+})

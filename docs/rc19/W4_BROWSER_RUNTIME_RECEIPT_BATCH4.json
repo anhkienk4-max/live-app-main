@@ -1,0 +1,156 @@
+{
+  "schema": "rc19-w4-browser-scoped-receipt/v1",
+  "run_id": 46284048043,
+  "artifact_id": 15319526381,
+  "artifact_sha256": "7f8f9ac9afd1d511a9f3beeba6b406479ece17576a0b9fce9f8a5e5f88ad86ee",
+  "acceptance_json_sha256": "589ebca301937aeece778f62ac7f534dfede8a15ac2fb1bfe58ba1dd4871cc1c",
+  "application_sha": "1d57a8f43fbfdc6f2b8172d94fdfa9ec8d892519",
+  "harness_sha": "6fdc6525159c76cf3ee4387b2bdab37bd09bf885",
+  "caller_sha": "7b17253ded6f5a398221e87206ba9baa41b8f1ce",
+  "runtime_marker": "RC19_W4_APPLICATION_46284048043_1",
+  "status": "SCOPED_PASS",
+  "browser_count": 18,
+  "interactions": 52,
+  "failed": 0,
+  "skipped": 0,
+  "flaky": 0,
+  "backend_pass": 20,
+  "scope": "Actual authenticated browser diagnostic and case-specific independent readback; not original full Delta D criteria or strict acceptance.",
+  "cases": [
+    {
+      "case_id": "BROWSER-AUTH-01",
+      "interactions": 1,
+      "status": "PASS",
+      "postgres_readback": "passed",
+      "matches_expected": true
+    },
+    {
+      "case_id": "CALENDAR-DETAIL-01",
+      "interactions": 2,
+      "status": "PASS",
+      "postgres_readback": "passed",
+      "matches_expected": true
+    },
+    {
+      "case_id": "REPORT-WORKSPACE-01",
+      "interactions": 2,
+      "status": "PASS",
+      "postgres_readback": "passed",
+      "matches_expected": true
+    },
+    {
+      "case_id": "SWAP-01",
+      "interactions": 4,
+      "status": "PASS",
+      "postgres_readback": "passed",
+      "matches_expected": true
+    },
+    {
+      "case_id": "SWAP-03",
+      "interactions": 4,
+      "status": "PASS",
+      "postgres_readback": "passed",
+      "matches_expected": true
+    },
+    {
+      "case_id": "SWAP-04",
+      "interactions": 4,
+      "status": "PASS",
+      "postgres_readback": "passed",
+      "matches_expected": true
+    },
+    {
+      "case_id": "D03",
+      "interactions": 2,
+      "status": "PASS",
+      "postgres_readback": "passed",
+      "matches_expected": true
+    },
+    {
+      "case_id": "D05",
+      "interactions": 4,
+      "status": "PASS",
+      "postgres_readback": "passed",
+      "matches_expected": true
+    },
+    {
+      "case_id": "D06",
+      "interactions": 3,
+      "status": "PASS",
+      "postgres_readback": "passed",
+      "matches_expected": true
+    },
+    {
+      "case_id": "D07 & D09",
+      "interactions": 2,
+      "status": "PASS",
+      "postgres_readback": "passed",
+      "matches_expected": true
+    },
+    {
+      "case_id": "D08",
+      "interactions": 2,
+      "status": "PASS",
+      "postgres_readback": "passed",
+      "matches_expected": true
+    },
+    {
+      "case_id": "D01",
+      "interactions": 2,
+      "status": "PASS",
+      "postgres_readback": "passed",
+      "matches_expected": true
+    },
+    {
+      "case_id": "D02",
+      "interactions": 2,
+      "status": "PASS",
+      "postgres_readback": "passed",
+      "matches_expected": true
+    },
+    {
+      "case_id": "D04",
+      "interactions": 2,
+      "status": "PASS",
+      "postgres_readback": "passed",
+      "matches_expected": true
+    },
+    {
+      "case_id": "D10",
+      "interactions": 2,
+      "status": "PASS",
+      "postgres_readback": "passed",
+      "matches_expected": true
+    },
+    {
+      "case_id": "D11",
+      "interactions": 8,
+      "status": "PASS",
+      "postgres_readback": "passed",
+      "matches_expected": true
+    },
+    {
+      "case_id": "CALENDAR-STAFFING-01",
+      "interactions": 2,
+      "status": "PASS",
+      "postgres_readback": "passed",
+      "matches_expected": true
+    },
+    {
+      "case_id": "PAY-01",
+      "interactions": 4,
+      "status": "PASS",
+      "postgres_readback": "passed",
+      "matches_expected": true
+    }
+  ],
+  "limitations": [
+    "Overall application report BLOCKED; original D01–D11 business criteria remain blocked in business_cases.",
+    "D01/D02 prior fixture code could reset completed status; no proof this occurred. Guard corrected in 3b833d4c1259f4fa707eb95daa3612deb775a42c; affected cases require runtime rerun.",
+    "D11 disposable Supabase storage does not prove real Drive G11.",
+    "No final exact-SHA acceptance or production authorization."
+  ],
+  "full_04_05": false,
+  "full_06_03": false,
+  "credentials_included": false
+}

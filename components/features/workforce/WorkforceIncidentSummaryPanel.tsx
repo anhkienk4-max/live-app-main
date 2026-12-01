@@ -25,7 +25,15 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
   shiftIncidentService,
+  type StaffIncidentSummary,
   type WorkforceIncidentSummary,
 } from '@/lib/services/shiftIncidentService'
 
@@ -60,6 +68,12 @@ export function WorkforceIncidentSummaryPanel({
 
   // Filter states (8 filters required by Delta D Task 5)
   const [period, setPeriod] = React.useState(initialPeriod || currentMonth)
+  const [prevInitialPeriod, setPrevInitialPeriod] = React.useState(initialPeriod)
+  if (initialPeriod !== prevInitialPeriod) {
+    setPrevInitialPeriod(initialPeriod)
+    setPeriod(initialPeriod || currentMonth)
+  }
+  const [selectedStaffForDrilldown, setSelectedStaffForDrilldown] = React.useState<StaffIncidentSummary | null>(null)
   const [employeeId, setEmployeeId] = React.useState(isMember && currentUser?.id ? currentUser.id : '')
   const [role, setRole] = React.useState(initialRole || 'all')
   const [brandId, setBrandId] = React.useState('all')
@@ -362,7 +376,7 @@ export function WorkforceIncidentSummaryPanel({
           {/* Key Metric Cards: 7 distinct operational breakdown cards */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5">
             {/* Card 1: Total Incidents */}
-            <Card className="shadow-2xs">
+            <Card className="shadow-2xs" data-testid="metric-total-incidents">
               <CardHeader className="p-2.5 pb-1">
                 <CardTitle className="text-xs font-medium text-muted-foreground">
                   {isVi ? 'Tổng sự cố' : 'Total Incidents'}
@@ -396,7 +410,7 @@ export function WorkforceIncidentSummaryPanel({
             </Card>
 
             {/* Card 3: Punctuality (Late / Early Leave) */}
-            <Card className="shadow-2xs">
+            <Card className="shadow-2xs" data-testid="metric-punctuality">
               <CardHeader className="p-2.5 pb-1">
                 <CardTitle className="text-xs font-medium text-amber-600">
                   {isVi ? 'Đúng giờ (Trễ/Về sớm)' : 'Punctuality'}
@@ -413,7 +427,7 @@ export function WorkforceIncidentSummaryPanel({
             </Card>
 
             {/* Card 4: Approved Adjustments (Pass / Swap / Reassignment) */}
-            <Card className="shadow-2xs">
+            <Card className="shadow-2xs" data-testid="metric-adjustments">
               <CardHeader className="p-2.5 pb-1">
                 <CardTitle className="text-xs font-medium text-blue-600">
                   {isVi ? 'Điều chỉnh hợp lệ' : 'Adjustments'}
@@ -430,7 +444,7 @@ export function WorkforceIncidentSummaryPanel({
             </Card>
 
             {/* Card 5: Approved Leave (Authorized Absence) */}
-            <Card className="shadow-2xs">
+            <Card className="shadow-2xs" data-testid="metric-authorized-leave">
               <CardHeader className="p-2.5 pb-1">
                 <CardTitle className="text-xs font-medium text-sky-600">
                   {isVi ? 'Nghỉ phép có phép' : 'Authorized Leave'}
@@ -447,7 +461,7 @@ export function WorkforceIncidentSummaryPanel({
             </Card>
 
             {/* Card 6: Verified Late Minutes */}
-            <Card className="shadow-2xs">
+            <Card className="shadow-2xs" data-testid="metric-late-minutes">
               <CardHeader className="p-2.5 pb-1">
                 <CardTitle className="text-xs font-medium text-muted-foreground">
                   {isVi ? 'Phút trễ xác minh' : 'Late Minutes'}
@@ -464,7 +478,7 @@ export function WorkforceIncidentSummaryPanel({
             </Card>
 
             {/* Card 7: Affected Staff & Shifts */}
-            <Card className="shadow-2xs">
+            <Card className="shadow-2xs" data-testid="metric-coverage">
               <CardHeader className="p-2.5 pb-1">
                 <CardTitle className="text-xs font-medium text-muted-foreground">
                   {isVi ? 'Độ phủ ca / NS' : 'Coverage'}
@@ -588,19 +602,20 @@ export function WorkforceIncidentSummaryPanel({
                           )}
                         </td>
                         <td className="px-3 py-2 text-right">
-                          {onSelectStaff && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 px-2 text-[11px]"
-                              onClick={() => onSelectStaff(staff.staffId)}
-                              data-testid={`drilldown-staff-btn-${staff.staffId}`}
-                            >
-                              {isVi ? 'Chi tiết' : 'Drilldown'}
-                              <ArrowRight className="ml-1 h-3 w-3" />
-                            </Button>
-                          )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-[11px]"
+                            onClick={() => {
+                              setSelectedStaffForDrilldown(staff)
+                              onSelectStaff?.(staff.staffId)
+                            }}
+                            data-testid={`drilldown-staff-btn-${staff.staffId}`}
+                          >
+                            {isVi ? 'Chi tiết' : 'Drilldown'}
+                            <ArrowRight className="ml-1 h-3 w-3" />
+                          </Button>
                         </td>
                       </tr>
                     ))}
@@ -609,6 +624,109 @@ export function WorkforceIncidentSummaryPanel({
               </div>
             )}
           </div>
+
+          {/* Employee Incident Drilldown Modal */}
+          <Dialog
+            open={Boolean(selectedStaffForDrilldown)}
+            onOpenChange={(open) => !open && setSelectedStaffForDrilldown(null)}
+          >
+            <DialogContent
+              className="sm:max-w-xl"
+              data-testid="staff-incident-drilldown-modal"
+            >
+              <DialogHeader>
+                <DialogTitle className="text-base font-semibold">
+                  {isVi ? 'Chi tiết sự cố nhân sự' : 'Staff Incident Drilldown'}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">
+                  {selectedStaffForDrilldown ? `${selectedStaffForDrilldown.staffName} (${selectedStaffForDrilldown.staffId})` : ''}
+                </DialogDescription>
+              </DialogHeader>
+
+              {selectedStaffForDrilldown && (
+                <div className="space-y-4 py-2 text-xs">
+                  {/* Summary badges */}
+                  <div className="grid grid-cols-4 gap-2 rounded-lg bg-slate-50 p-2.5 text-center">
+                    <div>
+                      <div className="text-[10px] text-muted-foreground">{isVi ? 'Vai trò' : 'Role'}</div>
+                      <div className="font-semibold capitalize text-foreground">{selectedStaffForDrilldown.role || '—'}</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-muted-foreground">{isVi ? 'Tổng sự cố' : 'Total'}</div>
+                      <div className="font-semibold text-foreground">{selectedStaffForDrilldown.totalIncidents}</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-muted-foreground">{isVi ? 'Vi phạm xác nhận' : 'Violations'}</div>
+                      <div className="font-semibold text-rose-600">{selectedStaffForDrilldown.skipCount + selectedStaffForDrilldown.absentCount}</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-muted-foreground">{isVi ? 'Phút trễ' : 'Late Mins'}</div>
+                      <div className="font-semibold text-foreground">{selectedStaffForDrilldown.verifiedLateMinutes}m</div>
+                    </div>
+                  </div>
+
+                  {/* Itemized list of incidents */}
+                  <div className="space-y-2">
+                    <div className="font-semibold text-foreground">
+                      {isVi ? 'Danh sách sự cố chi tiết:' : 'Itemized Incidents:'}
+                    </div>
+                    {(!selectedStaffForDrilldown.items || selectedStaffForDrilldown.items.length === 0) ? (
+                      <div className="py-4 text-center text-muted-foreground">
+                        {isVi ? 'Không có sự cố chi tiết cho nhân sự này.' : 'No detailed incident records.'}
+                      </div>
+                    ) : (
+                      <div className="space-y-2 max-h-60 overflow-y-auto">
+                        {selectedStaffForDrilldown.items.map((item) => (
+                          <div
+                            key={item.incidentId}
+                            data-testid={`incident-item-${item.incidentId}`}
+                            className="flex items-center justify-between rounded border border-slate-200 bg-white p-2.5 shadow-2xs"
+                          >
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium text-foreground capitalize" data-testid="incident-item-type">
+                                  {item.type}
+                                </span>
+                                <Badge
+                                  variant="outline"
+                                  data-testid="incident-item-review-state"
+                                  className={
+                                    item.reviewState === 'confirmed'
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]'
+                                      : item.reviewState === 'pending'
+                                      ? 'bg-amber-50 text-amber-700 border-amber-200 text-[10px]'
+                                      : 'bg-slate-50 text-slate-600 text-[10px]'
+                                  }
+                                >
+                                  {item.reviewState}
+                                </Badge>
+                                <span className="text-[10px] text-muted-foreground font-mono">
+                                  v{item.version}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-muted-foreground">
+                                {item.businessDate} · Ca: <span className="font-mono">{item.shiftId}</span>
+                                {item.staffingSegmentId && (
+                                  <> · Segment: <span className="font-mono">{item.staffingSegmentId}</span></>
+                                )}
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              {item.verifiedLateMinutes != null && item.verifiedLateMinutes > 0 && (
+                                <div className="font-medium text-amber-700" data-testid="incident-item-late-minutes">
+                                  +{item.verifiedLateMinutes}m
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </DialogContent>
+          </Dialog>
 
           {/* Operational Policy Disclaimer */}
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-muted-foreground flex items-start gap-2">

@@ -1,0 +1,1511 @@
+{
+  "schema": "rc19-w4-historical-upgrade-inventory/v1",
+  "scope": "OFFLINE_INVENTORY_ONLY",
+  "reviewed_source_sha": "c889b2c19ef80563ceaeae03db85e1afacc0b445",
+  "production_authorized": false,
+  "full_05_20": false,
+  "historical_upgrade": "BLOCKED",
+  "production_observation": {
+    "receipt_file": "docs/rc19/W4_PRODUCTION_READONLY_LEDGER_RECEIPT.json",
+    "observed_date_ict": "2026-11-29",
+    "source_candidate_sha": "7b17253ded6f5a398221e87206ba9baa41b8f1ce",
+    "production_receipts": 117,
+    "latest_receipt": "20261111200000",
+    "versions": [
+      "20260811110219",
+      "20260811110239",
+      "20260811112834",
+      "20260814064606",
+      "20260814085659",
+      "20260815122237",
+      "20260816105052",
+      "20260820120000",
+      "20260821083750",
+      "20260822140432",
+      "20260822144531",
+      "20260822160308",
+      "20260823000000",
+      "20260823120000",
+      "20260824120000",
+      "20260826082036",
+      "20260826082055",
+      "20260826083723",
+      "20260826172730",
+      "20260827094704",
+      "20260827110001",
+      "20260829120000",
+      "20260829130000",
+      "20260830085911",
+      "20260830102222",
+      "20260830113000",
+      "20260830114000",
+      "20260831120000",
+      "20260831130000",
+      "20260901120000",
+      "20260901150241",
+      "20260901190744",
+      "20260902110000",
+      "20260902130000",
+      "20260902140000",
+      "20260902150000",
+      "20260902160000",
+      "20260902170000",
+      "20260902180000",
+      "20260903085439",
+      "20260903110000",
+      "20260903120000",
+      "20260903130000",
+      "20260905110000",
+      "20260905190925",
+      "20260905191836",
+      "20260906100000",
+      "20260906141234",
+      "20260912083056",
+      "20260913120000",
+      "20260913122832",
+      "20260913130000",
+      "20260913200045",
+      "20260913233111",
+      "20260916090000",
+      "20261006160000",
+      "20261007183831",
+      "20261008160638",
+      "20261008160645",
+      "20261011091925",
+      "20261011092015",
+      "20261011092051",
+      "20261011221500",
+      "20261012000000",
+      "20261012000001",
+      "20261012145735",
+      "20261014173408",
+      "20261017000000",
+      "20261019000000",
+      "20261021100941",
+      "20261021100953",
+      "20261021101021",
+      "20261021101030",
+      "20261021101104",
+      "20261021101725",
+      "20261022185140",
+      "20261023144000",
+      "20261023201938",
+      "20261023201941",
+      "20261023201944",
+      "20261023202331",
+      "20261023202335",
+      "20261023202339",
+      "20261023202342",
+      "20261025180000",
+      "20261031164416",
+      "20261031164529",
+      "20261101073720",
+      "20261101073742",
+      "20261102110001",
+      "20261102135047",
+      "20261102150000",
+      "20261102160334",
+      "20261102170608",
+      "20261102190000",
+      "20261102200000",
+      "20261103093137",
+      "20261103195519",
+      "20261104085945",
+      "20261104085946",
+      "20261104093735",
+      "20261104110000",
+      "20261104113000",
+      "20261104120000",
+      "20261104174527",
+      "20261105120000",
+      "20261107000000",
+      "20261107120000",
+      "20261108135226",
+      "20261109100000",
+      "20261109131324",
+      "20261110115529",
+      "20261110123000",
+      "20261110130000",
+      "20261110140000",
+      "20261111000000",
+      "20261111200000"
+    ],
+    "empty_receipts": [
+      "20261008160638",
+      "20261008160645",
+      "20261011221500",
+      "20261012000000",
+      "20261012000001",
+      "20261022185140",
+      "20261023144000",
+      "20261025180000",
+      "20261111200000"
+    ],
+    "production_only": [
+      "20261014173408",
+      "20261021100941",
+      "20261021100953",
+      "20261021101021",
+      "20261021101030",
+      "20261021101104",
+      "20261021101725",
+      "20261023201938",
+      "20261023201941",
+      "20261023201944",
+      "20261023202331",
+      "20261023202335",
+      "20261023202339",
+      "20261023202342",
+      "20261031164416",
+      "20261031164529",
+      "20261101073720",
+      "20261101073742",
+      "20261111200000"
+    ]
+  },
+  "fresh_runtime": {
+    "run_id": 46296146174,
+    "artifact_id": 15324208689,
+    "artifact_zip_sha256": "92169423ecf3fcdb115d56ec6e2e10d267dae4db3a7ce16c7b4b182f1dcd53cb",
+    "application_sha": "812c9912eb96fd775b87ccc4b59c3efe5a373c57",
+    "harness_sha": "3f8edf265bc203b67f8ed619793499ce24191167",
+    "canonical_receipts": 156,
+    "total_receipts": 159,
+    "bridge_versions": [
+      "20261011092014",
+      "20261103195518",
+      "20261108135225"
+    ],
+    "scope": "fresh disposable, not historical upgrade"
+  },
+  "historical_rehearsal": {
+    "source_file": "scripts/rc19-c4-migration-rehearsal/evidence/w4-final-integration-20261118/disposable-pg17-rehearsal.json",
+    "baseline_receipts": 117,
+    "after_receipts": 130,
+    "baseline_sha256": "72a7e0e96fc5dbb3bc80eae32fc7ed490f8329c73f66bc62904ddf2177493c65",
+    "manifest_130_receipts_sha256": "903295304baddb31fa1c598e12a8dc70527d2c6cf07e2125d335bf2b8c0beaca",
+    "cli_130_receipts_sha256": "2a3efa170a23eba46e21b8d500df6d46b6e1719e1ba6c2a0cad99283fcec2248",
+    "receipt_hash_equivalence": "UNRESOLVED",
+    "managed_auth_compatibility": "UNRESOLVED"
+  },
+  "counts": {
+    "canonical": 158,
+    "common": 98,
+    "historical_aliases": 21,
+    "forward": 39,
+    "post_cutoff": 26,
+    "expected_ledger_after_forward_if_baseline_unchanged": 156
+  },
+  "aliases": [
+    "20260919074349",
+    "20260924000000",
+    "20261012171503",
+    "20261020164351",
+    "20261021000000",
+    "20261021034515",
+    "20261021064611",
+    "20261021120000",
+    "20261021190000",
+    "20261022165004",
+    "20261022165655",
+    "20261023093000",
+    "20261023102000",
+    "20261023103500",
+    "20261023112000",
+    "20261023153500",
+    "20261023155000",
+    "20261023160500",
+    "20261024003000",
+    "20261028010000",
+    "20261029120000"
+  ],
+  "added_since_readonly_observation": [
+    "20261130100000",
+    "20261130110000",
+    "20261130120000"
+  ],
+  "changed_existing_migration_blobs_since_observation": [],
+  "canonical_inventory": [
+    {
+      "version": "20260811110219",
+      "file": "supabase/migrations/20260811110219_p1b_foundation.sql",
+      "git_blob": "91025d01f5c2bd8ef86ae5429e5989a4af1ba93d"
+    },
+    {
+      "version": "20260811110239",
+      "file": "supabase/migrations/20260811110239_p1b_master_data.sql",
+      "git_blob": "a41de44b03a61aa8c3827af9bfe2244a7cee4a80"
+    },
+    {
+      "version": "20260811112834",
+      "file": "supabase/migrations/20260811112834_p1b_production_bootstrap.sql",
+      "git_blob": "664464ae826c3f61b3fcbbce5c31b468d7003194"
+    },
+    {
+      "version": "20260814064606",
+      "file": "supabase/migrations/20260814064606_p1b_security_hardening.sql",
+      "git_blob": "ac288d494d4864c634aff826e7129817c549a3a6"
+    },
+    {
+      "version": "20260814085659",
+      "file": "supabase/migrations/20260814085659_p1c_shift_persistence.sql",
+      "git_blob": "7db6be2905358f396c74c1ac5bd1371764a49ca4"
+    },
+    {
+      "version": "20260815122237",
+      "file": "supabase/migrations/20260815122237_p1c_shift_lifecycle.sql",
+      "git_blob": "3527f62cc374fe57ebe9bbd830a301190856bf23"
+    },
+    {
+      "version": "20260816105052",
+      "file": "supabase/migrations/20260816105052_p1c_cancel_manual_assignment.sql",
+      "git_blob": "20c0a51c176e69861f727e2fff71cecc20003257"
+    },
+    {
+      "version": "20260820120000",
+      "file": "supabase/migrations/20260820120000_s4a_import_batch_foundation.sql",
+      "git_blob": "1c9144752022b455a279230ffbc0b49bffc33bae"
+    },
+    {
+      "version": "20260821083750",
+      "file": "supabase/migrations/20260821083750_s4f_lite_staffing_display_labels.sql",
+      "git_blob": "c3f75adafd73a9c9f3e870821a666003f40bc8b3"
+    },
+    {
+      "version": "20260822140432",
+      "file": "supabase/migrations/20260822140432_s4f1_edit_staffing_display_labels.sql",
+      "git_blob": "6d29520fb4ccb191168a2d995342106fbe0e2bf6"
+    },
+    {
+      "version": "20260822144531",
+      "file": "supabase/migrations/20260822144531_s4e_import_recovery_reconciliation.sql",
+      "git_blob": "b1569d5e1c68a559d364f0a36bdfd356a59ad4eb"
+    },
+    {
+      "version": "20260822160308",
+      "file": "supabase/migrations/20260822160308_s5_staff_identity_mapping.sql",
+      "git_blob": "7247ce41ff14a4d6634f1e7588d882b957ca42f0"
+    },
+    {
+      "version": "20260823000000",
+      "file": "supabase/migrations/20260823000000_p3_report_persistence.sql",
+      "git_blob": "a8fe1d2c5544bd4d1512e5d91ba4c3fa17b368b7"
+    },
+    {
+      "version": "20260823120000",
+      "file": "supabase/migrations/20260823120000_s2b_staff_management_writes.sql",
+      "git_blob": "9b0a2cba58d2a7154c34fea3cf723cd3057ceabc"
+    },
+    {
+      "version": "20260824120000",
+      "file": "supabase/migrations/20260824120000_bulk_staffing_approval.sql",
+      "git_blob": "1b52685e2ede4d600be6e433ba730a396ac6c3f7"
+    },
+    {
+      "version": "20260826082036",
+      "file": "supabase/migrations/20260826082036_shift_swap_production.sql",
+      "git_blob": "aa112ef5e93697b21e25c9ace2377aff6477ee6e"
+    },
+    {
+      "version": "20260826082055",
+      "file": "supabase/migrations/20260826082055_shift_swap_p0_hardening.sql",
+      "git_blob": "5ad961897c4270a14656d29fc7ee154b4eafdd32"
+    },
+    {
+      "version": "20260826083723",
+      "file": "supabase/migrations/20260826083723_shift_swap_lock_helper_fix.sql",
+      "git_blob": "6c29e1d3e7055a632b29ed996fc94e7ceb7e04c9"
+    },
+    {
+      "version": "20260826172730",
+      "file": "supabase/migrations/20260826172730_shift_swap_two_flow_semantics.sql",
+      "git_blob": "0b098cd9de56f2c2e835aff06c313ef79d1db55b"
+    },
+    {
+      "version": "20260827094704",
+      "file": "supabase/migrations/20260827094704_core_account_lifecycle.sql",
+      "git_blob": "f986926264937b44791fee108db717649b190c4d"
+    },
+    {
+      "version": "20260827110001",
+      "file": "supabase/migrations/20260827110001_notifications_persistent_realtime.sql",
+      "git_blob": "2831fac18b6b24eed0945ccf516d58532e41c8ab"
+    },
+    {
+      "version": "20260829120000",
+      "file": "supabase/migrations/20260829120000_core_v1_timezone_contract.sql",
+      "git_blob": "00a627f0cd9619dc6a0ca894e7b84ec9fbbe186e"
+    },
+    {
+      "version": "20260829130000",
+      "file": "supabase/migrations/20260829130000_core_v1_data_integrity_p1b.sql",
+      "git_blob": "5cc9707dc6b09a6ef81bd47b001620f3126791ba"
+    },
+    {
+      "version": "20260830085911",
+      "file": "supabase/migrations/20260830085911_core_v1_data_integrity_p1c.sql",
+      "git_blob": "9df5d34e8af6e5c17206a951bdc30ba02402972e"
+    },
+    {
+      "version": "20260830102222",
+      "file": "supabase/migrations/20260830102222_core_v1_permission_rls_final.sql",
+      "git_blob": "c4ebadf5e6ffc5a4e98ab2d01f27022ce61be3e9"
+    },
+    {
+      "version": "20260830113000",
+      "file": "supabase/migrations/20260830113000_core_v1_persistent_audit.sql",
+      "git_blob": "825e07518af36ba6d885d79ae50d30d379e87b06"
+    },
+    {
+      "version": "20260830114000",
+      "file": "supabase/migrations/20260830114000_core_v1_persistent_audit_read_permission.sql",
+      "git_blob": "887ad176e73f1f2b6d07a784440f2fbf54e07e41"
+    },
+    {
+      "version": "20260831120000",
+      "file": "supabase/migrations/20260831120000_core_v1_shift_lifecycle_admin_guard.sql",
+      "git_blob": "0694075c775de5df88081837b52d28eeb3bfcbdb"
+    },
+    {
+      "version": "20260831130000",
+      "file": "supabase/migrations/20260831130000_core_v1_audit_update_before_state.sql",
+      "git_blob": "78196861348879d28f9450020ff4b1b6158d3fd3"
+    },
+    {
+      "version": "20260901120000",
+      "file": "supabase/migrations/20260901120000_account_provisioning_foundation.sql",
+      "git_blob": "383dc773b9fc8ea3572a5025214b7a03e79d2cb2"
+    },
+    {
+      "version": "20260901150241",
+      "file": "supabase/migrations/20260901150241_before_user_created_google_hook.sql",
+      "git_blob": "94224f8fc1ef0cbb15f1eb1edbe609ac7c8445a8"
+    },
+    {
+      "version": "20260901190744",
+      "file": "supabase/migrations/20260901190744_account_requests_foundation.sql",
+      "git_blob": "976e597f27d560d2cdf04a5ce9b1b564b7a721a4"
+    },
+    {
+      "version": "20260902110000",
+      "file": "supabase/migrations/20260902110000_account_request_review.sql",
+      "git_blob": "764dc81fad6141b3e936334c1ac35491c1a0ad5d"
+    },
+    {
+      "version": "20260902130000",
+      "file": "supabase/migrations/20260902130000_f6_import_outcome_existing_shift.sql",
+      "git_blob": "b7c72735daef426349edda1bc497248a95a66c25"
+    },
+    {
+      "version": "20260902140000",
+      "file": "supabase/migrations/20260902140000_account_request_provisioning.sql",
+      "git_blob": "f06829c6610a1125cb11c889060f272300588b79"
+    },
+    {
+      "version": "20260902150000",
+      "file": "supabase/migrations/20260902150000_account_request_rate_limit.sql",
+      "git_blob": "246fa41dea400aba1df6e057029670f5d5cd6125"
+    },
+    {
+      "version": "20260902160000",
+      "file": "supabase/migrations/20260902160000_account_request_provisioning_boundary.sql",
+      "git_blob": "6c2d533b26160e58bd2fac6a9f68385417d9b66b"
+    },
+    {
+      "version": "20260902170000",
+      "file": "supabase/migrations/20260902170000_f9_campaign_leader_edit.sql",
+      "git_blob": "a7d95c00a42a26a8ed888d0df13f2fa945f2dca6"
+    },
+    {
+      "version": "20260902180000",
+      "file": "supabase/migrations/20260902180000_f9_delete_archive_integrity.sql",
+      "git_blob": "37285992202389c83f11afac1c56ad5ea003da1b"
+    },
+    {
+      "version": "20260903085439",
+      "file": "supabase/migrations/20260903085439_fix_account_request_identity_composite_assignment.sql",
+      "git_blob": "1bc9568e8f6009b50b23645a93762a8c12c665d0"
+    },
+    {
+      "version": "20260903110000",
+      "file": "supabase/migrations/20260903110000_f10_report_active_business_user_rls.sql",
+      "git_blob": "fdb16fa7d049cc17c56116f6f3ac8606e342c18b"
+    },
+    {
+      "version": "20260903120000",
+      "file": "supabase/migrations/20260903120000_core_v1_recursive_audit_sanitizer.sql",
+      "git_blob": "32744777b9ff9204bfce7a468a94a5f7c11a6940"
+    },
+    {
+      "version": "20260903130000",
+      "file": "supabase/migrations/20260903130000_f11_sanitizer_case_normalization.sql",
+      "git_blob": "8b708cd7c4d808f8ee447f99a430104ba67c05e2"
+    },
+    {
+      "version": "20260905110000",
+      "file": "supabase/migrations/20260905110000_gl19c_authoritative_settings.sql",
+      "git_blob": "c12e8d9b1d7afa874076d88522e88d84625376a8"
+    },
+    {
+      "version": "20260905190925",
+      "file": "supabase/migrations/20260905190925_profile_avatar_storage.sql",
+      "git_blob": "2a8060d0acce12a9262f6b0289f670b7f808770b"
+    },
+    {
+      "version": "20260905191836",
+      "file": "supabase/migrations/20260905191836_live_dashboard_update_persistence.sql",
+      "git_blob": "2a29e4bcf5908ab47a5c46175c867d672aa8e568"
+    },
+    {
+      "version": "20260906100000",
+      "file": "supabase/migrations/20260906100000_gl19c_operational_settings_consumers.sql",
+      "git_blob": "4e04989324a6dd902a76e2fa05ca6a78c0e9143b"
+    },
+    {
+      "version": "20260906141234",
+      "file": "supabase/migrations/20260906141234_rw004_admin_self_operational_roles.sql",
+      "git_blob": "16ee607c9b045730b7a47685bc51fb601bf2c9a8"
+    },
+    {
+      "version": "20260912083056",
+      "file": "supabase/migrations/20260912083056_report_draft_nullable_metrics.sql",
+      "git_blob": "6e3cc81590e48e069e23b8269ac36330429a71a8"
+    },
+    {
+      "version": "20260913120000",
+      "file": "supabase/migrations/20260913120000_shift_status_mode_and_auto_completion.sql",
+      "git_blob": "7a3e949a4bb758d29b494eeb0e1b13796b996941"
+    },
+    {
+      "version": "20260913122832",
+      "file": "supabase/migrations/20260913122832_20260913125000_account_request_provisioning_boundary_hardening.sql",
+      "git_blob": "1df6caaedb9729d7c17a3e06f4b26809388d0948"
+    },
+    {
+      "version": "20260913130000",
+      "file": "supabase/migrations/20260913130000_account_request_active_lifecycle.sql",
+      "git_blob": "4f7f50d12af729ce43c09fa6a6762ea4b5f4c168"
+    },
+    {
+      "version": "20260913200045",
+      "file": "supabase/migrations/20260913200045_restore_import_create_shift_staffing_contract.sql",
+      "git_blob": "2ef768ab365b8cec2b11ab5432b20ea5f64dad50"
+    },
+    {
+      "version": "20260913233111",
+      "file": "supabase/migrations/20260913233111_report_storage_security.sql",
+      "git_blob": "956f5e2bd6df272c087362440d2029791a071ebd"
+    },
+    {
+      "version": "20260916090000",
+      "file": "supabase/migrations/20260916090000_report_expected_version_cas.sql",
+      "git_blob": "6907bb116a26006c3f7b25cae6e283a8d0ed8fc7"
+    },
+    {
+      "version": "20260919074349",
+      "file": "supabase/migrations/20260919074349_rc12_report_file_provider.sql",
+      "git_blob": "c827e054695c9872d33ee76e5ebc38aec8633e6b"
+    },
+    {
+      "version": "20260924000000",
+      "file": "supabase/migrations/20260924000000_rc13a_execution_source_storage_routes.sql",
+      "git_blob": "e75a38cad8fbc45ab314b49f7643fcb5d99d9226"
+    },
+    {
+      "version": "20261006160000",
+      "file": "supabase/migrations/20261006160000_rc14_live_image_storage_contract.sql",
+      "git_blob": "ad85d1074b0a1cc2ed890a1b6d33a848e038bd62"
+    },
+    {
+      "version": "20261007183831",
+      "file": "supabase/migrations/20261007183831_rc14_report_data_artifacts.sql",
+      "git_blob": "c40d753a753858fc77dc6f2a4aa43d13aaa73f6c"
+    },
+    {
+      "version": "20261008160638",
+      "file": "supabase/migrations/20261008160638_member_registration_directory_privacy.sql",
+      "git_blob": "6112a5fa31ad82790dac084417c795768af8f212"
+    },
+    {
+      "version": "20261008160645",
+      "file": "supabase/migrations/20261008160645_repair_report_revision_history_rpc.sql",
+      "git_blob": "fa38ed8360792c3eebe9fdf66f13a442fe97a770"
+    },
+    {
+      "version": "20261011091925",
+      "file": "supabase/migrations/20261011091925_rc15_storage_route_prerequisites.sql",
+      "git_blob": "e50776ab21d534b2a4140b32f3277da82ab541e8"
+    },
+    {
+      "version": "20261011092015",
+      "file": "supabase/migrations/20261011092015_rc15_shift_rpc_compatibility.sql",
+      "git_blob": "75e36c7c60f12210ba933e68976611ab888ff9ad"
+    },
+    {
+      "version": "20261011092051",
+      "file": "supabase/migrations/20261011092051_rc15_operational_files.sql",
+      "git_blob": "d6d69cbb5e1d41af4447bd891b27500202228068"
+    },
+    {
+      "version": "20261011221500",
+      "file": "supabase/migrations/20261011221500_rc15_provider_metadata_forward_compat.sql",
+      "git_blob": "5a428ab068916f04157039817e69e9c97ea0064d"
+    },
+    {
+      "version": "20261012000000",
+      "file": "supabase/migrations/20261012000000_rc16_workforce_payroll_foundation.sql",
+      "git_blob": "c662ea9619fad81473d378c0fec39e8c2e313d8b"
+    },
+    {
+      "version": "20261012000001",
+      "file": "supabase/migrations/20261012000001_rc16b_draft_payroll_correction.sql",
+      "git_blob": "590dfc46a814d129eea8b092cfb1c5cf9495cb40"
+    },
+    {
+      "version": "20261012145735",
+      "file": "supabase/migrations/20261012145735_p0_audit_privilege_hardening.sql",
+      "git_blob": "7128da144d627c161fd3502ca88234a583936def"
+    },
+    {
+      "version": "20261012171503",
+      "file": "supabase/migrations/20261012171503_rc16k_bounded_shift_lists.sql",
+      "git_blob": "59334772ba7fb29ffca9d47aeeeb43eec4960e75"
+    },
+    {
+      "version": "20261017000000",
+      "file": "supabase/migrations/20261017000000_rc17a_actual_staffing_audit.sql",
+      "git_blob": "9933cca667568f930ac900967f60d891453dab30"
+    },
+    {
+      "version": "20261019000000",
+      "file": "supabase/migrations/20261019000000_rc17b_rate_supersession_and_recalc.sql",
+      "git_blob": "5311bb434316414d8e26c0d14e433212c47ca52f"
+    },
+    {
+      "version": "20261020164351",
+      "file": "supabase/migrations/20261020164351_rc18a_publish_shifts_realtime.sql",
+      "git_blob": "eadf9a54480d35ec38de0c25910d01d4fa3a80a5"
+    },
+    {
+      "version": "20261021000000",
+      "file": "supabase/migrations/20261021000000_rc17c_attendance_import_foundation.sql",
+      "git_blob": "66cc7206bacb03daf07f9bcc828237816bdbfc88"
+    },
+    {
+      "version": "20261021034515",
+      "file": "supabase/migrations/20261021034515_shift_automatic_status_scheduling_and_read_safety.sql",
+      "git_blob": "af35733670fdf06140f219b20e197b980250bd0f"
+    },
+    {
+      "version": "20261021064611",
+      "file": "supabase/migrations/20261021064611_media_viewer_acl_exact_shift_v1.sql",
+      "git_blob": "7061830b37597174013a712ce419b765cd6dad67"
+    },
+    {
+      "version": "20261021120000",
+      "file": "supabase/migrations/20261021120000_global_report_obligation_page.sql",
+      "git_blob": "234ad5c98240c8023d274504623315571385ba52"
+    },
+    {
+      "version": "20261021190000",
+      "file": "supabase/migrations/20261021190000_global_report_notification_transition_keys.sql",
+      "git_blob": "c3a9e232b1fa5b08ef5dedd355699675f02189b9"
+    },
+    {
+      "version": "20261022165004",
+      "file": "supabase/migrations/20261022165004_rc19_1b2_staffing_candidate_availability.sql",
+      "git_blob": "206125447c54dfe03253a23a8a2388b3a1b4b78e"
+    },
+    {
+      "version": "20261022165655",
+      "file": "supabase/migrations/20261022165655_rc19_1b3_staffing_candidate_page_before_conflict.sql",
+      "git_blob": "2663f27b260e99597456d85c00c745b1bded9927"
+    },
+    {
+      "version": "20261022185140",
+      "file": "supabase/migrations/20261022185140_rc19_p2_04_member_attendance_event_journal.sql",
+      "git_blob": "5bc2bb019c706568c6b08a4d69b2381edcc245f1"
+    },
+    {
+      "version": "20261023093000",
+      "file": "supabase/migrations/20261023093000_rc19_p0_report_read_ownership_and_revisions.sql",
+      "git_blob": "ad90ef7f59e15c0a4a3e06ff78c7928ef08887c4"
+    },
+    {
+      "version": "20261023102000",
+      "file": "supabase/migrations/20261023102000_rc19_p0_report_revision_rpc_invoker.sql",
+      "git_blob": "8cfb08f3036d2612cab1b8031c910140ca570c81"
+    },
+    {
+      "version": "20261023103500",
+      "file": "supabase/migrations/20261023103500_rc19_p0_report_revision_invoker_identity_fix.sql",
+      "git_blob": "5bbb4d3a5ca545c63db5d9427b79ef9a24eb1707"
+    },
+    {
+      "version": "20261023112000",
+      "file": "supabase/migrations/20261023112000_rc19_report_authorized_shift_display_context.sql",
+      "git_blob": "1e7d803fc6abb99cbb3b08bf16db9ff24d76dd70"
+    },
+    {
+      "version": "20261023144000",
+      "file": "supabase/migrations/20261023144000_rc19_p2_04b_drive_photo_checkin.sql",
+      "git_blob": "4475a96cb334df967ff326c2aaf845eb75b6074f"
+    },
+    {
+      "version": "20261023153500",
+      "file": "supabase/migrations/20261023153500_rc19_reports_historical_pagination_v2.sql",
+      "git_blob": "4dbb99f65bb0100754f4edfc6077c1a3287f8e3a"
+    },
+    {
+      "version": "20261023155000",
+      "file": "supabase/migrations/20261023155000_rc19_reports_history_validate_filters_v2.sql",
+      "git_blob": "06f681e6c1d558bc624e319e753c51a35c209fa9"
+    },
+    {
+      "version": "20261023160500",
+      "file": "supabase/migrations/20261023160500_rc19_reports_history_staff_filter_privacy.sql",
+      "git_blob": "d2a5c5071a98dd443ab96206b2e3447605a3bfb6"
+    },
+    {
+      "version": "20261024003000",
+      "file": "supabase/migrations/20261024003000_rc19_p0_orphan_live_image_read_rls.sql",
+      "git_blob": "6f3a7d63cb08dcdc60cae234d617a9eade2cf389"
+    },
+    {
+      "version": "20261025180000",
+      "file": "supabase/migrations/20261025180000_rc19_u14_1_mandatory_checkout_photo.sql",
+      "git_blob": "2cded454de35bb6dc121c781ddd95f5f9679c6c6"
+    },
+    {
+      "version": "20261028010000",
+      "file": "supabase/migrations/20261028010000_rc19_reg02_multi_applicant_approval.sql",
+      "git_blob": "137d95d160a90c128d7f6a80c163b21bbb139366"
+    },
+    {
+      "version": "20261029120000",
+      "file": "supabase/migrations/20261029120000_rc19_staffing_role_scoped_gap_filter.sql",
+      "git_blob": "fa52d17f2aead54a0ce5aeebc77ae152344c9778"
+    },
+    {
+      "version": "20261102110001",
+      "file": "supabase/migrations/20261102110001_rc19_batch05a_report_storage_expand.sql",
+      "git_blob": "ce005c1487f37b9961caa153c95d548664e428b3"
+    },
+    {
+      "version": "20261102135047",
+      "file": "supabase/migrations/20261102135047_rc19_batch05a3_domain_storage_routes.sql",
+      "git_blob": "e8004af686157754e1affdd7d7fc06cf9a22963d"
+    },
+    {
+      "version": "20261102150000",
+      "file": "supabase/migrations/20261102150000_rc19_batch05a4_storage_runtime.sql",
+      "git_blob": "8b0cde765a1438e5e97666c0aa991e1a982d48a5"
+    },
+    {
+      "version": "20261102160334",
+      "file": "supabase/migrations/20261102160334_rc19_batch05a41_storage_release_blockers.sql",
+      "git_blob": "d707e530bd0fde5cc0e134ef7f8fcc8fbca0c92c"
+    },
+    {
+      "version": "20261102170608",
+      "file": "supabase/migrations/20261102170608_rc19_batch05a42_registry_and_excel_integrity.sql",
+      "git_blob": "e98cb66e21faf7356dbf1a26839259a367cc338a"
+    },
+    {
+      "version": "20261102190000",
+      "file": "supabase/migrations/20261102190000_rc19_batch01_1_agency_code.sql",
+      "git_blob": "8382ac7febcde8ba6f172001ac2052960c5226de"
+    },
+    {
+      "version": "20261102200000",
+      "file": "supabase/migrations/20261102200000_rc19_batch01_3_shift_identity_index.sql",
+      "git_blob": "39e5ed1f448ad8eb71f7a8ad93b13a18ca7d6905"
+    },
+    {
+      "version": "20261103093137",
+      "file": "supabase/migrations/20261103093137_rc19_unified_import_agency_supplemental_fields.sql",
+      "git_blob": "c33c10e9cb0895d269d9f07d96f65cb8d7773975"
+    },
+    {
+      "version": "20261103195519",
+      "file": "supabase/migrations/20261103195519_rc19_c2_resource_public_and_app_edit.sql",
+      "git_blob": "8e46125edb6824281a0e86702ad2c0e05871b66f"
+    },
+    {
+      "version": "20261104085945",
+      "file": "supabase/migrations/20261104085945_rc19_rbac01_role_permission_enforcement.sql",
+      "git_blob": "995b3a69cc794b607ec82126997426d9ae2db43a"
+    },
+    {
+      "version": "20261104085946",
+      "file": "supabase/migrations/20261104085946_rc19_rbac02_account_permission_enforcement.sql",
+      "git_blob": "0f248b9b5618480c2016f715a65145c78e4bb9c1"
+    },
+    {
+      "version": "20261104093735",
+      "file": "supabase/migrations/20261104093735_rc19_rbac03_supported_permission_enforcement.sql",
+      "git_blob": "85d2f07c9b155d92ea2ad8be22d9fc0235277945"
+    },
+    {
+      "version": "20261104110000",
+      "file": "supabase/migrations/20261104110000_rc19_c3_scoped_action_catalog.sql",
+      "git_blob": "843d704f983f08137c5aa52f7cda748fb25dc1b4"
+    },
+    {
+      "version": "20261104113000",
+      "file": "supabase/migrations/20261104113000_rc19_c3_staffing_permission_guard.sql",
+      "git_blob": "735b9be6c56c366e35d6fbbb19c66bd5cbae3088"
+    },
+    {
+      "version": "20261104120000",
+      "file": "supabase/migrations/20261104120000_rc19_c3_leader_brand_scope_reports.sql",
+      "git_blob": "5c887b884e780e02922826067ba19f6604ec168d"
+    },
+    {
+      "version": "20261104174527",
+      "file": "supabase/migrations/20261104174527_rc19_c3_report_artifact_deletion.sql",
+      "git_blob": "5a7b41fc86b7f13999434bf57303755de7293f99"
+    },
+    {
+      "version": "20261105120000",
+      "file": "supabase/migrations/20261105120000_rc19_c3_scoped_report_export.sql",
+      "git_blob": "c6a85a8ad5248b75237a6c49df1b41ad41824a90"
+    },
+    {
+      "version": "20261107000000",
+      "file": "supabase/migrations/20261107000000_rc19_shift_operational_notes.sql",
+      "git_blob": "1c6ae67af1949ee25f173b3cd3f5e3ecd6d683ce"
+    },
+    {
+      "version": "20261107120000",
+      "file": "supabase/migrations/20261107120000_rc19_open_shifts_server_selection.sql",
+      "git_blob": "9a79747afcd070257903db8f52092113028f91f3"
+    },
+    {
+      "version": "20261108135226",
+      "file": "supabase/migrations/20261108135226_rc19_staffing_candidate_brand_scope.sql",
+      "git_blob": "3a3d39ac4332d926b15d543cb2010e19ba719094"
+    },
+    {
+      "version": "20261109100000",
+      "file": "supabase/migrations/20261109100000_rc19_c511_persisted_staffing_segments.sql",
+      "git_blob": "786037f2be2eec71e098233efd192cfb602272f9"
+    },
+    {
+      "version": "20261109131324",
+      "file": "supabase/migrations/20261109131324_rc19_c512_attendance_photo_review.sql",
+      "git_blob": "9bb6efdacf54202f2c133d08311976ab97b395e7"
+    },
+    {
+      "version": "20261110115529",
+      "file": "supabase/migrations/20261110115529_rc19_c515_payroll_second_precision.sql",
+      "git_blob": "cb95c06c463ea1ac84138e941d65d506919cd580"
+    },
+    {
+      "version": "20261110123000",
+      "file": "supabase/migrations/20261110123000_rc19_issue93_pass_swap_lead_times.sql",
+      "git_blob": "5ec531d5ea3e3ddc72c0c70404fed4f7ab595775"
+    },
+    {
+      "version": "20261110130000",
+      "file": "supabase/migrations/20261110130000_rc19_c515_payroll_approval_hold.sql",
+      "git_blob": "7d9e3aae9013c26939a1c686d0af6f63481050a0"
+    },
+    {
+      "version": "20261110140000",
+      "file": "supabase/migrations/20261110140000_rc19_c515_overtime_cancellation_approvals.sql",
+      "git_blob": "4eb14bda37dd06eefc0d0cf7e2d86b953cdf3129"
+    },
+    {
+      "version": "20261111000000",
+      "file": "supabase/migrations/20261111000000_rc19_c515_live_cancellation_transition.sql",
+      "git_blob": "494dedb92da086566dd55888eeb6487a0dda40ce"
+    },
+    {
+      "version": "20261112000000",
+      "file": "supabase/migrations/20261112000000_rc19_c2_calendar_overlap_range.sql",
+      "git_blob": "6ae300790d0cfd838b7493a40b4b00f1584cbc50"
+    },
+    {
+      "version": "20261112120000",
+      "file": "supabase/migrations/20261112120000_rc19_audit_history_keyset.sql",
+      "git_blob": "e19d93dd6b7d25ba749535edf87680041b2aa88f"
+    },
+    {
+      "version": "20261112130000",
+      "file": "supabase/migrations/20261112130000_rc19_c6_import_source_reconciliation.sql",
+      "git_blob": "65af91c4f1d073de172242d9bf50329d91106282"
+    },
+    {
+      "version": "20261113083000",
+      "file": "supabase/migrations/20261113083000_rc19_c4_audit_dependency.sql",
+      "git_blob": "cd3115bc8ad2f912fdec7d10ff44fc3ba88235e0"
+    },
+    {
+      "version": "20261113084154",
+      "file": "supabase/migrations/20261113084154_rc19_c4_atomic_staffing_replacement.sql",
+      "git_blob": "fab77c7d895df04bdd1a0ea1b76576bbdb801008"
+    },
+    {
+      "version": "20261115120000",
+      "file": "supabase/migrations/20261115120000_rc19_w4_legacy_segment_compatibility.sql",
+      "git_blob": "740a73ae206c05e24b50c61c735ea24f4afb3cc1"
+    },
+    {
+      "version": "20261115130000",
+      "file": "supabase/migrations/20261115130000_rc19_w4_segmented_manual_assignment.sql",
+      "git_blob": "a260579d2c61f5cd7eb8e773a692cb7cd927d565"
+    },
+    {
+      "version": "20261115140000",
+      "file": "supabase/migrations/20261115140000_rc19_w4_pass_swap_segment_preservation.sql",
+      "git_blob": "246e6a36c09a117a77811532a5d3df179d2d5eb2"
+    },
+    {
+      "version": "20261115174231",
+      "file": "supabase/migrations/20261115174231_rc19_w4_retire_unguarded_swap_approval.sql",
+      "git_blob": "56e2f667554d1f8ec37d103c906442cf69e76eaf"
+    },
+    {
+      "version": "20261116120000",
+      "file": "supabase/migrations/20261116120000_rc19_w4_swap_preflight_and_segment_capacity.sql",
+      "git_blob": "30e6c343d7582806218f65d42baef54818caab86"
+    },
+    {
+      "version": "20261117160000",
+      "file": "supabase/migrations/20261117160000_rc19_w4_pass_recipient_visibility.sql",
+      "git_blob": "a824f20c19ca1c602b35e0f0943795f77ba7a893"
+    },
+    {
+      "version": "20261118140000",
+      "file": "supabase/migrations/20261118140000_rc19_w4_atomic_overtime_payroll_sync.sql",
+      "git_blob": "b105e56f0709a9a0a578bdf573c04696fdaa63c1"
+    },
+    {
+      "version": "20261118150000",
+      "file": "supabase/migrations/20261118150000_rc19_w4_overtime_payroll_defect_fixes.sql",
+      "git_blob": "289b2e03761244db7ae101d53ad8a591b15d72d8"
+    },
+    {
+      "version": "20261124093722",
+      "file": "supabase/migrations/20261124093722_rc19_w4_attendance_assignment_links.sql",
+      "git_blob": "08cff4fe68adeaa0793467be46ec9846b5c15bd3"
+    },
+    {
+      "version": "20261124104803",
+      "file": "supabase/migrations/20261124104803_rc19_w4_actual_assignment_evidence.sql",
+      "git_blob": "2d3011708c2b1d79e6c026215be406fd2a07b538"
+    },
+    {
+      "version": "20261124120000",
+      "file": "supabase/migrations/20261124120000_rc19_w4_import_staffing_integrity.sql",
+      "git_blob": "cf17f15b884c20099af7b635c5f03a56e3cdac11"
+    },
+    {
+      "version": "20261124150000",
+      "file": "supabase/migrations/20261124150000_rc19_w4_deltac_live_monitoring_sharing.sql",
+      "git_blob": "b474a3e831e370bb5bc2c05b2c3ddd9769dea498"
+    },
+    {
+      "version": "20261125042222",
+      "file": "supabase/migrations/20261125042222_rc19_w4_delta_d_incident_foundation.sql",
+      "git_blob": "83a4ce90a97a597da935e76b7a84ce8dfc3c729f"
+    },
+    {
+      "version": "20261125042647",
+      "file": "supabase/migrations/20261125042647_rc19_w4_delta_d_atomic_replacement.sql",
+      "git_blob": "0a18daa194bec3c4383055e775cbab10962c804a"
+    },
+    {
+      "version": "20261125175629",
+      "file": "supabase/migrations/20261125175629_rc19_w4_delta_d_workforce_monthly_read_model.sql",
+      "git_blob": "150c6a57d8b9b8abb2a9c644ad6ebf118e92fcf9"
+    },
+    {
+      "version": "20261125175702",
+      "file": "supabase/migrations/20261125175702_rc19_w4_delta_d_note_workflow_v1.sql",
+      "git_blob": "e83f2600461abc017c7f8b9c90c45bd6a89f880f"
+    },
+    {
+      "version": "20261126051534",
+      "file": "supabase/migrations/20261126051534_rc19_w4_d3_report_revision_snapshot.sql",
+      "git_blob": "f6f7b01118b1049c40f27217194b4b57f08b4c36"
+    },
+    {
+      "version": "20261126120000",
+      "file": "supabase/migrations/20261126120000_rc19_w4_d3_external_operational_summary.sql",
+      "git_blob": "190e2a5baa48e78973b39cac8e78965262dd30bc"
+    },
+    {
+      "version": "20261126130000",
+      "file": "supabase/migrations/20261126130000_rc19_w4_canonical_agency_membership.sql",
+      "git_blob": "24c3523aa08cf238bedd27709bf4fb1183e076ac"
+    },
+    {
+      "version": "20261126140000",
+      "file": "supabase/migrations/20261126140000_rc19_w4_workforce_monthly_scope_totals.sql",
+      "git_blob": "68ec0c5dec5269504b8804e3959a21808edbc389"
+    },
+    {
+      "version": "20261126150000",
+      "file": "supabase/migrations/20261126150000_rc19_w4_segment_aware_pass_swap.sql",
+      "git_blob": "92438f684c01bd09edb23a06d263199690265fa0"
+    },
+    {
+      "version": "20261127090000",
+      "file": "supabase/migrations/20261127090000_rc19_w4_workforce_monthly_full_scope_totals.sql",
+      "git_blob": "46e0bad92743ec3fe87706b689c911924fdbd597"
+    },
+    {
+      "version": "20261127100000",
+      "file": "supabase/migrations/20261127100000_rc19_w4_segment_aware_swap_receipts.sql",
+      "git_blob": "20f7887ef150e768d51d88961b14bf23ae958087"
+    },
+    {
+      "version": "20261128100000",
+      "file": "supabase/migrations/20261128100000_rc19_w4_reports_agency_code_filter.sql",
+      "git_blob": "aa46ad385261aa722c3c290acf938bae0961dbb1"
+    },
+    {
+      "version": "20261128120757",
+      "file": "supabase/migrations/20261128120757_rc19_w4_fix_swap_receipt_replay_actor_binding.sql",
+      "git_blob": "6327550129abbd9d9a3f56747125fdbb03b7e9ea"
+    },
+    {
+      "version": "20261129074442",
+      "file": "supabase/migrations/20261129074442_rc19_w4_historical_replacement_actuals.sql",
+      "git_blob": "a0e4c610f80ec496460a720dc5a71e58822a8667"
+    },
+    {
+      "version": "20261129130000",
+      "file": "supabase/migrations/20261129130000_rc19_w4_kao_atomic_repair_rollback.sql",
+      "git_blob": "0624b57b9bbc1ca2431130cdac9baf2e4764c4de"
+    },
+    {
+      "version": "20261129140000",
+      "file": "supabase/migrations/20261129140000_rc19_w4_segment_assignment_conflict.sql",
+      "git_blob": "d450362fd4685a3e543d9eb3f76fff2795514d9b"
+    },
+    {
+      "version": "20261129160000",
+      "file": "supabase/migrations/20261129160000_rc19_w4_segment_staffing_lifecycle.sql",
+      "git_blob": "cb7b557d214b14d24f8831154918d8bc0e38c568"
+    },
+    {
+      "version": "20261130100000",
+      "file": "supabase/migrations/20261130100000_rc19_w4_staff_incident_history.sql",
+      "git_blob": "cb90a29bb0ca0e8386fef1607804725fd1b19ab2"
+    },
+    {
+      "version": "20261130110000",
+      "file": "supabase/migrations/20261130110000_rc19_w4_standalone_incident_workflow.sql",
+      "git_blob": "8c5476fb44341e07b8c986f6106197e164804239"
+    },
+    {
+      "version": "20261130120000",
+      "file": "supabase/migrations/20261130120000_rc19_w4_incident_replacement_dedup.sql",
+      "git_blob": "5cc99090d09e9d6879be8fc98590ca4a8e15b06c"
+    },
+    {
+      "version": "20261201053955",
+      "file": "supabase/migrations/20261201053955_rc19_w4_note_review_reasons.sql",
+      "git_blob": "07eb53927e4cbc574ce8926458b2cc2dc1f66f65"
+    },
+    {
+      "version": "20261201071532",
+      "file": "supabase/migrations/20261201071532_rc19_w4_report_review_version.sql",
+      "git_blob": "d86e254d1999dc65bc4ca7466a6a2828e3c6c352"
+    }
+  ],
+  "forward": [
+    {
+      "version": "20261112000000",
+      "file": "supabase/migrations/20261112000000_rc19_c2_calendar_overlap_range.sql",
+      "git_blob": "6ae300790d0cfd838b7493a40b4b00f1584cbc50",
+      "sha256": "41f5c1fa54899d20fd5e79b5b2019aa1cb00802a0d29d6eed0785095ed48e1c4",
+      "execution_order": 1,
+      "previous_ordered_version": null,
+      "classification": "historical_13_cutover",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261112120000",
+      "file": "supabase/migrations/20261112120000_rc19_audit_history_keyset.sql",
+      "git_blob": "e19d93dd6b7d25ba749535edf87680041b2aa88f",
+      "sha256": "45270d6304a0a4030fb87248b71b1d3879165b1a99279b6cd25281e072829ef7",
+      "execution_order": 2,
+      "previous_ordered_version": "20261112000000",
+      "classification": "historical_13_cutover",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261112130000",
+      "file": "supabase/migrations/20261112130000_rc19_c6_import_source_reconciliation.sql",
+      "git_blob": "65af91c4f1d073de172242d9bf50329d91106282",
+      "sha256": "5f1123ce450fe0ce8333da1145ebe394ab00d91a8dcde29e4cbe381da7b41f44",
+      "execution_order": 3,
+      "previous_ordered_version": "20261112120000",
+      "classification": "historical_13_cutover",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261113083000",
+      "file": "supabase/migrations/20261113083000_rc19_c4_audit_dependency.sql",
+      "git_blob": "cd3115bc8ad2f912fdec7d10ff44fc3ba88235e0",
+      "sha256": "99a4d228662308a9bce57322220834c746a344e97cd491f7e56ac6ec80e8ff29",
+      "execution_order": 4,
+      "previous_ordered_version": "20261112130000",
+      "classification": "historical_13_cutover",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261113084154",
+      "file": "supabase/migrations/20261113084154_rc19_c4_atomic_staffing_replacement.sql",
+      "git_blob": "fab77c7d895df04bdd1a0ea1b76576bbdb801008",
+      "sha256": "973947398043e261080f035b250d849dabe7aa6014e9232b996244fc9fb291d5",
+      "execution_order": 5,
+      "previous_ordered_version": "20261113083000",
+      "classification": "historical_13_cutover",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261115120000",
+      "file": "supabase/migrations/20261115120000_rc19_w4_legacy_segment_compatibility.sql",
+      "git_blob": "740a73ae206c05e24b50c61c735ea24f4afb3cc1",
+      "sha256": "996242f4629f138ac505bcc48b1d7ac6fafc7a3b7233d92c2260efb6ca4e0a08",
+      "execution_order": 6,
+      "previous_ordered_version": "20261113084154",
+      "classification": "historical_13_cutover",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261115130000",
+      "file": "supabase/migrations/20261115130000_rc19_w4_segmented_manual_assignment.sql",
+      "git_blob": "a260579d2c61f5cd7eb8e773a692cb7cd927d565",
+      "sha256": "c8641ecc794a3e22d4ff630466fc32bceba4b7b80106ef4657caee816b39a2f1",
+      "execution_order": 7,
+      "previous_ordered_version": "20261115120000",
+      "classification": "historical_13_cutover",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261115140000",
+      "file": "supabase/migrations/20261115140000_rc19_w4_pass_swap_segment_preservation.sql",
+      "git_blob": "246e6a36c09a117a77811532a5d3df179d2d5eb2",
+      "sha256": "27696ca65543e8f36762a8a8a0a668b813b3134f809074bf28e5e69c699d4960",
+      "execution_order": 8,
+      "previous_ordered_version": "20261115130000",
+      "classification": "historical_13_cutover",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261115174231",
+      "file": "supabase/migrations/20261115174231_rc19_w4_retire_unguarded_swap_approval.sql",
+      "git_blob": "56e2f667554d1f8ec37d103c906442cf69e76eaf",
+      "sha256": "290764e90108cb8ec4e6fee1bc088679ed056da3671b13f848b86a40b3036f9a",
+      "execution_order": 9,
+      "previous_ordered_version": "20261115140000",
+      "classification": "historical_13_cutover",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261116120000",
+      "file": "supabase/migrations/20261116120000_rc19_w4_swap_preflight_and_segment_capacity.sql",
+      "git_blob": "30e6c343d7582806218f65d42baef54818caab86",
+      "sha256": "18555c00448453a959fa7f978abcd245b13769ce2f10556f9b22ae3c5e7c8f81",
+      "execution_order": 10,
+      "previous_ordered_version": "20261115174231",
+      "classification": "historical_13_cutover",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261117160000",
+      "file": "supabase/migrations/20261117160000_rc19_w4_pass_recipient_visibility.sql",
+      "git_blob": "a824f20c19ca1c602b35e0f0943795f77ba7a893",
+      "sha256": "f823a0d75be96cf8454eaaba0c99a2a759aeb0bece95c8f8bb3426151e80f9d2",
+      "execution_order": 11,
+      "previous_ordered_version": "20261116120000",
+      "classification": "historical_13_cutover",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261118140000",
+      "file": "supabase/migrations/20261118140000_rc19_w4_atomic_overtime_payroll_sync.sql",
+      "git_blob": "b105e56f0709a9a0a578bdf573c04696fdaa63c1",
+      "sha256": "f3936e42414a0627b9ada7bb5cb0673c8565b174ce228f704a36deb83ab3bb30",
+      "execution_order": 12,
+      "previous_ordered_version": "20261117160000",
+      "classification": "historical_13_cutover",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261118150000",
+      "file": "supabase/migrations/20261118150000_rc19_w4_overtime_payroll_defect_fixes.sql",
+      "git_blob": "289b2e03761244db7ae101d53ad8a591b15d72d8",
+      "sha256": "af76ee185383c7a3087454e4d95815961fd9a1c76102b935880478129080ec0d",
+      "execution_order": 13,
+      "previous_ordered_version": "20261118140000",
+      "classification": "historical_13_cutover",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261124093722",
+      "file": "supabase/migrations/20261124093722_rc19_w4_attendance_assignment_links.sql",
+      "git_blob": "08cff4fe68adeaa0793467be46ec9846b5c15bd3",
+      "sha256": "aa9c05149d461dcc4a2e58f2693ec48f31444f15033ad14229fd037aee883181",
+      "execution_order": 14,
+      "previous_ordered_version": "20261118150000",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261124104803",
+      "file": "supabase/migrations/20261124104803_rc19_w4_actual_assignment_evidence.sql",
+      "git_blob": "2d3011708c2b1d79e6c026215be406fd2a07b538",
+      "sha256": "78a54c9439f19e191df4a9ac1ca8397fa7ac2796395f96d34243bff5b9be2ee4",
+      "execution_order": 15,
+      "previous_ordered_version": "20261124093722",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261124120000",
+      "file": "supabase/migrations/20261124120000_rc19_w4_import_staffing_integrity.sql",
+      "git_blob": "cf17f15b884c20099af7b635c5f03a56e3cdac11",
+      "sha256": "8af03870ece691e68f5c684a278ff4e45388a502d857c5f5e6a1b3237065d97b",
+      "execution_order": 16,
+      "previous_ordered_version": "20261124104803",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261124150000",
+      "file": "supabase/migrations/20261124150000_rc19_w4_deltac_live_monitoring_sharing.sql",
+      "git_blob": "b474a3e831e370bb5bc2c05b2c3ddd9769dea498",
+      "sha256": "5e6064785b300f99ebad821f74196dc995ee725b6df95b88a5061d902ee4cf33",
+      "execution_order": 17,
+      "previous_ordered_version": "20261124120000",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261125042222",
+      "file": "supabase/migrations/20261125042222_rc19_w4_delta_d_incident_foundation.sql",
+      "git_blob": "83a4ce90a97a597da935e76b7a84ce8dfc3c729f",
+      "sha256": "1842d5ae16bbc10bd7b7e700f832b16504e2723ae6fb828642db1a4ab016c82f",
+      "execution_order": 18,
+      "previous_ordered_version": "20261124150000",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261125042647",
+      "file": "supabase/migrations/20261125042647_rc19_w4_delta_d_atomic_replacement.sql",
+      "git_blob": "0a18daa194bec3c4383055e775cbab10962c804a",
+      "sha256": "f8eda5881de197c95eecb2f2e9a715afa6ca6f686a2afb93d5ce66cb04407a53",
+      "execution_order": 19,
+      "previous_ordered_version": "20261125042222",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261125175629",
+      "file": "supabase/migrations/20261125175629_rc19_w4_delta_d_workforce_monthly_read_model.sql",
+      "git_blob": "150c6a57d8b9b8abb2a9c644ad6ebf118e92fcf9",
+      "sha256": "5b867c2ffd5f94df89aa957408ff90d3dccf78189bbd95566c44e91b26905c2a",
+      "execution_order": 20,
+      "previous_ordered_version": "20261125042647",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261125175702",
+      "file": "supabase/migrations/20261125175702_rc19_w4_delta_d_note_workflow_v1.sql",
+      "git_blob": "e83f2600461abc017c7f8b9c90c45bd6a89f880f",
+      "sha256": "858ad5c93e9058b0def32685b943b2dcfd126c78f1847229a53f559cb70bd578",
+      "execution_order": 21,
+      "previous_ordered_version": "20261125175629",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261126051534",
+      "file": "supabase/migrations/20261126051534_rc19_w4_d3_report_revision_snapshot.sql",
+      "git_blob": "f6f7b01118b1049c40f27217194b4b57f08b4c36",
+      "sha256": "80a15a77318cc97f9e00e68ddceac7e1fa24f5e1e5d8d23717ce5114e238b59f",
+      "execution_order": 22,
+      "previous_ordered_version": "20261125175702",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261126120000",
+      "file": "supabase/migrations/20261126120000_rc19_w4_d3_external_operational_summary.sql",
+      "git_blob": "190e2a5baa48e78973b39cac8e78965262dd30bc",
+      "sha256": "bd4877a717ff00d806f9a07d21736b9f56aad8c61b1f3042b7d20b40f33b9cf8",
+      "execution_order": 23,
+      "previous_ordered_version": "20261126051534",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261126130000",
+      "file": "supabase/migrations/20261126130000_rc19_w4_canonical_agency_membership.sql",
+      "git_blob": "24c3523aa08cf238bedd27709bf4fb1183e076ac",
+      "sha256": "eb377b46e13942b9f4e027d9eaf38bff1160f9fd655557f7dc194aa030c27d8a",
+      "execution_order": 24,
+      "previous_ordered_version": "20261126120000",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261126140000",
+      "file": "supabase/migrations/20261126140000_rc19_w4_workforce_monthly_scope_totals.sql",
+      "git_blob": "68ec0c5dec5269504b8804e3959a21808edbc389",
+      "sha256": "2ba1c3fa37d1d55005d2945256820de0671ad6d84130516a064774ff394740ba",
+      "execution_order": 25,
+      "previous_ordered_version": "20261126130000",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261126150000",
+      "file": "supabase/migrations/20261126150000_rc19_w4_segment_aware_pass_swap.sql",
+      "git_blob": "92438f684c01bd09edb23a06d263199690265fa0",
+      "sha256": "eb05b4d9fbcb6bdaef7e5b1b330f20cce6e066718e70d560e73ed6786bfcc184",
+      "execution_order": 26,
+      "previous_ordered_version": "20261126140000",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261127090000",
+      "file": "supabase/migrations/20261127090000_rc19_w4_workforce_monthly_full_scope_totals.sql",
+      "git_blob": "46e0bad92743ec3fe87706b689c911924fdbd597",
+      "sha256": "43076b5627685c5178389fe077341d1f73f307d189a4a31bd50c01a356fcec0d",
+      "execution_order": 27,
+      "previous_ordered_version": "20261126150000",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261127100000",
+      "file": "supabase/migrations/20261127100000_rc19_w4_segment_aware_swap_receipts.sql",
+      "git_blob": "20f7887ef150e768d51d88961b14bf23ae958087",
+      "sha256": "47ed618ab388026e6b7653fa9cae873d46494371bf11f07351450acfa0b6da44",
+      "execution_order": 28,
+      "previous_ordered_version": "20261127090000",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261128100000",
+      "file": "supabase/migrations/20261128100000_rc19_w4_reports_agency_code_filter.sql",
+      "git_blob": "aa46ad385261aa722c3c290acf938bae0961dbb1",
+      "sha256": "8ee8215c8dfaa4bd5da65f889a3fede0a2c3eead4e7f6c6330539439170306bb",
+      "execution_order": 29,
+      "previous_ordered_version": "20261127100000",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261128120757",
+      "file": "supabase/migrations/20261128120757_rc19_w4_fix_swap_receipt_replay_actor_binding.sql",
+      "git_blob": "6327550129abbd9d9a3f56747125fdbb03b7e9ea",
+      "sha256": "bd7cb9d8be5add0011e3e58a48e26d3432f4520d6d5ec44042eeb69f634fa045",
+      "execution_order": 30,
+      "previous_ordered_version": "20261128100000",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261129074442",
+      "file": "supabase/migrations/20261129074442_rc19_w4_historical_replacement_actuals.sql",
+      "git_blob": "a0e4c610f80ec496460a720dc5a71e58822a8667",
+      "sha256": "10bc9e5d795c923bd64e711e19052be5f8440fb5b11d7aec7651d9af6cc3bc98",
+      "execution_order": 31,
+      "previous_ordered_version": "20261128120757",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261129130000",
+      "file": "supabase/migrations/20261129130000_rc19_w4_kao_atomic_repair_rollback.sql",
+      "git_blob": "0624b57b9bbc1ca2431130cdac9baf2e4764c4de",
+      "sha256": "72951e3b031bc294238b80f8bf9d21a2224c9ee24a5900bdce9d57f820f61715",
+      "execution_order": 32,
+      "previous_ordered_version": "20261129074442",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261129140000",
+      "file": "supabase/migrations/20261129140000_rc19_w4_segment_assignment_conflict.sql",
+      "git_blob": "d450362fd4685a3e543d9eb3f76fff2795514d9b",
+      "sha256": "677dc55e104629d5f794f5c29949da90f1b81489dbc6bbe9717ec5dc4ecc71c9",
+      "execution_order": 33,
+      "previous_ordered_version": "20261129130000",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261129160000",
+      "file": "supabase/migrations/20261129160000_rc19_w4_segment_staffing_lifecycle.sql",
+      "git_blob": "cb7b557d214b14d24f8831154918d8bc0e38c568",
+      "sha256": "823dafaccefe9f7c339155ff7bb2df6bece45ec0a9299e3802af8439abd3e813",
+      "execution_order": 34,
+      "previous_ordered_version": "20261129140000",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261130100000",
+      "file": "supabase/migrations/20261130100000_rc19_w4_staff_incident_history.sql",
+      "git_blob": "cb90a29bb0ca0e8386fef1607804725fd1b19ab2",
+      "sha256": "ae38a272308df807a299587f743b8623680b97dfee55689be6af5867e97caed0",
+      "execution_order": 35,
+      "previous_ordered_version": "20261129160000",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261130110000",
+      "file": "supabase/migrations/20261130110000_rc19_w4_standalone_incident_workflow.sql",
+      "git_blob": "8c5476fb44341e07b8c986f6106197e164804239",
+      "sha256": "7b6c4f6239af39d0635d8a0046fae8c9ebbd05da5cfed9496d83482765b185cd",
+      "execution_order": 36,
+      "previous_ordered_version": "20261130100000",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261130120000",
+      "file": "supabase/migrations/20261130120000_rc19_w4_incident_replacement_dedup.sql",
+      "git_blob": "5cc99090d09e9d6879be8fc98590ca4a8e15b06c",
+      "sha256": "db76415fbde044ad436344e487e8dbcafae9be003a1b3942c70dc56f739db810",
+      "execution_order": 37,
+      "previous_ordered_version": "20261130110000",
+      "classification": "post_cutoff_extension",
+      "fresh_runtime_receipt": "observed",
+      "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261201053955",
+      "file": "supabase/migrations/20261201053955_rc19_w4_note_review_reasons.sql",
+      "git_blob": "07eb53927e4cbc574ce8926458b2cc2dc1f66f65",
+      "sha256": "1dde32fe844f59ad9d39f709a0e7a641e6417b72ac20810ff09d6e15f9192bc4",
+      "execution_order": 38,
+      "previous_ordered_version": "20261130120000",
+      "historical_upgrade": "NOT_RUN",
+      "fresh_runtime_receipt": "observed",
+      "fresh_runtime_evidence": "docs/rc19/W4_NOTE_REVIEW_REASON_RUNTIME_RECEIPT.json"
+    },
+    {
+      "version": "20261201071532",
+      "file": "supabase/migrations/20261201071532_rc19_w4_report_review_version.sql",
+      "git_blob": "d86e254d1999dc65bc4ca7466a6a2828e3c6c352",
+      "sha256": "e55fd71957ae5e8dfe238d21fbeb3c0e79b81ba17301be199b372ec9913bfac3",
+      "execution_order": 39,
+      "previous_ordered_version": "20261201053955",
+      "historical_upgrade": "NOT_RUN",
+      "fresh_runtime_receipt": "observed",
+      "fresh_runtime_evidence": "docs/rc19/W4_REPORT_NOTE_RUNTIME_RECEIPT.json"
+    }
+  ],
+  "limitations": [
+    "Production ledger versions reconstructed from exact historical candidate tree and saved read-only receipt set; not a fresh Production observation.",
+    "Execution order is chronological, not independent proof of semantic dependencies or historical schema compatibility.",
+    "Existing 13-file production CLI allowlist is intentionally untouched; this is not a cutover manifest or authorization.",
+    "Do not include disposable bridges or historical aliases in forward application. No receipt repairs, managed Auth schema edits, backup or restore authorized.",
+    "Historical compatible baseline and exact receipt SQL provenance, GoTrue 42703 and rollback/retry on all forward migrations remain required.",
+    "The frozen fresh_runtime record and its Git-tree delta remain unchanged. Additional fresh runtime evidence records later source/receipt-version execution separately; it does not promote historical upgrade or full-row statement equality."
+  ],
+  "source_migrations_not_covered_by_retained_runtime": [
+    "20261201053955",
+    "20261201071532"
+  ],
+  "additional_fresh_runtime_evidence": [
+    {
+      "run_id": 46589355516,
+      "artifact_id": 15457899956,
+      "artifact_zip_sha256": "e9257f1e0a0c6a35ece255a8f5daed0b5cafdeccf9cbbe79dbdf1e425cdf0a7e",
+      "application_sha": "d4c493cd5b7a943718c3a27d7279d836a9853876",
+      "harness_sha": "bccbc01f5f53ee1d630c9c7114dfbca107adf128",
+      "runtime_marker": "RC19_W4_APPLICATION_46589355516_1",
+      "canonical_files_sha256_verified": 157,
+      "canonical_receipts": 157,
+      "total_receipts": 160,
+      "bridge_versions": [
+        "20261011092014",
+        "20261103195518",
+        "20261108135225"
+      ],
+      "latest": "20261201053955",
+      "exact_version_set_verified": true,
+      "new_function_authenticated_acceptance": "SCOPED_PASS",
+      "full_row_receipt_parity_proven": false,
+      "historical_upgrade_proven": false,
+      "evidence_file": "docs/rc19/W4_NOTE_REVIEW_REASON_RUNTIME_RECEIPT.json",
+      "scope": "additional fresh marked disposable replay, not historical baseline or strict CLI receipt parity"
+    },
+    {
+      "run_id": 46598439128,
+      "artifact_id": 15462073295,
+      "artifact_zip_sha256": "f0ec9bfaddb2fb4a0474cc35a4a6514a209efa65d29238c473a88d1dc040cdc8",
+      "application_sha": "d4fa8f430f3160c91b87a827eba33223adfd870a",
+      "harness_sha": "b298dcc2a77d0982e33a8597fc707cfcbd5464f9",
+      "runtime_marker": "RC19_W4_APPLICATION_46598439128_1",
+      "canonical_files_sha256_verified": 158,
+      "canonical_receipts": 158,
+      "total_receipts": 161,
+      "bridge_versions": [
+        "20261011092014",
+        "20261103195518",
+        "20261108135225"
+      ],
+      "latest": "20261201071532",
+      "exact_version_set_verified": true,
+      "new_function_authenticated_acceptance": "SCOPED_PASS",
+      "full_row_receipt_parity_proven": false,
+      "historical_upgrade_proven": false,
+      "evidence_file": "docs/rc19/W4_REPORT_NOTE_RUNTIME_RECEIPT.json",
+      "scope": "additional fresh marked disposable replay, not historical baseline or strict CLI receipt parity"
+    }
+  ]
+}

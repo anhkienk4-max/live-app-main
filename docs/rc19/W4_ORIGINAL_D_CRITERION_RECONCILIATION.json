@@ -1,0 +1,476 @@
+{
+  "schema": "rc19-w4-original-d-criterion-reconciliation/v1",
+  "scope": "retained evidence correlation; not new business execution",
+  "master_issue": 80,
+  "source_issue": 190,
+  "reviewed_source_base": "55cd6da69e41884e4f153e67834c5380099bcd28",
+  "retained_runtime": {
+    "run_id": 46474929496,
+    "artifact_id": 15404238968,
+    "zip_sha256": "53cc56900aef98657250e81d3c18ed873ae5f3e2542e01095902f9a556ef79ac",
+    "application_sha": "dd1248be3bcc8198994e38f52023f0ab2a134fb5",
+    "runtime_marker": "RC19_W4_APPLICATION_46474929496_1"
+  },
+  "actor_mapping": {
+    "admin": {
+      "login": true,
+      "canonical_business_user_mapping": true,
+      "auth_user_id": "0f9efb59-ccf8-4e14-bb40-b3b62de3889b",
+      "business_user_id": "0f9efb59-ccf8-4e14-bb40-b3b62de3889b",
+      "role": "admin"
+    },
+    "leader": {
+      "login": true,
+      "canonical_business_user_mapping": true,
+      "auth_user_id": "d854de3e-7f56-47af-8a1d-e3484f89aed1",
+      "business_user_id": "d854de3e-7f56-47af-8a1d-e3484f89aed1",
+      "role": "leader"
+    },
+    "member": {
+      "login": true,
+      "canonical_business_user_mapping": true,
+      "auth_user_id": "34f0c561-3aea-4a7a-b6ca-6b85fabb089c",
+      "business_user_id": "34f0c561-3aea-4a7a-b6ca-6b85fabb089c",
+      "role": "member"
+    }
+  },
+  "cases": [
+    {
+      "id": "D01",
+      "original_criterion": "Full A skip\u2192B emergency replacement on exact K02, atomic roster+incident+receipt; A history retained, B not marked skip, other segments unchanged.",
+      "strict_original_status": "NOT RUN",
+      "existing_backend_scopes": [
+        {
+          "source_case_id": "delta-d01-atomic-skip-replacement",
+          "status": "PASS",
+          "authenticated_actor_description": "Admin actor; Member A and Member B fixtures",
+          "database_readback": {
+            "status": "passed",
+            "matches_expected": true
+          },
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "actual": {
+            "rpc_code": "OK",
+            "response": {
+              "replacement_id": "39e53cd8-c531-49d8-9cea-172db701128e",
+              "incident_id": "25890c48-9140-4320-b8eb-f9f9c030a8b1",
+              "original_registration_id": "cd3779f9-2153-4116-bc57-3ada8f93b9e4",
+              "replacement_registration_id": "43ab0676-3759-4b16-bc6f-6cab92159139"
+            }
+          }
+        }
+      ],
+      "remaining_assertions": [
+        "Correlate nonempty original-staff history and populated unaffected segments with the exact replacement receipt; current standalone D01 verifies other-segment count zero."
+      ]
+    },
+    {
+      "id": "D02",
+      "original_criterion": "Partial replacement mid-segment preserves A's worked interval, evidence, approved actual and payroll refs; B separate assignment; no overlap/double pay.",
+      "strict_original_status": "NOT RUN",
+      "existing_backend_scopes": [],
+      "remaining_assertions": [
+        "Correlate retained normal Live\u2192Replacement\u2192Completed\u2192Actual\u2192Review\u2192Payroll evidence and explicitly separate synthetic preexisting-payroll fixture scope; do not reopen completed shifts."
+      ]
+    },
+    {
+      "id": "D03",
+      "original_criterion": "Distinguish approved PASS/reassignment/authorized absence vs confirmed skip/no-show/late; pending and missing-photo cases not auto-violations.",
+      "strict_original_status": "NOT RUN",
+      "existing_backend_scopes": [
+        {
+          "source_case_id": "delta-d03-d08-pass-swap-no-automatic-penalty",
+          "status": "PASS",
+          "authenticated_actor_description": "Scoped Leader and replacement Member",
+          "database_readback": {
+            "status": "passed",
+            "matches_expected": true
+          },
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "actual": {
+            "rpc_code": "D03_D08_NEUTRALITY_OK",
+            "diagnostics": {
+              "completed_requests": 2,
+              "before": {
+                "actual_hash": "d751713988987e9331980363e24189ce",
+                "photo_count": 0,
+                "actual_count": 0,
+                "payroll_hash": "d751713988987e9331980363e24189ce",
+                "incident_hash": "4ad5ca20b1801facc8e861a6a196bc49",
+                "payroll_count": 0,
+                "incident_count": 2
+              },
+              "after": {
+                "actual_hash": "d751713988987e9331980363e24189ce",
+                "photo_count": 0,
+                "actual_count": 0,
+                "payroll_hash": "d751713988987e9331980363e24189ce",
+                "incident_hash": "4ad5ca20b1801facc8e861a6a196bc49",
+                "payroll_count": 0,
+                "incident_count": 2
+              },
+              "original_pending_count": 1,
+              "original_confirmed_late_count": 1,
+              "replacement_history_count": 0,
+              "verified_late_minutes": 7,
+              "scope": "PASS/Swap neutrality and read-model attribution; no nonempty locked payroll, standalone incident review or verified arrival workflow claim"
+            }
+          }
+        }
+      ],
+      "remaining_assertions": [
+        "Complete authenticated pending/rejected/confirmed/reclassified monthly-summary transitions and unique incident attribution, with verified arrival and nonempty payroll no-deduction assertions."
+      ]
+    },
+    {
+      "id": "D04",
+      "original_criterion": "Late or absence without replacement, Host/Support/Technical, overnight/business month and unknown minutes.",
+      "strict_original_status": "NOT RUN",
+      "existing_backend_scopes": [
+        {
+          "source_case_id": "delta-d04-standalone-incident-workflow",
+          "status": "PASS",
+          "authenticated_actor_description": "Authenticated Admin and scoped actors",
+          "database_readback": {
+            "status": "passed",
+            "matches_expected": true
+          },
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "actual": {
+            "rpc_code": "D04_STANDALONE_OK",
+            "diagnostics": {
+              "roles": [
+                "host",
+                "support",
+                "technical"
+              ],
+              "exact_rows": 3,
+              "confirmed": 2,
+              "rejected": 1,
+              "unknown_late_minutes": true,
+              "roster_actual_payroll_unchanged": true,
+              "overnight_business_date": "2026-11-30"
+            }
+          }
+        }
+      ],
+      "remaining_assertions": [
+        "Correlate exact persisted shift/segment/incident IDs and UTC boundaries with ICT overnight/business-month assertions; retain already-passed three-role standalone workflow."
+      ]
+    },
+    {
+      "id": "D05",
+      "original_criterion": "Unauthorized, cross-agency/brand, wrong segment/actor, stale version and locked history denied; concurrent replacement and retry no duplicate event or orphan.",
+      "strict_original_status": "NOT RUN",
+      "existing_backend_scopes": [
+        {
+          "source_case_id": "delta-d05-incident-replacement-concurrent-reconciliation",
+          "status": "PASS",
+          "authenticated_actor_description": "Authenticated Admin, Leader and Member",
+          "database_readback": {
+            "status": "passed",
+            "matches_expected": true
+          },
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "actual": {
+            "rpc_code": "D05_DEDUP_OK",
+            "diagnostics": {
+              "winner_count": 1,
+              "loser_count": 1,
+              "canonical_incident_count": 1,
+              "receipt_count": 1,
+              "note_count": 1,
+              "revision_count": 3,
+              "existing_review_preserved": true,
+              "denials_rolled_back": true,
+              "replay_unchanged": true,
+              "actual_count": 0,
+              "payroll_count": 0
+            }
+          }
+        }
+      ],
+      "remaining_assertions": [
+        "Correlate complete wrong actor/segment/Agency/Brand and stale/locked-history denials with nonempty history; preserve passed same-incident concurrency/replay/fault rollback evidence."
+      ]
+    },
+    {
+      "id": "D06",
+      "original_criterion": "Save draft note, switch shifts, reload/relogin, resume/edit and version conflict; no note loss or wrong-shift association. Scoped actual acceptance: [46474929496 / artifact15404238968](https://github.com/anhkienk4-max/live-app-main/actions/runs/46474929496/artifacts/15404238968), app `dd1248be`, marker `RC19_W4_APPLICATION_46474929496_1`; authenticated browser7 actions + real Member/Admin API/CAS/negative authorization + matching independent PG readback; [exact criterion matrix](https://github.com/anhkienk4-max/live-app-main/issues/80#issuecomment-7261169975). Other D criteria and final acceptance remain open.",
+      "strict_original_status": "PASS",
+      "existing_backend_scopes": [
+        {
+          "source_case_id": "operational-note-draft-submit-review-revisions",
+          "status": "PASS",
+          "authenticated_actor_description": "Assigned Member, wrong author Member, Admin reviewer",
+          "database_readback": {
+            "status": "passed",
+            "matches_expected": true
+          },
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "actual": {
+            "rpc_code": "DRAFT_EDIT_SUBMIT_REVIEW_OK",
+            "revision_count": 4,
+            "replayed": true,
+            "stale_write": "NOTE_VERSION_CONFLICT",
+            "diagnostics": {
+              "fresh_session": true,
+              "prior_session_cleared": true,
+              "shift_a_b_a_readback": true,
+              "wrong_shift_denial": "NOTE_SHIFT_IMMUTABLE",
+              "original_revision_count": 4,
+              "other_draft_revision_count": 1,
+              "exact_draft_rows": 2
+            }
+          }
+        }
+      ],
+      "remaining_assertions": []
+    },
+    {
+      "id": "D07",
+      "original_criterion": "End-of-shift report auto-populates saved notes, preview/review, submit/readback/relogin/export snapshot; duplicate/retry/reopen and later correction preserve prior revision.",
+      "strict_original_status": "NOT RUN",
+      "existing_backend_scopes": [
+        {
+          "source_case_id": "external-summary-approval-revisions-privacy-retry",
+          "status": "PASS",
+          "authenticated_actor_description": "Member submitter and Admin reviewer",
+          "database_readback": {
+            "status": "passed",
+            "matches_expected": true,
+            "immutable_a_and_current_b": true
+          },
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "actual": {
+            "rpc_code": "OK",
+            "approved_revision_a": 2,
+            "approved_revision_b": 4
+          }
+        },
+        {
+          "source_case_id": "authenticated-note-review-reasons",
+          "status": "PASS",
+          "receipt": "docs/rc19/W4_NOTE_REVIEW_REASON_RUNTIME_RECEIPT.json",
+          "scope": "correction/rejection reason, replay/payload binding, author content and revision immutability, terminal and unauthorized denial; full original report/UI criterion remains open"
+        },
+        {
+          "source_case_id": "report-note-preview-correction-relogin-privacy",
+          "status": "PASS",
+          "receipt": "docs/rc19/W4_REPORT_NOTE_RUNTIME_RECEIPT.json",
+          "scope": "real RPC/API handler and PG backend supplement only; no browser or export download"
+        }
+      ],
+      "remaining_assertions": [
+        "Actual browser report preview/review/submit/relogin/export snapshot and downloaded content linked to the same fixture remain required. Retain passed backend note-review and report-source immutability/replay/privacy scopes; do not splice unrelated fixtures for strict Combined."
+      ],
+      "new_runtime_failure": {
+        "run_id": 46583816199,
+        "artifact_id": 15455927024,
+        "application_sha": "55cd6da69e41884e4f153e67834c5380099bcd28",
+        "stage": "request_correction_with_reason",
+        "sqlstate": "22023",
+        "draft_submit_versions": [
+          1,
+          2
+        ],
+        "expected": "Authorized Admin requests correction with separate review reason; preserve author content",
+        "actual": "Non-save guard rejects all nonnull p_note values before review branch",
+        "status": "FAIL",
+        "resolved_by": {
+          "run_id": 46589355516,
+          "artifact_id": 15457899956,
+          "status": "SCOPED_PASS",
+          "receipt": "docs/rc19/W4_NOTE_REVIEW_REASON_RUNTIME_RECEIPT.json"
+        }
+      },
+      "correction_source_migration": "supabase/migrations/20261201053955_rc19_w4_note_review_reasons.sql"
+    },
+    {
+      "id": "D08",
+      "original_criterion": "Monthly employee summary and drilldown count A incident once; B unaffected; pending/rejected not confirmed; late minutes based on verified role-specific time, no auto deduction.",
+      "strict_original_status": "NOT RUN",
+      "existing_backend_scopes": [
+        {
+          "source_case_id": "delta-d08-d09-canonical-staff-history",
+          "status": "PASS",
+          "authenticated_actor_description": "Admin, scoped Leader, original Member and replacement Member",
+          "database_readback": {
+            "status": "passed",
+            "matches_expected": true
+          },
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "actual": {
+            "rpc_code": "INCIDENT_HISTORY_SCOPED_OK",
+            "diagnostics": {
+              "exact_pg_rows": 2,
+              "admin_rows": 2,
+              "leader_rows": 2,
+              "member_rows": 2,
+              "replacement_rows": 0,
+              "foreign_brand_rows": 0,
+              "revoked_agency_rows": 0,
+              "cross_member_denied": true,
+              "anonymous_denied": true,
+              "invalid_cursor_denied": true,
+              "cursor_pages": 2
+            }
+          }
+        },
+        {
+          "source_case_id": "delta-d03-d08-pass-swap-no-automatic-penalty",
+          "status": "PASS",
+          "authenticated_actor_description": "Scoped Leader and replacement Member",
+          "database_readback": {
+            "status": "passed",
+            "matches_expected": true
+          },
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "actual": {
+            "rpc_code": "D03_D08_NEUTRALITY_OK",
+            "diagnostics": {
+              "completed_requests": 2,
+              "before": {
+                "actual_hash": "d751713988987e9331980363e24189ce",
+                "photo_count": 0,
+                "actual_count": 0,
+                "payroll_hash": "d751713988987e9331980363e24189ce",
+                "incident_hash": "4ad5ca20b1801facc8e861a6a196bc49",
+                "payroll_count": 0,
+                "incident_count": 2
+              },
+              "after": {
+                "actual_hash": "d751713988987e9331980363e24189ce",
+                "photo_count": 0,
+                "actual_count": 0,
+                "payroll_hash": "d751713988987e9331980363e24189ce",
+                "incident_hash": "4ad5ca20b1801facc8e861a6a196bc49",
+                "payroll_count": 0,
+                "incident_count": 2
+              },
+              "original_pending_count": 1,
+              "original_confirmed_late_count": 1,
+              "replacement_history_count": 0,
+              "verified_late_minutes": 7,
+              "scope": "PASS/Swap neutrality and read-model attribution; no nonempty locked payroll, standalone incident review or verified arrival workflow claim"
+            }
+          }
+        }
+      ],
+      "remaining_assertions": [
+        "Complete actual Staff Detail/drilldown browser workflow, pending/rejected/confirmed/reclassification monthly counts, pagination and no automatic deduction; canonical history RPC/Workforce UI scopes are preserved."
+      ]
+    },
+    {
+      "id": "D09",
+      "original_criterion": "Visibility/authorization for employee history, notes and internal vs external report/Drive; no leaked personnel detail.",
+      "strict_original_status": "NOT RUN",
+      "existing_backend_scopes": [
+        {
+          "source_case_id": "external-summary-approval-revisions-privacy-retry",
+          "status": "PASS",
+          "authenticated_actor_description": "Member submitter and Admin reviewer",
+          "database_readback": {
+            "status": "passed",
+            "matches_expected": true,
+            "immutable_a_and_current_b": true
+          },
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "actual": {
+            "rpc_code": "OK",
+            "approved_revision_a": 2,
+            "approved_revision_b": 4
+          }
+        },
+        {
+          "source_case_id": "delta-d08-d09-canonical-staff-history",
+          "status": "PASS",
+          "authenticated_actor_description": "Admin, scoped Leader, original Member and replacement Member",
+          "database_readback": {
+            "status": "passed",
+            "matches_expected": true
+          },
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "actual": {
+            "rpc_code": "INCIDENT_HISTORY_SCOPED_OK",
+            "diagnostics": {
+              "exact_pg_rows": 2,
+              "admin_rows": 2,
+              "leader_rows": 2,
+              "member_rows": 2,
+              "replacement_rows": 0,
+              "foreign_brand_rows": 0,
+              "revoked_agency_rows": 0,
+              "cross_member_denied": true,
+              "anonymous_denied": true,
+              "invalid_cursor_denied": true,
+              "cursor_pages": 2
+            }
+          }
+        }
+      ],
+      "remaining_assertions": [
+        "Complete role-scoped personnel note/history privacy and actual provider file access/denial; approved External Summary projection scope does not replace provider G11."
+      ]
+    },
+    {
+      "id": "D10",
+      "original_criterion": "Combined A+B+D regression: import/reimport stable IDs, emergency replace, attendance, actual-work approval, persisted payroll, report and history; preserve prior historical fingerprints and no automatic penalty.",
+      "strict_original_status": "NOT RUN",
+      "existing_backend_scopes": [],
+      "remaining_assertions": [
+        "Complete strict identity-linked report-note revisions, approved overtime/compensation and provider assertions in the retained Combined business chain; never splice unrelated fixtures."
+      ]
+    },
+    {
+      "id": "D11",
+      "original_criterion": "Actual authenticated Admin/Leader/Member API + DB + browser tests, migration rehearsal if changed, focused/full canonical regression, typecheck/lint/build, exact final SHA and real provider evidence as applicable.",
+      "strict_original_status": "NOT RUN",
+      "existing_backend_scopes": [],
+      "remaining_assertions": [
+        "Final converged exact-SHA strict authenticated per-criterion API/browser/PG readback and applicable historical/provider gates remain required."
+      ]
+    }
+  ],
+  "additional_retained_scopes": [
+    "docs/rc19/W4_D03_D08_NEUTRALITY_RECEIPT.json",
+    "docs/rc19/W4_D08_HISTORY_RECEIPT.json",
+    "docs/rc19/W4_BROWSER_GUARD_RECEIPT.json",
+    "docs/rc19/W4_COMBINED_RUNTIME_RECEIPT_108.json",
+    "https://github.com/anhkienk4-max/live-app-main/issues/80#issuecomment-7261169975"
+  ],
+  "next_executable_module": "Antigravity-owned actual report browser/export acceptance with the same runtime fixture",
+  "full_06_03": false,
+  "master_promotion": false,
+  "credentials_included": false
+}

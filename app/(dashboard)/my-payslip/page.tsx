@@ -41,7 +41,7 @@ function MyPayslipContent() {
   }
 
   return (
-    <div data-testid="my-payslip-page">
+    <div>
       <MyPayslipPanel key={identityKey ?? currentUser.id} />
     </div>
   )

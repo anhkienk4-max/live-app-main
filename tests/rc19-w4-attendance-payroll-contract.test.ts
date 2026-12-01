@@ -5,7 +5,7 @@ import { calculateAttendanceTimePolicy, checkAttendanceTimingCompliance } from '
 
 test('ATT-01 Contract: SelfAttendancePanel renders segment-scoped context, staff context, and status elements', () => {
   const panelSource = readFileSync(new URL('../components/features/attendance/SelfAttendancePanel.tsx', import.meta.url), 'utf8')
-  
+
   // Mandatory data-testid selectors expected by hosted UAT
   assert.match(panelSource, /data-testid="self-attendance-panel"/)
   assert.match(panelSource, /data-testid="attendance-segment-context"/)
@@ -26,7 +26,7 @@ test('ATT-01 Contract: ShiftDetailModal resolves segment boundaries, formats tim
   // Preserves contract invariant
   assert.match(modalSource, /NEXT_PUBLIC_FEATURE_SELF_ATTENDANCE === 'true' && myRegistration/)
   assert.match(modalSource, /item\.shift_id === attendanceShift\.id && item\.id === registration\.staffing_segment_id/)
-  
+
   // Robust time formatting and segment boundary binding
   assert.match(modalSource, /formattedStart/)
   assert.match(modalSource, /formattedEnd/)

@@ -608,7 +608,7 @@ export function createSupabaseShiftRegistrationRepository(
         const payload = await response.json().catch(() => null) as {
           ok?: boolean
           data?: ReplaceShiftAssignmentResult & {
-            canonicalIncident?: any
+            canonicalIncident?: unknown
             receiptId?: string
             replacement_id?: string
             shift_id?: string

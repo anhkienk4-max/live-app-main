@@ -23,6 +23,8 @@ export type CampaignStatus = 'draft' | 'active' | 'completed' | 'cancelled'
 
 export type SwapStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'approved' | 'completed'
 export type SwapMode = 'replacement' | 'move' | 'exchange'
+/** UUID token retained by the client until the mutation result is known. */
+export type SwapIdempotencyKey = string
 
 export interface LifecycleMetadata {
   deleted_at?: string
@@ -1186,6 +1188,8 @@ export interface ShiftOperationalNote {
   affected_user_id?: string | null
   status?: 'draft' | 'published'
   incident_id?: string | null
+  staffing_segment_id?: string | null
+  canonical_incident_id?: string | null
   version: number
   created_at: string
   updated_at: string

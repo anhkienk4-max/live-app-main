@@ -9,8 +9,8 @@
     "sha": "73b1999ea07cbc227d1bd4052088cc6c6f4cc8e5"
   },
   "repository": {
-    "branch": "main",
-    "head": "4d05061087a947f45be9c582568866e99edd2289",
+    "branch": "integration/rc19-w4-codex02",
+    "head": "d5214654542a62ed15a2d7cbde0b18b2dc95bcb0",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -128,13 +128,13 @@
     "source_files": {
       "roots": {
         "app": 103,
-        "components": 201,
-        "lib": 311,
-        "scripts": 196,
-        "supabase": 173,
-        "tests": 422
+        "components": 202,
+        "lib": 317,
+        "scripts": 208,
+        "supabase": 186,
+        "tests": 476
       },
-      "total": 1406
+      "total": 1492
     },
     "tests": {
       "files": [
@@ -350,6 +350,7 @@
         "tests/rc19-my-payslip.test.ts",
         "tests/rc19-navigation-parity-rbac.test.ts",
         "tests/rc19-open-shifts-notes-sql.test.ts",
+        "tests/rc19-origin-guard.test.ts",
         "tests/rc19-owner23-segmented-staffing.test.ts",
         "tests/rc19-postgres17-concurrency.integration.test.ts",
         "tests/rc19-postgres17-fixture-restore.integration.test.ts",
@@ -394,16 +395,22 @@
         "tests/rc19-ui-functional-integration.test.tsx",
         "tests/rc19-unified-import-postgres17.test.ts",
         "tests/rc19-w4-agency-filter-contract.test.ts",
+        "tests/rc19-w4-agency-rollout-preflight.test.ts",
+        "tests/rc19-w4-application-acceptance-contract.test.ts",
         "tests/rc19-w4-attendance-drive-acl-failclosed.test.ts",
         "tests/rc19-w4-attendance-payroll-contract.test.ts",
+        "tests/rc19-w4-d06-async-response.test.ts",
+        "tests/rc19-w4-d06-criterion-evidence.test.ts",
         "tests/rc19-w4-d06-persistent-draft-behavioral.test.ts",
         "tests/rc19-w4-delta-d-frontend-contract.test.ts",
         "tests/rc19-w4-deltac-live-monitoring.test.ts",
         "tests/rc19-w4-deltac-webrtc.test.ts",
         "tests/rc19-w4-exact-segment-attendance-behavioral.test.ts",
         "tests/rc19-w4-external-summary-revision-integrity.test.ts",
-        "tests/rc19-w4-kao-import-lifecycle-behavioral.test.ts",
+        "tests/rc19-w4-historical-replacement-actual-contract.test.ts",
+        "tests/rc19-w4-ledger-transition.test.ts",
         "tests/rc19-w4-legacy-segment-compatibility.test.ts",
+        "tests/rc19-w4-payroll-browser-csv.test.ts",
         "tests/rc19-w4-production-cli-migration-runner.test.ts",
         "tests/rc19-w4-segment-aware-pass-swap-contract.test.ts",
         "tests/rc19-w4-segment-aware-pass-swap-frontend.test.ts",
@@ -411,9 +418,12 @@
         "tests/rc19-w4-swap-brand-security-postgres17.test.ts",
         "tests/rc19-w4-swap-brand-security.test.ts",
         "tests/rc19-w4-swap-lifecycle-contract.test.ts",
+        "tests/rc19-w4-swap-receipt-contract.test.ts",
+        "tests/rc19-w4-swap-recovery-fixture.test.ts",
         "tests/rc19-w4-taskb-issue184-kao-regression.test.ts",
         "tests/rc19-w4-taskb-staffing-semantics.test.ts",
         "tests/rc19-w4-workforce-monthly-v2-contract.test.ts",
+        "tests/rc19-w4-workforce-summary-adapter.test.ts",
         "tests/rc19-wave3-verification.test.ts",
         "tests/rc19-workforce-authority.test.ts",
         "tests/real-dashboard-ocr-smoke.test.ts",
@@ -482,7 +492,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 343
+      "count": 353
     },
     "migrations": {
       "files": [
@@ -630,9 +640,22 @@
         "supabase/migrations/20261126120000_rc19_w4_d3_external_operational_summary.sql",
         "supabase/migrations/20261126130000_rc19_w4_canonical_agency_membership.sql",
         "supabase/migrations/20261126140000_rc19_w4_workforce_monthly_scope_totals.sql",
-        "supabase/migrations/20261126150000_rc19_w4_segment_aware_pass_swap.sql"
+        "supabase/migrations/20261126150000_rc19_w4_segment_aware_pass_swap.sql",
+        "supabase/migrations/20261127090000_rc19_w4_workforce_monthly_full_scope_totals.sql",
+        "supabase/migrations/20261127100000_rc19_w4_segment_aware_swap_receipts.sql",
+        "supabase/migrations/20261128100000_rc19_w4_reports_agency_code_filter.sql",
+        "supabase/migrations/20261128120757_rc19_w4_fix_swap_receipt_replay_actor_binding.sql",
+        "supabase/migrations/20261129074442_rc19_w4_historical_replacement_actuals.sql",
+        "supabase/migrations/20261129130000_rc19_w4_kao_atomic_repair_rollback.sql",
+        "supabase/migrations/20261129140000_rc19_w4_segment_assignment_conflict.sql",
+        "supabase/migrations/20261129160000_rc19_w4_segment_staffing_lifecycle.sql",
+        "supabase/migrations/20261130100000_rc19_w4_staff_incident_history.sql",
+        "supabase/migrations/20261130110000_rc19_w4_standalone_incident_workflow.sql",
+        "supabase/migrations/20261130120000_rc19_w4_incident_replacement_dedup.sql",
+        "supabase/migrations/20261201053955_rc19_w4_note_review_reasons.sql",
+        "supabase/migrations/20261201071532_rc19_w4_report_review_version.sql"
       ],
-      "count": 145
+      "count": 158
     }
   },
   "verification": {
@@ -646,5 +669,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-11-28T16:01:44Z"
+  "synced_at": "2026-12-01T08:06:07Z"
 }

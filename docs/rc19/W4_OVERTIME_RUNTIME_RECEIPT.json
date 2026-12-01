@@ -1,0 +1,356 @@
+{
+  "schema": "rc19-w4-overtime-runtime-receipt/v1",
+  "status": "SCOPED_PASS",
+  "full_02_09": false,
+  "run_url": "https://github.com/anhkienk4-max/live-app-main/actions/runs/46349783742",
+  "run_conclusion": "failure",
+  "independent_probe_status": "PASS",
+  "unrelated_failure": "Compensation fixture setup SYNTHETIC_REPORT_CREATE:22023; preserve individual OT PASS",
+  "artifact_id": 15346200701,
+  "artifact_zip_sha256": "8f013a885e2cfd5c084edd3e8f6f9b33f3388a6e4e9c896623b498a44e4c6436",
+  "harness_sha": "ab0f24951dccb146af9976432191d030ce1c2376",
+  "caller_sha": "3baaef4fb3b499651a3a38c077bd336a214b9184",
+  "runtime": {
+    "status": "passed",
+    "database": "supabase_db_rc19-w4-46349783742-1",
+    "marker": "RC19_W4_APPLICATION_46349783742_1",
+    "postgres_version": "17.12",
+    "gotrue": "ghcr.io/supabase/gotrue:v2.198.0",
+    "gotrue_image_id": "sha256:68f9d8079dbfc35e784a97faeb39e36918aa662e3f1b5ea326cdda5c4b042993",
+    "postgrest": "ghcr.io/supabase/postgrest:v16.6",
+    "postgrest_image_id": "sha256:e58a8520c6a74b78db98a1e7bbe9cc578ea500009c81ff68b9cc2b7eff4987db",
+    "gotrue_database_identity": "supabase_db_rc19-w4-46349783742-1:5432/postgres",
+    "postgrest_database_identity": "supabase_db_rc19-w4-46349783742-1:5432/postgres",
+    "auth_health": true,
+    "postgrest_ready": true
+  },
+  "evidence": {
+    "schema": "rc19-w4-temporal-overtime/v1",
+    "status": "PASS",
+    "application_sha": "0180bb6972b2a2140e71b66229dc99357b591b16",
+    "module_sha256": "9fe9e28f7f0a6642e8b1c39060485d3e4f9654b37e0ccd91eec7e57366cbe55c",
+    "fixture_sha256": "b229ee23dcabf8328a3c70f16766a0d994a17c3766dbfc37994a4ee804b78b87",
+    "runtime_marker": "RC19_W4_APPLICATION_46349783742_1",
+    "actor_business_user_ids": {
+      "fixture_admin": "tpay_317de76e92f441138702669c",
+      "approving_admin": "tpay_1ef3a48818ec4e1a8c9e0663",
+      "leader": "tpay_615d1f0c6b964b1ab313574f",
+      "member": "tpay_01e7295ccb6c480f9bb4f1b4",
+      "other": "tpay_d7183740a7c74db18480b597"
+    },
+    "actor_auth_user_ids": {
+      "tpay_317de76e92f441138702669c": "eed65c13-6664-4205-975c-8e93c31dd937",
+      "tpay_1ef3a48818ec4e1a8c9e0663": "b122361f-7b4d-4736-94b3-0cd8e0442e5c",
+      "tpay_615d1f0c6b964b1ab313574f": "6fb4ef40-d74b-4b74-a563-76c7e0b00ecb",
+      "tpay_01e7295ccb6c480f9bb4f1b4": "b8a44a60-e112-46d6-8016-6823c19cb172",
+      "tpay_d7183740a7c74db18480b597": "b39782a8-e793-439c-94df-6517d5bf665d"
+    },
+    "shift_id": "149b1d3e-a9ec-45ea-82c4-17d1bd64d511",
+    "assignment_id": "7ab5de92-aa23-49d3-8ed5-8430efeafd1c",
+    "staffing_segment_id": "51a6e512-14f6-480e-9234-20a2d167e756",
+    "actual_id": "d6d54d5f-838d-48b3-a739-d659319dad66",
+    "period_id": "e9920756-d1d1-476f-912d-9631049b6811",
+    "rate_card_id": "ea977ccc-b5a2-4f4e-83e9-b439419a1fb6",
+    "cases": [
+      {
+        "id": "OT-LEADER-PENDING",
+        "status": "PASS",
+        "expected_ot_seconds": 61,
+        "actual_ot_seconds": 61,
+        "expected_gross_vnd": 720000,
+        "actual_gross_vnd": 720000,
+        "postgres_readback": [
+          {
+            "request": {
+              "id": "5401ef43-f0e9-4aac-8d13-807d59009203",
+              "state": "pending_admin_confirmation",
+              "reason": "Synthetic approved actual contains documented 61 seconds overtime",
+              "version": 1,
+              "day_class": "weekday",
+              "created_at": "2026-11-30T03:57:48.705938+00:00",
+              "segment_id": "d6d54d5f-838d-48b3-a739-d659319dad66",
+              "time_class": "day",
+              "updated_at": "2026-11-30T03:57:48.705938+00:00",
+              "rate_card_id": null,
+              "requested_by": "tpay_615d1f0c6b964b1ab313574f",
+              "idempotency_key": "8a032231-dae4-4f57-b2ca-1d4d45047f3e",
+              "overtime_end_at": "2026-11-26T02:00:00+00:00",
+              "overtime_seconds": 61,
+              "overtime_start_at": "2026-11-26T01:58:59+00:00",
+              "admin_confirmed_by": null,
+              "evidence_receipt_id": "180f0b39-ea2b-41ac-b0c2-b84a9eb8f971",
+              "leader_preapproved_by": "tpay_615d1f0c6b964b1ab313574f",
+              "multiplier_basis_points": null
+            },
+            "events": [
+              {
+                "id": "2826581d-dd6a-4aa8-9d46-4d58b3048bbc",
+                "action": "leader_preapproved",
+                "reason": "Synthetic approved actual contains documented 61 seconds overtime",
+                "version": 1,
+                "actor_id": "tpay_615d1f0c6b964b1ab313574f",
+                "to_state": "pending_admin_confirmation",
+                "created_at": "2026-11-30T03:57:48.705938+00:00",
+                "from_state": null,
+                "request_id": "5401ef43-f0e9-4aac-8d13-807d59009203",
+                "idempotency_key": "11bf3daa-1b7d-4d3d-a600-2dd7bb953776"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "OT-AUTHORIZATION",
+        "status": "PASS",
+        "member_http": 403,
+        "leader_admin_confirmation_http": 403,
+        "member_rpc_sqlstate": "42501",
+        "postgres_unchanged_sha256": "dc70fb976ee37fd63cfaf18fb12378e968301bf80bae0802c179c97c0e573abd"
+      },
+      {
+        "id": "OT-REQUEST-REPLAY",
+        "status": "PASS",
+        "receipt_count": 1,
+        "mismatch_sqlstate": "23505",
+        "request_id": "5401ef43-f0e9-4aac-8d13-807d59009203",
+        "postgres_readback": [
+          {
+            "request": {
+              "id": "5401ef43-f0e9-4aac-8d13-807d59009203",
+              "state": "pending_admin_confirmation",
+              "reason": "Synthetic approved actual contains documented 61 seconds overtime",
+              "version": 1,
+              "day_class": "weekday",
+              "created_at": "2026-11-30T03:57:48.705938+00:00",
+              "segment_id": "d6d54d5f-838d-48b3-a739-d659319dad66",
+              "time_class": "day",
+              "updated_at": "2026-11-30T03:57:48.705938+00:00",
+              "rate_card_id": null,
+              "requested_by": "tpay_615d1f0c6b964b1ab313574f",
+              "idempotency_key": "8a032231-dae4-4f57-b2ca-1d4d45047f3e",
+              "overtime_end_at": "2026-11-26T02:00:00+00:00",
+              "overtime_seconds": 61,
+              "overtime_start_at": "2026-11-26T01:58:59+00:00",
+              "admin_confirmed_by": null,
+              "evidence_receipt_id": "180f0b39-ea2b-41ac-b0c2-b84a9eb8f971",
+              "leader_preapproved_by": "tpay_615d1f0c6b964b1ab313574f",
+              "multiplier_basis_points": null
+            },
+            "events": [
+              {
+                "id": "2826581d-dd6a-4aa8-9d46-4d58b3048bbc",
+                "action": "leader_preapproved",
+                "reason": "Synthetic approved actual contains documented 61 seconds overtime",
+                "version": 1,
+                "actor_id": "tpay_615d1f0c6b964b1ab313574f",
+                "to_state": "pending_admin_confirmation",
+                "created_at": "2026-11-30T03:57:48.705938+00:00",
+                "from_state": null,
+                "request_id": "5401ef43-f0e9-4aac-8d13-807d59009203",
+                "idempotency_key": "11bf3daa-1b7d-4d3d-a600-2dd7bb953776"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "OT-ADMIN-ATOMIC-SYNC",
+        "status": "PASS",
+        "expected": {
+          "actual_seconds": 7200,
+          "regular_seconds": 7139,
+          "overtime_seconds": 61,
+          "gross_vnd": 723050,
+          "net_vnd": 723050
+        },
+        "actual": {
+          "id": "f57367a0-f50b-4640-8ece-9dab0681bbb9",
+          "net_vnd": 723050,
+          "version": 2,
+          "staff_id": "tpay_01e7295ccb6c480f9bb4f1b4",
+          "gross_vnd": 723050,
+          "period_id": "e9920756-d1d1-476f-912d-9631049b6811",
+          "voided_at": null,
+          "created_at": "2026-11-30T03:57:48.595501+00:00",
+          "segment_id": "d6d54d5f-838d-48b3-a739-d659319dad66",
+          "updated_at": "2026-11-30T03:57:49.176383+00:00",
+          "rate_card_id": "ea977ccc-b5a2-4f4e-83e9-b439419a1fb6",
+          "actual_minutes": 120,
+          "actual_seconds": 7200,
+          "adjustment_vnd": 0,
+          "payable_minutes": 120,
+          "payable_seconds": 7200,
+          "operational_role": "technical",
+          "overtime_minutes": 1,
+          "overtime_seconds": 61,
+          "adjustment_reason": null,
+          "rate_vnd_per_hour": 360000,
+          "overtime_day_class": "weekday",
+          "calculation_version": "rc19-seconds-v1",
+          "overtime_request_id": "5401ef43-f0e9-4aac-8d13-807d59009203",
+          "overtime_time_class": "day",
+          "overtime_multiplier_basis_points": 15000
+        },
+        "postgres_readback": [
+          {
+            "request": {
+              "id": "5401ef43-f0e9-4aac-8d13-807d59009203",
+              "state": "admin_confirmed",
+              "reason": "Synthetic approved actual contains documented 61 seconds overtime",
+              "version": 2,
+              "day_class": "weekday",
+              "created_at": "2026-11-30T03:57:48.705938+00:00",
+              "segment_id": "d6d54d5f-838d-48b3-a739-d659319dad66",
+              "time_class": "day",
+              "updated_at": "2026-11-30T03:57:49.176383+00:00",
+              "rate_card_id": "ea977ccc-b5a2-4f4e-83e9-b439419a1fb6",
+              "requested_by": "tpay_615d1f0c6b964b1ab313574f",
+              "idempotency_key": "8a032231-dae4-4f57-b2ca-1d4d45047f3e",
+              "overtime_end_at": "2026-11-26T02:00:00+00:00",
+              "overtime_seconds": 61,
+              "overtime_start_at": "2026-11-26T01:58:59+00:00",
+              "admin_confirmed_by": "tpay_1ef3a48818ec4e1a8c9e0663",
+              "evidence_receipt_id": "180f0b39-ea2b-41ac-b0c2-b84a9eb8f971",
+              "leader_preapproved_by": "tpay_615d1f0c6b964b1ab313574f",
+              "multiplier_basis_points": 15000
+            },
+            "events": [
+              {
+                "id": "2826581d-dd6a-4aa8-9d46-4d58b3048bbc",
+                "action": "leader_preapproved",
+                "reason": "Synthetic approved actual contains documented 61 seconds overtime",
+                "version": 1,
+                "actor_id": "tpay_615d1f0c6b964b1ab313574f",
+                "to_state": "pending_admin_confirmation",
+                "created_at": "2026-11-30T03:57:48.705938+00:00",
+                "from_state": null,
+                "request_id": "5401ef43-f0e9-4aac-8d13-807d59009203",
+                "idempotency_key": "11bf3daa-1b7d-4d3d-a600-2dd7bb953776"
+              },
+              {
+                "id": "953c8f68-fab5-47fb-8244-6947ef9b4a6f",
+                "action": "admin_confirmed",
+                "reason": "Independent Admin confirms synthetic overtime and atomic payroll sync",
+                "version": 2,
+                "actor_id": "tpay_1ef3a48818ec4e1a8c9e0663",
+                "to_state": "admin_confirmed",
+                "created_at": "2026-11-30T03:57:49.176383+00:00",
+                "from_state": "pending_admin_confirmation",
+                "request_id": "5401ef43-f0e9-4aac-8d13-807d59009203",
+                "idempotency_key": "894e0a29-7f2a-4bd3-b646-e09b9aec1adc"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "OT-CONFIRM-REPLAY",
+        "status": "PASS",
+        "stale_sqlstate": "40001",
+        "changed_action_sqlstate": "23505",
+        "payroll_line_count": 1,
+        "decision_event_count": 2,
+        "postgres_readback": [
+          {
+            "line": {
+              "id": "f57367a0-f50b-4640-8ece-9dab0681bbb9",
+              "net_vnd": 723050,
+              "version": 2,
+              "staff_id": "tpay_01e7295ccb6c480f9bb4f1b4",
+              "gross_vnd": 723050,
+              "period_id": "e9920756-d1d1-476f-912d-9631049b6811",
+              "voided_at": null,
+              "created_at": "2026-11-30T03:57:48.595501+00:00",
+              "segment_id": "d6d54d5f-838d-48b3-a739-d659319dad66",
+              "updated_at": "2026-11-30T03:57:49.176383+00:00",
+              "rate_card_id": "ea977ccc-b5a2-4f4e-83e9-b439419a1fb6",
+              "actual_minutes": 120,
+              "actual_seconds": 7200,
+              "adjustment_vnd": 0,
+              "payable_minutes": 120,
+              "payable_seconds": 7200,
+              "operational_role": "technical",
+              "overtime_minutes": 1,
+              "overtime_seconds": 61,
+              "adjustment_reason": null,
+              "rate_vnd_per_hour": 360000,
+              "overtime_day_class": "weekday",
+              "calculation_version": "rc19-seconds-v1",
+              "overtime_request_id": "5401ef43-f0e9-4aac-8d13-807d59009203",
+              "overtime_time_class": "day",
+              "overtime_multiplier_basis_points": 15000
+            }
+          }
+        ]
+      },
+      {
+        "id": "OT-LOCKED-STATEMENT",
+        "status": "PASS",
+        "expected_net_vnd": 723050,
+        "payslip_net_vnd": 723050,
+        "csv_net_vnd": 723050,
+        "locked_recalculation_http": 409,
+        "locked_period": [
+          {
+            "period": {
+              "id": "e9920756-d1d1-476f-912d-9631049b6811",
+              "status": "locked",
+              "revision": 1,
+              "locked_at": "2026-11-30T03:57:49.633553+00:00",
+              "locked_by": "tpay_1ef3a48818ec4e1a8c9e0663",
+              "created_at": "2026-11-30T03:57:48.54859+00:00",
+              "created_by": "tpay_1ef3a48818ec4e1a8c9e0663",
+              "period_end": "2026-11-26",
+              "updated_at": "2026-11-30T03:57:49.633553+00:00",
+              "reviewed_by": "tpay_317de76e92f441138702669c",
+              "confirmed_by": "tpay_1ef3a48818ec4e1a8c9e0663",
+              "period_start": "2026-11-26"
+            }
+          }
+        ],
+        "csv_sha256": "c258784e6741dc8817857ecf088e184b65f922376e3946d314a0f6e3210e745d",
+        "postgres_readback": [
+          {
+            "line": {
+              "id": "f57367a0-f50b-4640-8ece-9dab0681bbb9",
+              "net_vnd": 723050,
+              "version": 2,
+              "staff_id": "tpay_01e7295ccb6c480f9bb4f1b4",
+              "gross_vnd": 723050,
+              "period_id": "e9920756-d1d1-476f-912d-9631049b6811",
+              "voided_at": null,
+              "created_at": "2026-11-30T03:57:48.595501+00:00",
+              "segment_id": "d6d54d5f-838d-48b3-a739-d659319dad66",
+              "updated_at": "2026-11-30T03:57:49.176383+00:00",
+              "rate_card_id": "ea977ccc-b5a2-4f4e-83e9-b439419a1fb6",
+              "actual_minutes": 120,
+              "actual_seconds": 7200,
+              "adjustment_vnd": 0,
+              "payable_minutes": 120,
+              "payable_seconds": 7200,
+              "operational_role": "technical",
+              "overtime_minutes": 1,
+              "overtime_seconds": 61,
+              "adjustment_reason": null,
+              "rate_vnd_per_hour": 360000,
+              "overtime_day_class": "weekday",
+              "calculation_version": "rc19-seconds-v1",
+              "overtime_request_id": "5401ef43-f0e9-4aac-8d13-807d59009203",
+              "overtime_time_class": "day",
+              "overtime_multiplier_basis_points": 15000
+            }
+          }
+        ],
+        "actual_history_sha256_before": "b9fc8ca09aa54d6d8bbe472a32e9222bc9a67fee57597c5e4e75078ec1c1b9ec",
+        "actual_history_sha256_after": "b9fc8ca09aa54d6d8bbe472a32e9222bc9a67fee57597c5e4e75078ec1c1b9ec"
+      }
+    ],
+    "credentials_included": false,
+    "limitations": [
+      "Synthetic attendance/KV/operational receipts; not actual provider G11",
+      "API/RPC and independent PG17 acceptance, no browser OT claim",
+      "Synthetic approved multiplier, no statutory policy claim",
+      "Compensation and second-precision monetary corrections remain separate criteria"
+    ]
+  }
+}

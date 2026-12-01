@@ -1,0 +1,427 @@
+{
+  "schema": "rc19-w4-report-note-runtime-receipt/v1",
+  "status": "SCOPED_PASS",
+  "run_id": 46598439128,
+  "artifact_id": 15462073295,
+  "artifact_sha256": "f0ec9bfaddb2fb4a0474cc35a4a6514a209efa65d29238c473a88d1dc040cdc8",
+  "application_sha": "d4fa8f430f3160c91b87a827eba33223adfd870a",
+  "harness_sha": "b298dcc2a77d0982e33a8597fc707cfcbd5464f9",
+  "caller_sha": "e2e2136250e1f711cb548f2416be3bb379d81931",
+  "runtime_marker": "RC19_W4_APPLICATION_46598439128_1",
+  "module_sha256": "01de92d563a77dc3590ddcad317e700ce67bc4ffe8413df1906833dc71cdba39",
+  "fixture_sha256": "5338b433573d521fa9ff173280ecd68c7c741e72241a32f5bc7cfa774e3a699f",
+  "fixture": {
+    "shift_id": "fc83e834-19c9-44a3-a7a3-8eaae262ec0e",
+    "registration_id": "0bbb8cc0-04c6-4eab-b24c-758dbdd01f9f",
+    "staffing_segment_id": "852f7834-ee97-4bc3-81f9-59bce31bfde3",
+    "report_id": "fe690510-8105-4fd1-be64-b0aaef9858a2",
+    "note_id": "ec2f2b71-1cff-4788-a5ff-b833edb8d8f3"
+  },
+  "cases": [
+    {
+      "id": "REPORT-NOTE-PREVIEW-SUBMIT",
+      "status": "PASS",
+      "report_id": "fe690510-8105-4fd1-be64-b0aaef9858a2",
+      "note_id": "ec2f2b71-1cff-4788-a5ff-b833edb8d8f3",
+      "note_version": 1,
+      "report_revision": 4,
+      "same_key_receipts": 1,
+      "postgres_readback_sha256": "3d09502ab86d0f5066a345f0ec4ace8a9698f6c6e546ffb8aab57f97d10cb0ef"
+    },
+    {
+      "id": "REPORT-NOTE-CORRECTION-IMMUTABILITY",
+      "status": "PASS",
+      "original_revision": 4,
+      "corrected_revision": 6,
+      "original_sources_sha256": "3e062390cb2ad36aa0a299fd531f545722c7a15a8b8acf2959cb99467136e5be",
+      "retained_sources_sha256": "3e062390cb2ad36aa0a299fd531f545722c7a15a8b8acf2959cb99467136e5be",
+      "postgres_readback_sha256": "2e2abb30ac17eab42a218de53bd8b6f579f623b43f449e98a66e5cd1996324cf"
+    },
+    {
+      "id": "REPORT-NOTE-RELOGIN-REPLAY-PRIVACY",
+      "status": "PASS",
+      "original_revision": 4,
+      "corrected_revision": 6,
+      "receipt_count": 4,
+      "revision_count": 6,
+      "source_count": 6,
+      "postgres_unchanged": true
+    }
+  ],
+  "operations": [
+    {
+      "rpc": "manual_assign_shift_staff_to_segment",
+      "actor_id": "tpay_b7dbebd3d7fd45f78caaef4f",
+      "auth_user_id": "4d888396-3cc8-4b31-bbcc-f03c1ce97931",
+      "action": null,
+      "expected_version": 3,
+      "idempotency_key": null,
+      "sqlstate": null,
+      "error_code": null,
+      "response_version": null,
+      "replayed": null
+    },
+    {
+      "rpc": "mutate_shift_operational_note_v1",
+      "actor_id": "tpay_52ccc0a8d39e4ec59ed8836b",
+      "auth_user_id": "ff2af50c-4d53-4c38-aa11-f28349f9a264",
+      "action": "save_draft",
+      "expected_version": null,
+      "idempotency_key": "4c7aa075-87cd-4fc6-83fc-462043156cf9",
+      "sqlstate": null,
+      "error_code": null,
+      "response_version": 1,
+      "replayed": false
+    },
+    {
+      "rpc": "create_report",
+      "actor_id": "tpay_52ccc0a8d39e4ec59ed8836b",
+      "auth_user_id": "ff2af50c-4d53-4c38-aa11-f28349f9a264",
+      "action": null,
+      "expected_version": null,
+      "idempotency_key": null,
+      "sqlstate": null,
+      "error_code": null,
+      "response_version": 1,
+      "replayed": null
+    },
+    {
+      "rpc": "update_report_with_revision_snapshot_v1",
+      "actor_id": "tpay_52ccc0a8d39e4ec59ed8836b",
+      "auth_user_id": "ff2af50c-4d53-4c38-aa11-f28349f9a264",
+      "action": "save",
+      "expected_version": 1,
+      "idempotency_key": "fbd67709-591e-4afc-ad26-7a681f0a8c39",
+      "sqlstate": null,
+      "error_code": null,
+      "response_version": 2,
+      "replayed": false
+    },
+    {
+      "rpc": "update_report_with_revision_snapshot_v1",
+      "actor_id": "tpay_52ccc0a8d39e4ec59ed8836b",
+      "auth_user_id": "ff2af50c-4d53-4c38-aa11-f28349f9a264",
+      "action": "save",
+      "expected_version": 1,
+      "idempotency_key": "fbd67709-591e-4afc-ad26-7a681f0a8c39",
+      "sqlstate": null,
+      "error_code": null,
+      "response_version": 2,
+      "replayed": true
+    },
+    {
+      "rpc": "start_report_review",
+      "actor_id": "tpay_52ccc0a8d39e4ec59ed8836b",
+      "auth_user_id": "ff2af50c-4d53-4c38-aa11-f28349f9a264",
+      "action": null,
+      "expected_version": null,
+      "idempotency_key": null,
+      "sqlstate": "42501",
+      "error_code": "OPERATION_NOT_ALLOWED",
+      "response_version": null,
+      "replayed": null
+    },
+    {
+      "rpc": "start_report_review",
+      "actor_id": "tpay_b7dbebd3d7fd45f78caaef4f",
+      "auth_user_id": "4d888396-3cc8-4b31-bbcc-f03c1ce97931",
+      "action": null,
+      "expected_version": null,
+      "idempotency_key": null,
+      "sqlstate": null,
+      "error_code": null,
+      "response_version": 3,
+      "replayed": null
+    },
+    {
+      "rpc": "update_report_with_revision_snapshot_v1",
+      "actor_id": "tpay_b7dbebd3d7fd45f78caaef4f",
+      "auth_user_id": "4d888396-3cc8-4b31-bbcc-f03c1ce97931",
+      "action": "confirm",
+      "expected_version": 3,
+      "idempotency_key": "9f34bc39-5cc8-40c5-9c04-7a28dcaed2b1",
+      "sqlstate": null,
+      "error_code": null,
+      "response_version": 4,
+      "replayed": false
+    },
+    {
+      "rpc": "mutate_shift_operational_note_v1",
+      "actor_id": "tpay_52ccc0a8d39e4ec59ed8836b",
+      "auth_user_id": "ff2af50c-4d53-4c38-aa11-f28349f9a264",
+      "action": "save_draft",
+      "expected_version": 1,
+      "idempotency_key": "c64da650-1dcd-4549-887f-51604d97c6fb",
+      "sqlstate": null,
+      "error_code": null,
+      "response_version": 2,
+      "replayed": false
+    },
+    {
+      "rpc": "update_report_with_revision_snapshot_v1",
+      "actor_id": "tpay_b7dbebd3d7fd45f78caaef4f",
+      "auth_user_id": "4d888396-3cc8-4b31-bbcc-f03c1ce97931",
+      "action": "save",
+      "expected_version": 4,
+      "idempotency_key": "1addd228-cc9d-47fe-a2e0-6225671e4456",
+      "sqlstate": "P0001",
+      "error_code": "REPORT_CONFIRMED",
+      "response_version": null,
+      "replayed": null
+    },
+    {
+      "rpc": "update_report_with_revision_snapshot_v1",
+      "actor_id": "tpay_b7dbebd3d7fd45f78caaef4f",
+      "auth_user_id": "4d888396-3cc8-4b31-bbcc-f03c1ce97931",
+      "action": "reopen",
+      "expected_version": 4,
+      "idempotency_key": "65fad0a0-5714-4d8e-9418-4df01cad3542",
+      "sqlstate": null,
+      "error_code": null,
+      "response_version": 5,
+      "replayed": false
+    },
+    {
+      "rpc": "update_report_with_revision_snapshot_v1",
+      "actor_id": "tpay_b7dbebd3d7fd45f78caaef4f",
+      "auth_user_id": "4d888396-3cc8-4b31-bbcc-f03c1ce97931",
+      "action": "confirm",
+      "expected_version": 5,
+      "idempotency_key": "93ab35d2-990b-4d9f-aff2-40ba5eba5e95",
+      "sqlstate": null,
+      "error_code": null,
+      "response_version": 6,
+      "replayed": false
+    },
+    {
+      "rpc": "update_report_with_revision_snapshot_v1",
+      "actor_id": "tpay_52ccc0a8d39e4ec59ed8836b",
+      "auth_user_id": "ff2af50c-4d53-4c38-aa11-f28349f9a264",
+      "action": "save",
+      "expected_version": 1,
+      "idempotency_key": "fbd67709-591e-4afc-ad26-7a681f0a8c39",
+      "sqlstate": null,
+      "error_code": null,
+      "response_version": 2,
+      "replayed": true
+    },
+    {
+      "rpc": "update_report_with_revision_snapshot_v1",
+      "actor_id": "tpay_52ccc0a8d39e4ec59ed8836b",
+      "auth_user_id": "ff2af50c-4d53-4c38-aa11-f28349f9a264",
+      "action": "save",
+      "expected_version": 1,
+      "idempotency_key": "fbd67709-591e-4afc-ad26-7a681f0a8c39",
+      "sqlstate": "22023",
+      "error_code": "REPORT_IDEMPOTENCY_CONFLICT",
+      "response_version": null,
+      "replayed": null
+    },
+    {
+      "rpc": "update_report_with_revision_snapshot_v1",
+      "actor_id": "tpay_637c6cf40dd4498db827c72e",
+      "auth_user_id": "e4530ac8-aa43-4696-af91-25b72b95e693",
+      "action": "save",
+      "expected_version": 6,
+      "idempotency_key": "7133f4b7-4002-4824-b345-22ba11e448f9",
+      "sqlstate": "42501",
+      "error_code": "OPERATION_NOT_ALLOWED",
+      "response_version": null,
+      "replayed": null
+    },
+    {
+      "rpc": "update_report_with_revision_snapshot_v1",
+      "actor_id": "tpay_b7dbebd3d7fd45f78caaef4f",
+      "auth_user_id": "4d888396-3cc8-4b31-bbcc-f03c1ce97931",
+      "action": "confirm",
+      "expected_version": 5,
+      "idempotency_key": "90ee9932-f771-4db8-b5be-10e0793d2052",
+      "sqlstate": "P0001",
+      "error_code": "REPORT_VERSION_CONFLICT",
+      "response_version": null,
+      "replayed": null
+    }
+  ],
+  "negative_assertions": [
+    {
+      "id": "MEMBER_START_REVIEW_DENIAL",
+      "sqlstate": "42501",
+      "postgres_unchanged": true
+    },
+    {
+      "id": "CONFIRMED_EDIT_DENIAL",
+      "sqlstate": "P0001",
+      "error_code": "REPORT_CONFIRMED",
+      "postgres_unchanged": true
+    },
+    {
+      "id": "MEMBER_INTERNAL_SNAPSHOT_DENIAL",
+      "http_status": 403
+    },
+    {
+      "id": "UNASSIGNED_MEMBER_READ_DENIAL",
+      "http_status": 404
+    },
+    {
+      "id": "ANONYMOUS_READ_DENIAL",
+      "http_status": 401
+    },
+    {
+      "id": "CHANGED_PAYLOAD_SAME_KEY",
+      "sqlstate": "22023",
+      "postgres_unchanged": true
+    },
+    {
+      "id": "WRONG_ACTOR_WRITE_DENIAL",
+      "sqlstate": "42501",
+      "postgres_unchanged": true
+    },
+    {
+      "id": "STALE_VERSION_DENIAL",
+      "sqlstate": "P0001",
+      "error_code": "REPORT_VERSION_CONFLICT",
+      "postgres_unchanged": true
+    }
+  ],
+  "fresh_session": {
+    "actor_id": "tpay_b7dbebd3d7fd45f78caaef4f",
+    "auth_user_id": "4d888396-3cc8-4b31-bbcc-f03c1ce97931",
+    "old_session_sha256": "cdf6ad1f675e06b1a68ea65a2f0859710c9c3070fa9ccdefb7653f11318c012b",
+    "new_session_sha256": "10c66003ff09c9450a1ee86f03b755d184156b100a80428eda2331fc2be29377",
+    "postgres_session_readback": [
+      {
+        "session_sha256": "10c66003ff09c9450a1ee86f03b755d184156b100a80428eda2331fc2be29377",
+        "user_id": "4d888396-3cc8-4b31-bbcc-f03c1ce97931"
+      },
+      {
+        "session_sha256": "cdf6ad1f675e06b1a68ea65a2f0859710c9c3070fa9ccdefb7653f11318c012b",
+        "user_id": "4d888396-3cc8-4b31-bbcc-f03c1ce97931"
+      }
+    ],
+    "original_revision_id": "e56a47ee-1a3b-47d7-b71f-8480860ead5c",
+    "corrected_revision_id": "84253f85-4b6d-474c-9ca7-d00a0a3a0c70",
+    "original_api_snapshot_sha256": "1a6a4a5c6975285f80c516331bb43c246a08f65bc34320cd7061d12244afea85",
+    "original_pg_snapshot_sha256": "1a6a4a5c6975285f80c516331bb43c246a08f65bc34320cd7061d12244afea85",
+    "corrected_api_snapshot_sha256": "becfa90b37744c700cde86def1fbb4c1c1124bb4d9643300b5767370cb47616e",
+    "corrected_pg_snapshot_sha256": "becfa90b37744c700cde86def1fbb4c1c1124bb4d9643300b5767370cb47616e",
+    "external_personnel_data_absent": true,
+    "handler_transport": "in_process_real_handler_real_GoTrue_PostgREST"
+  },
+  "review_function_security": {
+    "owner": "postgres",
+    "security_definer": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "authenticated_execute": true,
+    "anonymous_execute": false
+  },
+  "canonical_fixture_before_sha256": "0b9e7781d0efd48eab44298d97dd0adc506de7f7885a577f489f8c9cf8ff34e7",
+  "canonical_fixture_after_sha256": "0b9e7781d0efd48eab44298d97dd0adc506de7f7885a577f489f8c9cf8ff34e7",
+  "original_source_fingerprint": "3e062390cb2ad36aa0a299fd531f545722c7a15a8b8acf2959cb99467136e5be",
+  "original_source_fingerprint_after": "3e062390cb2ad36aa0a299fd531f545722c7a15a8b8acf2959cb99467136e5be",
+  "expected": {
+    "report_version": 6,
+    "report_status": "confirmed",
+    "revisions": 6,
+    "sources": 6,
+    "receipts": 4,
+    "negative_assertions": 8
+  },
+  "actual": {
+    "report_version": 6,
+    "report_status": "confirmed",
+    "revisions": 6,
+    "sources": 6,
+    "receipts": 4,
+    "negative_assertions": 8
+  },
+  "persisted_source_versions": [
+    {
+      "report_revision": 1,
+      "report_revision_id": "8b108c01-2382-4d2a-823e-92f163fe9117",
+      "notes": [
+        {
+          "id": "ec2f2b71-1cff-4788-a5ff-b833edb8d8f3",
+          "version": 1,
+          "staffing_segment_id": "852f7834-ee97-4bc3-81f9-59bce31bfde3"
+        }
+      ]
+    },
+    {
+      "report_revision": 2,
+      "report_revision_id": "49acb382-b22a-4084-90d9-47896ccf10ea",
+      "notes": [
+        {
+          "id": "ec2f2b71-1cff-4788-a5ff-b833edb8d8f3",
+          "version": 1,
+          "staffing_segment_id": "852f7834-ee97-4bc3-81f9-59bce31bfde3"
+        }
+      ]
+    },
+    {
+      "report_revision": 3,
+      "report_revision_id": "aecb4a89-f423-47ed-ba1f-28b5872a15f9",
+      "notes": [
+        {
+          "id": "ec2f2b71-1cff-4788-a5ff-b833edb8d8f3",
+          "version": 1,
+          "staffing_segment_id": "852f7834-ee97-4bc3-81f9-59bce31bfde3"
+        }
+      ]
+    },
+    {
+      "report_revision": 4,
+      "report_revision_id": "e56a47ee-1a3b-47d7-b71f-8480860ead5c",
+      "notes": [
+        {
+          "id": "ec2f2b71-1cff-4788-a5ff-b833edb8d8f3",
+          "version": 1,
+          "staffing_segment_id": "852f7834-ee97-4bc3-81f9-59bce31bfde3"
+        }
+      ]
+    },
+    {
+      "report_revision": 5,
+      "report_revision_id": "a357327f-1c23-4dc0-a35d-8091912ed61a",
+      "notes": [
+        {
+          "id": "ec2f2b71-1cff-4788-a5ff-b833edb8d8f3",
+          "version": 2,
+          "staffing_segment_id": "852f7834-ee97-4bc3-81f9-59bce31bfde3"
+        }
+      ]
+    },
+    {
+      "report_revision": 6,
+      "report_revision_id": "84253f85-4b6d-474c-9ca7-d00a0a3a0c70",
+      "notes": [
+        {
+          "id": "ec2f2b71-1cff-4788-a5ff-b833edb8d8f3",
+          "version": 2,
+          "staffing_segment_id": "852f7834-ee97-4bc3-81f9-59bce31bfde3"
+        }
+      ]
+    }
+  ],
+  "migration_proof": {
+    "canonical_source_hashes_verified": 158,
+    "exact_receipt_version_set_verified": 161,
+    "latest": "20261201071532",
+    "new_file_sha256": "e55fd71957ae5e8dfe238d21fbeb3c0e79b81ba17301be199b372ec9913bfac3",
+    "historical_upgrade_proven": false,
+    "full_row_receipt_parity_proven": false
+  },
+  "evidence_scope": [
+    "actual_GoTrue",
+    "authenticated_RPC",
+    "in_process_real_API_handler",
+    "independent_PostgreSQL_17_readback"
+  ],
+  "browser_executed": false,
+  "export_download_executed": false,
+  "full_D07": false,
+  "full_06_03": false,
+  "production_authorized": false,
+  "credentials_included": false
+}

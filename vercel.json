@@ -29,10 +29,13 @@
       "integration/rc19-c4-candidate": false,
       "release/rc19-c5.4-candidate": false,
       "release/rc19-unified-release-candidate": false,
+      "chore/rc19-w4-release-readiness": false,
+      "integration/rc19-w4-codex02": false,
+      "codex/rc19-w4-lane01-business-acceptance": false,
       "integration/rc19-w4-final-integration": false,
       "fix/rc19-w4-import-staffing": false,
-      "backup/rc19/w4-frontend": false,
-      "feat/rc19-w4-antigravity-frontend": false
+      "feat/rc19-w4-antigravity-frontend": false,
+      "feat/rc19-w4-pass-swap-acceptance": false
     }
   }
 }

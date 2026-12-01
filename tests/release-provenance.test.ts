@@ -47,3 +47,42 @@ test('Invalid provenance values are omitted and non-admin actors are denied',asy
   })(request())
   assert.equal(denied.status,403)
 })
+
+for(const [name,explicit,provider,expected] of [
+  ['different valid SHAs','a'.repeat(40),'b'.repeat(40),'BUILD_SHA_CONFLICT'],
+  ['invalid explicit SHA','not-a-sha','b'.repeat(40),'BUILD_SHA_INVALID'],
+  ['invalid provider SHA','a'.repeat(40),'not-a-sha','BUILD_SHA_INVALID'],
+] as const){
+  test('provenance fails closed for '+name,async()=>{
+    const response=await createReleaseProvenanceHandler({resolveUser:async()=>admin,env:{
+      RC19_BUILD_COMMIT_SHA:explicit,VERCEL_GIT_COMMIT_SHA:provider,
+      VERCEL_DEPLOYMENT_ID:'dpl_AbC_123',VERCEL_ENV:'production',
+    }})(request())
+    assert.equal(response.status,200)
+    assert.equal(response.headers.get('Cache-Control'),'no-store')
+    const body=await response.json()
+    assert.equal(body.provenance_status,'incomplete')
+    assert.equal(body.build_commit_sha,null)
+    assert.equal(body.provenance_error,expected)
+  })
+}
+
+test('matching normalized SHAs attest one identity',async()=>{
+  const response=await createReleaseProvenanceHandler({resolveUser:async()=>admin,env:{
+    RC19_BUILD_COMMIT_SHA:' '+'A'.repeat(40)+' ',VERCEL_GIT_COMMIT_SHA:'a'.repeat(40),
+    VERCEL_DEPLOYMENT_ID:'dpl_AbC_123',VERCEL_ENV:'production',
+  }})(request())
+  const body=await response.json()
+  assert.equal(body.provenance_status,'complete')
+  assert.equal(body.build_commit_sha,'a'.repeat(40))
+  assert.equal(body.provenance_error,undefined)
+})
+
+test('valid provider SHA alone with deployment ID remains supported',async()=>{
+  const response=await createReleaseProvenanceHandler({resolveUser:async()=>admin,env:{
+    VERCEL_GIT_COMMIT_SHA:'b'.repeat(40),VERCEL_DEPLOYMENT_ID:'dpl_AbC_123',VERCEL_ENV:'production',
+  }})(request())
+  const body=await response.json()
+  assert.equal(body.provenance_status,'complete')
+  assert.equal(body.build_commit_sha,'b'.repeat(40))
+})

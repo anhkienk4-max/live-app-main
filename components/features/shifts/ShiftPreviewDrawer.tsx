@@ -122,7 +122,7 @@ export function ShiftPreviewDrawer({
                {t('takeAction' as TranslationKey) || 'Take Action'}
              </Button>
           )}
-          <Button variant={onPrimaryAction ? "outline" : "default"} onClick={() => onViewFullShift(shift)} className="flex-1">
+          <Button variant={onPrimaryAction ? "outline" : "default"} data-testid="view-full-shift-btn" onClick={() => onViewFullShift(shift)} className="flex-1">
             <ExternalLink className="mr-2 h-4 w-4" />
             {t('viewFullShift' as TranslationKey) || 'View Full Shift'}
           </Button>

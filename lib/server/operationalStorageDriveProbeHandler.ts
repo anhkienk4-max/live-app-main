@@ -11,7 +11,7 @@ import {
   requireRole,
   type ServerUserResolver,
 } from '@/lib/server/authGuards'
-import { readJsonBody, RequestBodyError } from '@/lib/server/apiSecurity'
+import { hasExactOrigin, readJsonBody, RequestBodyError } from '@/lib/server/apiSecurity'
 
 const UAT_FOLDER_ID = '1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P'
 const EXPECTED_PARENT_ID = '177g-GBHRY06rHx9ID8rpQOqR-uve9-kj'
@@ -39,12 +39,18 @@ export function createOperationalStorageDriveProbeHandler(dependencies: {
   const storage = dependencies.storage ?? fileStorageService
 
   return async function POST(request: Request) {
+    if (!hasExactOrigin(request)) {
+      return Response.json({ ok: false, error: { code: 'STORAGE_PROBE_ORIGIN_INVALID' } }, {
+        status: 403, headers: { 'Cache-Control': 'no-store' },
+      })
+    }
     try {
       const actor = await requireRole(request, 'admin', dependencies.resolveUser)
       if (env.RC19_STORAGE_DRIVE_PROBE_ENABLED !== 'true') return unavailable()
 
-      const body = await readJsonBody(request, 4096) as { mode?: unknown }
-      if (body.mode !== 'metadata' && body.mode !== 'upload_readback') {
+      const body = await readJsonBody(request, 4096)
+      if (!body || typeof body !== 'object' || Array.isArray(body) || !('mode' in body)
+        || (body.mode !== 'metadata' && body.mode !== 'upload_readback')) {
         return Response.json({ ok: false, error: { code: 'STORAGE_PROBE_REQUEST_INVALID' } }, { status: 400 })
       }
 
@@ -116,6 +122,7 @@ export function createOperationalStorageDriveProbeHandler(dependencies: {
           const bytes = await storage.read(reference)
           readbackVerified = metadata.id === providerFileId && metadata.kind === 'file'
             && metadata.trashed !== true && metadata.parent_ids?.includes(UAT_FOLDER_ID) === true
+            && metadata.mime_type === 'text/plain' && metadata.size_bytes === PROBE_BYTES.byteLength
             && bytes.byteLength === PROBE_BYTES.byteLength
             && createHash('sha256').update(bytes).digest('hex') === checksum
           if (!readbackVerified) throw new Error('STORAGE_PROBE_READBACK_MISMATCH')

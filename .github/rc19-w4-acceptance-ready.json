@@ -1,0 +1,8 @@
+{
+  "application_sha": "c63993552dd946fb1104263ffe52d71b26654f1b",
+  "harness_sha": "d4a2375eed32c778d5ca4866469cd00a42d0b6c4",
+  "acceptance_contract": "rc19-w4-application-acceptance/v2",
+  "diagnostic_batch": "browser-d11-private-storage-registry",
+  "browser_grep": "D11",
+  "reviewed": true
+}

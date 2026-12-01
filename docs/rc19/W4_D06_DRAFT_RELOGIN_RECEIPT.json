@@ -1,0 +1,18 @@
+{
+  "schema": "rc19-w4-d06-draft-relogin-receipt/v1",
+  "run_id": 46287821896,
+  "artifact_id": 15320867955,
+  "artifact_sha256": "642db8700cee9370f34c2a9e057a73faca1d9ae80bb1a8110d5d9d0d8547f9d0",
+  "acceptance_json_sha256": "e204d7b906a35b1560a4ad9fac38913e2a9f2f89203afada764835d60ce2d363",
+  "application_sha": "8fa96326ad296d440c1650afa0b08fc202c886ea",
+  "harness_sha": "80020e7e08b126dfeecfcf6e88d23922c1f421ee",
+  "caller_sha": "05b3026ac562d3a0f5bdc73624443c453bded8de",
+  "status": "SCOPED_PASS",
+  "evidence_scope": "Target gate in sanitized acceptance.json; raw lane01 report not included in downloaded artifact.",
+  "required_cases": [
+    "D06"
+  ],
+  "required_backend": "operational-note-draft-submit-review-revisions",
+  "full_06_03": false,
+  "credentials_included": false
+}

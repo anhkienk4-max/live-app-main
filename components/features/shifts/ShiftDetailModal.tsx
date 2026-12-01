@@ -570,8 +570,9 @@ export function resolveAttendanceSegmentContext({
   if (!isSegmented) {
     // Non-segmented: resolve strictly from parent shift boundaries
     const shiftDateTime = resolveShiftDateTime(shift.date, shift.start_time, shift.end_time, shift.timezone)
-    const parsedStart = parseStrictAttendanceTime(shift.start_time)
-    const parsedEnd = parseStrictAttendanceTime(shift.end_time)
+    const timezone = shift.timezone || 'Asia/Ho_Chi_Minh'
+    const parsedStart = parseStrictAttendanceTime(shift.start_time, timezone)
+    const parsedEnd = parseStrictAttendanceTime(shift.end_time, timezone)
     if (!parsedStart || !parsedEnd) {
       return {
         status: 'shift_time_invalid',
@@ -629,8 +630,9 @@ export function resolveAttendanceSegmentContext({
     || ('end_time' in segment && typeof (segment as { end_time?: unknown }).end_time === 'string' && (segment as { end_time?: string }).end_time)
     || null
 
-  const parsedStart = parseStrictAttendanceTime(rawStart)
-  const parsedEnd = parseStrictAttendanceTime(rawEnd)
+  const timezone = shift.timezone || 'Asia/Ho_Chi_Minh'
+  const parsedStart = parseStrictAttendanceTime(rawStart, timezone)
+  const parsedEnd = parseStrictAttendanceTime(rawEnd, timezone)
 
   if (!parsedStart || !parsedEnd) {
     return {
@@ -1661,7 +1663,7 @@ export function ShiftDetailModal({
                       </div>
                     )}
                     {canRequestSwap && myRegistration && (
-                      <Card><CardContent className="pt-5 flex justify-end"><Button variant="outline" onClick={() => setShowSwapDialog(true)}>Đổi ca</Button></CardContent></Card>
+                      <Card><CardContent className="pt-5 flex justify-end"><Button variant="outline" data-testid="initiate-swap-btn" onClick={() => setShowSwapDialog(true)}>Đổi ca</Button></CardContent></Card>
                     )}
                     {canRequestSwap && myRegistration && (
                       <SwapRequestDialog open={showSwapDialog} onOpenChange={setShowSwapDialog} sourceShift={shift} sourceRegistration={myRegistration} shifts={allShifts || []} users={users} currentUser={currentUser!} onSuccess={loadStaffing} />

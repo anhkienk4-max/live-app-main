@@ -3,7 +3,7 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { formatSegmentCode, formatSegmentTimeRange } from '../lib/utils/swapUi.ts'
-import type { Shift, ShiftRegistration, SwapExchangeCandidate } from '../lib/types/database.types.ts'
+import type { ShiftRegistration, SwapExchangeCandidate } from '../lib/types/database.types.ts'
 import type { ShiftStaffingSegmentOption } from '../lib/services/supabaseShiftRegistrationService.ts'
 
 const modalSource = readFileSync(fileURLToPath(new URL('../components/features/swaps/SwapRequestFormModal.tsx', import.meta.url)), 'utf8')

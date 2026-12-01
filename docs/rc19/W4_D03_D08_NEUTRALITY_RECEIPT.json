@@ -1,0 +1,41 @@
+{
+  "schema": "rc19-w4-d03-d08-neutrality-receipt/v1",
+  "status": "SCOPED_PASS",
+  "run_id": 46287162714,
+  "artifact_id": 15320686118,
+  "artifact_sha256": "7b77611302c4834d5b99d357a2fddc7863352761fe2d468c7d304c4992848eec",
+  "acceptance_json_sha256": "6aa2cca59f49b81a61d060e18aa44d8d018409961d37219be04578d8d4c0411c",
+  "application_sha": "6205654b46fb27dd0675794701771cc042a9aedf",
+  "harness_sha": "929a6d1745a662f15b99a2964c317c242f1ac99f",
+  "caller_sha": "6598b5feb2f2fa9131ecea179b657b3e409d4035",
+  "browser": {
+    "cases": [
+      "D03",
+      "D08"
+    ],
+    "passed": 2,
+    "authenticated_actions": 4,
+    "failed": 0,
+    "skipped": 0,
+    "flaky": 0,
+    "postgres_readback": true
+  },
+  "backend": {
+    "case_id": "delta-d03-d08-pass-swap-no-automatic-penalty",
+    "status": "PASS",
+    "completed_requests": 2,
+    "before_after_equal": true,
+    "incident_count": 2,
+    "photo_count": 0,
+    "actual_count": 0,
+    "payroll_count": 0,
+    "original_pending_count": 1,
+    "original_confirmed_late_count": 1,
+    "replacement_history_count": 0,
+    "verified_late_minutes": 7,
+    "postgres_readback": true
+  },
+  "full_06_03": false,
+  "scope": "PASS/Swap neutrality and read-model attribution; not standalone incident review, verified arrival workflow or nonempty locked payroll preservation",
+  "credentials_included": false
+}

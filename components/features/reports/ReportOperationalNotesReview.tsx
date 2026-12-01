@@ -32,6 +32,7 @@ import {
 import type { ReportExternalSummaryWorkflowResponse } from '@/lib/types/reportExternalSummary'
 import type { ShiftOperationalNote, User } from '@/lib/types/database.types'
 import { hasPermission } from '@/lib/permissions'
+import { downloadReportExport } from '@/lib/services/reportExportService'
 
 interface ReportOperationalNotesReviewProps {
   reportId?: string
@@ -64,6 +65,9 @@ export function ReportOperationalNotesReview({
   const isVi = language === 'vi'
 
   const canReview = Boolean(currentUser && hasPermission(currentUser, 'reports.review'))
+  const canExport = Boolean(currentUser && hasPermission(currentUser, 'reports.export'))
+  const [exportPending, setExportPending] = React.useState(false)
+  const [exportError, setExportError] = React.useState<string | null>(null)
 
   const [notes, setNotes] = React.useState<ShiftOperationalNote[]>([])
   const [incidentsCount, setIncidentsCount] = React.useState(0)
@@ -73,10 +77,10 @@ export function ReportOperationalNotesReview({
     revisionVersion: number
     status: string
     metrics: {
-      revenue: number
-      orders: number
-      peakViewer: number
-      averageViewer: number
+      revenue: number | null
+      orders: number | null
+      peakViewer: number | null
+      averageViewer: number | null
       gmv?: number | null
       viewers?: number | null
       productClicks?: number | null
@@ -976,37 +980,54 @@ export function ReportOperationalNotesReview({
                     : 'External-Safe Projection (Client-safe)'}
                 </span>
               </div>
-              <Badge variant="outline" className="text-[10px] bg-white border-emerald-300 text-emerald-800">
-                v{externalProjection.revisionVersion} ({externalProjection.status})
-              </Badge>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Badge variant="outline" className="text-[10px] bg-white border-emerald-300 text-emerald-800">
+                  v{externalProjection.revisionVersion} ({externalProjection.status})
+                </Badge>
+                {canExport && reportId && selectedRevisionVersion !== undefined
+                  && externalProjection.reportId === reportId && externalProjection.revisionVersion === selectedRevisionVersion && (
+                  <Button type="button" variant="outline" size="sm" data-testid="export-external-report-revision"
+                    disabled={exportPending} onClick={() => {
+                      setExportError(null)
+                      setExportPending(true)
+                      void downloadReportExport('external_revision', [reportId], selectedRevisionVersion)
+                        .catch(() => setExportError(isVi ? 'Không thể xuất phiên bản này. Vui lòng kiểm tra quyền và thử lại.' : 'Cannot export this revision. Check permissions and retry.'))
+                        .finally(() => setExportPending(false))
+                    }}>
+                    {exportPending ? (isVi ? 'Đang xuất...' : 'Exporting...') : (isVi ? 'Xuất bản đối tác XLSX' : 'Export external XLSX')}
+                  </Button>
+                )}
+              </div>
             </div>
+            {exportError && <p role="alert" className="text-xs text-destructive">{exportError}</p>}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
               <div className="bg-white p-2 rounded border border-emerald-100 text-center">
                 <span className="text-[10px] text-muted-foreground block">{isVi ? 'Doanh thu' : 'Revenue'}</span>
                 <span className="font-semibold text-emerald-900 text-xs">
-                  {externalProjection.metrics.revenue.toLocaleString()} ₫
+                  {externalProjection.metrics.revenue === null
+                    ? '—' : `${externalProjection.metrics.revenue.toLocaleString()} ₫`}
                 </span>
               </div>
               <div className="bg-white p-2 rounded border border-emerald-100 text-center">
                 <span className="text-[10px] text-muted-foreground block">{isVi ? 'Đơn hàng' : 'Orders'}</span>
                 <span className="font-semibold text-emerald-900 text-xs">
-                  {externalProjection.metrics.orders}
+                  {externalProjection.metrics.orders ?? '—'}
                 </span>
               </div>
               <div className="bg-white p-2 rounded border border-emerald-100 text-center">
                 <span className="text-[10px] text-muted-foreground block">{isVi ? 'Mắt xem cao nhất' : 'Peak Viewers'}</span>
                 <span className="font-semibold text-emerald-900 text-xs">
-                  {externalProjection.metrics.peakViewer}
+                  {externalProjection.metrics.peakViewer ?? '—'}
                 </span>
               </div>
               <div className="bg-white p-2 rounded border border-emerald-100 text-center">
                 <span className="text-[10px] text-muted-foreground block">{isVi ? 'Mắt xem TB' : 'Avg Viewers'}</span>
                 <span className="font-semibold text-emerald-900 text-xs">
-                  {externalProjection.metrics.averageViewer}
+                  {externalProjection.metrics.averageViewer ?? '—'}
                 </span>
               </div>
             </div>
-            {externalProjection.operationalSummary?.content ? (
+            {externalProjection.operationalSummary?.content && (
               <div className="bg-white p-3 rounded border border-emerald-200 space-y-1.5" data-testid="report-approved-external-summary">
                 <div className="font-semibold text-emerald-950 text-xs">
                   {isVi ? 'Tóm tắt vận hành (Đã duyệt gửi đối tác)' : 'Operational Summary (Approved for External Sharing)'}
@@ -1018,19 +1039,7 @@ export function ReportOperationalNotesReview({
                   v{externalProjection.operationalSummary.version}
                 </div>
               </div>
-            ) : (!isHistoricalSnapshot && workflowSummary?.workflowState === 'approved' && workflowSummary.content) ? (
-              <div className="bg-white p-3 rounded border border-emerald-200 space-y-1.5" data-testid="report-approved-external-summary">
-                <div className="font-semibold text-emerald-950 text-xs">
-                  {isVi ? 'Tóm tắt vận hành (Đã duyệt gửi đối tác)' : 'Operational Summary (Approved for External Sharing)'}
-                </div>
-                <p className="text-xs text-foreground whitespace-pre-wrap leading-relaxed">
-                  {workflowSummary.content}
-                </p>
-                <div className="text-[10px] text-muted-foreground pt-0.5">
-                  v{workflowSummary.version}
-                </div>
-              </div>
-            ) : null}
+            )}
             <p className="text-[11px] text-emerald-800/80 leading-relaxed border-t border-emerald-200/60 pt-2">
               {isVi
                 ? 'Thông tin nhân sự, danh tính cá nhân và chi tiết ghi chú nội bộ được tách biệt hoàn toàn phía server theo ranh giới phân quyền.'
