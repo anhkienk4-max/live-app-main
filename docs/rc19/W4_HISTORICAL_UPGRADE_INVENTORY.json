@@ -189,12 +189,12 @@
     "managed_auth_compatibility": "UNRESOLVED"
   },
   "counts": {
-    "canonical": 157,
+    "canonical": 158,
     "common": 98,
     "historical_aliases": 21,
-    "forward": 38,
-    "post_cutoff": 25,
-    "expected_ledger_after_forward_if_baseline_unchanged": 155
+    "forward": 39,
+    "post_cutoff": 26,
+    "expected_ledger_after_forward_if_baseline_unchanged": 156
   },
   "aliases": [
     "20260919074349",
@@ -1010,6 +1010,11 @@
       "version": "20261201053955",
       "file": "supabase/migrations/20261201053955_rc19_w4_note_review_reasons.sql",
       "git_blob": "07eb53927e4cbc574ce8926458b2cc2dc1f66f65"
+    },
+    {
+      "version": "20261201071532",
+      "file": "supabase/migrations/20261201071532_rc19_w4_report_review_version.sql",
+      "git_blob": "d86e254d1999dc65bc4ca7466a6a2828e3c6c352"
     }
   ],
   "forward": [
@@ -1430,6 +1435,16 @@
       "historical_upgrade": "NOT_RUN",
       "fresh_runtime_receipt": "observed",
       "fresh_runtime_evidence": "docs/rc19/W4_NOTE_REVIEW_REASON_RUNTIME_RECEIPT.json"
+    },
+    {
+      "version": "20261201071532",
+      "file": "supabase/migrations/20261201071532_rc19_w4_report_review_version.sql",
+      "git_blob": "d86e254d1999dc65bc4ca7466a6a2828e3c6c352",
+      "sha256": "e55fd71957ae5e8dfe238d21fbeb3c0e79b81ba17301be199b372ec9913bfac3",
+      "execution_order": 39,
+      "previous_ordered_version": "20261201053955",
+      "historical_upgrade": "NOT_RUN",
+      "fresh_runtime_receipt": "NOT_RUN"
     }
   ],
   "limitations": [
@@ -1441,7 +1456,8 @@
     "The frozen fresh_runtime record and its Git-tree delta remain unchanged. Additional fresh runtime evidence records later source/receipt-version execution separately; it does not promote historical upgrade or full-row statement equality."
   ],
   "source_migrations_not_covered_by_retained_runtime": [
-    "20261201053955"
+    "20261201053955",
+    "20261201071532"
   ],
   "additional_fresh_runtime_evidence": [
     {

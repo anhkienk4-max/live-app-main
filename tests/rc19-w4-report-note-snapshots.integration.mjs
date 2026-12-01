@@ -150,6 +150,9 @@ test('D07: saved notes bind preview, report revisions, correction and fresh-sess
     assert.equal(persisted.receipts.length, 1)
     const inReview = ok(await rpc(creator, 'start_report_review', { p_report_id: reportId }), 'REPORT_START_REVIEW')
     assert.equal(inReview.status, 'in_review')
+    const reviewReadback = await read()
+    assert.equal(reviewReadback.report.version_number, 3)
+    assert.equal(inReview.version_number, reviewReadback.report.version_number, 'REVIEW_RPC_PERSISTED_VERSION_MISMATCH')
     assert.equal(inReview.version_number, 3)
     const confirm = { p_report_id: reportId, p_patch: { status: 'confirmed', metrics_confirmed: true,
       confirmed_at: new Date().toISOString(), confirmed_by: creator.businessUserId }, p_expected_version: 3,

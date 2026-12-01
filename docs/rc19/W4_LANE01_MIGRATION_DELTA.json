@@ -11,9 +11,9 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 157,
+    "canonical_migration_count": 158,
     "duplicate_versions": 0,
-    "delta_migration_count": 8,
+    "delta_migration_count": 9,
     "delta_migrations": [
       {
         "version": "20261129074442",
@@ -128,6 +128,20 @@
         "transactional": true,
         "historical_file_modified": false,
         "acceptance": "Existing authenticated note review reasons bind receipts and new immutable revision metadata, without changing author content, states or authority."
+      },
+      {
+        "version": "20261201071532",
+        "file": "supabase/migrations/20261201071532_rc19_w4_report_review_version.sql",
+        "git_blob": "d86e254d1999dc65bc4ca7466a6a2828e3c6c352",
+        "size_bytes": 2238,
+        "sha256": "e55fd71957ae5e8dfe238d21fbeb3c0e79b81ba17301be199b372ec9913bfac3",
+        "dependencies_before": [
+          "20260916090000_report_expected_version_cas",
+          "20261126051534_rc19_w4_d3_report_revision_snapshot"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Return persisted report CAS version after review revision capture, preserving existing authority, lifecycle and immutable source snapshots."
       }
     ]
   },
