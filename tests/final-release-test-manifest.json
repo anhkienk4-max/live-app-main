@@ -277,6 +277,7 @@
     "tests/rc19-w4-segment-aware-pass-swap-contract.test.ts",
     "tests/rc19-w4-segment-aware-pass-swap-frontend.test.ts",
     "tests/rc19-w4-staffing-conflict-api.test.ts",
+    "tests/rc19-w4-storage-drive-probe-cleanup.test.ts",
     "tests/rc19-w4-swap-brand-security-postgres17.test.ts",
     "tests/rc19-w4-swap-brand-security.test.ts",
     "tests/rc19-w4-swap-lifecycle-contract.test.ts",
