@@ -8,6 +8,7 @@ import { createSelfAttendancePhotoPostHandler } from '@/lib/server/selfAttendanc
 import {
   AttendanceDriveAclError,
   assertPrivateAttendanceDriveAcl,
+  classifyAttendanceDrivePreflightAcl,
   inspectAttendanceDrivePermissions,
 } from '@/lib/utils/attendanceDriveAcl'
 
@@ -389,4 +390,19 @@ test('private attendance root cannot authorize a directly shared descendant', as
     assert.ok(checked.includes(root.folder_id))
     assert.ok(checked.includes('shared-child-folder-001'))
   }
+})
+
+
+test('Attendance Drive preflight readiness requires private ACL proof for both photo roots', () => {
+  const privateResult = { public_access: false, checkin_public_access: false, checkout_public_access: false }
+  assert.equal(classifyAttendanceDrivePreflightAcl(privateResult), 'private')
+  for (const key of Object.keys(privateResult)) {
+    assert.equal(classifyAttendanceDrivePreflightAcl({ ...privateResult, [key]: true }), 'public_acl')
+    assert.equal(classifyAttendanceDrivePreflightAcl({ ...privateResult, [key]: undefined }), 'unverified')
+    assert.equal(classifyAttendanceDrivePreflightAcl({ ...privateResult, [key]: 'false' }), 'unverified')
+  }
+  assert.equal(classifyAttendanceDrivePreflightAcl({ public_access: false }), 'unverified')
+  const ui = readFileSync(new URL('../components/features/payroll/AttendanceDrivePreflight.tsx', import.meta.url), 'utf8')
+  assert.match(ui, /const acl = classifyAttendanceDrivePreflightAcl\(result\)\s*if\(acl!=='private'\)\s*\{[\s\S]*?setStatus\('blocked'\)\s*return\s*\}[\s\S]*?setStatus\('ready'\)/u)
+  assert.doesNotMatch(ui, /status==='ready'&&publicAccess/u)
 })
