@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "9f507cd574d95f34d83ab81b79b5cb7d98cce3dd",
+    "head": "f9c38417817721f2d51e7a97304d5a39d1ebab5a",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -132,9 +132,9 @@
         "lib": 317,
         "scripts": 208,
         "supabase": 190,
-        "tests": 477
+        "tests": 478
       },
-      "total": 1497
+      "total": 1498
     },
     "tests": {
       "files": [
@@ -415,6 +415,7 @@
         "tests/rc19-w4-segment-aware-pass-swap-contract.test.ts",
         "tests/rc19-w4-segment-aware-pass-swap-frontend.test.ts",
         "tests/rc19-w4-staffing-conflict-api.test.ts",
+        "tests/rc19-w4-storage-drive-probe-cleanup.test.ts",
         "tests/rc19-w4-swap-brand-security-postgres17.test.ts",
         "tests/rc19-w4-swap-brand-security.test.ts",
         "tests/rc19-w4-swap-lifecycle-contract.test.ts",
@@ -492,7 +493,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 353
+      "count": 354
     },
     "migrations": {
       "files": [
@@ -670,5 +671,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-01T10:17:54Z"
+  "synced_at": "2026-12-01T10:23:04Z"
 }
