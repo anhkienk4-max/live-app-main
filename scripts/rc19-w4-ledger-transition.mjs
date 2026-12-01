@@ -8,6 +8,8 @@ export const LEDGER_SNAPSHOT_SQL = `SELECT coalesce(jsonb_agg(jsonb_build_object
   'statement_count', coalesce(cardinality(m.statements), 0),
   'statements_nonempty', coalesce(cardinality(m.statements) > 0 AND array_ndims(m.statements) = 1
     AND NOT EXISTS (SELECT 1 FROM unnest(m.statements) AS s(statement) WHERE statement IS NULL OR btrim(statement, E' \\t\\n\\r') = ''), false),
+  'statement_array_dims', array_dims(m.statements),
+  'statement_array_json_sha256', encode(sha256(convert_to(coalesce(array_to_json(m.statements)::text, 'null'), 'UTF8')), 'hex'),
   'receipt_md5', md5(coalesce(m.name, '') || '|' || coalesce(array_to_string(m.statements, E'\\n'), '')),
   'receipt_sha256', encode(sha256(convert_to(jsonb_build_object('row', to_jsonb(m), 'statement_array_dims', array_dims(m.statements))::text, 'UTF8')), 'hex')
 ) ORDER BY m.version), '[]'::jsonb)::text FROM supabase_migrations.schema_migrations m;`
@@ -57,6 +59,37 @@ export function verifyLedgerTransition(before, after, pendingFiles, dryRun) {
     assert.ok(pending.has(row.version), 'UNEXPECTED_FORWARD_RECEIPT:' + row.version)
     assert.equal(row.name, pending.get(row.version), 'FORWARD_RECEIPT_NAME_MISMATCH:' + row.version)
     assert.ok(row.statement_count > 0 && row.statements_nonempty, 'FORWARD_RECEIPT_EMPTY:' + row.version)
+    const expected = pendingFiles.find(file => file.version === row.version)
+    if (expected.expected_statement_count !== undefined) {
+      assert.equal(row.statement_count, expected.expected_statement_count, 'FORWARD_STATEMENT_COUNT_MISMATCH:' + row.version)
+      assert.equal(row.statement_array_dims, expected.expected_statement_array_dims, 'FORWARD_STATEMENT_DIMENSIONS_MISMATCH:' + row.version)
+      assert.equal(row.statement_array_json_sha256, expected.expected_statement_array_json_sha256, 'FORWARD_STATEMENT_CONTENT_MISMATCH:' + row.version)
+    }
   }
   return additions
+}
+
+// Full historical mode must bind every pending file to reviewed official CLI
+// serialization. Receipt equality and catalogue compatibility remain separate.
+export function bindHistoricalSerialization(files, plan, proof, cliVersion) {
+  assert.equal(proof.schema, 'rc19-w4-cli-serialization-source-proof/v1', 'CLI_SERIALIZATION_PROOF_INVALID')
+  assert.equal(proof.scope, 'OFFICIAL_SOURCE_SERIALIZATION_ONLY')
+  assert.equal(proof.cli_version, cliVersion, 'CLI_SERIALIZATION_VERSION_UNVERIFIED')
+  assert.equal(proof.full_05_20, false)
+  assert.equal(proof.production_authorized, false)
+  assert.deepEqual(proof.forward.map(row => row.version), plan.files.map(row => row.version), 'CLI_SERIALIZATION_VERSION_SET_MISMATCH')
+  assert.equal(files.length, plan.files.length)
+  return files.map((file, i) => {
+    const expected = proof.forward[i], source = plan.files[i]
+    assert.equal(file.version, expected.version)
+    assert.equal(file.sha256, expected.source_sha256, 'CLI_SERIALIZATION_SOURCE_DRIFT')
+    assert.equal(expected.source_sha256, source.sha256, 'CLI_SERIALIZATION_SOURCE_DRIFT')
+    assert.equal(expected.file, source.file)
+    assert.ok(Number.isSafeInteger(expected.statement_count) && expected.statement_count > 0)
+    assert.equal(expected.expected_array_dims, '[1:' + expected.statement_count + ']')
+    assert.match(expected.statement_array_json_sha256, /^[a-f0-9]{64}$/u)
+    return { ...file, expected_statement_count: expected.statement_count,
+      expected_statement_array_dims: expected.expected_array_dims,
+      expected_statement_array_json_sha256: expected.statement_array_json_sha256 }
+  })
 }

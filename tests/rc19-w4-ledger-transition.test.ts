@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { LEDGER_SNAPSHOT_SQL, parseLedgerSnapshot, verifyLedgerTransition } from '../scripts/rc19-w4-ledger-transition.mjs'
+import { LEDGER_SNAPSHOT_SQL, parseLedgerSnapshot, verifyLedgerTransition, bindHistoricalSerialization } from '../scripts/rc19-w4-ledger-transition.mjs'
 
 // Synthetic readbacks model the database projection; they do not execute SQL.
 const project = (version: string, name: string | null, statements: Array<string | null> | null, metadata: Record<string, unknown> = {}) => ({
@@ -55,4 +55,24 @@ test('snapshot SQL hashes full row and array dimensions without projecting SQL s
   assert.match(LEDGER_SNAPSHOT_SQL, /array_dims\(m\.statements\)/u)
   assert.match(LEDGER_SNAPSHOT_SQL, /sha256\(convert_to/u)
   assert.doesNotMatch(LEDGER_SNAPSHOT_SQL, /'statements',/u)
+})
+
+
+test('historical execution binds exact official CLI statement arrays', () => {
+  const file = { ...pending[0], sha256: 'a'.repeat(64) }
+  const plan = { files: [{ version: w, file: 'supabase/migrations/' + file.fileName, sha256: file.sha256 }] }
+  const proof = { schema: 'rc19-w4-cli-serialization-source-proof/v1', scope: 'OFFICIAL_SOURCE_SERIALIZATION_ONLY',
+    cli_version: '3.2.0', full_05_20: false, production_authorized: false,
+    forward: [{ version: w, file: plan.files[0].file, source_sha256: file.sha256,
+      statement_count: 1, expected_array_dims: '[1:1]', statement_array_json_sha256: 'b'.repeat(64) }] }
+  const bound = bindHistoricalSerialization([file], plan, proof, '3.2.0')
+  const receipt = { ...added, statement_array_dims: '[1:1]', statement_array_json_sha256: 'b'.repeat(64) }
+  assert.deepEqual(verifyLedgerTransition(before, [...before, receipt], bound, false), [receipt])
+  for (const changed of [{ ...receipt, statement_count: 2 }, { ...receipt, statement_array_dims: '[0:0]' },
+    { ...receipt, statement_array_json_sha256: 'c'.repeat(64) }]) {
+    assert.throws(() => verifyLedgerTransition(before, [...before, changed], bound, false), /FORWARD_STATEMENT_.*MISMATCH/)
+  }
+  assert.throws(() => bindHistoricalSerialization([file], plan, proof, '3.1.0'), /CLI_SERIALIZATION_VERSION_UNVERIFIED/)
+  assert.throws(() => bindHistoricalSerialization([{ ...file, sha256: 'c'.repeat(64) }], plan, proof, '3.2.0'), /SOURCE_DRIFT/)
+  assert.throws(() => bindHistoricalSerialization([file], plan, { ...proof, forward: [] }, '3.2.0'), /VERSION_SET_MISMATCH/)
 })

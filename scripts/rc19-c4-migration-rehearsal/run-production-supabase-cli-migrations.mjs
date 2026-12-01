@@ -30,7 +30,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildHistoricalForwardPlan, assertHistoricalRunnerCoverage, assertHistoricalBaselineVersions } from '../rc19-w4-historical-forward-plan.mjs'
-import { LEDGER_SNAPSHOT_SQL, parseLedgerSnapshot, verifyLedgerTransition } from '../rc19-w4-ledger-transition.mjs'
+import { LEDGER_SNAPSHOT_SQL, parseLedgerSnapshot, verifyLedgerTransition, bindHistoricalSerialization } from '../rc19-w4-ledger-transition.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(__dirname, '..', '..')
@@ -558,9 +558,14 @@ function main() {
     const supabaseBin = resolveSupabaseBin(opts.supabaseBin)
     const rawVersionOutput = execFileSync(supabaseBin, ['--version'], { encoding: 'utf8' })
     const cliVersion = assertPinnedCliVersion(parseCliVersion(rawVersionOutput), opts.requireCliVersion)
-    const allowlistedFiles = verifyAllowlistedFiles(opts.migrationsSourceDir, opts.allowFaultInjectionWorkdir, allowlist)
+    let allowlistedFiles = verifyAllowlistedFiles(opts.migrationsSourceDir, opts.allowFaultInjectionWorkdir, allowlist)
     if (historicalPlan && allowlistedFiles.some((row, i) => row.sha256 !== historicalPlan.files[i].sha256)) {
       throw new RunnerGuardError('HISTORICAL_PLAN_SOURCE_CHANGED', 'Migration bytes changed after inventory validation')
+    }
+
+    if (historicalPlan) {
+      const proof = JSON.parse(readFileSync(path.join(REPO_ROOT, 'docs/rc19/W4_CLI_3_2_SERIALIZATION_SOURCE_PROOF.json'), 'utf8'))
+      allowlistedFiles = bindHistoricalSerialization(allowlistedFiles, historicalPlan, proof, cliVersion)
     }
 
     const psqlEnv = buildSafePsqlEnv(process.env, target, target.password)

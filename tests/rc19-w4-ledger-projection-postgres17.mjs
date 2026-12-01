@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { LEDGER_SNAPSHOT_SQL, verifyLedgerTransition } from '../scripts/rc19-w4-ledger-transition.mjs'
 
 // Reuses the existing CI concurrency service. No historical database, dump,
@@ -51,10 +52,17 @@ const rows = JSON.parse(lines[0]), changed = JSON.parse(lines[1])
 assert.equal(rows.length, 7)
 assert.equal(new Set(rows.map(r => r.receipt_sha256)).size, 7)
 assert.equal(new Set(rows.map(r => r.receipt_md5)).size, 2)
+const expectedArrays = [null, null, [], [''], [''], ['\n'], ['', '']]
+const arrayHashes = expectedArrays.map(value => createHash('sha256').update(JSON.stringify(value)).digest('hex')).sort()
+assert.deepEqual(rows.map(row => row.statement_array_json_sha256).sort(), arrayHashes, 'LEDGER_ARRAY_JSON_CANONICALIZATION_MISMATCH')
+assert.deepEqual(rows.map(row => JSON.stringify(row.statement_array_dims)).sort(),
+  [null, null, null, '[1:1]', '[0:0]', '[1:1]', '[1:2]'].map(value => JSON.stringify(value)).sort())
+
 assert.equal(lines[2], 't', 'LEDGER_PROJECTION_ROLLBACK_FAILED')
 for (const row of rows) assert.match(row.receipt_sha256, /^[a-f0-9]{64}$/u)
 for (let i = 1; i < rows.length; i++) assert.throws(() => verifyLedgerTransition([rows[0]], [rows[i]], [], true), /HISTORICAL_RECEIPT_CHANGED/u)
 assert.equal(changed.length, 7)
+assert.deepEqual(changed.map(row => row.statement_array_json_sha256).sort(), arrayHashes)
 assert.ok(changed.every(row => !rows.some(old => old.receipt_sha256 === row.receipt_sha256)))
 console.log(JSON.stringify({ schema: 'rc19-w4-ledger-projection-pg17/v1', status: 'PASS', cases: 7,
   sha256_distinct: 7, legacy_md5_distinct: 2, metadata_drift_detected: 7, rollback_verified: true,

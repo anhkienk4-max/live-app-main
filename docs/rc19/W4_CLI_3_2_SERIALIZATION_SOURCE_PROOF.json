@@ -1,0 +1,328 @@
+{
+  "schema": "rc19-w4-cli-serialization-source-proof/v1",
+  "scope": "OFFICIAL_SOURCE_SERIALIZATION_ONLY",
+  "cli_version": "3.2.0",
+  "cli_commit": "c3c7a586b11b6605358177efabbc1b1cb7589b23",
+  "source_blobs": [
+    {
+      "path": "apps/cli/src/command-internal/sql-split.ts",
+      "git_blob": "361f8f74ab168e156e71ae31cf6cf1754236acfc"
+    },
+    {
+      "path": "apps/cli/src/command-internal/migration-file.ts",
+      "git_blob": "21fe99b8c180f98f75eddd3f3e25c5b2fa3f7956"
+    },
+    {
+      "path": "apps/cli/src/command-internal/migration-apply.ts",
+      "git_blob": "ce101df88b8ef3ea3fc605478effa844d5a2095c"
+    },
+    {
+      "path": "apps/cli/src/command-internal/migration-history.ts",
+      "git_blob": "1089e149f05a93cd45e60b4e09ff69ba27d92ad1"
+    }
+  ],
+  "canonicalization": "SHA256 UTF-8 JSON.stringify(statement string array); separate from PostgreSQL full-row JSONB fingerprint",
+  "receipt_storage": "INSERT supabase_migrations.schema_migrations(version,name,statements) parameters [version,name,statements]; arrays are parser tokens, not whole SQL files",
+  "forward": [
+    {
+      "version": "20261112000000",
+      "file": "supabase/migrations/20261112000000_rc19_c2_calendar_overlap_range.sql",
+      "source_sha256": "41f5c1fa54899d20fd5e79b5b2019aa1cb00802a0d29d6eed0785095ed48e1c4",
+      "statement_count": 6,
+      "statement_array_json_sha256": "1010dffdad30137b5dfa0c56df40b55208fc46cb62b62c1323fe0e49b53d2162",
+      "expected_array_dims": "[1:6]"
+    },
+    {
+      "version": "20261112120000",
+      "file": "supabase/migrations/20261112120000_rc19_audit_history_keyset.sql",
+      "source_sha256": "45270d6304a0a4030fb87248b71b1d3879165b1a99279b6cd25281e072829ef7",
+      "statement_count": 6,
+      "statement_array_json_sha256": "07d72117709e7d038d5873fa574a9c65def2ec862a2abdc39878d64ed88e4d87",
+      "expected_array_dims": "[1:6]"
+    },
+    {
+      "version": "20261112130000",
+      "file": "supabase/migrations/20261112130000_rc19_c6_import_source_reconciliation.sql",
+      "source_sha256": "5f1123ce450fe0ce8333da1145ebe394ab00d91a8dcde29e4cbe381da7b41f44",
+      "statement_count": 8,
+      "statement_array_json_sha256": "1f2465501daf5203f920cd6d022817d029855eae25dd04e6da61c509d438f1fc",
+      "expected_array_dims": "[1:8]"
+    },
+    {
+      "version": "20261113083000",
+      "file": "supabase/migrations/20261113083000_rc19_c4_audit_dependency.sql",
+      "source_sha256": "99a4d228662308a9bce57322220834c746a344e97cd491f7e56ac6ec80e8ff29",
+      "statement_count": 3,
+      "statement_array_json_sha256": "6ee8e714090c139961bec6f650a215bc1ef02f4f2b6e9143e65402e749cacd1c",
+      "expected_array_dims": "[1:3]"
+    },
+    {
+      "version": "20261113084154",
+      "file": "supabase/migrations/20261113084154_rc19_c4_atomic_staffing_replacement.sql",
+      "source_sha256": "973947398043e261080f035b250d849dabe7aa6014e9232b996244fc9fb291d5",
+      "statement_count": 13,
+      "statement_array_json_sha256": "3d6db35724d12c585b42bb677d519da679125773c207718da93e93f1d436eb1f",
+      "expected_array_dims": "[1:13]"
+    },
+    {
+      "version": "20261115120000",
+      "file": "supabase/migrations/20261115120000_rc19_w4_legacy_segment_compatibility.sql",
+      "source_sha256": "996242f4629f138ac505bcc48b1d7ac6fafc7a3b7233d92c2260efb6ca4e0a08",
+      "statement_count": 11,
+      "statement_array_json_sha256": "c2afaa819797137ebb5721fda7907450d155c1d89b8d6b3aeaeeb77c5c3b6e28",
+      "expected_array_dims": "[1:11]"
+    },
+    {
+      "version": "20261115130000",
+      "file": "supabase/migrations/20261115130000_rc19_w4_segmented_manual_assignment.sql",
+      "source_sha256": "c8641ecc794a3e22d4ff630466fc32bceba4b7b80106ef4657caee816b39a2f1",
+      "statement_count": 11,
+      "statement_array_json_sha256": "22b0eda4ddc692257a313c31b14b309d890f2100e1c25766d6d54878f61652d3",
+      "expected_array_dims": "[1:11]"
+    },
+    {
+      "version": "20261115140000",
+      "file": "supabase/migrations/20261115140000_rc19_w4_pass_swap_segment_preservation.sql",
+      "source_sha256": "27696ca65543e8f36762a8a8a0a668b813b3134f809074bf28e5e69c699d4960",
+      "statement_count": 7,
+      "statement_array_json_sha256": "1c5d4079819de489baa788a5f2e0e70ff7ee385e2aa640fdd3034d2caf38040e",
+      "expected_array_dims": "[1:7]"
+    },
+    {
+      "version": "20261115174231",
+      "file": "supabase/migrations/20261115174231_rc19_w4_retire_unguarded_swap_approval.sql",
+      "source_sha256": "290764e90108cb8ec4e6fee1bc088679ed056da3671b13f848b86a40b3036f9a",
+      "statement_count": 9,
+      "statement_array_json_sha256": "1d3f52989ec80f6826efd51424ccb3453b491510910da027581460b7181cbd42",
+      "expected_array_dims": "[1:9]"
+    },
+    {
+      "version": "20261116120000",
+      "file": "supabase/migrations/20261116120000_rc19_w4_swap_preflight_and_segment_capacity.sql",
+      "source_sha256": "18555c00448453a959fa7f978abcd245b13769ce2f10556f9b22ae3c5e7c8f81",
+      "statement_count": 15,
+      "statement_array_json_sha256": "11097abf14517ed16919999725bb531faf3c97a75219f5d9804c2c3db8bf6c8d",
+      "expected_array_dims": "[1:15]"
+    },
+    {
+      "version": "20261117160000",
+      "file": "supabase/migrations/20261117160000_rc19_w4_pass_recipient_visibility.sql",
+      "source_sha256": "f823a0d75be96cf8454eaaba0c99a2a759aeb0bece95c8f8bb3426151e80f9d2",
+      "statement_count": 13,
+      "statement_array_json_sha256": "e44a22581095f2141aa746bbcaaffe4a8b847f07c595341d08c9509e5c4a4589",
+      "expected_array_dims": "[1:13]"
+    },
+    {
+      "version": "20261118140000",
+      "file": "supabase/migrations/20261118140000_rc19_w4_atomic_overtime_payroll_sync.sql",
+      "source_sha256": "f3936e42414a0627b9ada7bb5cb0673c8565b174ce228f704a36deb83ab3bb30",
+      "statement_count": 7,
+      "statement_array_json_sha256": "58c50c1a05b796c8aef2089af4c3a909d0702b776bed1de77844cfdd308fe3ce",
+      "expected_array_dims": "[1:7]"
+    },
+    {
+      "version": "20261118150000",
+      "file": "supabase/migrations/20261118150000_rc19_w4_overtime_payroll_defect_fixes.sql",
+      "source_sha256": "af76ee185383c7a3087454e4d95815961fd9a1c76102b935880478129080ec0d",
+      "statement_count": 7,
+      "statement_array_json_sha256": "52be267f5d0c529c64da0419a6275d9483ee242181ea50b90626b274a37f4563",
+      "expected_array_dims": "[1:7]"
+    },
+    {
+      "version": "20261124093722",
+      "file": "supabase/migrations/20261124093722_rc19_w4_attendance_assignment_links.sql",
+      "source_sha256": "aa9c05149d461dcc4a2e58f2693ec48f31444f15033ad14229fd037aee883181",
+      "statement_count": 34,
+      "statement_array_json_sha256": "b51d1224a38e359da0661f11f9f6a5ced00486bef5f0212fbce3558e59b9be06",
+      "expected_array_dims": "[1:34]"
+    },
+    {
+      "version": "20261124104803",
+      "file": "supabase/migrations/20261124104803_rc19_w4_actual_assignment_evidence.sql",
+      "source_sha256": "78a54c9439f19e191df4a9ac1ca8397fa7ac2796395f96d34243bff5b9be2ee4",
+      "statement_count": 8,
+      "statement_array_json_sha256": "d36dc8918dfc4bbc2a057f778aa397a93a2eaca58f1bf00ba89586fa6b340c29",
+      "expected_array_dims": "[1:8]"
+    },
+    {
+      "version": "20261124120000",
+      "file": "supabase/migrations/20261124120000_rc19_w4_import_staffing_integrity.sql",
+      "source_sha256": "8af03870ece691e68f5c684a278ff4e45388a502d857c5f5e6a1b3237065d97b",
+      "statement_count": 22,
+      "statement_array_json_sha256": "303bf7cba4c8d002a70e6f48cb1e7fdda8de3de93a33827f47d1d84b43c4780e",
+      "expected_array_dims": "[1:22]"
+    },
+    {
+      "version": "20261124150000",
+      "file": "supabase/migrations/20261124150000_rc19_w4_deltac_live_monitoring_sharing.sql",
+      "source_sha256": "5e6064785b300f99ebad821f74196dc995ee725b6df95b88a5061d902ee4cf33",
+      "statement_count": 33,
+      "statement_array_json_sha256": "56a368085770e488c4439f72afb2d4d340789250a5a66c6cb788466a0b584d24",
+      "expected_array_dims": "[1:33]"
+    },
+    {
+      "version": "20261125042222",
+      "file": "supabase/migrations/20261125042222_rc19_w4_delta_d_incident_foundation.sql",
+      "source_sha256": "1842d5ae16bbc10bd7b7e700f832b16504e2723ae6fb828642db1a4ab016c82f",
+      "statement_count": 8,
+      "statement_array_json_sha256": "0af86d70b13d2967838777826b8d58a22f0902c67756940d567ced60da759fce",
+      "expected_array_dims": "[1:8]"
+    },
+    {
+      "version": "20261125042647",
+      "file": "supabase/migrations/20261125042647_rc19_w4_delta_d_atomic_replacement.sql",
+      "source_sha256": "f8eda5881de197c95eecb2f2e9a715afa6ca6f686a2afb93d5ce66cb04407a53",
+      "statement_count": 18,
+      "statement_array_json_sha256": "341a6858d940ffdfe97a429ebdf1fa1af0239ffa7ffa95542d1fbe5b68974426",
+      "expected_array_dims": "[1:18]"
+    },
+    {
+      "version": "20261125175629",
+      "file": "supabase/migrations/20261125175629_rc19_w4_delta_d_workforce_monthly_read_model.sql",
+      "source_sha256": "5b867c2ffd5f94df89aa957408ff90d3dccf78189bbd95566c44e91b26905c2a",
+      "statement_count": 9,
+      "statement_array_json_sha256": "84a7436e7b87c006291c2198593029a64a896caaf7bb449d267afeb663cffb9f",
+      "expected_array_dims": "[1:9]"
+    },
+    {
+      "version": "20261125175702",
+      "file": "supabase/migrations/20261125175702_rc19_w4_delta_d_note_workflow_v1.sql",
+      "source_sha256": "858ad5c93e9058b0def32685b943b2dcfd126c78f1847229a53f559cb70bd578",
+      "statement_count": 22,
+      "statement_array_json_sha256": "1cef1a15a42c37c4ea3b9e83fd387605898c14e013a9e9dc90ec9ad1dc735873",
+      "expected_array_dims": "[1:22]"
+    },
+    {
+      "version": "20261126051534",
+      "file": "supabase/migrations/20261126051534_rc19_w4_d3_report_revision_snapshot.sql",
+      "source_sha256": "80a15a77318cc97f9e00e68ddceac7e1fa24f5e1e5d8d23717ce5114e238b59f",
+      "statement_count": 42,
+      "statement_array_json_sha256": "c4a7c44074b2d95d3abb3e2f0723fd8f0c109b984565a96e17c8cd5b3f454ed9",
+      "expected_array_dims": "[1:42]"
+    },
+    {
+      "version": "20261126120000",
+      "file": "supabase/migrations/20261126120000_rc19_w4_d3_external_operational_summary.sql",
+      "source_sha256": "bd4877a717ff00d806f9a07d21736b9f56aad8c61b1f3042b7d20b40f33b9cf8",
+      "statement_count": 35,
+      "statement_array_json_sha256": "2c2130e773c7f93ca0ee0599be18182ba3e19d6f026b6c9e35d170e254407063",
+      "expected_array_dims": "[1:35]"
+    },
+    {
+      "version": "20261126130000",
+      "file": "supabase/migrations/20261126130000_rc19_w4_canonical_agency_membership.sql",
+      "source_sha256": "eb377b46e13942b9f4e027d9eaf38bff1160f9fd655557f7dc194aa030c27d8a",
+      "statement_count": 48,
+      "statement_array_json_sha256": "793e1271acd182172f1f9953b46ecc5bdb757f681ac7b76a1d9eb9f11974f3cc",
+      "expected_array_dims": "[1:48]"
+    },
+    {
+      "version": "20261126140000",
+      "file": "supabase/migrations/20261126140000_rc19_w4_workforce_monthly_scope_totals.sql",
+      "source_sha256": "2ba1c3fa37d1d55005d2945256820de0671ad6d84130516a064774ff394740ba",
+      "statement_count": 8,
+      "statement_array_json_sha256": "3e7707bee0174a66064847f8904f9285018751a5edc495104680b8b76176efdb",
+      "expected_array_dims": "[1:8]"
+    },
+    {
+      "version": "20261126150000",
+      "file": "supabase/migrations/20261126150000_rc19_w4_segment_aware_pass_swap.sql",
+      "source_sha256": "eb05b4d9fbcb6bdaef7e5b1b330f20cce6e066718e70d560e73ed6786bfcc184",
+      "statement_count": 35,
+      "statement_array_json_sha256": "e400a539b3751886c7e48f20aa562fbb8f65cf2e003ef50c675176b852a41e78",
+      "expected_array_dims": "[1:35]"
+    },
+    {
+      "version": "20261127090000",
+      "file": "supabase/migrations/20261127090000_rc19_w4_workforce_monthly_full_scope_totals.sql",
+      "source_sha256": "43076b5627685c5178389fe077341d1f73f307d189a4a31bd50c01a356fcec0d",
+      "statement_count": 8,
+      "statement_array_json_sha256": "4b10889aa374090731ab389f8ff363c6260e494403bb3d9d3ea8d9431d4987fc",
+      "expected_array_dims": "[1:8]"
+    },
+    {
+      "version": "20261127100000",
+      "file": "supabase/migrations/20261127100000_rc19_w4_segment_aware_swap_receipts.sql",
+      "source_sha256": "47ed618ab388026e6b7653fa9cae873d46494371bf11f07351450acfa0b6da44",
+      "statement_count": 26,
+      "statement_array_json_sha256": "181c19a17b7bd7eb835b178341c72d7cbfede7a06e202d74bc07f18791e01fe2",
+      "expected_array_dims": "[1:26]"
+    },
+    {
+      "version": "20261128100000",
+      "file": "supabase/migrations/20261128100000_rc19_w4_reports_agency_code_filter.sql",
+      "source_sha256": "8ee8215c8dfaa4bd5da65f889a3fede0a2c3eead4e7f6c6330539439170306bb",
+      "statement_count": 8,
+      "statement_array_json_sha256": "fd258c240ed09231abe38758335f67adec1a0d40d37aecd0032418075f4a63c6",
+      "expected_array_dims": "[1:8]"
+    },
+    {
+      "version": "20261128120757",
+      "file": "supabase/migrations/20261128120757_rc19_w4_fix_swap_receipt_replay_actor_binding.sql",
+      "source_sha256": "bd7cb9d8be5add0011e3e58a48e26d3432f4520d6d5ec44042eeb69f634fa045",
+      "statement_count": 5,
+      "statement_array_json_sha256": "6448819a0e1c86fccdf6c54c3a0bd0b688540a87802530e362a03a8c971bcff6",
+      "expected_array_dims": "[1:5]"
+    },
+    {
+      "version": "20261129074442",
+      "file": "supabase/migrations/20261129074442_rc19_w4_historical_replacement_actuals.sql",
+      "source_sha256": "10bc9e5d795c923bd64e711e19052be5f8440fb5b11d7aec7651d9af6cc3bc98",
+      "statement_count": 10,
+      "statement_array_json_sha256": "e9b04a6da1074cc3799841986b240b4c1147a829e5da75b553d88af2c386a1f1",
+      "expected_array_dims": "[1:10]"
+    },
+    {
+      "version": "20261129130000",
+      "file": "supabase/migrations/20261129130000_rc19_w4_kao_atomic_repair_rollback.sql",
+      "source_sha256": "72951e3b031bc294238b80f8bf9d21a2224c9ee24a5900bdce9d57f820f61715",
+      "statement_count": 28,
+      "statement_array_json_sha256": "c726b6a0d9574d74d60e698ae35a61595d16415e522a595a30621511ecbc1063",
+      "expected_array_dims": "[1:28]"
+    },
+    {
+      "version": "20261129140000",
+      "file": "supabase/migrations/20261129140000_rc19_w4_segment_assignment_conflict.sql",
+      "source_sha256": "677dc55e104629d5f794f5c29949da90f1b81489dbc6bbe9717ec5dc4ecc71c9",
+      "statement_count": 8,
+      "statement_array_json_sha256": "ec429050fc5986db461d2a0e3dfb46752b06d85de562d38a15a8849d04f0736c",
+      "expected_array_dims": "[1:8]"
+    },
+    {
+      "version": "20261129160000",
+      "file": "supabase/migrations/20261129160000_rc19_w4_segment_staffing_lifecycle.sql",
+      "source_sha256": "823dafaccefe9f7c339155ff7bb2df6bece45ec0a9299e3802af8439abd3e813",
+      "statement_count": 20,
+      "statement_array_json_sha256": "075377f071804863bab1fd7c77cde6a2cd15c3c1e04f39ca2b8c934e6193f451",
+      "expected_array_dims": "[1:20]"
+    },
+    {
+      "version": "20261130100000",
+      "file": "supabase/migrations/20261130100000_rc19_w4_staff_incident_history.sql",
+      "source_sha256": "ae38a272308df807a299587f743b8623680b97dfee55689be6af5867e97caed0",
+      "statement_count": 7,
+      "statement_array_json_sha256": "24b909d63930c78c94411a3ef5e5fd8c6878efb125767ba459a8a04024a58fed",
+      "expected_array_dims": "[1:7]"
+    },
+    {
+      "version": "20261130110000",
+      "file": "supabase/migrations/20261130110000_rc19_w4_standalone_incident_workflow.sql",
+      "source_sha256": "7b6c4f6239af39d0635d8a0046fae8c9ebbd05da5cfed9496d83482765b185cd",
+      "statement_count": 22,
+      "statement_array_json_sha256": "1be4c38fc2df2ecf29ad8227f87dce11039ee3570905d3dfab4c0282d24bd7dc",
+      "expected_array_dims": "[1:22]"
+    },
+    {
+      "version": "20261130120000",
+      "file": "supabase/migrations/20261130120000_rc19_w4_incident_replacement_dedup.sql",
+      "source_sha256": "db76415fbde044ad436344e487e8dbcafae9be003a1b3942c70dc56f739db810",
+      "statement_count": 14,
+      "statement_array_json_sha256": "83183c7392c69bc31960f851ece089d6cbd1c112ef49f7c5a42e591d3026b843",
+      "expected_array_dims": "[1:14]"
+    }
+  ],
+  "actual_historical_receipt_pair_comparison": "BLOCKED_MISSING_MATCHING_RAW_130_ROW_PAIR",
+  "catalog_semantic_parity": "NOT_INFERRED_FROM_RECEIPT_EQUALITY",
+  "full_05_20": false,
+  "production_authorized": false
+}
