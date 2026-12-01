@@ -127,7 +127,8 @@ test('RC19 recovery: retired legacy swap calls deny without mutation, receipt cl
     assert.deepEqual(replay, completed)
     assert.deepEqual(await snapshot(), after, 'FRESH_SESSION_REPLAY_MUTATED_STATE')
     sessionReplay = { status: 'PASS', actor_id: leader.businessUserId, auth_user_id: leader.authUserId,
-      original_session_id: originalSession, fresh_session_id: freshSession, postgres_session_readback: sessionRows,
+      original_session_sha256: hash(originalSession), fresh_session_sha256: hash(freshSession),
+      postgres_session_readback: sessionRows.map(row => ({ session_sha256: hash(row.id), user_id: row.user_id })),
       receipt_key: key, before_sha256: hash(after), after_sha256: hash(await snapshot()) }
   } catch (error) {
     failure = error

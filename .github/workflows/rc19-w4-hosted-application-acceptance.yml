@@ -1038,9 +1038,9 @@ jobs:
                   ($c.postgres_readback.roster|map(select(.id==$root.fixture.source_registration_id and .status=="cancelled"))|length)==1 and
                   ($c.postgres_readback.receipts|map(select(.action=="approve" and .actor_id==$c.actor_id and .idempotency_key==$c.idempotency_key and .request_payload.expected_version==$c.expected_version))|length)==1) and
                 (.fresh_session_replay as $r | $r.status=="PASS" and $r.actor_id==$root.current_client.actor_id and
-                  $r.original_session_id!=$r.fresh_session_id and ($r.postgres_session_readback|length)==2 and
+                  ($r.original_session_sha256|test("^[a-f0-9]{64}$")) and ($r.fresh_session_sha256|test("^[a-f0-9]{64}$")) and $r.original_session_sha256!=$r.fresh_session_sha256 and ($r.postgres_session_readback|length)==2 and
                   all($r.postgres_session_readback[];.user_id==$r.auth_user_id) and
-                  ($r.postgres_session_readback|map(.id)|sort)==([$r.original_session_id,$r.fresh_session_id]|sort) and
+                  ($r.postgres_session_readback|map(.session_sha256)|sort)==([$r.original_session_sha256,$r.fresh_session_sha256]|sort) and
                   $r.receipt_key==$root.current_client.idempotency_key and $r.before_sha256==$root.current_client.readback_sha256 and $r.before_sha256==$r.after_sha256)
               ' "$evidence" > /dev/null; then complete=true; fi
               jq --arg complete "$complete" --argjson exit_code "$probe_exit" --slurpfile evidence "$evidence" '
