@@ -176,6 +176,19 @@ jobs:
           node --import ./tests/typescript-alias-loader.mjs --test \
             tests/rc19-postgres17-concurrency.integration.test.ts
 
+      - name: Exact ledger projection on existing marked PostgreSQL 17 service
+        env:
+          CI: 'true'
+          DATABASE_URL: postgresql://rc19_ci:rc19-ci-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/rc19_concurrency_disposable
+          STRICT_CONCURRENCY_GATE: 'true'
+          RC19_CONCURRENCY_DISPOSABLE_TEST_DATABASE: I_UNDERSTAND
+        run: node tests/rc19-w4-ledger-projection-postgres17.mjs
+
+      - name: Historical Auth metadata and KAO dependency guard regressions
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/rc19-c4-migration-rehearsal -p test_auth_schema_restore_contract.py
+          node --test tests/rc19-w4-kao-repair-guard.test.mjs
+
       - name: Owner ID 23 Segmented Staffing & Database Identity Suites
         env:
           CI: 'true'

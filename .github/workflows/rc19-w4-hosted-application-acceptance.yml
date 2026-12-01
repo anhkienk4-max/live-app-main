@@ -75,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$TARGETED_BATCH" in
-            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
+            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
             *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
           esac
           [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
@@ -148,6 +148,10 @@ jobs:
           install -D tests/rc19-w4-temporal-payroll-acceptance.integration.mjs \
             "$app_dir/tests/rc19-w4-temporal-payroll-acceptance.integration.mjs"
           install -D tests/rc19-w4-temporal-agency-fixture.mjs "$app_dir/tests/rc19-w4-temporal-agency-fixture.mjs"
+          if [[ "$TARGETED_BATCH" == "SWAP_ROLLBACK_COMPATIBILITY_ONLY" ]]; then
+            install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
+            install -D tests/rc19-w4-rollback-swap-contract.integration.mjs "$app_dir/tests/rc19-w4-rollback-swap-contract.integration.mjs"
+          fi
           if [[ "$TARGETED_BATCH" == "SWAP_DISTINCT_KEYS_ONLY" ]]; then
             install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
             install -D tests/rc19-w4-pass-swap-distinct-keys.integration.mjs "$app_dir/tests/rc19-w4-pass-swap-distinct-keys.integration.mjs"
@@ -1002,6 +1006,56 @@ jobs:
             "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" \
             > "$RUNNER_TEMP/rc19-w4-app-artifact/next.json"
           mv "$RUNNER_TEMP/rc19-w4-app-artifact/next.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+
+          if [[ "$TARGETED_BATCH" == "SWAP_ROLLBACK_COMPATIBILITY_ONLY" ]]; then
+            [[ "$DIAGNOSTIC_ONLY" == true && "$RUN_BROWSER_UAT" == false && "$DIAGNOSTIC_BROWSER_UAT" == false && -z "$REQUESTED_BROWSER_GREP" ]] || { echo "::error::Recovery contract requires bounded non-browser diagnostic"; exit 1; }
+            export RC19_W4_TEMPORAL_APPLICATION_SHA="$EXPECTED_APPLICATION_SHA"
+            export RC19_W4_TEMPORAL_EVIDENCE_DIR="$RUNNER_TEMP/rc19-w4-rollback-swap"
+            mkdir -p "$RC19_W4_TEMPORAL_EVIDENCE_DIR"
+            module="$PWD/tests/rc19-w4-rollback-swap-contract.integration.mjs"
+            module_hash="$(sha256sum "$module" | cut -d' ' -f1)"
+            fixture_hash="$(sha256sum tests/rc19-w4-temporal-approval-fixture.mjs | cut -d' ' -f1)"
+            node --check "$module"
+            pnpm exec eslint "$module" --no-warn-ignored --max-warnings=0
+            log="$RUNNER_TEMP/rc19-w4-rollback-swap.tap"
+            probe_exit=0
+            pnpm exec node --import "$PWD/tests/typescript-alias-loader.mjs" --test --test-isolation=none "$module" > "$log" 2>&1 || probe_exit=$?
+            evidence="$(find "$RC19_W4_TEMPORAL_EVIDENCE_DIR" -maxdepth 1 -type f -name 'rc19-w4-rollback-swap-contract-*.json' -print -quit)"
+            complete=false
+            if [[ -n "$evidence" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" --arg fixture "$fixture_hash" '
+              .schema=="rc19-w4-rollback-swap-contract/v1" and .application_sha==$sha and .runtime_marker==$marker and
+              .module_sha256==$digest and .fixture_sha256==$fixture and .credentials_included==false and
+              .full_07_07==false and .full_06_04==false and .expiry=="POLICY_PENDING" and .production_authorized==false
+            ' "$evidence" > /dev/null; then
+              if [[ "$probe_exit" -eq 0 ]] && jq -e '
+                . as $root | .status=="SCOPED_PASS" and .failure_stage==null and
+                (.legacy_denials|map(.rpc)|sort)==(["create_shift_swap_request","approve_shift_swap_request","respond_shift_swap_request","reject_shift_swap_request","cancel_own_shift_swap_request"]|sort) and
+                all(.legacy_denials[];.status=="PASS" and .sqlstate=="42501" and (.before_sha256|test("^[a-f0-9]{64}$")) and .before_sha256==.after_sha256) and
+                (.current_client as $c | $c.status=="PASS" and $c.receipt_count==3 and $c.replay_unchanged==true and
+                  ($c.postgres_readback.receipts|length)==3 and ($c.postgres_readback.requests|length)==1 and
+                  $c.postgres_readback.requests[0].id==$c.request_id and $c.postgres_readback.requests[0].status=="completed" and
+                  $c.postgres_readback.requests[0].source_registration_id==$root.fixture.source_registration_id and
+                  ($c.postgres_readback.roster|map(select(.id==$root.fixture.source_registration_id and .status=="cancelled"))|length)==1 and
+                  ($c.postgres_readback.receipts|map(select(.action=="approve" and .actor_id==$c.actor_id and .idempotency_key==$c.idempotency_key and .request_payload.expected_version==$c.expected_version))|length)==1) and
+                (.fresh_session_replay as $r | $r.status=="PASS" and $r.actor_id==$root.current_client.actor_id and
+                  $r.original_session_id!=$r.fresh_session_id and ($r.postgres_session_readback|length)==2 and
+                  all($r.postgres_session_readback[];.user_id==$r.auth_user_id) and
+                  ($r.postgres_session_readback|map(.id)|sort)==([$r.original_session_id,$r.fresh_session_id]|sort) and
+                  $r.receipt_key==$root.current_client.idempotency_key and $r.before_sha256==$root.current_client.readback_sha256 and $r.before_sha256==$r.after_sha256)
+              ' "$evidence" > /dev/null; then complete=true; fi
+              jq --arg complete "$complete" --argjson exit_code "$probe_exit" --slurpfile evidence "$evidence" '
+                .scope="retired-swap-and-fresh-session-replay" | .strict_acceptance=false | .browser_uat_requested=false |
+                .steps.rollback_swap={status:(if $complete=="true" then "SCOPED_PASS" else "FAIL" end),exit_code:$exit_code,evidence:$evidence[0]} |
+                .steps.application={status:"not_run",reason:"SWAP_ROLLBACK_COMPATIBILITY_ONLY"}
+              ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-rollback-swap-final.json"
+            else
+              stage="$(sed -n 's/.*ROLLBACK_SWAP_FAILURE_STAGE=\([a-z_]*\).*/\1/p' "$log" | head -1)"
+              jq --arg stage "${stage:-canonical_fixture_or_missing_evidence}" --argjson exit_code "$probe_exit" '.scope="retired-swap-and-fresh-session-replay" | .strict_acceptance=false | .steps.rollback_swap={status:"FAIL",failure_stage:$stage,code:"MISSING_OR_INVALID_ROLLBACK_SWAP_EVIDENCE",exit_code:$exit_code}' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-rollback-swap-final.json"
+            fi
+            mv "$RUNNER_TEMP/rc19-w4-rollback-swap-final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+            [[ "$complete" == true ]] || exit 1
+            exit 0
+          fi
 
           if [[ "$TARGETED_BATCH" == "SWAP_DISTINCT_KEYS_ONLY" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == true && "$RUN_BROWSER_UAT" == false && "$DIAGNOSTIC_BROWSER_UAT" == false && -z "$REQUESTED_BROWSER_GREP" ]] || {
@@ -2511,7 +2565,7 @@ jobs:
           value=json.loads(path.read_text()) if path.is_file() else {}
           result=fields(value,["application_sha","harness_sha","scope"])
           result["steps"]={}
-          for name in ("combined_lifecycle","swap_overnight","swap_supplements","swap_distinct_keys","next"):
+          for name in ("combined_lifecycle","swap_overnight","swap_supplements","swap_distinct_keys","rollback_swap","next"):
               item=value.get("steps",{}).get(name,{})
               result["steps"][name]=fields(item,["status","failure_stage","safe_error_code","exit_code","reason","prior_run_id"])
               if isinstance(item.get("diagnostic"),dict):
