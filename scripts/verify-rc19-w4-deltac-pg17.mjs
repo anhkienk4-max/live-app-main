@@ -236,6 +236,23 @@ try {
   const countAfter = Number(psql(DB_NAME, 'SELECT count(*) FROM supabase_migrations.schema_migrations;').stdout.trim())
   assert.equal(countAfter, 134)
 
+  // The generic rehearsal grants broad access to make unrelated legacy SQL
+  // executable. Restore the canonical least-privilege media table ACLs before
+  // testing the forward migration: authenticated readers get SELECT only,
+  // while writes remain exclusively inside the SECURITY DEFINER RPCs.
+  psql(DB_NAME, `
+    REVOKE ALL PRIVILEGES ON TABLE public.media_publish_sessions, public.media_viewer_grants
+      FROM PUBLIC, anon, authenticated, service_role;
+    GRANT SELECT ON TABLE public.media_publish_sessions, public.media_viewer_grants TO authenticated;
+    DO $$ BEGIN
+      IF has_table_privilege('authenticated','public.media_publish_sessions','UPDATE')
+        OR has_table_privilege('authenticated','public.media_viewer_grants','UPDATE')
+        OR NOT has_table_privilege('authenticated','public.media_publish_sessions','SELECT')
+        OR NOT has_table_privilege('authenticated','public.media_viewer_grants','SELECT')
+      THEN RAISE EXCEPTION 'DELTAC_MEDIA_BASELINE_ACL_MISMATCH'; END IF;
+    END $$;
+  `)
+
   console.log('=== [2b/5] Applying reviewed media authority forward migration and ledger receipt ===')
   psql(DB_NAME, readFileSync(MEDIA_AUTHORITY_MIGRATION_PATH, 'utf8'))
   psql(DB_NAME, `INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES ('20261201100000', 'rc19_w4_media_session_authority');`)
