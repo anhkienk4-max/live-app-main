@@ -14,6 +14,7 @@ import {
 import {
   deterministicShiftMediaPath,
   loadLiveSessionMediaSettings,
+  resolveServerMediaIceServers,
   signMediaPublishGrant,
   signMediaViewerGrant,
   type MediaSigningSettings,
@@ -318,6 +319,7 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
             }
             mockSessions.set(data.shiftId, session)
             const credential = signMediaPublishGrant({ settings, path: mediaPath, sub: businessUser.id, now })
+            const iceServers = resolveServerMediaIceServers({ mediaOrigin: settings.mediaOrigin, sub: businessUser.id, now })
             return Response.json(
               {
                 ok: true,
@@ -328,6 +330,7 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
                 whipUrl: credential.whipUrl,
                 whepUrl: `${settings.mediaOrigin}/${mediaPath}/whep`,
                 hlsUrl: `${settings.mediaOrigin}/${mediaPath}/index.m3u8`,
+                iceServers,
                 token: credential.token,
                 expiresAt: credential.expiresAt,
               },
@@ -345,6 +348,7 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
               return errorResponse('MEDIA_SESSION_NOT_ACTIVE', 404)
             }
             const credential = signMediaPublishGrant({ settings, path: existing.mediaPath, sub: businessUser.id, now })
+            const iceServers = resolveServerMediaIceServers({ mediaOrigin: settings.mediaOrigin, sub: businessUser.id, now })
             return Response.json(
               {
                 ok: true,
@@ -355,6 +359,7 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
                 whipUrl: credential.whipUrl,
                 whepUrl: `${settings.mediaOrigin}/${existing.mediaPath}/whep`,
                 hlsUrl: `${settings.mediaOrigin}/${existing.mediaPath}/index.m3u8`,
+                iceServers,
                 token: credential.token,
                 expiresAt: credential.expiresAt,
               },
@@ -385,6 +390,7 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
             return errorResponse('MEDIA_SESSION_NOT_ACTIVE', 404)
           }
           const credential = signMediaViewerGrant({ settings, path: existing.mediaPath, now })
+          const iceServers = resolveServerMediaIceServers({ mediaOrigin: settings.mediaOrigin, sub: businessUser.id, now })
           return Response.json(
             {
               ok: true,
@@ -395,6 +401,7 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
               whepUrl: `${settings.mediaOrigin}/${existing.mediaPath}/whep`,
               hlsUrl: `${settings.mediaOrigin}/${existing.mediaPath}/index.m3u8`,
               frameUrl: `${settings.mediaOrigin}/${existing.mediaPath}/frame`,
+              iceServers,
               token: credential.token,
               expiresAt: credential.expiresAt,
               publisherBusinessUserId: existing.publisherBusinessUserId,
@@ -423,6 +430,11 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
             sub: actor.businessUserId ?? actor.id,
             now,
           })
+          const iceServers = resolveServerMediaIceServers({
+            mediaOrigin: settings.mediaOrigin,
+            sub: actor.businessUserId ?? actor.id,
+            now,
+          })
           return Response.json(
             {
               ok: true,
@@ -433,6 +445,7 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
               whipUrl: credential.whipUrl,
               whepUrl: `${settings.mediaOrigin}/${session.media_path}/whep`,
               hlsUrl: `${settings.mediaOrigin}/${session.media_path}/index.m3u8`,
+              iceServers,
               token: credential.token,
               expiresAt: credential.expiresAt,
             },
@@ -460,6 +473,11 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
             sub: actor.businessUserId ?? actor.id,
             now,
           })
+          const iceServers = resolveServerMediaIceServers({
+            mediaOrigin: settings.mediaOrigin,
+            sub: actor.businessUserId ?? actor.id,
+            now,
+          })
           return Response.json(
             {
               ok: true,
@@ -470,6 +488,7 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
               whipUrl: credential.whipUrl,
               whepUrl: `${settings.mediaOrigin}/${row.media_path}/whep`,
               hlsUrl: `${settings.mediaOrigin}/${row.media_path}/index.m3u8`,
+              iceServers,
               token: credential.token,
               expiresAt: credential.expiresAt,
             },
@@ -500,6 +519,11 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
           publisher_business_user_id?: string
         }
         const credential = signMediaViewerGrant({ settings, path: viewerAuth.media_path, now })
+        const iceServers = resolveServerMediaIceServers({
+          mediaOrigin: settings.mediaOrigin,
+          sub: actor.businessUserId ?? actor.id,
+          now,
+        })
         return Response.json(
           {
             ok: true,
@@ -510,6 +534,7 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
             whepUrl: `${settings.mediaOrigin}/${viewerAuth.media_path}/whep`,
             hlsUrl: `${settings.mediaOrigin}/${viewerAuth.media_path}/index.m3u8`,
             frameUrl: `${settings.mediaOrigin}/${viewerAuth.media_path}/frame`,
+            iceServers,
             token: credential.token,
             expiresAt: credential.expiresAt,
             publisherBusinessUserId: viewerAuth.publisher_business_user_id,

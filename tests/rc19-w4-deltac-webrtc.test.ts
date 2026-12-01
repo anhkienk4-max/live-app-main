@@ -15,6 +15,7 @@ import {
   subscribeWhepSession,
 } from '@/lib/media/webrtcClient'
 import { requestPublishSessionStop } from '@/lib/media/liveTabGatewayClient'
+import { resolveServerMediaIceServers } from '@/lib/server/mediaViewerKey'
 
 describe('RC19 W4 Delta C: WebRTC WHIP/WHEP Protocol Contracts', () => {
   it('isWebRtcSupported reports false in Node environment without global window', () => {
@@ -223,8 +224,10 @@ describe('RC19 W4 Delta C: WebRTC WHIP/WHEP Protocol Contracts', () => {
       jwksServer.close()
     }
   })
+})
 
-  it('resolveWebRtcIceServers isolates loopback, preserves validated TURN/STUN credentials, and rejects invalid schemes', () => {
+describe('RC19 W4 Delta C: Server-side ICE / TURN Convergence & Validation', () => {
+  it('resolveWebRtcIceServers isolates loopback, preserves server-issued TURN credentials, and forbids secrets in NEXT_PUBLIC_*', () => {
     assert.deepEqual(resolveWebRtcIceServers('http://127.0.0.1:8889/shift_1/whip', undefined, ''), [])
     assert.deepEqual(resolveWebRtcIceServers('https://media.ops5729.top/shift_1/whip', undefined, ''), [
       { urls: 'stun:stun.l.google.com:19302' },
@@ -236,16 +239,82 @@ describe('RC19 W4 Delta C: WebRTC WHIP/WHEP Protocol Contracts', () => {
     assert.deepEqual(turnGrant, [
       { urls: ['turns:turn.ops5729.top:5349?transport=tcp', 'turn:turn.ops5729.top:3478'], username: 'u1', credential: 'c1' },
     ])
-    const envParsed = resolveWebRtcIceServers(
+    const publicStun = resolveWebRtcIceServers(
       'https://media.ops5729.top/shift_1/whep',
       undefined,
-      JSON.stringify([{ urls: 'turns:relay.example.test:5349', username: 't', credential: 's' }, { urls: 'https://malicious.example.test' }]),
+      JSON.stringify([{ urls: 'stun:stun.example.test:3478' }]),
     )
-    assert.deepEqual(envParsed, [{ urls: 'turns:relay.example.test:5349', username: 't', credential: 's' }])
+    assert.deepEqual(publicStun, [{ urls: 'stun:stun.example.test:3478' }])
+    assert.throws(
+      () => resolveWebRtcIceServers(
+        'https://media.ops5729.top/shift_1/whep',
+        undefined,
+        JSON.stringify([{ urls: 'turns:relay.example.test:5349', username: 't', credential: 'static_secret' }]),
+      ),
+      /MEDIA_PUBLIC_TURN_SECRET_FORBIDDEN/,
+    )
+    assert.throws(
+      () => resolveWebRtcIceServers(
+        'https://media.ops5729.top/shift_1/whep',
+        undefined,
+        JSON.stringify([{ urls: 'https://malicious.example.test' }]),
+      ),
+      /MEDIA_ICE_SERVERS_INVALID/,
+    )
     assert.throws(
       () => resolveWebRtcIceServers('https://media.ops5729.top/shift_1/whip', [{ urls: 'https://not-an-ice-server.example.test' }]),
       /MEDIA_ICE_SERVERS_INVALID/,
     )
+  })
+
+  it('resolveServerMediaIceServers issues time-bounded HMAC-SHA1 TURN REST credentials and fails closed on misconfig or NEXT_PUBLIC secret leak', () => {
+    const now = 1_700_000_000_000
+    assert.deepEqual(resolveServerMediaIceServers({ mediaOrigin: 'http://127.0.0.1:8889', now, env: {} }), [])
+    const turnIssued = resolveServerMediaIceServers({
+      mediaOrigin: 'https://media.ops5729.top',
+      sub: 'user-123',
+      now,
+      ttlSeconds: 90,
+      env: {
+        MEDIA_ICE_SERVERS: JSON.stringify([{ urls: 'stun:stun.cloudflare.com:3478' }]),
+        MEDIA_TURN_URLS: 'turns:turn.ops5729.top:5349?transport=tcp,turn:turn.ops5729.top:3478',
+        MEDIA_TURN_SHARED_SECRET: 'super_server_only_secret',
+      },
+    })
+    assert.equal(turnIssued.length, 2)
+    assert.deepEqual(turnIssued[0], { urls: 'stun:stun.cloudflare.com:3478' })
+    assert.deepEqual(turnIssued[1]?.urls, ['turns:turn.ops5729.top:5349?transport=tcp', 'turn:turn.ops5729.top:3478'])
+    assert.equal(turnIssued[1]?.username, '1700000090:user-123')
+    assert.ok(typeof turnIssued[1]?.credential === 'string' && turnIssued[1]!.credential!.length > 10)
+    assert.notEqual(turnIssued[1]?.credential, 'super_server_only_secret')
+
+    assert.throws(
+      () => resolveServerMediaIceServers({
+        mediaOrigin: 'https://media.ops5729.top',
+        env: { NEXT_PUBLIC_MEDIA_TURN_SHARED_SECRET: 'leaked' },
+      }),
+      /MEDIA_PUBLIC_TURN_SECRET_FORBIDDEN/,
+    )
+    assert.throws(
+      () => resolveServerMediaIceServers({
+        mediaOrigin: 'https://media.ops5729.top',
+        env: { MEDIA_TURN_URLS: 'turns:turn.ops5729.top:5349' },
+      }),
+      /MEDIA_TURN_CONFIG_INCOMPLETE/,
+    )
+    assert.throws(
+      () => resolveServerMediaIceServers({
+        mediaOrigin: 'https://media.ops5729.top',
+        env: { MEDIA_ICE_SERVERS: JSON.stringify([{ urls: 'https://bad.example.test' }]) },
+      }),
+      /MEDIA_ICE_SERVERS_INVALID/,
+    )
+  })
+})
+
+describe('Previous WebRTC unit checks', () => {
+  it('resolveWebRtcIceServers handles loopback empty list cleanly', () => {
+    assert.deepEqual(resolveWebRtcIceServers('http://localhost:8889/shift_1/whip', undefined, ''), [])
   })
 
   it('requestPublishSessionStop passes keepalive: true when requested for browser pagehide teardown', async () => {

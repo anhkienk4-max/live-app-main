@@ -1,5 +1,5 @@
 import 'server-only'
-import {createHash,createPrivateKey,createPublicKey,generateKeyPairSync,sign, type KeyObject} from 'node:crypto'
+import {createHash,createHmac,createPrivateKey,createPublicKey,generateKeyPairSync,sign, type KeyObject} from 'node:crypto'
 import {isMediaPath} from '@/lib/media/mediaViewerPolicy'
 import {PRODUCTION_SUPABASE_REF,resolveSupabaseTarget,STAGING_SUPABASE_REF} from '@/lib/supabase/environmentIdentity'
 
@@ -153,6 +153,168 @@ export function loadLiveSessionMediaSettings(env:NodeJS.ProcessEnv=process.env):
     kid:activePair.kid,
     privateKey:activePair.privateKey,
   }
+}
+
+export type MediaIceServerEntry={
+  urls:string|string[]
+  username?:string
+  credential?:string
+}
+
+const ALLOWED_SERVER_ICE_SCHEME=/^(?:stuns?|turns?):/iu
+const ALLOWED_SERVER_TURN_SCHEME=/^turns?:/iu
+
+function parseIceServerEntries(raw:string):unknown[]{
+  const trimmed=raw.trim()
+  if(!trimmed)return []
+  if(trimmed.startsWith('[')){
+    let parsed:unknown
+    try{
+      parsed=JSON.parse(trimmed)
+    }catch{
+      throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    }
+    if(!Array.isArray(parsed))throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    return parsed
+  }
+  return trimmed.split(',').map(item=>item.trim()).filter(Boolean).map(urls=>({urls}))
+}
+
+function validateServerIceEntry(entry:unknown,turnOnly=false):MediaIceServerEntry{
+  if(!entry||typeof entry!=='object')throw new Error('MEDIA_ICE_SERVERS_INVALID')
+  const candidate=entry as Record<string,unknown>
+  const rawUrls=typeof candidate.urls==='string'
+    ?[candidate.urls]
+    :Array.isArray(candidate.urls)
+      ?candidate.urls.filter((u):u is string=>typeof u==='string')
+      :[]
+  if(rawUrls.length===0)throw new Error('MEDIA_ICE_SERVERS_INVALID')
+  const schemePattern=turnOnly?ALLOWED_SERVER_TURN_SCHEME:ALLOWED_SERVER_ICE_SCHEME
+  const validUrls:string[]=[]
+  for(const rawUrl of rawUrls){
+    const url=rawUrl.trim()
+    if(!url||/\s/.test(url)||!schemePattern.test(url)){
+      throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    }
+    validUrls.push(url)
+  }
+  const server:MediaIceServerEntry={urls:validUrls.length===1?validUrls[0]:validUrls}
+  if(candidate.username!==undefined){
+    if(typeof candidate.username!=='string'||!candidate.username.trim()){
+      throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    }
+    server.username=candidate.username.trim()
+  }
+  if(candidate.credential!==undefined){
+    if(typeof candidate.credential!=='string'||!candidate.credential){
+      throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    }
+    server.credential=candidate.credential
+  }
+  return server
+}
+
+function parseTurnUrlList(raw:string):string[]{
+  const trimmed=raw.trim()
+  if(!trimmed)return []
+  let candidates:unknown[]
+  if(trimmed.startsWith('[')){
+    try{
+      const parsed:unknown=JSON.parse(trimmed)
+      if(!Array.isArray(parsed))throw new Error('MEDIA_ICE_SERVERS_INVALID')
+      candidates=parsed
+    }catch{
+      throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    }
+  }else{
+    candidates=trimmed.split(',').map(item=>item.trim()).filter(Boolean)
+  }
+  if(candidates.length===0)throw new Error('MEDIA_ICE_SERVERS_INVALID')
+  return candidates.map(item=>{
+    if(typeof item!=='string'||/\s/.test(item.trim())||!ALLOWED_SERVER_TURN_SCHEME.test(item.trim())){
+      throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    }
+    return item.trim()
+  })
+}
+
+export function resolveServerMediaIceServers({
+  mediaOrigin,
+  sub,
+  now=Date.now(),
+  ttlSeconds=90,
+  env=process.env,
+}:{
+  mediaOrigin:string
+  sub?:string
+  now?:number
+  ttlSeconds?:number
+  env?:NodeJS.ProcessEnv
+}):MediaIceServerEntry[]{
+  if(env.NEXT_PUBLIC_MEDIA_TURN_SHARED_SECRET?.trim()||env.NEXT_PUBLIC_MEDIA_TURN_SECRET?.trim()){
+    throw new Error('MEDIA_PUBLIC_TURN_SECRET_FORBIDDEN')
+  }
+  const publicIceRaw=env.NEXT_PUBLIC_MEDIA_ICE_SERVERS?.trim()
+  if(publicIceRaw){
+    for(const entry of parseIceServerEntries(publicIceRaw)){
+      if(entry&&typeof entry==='object'&&'credential' in entry&&(entry as Record<string,unknown>).credential!==undefined){
+        throw new Error('MEDIA_PUBLIC_TURN_SECRET_FORBIDDEN')
+      }
+      validateServerIceEntry(entry,false)
+    }
+  }
+
+  const servers:MediaIceServerEntry[]=[]
+  const serverIceRaw=env.MEDIA_ICE_SERVERS?.trim()
+  if(serverIceRaw){
+    const entries=parseIceServerEntries(serverIceRaw)
+    if(entries.length===0)throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    for(const entry of entries){
+      servers.push(validateServerIceEntry(entry,false))
+    }
+  }
+
+  const turnUrlsRaw=env.MEDIA_TURN_URLS?.trim()
+  const turnSecret=env.MEDIA_TURN_SHARED_SECRET?.trim()
+  if(Boolean(turnUrlsRaw)!==Boolean(turnSecret)){
+    throw new Error('MEDIA_TURN_CONFIG_INCOMPLETE')
+  }
+  if(turnUrlsRaw&&turnSecret){
+    if(!Number.isFinite(now)||!Number.isFinite(ttlSeconds)||ttlSeconds<=0){
+      throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    }
+    const turnUrls=parseTurnUrlList(turnUrlsRaw)
+    const boundedTtl=Math.min(Math.max(Math.floor(ttlSeconds),30),300)
+    const exp=Math.floor(now/1000)+boundedTtl
+    const actorTag=(sub||'ada_media').replace(/[^A-Za-z0-9_.-]+/g,'_').slice(0,48)||'ada_media'
+    const username=`${exp}:${actorTag}`
+    const credential=createHmac('sha1',turnSecret).update(username).digest('base64')
+    servers.push({
+      urls:turnUrls.length===1?turnUrls[0]:turnUrls,
+      username,
+      credential,
+    })
+  }
+
+  if(servers.length>0)return servers
+
+  if(publicIceRaw){
+    return parseIceServerEntries(publicIceRaw).map(entry=>validateServerIceEntry(entry,false))
+  }
+
+  try{
+    const parsed=new URL(mediaOrigin)
+    if(['localhost','127.0.0.1','[::1]'].includes(parsed.hostname)){
+      return []
+    }
+  }catch{
+    throw new Error('MEDIA_ORIGIN_INVALID')
+  }
+
+  return [
+    {urls:'stun:stun.l.google.com:19302'},
+    {urls:'stun:stun.cloudflare.com:3478'},
+  ]
 }
 
 export type MediaSigningSettings=ReturnType<typeof loadMediaKeySettings>

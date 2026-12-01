@@ -172,6 +172,7 @@ export function LiveSharedStreamViewer({
             const handle = await subscribeWhepSession({
               whepUrl: result.grant.whepUrl,
               token: result.grant.token,
+              iceServers: result.grant.iceServers,
               signal: attempt.signal,
               onTrack: (_track, stream) => {
                 if (cancelled || deniedRef.current || generation !== transportGeneration || !grantRef.current

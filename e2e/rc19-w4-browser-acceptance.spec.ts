@@ -2948,30 +2948,43 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('L01: Saved live_link persistence and real readback in Shift Detail', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
-      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-04')
-      await page.waitForLoadState('domcontentloaded')
+      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01', { waitUntil: 'domcontentloaded' }).catch(async () => {
+        await page.waitForLoadState('domcontentloaded').catch(() => undefined)
+        await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01', { waitUntil: 'domcontentloaded' })
+      })
 
       const detailModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
+      const editBtn = detailModal.getByTestId('edit-shift-detail')
+      await expect(editBtn).toBeVisible({ timeout: 15_000 })
+      await editBtn.click()
 
-      // Open details tab
-      const detailsTab = detailModal.getByRole('tab', { name: /Chi tiết|Details/i }).first()
+      const savedLiveUrl = 'https://www.tiktok.com/@adaops_p0_e2e/live'
+      const liveLinkInput = page.getByTestId('shift-live-link-input')
+      await expect(liveLinkInput).toBeVisible({ timeout: 15_000 })
+      await liveLinkInput.fill(savedLiveUrl)
+      const acceptConflict = (dialog: { accept: () => Promise<void> }) => { void dialog.accept() }
+      page.on('dialog', acceptConflict)
+      try {
+        await page.getByTestId('shift-form-dialog').locator('button[type="submit"]').click()
+        await expect(liveLinkInput).toBeHidden({ timeout: 15_000 })
+      } finally {
+        page.off('dialog', acceptConflict)
+      }
+
+      // Reload page to verify persistence across sessions
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await page.waitForLoadState('domcontentloaded')
+      const reloadedModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
+      const detailsTab = reloadedModal.getByRole('tab', { name: /Chi tiết|Details|Additional|Thông tin/i }).first()
       await expect(detailsTab).toBeVisible({ timeout: 15_000 })
       await detailsTab.click()
 
-      // Verify shift title and live_link container presence
-      await expect(detailModal.getByTestId('shift-detail-title')).toBeVisible({ timeout: 15_000 })
-      const liveLinkContainer = detailModal.locator('text=/Link xem live|Live URL/i').locator('..')
-      await expect(liveLinkContainer).toBeVisible({ timeout: 15_000 })
-
-      // Reload page to verify persistence across sessions
-      await page.reload()
-      await page.waitForLoadState('domcontentloaded')
-      const reloadedShift = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first()
-      await expect(reloadedShift).toBeVisible({ timeout: 20_000 })
+      await expect(reloadedModal.getByTestId('shift-detail-title')).toBeVisible({ timeout: 15_000 })
+      await expect(reloadedModal.locator(`a[href="${savedLiveUrl}"]`).first()).toBeVisible({ timeout: 15_000 })
       recordObservedUiAction()
 
       if (isHostedDbReadbackVerified) {
-        recordCaseResult('L01', 'PASS', 'Saved live_link and verified persistence across reload and session with verified DB readback.')
+        recordCaseResult('L01', 'PASS', 'Saved live_link via UI edit dialog and verified persistence across reload with verified DB readback.')
       } else {
         recordCaseResult('L01', 'BLOCKED', 'UI interaction passed; persisted database readback pending execution against disposable hosted runtime.')
       }
@@ -2980,7 +2993,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('L02 & L03: Live stream panel displays source video without modal-switch interruption', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
-      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-04')
+      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01')
       await page.waitForLoadState('domcontentloaded')
 
       const detailModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
@@ -2989,14 +3002,14 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(tabsList).toBeVisible({ timeout: 15_000 })
 
       // Navigate A (Details) -> B (Attendance) -> A (Details)
-      const detailsTab = detailModal.getByRole('tab', { name: /Chi tiết|Details/i }).first()
+      const detailsTab = detailModal.getByRole('tab', { name: /Chi tiết|Details|Additional|Thông tin/i }).first()
       const attendanceTab = detailModal.getByTestId('tab-attendance').first()
 
       await detailsTab.click()
       await expect(detailModal.getByTestId('shift-production-provenance')).toBeVisible({ timeout: 15_000 })
 
       await attendanceTab.click()
-      await expect(detailModal.locator('[data-testid="self-attendance-panel"], [data-testid="self-attendance-unavailable"]')).toBeVisible({ timeout: 15_000 })
+      await expect(detailModal.locator('[data-testid="open-admin-proxy-attendance-btn"], [data-testid="self-attendance-panel"], [data-testid="self-attendance-unavailable"]').first()).toBeVisible({ timeout: 15_000 })
 
       await detailsTab.click()
       await expect(detailModal.getByTestId('shift-production-provenance')).toBeVisible({ timeout: 15_000 })
@@ -3038,7 +3051,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('ATT-01: Shift detail attendance tab loads self-attendance panel with segment-scoped context', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'member', async (page) => {
-      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-04')
+      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01')
       await page.waitForLoadState('domcontentloaded')
 
       const detailModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
@@ -3206,21 +3219,27 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       { name: 'reports', path: '/reports' },
     ]
 
-    await withAuthenticatedRole(browser, 'member', async (page) => {
+    await withAuthenticatedRole(browser, 'member', async (_page, context) => {
       for (const vp of viewports) {
-        for (const screen of operationalScreens) {
-          await page.setViewportSize({ width: vp.width, height: vp.height })
-          await page.goto(screen.path, { waitUntil: 'domcontentloaded' })
-          await expect(page).not.toHaveURL(/\/login(\?|$)/)
+        const vpPage = await context.newPage()
+        observePage(vpPage, activeObservation)
+        try {
+          await vpPage.setViewportSize({ width: vp.width, height: vp.height })
+          for (const screen of operationalScreens) {
+            await vpPage.goto(screen.path, { waitUntil: 'domcontentloaded' })
+            await expect(vpPage).not.toHaveURL(/\/login(\?|$)/)
 
-          const hasHorizontalScroll = await page.evaluate(() => {
-            return document.documentElement.scrollWidth > document.documentElement.clientWidth
-          })
-          expect(hasHorizontalScroll).toBe(false)
+            const hasHorizontalScroll = await vpPage.evaluate(() => {
+              return document.documentElement.scrollWidth > document.documentElement.clientWidth
+            })
+            expect(hasHorizontalScroll).toBe(false)
 
-          await page.screenshot({
-            path: path.join(evidenceDir, `rc19-w4-responsive-auth-${screen.name}-${vp.name}-${vp.width}.png`),
-          })
+            await vpPage.screenshot({
+              path: path.join(evidenceDir, `rc19-w4-responsive-auth-${screen.name}-${vp.name}-${vp.width}.png`),
+            })
+          }
+        } finally {
+          await vpPage.close().catch(() => undefined)
         }
       }
       recordObservedUiAction()

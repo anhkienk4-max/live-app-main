@@ -87,7 +87,7 @@ export async function negotiateRtcSession(options: SessionOptions) {
       if (!locationUrl) return
       // Best effort remote teardown; local capture/receive stops immediately even offline.
       await fetch(locationUrl, {
-        method: 'DELETE', redirect: 'error', credentials: 'omit',
+        method: 'DELETE', redirect: 'error', credentials: 'omit', keepalive: true,
         headers: { Authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(options.cleanupTimeoutMs ?? 5_000),
       }).catch(() => undefined)
@@ -198,40 +198,86 @@ function sanitizeIceServer(entry: unknown): RTCIceServer | null {
   return server
 }
 
+function assertNoPublicTurnSecret(env?: Record<string, string | undefined>) {
+  if (
+    env?.NEXT_PUBLIC_MEDIA_TURN_SHARED_SECRET?.trim()
+    || env?.NEXT_PUBLIC_MEDIA_TURN_SECRET?.trim()
+  ) {
+    throw new Error('MEDIA_PUBLIC_TURN_SECRET_FORBIDDEN')
+  }
+}
+
 function parseConfiguredIceServers(rawEnv?: string): RTCIceServer[] {
   const trimmed = rawEnv?.trim()
   if (!trimmed) return []
-  try {
-    const parsed: unknown = JSON.parse(trimmed)
-    if (!Array.isArray(parsed)) return []
-    return parsed.map(sanitizeIceServer).filter((item): item is RTCIceServer => item !== null)
-  } catch {
-    return trimmed
-      .split(',')
-      .map(url => sanitizeIceServer({ urls: url }))
-      .filter((item): item is RTCIceServer => item !== null)
+  let entries: unknown[]
+  if (trimmed.startsWith('[')) {
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(trimmed)
+    } catch {
+      throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    }
+    if (!Array.isArray(parsed)) {
+      throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    }
+    entries = parsed
+  } else {
+    try {
+      const parsed: unknown = JSON.parse(trimmed)
+      if (!Array.isArray(parsed)) {
+        throw new Error('MEDIA_ICE_SERVERS_INVALID')
+      }
+      entries = parsed
+    } catch {
+      entries = trimmed.split(',').map(url => ({ urls: url.trim() })).filter(item => item.urls.length > 0)
+    }
   }
+  const sanitized: RTCIceServer[] = []
+  for (const item of entries) {
+    if (
+      item
+      && typeof item === 'object'
+      && 'credential' in item
+      && typeof (item as Record<string, unknown>).credential === 'string'
+      && ((item as Record<string, unknown>).credential as string).length > 0
+    ) {
+      throw new Error('MEDIA_PUBLIC_TURN_SECRET_FORBIDDEN')
+    }
+    const clean = sanitizeIceServer(item)
+    if (!clean) {
+      throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    }
+    sanitized.push(clean)
+  }
+  return sanitized
 }
 
 /**
  * Resolves validated ICE servers for WHIP/WHEP negotiation.
  * - Rejects non-STUN/TURN URL schemes fail-closed.
+ * - Rejects static TURN credentials embedded in NEXT_PUBLIC_* variables fail-closed.
  * - Uses empty ICE server list on loopback endpoints unless explicitly provided
  *   so isolated/loopback sessions avoid unnecessary external STUN timeouts.
- * - Supports explicit per-session TURN/STUN servers or NEXT_PUBLIC_MEDIA_ICE_SERVERS
- *   for WAN NAT traversal.
+ * - Supports explicit per-session short-lived server-issued TURN/STUN servers
+ *   or public STUN lists via NEXT_PUBLIC_MEDIA_ICE_SERVERS for WAN NAT traversal.
  */
 export function resolveWebRtcIceServers(
   endpoint: string,
   explicitIceServers?: RTCIceServer[],
   envConfig: string | undefined = typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_MEDIA_ICE_SERVERS : undefined,
 ): RTCIceServer[] {
+  if (typeof process !== 'undefined' && process.env) {
+    assertNoPublicTurnSecret(process.env)
+  }
   if (Array.isArray(explicitIceServers)) {
-    const validated = explicitIceServers
-      .map(sanitizeIceServer)
-      .filter((item): item is RTCIceServer => item !== null)
-    if (explicitIceServers.length > 0 && validated.length === 0) {
-      throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    const validated: RTCIceServer[] = []
+    for (const entry of explicitIceServers) {
+      const clean = sanitizeIceServer(entry)
+      if (!clean) {
+        throw new Error('MEDIA_ICE_SERVERS_INVALID')
+      }
+      validated.push(clean)
     }
     return validated
   }

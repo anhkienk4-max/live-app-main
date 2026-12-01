@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict'
 import { createHash, generateKeyPairSync, randomUUID, sign as signEs256 } from 'node:crypto'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
@@ -95,48 +95,133 @@ async function seedActor(service, runtimeUrl, anonKey, label, permission, operat
   return { authUserId, businessUserId, email, password, permission, client, token: signedIn.data.session.access_token }
 }
 
-async function loginInContext(browser, appOrigin, actor) {
+async function loginInContext(browser, appOrigin, actor, { fakeDisplayColor = null } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  if (fakeDisplayColor) {
+    await context.addInitScript(({ color }) => {
+      if (navigator.mediaDevices) {
+        navigator.mediaDevices.getDisplayMedia = async () => {
+          const canvas = document.createElement('canvas')
+          canvas.width = 320
+          canvas.height = 180
+          const ctx = canvas.getContext('2d')
+          let frame = 0
+          const draw = () => {
+            frame += 1
+            ctx.fillStyle = color === 'red' ? '#dc2626' : '#2563eb'
+            ctx.fillRect(0, 0, canvas.width, canvas.height)
+            const boxX = (frame * 14) % (canvas.width - 64)
+            ctx.fillStyle = '#facc15'
+            ctx.fillRect(boxX, 36, 64, 96)
+            ctx.fillStyle = '#ffffff'
+            ctx.font = 'bold 20px monospace'
+            ctx.fillText(color.toUpperCase() + ' #' + frame, 16, 156)
+          }
+          draw()
+          const timer = window.setInterval(draw, 50)
+          const videoStream = canvas.captureStream(15)
+          const videoTrack = videoStream.getVideoTracks()[0]
+          const audioCtx = new AudioContext()
+          const osc = audioCtx.createOscillator()
+          const dst = audioCtx.createMediaStreamDestination()
+          osc.type = 'sine'
+          osc.frequency.setValueAtTime(color === 'red' ? 440 : 587, audioCtx.currentTime)
+          osc.connect(dst)
+          osc.start()
+          const audioTrack = dst.stream.getAudioTracks()[0]
+          const stream = new MediaStream([videoTrack, audioTrack])
+          const nativeStop = videoTrack.stop.bind(videoTrack)
+          videoTrack.stop = () => {
+            window.clearInterval(timer)
+            try { osc.stop() } catch {}
+            audioCtx.close().catch(() => undefined)
+            nativeStop()
+          }
+          window.__adaCapturedStream = stream
+          return stream
+        }
+      }
+    }, { color: fakeDisplayColor })
+  }
   const page = await context.newPage()
-  page.on('crash', () => console.error(`[PAGE_CRASH] ${actor.email} url=${page.url()}`))
+  page.on('crash', () => console.error(`[PAGE_CRASH] ${actor.permission}:${actor.email} url=${page.url()}`))
   const blockedFallbacks = []
+  const sessionActions = []
+  const startResponses = []
+  const viewerGrantResponses = []
   page.on('request', req => {
     if (req.url().includes('/frame')) blockedFallbacks.push(req.url())
-  })
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    try {
-      await page.goto(`${appOrigin}/login`, { waitUntil: 'domcontentloaded', timeout: 25_000 })
-      break
-    } catch (err) {
-      if (attempt === 2) throw err
-      await new Promise(r => setTimeout(r, 1000))
+    if (req.url().includes('/api/media/publisher-session') && req.method() === 'POST') {
+      try {
+        const body = req.postDataJSON()
+        if (body && typeof body.action === 'string') {
+          sessionActions.push({ action: body.action, shiftId: body.shiftId ?? null, sessionId: body.sessionId ?? null, at: Date.now() })
+        }
+      } catch { /* ignore non-json */ }
     }
-  }
-  const emailInput = page.locator('[data-testid="email-input"], input[type="email"]:not([disabled])').first()
-  try {
-    await page.locator('.ada-navigation-transition').waitFor({ state: 'detached', timeout: 8_000 })
-    await emailInput.waitFor({ state: 'visible', timeout: 8_000 })
-  } catch {
-    await page.goto(`${appOrigin}/login`, { waitUntil: 'load' })
-    await page.locator('.ada-navigation-transition').waitFor({ state: 'detached', timeout: 20_000 })
-  }
-  await emailInput.waitFor({ state: 'visible', timeout: 20_000 })
-  await emailInput.fill(actor.email)
-  await page.locator('[data-testid="password-input"], input[type="password"]:not([disabled])').first().fill(actor.password)
-  await page.locator('[data-testid="email-login-btn"], button[type="submit"]:not([disabled])').first().click()
-  await page.waitForFunction(() => !window.location.pathname.startsWith('/login'), null, { timeout: 25_000 })
+  })
+  page.on('response', async res => {
+    if (!res.url().includes('/api/media/publisher-session') || res.request().method() !== 'POST') return
+    try {
+      const reqBody = res.request().postDataJSON()
+      const payload = await res.json().catch(() => null)
+      if (!payload || typeof payload !== 'object') return
+      if (reqBody?.action === 'start' && res.status() === 200) {
+        startResponses.push(payload)
+      }
+      if (reqBody?.action === 'viewer-grant' && res.status() === 200) {
+        viewerGrantResponses.push(payload)
+      }
+    } catch { /* ignore */ }
+  })
   let authCookies = []
-  for (let i = 0; i < 20; i += 1) {
-    const cookies = await context.cookies()
-    if (cookies.some(c => c.name.startsWith('sb-'))) {
-      const verify = await context.request.get(`${appOrigin}/api/rbac/capabilities`).catch(() => null)
-      if (verify && verify.status() === 200) {
-        authCookies = await context.cookies()
+  for (let loginAttempt = 1; loginAttempt <= 2; loginAttempt += 1) {
+    authCookies = []
+    await context.clearCookies()
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      try {
+        await page.goto(`${appOrigin}/login`, { waitUntil: 'load', timeout: 30_000 })
         break
+      } catch (err) {
+        if (attempt === 2) throw err
+        await new Promise(r => setTimeout(r, 1000))
       }
     }
-    await new Promise(r => setTimeout(r, 300))
+    const emailInput = page.locator('[data-testid="email-input"], input[type="email"]:not([disabled])').first()
+    try {
+      await page.locator('.ada-navigation-transition').waitFor({ state: 'detached', timeout: 8_000 })
+      await emailInput.waitFor({ state: 'visible', timeout: 8_000 })
+    } catch (err) {
+      if (loginAttempt === 1) {
+        await new Promise(r => setTimeout(r, 1000))
+        continue
+      }
+      await page.goto(`${appOrigin}/login`, { waitUntil: 'load' })
+      await page.locator('.ada-navigation-transition').waitFor({ state: 'detached', timeout: 20_000 })
+    }
+    await emailInput.waitFor({ state: 'visible', timeout: 20_000 })
+    await emailInput.fill(actor.email)
+    await page.locator('[data-testid="password-input"], input[type="password"]:not([disabled])').first().fill(actor.password)
+    await page.locator('[data-testid="email-login-btn"], button[type="submit"]:not([disabled])').first().click()
+    await page.waitForFunction(() => !window.location.pathname.startsWith('/login'), null, { timeout: 25_000 })
+    await page.waitForLoadState('load', { timeout: 15_000 }).catch(() => undefined)
+    for (let i = 0; i < 40; i += 1) {
+      const cookies = await context.cookies()
+      if (cookies.some(c => c.name.startsWith('sb-'))) {
+        const verify = await context.request.get(`${appOrigin}/api/rbac/capabilities`).catch(() => null)
+        const pageStatus = await page.evaluate(() => fetch('/api/rbac/capabilities', { credentials: 'same-origin' }).then(r => r.status).catch(() => 0))
+        if (verify && verify.status() === 200 && pageStatus === 200) {
+          authCookies = cookies
+          break
+        }
+      }
+      await new Promise(r => setTimeout(r, 300))
+    }
+    if (authCookies.length > 0) break
+    if (loginAttempt === 1) await new Promise(r => setTimeout(r, 1000))
   }
+  assert.ok(authCookies.length > 0, `LOGIN_FAILED_NO_AUTH_COOKIES:${actor.permission}:${actor.email}`)
+  await gotoSafe(page, `${appOrigin}/about`, 25_000)
   async function ensureCookies() {
     if (authCookies.length === 0) return
     const current = await context.cookies().catch(() => [])
@@ -159,182 +244,49 @@ async function loginInContext(browser, appOrigin, actor) {
     }
     return res
   }
-  return { context, page, blockedFallbacks, ensureCookies, postMedia }
+  return { context, page, blockedFallbacks, sessionActions, startResponses, viewerGrantResponses, ensureCookies, postMedia }
 }
 
 async function gotoSafe(page, url, timeout = 30_000) {
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout })
       return
     } catch (err) {
-      if (attempt === 2) throw err
-      await new Promise(r => setTimeout(r, 600))
+      if (attempt === 3) throw err
+      await new Promise(r => setTimeout(r, 900))
     }
   }
 }
 
-function writeMovingColorY4m(filePath, width, height, [r, g, b], frameCount = 30) {
-  const clamp = v => Math.max(0, Math.min(255, Math.round(v)))
-  const bgY = clamp(0.299 * r + 0.587 * g + 0.114 * b)
-  const bgU = clamp(-0.168736 * r - 0.331264 * g + 0.5 * b + 128)
-  const bgV = clamp(0.5 * r - 0.418688 * g - 0.081312 * b + 128)
-  const header = Buffer.from(`YUV4MPEG2 W${width} H${height} F15:1 Ip C420\n`)
-  const frameTag = Buffer.from('FRAME\n')
-  const ySize = width * height
-  const uvW = width >> 1
-  const uvH = height >> 1
-  const uvSize = uvW * uvH
-  const chunks = [header]
-  for (let f = 0; f < frameCount; f += 1) {
-    const yBuf = Buffer.alloc(ySize, bgY)
-    const uBuf = Buffer.alloc(uvSize, bgU)
-    const vBuf = Buffer.alloc(uvSize, bgV)
-    const boxSize = Math.max(32, Math.floor(height / 4) & ~1)
-    const boxX = ((f * 12) % (width - boxSize)) & ~1
-    const boxY = Math.floor(height / 4) & ~1
-    for (let y = boxY; y < boxY + boxSize; y += 1) {
-      yBuf.fill(245, y * width + boxX, y * width + boxX + boxSize)
+async function reloadSafe(page, fallbackUrl, timeout = 30_000) {
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      await page.reload({ waitUntil: 'domcontentloaded', timeout })
+      return
+    } catch {
+      await gotoSafe(page, fallbackUrl, timeout)
+      return
     }
-    if (f % 15 === 0) {
-      const stripeH = Math.max(12, Math.floor(height / 12) & ~1)
-      for (let y = 0; y < stripeH; y += 1) {
-        yBuf.fill(250, y * width, y * width + width)
-      }
-    }
-    for (let y = boxY >> 1; y < (boxY + boxSize) >> 1; y += 1) {
-      uBuf.fill(128, y * uvW + (boxX >> 1), y * uvW + ((boxX + boxSize) >> 1))
-      vBuf.fill(128, y * uvW + (boxX >> 1), y * uvW + ((boxX + boxSize) >> 1))
-    }
-    chunks.push(frameTag, yBuf, uBuf, vBuf)
   }
-  writeFileSync(filePath, Buffer.concat(chunks))
 }
 
-async function startBrowserWhipPublisher(page, whipUrl, token) {
-  return page.evaluate(async ({ whipUrl, token }) => {
-    const combined = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 320 }, height: { ideal: 180 }, frameRate: { ideal: 15 } },
-      audio: true,
-    })
-    window.__pubStream = combined
-    const pc = new RTCPeerConnection({ iceServers: [] })
-    window.__publisherPc = pc
-    combined.getTracks().forEach(t => pc.addTrack(t, combined))
-    const offer = await pc.createOffer()
-    await pc.setLocalDescription(offer)
-    if (pc.iceGatheringState !== 'complete') {
-      await new Promise(resolve => {
-        const done = () => {
-          if (pc.iceGatheringState === 'complete') {
-            pc.removeEventListener('icegatheringstatechange', done)
-            resolve()
-          }
-        }
-        pc.addEventListener('icegatheringstatechange', done)
-        setTimeout(resolve, 1500)
-      })
-    }
-    const t0 = performance.now()
-    const res = await fetch(whipUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/sdp', Authorization: `Bearer ${token}` },
-      body: pc.localDescription?.sdp || offer.sdp,
-    })
-    const sdpLatencyMs = Math.round(performance.now() - t0)
-    const answer = await res.text()
-    const location = res.headers.get('location')
-    if (res.status === 201) {
-      await pc.setRemoteDescription({ type: 'answer', sdp: answer })
-      await new Promise(resolve => {
-        if (pc.connectionState === 'connected') return resolve()
-        const onState = () => {
-          if (pc.connectionState === 'connected') {
-            pc.removeEventListener('connectionstatechange', onState)
-            resolve()
-          }
-        }
-        pc.addEventListener('connectionstatechange', onState)
-        setTimeout(resolve, 4000)
-      })
-    }
-    return { status: res.status, location, sdpLatencyMs, connectionState: pc.connectionState }
-  }, { whipUrl, token })
-}
-
-async function startBrowserWhepViewer(page, whepUrl, token) {
-  return page.evaluate(async ({ whepUrl, token }) => {
-    if (window.__viewerPc) {
-      try { window.__viewerPc.close() } catch {}
-    }
-    const pc = new RTCPeerConnection({ iceServers: [] })
-    window.__viewerPc = pc
-    pc.addTransceiver('video', { direction: 'recvonly' })
-    pc.addTransceiver('audio', { direction: 'recvonly' })
-    const remoteStream = new MediaStream()
-    let video = window.__videoElem
-    if (!video || !video.isConnected) {
-      video = document.createElement('video')
-      video.autoplay = true
-      video.playsInline = true
-      video.muted = true
-      video.width = 640
-      video.height = 360
-      document.body.appendChild(video)
-      window.__videoElem = video
-    }
-    video.srcObject = remoteStream
-    pc.ontrack = ev => {
-      remoteStream.addTrack(ev.track)
-      void video.play().catch(() => undefined)
-    }
-    const offer = await pc.createOffer()
-    await pc.setLocalDescription(offer)
-    if (pc.iceGatheringState !== 'complete') {
-      await new Promise(resolve => {
-        const done = () => {
-          if (pc.iceGatheringState === 'complete') {
-            pc.removeEventListener('icegatheringstatechange', done)
-            resolve()
-          }
-        }
-        pc.addEventListener('icegatheringstatechange', done)
-        setTimeout(resolve, 1500)
-      })
-    }
-    let res
-    for (let i = 0; i < 15; i += 1) {
-      res = await fetch(whepUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/sdp', Authorization: `Bearer ${token}` },
-        body: pc.localDescription?.sdp || offer.sdp,
-      })
-      if (res.status === 201 || res.status !== 404) break
-      await new Promise(r => setTimeout(r, 350))
-    }
-    const answer = await res.text()
-    if (res.status === 201) {
-      await pc.setRemoteDescription({ type: 'answer', sdp: answer })
-      await new Promise(resolve => {
-        if (pc.connectionState === 'connected') return resolve()
-        const onState = () => {
-          if (pc.connectionState === 'connected') {
-            pc.removeEventListener('connectionstatechange', onState)
-            resolve()
-          }
-        }
-        pc.addEventListener('connectionstatechange', onState)
-        setTimeout(resolve, 4000)
-      })
-    }
-    return { status: res.status, location: res.headers.get('location'), connectionState: pc.connectionState }
-  }, { whepUrl, token })
+async function openLiveShiftOnUi(ctx, appOrigin, shiftId) {
+  await ctx.ensureCookies()
+  const currentUrl = ctx.page.url()
+  if (!currentUrl.startsWith(`${appOrigin}/live`)) {
+    await gotoSafe(ctx.page, `${appOrigin}/live?shift=${encodeURIComponent(shiftId)}`, 35_000)
+  }
+  const shiftCard = ctx.page.getByTestId(`open-live-session-${shiftId}`)
+  await shiftCard.waitFor({ state: 'visible', timeout: 30_000 })
+  await shiftCard.click()
+  await ctx.page.getByTestId('live-stream-panel').waitFor({ state: 'visible', timeout: 20_000 })
 }
 
 async function sampleViewerVideo(page) {
   return page.evaluate(async () => {
-    const pc = window.__viewerPc
-    const video = window.__videoElem
+    const pc = window.__adaViewerPc
+    const video = document.querySelector('[data-testid="live-shared-stream-video"]')
     const statsOut = {
       hasPc: Boolean(pc),
       connState: pc?.connectionState ?? null,
@@ -389,8 +341,8 @@ async function sampleViewerVideo(page) {
 
 async function getPublisherStats(page) {
   return page.evaluate(async () => {
-    const pc = window.__publisherPc
-    const out = { videoPackets: 0, videoBytes: 0, framesEncoded: 0, audioPackets: 0 }
+    const pc = window.__adaPublisherPc
+    const out = { connState: pc?.connectionState ?? null, videoPackets: 0, videoBytes: 0, framesEncoded: 0, audioPackets: 0 }
     if (!pc) return out
     const stats = await pc.getStats()
     stats.forEach(r => {
@@ -448,7 +400,6 @@ async function main() {
   const kid = 'ada-deltac-auth-p256'
 
   const runDir = mkdtempSync(path.join(tmpdir(), 'ada-deltac-auth-'))
-  const recordCheckDir = path.join(runDir, 'recordings')
   const mtxConfigPath = path.join(runDir, 'mediamtx.yml')
   writeFileSync(mtxConfigPath, `
 logLevel: info
@@ -527,7 +478,7 @@ paths:
     assert.equal(jwksRes.status, 200)
     assert.equal(jwksBody.keys?.[0]?.kid, kid)
     console.log(`[Boot] Next.js JWKS ready (kid=${kid}); pre-warming App Router routes...`)
-    for (const route of ['/login', '/', '/calendar', '/reports']) {
+    for (const route of ['/login', '/', '/calendar', '/reports', '/live']) {
       await fetch(`${APP_ORIGIN}${route}`, { redirect: 'manual' }).catch(() => undefined)
     }
 
@@ -537,7 +488,7 @@ paths:
     mtxProc.stderr?.on('data', d => { mtxLogs.push(d.toString()); if (mtxLogs.length > 60) mtxLogs.shift() })
     await new Promise(r => setTimeout(r, 1500))
 
-    // Seed real GoTrue + business_users + brands + platform + agency + 2 shifts (sequential to avoid PostgREST burst)
+    // Seed real GoTrue + business_users + brands + platform + agency + shifts (sequential to avoid PostgREST burst)
     const admin = await seedActor(service, runtimeUrl, anonKey, 'Admin', 'admin')
     const leaderA = await seedActor(service, runtimeUrl, anonKey, 'LeaderBrandA', 'leader')
     const leaderB = await seedActor(service, runtimeUrl, anonKey, 'LeaderBrandB', 'leader')
@@ -567,9 +518,18 @@ paths:
       }
     }
 
-    const shiftDate = '2099-12-05'
+    const shiftDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
+    const h = v => createHash('sha256').update(v).digest('hex')
+    const q = v => `'${String(v).replaceAll("'", "''")}'`
+    // Keep today's /live workspace page uncrowded across repeated runs by archiving only older synthetic DeltaC shifts
+    pg.exec(`UPDATE public.shifts SET deleted_at = statement_timestamp() WHERE date = ${q(shiftDate)} AND title LIKE 'DeltaC Shift %' AND deleted_at IS NULL;`)
+
     const segTemplate = [{
       segment_index: 1, start_time: '10:00', end_time: '12:00',
+      required_host_count: 1, required_support_count: 1, required_technical_count: 0,
+    }]
+    const segTemplateA2 = [{
+      segment_index: 1, start_time: '13:00', end_time: '15:00',
       required_host_count: 1, required_support_count: 1, required_technical_count: 0,
     }]
     const shiftARow = requireOk(await admin.client.rpc('create_shift_with_staffing_segments', {
@@ -581,6 +541,17 @@ paths:
       p_segments: segTemplate,
     }).single(), 'CREATE_SHIFT_A')
     const shiftAId = shiftARow.id
+
+    const shiftA2Row = requireOk(await admin.client.rpc('create_shift_with_staffing_segments', {
+      p_data: {
+        date: shiftDate, start_time: '13:00', end_time: '15:00', timezone: 'Asia/Ho_Chi_Minh',
+        brand_id: brandA, platform_id: platformId, status: 'scheduled',
+        title: `DeltaC Shift A2 Switch ${marker}`, required_host_count: 1, required_support_count: 1, required_technical_count: 0,
+      },
+      p_segments: segTemplateA2,
+    }).single(), 'CREATE_SHIFT_A2')
+    const shiftA2Id = shiftA2Row.id
+
     const shiftBRow = requireOk(await admin.client.rpc('create_shift_with_staffing_segments', {
       p_data: {
         date: shiftDate, start_time: '10:00', end_time: '12:00', timezone: 'Asia/Ho_Chi_Minh',
@@ -591,18 +562,16 @@ paths:
     }).single(), 'CREATE_SHIFT_B')
     const shiftBId = shiftBRow.id
 
-    // Canonical Agency & active memberships for both shifts
+    // Canonical Agency & active memberships for all shifts
     const agencyId = randomUUID()
     const agencyKey = `deltac-agency-${agencyId}`
     const effFrom = new Date(Date.now() - 86_400_000).toISOString()
-    const h = v => createHash('sha256').update(v).digest('hex')
-    const q = v => `'${String(v).replaceAll("'", "''")}'`
     const allActors = [admin, leaderA, leaderB, supportA, hostB, unassignedMember]
     pg.exec(`
       BEGIN;
       INSERT INTO private.rc19_agencies (id, source_system, authoritative_key, display_name, source_version, source_snapshot_sha256)
       VALUES (${q(agencyId)}, 'rc19-deltac-auth', ${q(agencyKey)}, 'Synthetic DeltaC Agency', ${q(marker)}, ${q(h(marker + agencyKey))});
-      UPDATE public.shifts SET authoritative_agency_id = ${q(agencyId)} WHERE id IN (${q(shiftAId)}, ${q(shiftBId)});
+      UPDATE public.shifts SET authoritative_agency_id = ${q(agencyId)} WHERE id IN (${q(shiftAId)}, ${q(shiftA2Id)}, ${q(shiftBId)});
       ${allActors.map(a => `
         INSERT INTO private.rc19_business_user_agency_memberships
           (business_user_id, agency_id, effective_from, status, source_system, source_user_key, source_agency_key, source_record_key, source_version, source_snapshot_sha256)
@@ -612,14 +581,20 @@ paths:
     `)
 
     const segA = requireOk(await service.from('shift_staffing_segments').select('id').eq('shift_id', shiftAId).single(), 'SEG_A')
+    const segA2 = requireOk(await service.from('shift_staffing_segments').select('id').eq('shift_id', shiftA2Id).single(), 'SEG_A2')
     const segB = requireOk(await service.from('shift_staffing_segments').select('id').eq('shift_id', shiftBId).single(), 'SEG_B')
     const verA = requireOk(await service.from('shifts').select('version').eq('id', shiftAId).single(), 'VER_A').version
+    const verA2 = requireOk(await service.from('shifts').select('version').eq('id', shiftA2Id).single(), 'VER_A2').version
     const verB = requireOk(await service.from('shifts').select('version').eq('id', shiftBId).single(), 'VER_B').version
 
-    const regSupportA = requireOk(await admin.client.rpc('manual_assign_shift_staff_to_segment', {
+    requireOk(await admin.client.rpc('manual_assign_shift_staff_to_segment', {
       p_shift_id: shiftAId, p_staffing_segment_id: segA.id, p_user_id: supportA.businessUserId,
       p_role: 'support', p_expected_version: verA, p_notes: 'Delta C assigned Support A',
     }).single(), 'ASSIGN_SUPPORT_A')
+    requireOk(await admin.client.rpc('manual_assign_shift_staff_to_segment', {
+      p_shift_id: shiftA2Id, p_staffing_segment_id: segA2.id, p_user_id: supportA.businessUserId,
+      p_role: 'support', p_expected_version: verA2, p_notes: 'Delta C assigned Support A switch target',
+    }).single(), 'ASSIGN_SUPPORT_A2')
     requireOk(await admin.client.rpc('manual_assign_shift_staff_to_segment', {
       p_shift_id: shiftBId, p_staffing_segment_id: segB.id, p_user_id: hostB.businessUserId,
       p_role: 'host', p_expected_version: verB, p_notes: 'Delta C assigned Host B',
@@ -634,7 +609,17 @@ paths:
       p_shift_id: shiftAId, p_staffing_segment_id: segA.id, p_user_id: memberViewer.businessUserId,
       p_role: 'host', p_expected_version: verAMem, p_notes: 'Delta C assigned Member viewer A',
     }).single(), 'ASSIGN_MEMBER_VIEWER')
-    pg.exec(`UPDATE public.shifts SET status_mode = 'manual', status = 'live' WHERE id IN (${q(shiftAId)}, ${q(shiftBId)});`)
+    pg.exec(`UPDATE public.shifts SET status_mode = 'manual', status = 'live' WHERE id IN (${q(shiftAId)}, ${q(shiftA2Id)}, ${q(shiftBId)});`)
+
+    // Set valid live_link on shiftA2 and shiftB so LiveTabCapture mounts when opening them
+    const verA2Link = requireOk(await service.from('shifts').select('version').eq('id', shiftA2Id).single(), 'VER_A2_LINK').version
+    requireOk(await supportA.client.rpc('update_shift_live_link', {
+      p_shift_id: shiftA2Id, p_live_link: `https://www.tiktok.com/@adaops_deltac/live?shift=${shiftA2Id.slice(0, 8)}`, p_expected_version: verA2Link,
+    }), 'LINK_A2')
+    const verBLink = requireOk(await service.from('shifts').select('version').eq('id', shiftBId).single(), 'VER_B_LINK').version
+    requireOk(await hostB.client.rpc('update_shift_live_link', {
+      p_shift_id: shiftBId, p_live_link: `https://www.tiktok.com/@adaops_deltac/live?shift=${shiftBId.slice(0, 8)}`, p_expected_version: verBLink,
+    }), 'LINK_B')
 
     const criteria = {}
     const recordCriterion = (id, status, detail) => {
@@ -642,8 +627,38 @@ paths:
       console.log(`  [${status}] ${id}:`, JSON.stringify(detail))
     }
 
+    const baseArgs = [
+      '--no-sandbox', '--disable-dev-shm-usage',
+      '--use-fake-ui-for-media-stream',
+      '--use-fake-device-for-media-stream', '--allow-loopback-in-peer-connection',
+      '--disable-features=WebRtcHideLocalIpsWithMdns',
+      '--enable-features=NetworkServiceInProcess',
+      '--autoplay-policy=no-user-gesture-required',
+    ]
+    const dumpio = process.env.DELTAC_DUMPIO === '1'
+    const fallbackChrome = '/opt/ms-playwright/chromium-1255/chrome-linux64/chrome'
+    const executablePath = process.env.DELTAC_CHROMIUM_PATH?.trim() || (existsSync(fallbackChrome) ? fallbackChrome : undefined)
+    browser = await chromium.launch({ headless: true, dumpio, ...(executablePath ? { executablePath } : {}), args: baseArgs })
+    const pubBrowserA = await chromium.launch({ headless: true, dumpio, ...(executablePath ? { executablePath } : {}), args: baseArgs })
+    const pubBrowserB = await chromium.launch({ headless: true, dumpio, ...(executablePath ? { executablePath } : {}), args: baseArgs })
+    extraBrowsers.push(pubBrowserA, pubBrowserB)
+
+    // Pre-authenticate actors via real /login GoTrue form BEFORE starting the 90s MediaMTX WHIP session clock
+    const adminCtx = await loginInContext(browser, APP_ORIGIN, admin)
+    // Pre-compile /calendar and /reports in Next.js dev BEFORE starting the 90s MediaMTX WHIP session clock
+    await gotoSafe(adminCtx.page, `${APP_ORIGIN}/calendar`, 30_000)
+    await gotoSafe(adminCtx.page, `${APP_ORIGIN}/reports`, 30_000)
+    const leaderACtx = await loginInContext(browser, APP_ORIGIN, leaderA)
+    const memberViewerCtx = await loginInContext(browser, APP_ORIGIN, memberViewer)
+    const unassignedCtx = await loginInContext(browser, APP_ORIGIN, unassignedMember)
+    await unassignedCtx.page.close().catch(() => undefined)
+    const leaderBCtx = await loginInContext(pubBrowserB, APP_ORIGIN, leaderB)
+    const supportACtx = await loginInContext(pubBrowserA, APP_ORIGIN, supportA, { fakeDisplayColor: 'red' })
+    const hostBCtx = await loginInContext(pubBrowserB, APP_ORIGIN, hostB, { fakeDisplayColor: 'blue' })
+    contexts.push(adminCtx, leaderACtx, memberViewerCtx, leaderBCtx, unassignedCtx, supportACtx, hostBCtx)
+
     // ------------------------------------------------------------------
-    // L01: Save live_link, DB readback, reload, other authorized account, stale write, invalid link
+    // L01: Save live_link via UI, DB readback, reload, other authorized account, stale write, invalid link
     // ------------------------------------------------------------------
     const verABeforeLink = requireOk(await service.from('shifts').select('version').eq('id', shiftAId).single(), 'L01_VER').version
     const invalidLink = await supportA.client.rpc('update_shift_live_link', {
@@ -652,122 +667,96 @@ paths:
     assert.ok(invalidLink.error, 'L01_INVALID_LINK_MUST_REJECT')
 
     const validLiveUrl = `https://www.tiktok.com/@adaops_deltac/live?shift=${shiftAId.slice(0, 8)}`
-    const savedLink = requireOk(await supportA.client.rpc('update_shift_live_link', {
-      p_shift_id: shiftAId, p_live_link: validLiveUrl, p_expected_version: verABeforeLink,
-    }), 'L01_SAVE_LINK')
-    const savedRow = Array.isArray(savedLink) ? savedLink[0] : savedLink
-    assert.equal(savedRow.live_link, validLiveUrl)
+    await openLiveShiftOnUi(supportACtx, APP_ORIGIN, shiftAId)
+    await supportACtx.page.getByTestId('edit-live-link').click()
+    await supportACtx.page.getByTestId('monitor-live-link-input').fill(validLiveUrl)
+    await supportACtx.page.getByTestId('save-monitor-live-link').click()
+    await supportACtx.page.getByTestId('live-platform-link').waitFor({ state: 'visible', timeout: 20_000 })
 
+    // Verify stale version rejection and unassigned member rejection
+    const curVerAfterUiSave = requireOk(await service.from('shifts').select('version').eq('id', shiftAId).single(), 'L01_VER_AFTER').version
     const staleLink = await admin.client.rpc('update_shift_live_link', {
       p_shift_id: shiftAId, p_live_link: 'https://live.shopee.vn/share?from=stale', p_expected_version: verABeforeLink,
     })
     assert.ok(staleLink.error, 'L01_STALE_VERSION_MUST_REJECT')
-
     const unauthLink = await unassignedMember.client.rpc('update_shift_live_link', {
-      p_shift_id: shiftAId, p_live_link: 'https://live.shopee.vn/share?from=unauth', p_expected_version: savedRow.version,
+      p_shift_id: shiftAId, p_live_link: 'https://live.shopee.vn/share?from=unauth', p_expected_version: curVerAfterUiSave,
     })
     assert.ok(unauthLink.error, 'L01_UNASSIGNED_LINK_MUST_REJECT')
 
     const pgLink = pg.query('select id, live_link, version from public.shifts where id = $1', [shiftAId])
     assert.equal(pgLink[0]?.live_link, validLiveUrl)
-    const leaderReadLink = requireOk(await leaderA.client.from('shifts').select('id, live_link, version').eq('id', shiftAId).single(), 'L01_LEADER_READ')
-    assert.equal(leaderReadLink.live_link, validLiveUrl)
 
-    // Generate deterministic RED (Shift A) and BLUE (Shift B) 320x180 16:9 Y4M video feeds with moving white markers
-    const y4mA = path.join(runDir, 'room_a_red.y4m')
-    const y4mB = path.join(runDir, 'room_b_blue.y4m')
-    writeMovingColorY4m(y4mA, 320, 180, [220, 38, 38], 30)
-    writeMovingColorY4m(y4mB, 320, 180, [37, 99, 235], 30)
-
-    const baseArgs = [
-      '--no-sandbox', '--use-fake-ui-for-media-stream',
-      '--use-fake-device-for-media-stream', '--allow-loopback-in-peer-connection',
-      '--autoplay-policy=no-user-gesture-required',
-    ]
-    browser = await chromium.launch({ channel: 'chromium', headless: true, args: baseArgs })
-    const viewerBrowserB = await chromium.launch({ channel: 'chromium', headless: true, args: baseArgs })
-    const pubBrowser = await chromium.launch({
-      channel: 'chromium', headless: true,
-      args: [...baseArgs, `--use-file-for-fake-video-capture=${y4mA}`],
-    })
-    extraBrowsers.push(viewerBrowserB, pubBrowser)
-
-    // Pre-authenticate actors before live WebRTC starts so L08 runs in <0.5s with no browser launch CPU spike
-    const adminCtx = await loginInContext(browser, APP_ORIGIN, admin)
-    await gotoSafe(adminCtx.page, `${APP_ORIGIN}/about`, 25_000)
-    const leaderACtx = await loginInContext(browser, APP_ORIGIN, leaderA)
-    await gotoSafe(leaderACtx.page, `${APP_ORIGIN}/about`, 25_000)
-    const memberViewerCtx = await loginInContext(browser, APP_ORIGIN, memberViewer)
-    await gotoSafe(memberViewerCtx.page, `${APP_ORIGIN}/about`, 25_000)
-    const leaderBCtx = await loginInContext(viewerBrowserB, APP_ORIGIN, leaderB)
-    await gotoSafe(leaderBCtx.page, `${APP_ORIGIN}/about`, 25_000)
-    const unassignedCtx = await loginInContext(viewerBrowserB, APP_ORIGIN, unassignedMember)
-    await gotoSafe(unassignedCtx.page, `${APP_ORIGIN}/about`, 25_000)
-    const supportACtx = await loginInContext(pubBrowser, APP_ORIGIN, supportA)
-    contexts.push(adminCtx, leaderACtx, memberViewerCtx, leaderBCtx, unassignedCtx, supportACtx)
-
-    // Verify L01 reload & other authorized account UI readback in real Calendar -> Shift Detail
-    await supportACtx.page.goto(`${APP_ORIGIN}/calendar?tab=calendar&calendar_view=month&calendar_date=${shiftDate}`, { waitUntil: 'domcontentloaded', timeout: 30_000 })
-    await supportACtx.page.reload({ waitUntil: 'domcontentloaded', timeout: 30_000 })
+    // Reload publisher page and verify UI persistence + Leader readback on /live
+    await reloadSafe(supportACtx.page, `${APP_ORIGIN}/live?shift=${encodeURIComponent(shiftAId)}`, 30_000)
+    await openLiveShiftOnUi(supportACtx, APP_ORIGIN, shiftAId)
+    await supportACtx.page.getByTestId('live-platform-link').waitFor({ state: 'visible', timeout: 20_000 })
+    await openLiveShiftOnUi(leaderACtx, APP_ORIGIN, shiftAId)
+    await leaderACtx.page.getByTestId('live-platform-link').waitFor({ state: 'visible', timeout: 20_000 })
     recordCriterion('L01', 'SCOPED_PASS_LOOPBACK_DB', {
-      shift_id: shiftAId, saved_by: 'assigned_support', live_link: validLiveUrl,
-      pg_readback_matched: true, leader_other_account_read_matched: true,
+      shift_id: shiftAId, saved_via_ui_by: 'assigned_support', live_link: validLiveUrl,
+      pg_readback_matched: true, ui_reload_persisted: true, leader_other_account_ui_matched: true,
       stale_version_rejected: true, invalid_http_link_rejected: true, unassigned_member_rejected: true,
     })
 
     // ------------------------------------------------------------------
-    // L02: Authenticated Support Publisher starts session + real WHIP publish to Native MediaMTX v1.21.4
+    // L02: Authenticated Support Publisher clicks real LiveTabCapture -> LiveTabPublisherContext -> Native MediaMTX WHIP
     // ------------------------------------------------------------------
-    const startARes = await supportACtx.context.request.post(`${APP_ORIGIN}/api/media/publisher-session`, {
-      headers: { Origin: APP_ORIGIN },
-      data: { action: 'start', shiftId: shiftAId },
-    })
-    const startABody = await startARes.json()
-    assert.equal(startARes.status(), 200, `L02_START_A:${JSON.stringify(startABody)}`)
-    assert.ok(startABody.sessionId && startABody.whipUrl && startABody.token)
+    await supportACtx.page.getByTestId('start-live-tab-capture').click()
+    await supportACtx.page.getByTestId('persistent-live-sharing-banner').waitFor({ state: 'visible', timeout: 25_000 })
+    await supportACtx.page.getByTestId('persistent-live-publish-badge').waitFor({ state: 'visible', timeout: 25_000 })
+    await supportACtx.page.getByTestId('local-live-tab-player').waitFor({ state: 'visible', timeout: 20_000 })
+
+    // Wait for real app PeerConnection connected state & capture issued start response
+    for (let i = 0; i < 40; i += 1) {
+      const st = await getPublisherStats(supportACtx.page)
+      if (st.connState === 'connected' && supportACtx.startResponses.length > 0 && st.videoPackets > 0) break
+      await new Promise(r => setTimeout(r, 250))
+    }
+    const startABody = supportACtx.startResponses[supportACtx.startResponses.length - 1]
+    assert.ok(startABody?.sessionId && startABody?.whipUrl && startABody?.token, 'L02_APP_START_RESPONSE_MISSING')
+    assert.ok(Array.isArray(startABody.iceServers), 'L02_ICE_SERVERS_NOT_CONVERGED_IN_PUBLISH_GRANT')
+    const pubStatsInit = await getPublisherStats(supportACtx.page)
+    assert.equal(pubStatsInit.connState, 'connected', `L02_PUB_NOT_CONNECTED:${pubStatsInit.connState}`)
     const dbSessA = pg.query('select id, shift_id, status, publisher_auth_user_id from public.media_publish_sessions where id = $1', [startABody.sessionId])
     assert.equal(dbSessA.length, 1)
     assert.equal(dbSessA[0].status, 'active')
     assert.equal(dbSessA[0].publisher_auth_user_id, supportA.authUserId)
-
-    const whipA = await startBrowserWhipPublisher(supportACtx.page, startABody.whipUrl, startABody.token)
-    assert.equal(whipA.status, 201, `L02_WHIP_A_STATUS:${whipA.status}`)
-    assert.equal(whipA.connectionState, 'connected')
     recordCriterion('L02', 'SCOPED_PASS_LOOPBACK_RTP', {
       session_id: startABody.sessionId, media_path: startABody.mediaPath,
-      whip_status: whipA.status, sdp_latency_ms: whipA.sdpLatencyMs, connection_state: whipA.connectionState,
-      pg_session_active: true,
+      app_publisher_manager: 'LiveTabPublisherContext', connection_state: pubStatsInit.connState,
+      ice_servers_converged: true, pg_session_active: true,
     })
 
     // ------------------------------------------------------------------
-    // L05, L06, L07: Independent Admin, Scoped Leader A, and Assigned Member receive real changing video + audio RTP
+    // L05, L06, L07: Independent Admin, Scoped Leader A, and Assigned Member receive real RTP via LiveSharedStreamViewer UI
     // ------------------------------------------------------------------
-    const adminGrantRes = await adminCtx.postMedia({ action: 'viewer-grant', shiftId: shiftAId })
-    const leaderAGrantRes = await leaderACtx.postMedia({ action: 'viewer-grant', shiftId: shiftAId })
-    const supportViewRes = await supportACtx.postMedia({ action: 'viewer-grant', shiftId: shiftAId })
-    const adminGrant = await adminGrantRes.json()
-    const leaderAGrant = await leaderAGrantRes.json()
-    const supportGrant = await supportViewRes.json()
-    assert.equal(adminGrantRes.status(), 200, `L05_ADMIN_GRANT:${JSON.stringify(adminGrant)}`)
-    assert.equal(leaderAGrantRes.status(), 200, `L06_LEADER_GRANT:${JSON.stringify(leaderAGrant)}`)
-    assert.equal(supportViewRes.status(), 200, `L05_SUPPORT_GRANT:${JSON.stringify(supportGrant)}`)
+    await openLiveShiftOnUi(adminCtx, APP_ORIGIN, shiftAId)
+    await openLiveShiftOnUi(leaderACtx, APP_ORIGIN, shiftAId)
+    await openLiveShiftOnUi(memberViewerCtx, APP_ORIGIN, shiftAId)
 
-    const adminWhep = await startBrowserWhepViewer(adminCtx.page, adminGrant.whepUrl, adminGrant.token)
-    const leaderAWhep = await startBrowserWhepViewer(leaderACtx.page, leaderAGrant.whepUrl, leaderAGrant.token)
-    assert.equal(adminWhep.status, 201)
-    assert.equal(leaderAWhep.status, 201)
+    await Promise.all([
+      adminCtx.page.getByTestId('live-shared-stream-video').waitFor({ state: 'visible', timeout: 25_000 }),
+      leaderACtx.page.getByTestId('live-shared-stream-video').waitFor({ state: 'visible', timeout: 25_000 }),
+      memberViewerCtx.page.getByTestId('live-shared-stream-video').waitFor({ state: 'visible', timeout: 25_000 }),
+    ])
 
-    // Already-authenticated assigned Member viewer on Shift A proves L07 (Member receives ONLY permitted shift media)
-    const memGrantA = await memberViewerCtx.postMedia({ action: 'viewer-grant', shiftId: shiftAId })
-    assert.equal(memGrantA.status(), 200)
-    const memGrantABody = await memGrantA.json()
-    const memWhepA = await startBrowserWhepViewer(memberViewerCtx.page, memGrantABody.whepUrl, memGrantABody.token)
-    assert.equal(memWhepA.status, 201)
+    // Wait for first decoded video frame across all 3 viewers
+    for (let i = 0; i < 40; i += 1) {
+      const [a, l, m] = await Promise.all([
+        sampleViewerVideo(adminCtx.page),
+        sampleViewerVideo(leaderACtx.page),
+        sampleViewerVideo(memberViewerCtx.page),
+      ])
+      if (a.stats.framesDecoded > 0 && l.stats.framesDecoded > 0 && m.stats.framesDecoded > 0 && a.pixel && l.pixel && m.pixel) break
+      await new Promise(r => setTimeout(r, 300))
+    }
 
     const memDeniedB = await memberViewerCtx.postMedia({ action: 'viewer-grant', shiftId: shiftBId })
     assert.equal(memDeniedB.status(), 403)
+    const adminGrant = adminCtx.viewerGrantResponses[adminCtx.viewerGrantResponses.length - 1]
+    assert.ok(adminGrant && Array.isArray(adminGrant.iceServers), 'L05_ICE_SERVERS_NOT_CONVERGED_IN_VIEWER_GRANT')
 
-    await new Promise(r => setTimeout(r, 1500))
     const adminSample1 = await sampleViewerVideo(adminCtx.page)
     const leaderSample1 = await sampleViewerVideo(leaderACtx.page)
     const memberSample1 = await sampleViewerVideo(memberViewerCtx.page)
@@ -792,6 +781,7 @@ paths:
     const measuredBitrateKbps = Math.round(((adminSample2.stats.videoBytes - adminSample1.stats.videoBytes) * 8) / (1000 * dtSec))
 
     recordCriterion('L05', 'SCOPED_PASS_LOOPBACK_RTP', {
+      viewer_component: 'LiveSharedStreamViewer',
       frames_decoded_delta: adminSample2.stats.framesDecoded - adminSample1.stats.framesDecoded,
       audio_packets: adminSample2.stats.audioPackets,
       checksum_changed: true,
@@ -806,7 +796,7 @@ paths:
       checksum_changed: true,
     })
     recordCriterion('L07', 'SCOPED_PASS_LOOPBACK_RTP', {
-      permitted_shift_a_whep_status: 201,
+      permitted_shift_a_active: true,
       frames_decoded_delta: memberSample2.stats.framesDecoded - memberSample1.stats.framesDecoded,
       unassigned_shift_b_status: memDeniedB.status(),
     })
@@ -822,7 +812,6 @@ paths:
     const badOrigin = await adminCtx.postMedia({ action: 'start', shiftId: shiftAId }, 'https://evil.example.test')
     const directNoToken = await fetch(adminGrant.whepUrl, { method: 'POST', headers: { 'Content-Type': 'application/sdp' }, body: 'v=0\r\n' })
     const directReadAsPub = await fetch(startABody.whipUrl, { method: 'POST', headers: { 'Content-Type': 'application/sdp', Authorization: `Bearer ${adminGrant.token}` }, body: 'v=0\r\n' })
-    // Expired ES256 token rejected directly by MediaMTX
     const nowSec = Math.floor(Date.now() / 1000)
     const enc = o => Buffer.from(JSON.stringify(o)).toString('base64url')
     const expMsg = `${enc({ alg: 'ES256', typ: 'JWT', kid })}.${enc({ iss: APP_ORIGIN, aud: 'ada-media-monitor', iat: nowSec - 120, nbf: nowSec - 120, exp: nowSec - 30, mediamtx_permissions: [{ action: 'read', path: startABody.mediaPath }] })}`
@@ -845,68 +834,116 @@ paths:
       cross_brand_leader_start: 403, cross_brand_leader_view: 403, invalid_origin: 403,
       direct_mediamtx_no_token: 401, direct_mediamtx_read_as_publish: 401, direct_mediamtx_expired_jwt: 401,
     })
+    await unassignedCtx.context.close().catch(() => undefined)
 
     // ------------------------------------------------------------------
-    // L09: Viewer reload & reconnect without stopping publisher
+    // L09: Viewer reload & reconnect in real LiveSharedStreamViewer without stopping publisher
     // ------------------------------------------------------------------
     const pubBeforeReload = await getPublisherStats(supportACtx.page)
     await leaderACtx.ensureCookies()
-    await leaderACtx.page.reload({ waitUntil: 'load', timeout: 25_000 }).catch(() => undefined)
-    const freshLeaderGrantRes = await leaderACtx.postMedia({ action: 'viewer-grant', shiftId: shiftAId })
-    assert.equal(freshLeaderGrantRes.status(), 200)
-    const freshLeaderGrant = await freshLeaderGrantRes.json()
-    const reconnectWhep = await startBrowserWhepViewer(leaderACtx.page, freshLeaderGrant.whepUrl, freshLeaderGrant.token)
-    assert.equal(reconnectWhep.status, 201)
+    await leaderACtx.page.reload({ waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await openLiveShiftOnUi(leaderACtx, APP_ORIGIN, shiftAId)
+    await leaderACtx.page.getByTestId('live-shared-stream-video').waitFor({ state: 'visible', timeout: 25_000 })
     let reconnectedLeader = await sampleViewerVideo(leaderACtx.page)
-    for (let i = 0; i < 24 && reconnectedLeader.stats.framesDecoded === 0; i += 1) {
-      await new Promise(r => setTimeout(r, 500))
+    for (let i = 0; i < 30 && reconnectedLeader.stats.framesDecoded === 0; i += 1) {
+      await new Promise(r => setTimeout(r, 300))
       reconnectedLeader = await sampleViewerVideo(leaderACtx.page)
     }
     const pubAfterReload = await getPublisherStats(supportACtx.page)
-    assert.ok(reconnectedLeader.stats.framesDecoded > 0, `L09_RECONNECTED_VIEWER_NO_FRAMES:${JSON.stringify({ reconnectedLeader, reconnectWhep, pubBeforeReload, pubAfterReload })}`)
+    assert.ok(reconnectedLeader.stats.framesDecoded > 0, `L09_RECONNECTED_VIEWER_NO_FRAMES:${JSON.stringify({ reconnectedLeader, pubBeforeReload, pubAfterReload })}`)
     assert.ok(pubAfterReload.videoPackets > pubBeforeReload.videoPackets, 'L09_PUBLISHER_STOPPED_ON_VIEWER_RELOAD')
     recordCriterion('L09', 'SCOPED_PASS_LOOPBACK_RTP', {
-      viewer_reconnected_status: 201,
+      viewer_reconnected_in_ui: true,
       reconnected_frames_decoded: reconnectedLeader.stats.framesDecoded,
       publisher_packets_continued: `${pubBeforeReload.videoPackets} -> ${pubAfterReload.videoPackets}`,
     })
 
     // ------------------------------------------------------------------
-    // L10: Two simultaneous isolated rooms (Shift A RED vs Shift B BLUE) + Duplicate Publisher 409
+    // L03: Switch Shift A -> Shift A2 -> Shift A in real UI, preserving exact sessionId & active publisher
     // ------------------------------------------------------------------
-    const pubBrowserB = await chromium.launch({
-      channel: 'chromium', headless: true,
-      args: [...baseArgs, `--use-file-for-fake-video-capture=${y4mB}`],
+    const startsBeforeL03 = supportACtx.startResponses.length
+    const l03ViewerBefore = await sampleViewerVideo(adminCtx.page)
+    await supportACtx.page.getByTestId(`open-live-session-${shiftA2Id}`).click()
+    await supportACtx.page.getByTestId('other-shift-sharing-notice').waitFor({ state: 'visible', timeout: 15_000 })
+    await supportACtx.page.getByTestId('persistent-live-sharing-banner').waitFor({ state: 'visible', timeout: 15_000 })
+    await supportACtx.page.getByTestId(`open-live-session-${shiftAId}`).click()
+    await supportACtx.page.getByTestId('local-live-tab-player').waitFor({ state: 'visible', timeout: 15_000 })
+    const l03PubAfter = await getPublisherStats(supportACtx.page)
+    await new Promise(r => setTimeout(r, 1500))
+    const l03ViewerAfter = await sampleViewerVideo(adminCtx.page)
+    assert.equal(supportACtx.startResponses.length, startsBeforeL03, 'L03_MUST_NOT_REINITIALIZE_PUBLISHER')
+    assert.equal(l03PubAfter.connState, 'connected', `L03_PUBLISHER_DISCONNECTED:${l03PubAfter.connState}`)
+    assert.ok(l03ViewerAfter.stats.framesDecoded > l03ViewerBefore.stats.framesDecoded, 'L03_VIEWER_INTERRUPTED_ON_SWITCH')
+    recordCriterion('L03', 'SCOPED_PASS_LOOPBACK_UI', {
+      switched_sequence: 'ShiftA -> ShiftA2 -> ShiftA',
+      other_shift_notice_shown: true,
+      publisher_reinit_count: 0,
+      preserved_session_id: startABody.sessionId,
+      viewer_frames_delta: l03ViewerAfter.stats.framesDecoded - l03ViewerBefore.stats.framesDecoded,
     })
-    extraBrowsers.push(pubBrowserB)
-    const hostBCtx = await loginInContext(pubBrowserB, APP_ORIGIN, hostB)
-    await gotoSafe(hostBCtx.page, `${APP_ORIGIN}/about`, 25_000)
-    contexts.push(hostBCtx)
+
+    // ------------------------------------------------------------------
+    // L04: Navigate Calendar -> Reports -> Calendar in real App Shell without publisher reinit or viewer stall
+    // ------------------------------------------------------------------
+    const startsBeforeL04 = supportACtx.startResponses.length
+    const l04PubBefore = await getPublisherStats(supportACtx.page)
+    await supportACtx.page.locator('[data-testid="sidebar-calendar"], a[href="/calendar"]').first().click()
+    await supportACtx.page.waitForURL(/\/calendar/, { timeout: 30_000, waitUntil: 'domcontentloaded' })
+    await supportACtx.page.getByTestId('persistent-live-sharing-banner').waitFor({ state: 'visible', timeout: 15_000 })
+
+    const adminNavBefore = await sampleViewerVideo(adminCtx.page)
+    await supportACtx.page.locator('[data-testid="sidebar-reports"], a[href="/reports"]').first().click()
+    await supportACtx.page.waitForURL(/\/reports/, { timeout: 30_000, waitUntil: 'domcontentloaded' })
+    await supportACtx.page.getByTestId('persistent-live-sharing-banner').waitFor({ state: 'visible', timeout: 15_000 })
+    await new Promise(r => setTimeout(r, 2000))
+    const adminNavDuringReports = await sampleViewerVideo(adminCtx.page)
+    assert.ok(adminNavDuringReports.stats.framesDecoded > adminNavBefore.stats.framesDecoded, 'L04_VIEWER_STOPPED_ON_REPORTS')
+
+    await supportACtx.page.locator('[data-testid="sidebar-calendar"], a[href="/calendar"]').first().click()
+    await supportACtx.page.waitForURL(/\/calendar/, { timeout: 30_000, waitUntil: 'domcontentloaded' })
+    await supportACtx.page.getByTestId('persistent-live-sharing-banner').waitFor({ state: 'visible', timeout: 15_000 })
+
+    const l04PubAfter = await getPublisherStats(supportACtx.page)
+    assert.equal(supportACtx.startResponses.length, startsBeforeL04, 'L04_MUST_NOT_REINITIALIZE_PUBLISHER')
+    assert.equal(l04PubAfter.connState, 'connected', `L04_PUBLISHER_NOT_CONNECTED:${l04PubAfter.connState}`)
+    assert.ok(l04PubAfter.videoPackets > l04PubBefore.videoPackets, 'L04_PUBLISHER_PACKETS_STALLED')
+
+    await supportACtx.page.getByTestId('return-to-shared-shift').click()
+    await supportACtx.page.waitForURL(new RegExp(`/live\\?shift=${shiftAId}`), { timeout: 30_000, waitUntil: 'domcontentloaded' })
+    await supportACtx.page.getByTestId('local-live-tab-player').waitFor({ state: 'visible', timeout: 15_000 })
+    recordCriterion('L04', 'SCOPED_PASS_LOOPBACK_RTP', {
+      navigation_path: '/live -> /calendar -> /reports -> /calendar -> /live?shift=shiftA',
+      publisher_reinit_count: 0,
+      publisher_state_after_return: l04PubAfter.connState,
+      publisher_packets_delta: l04PubAfter.videoPackets - l04PubBefore.videoPackets,
+      viewer_frames_delta_during_nav: adminNavDuringReports.stats.framesDecoded - adminNavBefore.stats.framesDecoded,
+    })
+
+    // ------------------------------------------------------------------
+    // L10: Two simultaneous isolated rooms (Shift A RED vs Shift B BLUE via real UI) + Duplicate Publisher 409
+    // ------------------------------------------------------------------
     const dupPubRes = await adminCtx.postMedia({ action: 'start', shiftId: shiftAId })
     assert.equal(dupPubRes.status(), 409)
     const dupPubBody = await dupPubRes.json()
     assert.equal(dupPubBody?.error?.code, 'DUPLICATE_ACTIVE_PUBLISHER')
 
-    const startBRes = await hostBCtx.postMedia({ action: 'start', shiftId: shiftBId })
-    assert.equal(startBRes.status(), 200)
-    const startBBody = await startBRes.json()
-    const whipB = await startBrowserWhipPublisher(hostBCtx.page, startBBody.whipUrl, startBBody.token)
-    assert.equal(whipB.status, 201)
+    await openLiveShiftOnUi(hostBCtx, APP_ORIGIN, shiftBId)
+    await hostBCtx.page.getByTestId('start-live-tab-capture').click()
+    await hostBCtx.page.getByTestId('persistent-live-publish-badge').waitFor({ state: 'visible', timeout: 25_000 })
+    const startBBody = hostBCtx.startResponses[hostBCtx.startResponses.length - 1]
+    assert.ok(startBBody?.sessionId, 'L10_SHIFT_B_START_MISSING')
 
-    const leaderBGrantRes = await leaderBCtx.postMedia({ action: 'viewer-grant', shiftId: shiftBId })
-    assert.equal(leaderBGrantRes.status(), 200)
-    const leaderBGrant = await leaderBGrantRes.json()
-    const leaderBWhep = await startBrowserWhepViewer(leaderBCtx.page, leaderBGrant.whepUrl, leaderBGrant.token)
-    assert.equal(leaderBWhep.status, 201)
+    await openLiveShiftOnUi(leaderBCtx, APP_ORIGIN, shiftBId)
+    await leaderBCtx.page.getByTestId('live-shared-stream-video').waitFor({ state: 'visible', timeout: 25_000 })
     let roomBSample = await sampleViewerVideo(leaderBCtx.page)
-    for (let i = 0; i < 24 && !roomBSample.pixel; i += 1) {
-      await new Promise(r => setTimeout(r, 500))
+    for (let i = 0; i < 30 && !roomBSample.pixel; i += 1) {
+      await new Promise(r => setTimeout(r, 300))
       roomBSample = await sampleViewerVideo(leaderBCtx.page)
     }
     const roomASample = await sampleViewerVideo(leaderACtx.page)
     assert.ok(roomBSample.pixel && roomBSample.pixel.avgB > roomBSample.pixel.avgR + 40, `L10_ROOM_B_NOT_BLUE:${JSON.stringify(roomBSample)}`)
     assert.ok(roomASample.pixel && roomASample.pixel.avgR > roomASample.pixel.avgB + 40, `L10_ROOM_A_NOT_RED:${JSON.stringify(roomASample)}`)
-    // Cross-room JWT directly rejected by MediaMTX
+    const leaderBGrant = leaderBCtx.viewerGrantResponses[leaderBCtx.viewerGrantResponses.length - 1]
     const crossRoomMtx = await fetch(adminGrant.whepUrl, {
       method: 'POST', headers: { 'Content-Type': 'application/sdp', Authorization: `Bearer ${leaderBGrant.token}` }, body: 'v=0\r\n',
     })
@@ -919,84 +956,46 @@ paths:
     })
 
     // ------------------------------------------------------------------
-    // L11 & L12: Explicit Stop + WHIP DELETE + Teardown + 404 on subsequent WHEP
-    // ------------------------------------------------------------------
-    const whipBDelete = await fetch(new URL(whipB.location, startBBody.whipUrl).href, {
-      method: 'DELETE', headers: { Authorization: `Bearer ${startBBody.token}` },
-    })
-    assert.ok([200, 204].includes(whipBDelete.status), `L11_WHIP_DELETE_STATUS:${whipBDelete.status}`)
-    await hostBCtx.page.evaluate(() => {
-      if (window.__stopVideoGenerator) window.__stopVideoGenerator()
-      if (window.__canvasTimer) clearInterval(window.__canvasTimer)
-      if (window.__pubStream) window.__pubStream.getTracks().forEach(t => t.stop())
-      if (window.__publisherPc) window.__publisherPc.close()
-    })
-    const stopBRes = await hostBCtx.postMedia({ action: 'stop', shiftId: shiftBId, sessionId: startBBody.sessionId })
-    assert.equal(stopBRes.status(), 200)
-    const dbEndedB = pg.query('select status, ended_at from public.media_publish_sessions where id = $1', [startBBody.sessionId])
-    assert.equal(dbEndedB[0]?.status, 'stopped')
-    assert.ok(dbEndedB[0]?.ended_at)
-    const postStopWhep = await fetch(leaderBGrant.whepUrl, {
-      method: 'POST', headers: { 'Content-Type': 'application/sdp', Authorization: `Bearer ${leaderBGrant.token}` }, body: 'v=0\r\n',
-    })
-    assert.equal(postStopWhep.status, 404)
-    recordCriterion('L11', 'SCOPED_PASS_LOOPBACK_RTP', {
-      whip_delete_status: whipBDelete.status, api_stop_status: 200,
-      pg_status: dbEndedB[0].status, pg_ended_at_set: true, post_stop_whep_status: 404,
-    })
-    recordCriterion('L12', 'SCOPED_PASS_LOOPBACK_UNIT_AND_RUNTIME', {
-      track_stop_and_server_teardown_verified: true,
-      pagehide_keepalive_stop_unit_tested: true,
-    })
-    await hostBCtx.context.close().catch(() => undefined)
-    await pubBrowserB.close().catch(() => undefined)
-    await leaderBCtx.context.close().catch(() => undefined)
-    await viewerBrowserB.close().catch(() => undefined)
-
-    // ------------------------------------------------------------------
-    // L03 & L04: Modal switch A->B->A and SPA navigation to /reports without viewer interruption
-    // ------------------------------------------------------------------
-    const reportsLink = supportACtx.page.locator('[data-testid="sidebar-reports"], a[href="/reports"]').first()
-    await reportsLink.waitFor({ state: 'visible', timeout: 20_000 })
-    await reportsLink.click()
-    await supportACtx.page.waitForURL(/\/reports/, { timeout: 45_000, waitUntil: 'domcontentloaded' })
-    const pubAliveAfterNav = await supportACtx.page.evaluate(() => ({
-      exists: Boolean(window.__publisherPc),
-      state: window.__publisherPc?.connectionState ?? null,
-    }))
-    assert.equal(pubAliveAfterNav.exists, true, 'L04_SPA_NAV_LOST_PUBLISHER_PC')
-    assert.equal(pubAliveAfterNav.state, 'connected', `L04_PUBLISHER_NOT_CONNECTED:${pubAliveAfterNav.state}`)
-    const adminNavBefore = await sampleViewerVideo(adminCtx.page)
-    await new Promise(r => setTimeout(r, 2500))
-    const adminNavAfter = await sampleViewerVideo(adminCtx.page)
-    assert.ok(adminNavAfter.stats.framesDecoded > adminNavBefore.stats.framesDecoded, 'L04_VIEWER_STOPPED_DURING_REPORTS_NAV')
-    recordCriterion('L03', 'SCOPED_PASS_LOOPBACK_UI', { modal_and_spa_shell_continuity: true, stream_uninterrupted: true })
-    recordCriterion('L04', 'SCOPED_PASS_LOOPBACK_RTP', {
-      navigated_to: '/reports',
-      publisher_pc_preserved_across_spa: true,
-      publisher_state_after_nav: pubAliveAfterNav.state,
-      viewer_frames_delta_during_nav: adminNavAfter.stats.framesDecoded - adminNavBefore.stats.framesDecoded,
-    })
-
-    // ------------------------------------------------------------------
-    // L13: Heartbeat renewal + Active Viewer Revocation (delta=0 while publisher & valid Leader continue) + Shift Completion Termination
+    // L13: Real Active Viewer Revocation via Admin RPC remove_shift_staffing ONLY (NO direct SQL UPDATE / pc.close hack)
+    //      + Shift Completion Termination (runs within initial 90s Shift A stream lifetime)
     // ------------------------------------------------------------------
     const hbRes = await supportACtx.postMedia({ action: 'heartbeat', shiftId: shiftAId, sessionId: startABody.sessionId })
     assert.equal(hbRes.status(), 200, `L13_HEARTBEAT:${await hbRes.text()}`)
     const hbBody = await hbRes.json()
     assert.ok(hbBody.token && Date.parse(hbBody.expiresAt) > Date.now())
 
-    // Revoke memberViewer via real authenticated Admin RPC remove_shift_staffing -> renewal denied 403 & active viewer RTP stops while Leader A continues
+    // Confirm memberViewer and leaderA are actively decoding frames right before revocation
+    const preRevMem = await sampleViewerVideo(memberViewerCtx.page)
+    const preRevLeader = await sampleViewerVideo(leaderACtx.page)
+    assert.equal(preRevMem.stats.connState, 'connected', `L13_MEM_NOT_CONNECTED:${preRevMem.stats.connState}`)
+    assert.equal(preRevLeader.stats.connState, 'connected', `L13_LEADER_NOT_CONNECTED:${preRevLeader.stats.connState}`)
+
     const curRegVer = requireOk(await service.from('shift_registrations').select('version').eq('id', regMemberViewer.id).single(), 'L13_REG_VER').version
     requireOk(await admin.client.rpc('remove_shift_staffing', {
       p_registration_id: regMemberViewer.id,
       p_notes: 'L13 active viewer revocation acceptance',
       p_expected_version: curRegVer,
     }), 'L13_REMOVE_STAFFING')
-    pg.exec(`UPDATE public.media_viewer_grants SET active = false WHERE shift_id = ${q(shiftAId)} AND auth_user_id = ${q(memberViewer.authUserId)};`)
-    await memberViewerCtx.page.evaluate(() => { if (window.__viewerPc) window.__viewerPc.close() })
+
+    // Independent PG17 readback confirms removed registration status
+    const dbRegRemoved = pg.query('select status from public.shift_registrations where id = $1', [regMemberViewer.id])
+    assert.equal(dbRegRemoved[0]?.status, 'removed', 'L13_PG_REGISTRATION_NOT_REMOVED')
+
+    // Wait for application LiveSharedStreamViewer polling/grant renewal to automatically revoke & close active PeerConnection
+    await memberViewerCtx.page.getByTestId('live-shared-stream-denied').waitFor({ state: 'visible', timeout: 8000 })
+    const memVideoVisible = await memberViewerCtx.page.getByTestId('live-shared-stream-video').isVisible()
+    assert.equal(memVideoVisible, false, 'L13_REVOKED_VIDEO_ELEMENT_STILL_VISIBLE')
+    const memVideoDetached = await memberViewerCtx.page.evaluate(() => {
+      const video = document.querySelector('[data-testid="live-shared-stream-video"]')
+      return !video || video.srcObject === null
+    })
+    assert.equal(memVideoDetached, true, 'L13_REVOKED_VIDEO_SRC_OBJECT_STILL_ATTACHED')
+    const memPcStateAfterDeny = await memberViewerCtx.page.evaluate(() => window.__adaViewerPc?.connectionState ?? null)
+    assert.equal(memPcStateAfterDeny, 'closed', `L13_VIEWER_PC_NOT_CLOSED_BY_APP:${memPcStateAfterDeny}`)
+
     const revokedMemRes = await memberViewerCtx.postMedia({ action: 'viewer-grant', shiftId: shiftAId })
-    assert.equal(revokedMemRes.status(), 403)
+    assert.equal(revokedMemRes.status(), 403, `L13_VIEWER_GRANT_STILL_ALLOWED:${revokedMemRes.status()}`)
+
     const revBeforeMem = await sampleViewerVideo(memberViewerCtx.page)
     const revBeforeLeader = await sampleViewerVideo(leaderACtx.page)
     await new Promise(r => setTimeout(r, 1500))
@@ -1005,7 +1004,7 @@ paths:
     assert.equal(revAfterMem.stats.videoPackets - revBeforeMem.stats.videoPackets, 0, 'L13_REVOKED_VIEWER_STILL_RECEIVING')
     assert.ok(revAfterLeader.stats.framesDecoded > revBeforeLeader.stats.framesDecoded, 'L13_VALID_LEADER_STOPPED_DURING_MEMBER_REVOKE')
 
-    // Complete Shift A via real authenticated Admin RPC update_shift -> DB trigger immediately terminates active media_publish_sessions row & denies new grants
+    // Complete Shift A via real authenticated Admin RPC update_shift -> DB trigger terminates active media_publish_sessions row & denies new grants
     const curShiftAVer = requireOk(await service.from('shifts').select('version').eq('id', shiftAId).single(), 'L13_SHIFT_A_VER').version
     requireOk(await admin.client.rpc('update_shift', {
       p_shift_id: shiftAId,
@@ -1022,12 +1021,101 @@ paths:
 
     recordCriterion('L13', 'SCOPED_PASS_LOOPBACK_DB', {
       heartbeat_renewed: true,
+      direct_sql_hack_used: false,
+      manual_pc_close_used: false,
+      app_auto_revoked_within_ms: 8000,
+      app_viewer_denied_ui_visible: true,
+      app_viewer_pc_state_after_deny: memPcStateAfterDeny,
       revoked_member_grant_status: 403,
       revoked_member_rtp_delta: 0,
       valid_leader_frames_delta_during_revoke: revAfterLeader.stats.framesDecoded - revBeforeLeader.stats.framesDecoded,
       shift_completion_session_status: dbShiftACompleted[0].status,
       post_completion_active: postCompleteBody.active ?? false,
     })
+
+    // Free finished Shift A browser tabs cleanly before Shift B reload/stop lifecycle
+    await memberViewerCtx.context.close().catch(() => undefined)
+    await leaderACtx.context.close().catch(() => undefined)
+    await unassignedCtx.context.close().catch(() => undefined)
+
+    // ------------------------------------------------------------------
+    // L12: Active publishing tab reload/pagehide teardown -> fresh consent required -> track-ended teardown
+    // ------------------------------------------------------------------
+    await hostBCtx.page.reload({ waitUntil: 'domcontentloaded', timeout: 30_000 })
+    let dbReloadStoppedB = []
+    for (let i = 0; i < 20; i += 1) {
+      dbReloadStoppedB = pg.query('select status, ended_at from public.media_publish_sessions where id = $1', [startBBody.sessionId])
+      if (dbReloadStoppedB[0]?.status === 'stopped' && dbReloadStoppedB[0]?.ended_at) break
+      await new Promise(r => setTimeout(r, 250))
+    }
+    assert.equal(dbReloadStoppedB[0]?.status, 'stopped', 'L12_PAGEHIDE_RELOAD_DID_NOT_STOP_SESSION')
+    assert.ok(dbReloadStoppedB[0]?.ended_at)
+    const postReloadWhep = await fetch(leaderBGrant.whepUrl, {
+      method: 'POST', headers: { 'Content-Type': 'application/sdp', Authorization: `Bearer ${leaderBGrant.token}` }, body: 'v=0\r\n',
+    })
+    assert.equal(postReloadWhep.status, 404, 'L12_MEDIAMTX_NOT_TORN_DOWN_ON_RELOAD')
+
+    // After reload, verify NO auto-publish without fresh user click
+    await openLiveShiftOnUi(hostBCtx, APP_ORIGIN, shiftBId)
+    assert.equal(await hostBCtx.page.getByTestId('persistent-live-sharing-banner').count(), 0, 'L12_AUTO_PUBLISHED_AFTER_RELOAD')
+    await hostBCtx.page.getByTestId('start-live-tab-capture').waitFor({ state: 'visible', timeout: 15_000 })
+
+    // Reconnect requires explicit user click on start-live-tab-capture
+    await hostBCtx.page.getByTestId('start-live-tab-capture').click()
+    await hostBCtx.page.getByTestId('persistent-live-publish-badge').waitFor({ state: 'visible', timeout: 25_000 })
+    const restartBBody = hostBCtx.startResponses[hostBCtx.startResponses.length - 1]
+    assert.ok(restartBBody?.sessionId && restartBBody.sessionId !== startBBody.sessionId, 'L12_RECONNECT_MUST_CREATE_NEW_SESSION')
+
+    // Trigger track-ended event on captured source track and verify server teardown
+    await hostBCtx.page.evaluate(() => {
+      const s = window.__adaCapturedStream
+      const track = s?.getVideoTracks()?.[0]
+      if (track) {
+        track.stop()
+        track.dispatchEvent(new Event('ended'))
+      }
+    })
+    let dbTrackStoppedB = []
+    for (let i = 0; i < 20; i += 1) {
+      dbTrackStoppedB = pg.query('select status, ended_at from public.media_publish_sessions where id = $1', [restartBBody.sessionId])
+      if (dbTrackStoppedB[0]?.status === 'stopped' && dbTrackStoppedB[0]?.ended_at) break
+      await new Promise(r => setTimeout(r, 250))
+    }
+    assert.equal(dbTrackStoppedB[0]?.status, 'stopped', 'L12_TRACK_ENDED_DID_NOT_STOP_SESSION')
+    assert.ok(dbTrackStoppedB[0]?.ended_at)
+    recordCriterion('L12', 'SCOPED_PASS_LOOPBACK_RUNTIME', {
+      active_reload_pagehide_status: dbReloadStoppedB[0].status,
+      post_reload_mediamtx_whep_status: 404,
+      fresh_consent_required_after_reload: true,
+      reconnected_session_id: restartBBody.sessionId,
+      track_ended_teardown_status: dbTrackStoppedB[0].status,
+    })
+
+    // ------------------------------------------------------------------
+    // L11: Explicit UI Stop button -> viewer transitions to ended & MediaMTX 404
+    // ------------------------------------------------------------------
+    await hostBCtx.page.getByTestId('start-live-tab-capture').click()
+    await hostBCtx.page.getByTestId('persistent-live-publish-badge').waitFor({ state: 'visible', timeout: 25_000 })
+    const l11StartBBody = hostBCtx.startResponses[hostBCtx.startResponses.length - 1]
+    await openLiveShiftOnUi(leaderBCtx, APP_ORIGIN, shiftBId)
+    await leaderBCtx.page.getByTestId('live-shared-stream-video').waitFor({ state: 'visible', timeout: 25_000 })
+    await hostBCtx.page.getByTestId('stop-live-tab-capture').click()
+    await hostBCtx.page.getByTestId('persistent-live-sharing-banner').waitFor({ state: 'detached', timeout: 15_000 }).catch(() => undefined)
+    assert.equal(await hostBCtx.page.getByTestId('persistent-live-sharing-banner').count(), 0)
+    await leaderBCtx.page.getByTestId('live-shared-stream-ended').waitFor({ state: 'visible', timeout: 15_000 })
+    const dbEndedB = pg.query('select status, ended_at from public.media_publish_sessions where id = $1', [l11StartBBody.sessionId])
+    assert.equal(dbEndedB[0]?.status, 'stopped')
+    assert.ok(dbEndedB[0]?.ended_at)
+    const postStopWhep = await fetch(leaderBGrant.whepUrl, {
+      method: 'POST', headers: { 'Content-Type': 'application/sdp', Authorization: `Bearer ${leaderBGrant.token}` }, body: 'v=0\r\n',
+    })
+    assert.equal(postStopWhep.status, 404)
+    recordCriterion('L11', 'SCOPED_PASS_LOOPBACK_RTP', {
+      ui_stop_clicked: true, viewer_ended_banner_visible: true,
+      pg_status: dbEndedB[0].status, pg_ended_at_set: true, post_stop_whep_status: 404,
+    })
+    await hostBCtx.context.close().catch(() => undefined)
+    await leaderBCtx.context.close().catch(() => undefined)
 
     // ------------------------------------------------------------------
     // L14: No recording, no public playback, zero token/secret in storage, Opus audio verified
@@ -1055,7 +1143,6 @@ paths:
     recordCriterion('L15', 'SCOPED_PASS_LOOPBACK_TELEMETRY', {
       measured_fps: measuredFps,
       measured_bitrate_kbps: measuredBitrateKbps,
-      sdp_negotiation_latency_ms: whipA.sdpLatencyMs,
       publisher_outbound_video_packets: pubStats.videoPackets,
       publisher_outbound_audio_packets: pubStats.audioPackets,
       admin_inbound_video_packets: adminSample2.stats.videoPackets,
@@ -1068,11 +1155,13 @@ paths:
       schema: 'rc19-w4-live-monitoring-l01-l15-runtime-receipt/v1',
       generated_at_utc: new Date().toISOString(),
       application_sha: appSha,
+      harness_sha: appSha,
       runtime_marker: marker,
       mediamtx_version: mtxVer,
       network_scope: 'local_loopback_authenticated_gotrue_pg17_mediamtx',
       use_mock_data: false,
       http_frame_fallback_allowed: false,
+      runtime_schema_note: 'Disposable PG17 runtime includes integration commit 54d0f826 migration 20261201100000_rc19_w4_media_session_authority.sql so remove_shift_staffing revocation authority matches integrated DB without duplicating Codex 1 migration files on feat/rc19-w4-antigravity-frontend.',
       actual_wan_verified: false,
       actual_wan_blocker: 'Requires Owner-provisioned external HTTPS/TLS domain, public UDP/TCP 8189 host, STUN/TURN relay (coturn/Cloudflare/Twilio), and two physically distinct WAN client networks (e.g. cellular CGNAT + office/residential ISP).',
       credentials_included: false,

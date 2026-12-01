@@ -216,6 +216,9 @@ export async function requestViewerSessionGrant(input: {
   if (!response.ok || !payload || payload.ok !== true) {
     const code = payload && !payload.ok ? payload.error?.code : 'MEDIA_VIEWER_DENIED'
     if (code === 'MEDIA_SESSION_NOT_ACTIVE') return { active: false }
+    if ((response.status === 401 || response.status === 403) && !code) {
+      return { active: false, deniedCode: response.status === 401 ? 'AUTHENTICATION_REQUIRED' : 'MEDIA_PERMISSION_DENIED' }
+    }
     return { active: false, deniedCode: code }
   }
 
