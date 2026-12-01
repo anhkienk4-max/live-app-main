@@ -116,7 +116,7 @@ export function createOperationalStorageDriveProbeHandler(dependencies: {
       try {
         const folder = await storage.getMetadata(UAT_FOLDER_ID, 'google_drive')
         canAddChildren = folder.capabilities?.canAddChildren ?? null
-        if (folder.id !== UAT_FOLDER_ID || folder.kind !== 'folder' || folder.trashed === true
+        if (folder.id !== UAT_FOLDER_ID || folder.kind !== 'folder' || folder.trashed !== false
           || folder.parent_ids?.length !== 1 || folder.parent_ids[0] !== EXPECTED_PARENT_ID || canAddChildren !== true) {
           throw new Error('STORAGE_PROBE_FOLDER_VALIDATION_FAILED')
         }

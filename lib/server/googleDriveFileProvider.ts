@@ -133,7 +133,8 @@ function toMetadata(file: DriveFile): FileProviderMetadata {
     size_bytes: toSize(file.size),
     parent_ids: file.parents ?? [],
     kind: file.mimeType === DRIVE_FOLDER_MIME ? 'folder' : 'file',
-    trashed: file.trashed ?? false,
+    // Unknown provider metadata is not evidence that the file is active.
+    trashed: typeof file.trashed === 'boolean' ? file.trashed : undefined,
     capabilities: file.capabilities ?? undefined,
     provider_metadata: {
       drive_file_id: id,
@@ -381,7 +382,7 @@ export function createGoogleDriveFileProvider(options: GoogleDriveOptions = {}):
         () => drive.files.list({
           q: `'${id}' in parents and trashed = false`,
           spaces: 'drive',
-          fields: 'files(id,name,mimeType,size,md5Checksum,parents,createdTime,modifiedTime)',
+          fields: 'files(id,name,mimeType,size,md5Checksum,parents,createdTime,modifiedTime,trashed)',
           pageSize: 1000,
           orderBy: 'name,createdTime',
           includeItemsFromAllDrives: true,

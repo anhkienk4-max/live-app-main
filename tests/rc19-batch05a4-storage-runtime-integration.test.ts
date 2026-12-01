@@ -804,6 +804,7 @@ test('Drive probe fails closed without reading or trashing unverified provider m
     { mime_type: undefined },
     { size_bytes: bytes.byteLength + 1 },
     { size_bytes: undefined },
+    { trashed: undefined },
     { name: 'unrelated.txt' },
     { parent_ids: ['unrelated-parent'] },
     { parent_ids: ['1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P', 'unrelated-parent'] },
@@ -831,6 +832,38 @@ test('Drive probe fails closed without reading or trashing unverified provider m
     assert.equal(dbState.updated[0]?.cleanup_status, 'pending_reconciliation')
     assert.equal(dbState.updated[0]?.status, 'failed')
     assert.equal(dbState.updated[0]?.readback_verified, false)
+  }
+})
+
+test('Drive probe rejects an unknown or trashed UAT folder before any upload', async () => {
+  const bytes = new TextEncoder().encode('ADA Ops RC19 synthetic Drive probe. No business or personal data.\n')
+  for (const trashed of [undefined, true]) {
+    const storageState = probeStorage(bytes)
+    const dbState = probeClient(true)
+    const storage = {
+      ...storageState.storage,
+      async getMetadata(reference: string | { external_file_id: string }) {
+        const metadata = await storageState.storage.getMetadata(reference)
+        return typeof reference === 'string' ? { ...metadata, trashed } : metadata
+      },
+    }
+    const handler = createOperationalStorageDriveProbeHandler({
+      env: { RC19_STORAGE_DRIVE_PROBE_ENABLED: 'true' },
+      createClient: () => dbState.client,
+      resolveUser: async () => ({ id: 'admin-auth', systemPermission: 'admin', businessUserId: 'admin' }),
+      storage: storage as never,
+    })
+    const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' },
+      body: JSON.stringify({ mode: 'upload_readback' }),
+    }))
+    assert.equal(response.status, 502)
+    const result = await response.json()
+    assert.equal(result.error.code, 'STORAGE_PROBE_FOLDER_VALIDATION_FAILED')
+    assert.equal(storageState.uploads, 0)
+    assert.equal(storageState.reads, 0)
+    assert.equal(storageState.deletes, 0)
+    assert.equal(dbState.updated[0]?.status, 'failed')
   }
 })
 
@@ -969,7 +1002,7 @@ function probeClient(allowed: boolean) {
 }
 
 function probeStorage(bytes: Uint8Array, metadataOverride: {
-  mime_type?: string; size_bytes?: number; name?: string; parent_ids?: string[]
+  mime_type?: string; size_bytes?: number; name?: string; parent_ids?: string[]; trashed?: boolean
 } = {}) {
   let trashed = false
   let uploads = 0

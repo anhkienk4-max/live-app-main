@@ -617,6 +617,16 @@ test('view and download URLs remain private provider-authenticated links', async
   assert.equal(await provider.getDownloadUrl('drive-file-1'), 'https://www.googleapis.com/drive/v3/files/drive-file-1?alt=media')
 })
 
+test('metadata preserves unknown Drive trash state rather than asserting active', async () => {
+  const driveState = state()
+  const provider = createGoogleDriveFileProvider({ env, drive: fakeDrive(driveState), retryDelayMs: 0 })
+  assert.equal((await provider.getMetadata('drive-file-1')).trashed, undefined)
+  for (const trashed of [false, true]) {
+    driveState.customFolder = { mimeType: 'application/vnd.google-apps.folder', trashed }
+    assert.equal((await provider.getMetadata('custom-folder')).trashed, trashed)
+  }
+})
+
 test('delete moves a Drive file to trash and does not permanently destroy it', async () => {
   const driveState = state()
   const provider = createGoogleDriveFileProvider({ env, drive: fakeDrive(driveState), retryDelayMs: 0 })

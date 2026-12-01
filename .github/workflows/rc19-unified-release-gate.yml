@@ -130,6 +130,7 @@ jobs:
       - name: G11 focused storage and provenance regression (independent of PG17 Media)
         run: |
           node --import ./tests/typescript-alias-loader.mjs --test \
+            tests/google-drive-file-provider.test.ts \
             tests/rc19-w4-storage-drive-probe-cleanup.test.ts \
             tests/rc19-batch05a4-storage-runtime-integration.test.ts \
             tests/rc19-w4-attendance-drive-acl-failclosed.test.ts \
