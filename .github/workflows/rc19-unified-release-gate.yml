@@ -126,7 +126,10 @@ jobs:
           pnpm run lint
 
       - name: Verify pinned RC19 historical migration source inventory (offline only)
-        run: node scripts/verify-rc19-w4-historical-upgrade-inventory.mjs
+        run: |
+          node scripts/verify-rc19-w4-historical-upgrade-inventory.mjs
+          node scripts/rc19-w4-verify-incremental-migration-inventory.mjs --with-lane-delta
+          node --test tests/rc19-w4-historical-migration-delta.test.mjs
 
       - name: RBAC API negative authorization and resolver tests
         run: |

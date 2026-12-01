@@ -11,9 +11,9 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 156,
+    "canonical_migration_count": 157,
     "duplicate_versions": 0,
-    "delta_migration_count": 7,
+    "delta_migration_count": 8,
     "delta_migrations": [
       {
         "version": "20261129074442",
@@ -115,6 +115,19 @@
         "transactional": true,
         "historical_file_modified": false,
         "acceptance": "D05 duplicate violation family, exact standalone incident reconciliation and approved-history handover guard; actual runtime pending. Historical duplicate rows fail closed."
+      },
+      {
+        "version": "20261201053955",
+        "file": "supabase/migrations/20261201053955_rc19_w4_note_review_reasons.sql",
+        "size_bytes": 13027,
+        "git_blob": "07eb53927e4cbc574ce8926458b2cc2dc1f66f65",
+        "sha256": "1dde32fe844f59ad9d39f709a0e7a641e6417b72ac20810ff09d6e15f9192bc4",
+        "dependencies_before": [
+          "20261125175702_rc19_w4_delta_d_note_workflow_v1"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Existing authenticated note review reasons bind receipts and new immutable revision metadata, without changing author content, states or authority."
       }
     ]
   },

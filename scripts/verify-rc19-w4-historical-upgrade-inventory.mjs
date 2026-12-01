@@ -1,11 +1,13 @@
 // Offline source/receipt reconciliation only. This script never connects to a database.
 import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { assertRetainedRuntimeSource } from './rc19-w4-historical-forward-plan.mjs'
 import { readFileSync,readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const json=file=>JSON.parse(readFileSync(resolve(root,file),'utf8'))
-function validateInventory(m, actual, receipt, provenance, history, verifyBytes) {
+function validateInventory(m, actual, receipt, provenance, history, verifyBytes, retained) {
   const fail=(condition,code)=>{if(!condition)throw Error(code)}
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
   const sorted=a=>[...a].sort()
@@ -23,7 +25,8 @@ function validateInventory(m, actual, receipt, provenance, history, verifyBytes)
   const forward=localOnly.filter(x=>x.version>receipt.latest_receipt)
   fail(same(versions(forward),versions(m.forward)),'FORWARD_MIGRATION_ORDER_DRIFT')
   const bridges=m.fresh_runtime.bridge_versions
-  fail(unique(bridges)&&bridges.every(v=>!canonical.has(v)&&!prod.has(v))&&m.fresh_runtime.total_receipts===actual.length+bridges.length&&m.fresh_runtime.canonical_receipts===actual.length,'DISPOSABLE_BRIDGE_LEAK')
+  fail(unique(bridges)&&bridges.every(v=>!canonical.has(v)&&!prod.has(v)),'DISPOSABLE_BRIDGE_LEAK')
+  assertRetainedRuntimeSource(actual,retained,m.fresh_runtime,m.source_migrations_not_covered_by_retained_runtime??[])
   fail(m.counts.canonical===actual.length&&m.counts.common===common.length&&common.length===receipt.common_versions&&m.counts.historical_aliases===aliases.length&&m.counts.forward===forward.length&&m.counts.post_cutoff===forward.filter(x=>x.version>'20261118150000').length&&m.counts.expected_ledger_after_forward_if_baseline_unchanged===prod.size+forward.length,'INVENTORY_COUNTS_MISMATCH')
   for(let i=0;i<m.forward.length;i++){
     const f=m.forward[i],a=forward[i]
@@ -45,5 +48,6 @@ const actual=readdirSync(resolve(root,'supabase/migrations')).filter(x=>x.endsWi
  const git_blob=createHash('sha1').update('blob '+bytes.length+'\\0'.replace('\\0','\0')).update(bytes).digest('hex')
  return {version:name.slice(0,14),file,git_blob}
 })
-const result=validateInventory(manifest,actual,json(manifest.production_observation.receipt_file),json('docs/rc19/W4_MIGRATION_PROVENANCE_MANIFEST.json'),json(manifest.historical_rehearsal.source_file),file=>createHash('sha256').update(readFileSync(resolve(root,file))).digest('hex'))
+const retained=execFileSync('git',['ls-tree','-rz',manifest.fresh_runtime.application_sha,'--','supabase/migrations'],{cwd:root,encoding:'utf8'}).split('\0').filter(Boolean).map(line=>{const [meta,file]=line.split('\t');return {version:file.split('/').at(-1).slice(0,14),file,git_blob:meta.split(' ')[2]}}).filter(row=>row.file.endsWith('.sql'))
+const result=validateInventory(manifest,actual,json(manifest.production_observation.receipt_file),json('docs/rc19/W4_MIGRATION_PROVENANCE_MANIFEST.json'),json(manifest.historical_rehearsal.source_file),file=>createHash('sha256').update(readFileSync(resolve(root,file))).digest('hex'),retained)
 console.log(JSON.stringify(result))

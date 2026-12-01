@@ -319,6 +319,14 @@
       "statement_count": 14,
       "statement_array_json_sha256": "83183c7392c69bc31960f851ece089d6cbd1c112ef49f7c5a42e591d3026b843",
       "expected_array_dims": "[1:14]"
+    },
+    {
+      "version": "20261201053955",
+      "file": "supabase/migrations/20261201053955_rc19_w4_note_review_reasons.sql",
+      "source_sha256": "1dde32fe844f59ad9d39f709a0e7a641e6417b72ac20810ff09d6e15f9192bc4",
+      "statement_count": 9,
+      "statement_array_json_sha256": "256224d3d8d131303ba4ad07a7db6266bc086c7740aa0c35972e4219e003f6c3",
+      "expected_array_dims": "[1:9]"
     }
   ],
   "actual_historical_receipt_pair_comparison": "BLOCKED_MISSING_MATCHING_RAW_130_ROW_PAIR",

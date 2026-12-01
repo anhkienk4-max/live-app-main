@@ -189,12 +189,12 @@
     "managed_auth_compatibility": "UNRESOLVED"
   },
   "counts": {
-    "canonical": 156,
+    "canonical": 157,
     "common": 98,
     "historical_aliases": 21,
-    "forward": 37,
-    "post_cutoff": 24,
-    "expected_ledger_after_forward_if_baseline_unchanged": 154
+    "forward": 38,
+    "post_cutoff": 25,
+    "expected_ledger_after_forward_if_baseline_unchanged": 155
   },
   "aliases": [
     "20260919074349",
@@ -1005,6 +1005,11 @@
       "version": "20261130120000",
       "file": "supabase/migrations/20261130120000_rc19_w4_incident_replacement_dedup.sql",
       "git_blob": "5cc99090d09e9d6879be8fc98590ca4a8e15b06c"
+    },
+    {
+      "version": "20261201053955",
+      "file": "supabase/migrations/20261201053955_rc19_w4_note_review_reasons.sql",
+      "git_blob": "07eb53927e4cbc574ce8926458b2cc2dc1f66f65"
     }
   ],
   "forward": [
@@ -1414,6 +1419,16 @@
       "classification": "post_cutoff_extension",
       "fresh_runtime_receipt": "observed",
       "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261201053955",
+      "file": "supabase/migrations/20261201053955_rc19_w4_note_review_reasons.sql",
+      "git_blob": "07eb53927e4cbc574ce8926458b2cc2dc1f66f65",
+      "sha256": "1dde32fe844f59ad9d39f709a0e7a641e6417b72ac20810ff09d6e15f9192bc4",
+      "execution_order": 38,
+      "previous_ordered_version": "20261130120000",
+      "historical_upgrade": "NOT_RUN",
+      "fresh_runtime_receipt": "NOT_RUN"
     }
   ],
   "limitations": [
@@ -1422,5 +1437,8 @@
     "Existing 13-file production CLI allowlist is intentionally untouched; this is not a cutover manifest or authorization.",
     "Do not include disposable bridges or historical aliases in forward application. No receipt repairs, managed Auth schema edits, backup or restore authorized.",
     "Historical compatible baseline and exact receipt SQL provenance, GoTrue 42703 and rollback/retry on all forward migrations remain required."
+  ],
+  "source_migrations_not_covered_by_retained_runtime": [
+    "20261201053955"
   ]
 }

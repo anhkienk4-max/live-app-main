@@ -41,3 +41,17 @@ export function assertHistoricalBaselineVersions(ledger, plan) {
   const observed = ledger.map(row => row.version).sort()
   assert.deepEqual(observed, plan.baseline_versions, 'HISTORICAL_BASELINE_VERSION_SET_MISMATCH')
 }
+
+
+export function assertRetainedRuntimeSource(current, retained, runtime, pendingVersions = []) {
+  assert.equal(new Set(current.map(row => row.version)).size, current.length)
+  assert.equal(new Set(retained.map(row => row.version)).size, retained.length)
+  assert.equal(runtime.canonical_receipts, retained.length, 'RETAINED_RUNTIME_SOURCE_COUNT_MISMATCH')
+  assert.equal(runtime.total_receipts, retained.length + runtime.bridge_versions.length, 'RETAINED_RUNTIME_BRIDGE_COUNT_MISMATCH')
+  for (const row of retained) assert.deepEqual(current.find(value => value.version === row.version), row, 'RETAINED_RUNTIME_MIGRATION_CHANGED')
+  const prior = new Set(retained.map(row => row.version)), delta = current.filter(row => !prior.has(row.version))
+  assert.deepEqual(delta.map(row => row.version), pendingVersions, 'UNDECLARED_SOURCE_RUNTIME_DELTA')
+  const latest = retained.map(row => row.version).sort().at(-1)
+  assert.ok(delta.every(row => row.version > latest), 'NON_FORWARD_SOURCE_RUNTIME_DELTA')
+  return delta
+}
