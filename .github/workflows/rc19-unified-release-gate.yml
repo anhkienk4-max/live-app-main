@@ -127,6 +127,13 @@ jobs:
         run: |
           pnpm run lint
 
+      - name: G11 focused storage and provenance regression (independent of PG17 Media)
+        run: |
+          node --import ./tests/typescript-alias-loader.mjs --test \
+            tests/rc19-w4-storage-drive-probe-cleanup.test.ts \
+            tests/rc19-w4-attendance-drive-acl-failclosed.test.ts \
+            tests/release-provenance.test.ts
+
       - name: Verify pinned RC19 historical migration source inventory (offline only)
         run: |
           node scripts/verify-rc19-w4-historical-upgrade-inventory.mjs

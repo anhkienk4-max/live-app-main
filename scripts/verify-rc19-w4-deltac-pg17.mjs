@@ -183,6 +183,15 @@ try {
   psql(DB_NAME, `
     GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role, supabase_auth_admin;
     GRANT USAGE ON SCHEMA private TO authenticated;
+    -- Match the observed Production auth helper ACL, not auth.users access.
+    GRANT USAGE ON SCHEMA auth TO authenticated;
+    GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
+    DO $ BEGIN
+      IF NOT has_schema_privilege('authenticated', 'auth', 'USAGE')
+        OR NOT has_function_privilege('authenticated', 'auth.uid()', 'EXECUTE')
+        OR has_table_privilege('authenticated', 'auth.users', 'SELECT')
+      THEN RAISE EXCEPTION 'DELTAC_AUTH_HELPER_ACL_MISMATCH'; END IF;
+    END $;
     GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
     GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
     ALTER DEFAULT PRIVILEGES FOR ROLE ${migrationOwner} IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
