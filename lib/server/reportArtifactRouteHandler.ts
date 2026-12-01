@@ -461,6 +461,7 @@ async function persistUploadedArtifact(input: {
     }
     if (existing.provider !== input.provider) throw new Error('REPORT_ARTIFACT_PROVIDER_CONFLICT')
     await verifyReportArtifactReadback(input.storage, existing, input.provider, parentId, checksum, input.bytes.byteLength, input.mimeType)
+    if (await artifactHasDeletion(input.client, existing.id)) throw new Error('REPORT_ARTIFACT_DELETE_IN_PROGRESS')
     return publicArtifact(existing)
   }
 
@@ -538,7 +539,7 @@ async function persistUploadedArtifact(input: {
       winner,
       uploaded: reference,
       cleanup: () => input.storage.delete(reference),
-      verify: row => verifyReportArtifactReadback(input.storage, row, input.provider, parentId, checksum, input.bytes.byteLength, input.mimeType),
+      verify: async row => { await verifyReportArtifactReadback(input.storage, row, input.provider, parentId, checksum, input.bytes.byteLength, input.mimeType) },
       hasDeletion: id => artifactHasDeletion(input.client, id),
     })
     return publicArtifact(verified)
@@ -618,26 +619,56 @@ export function createReportArtifactRouteHandler(dependencies: {
             return errorResponse('REPORT_ARTIFACT_NOT_FOUND', 'The report artifact was not found.', 404)
           }
           const provider = row.provider
-          const externalFileId = row.external_file_id
-          if ((provider !== 'google_drive' && provider !== 'onedrive') || typeof externalFileId !== 'string') {
-            return errorResponse('REPORT_ARTIFACT_REFERENCE_INVALID', 'The report artifact reference is invalid.', 409)
+          const parentId = row.external_parent_id
+          const checksum = row.checksum_sha256
+          const size = row.size_bytes
+          const mime = row.mime_type
+          // Incomplete legacy receipts need explicit reconciliation, not a
+          // best-effort download that cannot prove identity or integrity.
+          if ((provider !== 'google_drive' && provider !== 'onedrive')
+            || typeof row.external_file_id !== 'string' || !row.external_file_id.trim()
+            || typeof parentId !== 'string' || !parentId.trim()
+            || typeof checksum !== 'string' || !/^[a-f0-9]{64}$/u.test(checksum)
+            || typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0
+            || typeof mime !== 'string' || !mime.trim()) {
+            return errorResponse('REPORT_ARTIFACT_REFERENCE_INVALID', 'The report artifact reference requires reconciliation.', 409)
           }
-          const reference = { provider: provider as CloudProvider, external_file_id: externalFileId }
-          const metadata = await storage.getMetadata(reference)
-          if (metadata.kind !== 'file' || metadata.trashed === true || (typeof row.external_parent_id === 'string'
-            && !metadata.parent_ids?.includes(row.external_parent_id))) {
-            return errorResponse('REPORT_ARTIFACT_REFERENCE_STALE', 'The report artifact is no longer in its recorded Drive folder.', 409)
-          }
-          const bytes = await storage.read(reference)
-          if ((typeof row.size_bytes === 'number' && bytes.byteLength !== row.size_bytes)
-            || (typeof row.checksum_sha256 === 'string'
-              && createHash('sha256').update(bytes).digest('hex') !== row.checksum_sha256)) {
+          let bytes: Uint8Array
+          try {
+            bytes = await verifyReportArtifactReadback(storage, row, provider, parentId, checksum, size, mime)
+          } catch {
             return errorResponse('REPORT_ARTIFACT_READBACK_MISMATCH', 'The report artifact failed its stored integrity check.', 502)
+          }
+          // The provider read is asynchronous. Recheck session, scope and
+          // the same active receipt before releasing any bytes to the caller.
+          const latest = await requirePermission(request, 'reports.submit', dependencies.resolveUser)
+          if (latest.id !== user.id || latest.businessUserId !== user.businessUserId
+            || latest.systemPermission !== user.systemPermission) {
+            return errorResponse('REPORT_ARTIFACT_SCOPE_CHANGED', 'Report artifact access changed.', 409)
+          }
+          if (row.logical_category === 'data_report') {
+            const exportUser = await requirePermission(request, 'reports.export', dependencies.resolveUser)
+            if (exportUser.systemPermission !== 'admin' || exportUser.id !== latest.id
+              || exportUser.businessUserId !== latest.businessUserId) {
+              return errorResponse('REPORT_ARTIFACT_SCOPE_CHANGED', 'Report artifact access changed.', 409)
+            }
+          }
+          await reportContext(client, String(row.report_id), latest, routingMode, createScopeClient)
+          const current = await client.from('stored_files').select('*').eq('id', fileId).is('deleted_at', null).maybeSingle()
+          if (current.error) throw current.error
+          const receipt = current.data as Record<string, unknown> | null
+          if (!receipt || await artifactHasDeletion(client, fileId)) {
+            return errorResponse('REPORT_ARTIFACT_NOT_FOUND', 'The report artifact was not found.', 404)
+          }
+          const identityKeys = ['id', 'report_id', 'shift_id', 'logical_category', 'artifact_key', 'report_version',
+            'provider', 'external_file_id', 'external_parent_id', 'checksum_sha256', 'size_bytes', 'mime_type', 'file_name']
+          if (identityKeys.some(key => receipt[key] !== row[key])) {
+            return errorResponse('REPORT_ARTIFACT_REFERENCE_STALE', 'The report artifact changed during readback.', 409)
           }
           return new Response(bytes as BodyInit, {
             headers: {
               'Cache-Control': 'private, no-store',
-              'Content-Type': typeof row.mime_type === 'string' ? row.mime_type : 'application/octet-stream',
+              'Content-Type': mime,
               'Content-Disposition': `attachment; filename="${sanitizeFileName(row.file_name)}"`,
               'X-Content-Type-Options': 'nosniff',
             },
@@ -778,6 +809,9 @@ export function createReportArtifactRouteHandler(dependencies: {
         }
         if (code === 'REPORT_PERMISSION_DENIED' || code === 'REPORT_NOT_FOUND' || code === 'REPORT_SHIFT_CONTEXT_NOT_FOUND') {
           return errorResponse('REPORT_ARTIFACT_NOT_FOUND', 'The report artifact was not found.', 404)
+        }
+        if (code === 'REPORT_ARTIFACT_DELETE_IN_PROGRESS') {
+          return errorResponse(code, 'Deletion is already in progress.', 409)
         }
         if (code === 'REPORT_ARTIFACT_PROVIDER_CONFLICT') {
           return errorResponse(code, 'This report artifact already exists on a different provider.', 409)

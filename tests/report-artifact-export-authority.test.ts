@@ -395,3 +395,59 @@ test('pending deletion is hidden from artifact list and readback', async () => {
   assert.equal(read.status, 404)
   assert.equal(providerReads, 0)
 })
+
+
+test('G11 download verifies exact provider receipt and denies late deletion, changed reference and actor changes', async () => {
+  const bytes = new Uint8Array([1, 2, 3])
+  const checksum = (await import('node:crypto')).createHash('sha256').update(bytes).digest('hex')
+  const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  const admin: AuthenticatedServerUser = { id: 'auth-admin', businessUserId: 'admin-1', systemPermission: 'admin' }
+  for (const scenario of ['valid', 'missing-parent', 'wrong-id', 'extra-parent', 'wrong-mime', 'wrong-size', 'wrong-bytes',
+    'late-delete', 'changed-receipt', 'changed-actor'] as const) {
+    const row = { id: 'file-1', report_id: 'report-1', shift_id: 'shift-1', logical_category: 'data_source',
+      provider: 'google_drive', external_file_id: 'drive-1', external_parent_id: scenario === 'missing-parent' ? null : 'parent-1',
+      checksum_sha256: checksum, size_bytes: 3, mime_type: mime, file_name: 'report.xlsx', deleted_at: null }
+    let providerReads = 0
+    let providerFinished = false
+    const db = {
+      from(table: string) {
+        const query = {
+          select() { return query }, eq() { return query }, is() { return query },
+          async maybeSingle() {
+            if (table === 'stored_files') return { data: { ...row, ...(providerFinished && scenario === 'changed-receipt' ? { external_file_id: 'drive-other' } : {}) }, error: null }
+            if (table === 'reports') return { data: { id: 'report-1', shift_id: 'shift-1', submitted_by: 'admin-1' }, error: null }
+            if (table === 'shifts') return { data: { id: 'shift-1', brand_id: 'brand-1', date: '2026-11-01' }, error: null }
+            if (table === 'rc19_report_artifact_deletions') return { data: providerFinished && scenario === 'late-delete' ? { operation_id: 'op-1' } : null, error: null }
+            throw Error('unexpected table ' + table)
+          },
+        }
+        return query
+      },
+    } as unknown as SupabaseClient
+    const handler = createReportArtifactRouteHandler({
+      resolveUser: async () => providerFinished && scenario === 'changed-actor' ? { ...admin, id: 'auth-other' } : admin,
+      createClient: () => db,
+      routingMode: 'domain_first',
+      storage: {
+        async getMetadata() {
+          return { id: scenario === 'wrong-id' ? 'other' : 'drive-1', kind: 'file', trashed: false,
+            parent_ids: scenario === 'extra-parent' ? ['parent-1', 'other'] : ['parent-1'],
+            mime_type: scenario === 'wrong-mime' ? 'text/plain' : mime, size_bytes: scenario === 'wrong-size' ? 4 : 3 }
+        },
+        async read() { providerReads++; providerFinished = true; return scenario === 'wrong-bytes' ? new Uint8Array([1, 2, 4]) : bytes },
+      } as never,
+    })
+    const response = await handler.GET(request('?file_id=file-1'))
+    const status = scenario === 'valid' ? 200 : scenario === 'late-delete' ? 404
+      : ['missing-parent', 'changed-receipt', 'changed-actor'].includes(scenario) ? 409 : 502
+    assert.equal(response.status, status, scenario)
+    if (scenario === 'valid') {
+      assert.deepEqual(new Uint8Array(await response.arrayBuffer()), bytes)
+      assert.equal(response.headers.get('Content-Type'), mime)
+    } else {
+      assert.equal(response.headers.get('Content-Disposition'), null, scenario)
+      assert.equal((await response.json()).ok, false, scenario)
+    }
+    if (['missing-parent', 'wrong-id', 'extra-parent', 'wrong-mime', 'wrong-size'].includes(scenario)) assert.equal(providerReads, 0, scenario)
+  }
+})
