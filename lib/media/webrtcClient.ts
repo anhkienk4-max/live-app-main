@@ -87,7 +87,7 @@ export async function negotiateRtcSession(options: SessionOptions) {
       if (!locationUrl) return
       // Best effort remote teardown; local capture/receive stops immediately even offline.
       await fetch(locationUrl, {
-        method: 'DELETE', redirect: 'error', credentials: 'omit',
+        method: 'DELETE', redirect: 'error', credentials: 'omit', keepalive: true,
         headers: { Authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(options.cleanupTimeoutMs ?? 5_000),
       }).catch(() => undefined)

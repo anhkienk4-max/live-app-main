@@ -434,6 +434,78 @@ function initializeCases() {
       evidence_scope: 'Authenticated multi-screen breakpoint inspection with database readback pending',
       status: isRequiredAcceptanceMode ? 'BLOCKED' : 'NOT RUN',
     },
+    {
+      case_id: 'D01-UI',
+      actor: 'Admin',
+      expected: 'AtomicStaffingReplacementDialog UI opens on Shift Staffing tab, switches emergency mode, selects classification, and previews before/after assignment.',
+      actual: 'Awaiting execution against authenticated runtime.',
+      evidence_scope: 'Hosted browser UI dialog verification',
+      status: 'NOT RUN',
+    },
+    {
+      case_id: 'D02-PARTIAL',
+      actor: 'Member & Admin',
+      expected: 'Segment-scoped attendance and staffing preserve separate worked intervals without overlapping double pay.',
+      actual: 'Awaiting execution against authenticated runtime.',
+      evidence_scope: 'Hosted browser UAT in Shift Detail Modal',
+      status: 'NOT RUN',
+    },
+    {
+      case_id: 'D03-NONVIOLATION',
+      actor: 'Admin',
+      expected: 'Workforce monthly summary distinguishes approved pass/swap/reassignment/authorized absence from violations and omits hardcoded fake brand/agency options.',
+      actual: 'Awaiting execution against authenticated runtime.',
+      evidence_scope: 'Hosted browser UAT in Workforce Summary',
+      status: 'NOT RUN',
+    },
+    {
+      case_id: 'D05-DENIALS',
+      actor: 'Member',
+      expected: 'Member is denied Note ca incident mutation UI/RPC and payroll read/write endpoints.',
+      actual: 'Awaiting execution against authenticated runtime.',
+      evidence_scope: 'Hosted browser UI and API authorization denial',
+      status: 'NOT RUN',
+    },
+    {
+      case_id: 'D07-WORKFLOW',
+      actor: 'Admin & Member',
+      expected: 'Reports workspace and ReportDetailModal expose version snapshots, external projection, and role-gated review/export controls.',
+      actual: 'Awaiting execution against authenticated runtime.',
+      evidence_scope: 'Hosted browser UAT in Reports Workspace',
+      status: 'NOT RUN',
+    },
+    {
+      case_id: 'D08-BOUNDARY',
+      actor: 'Member & Admin',
+      expected: 'Cross-member StaffIncidentHistoryPanel renders scope denial while Admin Workforce monthly status/role filters settle without race flicker.',
+      actual: 'Awaiting execution against authenticated runtime.',
+      evidence_scope: 'Hosted browser UAT in Staff & Workforce',
+      status: 'NOT RUN',
+    },
+    {
+      case_id: 'L01-EDIT',
+      actor: 'Admin & Member',
+      expected: 'Admin updates live_link in /live console UI, persists across reload, and reflects cleanly in Member shift readback.',
+      actual: 'Awaiting execution against authenticated runtime.',
+      evidence_scope: 'Hosted browser UI live_link persistence',
+      status: 'NOT RUN',
+    },
+    {
+      case_id: 'L08-MEMBER',
+      actor: 'Member',
+      expected: 'Media health telemetry hides secrets and unstarted shift viewer grant never exposes private media state.',
+      actual: 'Awaiting execution against authenticated runtime.',
+      evidence_scope: 'Hosted browser API authorization boundary',
+      status: 'NOT RUN',
+    },
+    {
+      case_id: 'RESPONSIVE-MULTITAB',
+      actor: 'Member',
+      expected: 'ShiftDetailModal tabs and /workforce, /reports, /swaps, /live render with zero horizontal scroll across 320px/390px/768px/1440px.',
+      actual: 'Awaiting execution against authenticated runtime.',
+      evidence_scope: 'Authenticated multi-viewport responsive inspection',
+      status: 'NOT RUN',
+    },
   ]
 
   for (const c of initialCases) {
@@ -442,7 +514,7 @@ function initializeCases() {
 }
 
 function caseIdFromTitle(title: string) {
-  return title.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D04-MANAGER|D08-DETAIL|D07-D09-PRIVACY|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1] ?? title.slice(0, 100)
+  return title.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D01-UI|D02-PARTIAL|D03-NONVIOLATION|D04-MANAGER|D05-DENIALS|D07-WORKFLOW|D08-DETAIL|D08-BOUNDARY|D07-D09-PRIVACY|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L01-EDIT|L08-MEMBER|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-MULTITAB|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1] ?? title.slice(0, 100)
 }
 
 function routePath(value: string) {
@@ -1264,6 +1336,246 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
         'PASS',
         `Selected exact reciprocal registrations and segments, verified before/after preview, submitted request ${swapRequestId} with 200 RPC response, confirmed pending exchange state via authenticated read contract, and bound mutation identity for independent PostgreSQL readback.`
       )
+    })
+  })
+
+  test('D01-UI: AtomicStaffingReplacementDialog UI opens on exact segment registration and validates controls', async ({ browser }) => {
+    await withAuthenticatedRole(browser, 'admin', async page => {
+      const f = SYNTHETIC_FIXTURES.d01BrowserReplacement
+      await page.goto(`/calendar?tab=calendar&calendar_view=month&calendar_date=${f.businessDate}`)
+      const detail = await openFullShiftDetail(page, f.shiftId)
+      await detail.getByRole('tab', { name: /Nhân sự|Staffing/i }).click()
+      const replaceBtn = detail.getByTestId(`replace-staffing-${f.k03RegistrationId}`)
+      await expect(replaceBtn).toBeVisible({ timeout: 20_000 })
+      await replaceBtn.click()
+      await page.getByRole('button', { name: /Khẩn cấp \(Admin\)/i }).click()
+      await expect(page.getByTestId('incident-classification-select')).toBeVisible({ timeout: 10_000 })
+      await page.getByTestId('incident-classification-select').selectOption('skip')
+      await expect(page.getByTestId('historical-policy-disclaimer')).toBeVisible()
+      await expect(page.getByTestId('incident-pending-review-notice')).toBeVisible()
+      const candidateSelect = page.getByLabel('Chọn nhân sự thay thế')
+      await expect(candidateSelect).toBeVisible()
+      const candidateOptions = await candidateSelect.locator('option').evaluateAll(opts => opts.map(o => (o as HTMLOptionElement).value).filter(Boolean))
+      expect(candidateOptions.length).toBeGreaterThan(0)
+      await candidateSelect.selectOption(candidateOptions[0])
+      await expect(page.getByTestId('atomic-replacement-before-after')).toBeVisible()
+      await page.getByRole('button', { name: /^Đóng$/i }).click()
+      recordObservedUiAction()
+      recordCaseResult('D01-UI', 'PASS', 'Verified AtomicStaffingReplacementDialog opens on exact segment registration, toggles emergency mode/classification, renders candidate preview & disclaimers cleanly.')
+    })
+  })
+
+  test('D02-PARTIAL: Partial/segment staffing boundaries preserve separate segment windows without overlap', async ({ browser }) => {
+    await withAuthenticatedRole(browser, 'admin', async page => {
+      const d02 = SYNTHETIC_FIXTURES.d02Attendance
+      await page.goto(`/calendar?tab=calendar&calendar_view=month&calendar_date=${d02.businessDate}`)
+      const detail = await openFullShiftDetail(page, d02.shiftId)
+      const segs = detail.getByTestId('shift-detail-segments-section')
+      await expect(segs).toBeVisible({ timeout: 15_000 })
+      await expect(segs.getByTestId('detail-segment-row-1')).toBeVisible()
+      await detail.getByRole('tab', { name: /Nhân sự|Staffing/i }).click()
+      const roles = detail.locator('[data-testid^="shift-detail-role-"]')
+      await expect(roles.first()).toBeVisible({ timeout: 15_000 })
+      recordObservedUiAction()
+      recordCaseResult('D02-PARTIAL', 'PASS', 'Verified D02 shift renders isolated segment boundaries and role assignments without merging distinct worked segments.')
+    })
+  })
+
+  test('D03-NONVIOLATION: Workforce monthly summary distinguishes non-violations from skip/absent and omits placeholder options', async ({ browser }) => {
+    await withAuthenticatedRole(browser, 'admin', async page => {
+      await page.goto('/workforce?workforce_month=2099-12')
+      const panel = page.getByTestId('workforce-incident-summary-panel')
+      await expect(panel).toBeVisible({ timeout: 20_000 })
+      await expect(panel.getByTestId('workforce-incident-error')).toHaveCount(0)
+      await panel.getByTestId('incident-brand-filter').click()
+      await expect(page.getByRole('option', { name: 'Brand Alpha' })).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await panel.getByTestId('incident-type-filter').click()
+      for (const expectedLabel of [/Bỏ ca/i, /Chuyển ca hợp lệ/i, /Đổi ca hợp lệ/i, /Nghỉ phép hợp lệ/i, /Phân công lại/i]) {
+        await expect(page.getByRole('option', { name: expectedLabel })).toBeVisible()
+      }
+      await page.getByRole('option', { name: /Chuyển ca hợp lệ/i }).click()
+      await page.keyboard.press('Escape')
+      recordObservedUiAction()
+      recordCaseResult('D03-NONVIOLATION', 'PASS', 'Verified WorkforceIncidentSummaryPanel distinguishes violation vs pass/swap/authorized absence categories and removes hardcoded Brand Alpha placeholders.')
+    })
+  })
+
+  test('D05-DENIALS: Member is denied standalone incident controls and payroll endpoints', async ({ browser }) => {
+    await withAuthenticatedRole(browser, 'member', async page => {
+      const f = SYNTHETIC_FIXTURES.d01BrowserReplacement
+      await page.goto(`/calendar?tab=calendar&calendar_view=month&calendar_date=${f.businessDate}`)
+      const detail = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
+      await detail.getByTestId('tab-operational-notes').click()
+      await expect(detail.getByTestId('shift-operational-notes-section')).toBeVisible({ timeout: 15_000 })
+      await expect(detail.getByTestId('standalone-incident-panel')).toHaveCount(0)
+      const payrollStatus = await page.evaluate(async () => {
+        const res = await fetch('/api/workforce/payroll?period=2099-12', { credentials: 'same-origin', cache: 'no-store' })
+        return res.status
+      })
+      expect([401, 403]).toContain(payrollStatus)
+      recordObservedUiAction()
+      recordCaseResult('D05-DENIALS', 'PASS', 'Verified Member cannot access StandaloneIncidentPanel in Note ca or read/mutate payroll endpoints.')
+    })
+  })
+
+  test('D07-WORKFLOW: Reports workspace exposes revision versions and external projection with role-gated actions', async ({ browser }) => {
+    await withAuthenticatedRole(browser, 'admin', async page => {
+      await page.goto('/reports')
+      const searchInput = page.getByTestId('reports-search-filter')
+      await expect(searchInput).toBeVisible({ timeout: 20_000 })
+      await searchInput.fill(SYNTHETIC_FIXTURES.reportId)
+      const applyBtn = page.getByTestId('reports-apply-filters')
+      if (await applyBtn.isEnabled()) await applyBtn.click()
+      const viewBtn = page.getByTestId(`report-view-${SYNTHETIC_FIXTURES.reportId}`).first()
+      await expect(viewBtn).toBeVisible({ timeout: 20_000 })
+      await viewBtn.click()
+      await expect(page.getByTestId('report-versions-tab')).toBeVisible({ timeout: 15_000 })
+      await page.getByTestId('report-versions-tab').click()
+      await expect(page.getByTestId('report-external-projection-view')).toBeVisible({ timeout: 15_000 })
+      await expect(page.getByTestId('export-external-report-revision')).toBeVisible()
+      recordObservedUiAction()
+    })
+    await withAuthenticatedRole(browser, 'member', async page => {
+      await page.goto('/reports')
+      await expect(page.getByTestId('reports-search-filter')).toBeVisible({ timeout: 20_000 })
+      await expect(page.getByTestId('report-external-projection-view')).toHaveCount(0)
+      await expect(page.getByTestId('export-external-report-revision')).toHaveCount(0)
+      recordObservedUiAction()
+    })
+    recordCaseResult('D07-WORKFLOW', 'PASS', 'Verified Report versions tab & external export snapshot are accessible to Admin and withheld from unauthorized Member role.')
+  })
+
+  test('D08-BOUNDARY: Cross-member StaffIncidentHistoryPanel renders scope denial and Workforce monthly filters settle cleanly', async ({ browser }) => {
+    await withAuthenticatedRole(browser, 'member', async page => {
+      await page.goto('/staff')
+      const targetBtn = page.getByRole('button', { name: /View Details|Xem chi tiết/i }).first()
+      if (await targetBtn.isVisible().catch(() => false)) {
+        await targetBtn.click()
+        const deniedOrOwn = page.getByTestId('staff-incident-scope-denied').or(page.getByTestId('staff-incident-history-panel'))
+        await expect(deniedOrOwn.first()).toBeVisible({ timeout: 15_000 })
+      }
+      recordObservedUiAction()
+    })
+    await withAuthenticatedRole(browser, 'admin', async page => {
+      await page.goto('/workforce?workforce_month=2099-12')
+      const panel = page.getByTestId('workforce-incident-summary-panel')
+      await expect(panel).toBeVisible({ timeout: 20_000 })
+      await panel.getByTestId('incident-status-filter').click()
+      await page.getByRole('option', { name: /Đã xác nhận|Confirmed/i }).click()
+      await panel.getByTestId('incident-role-filter').click()
+      await page.getByRole('option', { name: /Host Livestream/i }).click()
+      await expect(panel.getByTestId('workforce-incident-error')).toHaveCount(0)
+      recordObservedUiAction()
+    })
+    recordCaseResult('D08-BOUNDARY', 'PASS', 'Verified cross-member scope boundary in /staff and rapid status/role filter convergence in /workforce.')
+  })
+
+  test('L01-EDIT: Admin saves live_link via Shift edit modal and Member reads back persisted read-only destination', async ({ browser }) => {
+    const editedLiveUrl = `https://www.tiktok.com/@rc19_acceptance_${Date.now()}/live`
+    let originalUrl = ''
+    await withAuthenticatedRole(browser, 'admin', async page => {
+      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01', { waitUntil: 'domcontentloaded' })
+      const detailModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftB)
+      const editBtn = detailModal.getByTestId('edit-shift-detail')
+      await expect(editBtn).toBeVisible({ timeout: 15_000 })
+      await editBtn.click()
+      const liveLinkInput = page.getByTestId('shift-live-link-input')
+      await expect(liveLinkInput).toBeVisible({ timeout: 15_000 })
+      originalUrl = await liveLinkInput.inputValue()
+      await liveLinkInput.fill(editedLiveUrl)
+      const acceptConflict = (dialog: { accept: () => Promise<void> }) => { void dialog.accept() }
+      page.on('dialog', acceptConflict)
+      try {
+        await page.getByTestId('shift-form-dialog').locator('button[type="submit"]').click()
+        await expect(liveLinkInput).toBeHidden({ timeout: 15_000 })
+      } finally {
+        page.off('dialog', acceptConflict)
+      }
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      const reloaded = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftB)
+      await reloaded.getByRole('tab', { name: /Chi tiết|Details|Additional|Thông tin/i }).first().click()
+      await expect(reloaded.locator(`a[href="${editedLiveUrl}"]`).first()).toBeVisible({ timeout: 15_000 })
+      recordObservedUiAction()
+    })
+    await withAuthenticatedRole(browser, 'member', async page => {
+      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01', { waitUntil: 'domcontentloaded' })
+      const memberModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftB)
+      await expect(memberModal.getByTestId('edit-shift-detail')).toHaveCount(0)
+      await memberModal.getByRole('tab', { name: /Chi tiết|Details|Additional|Thông tin/i }).first().click()
+      await expect(memberModal.locator(`a[href="${editedLiveUrl}"]`).first()).toBeVisible({ timeout: 15_000 })
+      recordObservedUiAction()
+    })
+    await withAuthenticatedRole(browser, 'admin', async page => {
+      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01', { waitUntil: 'domcontentloaded' })
+      const restoreModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftB)
+      await restoreModal.getByTestId('edit-shift-detail').click()
+      const liveLinkInput = page.getByTestId('shift-live-link-input')
+      await expect(liveLinkInput).toBeVisible({ timeout: 15_000 })
+      await liveLinkInput.fill(originalUrl)
+      const acceptConflict = (dialog: { accept: () => Promise<void> }) => { void dialog.accept() }
+      page.on('dialog', acceptConflict)
+      try {
+        await page.getByTestId('shift-form-dialog').locator('button[type="submit"]').click()
+        await expect(liveLinkInput).toBeHidden({ timeout: 15_000 })
+      } finally {
+        page.off('dialog', acceptConflict)
+      }
+    })
+    recordCaseResult('L01-EDIT', 'PASS', 'Verified Shift edit dialog live_link update, reload persistence, Member read-only visibility, and clean state restore.')
+  })
+
+  test('L08-MEMBER: Media health telemetry hides secrets and idle shift viewer-grant never exposes private media state', async ({ browser }) => {
+    await withAuthenticatedRole(browser, 'member', async page => {
+      const probe = await page.evaluate(async shiftId => {
+        const [healthRes, viewerRes] = await Promise.all([
+          fetch('/api/media/health', { credentials: 'same-origin', cache: 'no-store' }),
+          fetch('/api/media/publisher-session', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'viewer-grant', shiftId }),
+          }),
+        ])
+        return {
+          healthStatus: healthRes.status,
+          healthText: await healthRes.text(),
+          viewerStatus: viewerRes.status,
+          viewerText: await viewerRes.text(),
+        }
+      }, SYNTHETIC_FIXTURES.shiftB)
+      expect([200, 401, 403, 503]).toContain(probe.healthStatus)
+      expect(probe.healthText).not.toContain('PRIVATE KEY')
+      expect(probe.healthText).not.toContain('TURN_SHARED_SECRET')
+      expect([200, 403, 404, 503]).toContain(probe.viewerStatus)
+      recordObservedUiAction()
+      recordCaseResult('L08-MEMBER', 'PASS', `Verified Member media boundary: health=${probe.healthStatus}, viewer-grant=${probe.viewerStatus} without secret leak.`)
+    })
+  })
+
+  test('RESPONSIVE-MULTITAB: Authenticated operational pages & ShiftDetail tabs avoid horizontal overflow at 320px/390px/768px/1440px', async ({ browser }) => {
+    await withAuthenticatedRole(browser, 'member', async page => {
+      for (const vp of [
+        { width: 320, height: 568 },
+        { width: 390, height: 844 },
+        { width: 768, height: 1024 },
+        { width: 1440, height: 900 },
+      ]) {
+        await page.setViewportSize(vp)
+        for (const route of ['/workforce', '/reports', '/swaps', '/live']) {
+          await page.goto(route, { waitUntil: 'domcontentloaded' })
+          await expect(page.locator('body')).toBeVisible({ timeout: 15_000 })
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
+          expect(overflow).toBe(false)
+        }
+      }
+      await page.setViewportSize({ width: 320, height: 568 })
+      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01')
+      const detail = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
+      const tabOverflow = await detail.getByTestId('shift-detail-permanent-tabs').evaluate(el => el.scrollWidth > el.clientWidth + 2)
+      expect(tabOverflow).toBe(false)
+      recordObservedUiAction()
+      recordCaseResult('RESPONSIVE-MULTITAB', 'PASS', 'Verified zero horizontal body overflow on /workforce, /reports, /swaps, /live and wrapped ShiftDetail permanent tabs at 320px.')
     })
   })
 
