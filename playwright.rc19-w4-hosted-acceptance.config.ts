@@ -17,7 +17,13 @@ export default defineConfig({
     headless: true,
     launchOptions: {
       ...(existsSync(stableChromium) ? { executablePath: stableChromium } : {}),
-      args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+      args: [
+        '--no-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu',
+        '--disable-software-rasterizer',
+        '--disable-features=BackForwardCache',
+      ],
     },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

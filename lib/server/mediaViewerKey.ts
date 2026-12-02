@@ -161,8 +161,20 @@ export type MediaIceServerEntry={
   credential?:string
 }
 
-const ALLOWED_SERVER_ICE_SCHEME=/^(?:stuns?|turns?):/iu
-const ALLOWED_SERVER_TURN_SCHEME=/^turns?:/iu
+const STRICT_SERVER_ICE_URL_PATTERN=/^(stun|stuns|turn|turns):(?:\[[0-9a-f:]+\]|[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(?::([0-9]{1,5}))?(?:\?transport=(udp|tcp))?$/iu
+
+function assertValidServerIceUrl(rawUrl:string,turnOnly=false):string{
+  const url=rawUrl.trim()
+  const match=url.length<=512?STRICT_SERVER_ICE_URL_PATTERN.exec(url):null
+  if(!match||(match[2]&&(Number(match[2])<1||Number(match[2])>65535))){
+    throw new Error('MEDIA_ICE_SERVERS_INVALID')
+  }
+  const scheme=match[1].toLowerCase()
+  const isTurn=scheme==='turn'||scheme==='turns'
+  if(turnOnly&&!isTurn)throw new Error('MEDIA_ICE_SERVERS_INVALID')
+  if(!isTurn&&match[3])throw new Error('MEDIA_ICE_SERVERS_INVALID')
+  return url
+}
 
 function parseIceServerEntries(raw:string):unknown[]{
   const trimmed=raw.trim()
@@ -174,42 +186,41 @@ function parseIceServerEntries(raw:string):unknown[]{
     }catch{
       throw new Error('MEDIA_ICE_SERVERS_INVALID')
     }
-    if(!Array.isArray(parsed))throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    if(!Array.isArray(parsed)||parsed.length>16)throw new Error('MEDIA_ICE_SERVERS_INVALID')
     return parsed
   }
-  return trimmed.split(',').map(item=>item.trim()).filter(Boolean).map(urls=>({urls}))
+  const items=trimmed.split(',').map(item=>item.trim()).filter(Boolean)
+  if(items.length>16)throw new Error('MEDIA_ICE_SERVERS_INVALID')
+  return items.map(urls=>({urls}))
 }
 
 function validateServerIceEntry(entry:unknown,turnOnly=false):MediaIceServerEntry{
-  if(!entry||typeof entry!=='object')throw new Error('MEDIA_ICE_SERVERS_INVALID')
+  if(!entry||typeof entry!=='object'||Array.isArray(entry))throw new Error('MEDIA_ICE_SERVERS_INVALID')
   const candidate=entry as Record<string,unknown>
   const rawUrls=typeof candidate.urls==='string'
     ?[candidate.urls]
     :Array.isArray(candidate.urls)
-      ?candidate.urls.filter((u):u is string=>typeof u==='string')
-      :[]
-  if(rawUrls.length===0)throw new Error('MEDIA_ICE_SERVERS_INVALID')
-  const schemePattern=turnOnly?ALLOWED_SERVER_TURN_SCHEME:ALLOWED_SERVER_ICE_SCHEME
+      ?candidate.urls
+      :null
+  if(!rawUrls||rawUrls.length===0||rawUrls.length>16)throw new Error('MEDIA_ICE_SERVERS_INVALID')
   const validUrls:string[]=[]
+  let needsTurnCredentials=false
   for(const rawUrl of rawUrls){
-    const url=rawUrl.trim()
-    if(!url||/\s/.test(url)||!schemePattern.test(url)){
-      throw new Error('MEDIA_ICE_SERVERS_INVALID')
-    }
+    if(typeof rawUrl!=='string')throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    const url=assertValidServerIceUrl(rawUrl,turnOnly)
+    if(/^turns?:/iu.test(url))needsTurnCredentials=true
     validUrls.push(url)
   }
   const server:MediaIceServerEntry={urls:validUrls.length===1?validUrls[0]:validUrls}
-  if(candidate.username!==undefined){
-    if(typeof candidate.username!=='string'||!candidate.username.trim()){
+  if(needsTurnCredentials){
+    if(typeof candidate.username!=='string'||!candidate.username.trim()
+      ||typeof candidate.credential!=='string'||!candidate.credential){
       throw new Error('MEDIA_ICE_SERVERS_INVALID')
     }
     server.username=candidate.username.trim()
-  }
-  if(candidate.credential!==undefined){
-    if(typeof candidate.credential!=='string'||!candidate.credential){
-      throw new Error('MEDIA_ICE_SERVERS_INVALID')
-    }
     server.credential=candidate.credential
+  }else if(candidate.username!==undefined||candidate.credential!==undefined){
+    throw new Error('MEDIA_ICE_SERVERS_INVALID')
   }
   return server
 }
@@ -229,12 +240,10 @@ function parseTurnUrlList(raw:string):string[]{
   }else{
     candidates=trimmed.split(',').map(item=>item.trim()).filter(Boolean)
   }
-  if(candidates.length===0)throw new Error('MEDIA_ICE_SERVERS_INVALID')
+  if(candidates.length===0||candidates.length>16)throw new Error('MEDIA_ICE_SERVERS_INVALID')
   return candidates.map(item=>{
-    if(typeof item!=='string'||/\s/.test(item.trim())||!ALLOWED_SERVER_TURN_SCHEME.test(item.trim())){
-      throw new Error('MEDIA_ICE_SERVERS_INVALID')
-    }
-    return item.trim()
+    if(typeof item!=='string')throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    return assertValidServerIceUrl(item,true)
   })
 }
 

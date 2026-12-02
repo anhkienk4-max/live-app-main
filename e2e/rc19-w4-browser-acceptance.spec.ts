@@ -2947,6 +2947,9 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
   })
 
   test('L01: Saved live_link persistence and real readback in Shift Detail', async ({ browser }) => {
+    const savedLiveUrl = `https://www.tiktok.com/@adaops_p0_${Date.now()}/live`
+    let persistedVersion = 0
+
     await withAuthenticatedRole(browser, 'admin', async (page) => {
       await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01', { waitUntil: 'domcontentloaded' }).catch(async () => {
         await page.waitForLoadState('domcontentloaded').catch(() => undefined)
@@ -2958,7 +2961,6 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(editBtn).toBeVisible({ timeout: 15_000 })
       await editBtn.click()
 
-      const savedLiveUrl = 'https://www.tiktok.com/@adaops_p0_e2e/live'
       const liveLinkInput = page.getByTestId('shift-live-link-input')
       await expect(liveLinkInput).toBeVisible({ timeout: 15_000 })
       await liveLinkInput.fill(savedLiveUrl)
@@ -2973,7 +2975,6 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
       // Reload page to verify persistence across sessions
       await page.reload({ waitUntil: 'domcontentloaded' })
-      await page.waitForLoadState('domcontentloaded')
       const reloadedModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
       const detailsTab = reloadedModal.getByRole('tab', { name: /Chi tiết|Details|Additional|Thông tin/i }).first()
       await expect(detailsTab).toBeVisible({ timeout: 15_000 })
@@ -2981,20 +2982,63 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
       await expect(reloadedModal.getByTestId('shift-detail-title')).toBeVisible({ timeout: 15_000 })
       await expect(reloadedModal.locator(`a[href="${savedLiveUrl}"]`).first()).toBeVisible({ timeout: 15_000 })
+      const provenance = reloadedModal.getByTestId('shift-production-provenance')
+      await expect(provenance).toBeVisible({ timeout: 15_000 })
+      const versionText = await provenance.locator('div', { hasText: 'Phiên bản' }).locator('dd').textContent()
+      persistedVersion = Number((versionText ?? '').trim())
+      expect(Number.isInteger(persistedVersion) && persistedVersion >= 1).toBe(true)
       recordObservedUiAction()
-
-      if (isHostedDbReadbackVerified) {
-        recordCaseResult('L01', 'PASS', 'Saved live_link via UI edit dialog and verified persistence across reload with verified DB readback.')
-      } else {
-        recordCaseResult('L01', 'BLOCKED', 'UI interaction passed; persisted database readback pending execution against disposable hosted runtime.')
-      }
     })
+
+    // Cross-account readback & negative authorization check in isolated Member session without overwriting Admin actor attribution
+    const savedObservation = activeObservation
+    const memberCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+    const memberPage = await memberCtx.newPage()
+    try {
+      const memberCreds = requireRoleCredentials('member')
+      await memberPage.goto('/login', { waitUntil: 'domcontentloaded' })
+      await memberPage.locator('[data-testid="email-input"], [data-testid="login-email"], input[type="email"]:not([disabled])').first().fill(memberCreds.email)
+      await memberPage.locator('[data-testid="password-input"], [data-testid="login-password"], input[type="password"]:not([disabled])').first().fill(memberCreds.password)
+      await memberPage.locator('[data-testid="email-login-btn"], [data-testid="login-submit"], button[type="submit"]:not([disabled])').first().click()
+      await memberPage.waitForURL(url => !String(url).includes('/login'), { timeout: 20_000 })
+      await memberPage.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01', { waitUntil: 'domcontentloaded' })
+      const memberModal = await openFullShiftDetail(memberPage, SYNTHETIC_FIXTURES.shiftA)
+      await expect(memberModal.getByTestId('edit-shift-detail')).toHaveCount(0)
+      const memberDetailsTab = memberModal.getByRole('tab', { name: /Chi tiết|Details|Additional|Thông tin/i }).first()
+      await memberDetailsTab.click()
+      await expect(memberModal.locator(`a[href="${savedLiveUrl}"]`).first()).toBeVisible({ timeout: 15_000 })
+    } finally {
+      await memberCtx.close()
+      activeObservation = savedObservation
+    }
+
+    if (activeObservation) {
+      activeObservation.role = 'admin'
+      activeObservation.authUserId = SYNTHETIC_FIXTURES.actors.admin.authUserId
+      activeObservation.businessUserId = SYNTHETIC_FIXTURES.actors.admin.businessUserId
+      activeObservation.fixtureIdentity = {
+        shift_id: SYNTHETIC_FIXTURES.shiftA,
+        edited_by_actor_id: SYNTHETIC_FIXTURES.actors.admin.businessUserId,
+        live_link: savedLiveUrl,
+        persisted_version: persistedVersion,
+        member_edit_hidden: 1,
+      }
+    }
+
+    observedAuthorization.rbac = true
+    if (isHostedDbReadbackVerified) {
+      recordCaseResult('L01', 'PASS', 'Saved unique live_link via UI edit dialog, verified persistence across reload and isolated Member read-only visibility with verified DB readback.')
+    } else {
+      recordCaseResult('L01', 'BLOCKED', 'UI interaction passed; persisted database readback pending execution against disposable hosted runtime.')
+    }
   })
 
   test('L02 & L03: Live stream panel displays source video without modal-switch interruption', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
-      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01')
-      await page.waitForLoadState('domcontentloaded')
+      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01', { waitUntil: 'domcontentloaded' }).catch(async () => {
+        await page.waitForLoadState('domcontentloaded').catch(() => undefined)
+        await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01', { waitUntil: 'domcontentloaded' })
+      })
 
       const detailModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
 
@@ -3006,17 +3050,54 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       const attendanceTab = detailModal.getByTestId('tab-attendance').first()
 
       await detailsTab.click()
-      await expect(detailModal.getByTestId('shift-production-provenance')).toBeVisible({ timeout: 15_000 })
+      const provenance = detailModal.getByTestId('shift-production-provenance')
+      await expect(provenance).toBeVisible({ timeout: 15_000 })
+      const versionText = await provenance.locator('div', { hasText: 'Phiên bản' }).locator('dd').textContent()
+      const shiftVersion = Number((versionText ?? '').trim())
+      expect(Number.isInteger(shiftVersion) && shiftVersion >= 1).toBe(true)
+      const observedLiveHref = await detailModal.locator('a[href^="https://"]').first().getAttribute('href').catch(() => null)
 
       await attendanceTab.click()
       await expect(detailModal.locator('[data-testid="open-admin-proxy-attendance-btn"], [data-testid="self-attendance-panel"], [data-testid="self-attendance-unavailable"]').first()).toBeVisible({ timeout: 15_000 })
 
       await detailsTab.click()
-      await expect(detailModal.getByTestId('shift-production-provenance')).toBeVisible({ timeout: 15_000 })
+      await expect(provenance).toBeVisible({ timeout: 15_000 })
+
+      await page.goto('/live', { waitUntil: 'domcontentloaded' })
+      await expect(page.getByTestId('live-filter-toggle')).toBeVisible({ timeout: 20_000 })
+      const sessionProbe = await page.evaluate(async (shiftId) => {
+        const res = await fetch(`/api/media/publisher-session?shiftId=${encodeURIComponent(shiftId)}`, {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        })
+        return { status: res.status, body: await res.json().catch(() => null) as { ok?: boolean; active?: boolean; sessionId?: string } | null }
+      }, SYNTHETIC_FIXTURES.shiftA)
+      expect(sessionProbe.status).toBe(200)
+      expect(sessionProbe.body?.ok).toBe(true)
+
+      const anonCtx = await browser.newContext()
+      const anonRes = await anonCtx.request.get(`/api/media/publisher-session?shiftId=${encodeURIComponent(SYNTHETIC_FIXTURES.shiftA)}`)
+      const anonStatus = anonRes.status()
+      await anonCtx.close()
+      expect(anonStatus).toBe(401)
+
+      if (activeObservation) {
+        activeObservation.fixtureIdentity = {
+          shift_id: SYNTHETIC_FIXTURES.shiftA,
+          actor_id: SYNTHETIC_FIXTURES.actors.admin.businessUserId,
+          shift_version: shiftVersion,
+          live_link: observedLiveHref ?? 'none',
+          media_session_active: sessionProbe.body?.active === true ? 1 : 0,
+          media_session_id: typeof sessionProbe.body?.sessionId === 'string' ? sessionProbe.body.sessionId : 'none',
+          anon_denied_status: anonStatus,
+        }
+      }
+
+      observedAuthorization.application_api = true
       recordObservedUiAction()
 
       if (isHostedDbReadbackVerified) {
-        recordCaseResult('L02/L03', 'PASS', 'Verified modal-switch stability across A->B->A navigation with verified DB readback.')
+        recordCaseResult('L02/L03', 'PASS', 'Verified modal-switch stability across A->B->A navigation, /live workspace session probe, and anonymous 401 denial with verified DB readback.')
       } else {
         recordCaseResult('L02/L03', 'BLOCKED', 'UI interaction passed; persisted database readback pending execution against disposable hosted runtime.')
       }
@@ -3051,21 +3132,41 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('ATT-01: Shift detail attendance tab loads self-attendance panel with segment-scoped context', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'member', async (page) => {
-      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01')
-      await page.waitForLoadState('domcontentloaded')
+      await page.waitForLoadState('domcontentloaded').catch(() => undefined)
+      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01', { waitUntil: 'domcontentloaded' }).catch(async () => {
+        await page.waitForLoadState('domcontentloaded').catch(() => undefined)
+        await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01', { waitUntil: 'domcontentloaded' })
+      })
 
+      const eventLocator = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first()
+      await expect(eventLocator).toBeVisible({ timeout: 30_000 })
       const detailModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
+      await expectBrowserSourceSegmentBoundaries(detailModal)
 
       const attendanceTab = detailModal.getByTestId('tab-attendance')
       await expect(attendanceTab).toBeVisible({ timeout: 15_000 })
       await attendanceTab.click()
 
+      await expect(detailModal.getByTestId('open-admin-proxy-attendance-btn')).toHaveCount(0)
       const attendancePanel = detailModal.locator('[data-testid="self-attendance-panel"], [data-testid="self-attendance-unavailable"]').first()
       await expect(attendancePanel).toBeVisible({ timeout: 15_000 })
+      await expect(attendancePanel).not.toContainText(/No attendance actions required|Bạn không được phân công/i)
+
+      if (activeObservation) {
+        activeObservation.fixtureIdentity = {
+          shift_id: SYNTHETIC_FIXTURES.shiftA,
+          registration_id: SYNTHETIC_FIXTURES.sourceRegistrationId,
+          staffing_segment_id: SYNTHETIC_FIXTURES.sourceSegmentId,
+          member_id: SYNTHETIC_FIXTURES.actors.member.businessUserId,
+          operational_role: 'host',
+          admin_proxy_hidden: 1,
+        }
+      }
+      observedAuthorization.rbac = true
       recordObservedUiAction()
 
       if (isHostedDbReadbackVerified) {
-        recordCaseResult('ATT-01', 'PASS', 'Verified attendance panel with segment-scoped context and verified DB readback.')
+        recordCaseResult('ATT-01', 'PASS', 'Verified Member attendance panel with segment-scoped assignment context, hidden Admin proxy action, and verified DB readback.')
       } else {
         recordCaseResult('ATT-01', 'BLOCKED', 'UI interaction passed; persisted database readback pending execution against disposable hosted runtime.')
       }
@@ -3220,14 +3321,35 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
     ]
 
     await withAuthenticatedRole(browser, 'member', async (_page, context) => {
+      const preflight = await _page.evaluate(async () => {
+        const res = await fetch('/api/rbac/capabilities', { credentials: 'same-origin', cache: 'no-store' })
+        const body = await res.json().catch(() => null) as { ok?: boolean; role?: string } | null
+        return { status: res.status, ok: body?.ok === true, role: body?.role ?? null }
+      })
+      expect(preflight.status).toBe(200)
+      expect(preflight.ok).toBe(true)
+      expect(preflight.role).toBe('member')
+
+      let loginRedirects = 0
+      await _page.close().catch(() => undefined)
+
       for (const vp of viewports) {
         const vpPage = await context.newPage()
         observePage(vpPage, activeObservation)
+        vpPage.on('response', res => {
+          if (res.status() >= 300 && res.status() < 400 && /\/login(\?|$)/u.test(res.headers().location ?? '')) {
+            loginRedirects += 1
+          }
+        })
         try {
           await vpPage.setViewportSize({ width: vp.width, height: vp.height })
           for (const screen of operationalScreens) {
             await vpPage.goto(screen.path, { waitUntil: 'domcontentloaded' })
             await expect(vpPage).not.toHaveURL(/\/login(\?|$)/)
+            await expect(vpPage.locator('main').first()).toBeVisible({ timeout: 20_000 })
+
+            const authCookies = (await context.cookies()).filter(c => /-auth-token(?:\.\d+)?$/u.test(c.name) && c.value.length > 0)
+            expect(authCookies.length).toBeGreaterThan(0)
 
             const hasHorizontalScroll = await vpPage.evaluate(() => {
               return document.documentElement.scrollWidth > document.documentElement.clientWidth
@@ -3242,13 +3364,32 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
           await vpPage.close().catch(() => undefined)
         }
       }
+
+      const postflight = await context.request.get('/api/rbac/capabilities')
+      expect(postflight.status()).toBe(200)
+      const postBody = await postflight.json().catch(() => null) as { ok?: boolean; role?: string } | null
+      expect(postBody?.ok).toBe(true)
+      expect(postBody?.role).toBe('member')
+      expect(loginRedirects).toBe(0)
+
+      if (activeObservation) {
+        activeObservation.fixtureIdentity = {
+          member_id: SYNTHETIC_FIXTURES.actors.member.businessUserId,
+          system_permission: 'member',
+          screens_verified: operationalScreens.length,
+          viewports_verified: viewports.length,
+          login_redirects: loginRedirects,
+        }
+      }
+
+      observedAuthorization.rbac = true
       recordObservedUiAction()
 
       if (isHostedDbReadbackVerified) {
         recordCaseResult(
           'RESPONSIVE-OPERATIONAL',
           'PASS',
-          'Verified zero horizontal scroll across 4 breakpoints and 4 operational workspaces under authenticated session.'
+          'Verified zero horizontal scroll across 4 breakpoints and 4 operational workspaces with continuous Member session identity.'
         )
       } else {
         recordCaseResult(

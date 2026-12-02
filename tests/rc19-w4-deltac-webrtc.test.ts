@@ -302,13 +302,22 @@ describe('RC19 W4 Delta C: Server-side ICE / TURN Convergence & Validation', () 
       }),
       /MEDIA_TURN_CONFIG_INCOMPLETE/,
     )
-    assert.throws(
-      () => resolveServerMediaIceServers({
-        mediaOrigin: 'https://media.ops5729.top',
-        env: { MEDIA_ICE_SERVERS: JSON.stringify([{ urls: 'https://bad.example.test' }]) },
-      }),
-      /MEDIA_ICE_SERVERS_INVALID/,
-    )
+    for (const invalidServerIce of [
+      [{ urls: 'https://bad.example.test' }],
+      [{ urls: 'stun:relay.example.test:65536' }],
+      [{ urls: 'stun:user@relay.example.test' }],
+      [{ urls: 'stun:relay.example.test:3478?transport=udp' }],
+      [{ urls: 'turn:relay.example.test:3478' }],
+      [{ urls: 'stun:stun.cloudflare.com:3478', username: 'unexpected', credential: 'c' }],
+    ]) {
+      assert.throws(
+        () => resolveServerMediaIceServers({
+          mediaOrigin: 'https://media.ops5729.top',
+          env: { MEDIA_ICE_SERVERS: JSON.stringify(invalidServerIce) },
+        }),
+        /MEDIA_ICE_SERVERS_INVALID/,
+      )
+    }
   })
 })
 

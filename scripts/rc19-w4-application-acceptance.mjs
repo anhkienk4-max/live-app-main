@@ -949,6 +949,284 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
             }
           }
         }
+        if (titleCaseId === 'L01') {
+          const observedIdentity = observation?.fixture_identity
+          const shiftId = observedIdentity?.shift_id
+          const editedByActorId = observedIdentity?.edited_by_actor_id
+          const liveLink = observedIdentity?.live_link
+          const persistedVersion = observedIdentity?.persisted_version
+          const memberEditHidden = observedIdentity?.member_edit_hidden
+          const adminId = options.browserFixtures?.actors?.admin?.businessUserId
+          const memberId = options.browserFixtures?.actors?.member?.businessUserId
+          const validInputs = typeof shiftId === 'string' && shiftId === options.browserFixtures?.shiftA
+            && typeof editedByActorId === 'string' && editedByActorId === adminId
+            && typeof liveLink === 'string' && liveLink.startsWith('https://')
+            && Number.isInteger(persistedVersion) && persistedVersion >= 1
+            && memberEditHidden === 1
+          if (uiStatus === 'PASS' && validInputs && options.databaseContainer && options.browserFixtures) {
+            const l01Db = JSON.parse(readDatabase(
+              options.databaseContainer,
+              `SELECT jsonb_build_object(
+                'id', s.id,
+                'version', s.version,
+                'live_link', s.live_link,
+                'updated_by', s.updated_by,
+                'admin_active', (SELECT count(*)::integer FROM public.business_users u WHERE u.id=${sqlLiteral(adminId)} AND u.system_permission='admin' AND u.status='active'),
+                'member_role_exact', (SELECT count(*)::integer FROM public.business_users u WHERE u.id=${sqlLiteral(memberId)} AND u.system_permission='member' AND u.status='active')
+              )::text FROM public.shifts s WHERE s.id=${sqlLiteral(shiftId)} AND s.deleted_at IS NULL`
+            ))
+            const passed = Boolean(l01Db)
+              && l01Db.id === shiftId
+              && l01Db.version === persistedVersion
+              && l01Db.live_link === liveLink
+              && l01Db.updated_by === adminId
+              && l01Db.admin_active === 1
+              && l01Db.member_role_exact === 1
+            if (passed) {
+              readback = {
+                role: 'admin',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  shift_id: l01Db.id,
+                  edited_by_actor_id: l01Db.updated_by,
+                  live_link: l01Db.live_link,
+                  persisted_version: l01Db.version,
+                  member_edit_hidden: 1,
+                },
+                source: 'Independent PostgreSQL readback confirms exact shift_id, updated_by Admin actor, incremented version, persisted unique live_link, and active Member non-editor role.',
+              }
+            } else {
+              readback = {
+                role: 'admin',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { shift_id: shiftId, db: l01Db },
+                source: `PostgreSQL L01 readback mismatch: ${JSON.stringify(l01Db)}`,
+              }
+            }
+          } else {
+            readback = {
+              role: 'admin',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-execution independent PostgreSQL readback requires valid L01 browser mutation evidence.',
+            }
+          }
+        }
+        if (titleCaseId === 'L02') {
+          const observedIdentity = observation?.fixture_identity
+          const shiftId = observedIdentity?.shift_id
+          const actorId = observedIdentity?.actor_id
+          const shiftVersion = observedIdentity?.shift_version
+          const liveLink = observedIdentity?.live_link
+          const mediaSessionActive = observedIdentity?.media_session_active
+          const mediaSessionId = observedIdentity?.media_session_id
+          const anonDeniedStatus = observedIdentity?.anon_denied_status
+          const adminId = options.browserFixtures?.actors?.admin?.businessUserId
+          const validInputs = typeof shiftId === 'string' && shiftId === options.browserFixtures?.shiftA
+            && typeof actorId === 'string' && actorId === adminId
+            && Number.isInteger(shiftVersion) && shiftVersion >= 1
+            && typeof liveLink === 'string' && liveLink.length > 0
+            && (mediaSessionActive === 0 || mediaSessionActive === 1)
+            && typeof mediaSessionId === 'string' && mediaSessionId.length > 0
+            && anonDeniedStatus === 401
+          if (uiStatus === 'PASS' && validInputs && options.databaseContainer && options.browserFixtures) {
+            const l02Db = JSON.parse(readDatabase(
+              options.databaseContainer,
+              `SELECT jsonb_build_object(
+                'shift_id', s.id,
+                'shift_version', s.version,
+                'live_link', coalesce(nullif(trim(s.live_link), ''), 'none'),
+                'admin_active', (SELECT count(*)::integer FROM public.business_users u WHERE u.id=${sqlLiteral(adminId)} AND u.system_permission='admin' AND u.status='active'),
+                'active_session_count', (SELECT count(*)::integer FROM public.media_publish_sessions m WHERE m.shift_id=s.id AND m.status='active'),
+                'active_session_id', coalesce((SELECT m.id::text FROM public.media_publish_sessions m WHERE m.shift_id=s.id AND m.status='active' ORDER BY m.started_at DESC LIMIT 1), 'none')
+              )::text FROM public.shifts s WHERE s.id=${sqlLiteral(shiftId)} AND s.deleted_at IS NULL`
+            ))
+            const passed = Boolean(l02Db)
+              && l02Db.shift_id === shiftId
+              && l02Db.shift_version === shiftVersion
+              && l02Db.live_link === liveLink
+              && l02Db.admin_active === 1
+              && l02Db.active_session_count === mediaSessionActive
+              && l02Db.active_session_id === mediaSessionId
+            if (passed) {
+              readback = {
+                role: 'admin',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  shift_id: l02Db.shift_id,
+                  actor_id: adminId,
+                  shift_version: l02Db.shift_version,
+                  live_link: l02Db.live_link,
+                  media_session_active: l02Db.active_session_count,
+                  media_session_id: l02Db.active_session_id,
+                  anon_denied_status: 401,
+                },
+                source: 'Independent PostgreSQL readback confirms shift ID, version, live_link, active media_publish_sessions state matching authenticated /api/media/publisher-session probe, Admin authority, and anonymous 401 denial.',
+              }
+            } else {
+              readback = {
+                role: 'admin',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { shift_id: shiftId, db: l02Db },
+                source: `PostgreSQL L02 readback mismatch: ${JSON.stringify(l02Db)}`,
+              }
+            }
+          } else {
+            readback = {
+              role: 'admin',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-execution independent PostgreSQL readback requires valid L02/L03 browser session and media state evidence.',
+            }
+          }
+        }
+        if (titleCaseId === 'ATT-01') {
+          const observedIdentity = observation?.fixture_identity
+          const shiftId = observedIdentity?.shift_id
+          const regId = observedIdentity?.registration_id
+          const segId = observedIdentity?.staffing_segment_id
+          const memberId = observedIdentity?.member_id
+          const operationalRole = observedIdentity?.operational_role
+          const adminProxyHidden = observedIdentity?.admin_proxy_hidden
+          const expectedMemberId = options.browserFixtures?.actors?.member?.businessUserId
+          const validInputs = typeof shiftId === 'string' && shiftId === options.browserFixtures?.shiftA
+            && typeof regId === 'string' && regId === options.browserFixtures?.sourceRegistrationId
+            && typeof segId === 'string' && segId === options.browserFixtures?.sourceSegmentId
+            && typeof memberId === 'string' && memberId === expectedMemberId
+            && operationalRole === 'host'
+            && adminProxyHidden === 1
+          if (uiStatus === 'PASS' && validInputs && options.databaseContainer && options.browserFixtures) {
+            const attDb = JSON.parse(readDatabase(
+              options.databaseContainer,
+              `SELECT jsonb_build_object(
+                'shift_id', s.id,
+                'shift_status', s.status,
+                'registration_id', r.id,
+                'user_id', r.user_id,
+                'operational_role', r.operational_role,
+                'reg_status', r.status,
+                'staffing_segment_id', seg.id,
+                'segment_index', seg.segment_index,
+                'member_active', (SELECT count(*)::integer FROM public.business_users u WHERE u.id=${sqlLiteral(expectedMemberId)} AND u.system_permission='member' AND u.status='active')
+              )::text
+              FROM public.shift_registrations r
+              JOIN public.shifts s ON s.id = r.shift_id
+              JOIN public.shift_staffing_segments seg ON seg.id = r.staffing_segment_id
+              WHERE r.id=${sqlLiteral(regId)} AND s.id=${sqlLiteral(shiftId)} AND s.deleted_at IS NULL`
+            ))
+            const passed = Boolean(attDb)
+              && attDb.shift_id === shiftId
+              && ['scheduled', 'live', 'completed'].includes(attDb.shift_status)
+              && attDb.registration_id === regId
+              && attDb.user_id === expectedMemberId
+              && attDb.operational_role === 'host'
+              && attDb.reg_status === 'manually_assigned'
+              && attDb.staffing_segment_id === segId
+              && attDb.segment_index === 2
+              && attDb.member_active === 1
+            if (passed) {
+              readback = {
+                role: 'member',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  shift_id: attDb.shift_id,
+                  registration_id: attDb.registration_id,
+                  staffing_segment_id: attDb.staffing_segment_id,
+                  member_id: attDb.user_id,
+                  operational_role: attDb.operational_role,
+                  admin_proxy_hidden: 1,
+                },
+                source: 'Independent PostgreSQL readback confirms Member registration, manually_assigned host role, exact K02 segment binding, eligible shift status, and non-admin permission.',
+              }
+            } else {
+              readback = {
+                role: 'member',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { shift_id: shiftId, registration_id: regId, db: attDb },
+                source: `PostgreSQL ATT-01 readback mismatch: ${JSON.stringify(attDb)}`,
+              }
+            }
+          } else {
+            readback = {
+              role: 'member',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-execution independent PostgreSQL readback requires valid ATT-01 browser assignment evidence.',
+            }
+          }
+        }
+        if (titleCaseId === 'RESPONSIVE-OPERATIONAL') {
+          const observedIdentity = observation?.fixture_identity
+          const memberId = observedIdentity?.member_id
+          const systemPermission = observedIdentity?.system_permission
+          const screensVerified = observedIdentity?.screens_verified
+          const viewportsVerified = observedIdentity?.viewports_verified
+          const loginRedirects = observedIdentity?.login_redirects
+          const expectedMemberId = options.browserFixtures?.actors?.member?.businessUserId
+          const agencyId = options.browserFixtures?.agencyId
+          const hadOperationalRedirect = (observation?.responses ?? []).some(res =>
+            ['/calendar', '/swaps', '/workforce', '/reports'].includes(res.route)
+            && res.status >= 300 && res.status < 400
+          )
+          const validInputs = typeof memberId === 'string' && memberId === expectedMemberId
+            && systemPermission === 'member'
+            && screensVerified === 4
+            && viewportsVerified === 4
+            && loginRedirects === 0
+            && !hadOperationalRedirect
+          if (uiStatus === 'PASS' && validInputs && options.databaseContainer && options.browserFixtures) {
+            const respDb = JSON.parse(readDatabase(
+              options.databaseContainer,
+              `SELECT jsonb_build_object(
+                'member_id', u.id,
+                'system_permission', u.system_permission,
+                'user_status', u.status,
+                'active_membership_count', (SELECT count(*)::integer FROM private.rc19_business_user_agency_memberships m WHERE m.business_user_id=u.id AND m.agency_id=${sqlLiteral(agencyId)}::uuid AND m.status='active' AND m.effective_from<=statement_timestamp() AND (m.effective_until IS NULL OR m.effective_until>statement_timestamp()))
+              )::text FROM public.business_users u WHERE u.id=${sqlLiteral(expectedMemberId)}`
+            ))
+            const passed = Boolean(respDb)
+              && respDb.member_id === expectedMemberId
+              && respDb.system_permission === 'member'
+              && respDb.user_status === 'active'
+              && respDb.active_membership_count === 1
+            if (passed) {
+              readback = {
+                role: 'member',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  member_id: respDb.member_id,
+                  system_permission: respDb.system_permission,
+                  screens_verified: 4,
+                  viewports_verified: 4,
+                  login_redirects: 0,
+                },
+                source: 'Read-only independent PostgreSQL readback confirms active Member account and agency membership authorizing operational workspace reads without redirects across 4 routes x 4 viewports.',
+              }
+            } else {
+              readback = {
+                role: 'member',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { member_id: memberId, db: respDb },
+                source: `PostgreSQL RESPONSIVE-OPERATIONAL readback mismatch: ${JSON.stringify(respDb)}`,
+              }
+            }
+          } else {
+            readback = {
+              role: 'member',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Read-only PostgreSQL contract check requires verified continuous Member session across 4 screens x 4 viewports with zero login redirects.',
+            }
+          }
+        }
         const expectedReportId = typeof observation?.fixture_identity?.report_id === 'string'
           ? observation.fixture_identity.report_id : null
         const failureCauseClassification = uiStatus === 'FAIL'
