@@ -487,7 +487,8 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
               role: 'leader',
               status: passed ? 'passed' : 'failed',
               matches_expected: passed,
-              fixture_identity: { ...obs, db: d05Db },
+              fixture_identity: obs,
+              database_counts: d05Db,
               source: 'Scoped D05 browser evidence: independently matches both exact active Auth/business identities and fixture Agency memberships, active Brand, and observed HTTP 403 for both roles. Not full D05 replacement lifecycle.',
             }
           } else {

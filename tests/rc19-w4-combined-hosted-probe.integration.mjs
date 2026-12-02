@@ -1328,7 +1328,11 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         const { executeGalleryTemporalClosure } = await import('./rc19-w4-combined-temporal-closure.mjs')
         galleryTemporal = await executeGalleryTemporalClosure({ pool, marker, shift, segment: thirdStaffingSegment,
           assignment: k03Assignment, member, administrator, outsider, resolveUser, adapter: photoAdapter,
-          runtimeUrl, anonKey, awaitBoundary: awaitDatabaseBoundary, stage: value => { executionStage = value } })
+          runtimeUrl, anonKey, awaitBoundary: awaitDatabaseBoundary,
+          // Strict K02 is ten real minutes, unlike the two-minute scoped fixture.
+          // Allow the boundary wait to span K02 plus 30s, without moving K03 or its end.
+          initialBoundaryWaitMs: strictTemporalRequested ? 630_000 : 150_000,
+          stage: value => { executionStage = value } })
       }
     } finally {
       if (oldFlags.feature === undefined) delete process.env.FEATURE_SELF_ATTENDANCE_PHOTO
