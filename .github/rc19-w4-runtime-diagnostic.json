@@ -1,11 +1,11 @@
 {
-  "mode": "bounded-runtime-diagnostic",
-  "strict_temporal_acceptance": false,
+  "mode": "strict-temporal-acceptance",
+  "strict_temporal_acceptance": true,
   "reviewed": true,
-  "application_sha": "d3f3cd4cc9d28971bbe25af038371a467d9fab90",
-  "harness_sha": "d73d76f2a4edc4e4c6a5b9d0a6f021592dc68679",
+  "application_sha": "69d1009bdf79a3d79a11eb19a940f2567d481e5e",
+  "harness_sha": "cafc3fdca732c3c115b8d8bbb73fe1de7d07f76a",
   "browser_uat_requested": false,
-  "targeted_batch": "SWAP_EXPIRY_CRON_ONLY",
+  "targeted_batch": "",
   "browser_grep": "",
-  "acceptance_id": "RC19-W4-EXPIRY-CRON-DELIVERY-20261202"
+  "acceptance_id": "RC19-W4-STRICT-K03-BOUNDARY-REPAIR-20261202"
 }
