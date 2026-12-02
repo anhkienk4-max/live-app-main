@@ -1,11 +1,11 @@
 {
-  "mode": "bounded-runtime-diagnostic",
-  "strict_temporal_acceptance": false,
+  "mode": "strict-temporal-acceptance",
+  "strict_temporal_acceptance": true,
   "reviewed": true,
   "application_sha": "a693582d4408f1b7f7734599a463db47245d2520",
-  "harness_sha": "291f69645714fd8f5396824c30d42c04328c4646",
+  "harness_sha": "db99bff2f484c366f02ec10b8df9fd0d13a0cf6e",
   "browser_uat_requested": false,
-  "targeted_batch": "SWAP_ROLLBACK_COMPATIBILITY_ONLY",
+  "targeted_batch": "",
   "browser_grep": "",
-  "acceptance_id": "RC19-W4-RECOVERY-AFTER-PREPARING-20261201"
+  "acceptance_id": "RC19-W4-STRICT-TEMPORAL-RETRY-20261202"
 }
