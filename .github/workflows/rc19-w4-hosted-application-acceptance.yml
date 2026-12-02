@@ -199,6 +199,8 @@ jobs:
           if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
             install -D tests/rc19-w4-combined-hosted-probe.integration.mjs "$app_dir/tests/rc19-w4-combined-hosted-probe.integration.mjs"
             install -D tests/rc19-w4-combined-session.mjs "$app_dir/tests/rc19-w4-combined-session.mjs"
+            install -D tests/rc19-w4-combined-session.test.mjs "$app_dir/tests/rc19-w4-combined-session.test.mjs"
+            install -D tests/rc19-w4-combined-shift-boundary.test.mjs "$app_dir/tests/rc19-w4-combined-shift-boundary.test.mjs"
             install -D tests/rc19-w4-combined-shift-boundary.mjs "$app_dir/tests/rc19-w4-combined-shift-boundary.mjs"
             if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
               install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
@@ -1514,7 +1516,7 @@ jobs:
               for checked_module in tests/rc19-w4-combined-session.mjs tests/rc19-w4-combined-hosted-probe.integration.mjs tests/rc19-w4-combined-shift-boundary.mjs tests/rc19-w4-combined-payroll-browser.mjs tests/rc19-w4-combined-temporal-closure.mjs tests/rc19-w4-pass-swap-overnight.integration.mjs tests/rc19-w4-combined-strict-temporal-pass-swap.mjs; do
                 node --check "$checked_module"
               done
-              node --test "$GITHUB_WORKSPACE/tests/rc19-w4-combined-shift-boundary.test.mjs" "$GITHUB_WORKSPACE/tests/rc19-w4-combined-session.test.mjs"
+              node --test tests/rc19-w4-combined-shift-boundary.test.mjs tests/rc19-w4-combined-session.test.mjs
             fi
             export RC19_W4_TEMPORAL_EVIDENCE_DIR="$RUNNER_TEMP/rc19-w4-combined-evidence"
             mkdir -p "$RC19_W4_TEMPORAL_EVIDENCE_DIR"
