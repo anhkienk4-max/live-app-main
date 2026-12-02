@@ -1250,7 +1250,7 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
             const repDb = JSON.parse(readDatabase(
               options.databaseContainer,
               `SELECT jsonb_build_object(
-                'agency_active', (SELECT count(*)::integer FROM public.agencies a WHERE a.id=${sqlLiteral(agencyId)}::uuid AND a.status='active'),
+                'agency_active', (SELECT count(*)::integer FROM private.rc19_agencies a WHERE a.id=${sqlLiteral(agencyId)}::uuid AND a.is_active=true),
                 'brand_active', (SELECT count(*)::integer FROM public.brands b WHERE b.id=${sqlLiteral(brandId)} AND b.status='active'),
                 'admin_active', (SELECT count(*)::integer FROM public.business_users u WHERE u.id=${sqlLiteral(adminId)} AND u.system_permission='admin' AND u.status='active'),
                 'leader_active', (SELECT count(*)::integer FROM public.business_users u WHERE u.id=${sqlLiteral(leaderId)} AND u.system_permission='leader' AND u.status='active'),
@@ -1308,8 +1308,8 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
               `SELECT jsonb_build_object(
                 'shift_exists', (SELECT count(*)::integer FROM public.shifts s WHERE s.id=${sqlLiteral(shiftId)} AND s.deleted_at IS NULL),
                 'member_active', (SELECT count(*)::integer FROM public.business_users u WHERE u.id=${sqlLiteral(memberId)} AND u.system_permission='member' AND u.status='active'),
-                'rogue_grant_count', (SELECT count(*)::integer FROM public.media_viewer_grants g WHERE g.shift_id='shift_test' AND g.revoked_at IS NULL),
-                'member_publish_session_count', (SELECT count(*)::integer FROM public.media_publish_sessions m WHERE m.shift_id=${sqlLiteral(shiftId)} AND m.publisher_user_id=${sqlLiteral(memberId)} AND m.status='active')
+                'rogue_grant_count', (SELECT count(*)::integer FROM public.media_viewer_grants g WHERE g.shift_id='shift_test' AND g.active=true),
+                'member_publish_session_count', (SELECT count(*)::integer FROM public.media_publish_sessions m WHERE m.shift_id=${sqlLiteral(shiftId)} AND m.publisher_business_user_id=${sqlLiteral(memberId)} AND m.status='active')
               )::text`
             ))
             const passed = l08Db.shift_exists === 1 && l08Db.member_active === 1

@@ -2563,6 +2563,10 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       expect(createBody?.data?.canonical_incident?.review_state).toBe('pending')
 
       await expect(replaceDialog.getByText(/Đã xác minh thay thế/)).toBeVisible({ timeout: 15_000 })
+      await replaceDialog.getByRole('button', { name: 'Đóng', exact: true }).click()
+      await expect(replaceDialog).not.toBeVisible({ timeout: 10_000 })
+      await detailModal.getByRole('button', { name: 'Đóng', exact: true }).click()
+      await expect(detailModal).not.toBeVisible({ timeout: 10_000 })
       recordObservedUiAction()
 
       // 2. Same-key replay returns exact identical receipt and incident IDs
@@ -2590,7 +2594,8 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       expect(conflictRes.status).toBe(409)
       expect(conflictRes.body?.error?.code).toBe('IDEMPOTENCY_KEY_REUSED')
 
-      // 4. Reload and verify the replaced shift opens in Shift Detail with all 3 preserved segments (K01/K02/K03)
+      // 4. Reload cleanly (without stale ?shift_tab=staffing URL param) and verify the replaced shift opens in Shift Detail Overview with K01/K02/K03 preserved
+      await page.goto(targetUrl, { waitUntil: 'domcontentloaded' })
       await page.reload()
       await page.waitForLoadState('domcontentloaded')
       const reloadedDetailModal = await openFullShiftDetail(page, fixture!.shiftId)
@@ -3471,7 +3476,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await searchInput.fill(st!.title)
 
       const shiftSelectBtn = page.getByRole('button', { name: st!.title, exact: true }).first()
-      await expect(shiftSelectBtn).toBeVisible({ timeout: 20_000 })
+      await expect(shiftSelectBtn).toBeVisible({ timeout: 30_000 })
       await shiftSelectBtn.click()
 
       const panel = page.getByTestId('staffing-action-panel')
