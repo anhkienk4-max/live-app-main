@@ -833,6 +833,32 @@ test('Drive probe is admin-only, feature-disabled by default, rate-limited, audi
   assert.equal(calls, 0)
 })
 
+test('Drive probe cannot return PASS without a matching persisted audit completion receipt', async () => {
+  const bytes = new TextEncoder().encode('ADA Ops RC19 synthetic Drive probe. No business or personal data.\n')
+  for (const mode of ['metadata', 'upload_readback'] as const) {
+    for (const fault of ['missing', 'wrong_id', 'wrong_status', 'wrong_checksum', 'wrong_completed_at', 'error'] as const) {
+      const storageState = probeStorage(bytes)
+      const dbState = probeClient(true, fault)
+      const handler = createOperationalStorageDriveProbeHandler({
+        env: { RC19_STORAGE_DRIVE_PROBE_ENABLED: 'true' },
+        createClient: () => dbState.client,
+        resolveUser: async () => ({ id: 'admin-auth', systemPermission: 'admin', businessUserId: 'admin' }),
+        storage: storageState.storage as never,
+        verifyPrivateFolderAcl: async () => {},
+      })
+      const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' },
+        body: JSON.stringify({ mode }),
+      }))
+      assert.equal(response.status, 503, mode + ':' + fault)
+      assert.deepEqual(await response.json(), { ok: false, error: { code: 'STORAGE_PROBE_AUDIT_WRITE_FAILED' } })
+      assert.equal(dbState.updated.length, 1)
+      assert.equal(storageState.uploads, mode === 'upload_readback' ? 1 : 0)
+      assert.equal(storageState.deletes, mode === 'upload_readback' ? 1 : 0)
+    }
+  }
+})
+
 test('Drive probe fails closed without reading or trashing unverified provider metadata even when bytes match', async () => {
   const bytes = new TextEncoder().encode('ADA Ops RC19 synthetic Drive probe. No business or personal data.\n')
   for (const metadataOverride of [
@@ -1098,19 +1124,33 @@ function scheduleClient() {
   return { db: db as unknown as SupabaseClient, rows }
 }
 
-function probeClient(allowed: boolean) {
+function probeClient(allowed: boolean, receiptFault?: 'missing' | 'wrong_id' | 'wrong_status' | 'wrong_checksum' | 'wrong_completed_at' | 'error') {
   const updated: Array<Record<string, unknown>> = []
   const client = {
     async rpc(name: string) { assert.equal(name, 'claim_operational_storage_drive_probe_rate_limit'); return { data: allowed, error: null } },
     from(table: string) {
       assert.equal(table, 'operational_storage_drive_probe_runs')
       let payload: Record<string, unknown> = {}
+      let updating = false
+      const filters: Array<[string, unknown]> = []
       const query = {
         insert(value: Record<string, unknown>) { payload = value; return query },
-        update(value: Record<string, unknown>) { updated.push(value); payload = value; return query },
+        update(value: Record<string, unknown>) { updating = true; updated.push(value); payload = value; return query },
         select() { return query },
-        eq() { return query },
-        async single() { return { data: { id: 'run-1', ...payload }, error: null } },
+        eq(column: string, value: unknown) { filters.push([column, value]); return query },
+        async single() {
+          if (updating) {
+            assert.deepEqual(filters, [['id', 'run-1'], ['status', 'started']])
+            if (receiptFault === 'missing') return { data: null, error: null }
+            if (receiptFault === 'error') return { data: null, error: { code: 'PGRST116' } }
+            const override = receiptFault === 'wrong_id' ? { id: 'foreign-run' }
+              : receiptFault === 'wrong_status' ? { status: 'started' }
+                : receiptFault === 'wrong_checksum' ? { checksum_sha256: 'bad' }
+                  : receiptFault === 'wrong_completed_at' ? { completed_at: null } : {}
+            return { data: { id: 'run-1', ...payload, ...override }, error: null }
+          }
+          return { data: { id: 'run-1', ...payload }, error: null }
+        },
       }
       return query
     },

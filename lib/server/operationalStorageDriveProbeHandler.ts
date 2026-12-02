@@ -184,7 +184,7 @@ export function createOperationalStorageDriveProbeHandler(dependencies: {
       }
 
       const passed = errorCode === null
-      const saved = await client.from('operational_storage_drive_probe_runs').update({
+      const auditFields = {
         status: passed ? 'passed' : 'failed',
         provider_file_id: providerFileId,
         provider_parent_id: providerParentId,
@@ -193,9 +193,21 @@ export function createOperationalStorageDriveProbeHandler(dependencies: {
         readback_verified: readbackVerified,
         cleanup_status: cleanupStatus,
         error_code: errorCode,
-        completed_at: new Date().toISOString(),
-      }).eq('id', runId)
-      if (saved.error) throw new Error('STORAGE_PROBE_AUDIT_WRITE_FAILED')
+      }
+      const completedAt = new Date().toISOString()
+      // PostgREST may return success for an update affecting zero rows.
+      // Require one returned receipt for this started run, with matching evidence.
+      const saved = await client.from('operational_storage_drive_probe_runs')
+        .update({ ...auditFields, completed_at: completedAt })
+        .eq('id', runId).eq('status', 'started')
+        .select('id,' + Object.keys(auditFields).join(',') + ',completed_at').single()
+      const receipt = saved.data as Record<string, unknown> | null
+      if (saved.error || !receipt || receipt.id !== runId
+        || Object.entries(auditFields).some(([key, value]) => receipt[key] !== value)
+        || typeof receipt.completed_at !== 'string'
+        || Date.parse(receipt.completed_at) !== Date.parse(completedAt)) {
+        throw new Error('STORAGE_PROBE_AUDIT_WRITE_FAILED')
+      }
 
       return Response.json({
         ok: passed,
