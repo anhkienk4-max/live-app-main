@@ -2170,7 +2170,7 @@ jobs:
                synthetic_users,authorization,browser_uat,
                cases:[.cases[]|{case_id,status,evidence_scope}],
                business_cases:[.business_cases[]|{case_id,status,actor:{role:.actor.role,scope_key:.actor.scope_key},expected:.expected.result,actual:{rpc_code:.actual.rpc_code,diagnostics:.actual.diagnostics},database_readback:{status:.database_readback.status,matches_expected:.database_readback.matches_expected}}],
-               browser_cases:[.browser_cases[]|{case_id,status,actor:{role:.actor.role,auth_user_id:.actor.auth_user_id,business_user_id:.actor.business_user_id,fixture_identity:.actor.fixture_identity},actual:{expected_route:.actual.expected_route,actual_route:.actual.actual_route,response_statuses:.actual.response_statuses,locator_failure_class:.actual.locator_failure_class,failure_evidence:.actual.failure_evidence,cause_classification:.actual.cause_classification},database_readback:{status:.database_readback.status,matches_expected:.database_readback.matches_expected},browser_interaction:{performed:.browser_interaction.performed,authenticated:.browser_interaction.authenticated,interaction_count:.browser_interaction.interaction_count,status:.browser_interaction.status}}],
+               browser_cases:[.browser_cases[]|{case_id,status,actor:{role:.actor.role,auth_user_id:.actor.auth_user_id,business_user_id:.actor.business_user_id,fixture_identity:.actor.fixture_identity},actual:{expected_route:.actual.expected_route,actual_route:.actual.actual_route,response_statuses:.actual.response_statuses,locator_failure_class:.actual.locator_failure_class,failure_evidence:.actual.failure_evidence,cause_classification:.actual.cause_classification},database_readback:{status:.database_readback.status,matches_expected:.database_readback.matches_expected},negative_authorization:{tested:.negative_authorization.tested,passed:.negative_authorization.passed},browser_interaction:{performed:.browser_interaction.performed,authenticated:.browser_interaction.authenticated,interaction_count:.browser_interaction.interaction_count,status:.browser_interaction.status}}],
                fixtures:{authenticated_users:.fixtures.authenticated_users,brands:.fixtures.brands,
                  platforms:.fixtures.platforms,parent_shifts:.fixtures.parent_shifts,
                  staffing_segments:.fixtures.staffing_segments,canonical_assignments:.fixtures.canonical_assignments,
@@ -2471,6 +2471,14 @@ jobs:
                 ([.browser_cases[].case_id] | sort) == ["D04","D05"] and
                 all(.browser_cases[]; .status == "PASS" and .browser_interaction.authenticated == true and
                   .browser_interaction.interaction_count > 0 and .database_readback.status == "passed" and .database_readback.matches_expected == true) and
+                ([.browser_cases[] | select(.case_id == "D05" and
+                  .negative_authorization.tested == true and .negative_authorization.passed == true and
+                  .actor.fixture_identity.member_capability_role == "member" and .actor.fixture_identity.leader_capability_role == "leader" and
+                  .actor.fixture_identity.member_payroll_denied == 403 and .actor.fixture_identity.leader_payroll_denied == 403 and
+                  (.actor.fixture_identity.member_auth_user_id | type == "string" and length > 0) and
+                  (.actor.fixture_identity.leader_auth_user_id | type == "string" and length > 0) and
+                  .actor.fixture_identity.member_auth_user_id != .actor.fixture_identity.leader_auth_user_id and
+                  .actor.fixture_identity.member_business_user_id != .actor.fixture_identity.leader_business_user_id)] | length) == 1 and
                 ([.cases[] | select(.case_id == "delta-d04-standalone-incident-workflow" and .status == "PASS" and
                   .actual.rpc_code == "D04_STANDALONE_OK" and (.actual.diagnostics.roles | sort) == ["host","support","technical"] and
                   .actual.diagnostics.exact_rows == 3 and .actual.diagnostics.confirmed == 2 and .actual.diagnostics.rejected == 1 and
