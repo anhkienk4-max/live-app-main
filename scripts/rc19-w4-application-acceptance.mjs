@@ -456,45 +456,46 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
           }
         }
         if (titleCaseId === 'D05') {
-          if (uiStatus === 'PASS' && options.databaseContainer && options.browserFixtures) {
-            const agencyId = options.browserFixtures.agencyId
-            const brandId = options.browserFixtures.brandId
-            const d05Db = JSON.parse(readDatabase(
-              options.databaseContainer,
+          const obs = observation?.fixture_identity ?? {}
+          const fixture = options.browserFixtures
+          const member = fixture?.actors?.member
+          const leader = fixture?.actors?.leader
+          const validInputs = Boolean(fixture && member && leader
+            && typeof fixture.agencyId === 'string' && typeof fixture.brandId === 'string'
+            && typeof fixture.runtimeMarker === 'string'
+            && member.businessUserId !== leader.businessUserId
+            && obs.member_business_user_id === member.businessUserId
+            && obs.leader_business_user_id === leader.businessUserId
+            && obs.member_auth_user_id === member.authUserId
+            && obs.leader_auth_user_id === leader.authUserId
+            && obs.member_capability_role === 'member' && obs.leader_capability_role === 'leader'
+            && obs.member_payroll_denied === 403 && obs.leader_payroll_denied === 403
+            && obs.agency_id === fixture.agencyId && obs.brand_id === fixture.brandId
+            && observation?.negative_authorization_tested === true
+            && observation?.negative_authorization_passed === true)
+          if (uiStatus === 'PASS' && options.databaseContainer && validInputs) {
+            const { agencyId, brandId, runtimeMarker } = fixture
+            const actorCount = (actor, permission) => `(SELECT count(*)::integer FROM public.business_users u WHERE u.id=${sqlLiteral(actor.businessUserId)} AND u.auth_user_id::text=${sqlLiteral(actor.authUserId)} AND u.system_permission=${sqlLiteral(permission)} AND u.status='active' AND u.account_status='active' AND u.deleted_at IS NULL AND u.archived_at IS NULL AND EXISTS (SELECT 1 FROM private.rc19_business_user_agency_memberships m WHERE m.business_user_id=u.id AND m.agency_id=${sqlLiteral(agencyId)}::uuid AND m.status='active' AND m.revoked_at IS NULL AND m.source_version=${sqlLiteral(runtimeMarker)} AND (m.effective_from IS NULL OR m.effective_from<=statement_timestamp()) AND (m.effective_until IS NULL OR m.effective_until>statement_timestamp())))`
+            const d05Db = JSON.parse(readDatabase(options.databaseContainer,
               `SELECT jsonb_build_object(
-                'agency_active', (SELECT count(*)::integer FROM private.rc19_business_user_agency_memberships m WHERE m.agency_id=${sqlLiteral(agencyId)}::uuid AND m.status='active' AND (m.effective_from IS NULL OR m.effective_from<=statement_timestamp()) AND (m.effective_until IS NULL OR m.effective_until>statement_timestamp())),
+                'member_exact', ${actorCount(member, 'member')},
+                'leader_exact', ${actorCount(leader, 'leader')},
                 'brand_active', (SELECT count(*)::integer FROM public.brands b WHERE b.id=${sqlLiteral(brandId)} AND b.status='active')
-              )::text`
-            ))
-            const passed = d05Db.agency_active >= 1 && d05Db.brand_active >= 1
-            if (passed) {
-              readback = {
-                role: 'leader',
-                status: 'passed',
-                matches_expected: true,
-                fixture_identity: {
-                  member_scope: 'personal',
-                  leader_scope: 'management',
-                  brand_id: brandId,
-                  agency_id: agencyId,
-                },
-                source: 'Independent PostgreSQL readback confirms active canonical Agency membership in private.rc19_business_user_agency_memberships and active Brand scope.',
-              }
-            } else {
-              readback = {
-                role: 'leader',
-                status: 'failed',
-                matches_expected: false,
-                fixture_identity: { member_scope: 'personal', leader_scope: 'management', brand_id: brandId, agency_id: agencyId, db: d05Db },
-                source: `PostgreSQL D05 readback mismatch: ${JSON.stringify(d05Db)}`,
-              }
+              )::text`))
+            const passed = d05Db.member_exact === 1 && d05Db.leader_exact === 1 && d05Db.brand_active === 1
+            readback = {
+              role: 'leader',
+              status: passed ? 'passed' : 'failed',
+              matches_expected: passed,
+              fixture_identity: { ...obs, db: d05Db },
+              source: 'Scoped D05 browser evidence: independently matches both exact active Auth/business identities and fixture Agency memberships, active Brand, and observed HTTP 403 for both roles. Not full D05 replacement lifecycle.',
             }
           } else {
             readback = {
               role: 'leader',
               status: 'not_asserted_by_browser_suite',
               matches_expected: false,
-              source: 'Post-submission independent PostgreSQL readback requires disposable database execution and fixture context.',
+              source: 'D05 requires both exact fixture actors, verified capability roles, observed 403 denials, matching Agency/Brand and disposable PostgreSQL readback.',
             }
           }
         }
