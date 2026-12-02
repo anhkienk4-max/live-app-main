@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "91988a432eac3d6e677fd81263b92d8d4b6077ee",
+    "head": "85c71607b6531101333b07d61b7b13ac0fd2dba2",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -130,11 +130,11 @@
         "app": 103,
         "components": 202,
         "lib": 317,
-        "scripts": 211,
+        "scripts": 213,
         "supabase": 192,
-        "tests": 488
+        "tests": 490
       },
-      "total": 1513
+      "total": 1517
     },
     "tests": {
       "files": [
@@ -415,6 +415,8 @@
         "tests/rc19-w4-payroll-browser-csv.test.ts",
         "tests/rc19-w4-production-cli-migration-runner.test.ts",
         "tests/rc19-w4-raw-historical-receipts.test.ts",
+        "tests/rc19-w4-retained-artifacts.test.ts",
+        "tests/rc19-w4-rollback-client-source.test.ts",
         "tests/rc19-w4-segment-aware-pass-swap-contract.test.ts",
         "tests/rc19-w4-segment-aware-pass-swap-frontend.test.ts",
         "tests/rc19-w4-staffing-conflict-api.test.ts",
@@ -497,7 +499,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 358
+      "count": 360
     },
     "migrations": {
       "files": [
@@ -677,5 +679,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-02T17:11:31Z"
+  "synced_at": "2026-12-02T17:20:11Z"
 }
