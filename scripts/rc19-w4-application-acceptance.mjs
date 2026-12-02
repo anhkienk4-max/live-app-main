@@ -108,7 +108,7 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
         const uiStatus = testItem.status === 'expected' && lastResult?.status === 'passed' ? 'PASS'
           : testItem.status === 'skipped' || testItem.expectedStatus === 'skipped' ? 'NOT RUN' : 'FAIL'
         const normalizedCaseTitle = specItem.title.replace(/^browser:/iu, '')
-        const titleCaseId = normalizedCaseTitle.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D04-MANAGER|D08-DETAIL|D07-D09-PRIVACY|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1]
+        const titleCaseId = normalizedCaseTitle.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|REP-[A-Z0-9-]+|SWAP-\d+|D04-MANAGER|D08-DETAIL|D07-D09-PRIVACY|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1]
         const observation = readCaseEvidence(lastResult, {
           testId: specItem.id,
           projectName: testItem.projectName ?? '',
@@ -1296,12 +1296,13 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
           const shiftId = typeof obs.shift_id === 'string' ? obs.shift_id : null
           const memberId = typeof obs.member_id === 'string' ? obs.member_id : null
           const expectedMemberId = options.browserFixtures?.actors?.member?.businessUserId
+          const memberPublishDenied = Number(obs.member_publish_denied)
           if (uiStatus === 'PASS' && options.databaseContainer && options.browserFixtures
             && shiftId === options.browserFixtures.shiftA
             && memberId === expectedMemberId
             && Number(obs.anon_denied_status) === 401
             && Number(obs.invalid_token_denied) === 1
-            && Number(obs.member_publish_denied) === 403) {
+            && [403, 503].includes(memberPublishDenied)) {
             const l08Db = JSON.parse(readDatabase(
               options.databaseContainer,
               `SELECT jsonb_build_object(
@@ -1323,9 +1324,9 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                   member_id: memberId,
                   anon_denied_status: 401,
                   invalid_token_denied: 1,
-                  member_publish_denied: 403,
+                  member_publish_denied: memberPublishDenied,
                 },
-                source: 'Independent PostgreSQL readback confirms 401/403 direct media auth denials created zero rogue viewer grants or unauthorized publisher sessions.',
+                source: 'Independent PostgreSQL readback confirms 401/403/503 direct media auth denials created zero rogue viewer grants or unauthorized publisher sessions.',
               }
             } else {
               readback = {
