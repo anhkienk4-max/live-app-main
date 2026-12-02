@@ -1,3 +1,4 @@
+import { synchronizeCombinedSession } from './rc19-w4-combined-session.mjs'
 // Integration diagnostic overlay of 4381142b: actor credential handoff (runtime only), RPC event IDs, optimistic version and deterministic approved interval. Original lane source unchanged.
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
@@ -474,23 +475,10 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     const sessions = new Map([creator, administrator, leader, member, outsider, otherLeader, segmentMember, replacementMember]
       .map(actor => [actor.token, actor.client]))
     const allActors = [creator, administrator, leader, member, outsider, otherLeader, segmentMember, replacementMember]
-    const refreshActorSession = async actor => {
-      const current = await actor.client.auth.getSession()
-      if (!current.error && current.data.session?.expires_at * 1000 > Date.now() + 5 * 60_000) return
-      const previousToken = actor.token
-      const signedIn = await actor.client.auth.signInWithPassword({ email: actor.email, password: actor.password })
-      assert.ifError(signedIn.error)
-      const token = signedIn.data.session?.access_token
-      assert.ok(token, 'COMBINED_STRICT_GOTRUE_RELOGIN_REQUIRED')
-      const verified = await actor.client.auth.getUser(token)
-      assert.ifError(verified.error)
-      assert.equal(verified.data.user?.id, actor.authUserId, 'COMBINED_STRICT_GOTRUE_RELOGIN_IDENTITY_MISMATCH')
-      sessions.delete(previousToken)
-      actor.token = token
-      sessions.set(token, actor.client)
-    }
+    const sessionIdentityEvidence = []
     const ensureFreshSessions = async () => {
-      if (strictTemporalRequested) await Promise.all(allActors.map(refreshActorSession))
+      if (!strictTemporalRequested) return
+      sessionIdentityEvidence.push(...await Promise.all(allActors.map(actor => synchronizeCombinedSession(actor, sessions))))
     }
     const resolveUser = async request => {
       const token = request.headers.get('authorization')?.replace(/^Bearer\s+/iu, '')
@@ -1010,6 +998,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.deepEqual(afterDeniedLiveMutation.rows,
       [{ live_link: browserEvidence.liveUrl, version: liveLinkVersion }], 'COMBINED_LIVE_LINK_DENIAL_DID_NOT_ROLL_BACK')
 
+    await ensureFreshSessions()
     executionStage = 'authenticated_attendance_check_in_out'
     const oldFlags = { feature: process.env.FEATURE_SELF_ATTENDANCE_PHOTO, storage: process.env.FILE_STORAGE_ENABLED, review: process.env.FEATURE_SELF_ATTENDANCE_REVIEW }
     process.env.FEATURE_SELF_ATTENDANCE_PHOTO = 'true'
@@ -1982,6 +1971,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         status:'PASS',harness_sha:harnessSha,job_budget_minutes:330,
         job_started_at:new Date(Number(process.env.RC19_W4_ACCEPTANCE_JOB_STARTED_AT_MS)).toISOString(),
         fixture_clock_at:new Date(fixtureClock).toISOString(),runtime_health_checks:runtimeHealthChecks,
+        session_identity_checks:sessionIdentityEvidence,
         shift:{id:shift.id,start_at:staffingSegment.start_at,end_at:scheduledEnd.toISOString(),segment_postgres_readback:segmentPgReadback.rows},
         status_boundary:shiftStatusBoundaryEvidence,
         pass_swap:strictTemporalPassSwapEvidence,

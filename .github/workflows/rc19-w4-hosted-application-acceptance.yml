@@ -198,6 +198,7 @@ jobs:
           fi
           if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
             install -D tests/rc19-w4-combined-hosted-probe.integration.mjs "$app_dir/tests/rc19-w4-combined-hosted-probe.integration.mjs"
+            install -D tests/rc19-w4-combined-session.mjs "$app_dir/tests/rc19-w4-combined-session.mjs"
             install -D tests/rc19-w4-combined-shift-boundary.mjs "$app_dir/tests/rc19-w4-combined-shift-boundary.mjs"
             if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
               install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
@@ -1510,10 +1511,10 @@ jobs:
             fi
             export RC19_W4_TEMPORAL_APPLICATION_SHA="$EXPECTED_APPLICATION_SHA"
             if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
-              for checked_module in tests/rc19-w4-combined-hosted-probe.integration.mjs tests/rc19-w4-combined-shift-boundary.mjs tests/rc19-w4-combined-payroll-browser.mjs tests/rc19-w4-combined-temporal-closure.mjs tests/rc19-w4-pass-swap-overnight.integration.mjs tests/rc19-w4-combined-strict-temporal-pass-swap.mjs; do
+              for checked_module in tests/rc19-w4-combined-session.mjs tests/rc19-w4-combined-hosted-probe.integration.mjs tests/rc19-w4-combined-shift-boundary.mjs tests/rc19-w4-combined-payroll-browser.mjs tests/rc19-w4-combined-temporal-closure.mjs tests/rc19-w4-pass-swap-overnight.integration.mjs tests/rc19-w4-combined-strict-temporal-pass-swap.mjs; do
                 node --check "$checked_module"
               done
-              node --test "$GITHUB_WORKSPACE/tests/rc19-w4-combined-shift-boundary.test.mjs"
+              node --test "$GITHUB_WORKSPACE/tests/rc19-w4-combined-shift-boundary.test.mjs" "$GITHUB_WORKSPACE/tests/rc19-w4-combined-session.test.mjs"
             fi
             export RC19_W4_TEMPORAL_EVIDENCE_DIR="$RUNNER_TEMP/rc19-w4-combined-evidence"
             mkdir -p "$RC19_W4_TEMPORAL_EVIDENCE_DIR"
@@ -1680,6 +1681,8 @@ jobs:
                   (. as $root | ([.strict_temporal.actual_postgres_readback[]|select(.staff_id==$root.actor_business_user_ids.member)|.worked_seconds]|add) as $own_seconds |
                     .strict_temporal.payroll_reconciliation.browser_payroll.own_payslip_net_vnd==$own_seconds*100) and
                   .strict_temporal.payroll_reconciliation.browser_payroll.negative_authorization.member_export==403 and
+                  (.strict_temporal.session_identity_checks|length)>=8 and
+                  all(.strict_temporal.session_identity_checks[];.gotrue_identity_verified==true and .expires_at>.verified_at) and
                   (.strict_temporal.runtime_health_checks|length)>=1 and
                   all(.strict_temporal.runtime_health_checks[];.runtime_marker_matches==true and .next_login_http==200) and
                   .credentials_included==false
