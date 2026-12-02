@@ -2,10 +2,10 @@
   "mode": "strict-temporal-acceptance",
   "strict_temporal_acceptance": true,
   "reviewed": true,
-  "application_sha": "f349251fb811b029f220d69864409653e5c61563",
-  "harness_sha": "4fdc0c2fff0171a61be1157b80b4ca06330e1b19",
+  "application_sha": "706551fa1da8f4a155293c5715dc87ecf8de71a3",
+  "harness_sha": "793bf549b5d46c9b0f194b95e77e986cd70f00a5",
   "browser_uat_requested": false,
   "targeted_batch": "",
   "browser_grep": "",
-  "acceptance_id": "RC19-W4-STRICT-TEMPORAL-SESSION-RETRY-20261202"
+  "acceptance_id": "RC19-W4-STRICT-DEPENDENCY-RETRY-20261202"
 }
