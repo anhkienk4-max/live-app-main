@@ -3320,8 +3320,8 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       { name: 'reports', path: '/reports' },
     ]
 
-    await withAuthenticatedRole(browser, 'member', async (_page, context) => {
-      const preflight = await _page.evaluate(async () => {
+    await withAuthenticatedRole(browser, 'member', async (page, context) => {
+      const preflight = await page.evaluate(async () => {
         const res = await fetch('/api/rbac/capabilities', { credentials: 'same-origin', cache: 'no-store' })
         const body = await res.json().catch(() => null) as { ok?: boolean; role?: string } | null
         return { status: res.status, ok: body?.ok === true, role: body?.role ?? null }
@@ -3331,37 +3331,30 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       expect(preflight.role).toBe('member')
 
       let loginRedirects = 0
-      await _page.close().catch(() => undefined)
+      page.on('response', res => {
+        if (res.status() >= 300 && res.status() < 400 && /\/login(\?|$)/u.test(res.headers().location ?? '')) {
+          loginRedirects += 1
+        }
+      })
 
       for (const vp of viewports) {
-        const vpPage = await context.newPage()
-        observePage(vpPage, activeObservation)
-        vpPage.on('response', res => {
-          if (res.status() >= 300 && res.status() < 400 && /\/login(\?|$)/u.test(res.headers().location ?? '')) {
-            loginRedirects += 1
-          }
-        })
-        try {
-          await vpPage.setViewportSize({ width: vp.width, height: vp.height })
-          for (const screen of operationalScreens) {
-            await vpPage.goto(screen.path, { waitUntil: 'domcontentloaded' })
-            await expect(vpPage).not.toHaveURL(/\/login(\?|$)/)
-            await expect(vpPage.locator('main').first()).toBeVisible({ timeout: 20_000 })
+        await page.setViewportSize({ width: vp.width, height: vp.height })
+        for (const screen of operationalScreens) {
+          await page.goto(screen.path, { waitUntil: 'domcontentloaded' })
+          await expect(page).not.toHaveURL(/\/login(\?|$)/)
+          await expect(page.locator('main').first()).toBeVisible({ timeout: 20_000 })
 
-            const authCookies = (await context.cookies()).filter(c => /-auth-token(?:\.\d+)?$/u.test(c.name) && c.value.length > 0)
-            expect(authCookies.length).toBeGreaterThan(0)
+          const authCookies = (await context.cookies()).filter(c => /-auth-token(?:\.\d+)?$/u.test(c.name) && c.value.length > 0)
+          expect(authCookies.length).toBeGreaterThan(0)
 
-            const hasHorizontalScroll = await vpPage.evaluate(() => {
-              return document.documentElement.scrollWidth > document.documentElement.clientWidth
-            })
-            expect(hasHorizontalScroll).toBe(false)
+          const hasHorizontalScroll = await page.evaluate(() => {
+            return document.documentElement.scrollWidth > document.documentElement.clientWidth
+          })
+          expect(hasHorizontalScroll).toBe(false)
 
-            await vpPage.screenshot({
-              path: path.join(evidenceDir, `rc19-w4-responsive-auth-${screen.name}-${vp.name}-${vp.width}.png`),
-            })
-          }
-        } finally {
-          await vpPage.close().catch(() => undefined)
+          await page.screenshot({
+            path: path.join(evidenceDir, `rc19-w4-responsive-auth-${screen.name}-${vp.name}-${vp.width}.png`),
+          })
         }
       }
 
