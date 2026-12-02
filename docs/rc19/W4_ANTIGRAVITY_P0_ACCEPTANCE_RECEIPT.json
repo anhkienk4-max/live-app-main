@@ -1,6 +1,6 @@
 {
   "schema": "rc19-w4-antigravity-p0-acceptance-receipt/v1",
-  "generated_at_utc": "2026-12-02T05:52:35.320Z",
+  "generated_at_utc": "2026-12-02T08:02:25.828Z",
   "credentials_included": false,
   "single_run_pass_claimed": false,
   "master_checklist_promotion_claimed": false,
@@ -19,8 +19,8 @@
     ],
     "canonical_memory_modified": false,
     "integration_branch_modified": false,
-    "latest_code_sha": "72dc07d60f15db6a64462f2d975d9eabaab89f14",
-    "integration_observed_sha": "3040921d09990807bc711381bee2b8ee6cb4daa7",
+    "latest_code_sha": "48985d2be06e35c778b6b2e00da64db75437af47",
+    "integration_observed_sha": "706551fa1da8f4a155293c5715dc87ecf8de71a3",
     "branch_files_modified_since_base_sync": [
       "components/features/calendar/DayView.tsx",
       "components/features/reports/ReportOperationalNotesReview.tsx",
@@ -41,6 +41,19 @@
       "infra/media-poc/nginx-webrtc-whip-whep.conf.example",
       "docs/rc19/W4_LIVE_MONITORING_L01_L15_RUNTIME_RECEIPT.json",
       "docs/rc19/W4_ANTIGRAVITY_P0_ACCEPTANCE_RECEIPT.json"
+    ],
+    "clean_non_conflicting_additions": [
+      "app/api/media/health/route.ts",
+      "lib/server/mediaHealthHandler.ts",
+      "infra/media-poc/coturn-turnserver.conf.example",
+      "scripts/verify-deltac-wan-acceptance.mjs",
+      "docs/rc19/W4_WAN_DEPLOYMENT_RUNBOOK.md"
+    ],
+    "browser_acceptance_updates": [
+      "playwright.rc19-w4-hosted-acceptance.config.ts",
+      "e2e/rc19-w4-browser-acceptance.spec.ts",
+      "scripts/rc19-w4-application-acceptance.mjs",
+      "tests/rc19-w4-deltac-webrtc.test.ts"
     ]
   },
   "separate_runs": [
@@ -747,10 +760,538 @@
       "actual_wan_verified": false,
       "l13_direct_sql_hack_used": false,
       "l13_manual_pc_close_used": false
+    },
+    {
+      "run_label": "local_ops_chromium_90010_1",
+      "browser_engine": "chromium-1228",
+      "runtime_marker": "RC19_W4_APPLICATION_90010_1",
+      "application_sha": "cabc0d4bd18edf511454eb274a7311f76d8a2ac5",
+      "harness_sha": "cabc0d4bd18edf511454eb274a7311f76d8a2ac5",
+      "raw_artifact_retained_locally": true,
+      "raw_artifact_sha256": "939af18fe8c9ee57f7ad0a3e6b71a552983f1dddcd7f1764ecefb2ba335bc2e4",
+      "raw_artifact_bytes": 849639,
+      "backend_api_rpc_pass_count": 31,
+      "browser_uat_summary": {
+        "requested": true,
+        "ran": true,
+        "passed": false,
+        "authenticated": true,
+        "interaction_count": 36,
+        "expected": 7,
+        "skipped": 0,
+        "failed": 4,
+        "flaky": 1,
+        "suite_passed": false,
+        "status": "FAIL",
+        "blocker": null
+      },
+      "browser_cases": [
+        {
+          "case_id": "BROWSER-AUTH-01",
+          "status": "PASS",
+          "rpc_code": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "interaction_count": 2,
+          "fixture_identity": {
+            "auth_user_id": "9ce6d024-3cc9-4d1d-b9fd-9a7e95fa1283",
+            "business_user_id": "9ce6d024-3cc9-4d1d-b9fd-9a7e95fa1283"
+          }
+        },
+        {
+          "case_id": "CALENDAR-DETAIL-01",
+          "status": "PASS",
+          "rpc_code": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "interaction_count": 2,
+          "fixture_identity": {
+            "shift_id": "5bb0b7e9-e615-4275-aa95-08127a09bfff",
+            "staffing_segment_id": "f0288549-52cf-4478-a243-c03add521975",
+            "registration_id": "b88e90ee-e17c-49bf-a48b-0f80b0fdb776"
+          }
+        },
+        {
+          "case_id": "REPORT-WORKSPACE-01",
+          "status": "PASS",
+          "rpc_code": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "interaction_count": 3,
+          "fixture_identity": {
+            "brand_id": "20fd342b-c4b2-48bb-b2b2-c322e7f00835",
+            "agency_codes": "ada",
+            "report_ids": "599b3dd7-93f7-4ed3-a80e-a52d9bf8c4ac,944d5e7f-c973-442b-a542-0cf2aaa3538c",
+            "total": 2
+          }
+        },
+        {
+          "case_id": "SWAP-01",
+          "status": "PASS",
+          "rpc_code": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "interaction_count": 4,
+          "fixture_identity": {
+            "shift_id": "5bb0b7e9-e615-4275-aa95-08127a09bfff",
+            "staffing_segment_id": "f0288549-52cf-4478-a243-c03add521975",
+            "registration_id": "b88e90ee-e17c-49bf-a48b-0f80b0fdb776"
+          }
+        },
+        {
+          "case_id": "SWAP-03",
+          "status": "PASS",
+          "rpc_code": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "interaction_count": 4,
+          "fixture_identity": {
+            "shift_id": "5bb0b7e9-e615-4275-aa95-08127a09bfff",
+            "conflict_candidate_id": "8b3c8199-c44a-4f17-8fa5-c3dd7f8ddcdb",
+            "clear_candidate_id": "0fd573d7-eacc-4d96-8269-841113c09a14"
+          }
+        },
+        {
+          "case_id": "SWAP-04",
+          "status": "PASS",
+          "rpc_code": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "interaction_count": 4,
+          "fixture_identity": {
+            "created_swap_request_id": "2c4105a4-d00d-4c3a-b36b-0b9d63a6d099",
+            "idempotency_key": "e97d3446-82d1-4c81-91d7-04395b16a112",
+            "operation": "shift_swap_operation_v1",
+            "action": "create",
+            "mode": "exchange",
+            "requester_id": "9ce6d024-3cc9-4d1d-b9fd-9a7e95fa1283",
+            "counterpart_id": "0fd573d7-eacc-4d96-8269-841113c09a14",
+            "source_shift_id": "5bb0b7e9-e615-4275-aa95-08127a09bfff",
+            "target_shift_id": "fe75c0c0-1886-45a8-9fe5-e312393f34d2",
+            "source_registration_id": "b88e90ee-e17c-49bf-a48b-0f80b0fdb776",
+            "counterpart_registration_id": "69b3acc7-7508-4679-96c2-75422e80f6f0",
+            "source_segment_id": "f0288549-52cf-4478-a243-c03add521975",
+            "counterpart_segment_id": "2d7570f2-35b4-4101-8e88-e20e76145282",
+            "request_payload": {
+              "mode": "exchange",
+              "notes": null,
+              "reason": "RC19 W4 Reciprocal Exchange Verification 1796196389000",
+              "target_shift_id": "fe75c0c0-1886-45a8-9fe5-e312393f34d2",
+              "replacement_staff_id": null,
+              "source_registration_id": "b88e90ee-e17c-49bf-a48b-0f80b0fdb776",
+              "counterpart_registration_id": "69b3acc7-7508-4679-96c2-75422e80f6f0"
+            },
+            "conflict_verification_status": "VERIFIED_CLEAR",
+            "eligibility_response": "VERIFIED_CLEAR",
+            "selected_source_registration_id": "b88e90ee-e17c-49bf-a48b-0f80b0fdb776",
+            "selected_counterpart_registration_id": "69b3acc7-7508-4679-96c2-75422e80f6f0",
+            "counterpart_identity": "0fd573d7-eacc-4d96-8269-841113c09a14"
+          }
+        },
+        {
+          "case_id": "D05",
+          "status": "FAIL",
+          "rpc_code": "FAIL",
+          "database_readback_status": "not_asserted_by_browser_suite",
+          "database_readback_matches": false,
+          "negative_authorization": {
+            "tested": true,
+            "passed": false
+          },
+          "interaction_count": 4,
+          "fixture_identity": {
+            "member_scope": "personal",
+            "leader_scope": "management",
+            "brand_id": "20fd342b-c4b2-48bb-b2b2-c322e7f00835",
+            "agency_id": "94036beb-4d84-4f6d-bd97-78b3119223a7"
+          }
+        },
+        {
+          "case_id": "browser:REP-AGENCY-01: Reports workspace enforces scope banners and renders Agency and Brand filter controls",
+          "status": "FAIL",
+          "rpc_code": "FAIL",
+          "database_readback_status": "not_asserted_by_browser_suite",
+          "database_readback_matches": false,
+          "negative_authorization": {
+            "tested": false,
+            "passed": false
+          },
+          "interaction_count": 5,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "D01",
+          "status": "FAIL",
+          "rpc_code": "FAIL",
+          "database_readback_status": "not_asserted_by_browser_suite",
+          "database_readback_matches": false,
+          "negative_authorization": {
+            "tested": true,
+            "passed": false
+          },
+          "interaction_count": 3,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "L08",
+          "status": "FAIL",
+          "rpc_code": "FAIL",
+          "database_readback_status": "not_asserted_by_browser_suite",
+          "database_readback_matches": false,
+          "negative_authorization": {
+            "tested": true,
+            "passed": false
+          },
+          "interaction_count": 1,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "CALENDAR-STAFFING-01",
+          "status": "FAIL",
+          "rpc_code": "FAIL",
+          "database_readback_status": "not_asserted_by_browser_suite",
+          "database_readback_matches": false,
+          "negative_authorization": {
+            "tested": false,
+            "passed": false
+          },
+          "interaction_count": 1,
+          "fixture_identity": null
+        },
+        {
+          "case_id": "PAY-01",
+          "status": "PASS",
+          "rpc_code": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "interaction_count": 4,
+          "fixture_identity": {
+            "member_id": "9ce6d024-3cc9-4d1d-b9fd-9a7e95fa1283",
+            "member_payroll_denied": 403,
+            "leader_payroll_denied": 403,
+            "anon_payslip_denied": 401,
+            "member_payroll_write_denied": 403
+          }
+        }
+      ]
+    },
+    {
+      "run_label": "local_ops_chromium_fix_90012_1",
+      "browser_engine": "chromium-1228",
+      "runtime_marker": "RC19_W4_APPLICATION_90012_1",
+      "application_sha": "8eea97acfc6d4807ac501feb3c821bb872d7bd54",
+      "harness_sha": "8eea97acfc6d4807ac501feb3c821bb872d7bd54",
+      "raw_artifact_retained_locally": true,
+      "raw_artifact_sha256": "774bb74cb1faeefc2e8277b384a61994d32aff25649b8534bf5b2079d8faf95c",
+      "raw_artifact_bytes": 475578,
+      "backend_api_rpc_pass_count": 28,
+      "browser_uat_summary": {
+        "requested": true,
+        "ran": true,
+        "passed": false,
+        "authenticated": true,
+        "interaction_count": 18,
+        "expected": 4,
+        "skipped": 0,
+        "failed": 0,
+        "flaky": 1,
+        "suite_passed": false,
+        "status": "FAIL",
+        "blocker": null
+      },
+      "browser_cases": [
+        {
+          "case_id": "D05",
+          "status": "FAIL",
+          "rpc_code": "FAIL",
+          "database_readback_status": "not_asserted_by_browser_suite",
+          "database_readback_matches": false,
+          "negative_authorization": {
+            "tested": true,
+            "passed": false
+          },
+          "interaction_count": 4,
+          "fixture_identity": {
+            "member_scope": "personal",
+            "leader_scope": "management",
+            "brand_id": "f05e1f5e-74b4-4b29-8889-1a1d769522ff",
+            "agency_id": "a476663c-03f0-4117-a8ce-88e9b74e1b5f"
+          }
+        },
+        {
+          "case_id": "REP-AGENCY-01",
+          "status": "PASS",
+          "rpc_code": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "interaction_count": 6,
+          "fixture_identity": {
+            "brand_id": "f05e1f5e-74b4-4b29-8889-1a1d769522ff",
+            "agency_id": "a476663c-03f0-4117-a8ce-88e9b74e1b5f",
+            "admin_scope": "global",
+            "leader_scope": "management",
+            "member_scope": "personal"
+          }
+        },
+        {
+          "case_id": "D01",
+          "status": "PASS",
+          "rpc_code": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "interaction_count": 5,
+          "fixture_identity": {
+            "shift_id": "a585d449-aff3-4a86-a95f-65ad9dbca7d5",
+            "segment_id": "a19eae61-ec8e-4bed-8917-45b3fa798284",
+            "replacement_id": "923b40b0-08f6-4553-9428-6bd79801ace4",
+            "incident_id": "34f7a477-f22b-4dff-a7a3-1330b54f5256",
+            "original_registration_id": "30db47e2-1929-44c6-aee9-3e4bdacff7c1",
+            "replacement_registration_id": "e0e5a1b5-f52c-45f1-b16a-6159fae57bf8",
+            "original_staff_id": "c839de78-0e4a-4dd2-845c-8528a1705cf7",
+            "replacement_staff_id": "fcaef109-a49c-4b75-a2be-3d163b883223",
+            "idempotency_key": "c36236a0-1c21-4c26-9015-87bdd9537468"
+          }
+        },
+        {
+          "case_id": "L08",
+          "status": "PASS",
+          "rpc_code": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "interaction_count": 2,
+          "fixture_identity": {
+            "shift_id": "d9fe7780-0a1e-4631-8110-b1556d95b438",
+            "member_id": "c839de78-0e4a-4dd2-845c-8528a1705cf7",
+            "anon_denied_status": 401,
+            "invalid_token_denied": 1,
+            "member_publish_denied": 503
+          }
+        },
+        {
+          "case_id": "CALENDAR-STAFFING-01",
+          "status": "PASS",
+          "rpc_code": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "interaction_count": 3,
+          "fixture_identity": {
+            "shift_id": "b0a83acf-a643-467f-9ddb-6747c34dd3ef",
+            "k01_segment_id": "87cd5c11-70c1-4cf8-9ebe-0fbf54c92515",
+            "k02_segment_id": "16fdd929-b95c-408b-acc4-6054f97b7ad8",
+            "approved_registration_id": "d8142d1f-cda8-401f-819f-933767dbfaff",
+            "cancelled_registration_id": "7cd85f00-fbe9-4245-aec8-0b96b027d2c1",
+            "member_staffing_denied": 403
+          }
+        }
+      ]
+    },
+    {
+      "run_label": "local_resp_chromium_90013_1",
+      "browser_engine": "chromium-1228",
+      "runtime_marker": "RC19_W4_APPLICATION_90013_1",
+      "application_sha": "48985d2be06e35c778b6b2e00da64db75437af47",
+      "harness_sha": "48985d2be06e35c778b6b2e00da64db75437af47",
+      "raw_artifact_retained_locally": true,
+      "raw_artifact_sha256": "5c2d27df2adc83c3278393ad3d00c77a3461ed590b1ed8cf398c59b873ecde22",
+      "raw_artifact_bytes": 381233,
+      "backend_api_rpc_pass_count": 25,
+      "browser_uat_summary": {
+        "requested": true,
+        "ran": true,
+        "passed": false,
+        "authenticated": true,
+        "interaction_count": 7,
+        "expected": 1,
+        "skipped": 0,
+        "failed": 1,
+        "flaky": 1,
+        "suite_passed": false,
+        "status": "FAIL",
+        "blocker": null
+      },
+      "browser_cases": [
+        {
+          "case_id": "D05",
+          "status": "FAIL",
+          "rpc_code": "FAIL",
+          "database_readback_status": "not_asserted_by_browser_suite",
+          "database_readback_matches": false,
+          "negative_authorization": {
+            "tested": true,
+            "passed": false
+          },
+          "interaction_count": 4,
+          "fixture_identity": {
+            "member_scope": "personal",
+            "leader_scope": "management",
+            "brand_id": "a49a104e-c32f-4b55-91ed-39195ee07999",
+            "agency_id": "e12881f5-f876-4c38-9908-b9c977d94529"
+          }
+        },
+        {
+          "case_id": "RESPONSIVE-OPERATIONAL",
+          "status": "PASS",
+          "rpc_code": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization": {
+            "tested": false,
+            "passed": false
+          },
+          "interaction_count": 2,
+          "fixture_identity": {
+            "member_id": "8ad702b0-f3c0-408a-95df-ff6dedf49835",
+            "system_permission": "member",
+            "screens_verified": 4,
+            "viewports_verified": 4,
+            "login_redirects": 0
+          }
+        },
+        {
+          "case_id": "RESPONSIVE-MULTITAB",
+          "status": "FAIL",
+          "rpc_code": "FAIL",
+          "database_readback_status": "not_asserted_by_browser_suite",
+          "database_readback_matches": false,
+          "negative_authorization": {
+            "tested": false,
+            "passed": false
+          },
+          "interaction_count": 1,
+          "fixture_identity": null
+        }
+      ]
+    },
+    {
+      "run_label": "local_resp_firefox_90014_1",
+      "browser_engine": "firefox-1572",
+      "runtime_marker": "RC19_W4_APPLICATION_90014_1",
+      "application_sha": "48985d2be06e35c778b6b2e00da64db75437af47",
+      "harness_sha": "48985d2be06e35c778b6b2e00da64db75437af47",
+      "raw_artifact_retained_locally": true,
+      "raw_artifact_sha256": "f69f0bebf28da972b55fffba0066d55b0b3ec4e95f46a903fb21f2b8d376f33b",
+      "raw_artifact_bytes": 405121,
+      "backend_api_rpc_pass_count": 28,
+      "browser_uat_summary": {
+        "requested": true,
+        "ran": true,
+        "passed": true,
+        "authenticated": true,
+        "interaction_count": 8,
+        "expected": 3,
+        "skipped": 0,
+        "failed": 0,
+        "flaky": 0,
+        "suite_passed": true,
+        "status": "PASS",
+        "blocker": null
+      },
+      "browser_cases": [
+        {
+          "case_id": "D05",
+          "status": "PASS",
+          "rpc_code": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "interaction_count": 4,
+          "fixture_identity": {
+            "member_scope": "personal",
+            "leader_scope": "management",
+            "brand_id": "f8e26c21-615e-411b-aa00-26fb4aa86253",
+            "agency_id": "01c44e5c-1f3a-4f95-a6c9-6b3a58f8dad2"
+          }
+        },
+        {
+          "case_id": "RESPONSIVE-OPERATIONAL",
+          "status": "PASS",
+          "rpc_code": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization": {
+            "tested": false,
+            "passed": false
+          },
+          "interaction_count": 2,
+          "fixture_identity": {
+            "member_id": "de0863d1-9e89-49de-ad93-a994fe509e5c",
+            "system_permission": "member",
+            "screens_verified": 4,
+            "viewports_verified": 4,
+            "login_redirects": 0
+          }
+        },
+        {
+          "case_id": "RESPONSIVE-MULTITAB",
+          "status": "PASS",
+          "rpc_code": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "negative_authorization": {
+            "tested": true,
+            "passed": true
+          },
+          "interaction_count": 2,
+          "fixture_identity": {
+            "member_id": "de0863d1-9e89-49de-ad93-a994fe509e5c",
+            "system_permission": "member",
+            "multitab_verified": 1,
+            "reload_verified": 1,
+            "login_redirects": 0
+          }
+        }
+      ]
     }
   ],
   "p1_conflict_safe_reconciliation": {
-    "integration_head_observed": "3040921d09990807bc711381bee2b8ee6cb4daa7",
+    "integration_head_observed": "706551fa1da8f4a155293c5715dc87ecf8de71a3",
     "clean_incoming_from_branch": [
       "components/features/calendar/CalendarView.tsx",
       "playwright.rc19-w4-hosted-acceptance.config.ts",
@@ -803,7 +1344,8 @@
       "Drive G11 / backup",
       "project-memory/*",
       "supabase/migrations/20261201100000_rc19_w4_media_session_authority.sql (never duplicate on feat branch)"
-    ]
+    ],
+    "note": "Codex integration commit 894a4d0f/706551fa already integrated server ICE convergence; lib/server/mediaViewerKey.ts, lib/server/mediaPublisherSessionHandler.ts, lib/media/webrtcClient.ts, and lib/media/liveTabGatewayClient.ts were not modified in this batch."
   },
   "p2_wan_readiness": {
     "code_and_config_ready": true,
@@ -821,6 +1363,56 @@
       "Public UDP/TCP 8189 firewall/NAT forwarding to MediaMTX ICE listener",
       "Production STUN + coturn/Cloudflare/Twilio TURN server with MEDIA_ICE_SERVERS / MEDIA_TURN_URLS + MEDIA_TURN_SHARED_SECRET",
       "Two physically distinct WAN client networks (e.g. cellular CGNAT + residential/office ISP) for live cross-ISP WAN UAT before promotion"
+    ],
+    "executable_wan_harness": "scripts/verify-deltac-wan-acceptance.mjs",
+    "health_telemetry_endpoint": "GET /api/media/health",
+    "coturn_reference_config": "infra/media-poc/coturn-turnserver.conf.example",
+    "deployment_runbook": "docs/rc19/W4_WAN_DEPLOYMENT_RUNBOOK.md",
+    "readiness_preflight_output": {
+      "schema": "rc19-w4-deltac-wan-acceptance/v1",
+      "executed_at": "2026-12-02T08:00:41.130Z",
+      "turn_only_mode": false,
+      "readiness_only_mode": true,
+      "actual_wan_verified": false,
+      "release_status": "HOLD_NO_GO",
+      "blockers": [
+        "WAN_APP_ORIGIN_MISSING",
+        "WAN_MEDIA_ORIGIN_MISSING"
+      ],
+      "preflight": {
+        "app_origin_configured": false,
+        "media_origin_configured": false,
+        "two_network_confirmed": false
+      }
+    },
+    "unit_and_tsx_contract_suite_result": {
+      "command": "node --import ./tests/typescript-alias-loader.mjs --test <14 suites>",
+      "tests": 175,
+      "pass": 175,
+      "fail": 0,
+      "skipped": 0
+    }
+  },
+  "chromium_nixos_kernel_blocker": {
+    "kernel": "6.18.57",
+    "browser_binary": "/opt/ms-playwright/chromium-1228/chrome-linux64/chrome",
+    "observed_passes_in_chromium": [
+      "BROWSER-AUTH-01 (90010_1)",
+      "CALENDAR-DETAIL-01 (90010_1)",
+      "REPORT-WORKSPACE-01 (90010_1)",
+      "SWAP-01 (90010_1)",
+      "SWAP-03 (90010_1)",
+      "SWAP-04 (90010_1)",
+      "PAY-01 (90010_1)",
+      "REP-AGENCY-01 (90012_1)",
+      "D01 (90012_1)",
+      "L08 (90012_1)",
+      "CALENDAR-STAFFING-01 (90012_1)",
+      "RESPONSIVE-OPERATIONAL (90013_1)"
+    ],
+    "observed_renderer_crash_in_chromium": [
+      "D05 attempt 0 (passed attempt 1 on 90010_1/90012_1/90013_1; passed 0-flaky under Firefox 90014_1)",
+      "RESPONSIVE-MULTITAB (page crashed navigating /swaps after 16-route loop on 90013_1; passed 0-flaky under Firefox 90014_1)"
     ]
   }
 }
