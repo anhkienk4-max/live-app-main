@@ -31,6 +31,8 @@
 
 ## 3. Gate G-Backup: Complete Database, Roles, Auth & Migration History Backup
 
+**Current Owner hold (2026-11-29 ICT; Master #80):** retain existing Supabase and Drive recovery artifacts. Sections 3.2–3.4 are retained historical procedures, not current execution authorization. Do not create a new backup, export, restore, or schema-only baseline, including via `FORCE_NEW_BACKUP`, until separately authorized. Reuse only already-retained evidence; if current freshness or restoreability cannot be established, keep the recovery gate open. Do not repeat backup work to unblock unrelated gates.
+
 > Reference baseline: [core-v1-backup-restore.md](file:///C:/Users/KienNguyen/Downloads/KIEN%20ADA%20code/OPS%20LIVESTREAM%20PLATFORM/rc19-w4-final-integration/docs/runbooks/core-v1-backup-restore.md). Never mark this gate `PASS` until a restorable copy is actually verified.
 
 ### 3.1 Step 1 — Check Existing Valid Cloud & Drive Backups First (Do Not Create Duplicates)
@@ -49,7 +51,7 @@
 
 ### 3.2 Step 2 — Ephemeral Complete Dump, Encryption, Real Drive Upload, Readback & Cleanup
 
-Only when Step 1 confirms no verified pre-cutover backup exists for this baseline, run the procedure below inside an ephemeral `0700` directory (`umask 077`, `mktemp -d`) with an `EXIT` trap that shreds and removes all local temp artifacts even on failure. **Never store backup files in `C:\`, WSL persistent directories, `$HOME`, or the Git repository.**
+Only with a separate explicit Owner authorization lifting the current hold, and after Step 1 confirms no verified pre-cutover backup exists for this baseline, run the procedure below inside an ephemeral `0700` directory (`umask 077`, `mktemp -d`) with an `EXIT` trap that shreds and removes all local temp artifacts even on failure. **Never store backup files in `C:\`, WSL persistent directories, `$HOME`, or the Git repository.**
 
 ```bash
 set -euo pipefail
@@ -246,7 +248,7 @@ When the shell exits, `cleanup` shreds and removes `$TMP_BACKUP_DIR` automatical
 
 ### 3.4 Sanitized Zero-PII Schema-Only Production Baseline for Codex Verification
 
-When Codex requires a Production-faithful isolated PostgreSQL `17.6` baseline for full 117 -> 130 migration parity verification (without any secrets or personal/employee rows), the Owner runs `export-sanitized-prod-117-schema-baseline-for-codex.mjs` against read-only `egdjnpmoasarrttvhgds`:
+If separately authorized after the current Owner hold is lifted, and when Codex requires a Production-faithful isolated PostgreSQL `17.6` baseline (without any secrets or personal/employee rows), the Owner may run `export-sanitized-prod-117-schema-baseline-for-codex.mjs` against read-only `egdjnpmoasarrttvhgds`:
 - Exports **only**: sanitized cluster roles (password hashes stripped), `pg_auth_members`, `pg_default_acl`, `--schema-only` definitions (`public`, `private`, `storage`, `auth`, `supabase_migrations`, extensions, 7 event triggers, owners, grants, RLS policies, complete function bodies), and `--data-only --table=supabase_migrations.schema_migrations` (exact 117 receipts, preserving the 9 empty-statement receipts without fabrication).
 - Automatically scans output for secrets and business/PII data (`hits=0`) and emits SHA-256 checksums for isolated local PG `17.6` restore only.
 
@@ -259,7 +261,9 @@ When Codex requires a Production-faithful isolated PostgreSQL `17.6` baseline fo
    - Operational assets and attendance photos stay synchronized with Supabase metadata tables (`stored_files`, `operational_files`, `self_attendance_photo_evidence`).
 2. **Vercel Application Rollback (`livestream-ops-demo`):**
    - Retain all prior immutable Production deployments in Vercel (`vercel ls --prod` or Vercel Project Deployments UI) serving `https://ops5729.top` (primary anchor: `dpl_GHPSqMNBQ1yMVwGGGkZn1ygd8N3E`).
-   - For application regressions that do not require reverting database state, execute Vercel Instant Rollback (`vercel rollback <previous-deployment-url>`). Do **not** alter the 93 Drive folders or Supabase backup archives during an app-only rollback.
+   - **Retention is not rollback compatibility.** The historical anchor above is a retained deployment identifier, not an approved post-migration rollback target. Its exact Git SHA is currently unverified. Scoped retired Swap RPC and fresh-session replay evidence ([Recovery 46695229410](https://github.com/anhkienk4-max/live-app-main/actions/runs/46695229410)) does not establish that the old application works against the migrated schema. Legacy retired Swap calls are denied by design.
+   - Before cutover, record a reviewed recovery plan binding exact deployment ID and source SHA to the selected migration ledger/schema state; require compatible Auth/RPC/API contracts and verified preservation of roster, attendance, reports, receipts and locked payroll. Verify the plan on an authorized isolated runtime. If any proof is missing, 07.07 remains open and cutover is NO-GO.
+   - On a regression, stop subsequent release actions and preserve receipts/logs. Use Vercel Instant Rollback (`vercel rollback <previous-deployment-url>`) only for a target whose exact source and compatibility with the current database state are verified, and only under the separately Owner-approved recovery plan. Otherwise retain NO-GO and escalate to the approved recovery/forward-repair decision; never restore retired privileges or reverse schema blindly. Do **not** alter Drive folders or backup archives during an app-only rollback.
 
 ---
 
@@ -275,8 +279,8 @@ While Production Vercel runs with `FEATURE_SELF_ATTENDANCE_PHOTO=true` and datab
    - **`PRE-CUTOVER READY` (Required Before Cutover):**
      1. Authenticated Production Admin session calls `GET https://ops5729.top/api/internal/file-provider-diagnostics` and `GET https://ops5729.top/api/workforce/self-attendance-photo/preflight` (read-only; confirms runtime OAuth configuration, `root_readable=true`, `root_can_add_children=true`, and ACL state on Check-in & Check-out folders without mutating ACLs or 93 folders).
      2. Effective Drive ACL & Limited Access verification (`inheritedPermissionsDisabled`, `view`, `permissionDetails`, direct/inherited grants, child file readability across `00_ADA_OPS_PLATFORM -> 08_HR_RESTRICTED_PENDING_ACCESS -> 01_ATTENDANCE_PRIVATE_EVIDENCE -> 01_CHECKIN_PHOTOS & 02_CHECKOUT_PHOTOS`) passes without public content exposure.
-     3. Migration Gate (semantic parity + PG17 CLI proof + CI) and Recovery Gate (`egdjnpmoasarrttvhgds` Cloud Backup/PITR + restore proof covering all 117 receipts) both `PASS`.
+     3. Migration Gate (semantic parity + PG17 CLI proof + CI), Recovery Gate (`egdjnpmoasarrttvhgds` existing Cloud Backup/PITR + verified retained recovery proof), and 07.07 schema-compatible rollback/recovery plan all `PASS`. Honor the current Owner hold on new backup/export/restore execution. Do not require the post-deploy canary receipt before pre-cutover readiness; do not declare full G11 PASS before the authorized canary.
    - **`POST-DEPLOY G11 PASS` (Single Approved Cutover Window Canary):**
      1. Executed **once** during the Owner-approved Production cutover on `https://ops5729.top` against existing isolated test folder `1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P` (`POST /api/internal/storage-drive-probe {"mode":"upload_readback"}` or coordinated app-identity probe).
      2. Captures all 6 proofs: runtime Drive identity, synthetic upload, provider file ID + parent ID (`1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P`), readback byte-for-byte SHA-256, trash cleanup (`cleanup_status='trashed'`), and Supabase audit receipt (`operational_storage_drive_probe_runs`).
-     3. Immediately disable/unset `RC19_STORAGE_DRIVE_PROBE_ENABLED` after canary verification (never leave permanent debug probe enabled). On canary failure, immediately roll back `ops5729.top` to `dpl_GHPSqMNBQ1yMVwGGGkZn1ygd8N3E`.
+     3. Immediately disable/unset `RC19_STORAGE_DRIVE_PROBE_ENABLED` after the authorized canary, including on failure, using the approved cutover procedure (never leave a permanent debug probe enabled). On canary failure, stop release progression, preserve the sanitized failure/audit evidence, and follow only the previously approved schema-compatible recovery plan in §4. Do not automatically roll back to the historical deployment anchor. A successful canary is not a substitute for 08.05 Production UAT.
