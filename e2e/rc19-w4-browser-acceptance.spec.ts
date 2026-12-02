@@ -758,6 +758,10 @@ async function authenticateAsRole(page: Page, role: CoreRole) {
     }
     return []
   }, { timeout: 10_000 }).toContain(SYNTHETIC_FIXTURES.actors[role].authUserId)
+  await expect.poll(async () => page.evaluate(async () => {
+    const res = await fetch('/api/rbac/capabilities', { credentials: 'same-origin', cache: 'no-store' })
+    return res.status
+  }), { timeout: 15_000 }).toBe(200)
   if (activeObservation) activeObservation.authenticated = true
 
   // Record observed authentication and mapping
