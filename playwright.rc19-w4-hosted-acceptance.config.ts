@@ -3,9 +3,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 const stableChromium = '/opt/ms-playwright/chromium-1228/chrome-linux64/chrome'
 const stableFirefox = '/opt/ms-playwright/firefox-1572/firefox/firefox'
-const useFirefox =
-  process.env.RC19_W4_BROWSER === 'firefox' ||
-  (process.env.RC19_W4_BROWSER !== 'chromium' && existsSync(stableFirefox))
+const useFirefox = process.env.RC19_W4_BROWSER === 'firefox'
 
 export default defineConfig({
   testDir: './e2e',

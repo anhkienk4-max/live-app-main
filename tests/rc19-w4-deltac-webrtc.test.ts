@@ -15,6 +15,7 @@ import {
   subscribeWhepSession,
 } from '@/lib/media/webrtcClient'
 import { requestPublishSessionStop } from '@/lib/media/liveTabGatewayClient'
+import { createMediaHealthHandler, evaluateMediaWanReadiness } from '@/lib/server/mediaHealthHandler'
 import { resolveServerMediaIceServers } from '@/lib/server/mediaViewerKey'
 
 describe('RC19 W4 Delta C: WebRTC WHIP/WHEP Protocol Contracts', () => {
@@ -342,4 +343,47 @@ describe('Previous WebRTC unit checks', () => {
       globalThis.fetch = originalFetch
     }
   })
+
+  it('evaluateMediaWanReadiness and createMediaHealthHandler fail closed without leaking secrets', async () => {
+    const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
+    const privatePem = privateKey.export({ format: 'pem', type: 'pkcs8' }).toString()
+
+    const unconfigured = evaluateMediaWanReadiness({ MEDIA_VIEWER_ENABLED: 'false' })
+    assert.equal(unconfigured.ok, false)
+    assert.equal(unconfigured.wan_ready_for_validation, false)
+    assert.equal(unconfigured.actual_wan_verified, false)
+    assert.equal(unconfigured.release_status, 'HOLD_NO_GO')
+    assert.ok(unconfigured.blockers.includes('MEDIA_VIEWER_DISABLED'))
+
+    const configured = evaluateMediaWanReadiness({
+      MEDIA_VIEWER_ENABLED: 'true',
+      MEDIA_JWT_KID: 'prod-k1',
+      MEDIA_JWT_ES256_PRIVATE_KEY_PEM: privatePem,
+      MEDIA_APP_ORIGIN: 'https://ops5729.top',
+      MEDIA_JWT_ISSUER: 'https://ops5729.top',
+      MEDIA_PUBLIC_HLS_ORIGIN: 'https://media.ops5729.top',
+      MEDIA_TURN_URLS: 'turns:turn.ops5729.top:5349?transport=tcp,turn:turn.ops5729.top:3478?transport=udp',
+      MEDIA_TURN_SHARED_SECRET: 'top-secret-turn-hmac-do-not-expose',
+    })
+    assert.equal(configured.ok, true)
+    assert.equal(configured.media_signing_ready, true)
+    assert.equal(configured.app_origin_https, true)
+    assert.equal(configured.media_origin_https, true)
+    assert.equal(configured.origin_isolated, true)
+    assert.equal(configured.turn_configured, true)
+    assert.equal(configured.turn_tls_configured, true)
+    assert.equal(configured.turn_tcp_configured, true)
+    assert.equal(configured.wan_ready_for_validation, true)
+    assert.equal(configured.actual_wan_verified, false)
+    assert.equal(configured.release_status, 'HOLD_NO_GO')
+    assert.equal(JSON.stringify(configured).includes('top-secret-turn-hmac-do-not-expose'), false)
+    assert.equal(JSON.stringify(configured).includes('PRIVATE KEY'), false)
+
+    const handler = createMediaHealthHandler({
+      resolveUser: async () => null,
+    })
+    const anonRes = await handler.GET(new Request('https://ops5729.top/api/media/health'))
+    assert.equal(anonRes.status, 401)
+  })
 })
+

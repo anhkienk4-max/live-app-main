@@ -861,8 +861,9 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
         }
         if (titleCaseId === 'CALENDAR-STAFFING-01') {
           const st = options.browserFixtures?.staffingBrowser
+          const obs = observation?.fixture_identity ?? {}
           if (uiStatus === 'PASS' && options.databaseContainer && st?.shiftId && st?.k01SegmentId && st?.k02SegmentId
-            && st?.pendingHostRegistrationId && st?.cancelledSupportRegistrationId) {
+            && st?.pendingHostRegistrationId && st?.cancelledSupportRegistrationId && Number(obs.member_staffing_denied) === 403) {
             const stDb = JSON.parse(readDatabase(
               options.databaseContainer,
               `SELECT jsonb_build_object(
@@ -882,8 +883,9 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                   k02_segment_id: st.k02SegmentId,
                   approved_registration_id: st.pendingHostRegistrationId,
                   cancelled_registration_id: st.cancelledSupportRegistrationId,
+                  member_staffing_denied: 403,
                 },
-                source: 'Independent PostgreSQL readback confirms StaffingActionPanel browser approval persisted status=approved on K01 Host segment and Member cancellation persisted status=cancelled on K02 Support segment without occupying quota.',
+                source: 'Independent PostgreSQL readback confirms StaffingActionPanel browser approval persisted status=approved on K01 Host segment, Member cancellation persisted status=cancelled on K02 Support segment, and Member staffing mutation stayed denied (403).',
               }
             } else {
               readback = {
@@ -899,14 +901,17 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
               role: 'admin',
               status: 'not_asserted_by_browser_suite',
               matches_expected: false,
-              source: 'Post-execution independent PostgreSQL readback requires staffingBrowser fixture context.',
+              source: 'Post-execution independent PostgreSQL readback requires staffingBrowser fixture context and Member 403 denial.',
             }
           }
         }
         if (titleCaseId === 'PAY-01') {
           const obs = observation?.fixture_identity ?? {}
           if (uiStatus === 'PASS' && options.databaseContainer && options.browserFixtures
-            && Number(obs.member_payroll_denied) === 403 && Number(obs.leader_payroll_denied) === 403) {
+            && Number(obs.member_payroll_denied) === 403
+            && Number(obs.leader_payroll_denied) === 403
+            && Number(obs.anon_payslip_denied) === 401
+            && Number(obs.member_payroll_write_denied) === 403) {
             const memberId = options.browserFixtures.actors.member.businessUserId
             const leaderId = options.browserFixtures.actors.leader.businessUserId
             const adminId = options.browserFixtures.actors.admin.businessUserId
@@ -928,8 +933,10 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
                   member_id: memberId,
                   member_payroll_denied: 403,
                   leader_payroll_denied: 403,
+                  anon_payslip_denied: 401,
+                  member_payroll_write_denied: 403,
                 },
-                source: 'Independent PostgreSQL readback confirms canonical active member/leader/admin permissions matching observed 403 denials on /api/workforce/payroll and authorized My Payslip rendering.',
+                source: 'Independent PostgreSQL readback confirms canonical active member/leader/admin permissions matching observed 403 denials on /api/workforce/payroll reads & writes, anonymous 401 on /api/workforce/my-payslip, and authorized My Payslip rendering.',
               }
             } else {
               readback = {
@@ -945,7 +952,7 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
               role: 'member',
               status: 'not_asserted_by_browser_suite',
               matches_expected: false,
-              source: 'Post-execution independent PostgreSQL readback requires verified 403 payroll RBAC denials.',
+              source: 'Post-execution independent PostgreSQL readback requires verified 403 payroll read/write RBAC and 401 anonymous payslip denials.',
             }
           }
         }
@@ -1227,6 +1234,170 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
             }
           }
         }
+        if (titleCaseId === 'REP-AGENCY-01') {
+          const obs = observation?.fixture_identity ?? {}
+          const brandId = typeof obs.brand_id === 'string' ? obs.brand_id : null
+          const agencyId = typeof obs.agency_id === 'string' ? obs.agency_id : null
+          if (uiStatus === 'PASS' && options.databaseContainer && options.browserFixtures
+            && brandId === options.browserFixtures.brandId
+            && agencyId === options.browserFixtures.agencyId
+            && obs.admin_scope === 'global'
+            && obs.leader_scope === 'management'
+            && obs.member_scope === 'personal') {
+            const memberId = options.browserFixtures.actors.member.businessUserId
+            const leaderId = options.browserFixtures.actors.leader.businessUserId
+            const adminId = options.browserFixtures.actors.admin.businessUserId
+            const repDb = JSON.parse(readDatabase(
+              options.databaseContainer,
+              `SELECT jsonb_build_object(
+                'agency_active', (SELECT count(*)::integer FROM public.agencies a WHERE a.id=${sqlLiteral(agencyId)}::uuid AND a.status='active'),
+                'brand_active', (SELECT count(*)::integer FROM public.brands b WHERE b.id=${sqlLiteral(brandId)} AND b.status='active'),
+                'admin_active', (SELECT count(*)::integer FROM public.business_users u WHERE u.id=${sqlLiteral(adminId)} AND u.system_permission='admin' AND u.status='active'),
+                'leader_active', (SELECT count(*)::integer FROM public.business_users u WHERE u.id=${sqlLiteral(leaderId)} AND u.system_permission='leader' AND u.status='active'),
+                'member_active', (SELECT count(*)::integer FROM public.business_users u WHERE u.id=${sqlLiteral(memberId)} AND u.system_permission='member' AND u.status='active')
+              )::text`
+            ))
+            const passed = repDb.agency_active === 1 && repDb.brand_active === 1
+              && repDb.admin_active === 1 && repDb.leader_active === 1 && repDb.member_active === 1
+            if (passed) {
+              readback = {
+                role: 'member',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  brand_id: brandId,
+                  agency_id: agencyId,
+                  admin_scope: 'global',
+                  leader_scope: 'management',
+                  member_scope: 'personal',
+                },
+                source: 'Independent PostgreSQL readback confirms active Admin/Leader/Member identities, active Brand, and Agency scope boundaries.',
+              }
+            } else {
+              readback = {
+                role: 'member',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { brand_id: brandId, agency_id: agencyId, db: repDb },
+                source: `PostgreSQL REP-AGENCY-01 readback mismatch: ${JSON.stringify(repDb)}`,
+              }
+            }
+          } else {
+            readback = {
+              role: 'member',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-execution independent PostgreSQL readback requires valid Admin/Leader/Member scope banners and agency/brand fixture match.',
+            }
+          }
+        }
+        if (titleCaseId === 'L08') {
+          const obs = observation?.fixture_identity ?? {}
+          const shiftId = typeof obs.shift_id === 'string' ? obs.shift_id : null
+          const memberId = typeof obs.member_id === 'string' ? obs.member_id : null
+          const expectedMemberId = options.browserFixtures?.actors?.member?.businessUserId
+          if (uiStatus === 'PASS' && options.databaseContainer && options.browserFixtures
+            && shiftId === options.browserFixtures.shiftA
+            && memberId === expectedMemberId
+            && Number(obs.anon_denied_status) === 401
+            && Number(obs.invalid_token_denied) === 1
+            && Number(obs.member_publish_denied) === 403) {
+            const l08Db = JSON.parse(readDatabase(
+              options.databaseContainer,
+              `SELECT jsonb_build_object(
+                'shift_exists', (SELECT count(*)::integer FROM public.shifts s WHERE s.id=${sqlLiteral(shiftId)} AND s.deleted_at IS NULL),
+                'member_active', (SELECT count(*)::integer FROM public.business_users u WHERE u.id=${sqlLiteral(memberId)} AND u.system_permission='member' AND u.status='active'),
+                'rogue_grant_count', (SELECT count(*)::integer FROM public.media_viewer_grants g WHERE g.shift_id='shift_test' AND g.revoked_at IS NULL),
+                'member_publish_session_count', (SELECT count(*)::integer FROM public.media_publish_sessions m WHERE m.shift_id=${sqlLiteral(shiftId)} AND m.publisher_user_id=${sqlLiteral(memberId)} AND m.status='active')
+              )::text`
+            ))
+            const passed = l08Db.shift_exists === 1 && l08Db.member_active === 1
+              && l08Db.rogue_grant_count === 0 && l08Db.member_publish_session_count === 0
+            if (passed) {
+              readback = {
+                role: 'member',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  shift_id: shiftId,
+                  member_id: memberId,
+                  anon_denied_status: 401,
+                  invalid_token_denied: 1,
+                  member_publish_denied: 403,
+                },
+                source: 'Independent PostgreSQL readback confirms 401/403 direct media auth denials created zero rogue viewer grants or unauthorized publisher sessions.',
+              }
+            } else {
+              readback = {
+                role: 'member',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { shift_id: shiftId, db: l08Db },
+                source: `PostgreSQL L08 readback mismatch: ${JSON.stringify(l08Db)}`,
+              }
+            }
+          } else {
+            readback = {
+              role: 'member',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-execution independent PostgreSQL readback requires verified anonymous 401, invalid token 401/403, and Member 403 publisher denial.',
+            }
+          }
+        }
+        if (titleCaseId === 'RESPONSIVE-MULTITAB') {
+          const obs = observation?.fixture_identity ?? {}
+          const expectedMemberId = options.browserFixtures?.actors?.member?.businessUserId
+          const agencyId = options.browserFixtures?.agencyId
+          if (uiStatus === 'PASS' && options.databaseContainer && options.browserFixtures
+            && obs.member_id === expectedMemberId
+            && obs.system_permission === 'member'
+            && Number(obs.multitab_verified) === 1
+            && Number(obs.reload_verified) === 1
+            && Number(obs.login_redirects) === 0) {
+            const mtDb = JSON.parse(readDatabase(
+              options.databaseContainer,
+              `SELECT jsonb_build_object(
+                'member_id', u.id,
+                'system_permission', u.system_permission,
+                'user_status', u.status,
+                'active_membership_count', (SELECT count(*)::integer FROM private.rc19_business_user_agency_memberships m WHERE m.business_user_id=u.id AND m.agency_id=${sqlLiteral(agencyId)}::uuid AND m.status='active' AND m.effective_from<=statement_timestamp() AND (m.effective_until IS NULL OR m.effective_until>statement_timestamp()))
+              )::text FROM public.business_users u WHERE u.id=${sqlLiteral(expectedMemberId)}`
+            ))
+            const passed = mtDb.member_id === expectedMemberId && mtDb.system_permission === 'member'
+              && mtDb.user_status === 'active' && mtDb.active_membership_count === 1
+            if (passed) {
+              readback = {
+                role: 'member',
+                status: 'passed',
+                matches_expected: true,
+                fixture_identity: {
+                  member_id: mtDb.member_id,
+                  system_permission: mtDb.system_permission,
+                  multitab_verified: 1,
+                  reload_verified: 1,
+                  login_redirects: 0,
+                },
+                source: 'Independent PostgreSQL readback confirms active Member agency membership supporting multi-tab navigation, reload, and return flow with zero login redirects.',
+              }
+            } else {
+              readback = {
+                role: 'member',
+                status: 'failed',
+                matches_expected: false,
+                fixture_identity: { member_id: expectedMemberId, db: mtDb },
+                source: `PostgreSQL RESPONSIVE-MULTITAB readback mismatch: ${JSON.stringify(mtDb)}`,
+              }
+            }
+          } else {
+            readback = {
+              role: 'member',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'Post-execution independent PostgreSQL readback requires verified multi-tab, reload, and return navigation with zero login redirects.',
+            }
+          }
+        }
         const expectedReportId = typeof observation?.fixture_identity?.report_id === 'string'
           ? observation.fixture_identity.report_id : null
         const failureCauseClassification = uiStatus === 'FAIL'
@@ -1275,7 +1446,11 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
           database_readback: readback && uiStatus === 'PASS'
             ? readback
             : { status: 'not_asserted_by_browser_suite', matches_expected: false },
-          negative_authorization: { tested: isAnonymousDenial, passed: isAnonymousDenial && uiStatus === 'PASS' },
+          negative_authorization: {
+            tested: isAnonymousDenial || observation?.negative_authorization_tested === true,
+            passed: (isAnonymousDenial && uiStatus === 'PASS')
+              || (observation?.negative_authorization_tested === true && observation?.negative_authorization_passed === true && uiStatus === 'PASS'),
+          },
           browser_interaction: { performed: testInteractionCount > 0,
             authenticated: authenticatedActor && !isAnonymousDenial,
             interaction_count: testInteractionCount, status },

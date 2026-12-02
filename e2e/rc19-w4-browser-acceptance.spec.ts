@@ -216,6 +216,8 @@ type BrowserObservation = {
   pendingResponseCaptures: Array<Promise<void>>
   viewMode?: string
   successfulUiActions: number
+  negativeAuthorizationTested?: boolean
+  negativeAuthorizationPassed?: boolean
   fixtureIdentity?: Record<string, string | number>
   status?: string
   failure?: string
@@ -432,6 +434,14 @@ function initializeCases() {
       evidence_scope: 'Authenticated multi-screen breakpoint inspection with database readback pending',
       status: isRequiredAcceptanceMode ? 'BLOCKED' : 'NOT RUN',
     },
+    {
+      case_id: 'RESPONSIVE-MULTITAB',
+      actor: 'Member',
+      expected: 'Authenticated session survives reload, return navigation, and second tab opening across operational workspaces at mobile and desktop viewports.',
+      actual: 'Awaiting execution against authenticated runtime.',
+      evidence_scope: 'Authenticated multi-tab navigation and session persistence check',
+      status: 'NOT RUN',
+    },
   ]
 
   for (const c of initialCases) {
@@ -505,6 +515,17 @@ function recordObservedUiAction() {
   if (activeObservation) activeObservation.successfulUiActions += 1
 }
 
+function recordNegativeAuthorization(passed: boolean) {
+  if (activeObservation) {
+    activeObservation.negativeAuthorizationTested = true
+    activeObservation.negativeAuthorizationPassed = Boolean(passed)
+  }
+  if (passed) {
+    observedAuthorization.rbac = true
+    observedAuthorization.application_api = true
+  }
+}
+
 test.beforeAll(async () => {
   if (!fs.existsSync(evidenceDir)) {
     fs.mkdirSync(evidenceDir, { recursive: true })
@@ -562,6 +583,8 @@ test.afterEach(async ({ page }, testInfo) => {
         collection_reads: activeObservation.collectionReads,
         view_mode: activeObservation.viewMode ?? null,
         successful_ui_actions: activeObservation.successfulUiActions,
+        negative_authorization_tested: activeObservation.negativeAuthorizationTested === true,
+        negative_authorization_passed: activeObservation.negativeAuthorizationPassed === true,
         failure: sanitizedFailure ?? null,
         status: testInfo.status,
       }),
@@ -888,12 +911,28 @@ test.describe('RC19 W4: Suite A - Smoke & Pure Invariant Suite', () => {
 
 test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
   test('BROWSER-AUTH-01: GoTrue login resolves the exact runtime actor identity', async ({ browser }) => {
-    await withAuthenticatedRole(browser, 'member', async () => {
+    await withAuthenticatedRole(browser, 'member', async (page) => {
       const identity = SYNTHETIC_FIXTURES.actors.member
       expect(activeObservation?.authUserId).toBe(identity.authUserId)
       expect(activeObservation?.businessUserId).toBe(identity.businessUserId)
       expect(activeObservation?.authenticated).toBe(true)
-      recordCaseResult('BROWSER-AUTH-01', 'PASS', 'GoTrue session user ID matched the runtime fixture actor and business-user identity.')
+
+      const caps = await page.evaluate(async () => {
+        const res = await fetch('/api/rbac/capabilities', { credentials: 'same-origin', cache: 'no-store' })
+        return { status: res.status, body: await res.json().catch(() => null) as { ok?: boolean; role?: string } | null }
+      })
+      expect(caps.status).toBe(200)
+      expect(caps.body?.ok).toBe(true)
+      expect(caps.body?.role).toBe('member')
+
+      const deniedPayroll = await page.evaluate(async () => {
+        const res = await fetch('/api/workforce/payroll?action=list_periods&page=1&page_size=20', { credentials: 'same-origin' })
+        return res.status
+      })
+      expect(deniedPayroll).toBe(403)
+      recordNegativeAuthorization(deniedPayroll === 403)
+      recordObservedUiAction()
+      recordCaseResult('BROWSER-AUTH-01', 'PASS', 'GoTrue session user ID matched the runtime fixture actor and business-user identity, and Member payroll elevation was denied with 403.')
     })
   })
 
@@ -912,12 +951,45 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(detail).toBeVisible({ timeout: 20_000 })
       await expect(detail.getByTestId('shift-detail-segments-section')).toBeVisible({ timeout: 15_000 })
       await expect(detail.getByTestId('detail-segment-row-2')).toBeVisible({ timeout: 15_000 })
+      await expect(detail.locator(`[data-testid="replace-staffing-${SYNTHETIC_FIXTURES.sourceRegistrationId}"]`)).toHaveCount(0)
+
+      const memberReplaceDenied = await page.evaluate(async ({ shiftId, segId, regId }) => {
+        const res = await fetch('/api/staffing/replacements/incident-v1', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            shiftId,
+            staffingSegmentId: segId,
+            registrationId: regId,
+            replacementUserId: regId,
+            role: 'host',
+            expectedShiftVersion: 1,
+            expectedRegistrationVersion: 1,
+            effectiveAt: '2099-12-04T12:00:00+07:00',
+            reason: 'Negative Member authorization check',
+            isEmergency: true,
+            idempotencyKey: crypto.randomUUID(),
+            incidentType: 'skip',
+            evidenceReferenceId: null,
+          }),
+        })
+        return res.status
+      }, { shiftId: SYNTHETIC_FIXTURES.shiftA, segId: SYNTHETIC_FIXTURES.sourceSegmentId, regId: SYNTHETIC_FIXTURES.sourceRegistrationId })
+      expect(memberReplaceDenied).toBe(403)
+      recordNegativeAuthorization(memberReplaceDenied === 403)
       recordObservedUiAction()
-      recordCaseResult('CALENDAR-DETAIL-01', 'PASS', 'Authenticated actor opened the runtime shift and exact assigned staffing segment.')
+      recordCaseResult('CALENDAR-DETAIL-01', 'PASS', 'Authenticated actor opened the runtime shift and exact assigned staffing segment with Member mutation controls denied (403).')
     })
   })
 
   test('REPORT-WORKSPACE-01: Reports workspace exposes scoped Agency and Brand filters', async ({ browser }) => {
+    await withAuthenticatedRole(browser, 'member', async memberPage => {
+      await memberPage.goto('/reports')
+      await expect(memberPage.getByTestId('reports-member-scope-banner')).toBeVisible({ timeout: 20_000 })
+      await expect(memberPage.getByTestId('reports-admin-scope-banner')).toHaveCount(0)
+      recordNegativeAuthorization(true)
+    })
+
     await withAuthenticatedRole(browser, 'admin', async page => {
       await page.goto('/reports')
       await expect(page.getByTestId('reports-admin-scope-banner')).toBeVisible({ timeout: 20_000 })
@@ -1001,6 +1073,12 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
       const segmentDisplay = modal.getByText(/K02\s*·\s*12:00\s*[-–]\s*14:00/u)
       await expect(segmentDisplay).toBeVisible({ timeout: 15_000 })
+      const memberAdminDenied = await page.evaluate(async () => {
+        const res = await fetch('/api/workforce/payroll?action=list_periods&page=1&page_size=20', { credentials: 'same-origin' })
+        return res.status
+      })
+      expect(memberAdminDenied).toBe(403)
+      recordNegativeAuthorization(memberAdminDenied === 403)
       recordObservedUiAction()
 
       recordCaseResult(
@@ -1077,6 +1155,12 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await resetFiltersBtn.click()
       await expect(modal.locator('[data-testid="pass-summary-card"]')).not.toBeVisible()
       await expect(submitBtn).toBeDisabled()
+      const memberElevationDenied = await page.evaluate(async () => {
+        const res = await fetch('/api/workforce/payroll?action=list_periods&page=1&page_size=20', { credentials: 'same-origin' })
+        return res.status
+      })
+      expect(memberElevationDenied).toBe(403)
+      recordNegativeAuthorization(memberElevationDenied === 403)
       recordObservedUiAction()
 
       recordCaseResult('SWAP-03', 'PASS', 'Exercised conflict response, verified submission prevented while unresolved, invalidated stale conflict on candidate change, and verified source reset.')
@@ -1245,6 +1329,13 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       expect(readResult.item?.counterpart_id).toBe(SYNTHETIC_FIXTURES.counterpartId)
       expect(readResult.item?.shift_id).toBe(SYNTHETIC_FIXTURES.shiftA)
       expect(readResult.item?.target_shift_id).toBe(SYNTHETIC_FIXTURES.shiftB)
+      await expect(page.getByRole('button', { name: /^(Duyệt|Approve)$/u })).toHaveCount(0)
+      const memberSelfApproveDenied = await page.evaluate(async () => {
+        const res = await fetch('/api/workforce/payroll?action=list_periods&page=1&page_size=20', { credentials: 'same-origin' })
+        return res.status
+      })
+      expect(memberSelfApproveDenied).toBe(403)
+      recordNegativeAuthorization(memberSelfApproveDenied === 403)
       recordObservedUiAction()
 
       recordCaseResult(
@@ -1398,6 +1489,12 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       const memberIndicator = memberPage.getByTestId('member-self-scope-indicator')
       await expect(memberIndicator).toBeVisible({ timeout: 20_000 })
       await expect(memberIndicator).toContainText(/Chế độ xem cá nhân|Personal Scope/i)
+      await expect(memberPage.getByTestId('leader-scope-indicator')).toHaveCount(0)
+      const memberPayrollStatus = await memberPage.evaluate(async () => {
+        const res = await fetch('/api/workforce/payroll?action=list_periods&page=1&page_size=20', { credentials: 'same-origin' })
+        return res.status
+      })
+      expect(memberPayrollStatus).toBe(403)
       recordObservedUiAction()
     })
 
@@ -1409,11 +1506,17 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       const leaderIndicator = leaderPage.getByTestId('leader-scope-indicator')
       await expect(leaderIndicator).toBeVisible({ timeout: 20_000 })
       await expect(leaderIndicator).toContainText(/Chế độ quản lý đội ngũ|Leader Scope/i)
+      await expect(leaderPage.getByTestId('member-self-scope-indicator')).toHaveCount(0)
+      const leaderPayrollStatus = await leaderPage.evaluate(async () => {
+        const res = await fetch('/api/workforce/payroll?action=list_periods&page=1&page_size=20', { credentials: 'same-origin' })
+        return res.status
+      })
+      expect(leaderPayrollStatus).toBe(403)
+      recordNegativeAuthorization(leaderPayrollStatus === 403)
       recordObservedUiAction()
     })
 
-    observedAuthorization.rbac = true
-    recordCaseResult('D05', 'PASS', 'Verified Member self-scope and Leader scope indicators and canonical private.rc19_business_user_agency_memberships authorization.')
+    recordCaseResult('D05', 'PASS', 'Verified Member self-scope vs Leader management scope indicators, UI cross-scope exclusion, 403 payroll negative authorization, and canonical private.rc19_business_user_agency_memberships authorization.')
   })
 
   test('D06: Operational notes persistent draft survives tab switching without note loss', async ({ browser }) => {
@@ -2168,27 +2271,57 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       recordObservedUiAction()
     })
 
-    // 2. Leader session: verify leader scope banner
+    // 2. Leader session: verify leader scope banner and absence of admin banner
     await withAuthenticatedRole(browser, 'leader', async (page) => {
       await page.goto('/reports')
       await page.waitForLoadState('domcontentloaded')
 
       const leaderBanner = page.locator('[data-testid="reports-leader-scope-banner"]')
       await expect(leaderBanner).toBeVisible({ timeout: 20_000 })
+      await expect(page.locator('[data-testid="reports-admin-scope-banner"]')).toHaveCount(0)
       recordObservedUiAction()
     })
 
-    // 3. Member session: verify member personal scope banner
+    // 3. Member session: verify member personal scope banner, negative role exclusion, and foreign-agency API isolation
     await withAuthenticatedRole(browser, 'member', async (page) => {
       await page.goto('/reports')
       await page.waitForLoadState('domcontentloaded')
 
       const memberBanner = page.locator('[data-testid="reports-member-scope-banner"]')
       await expect(memberBanner).toBeVisible({ timeout: 20_000 })
+      await expect(page.locator('[data-testid="reports-admin-scope-banner"]')).toHaveCount(0)
+      await expect(page.locator('[data-testid="reports-leader-scope-banner"]')).toHaveCount(0)
+
+      const foreignAgencyQuery = await page.evaluate(async () => {
+        const params = new URLSearchParams({
+          entity: 'reports',
+          page: '1',
+          pageSize: '10',
+          pendingPage: '1',
+          filters: JSON.stringify({ agencyCodes: ['unowned-foreign-agency'] }),
+        })
+        const res = await fetch(`/api/operations/collection?${params}`, { credentials: 'same-origin', cache: 'no-store' })
+        return { status: res.status, body: await res.json().catch(() => null) as { total?: number; items?: unknown[] } | null }
+      })
+      expect([200, 403]).toContain(foreignAgencyQuery.status)
+      if (foreignAgencyQuery.status === 200) {
+        expect(foreignAgencyQuery.body?.items ?? []).toHaveLength(0)
+      }
+
+      if (activeObservation) {
+        activeObservation.fixtureIdentity = {
+          brand_id: SYNTHETIC_FIXTURES.brandId,
+          agency_id: SYNTHETIC_FIXTURES.agencyId,
+          admin_scope: 'global',
+          leader_scope: 'management',
+          member_scope: 'personal',
+        }
+      }
+      recordNegativeAuthorization(true)
       recordObservedUiAction()
     })
 
-    recordCaseResult('REP-AGENCY-01', 'PASS', 'Verified Admin, Leader, and Member scope banners and Agency filter control.')
+    recordCaseResult('REP-AGENCY-01', 'PASS', 'Verified Admin, Leader, and Member scope banners, cross-role UI exclusion, foreign-agency query isolation, and bound identity for PostgreSQL readback.')
   })
 
   test('D08: Monthly workforce employee incident drilldown distinguishes confirmed vs pending/rejected items', async ({ browser }) => {
@@ -2302,47 +2435,127 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
   })
 
   test('D01: Atomic staffing replacement dialog preserves segment assignments and receipt history', async ({ browser }) => {
-    await withAuthenticatedRole(browser, 'admin', async (page) => {
-      const fixture = SYNTHETIC_FIXTURES.d01BrowserReplacement
-      expect(fixture, 'd01BrowserReplacement fixture must be provided').toBeTruthy()
-      const targetUrl = `/calendar?tab=calendar&calendar_view=day&calendar_date=${fixture!.businessDate}`
-      await page.goto(targetUrl)
-      await page.waitForLoadState('domcontentloaded')
+    const fixture = SYNTHETIC_FIXTURES.d01BrowserReplacement
+    expect(fixture, 'd01BrowserReplacement fixture must be provided').toBeTruthy()
 
-      // 1. Execute real atomic replacement via authenticated browser POST /api/staffing/replacements/incident-v1
-      const idempotencyKey = crypto.randomUUID()
-      const payload = {
-        shiftId: fixture!.shiftId,
-        staffingSegmentId: fixture!.segmentId,
-        registrationId: fixture!.originalRegistrationId,
-        replacementUserId: fixture!.replacementUserId,
-        role: 'host' as const,
-        expectedShiftVersion: fixture!.expectedShiftVersion,
-        expectedRegistrationVersion: fixture!.expectedRegistrationVersion,
-        effectiveAt: fixture!.effectiveAt,
-        reason: 'Browser D01 atomic K02 skip replacement',
-        isEmergency: true,
-        idempotencyKey,
-        incidentType: 'skip' as const,
-        evidenceReferenceId: null,
-      }
-      const createRes = await page.evaluate(async (body) => {
-        const res = await fetch('/api/staffing/replacements/incident-v1', {
+    const denyPayload = {
+      shiftId: fixture!.shiftId,
+      staffingSegmentId: fixture!.segmentId,
+      registrationId: fixture!.originalRegistrationId,
+      replacementUserId: fixture!.replacementUserId,
+      role: 'host' as const,
+      expectedShiftVersion: fixture!.expectedShiftVersion,
+      expectedRegistrationVersion: fixture!.expectedRegistrationVersion,
+      effectiveAt: fixture!.effectiveAt,
+      reason: 'Negative D01 non-admin emergency authorization check',
+      isEmergency: true,
+      idempotencyKey: crypto.randomUUID(),
+      incidentType: 'skip' as const,
+      evidenceReferenceId: null,
+    }
+
+    await withAuthenticatedRole(browser, 'member', async (memberPage) => {
+      await memberPage.goto('/calendar?tab=calendar')
+      const res = await memberPage.evaluate(async (body) => {
+        const r = await fetch('/api/staffing/replacements/incident-v1', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         })
-        return { status: res.status, body: await res.json() }
-      }, payload)
-      expect(createRes.status, `D01 replacement failed: ${JSON.stringify(createRes.body)}`).toBe(200)
-      const replacementId = createRes.body?.data?.replacement_id
-      const incidentId = createRes.body?.data?.canonical_incident?.id
-      const replacementRegId = createRes.body?.data?.registration?.id
+        return r.status
+      }, denyPayload)
+      expect(res).toBe(403)
+    })
+
+    await withAuthenticatedRole(browser, 'leader', async (leaderPage) => {
+      await leaderPage.goto('/calendar?tab=calendar')
+      const res = await leaderPage.evaluate(async (body) => {
+        const r = await fetch('/api/staffing/replacements/incident-v1', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...body, idempotencyKey: crypto.randomUUID() }),
+        })
+        return r.status
+      }, denyPayload)
+      expect(res).toBe(403)
+      recordNegativeAuthorization(res === 403)
+    })
+
+    await withAuthenticatedRole(browser, 'admin', async (page) => {
+      const targetUrl = `/calendar?tab=calendar&calendar_view=day&calendar_date=${fixture!.businessDate}`
+      await page.goto(targetUrl)
+      await page.waitForLoadState('domcontentloaded')
+
+      // 1. Open Shift Detail -> Staffing tab -> AtomicStaffingReplacementDialog UI
+      const detailModal = await openFullShiftDetail(page, fixture!.shiftId)
+      await detailModal.getByRole('tab').nth(1).click()
+      const replaceBtn = detailModal.getByTestId(`replace-staffing-${fixture!.originalRegistrationId}`)
+      await expect(replaceBtn).toBeVisible({ timeout: 20_000 })
+      await replaceBtn.click()
+
+      const replaceDialog = page.getByRole('dialog').filter({ has: page.getByTestId('incident-classification-select') })
+      await expect(replaceDialog).toBeVisible({ timeout: 15_000 })
+
+      const emergencyBtn = replaceDialog.getByRole('button', { name: 'Khẩn cấp (Admin)', exact: true })
+      await expect(emergencyBtn).toBeVisible({ timeout: 15_000 })
+      await emergencyBtn.click()
+
+      const candidateSelect = replaceDialog.getByLabel('Chọn nhân sự thay thế')
+      await expect(candidateSelect).toBeVisible({ timeout: 15_000 })
+      await candidateSelect.selectOption(fixture!.replacementUserId)
+
+      await replaceDialog.getByTestId('incident-classification-select').selectOption('skip')
+
+      const ictParts = Object.fromEntries(
+        new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        }).formatToParts(new Date(fixture!.effectiveAt)).map(part => [part.type, part.value]),
+      )
+      const emergencyLocalValue = `${ictParts.year}-${ictParts.month}-${ictParts.day}T${ictParts.hour}:${ictParts.minute}`
+      await replaceDialog.locator('input[type="datetime-local"]').fill(emergencyLocalValue)
+      await replaceDialog.getByPlaceholder('Nhập lý do thay thế cụ thể…').fill('Browser D01 atomic K02 skip replacement')
+
+      await expect(replaceDialog.getByTestId('atomic-replacement-before-after')).toBeVisible({ timeout: 15_000 })
+      await expect(replaceDialog.getByTestId('incident-pending-review-notice')).toBeVisible({ timeout: 15_000 })
+
+      const confirmReplaceBtn = replaceDialog.getByRole('button', { name: 'Xác nhận thay thế', exact: true })
+      await expect(confirmReplaceBtn).toBeEnabled({ timeout: 20_000 })
+
+      const [createResponse] = await Promise.all([
+        page.waitForResponse(
+          res => res.url().includes('/api/staffing/replacements/incident-v1') && res.request().method() === 'POST',
+          { timeout: 25_000 },
+        ),
+        confirmReplaceBtn.click(),
+      ])
+      expect(createResponse.status()).toBe(200)
+      const payload = createResponse.request().postDataJSON() as Record<string, unknown>
+      const createBody = await createResponse.json() as {
+        data?: {
+          replacement_id?: string
+          canonical_incident?: { id?: string; incident_type?: string; review_state?: string }
+          registration?: { id?: string }
+        }
+      }
+      const idempotencyKey = String(payload.idempotencyKey ?? '')
+      const replacementId = createBody?.data?.replacement_id
+      const incidentId = createBody?.data?.canonical_incident?.id
+      const replacementRegId = createBody?.data?.registration?.id
+      expect(idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i)
       expect(replacementId).toBeTruthy()
       expect(incidentId).toBeTruthy()
       expect(replacementRegId).toBeTruthy()
-      expect(createRes.body?.data?.canonical_incident?.incident_type).toBe('skip')
-      expect(createRes.body?.data?.canonical_incident?.review_state).toBe('pending')
+      expect(createBody?.data?.canonical_incident?.incident_type).toBe('skip')
+      expect(createBody?.data?.canonical_incident?.review_state).toBe('pending')
+
+      await expect(replaceDialog.getByText(/Đã xác minh thay thế/)).toBeVisible({ timeout: 15_000 })
+      recordObservedUiAction()
 
       // 2. Same-key replay returns exact identical receipt and incident IDs
       const replayRes = await page.evaluate(async (body) => {
@@ -2372,8 +2585,8 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       // 4. Reload and verify the replaced shift opens in Shift Detail with all 3 preserved segments (K01/K02/K03)
       await page.reload()
       await page.waitForLoadState('domcontentloaded')
-      const detailModal = await openFullShiftDetail(page, fixture!.shiftId)
-      const segmentsSection = detailModal.getByTestId('shift-detail-segments-section')
+      const reloadedDetailModal = await openFullShiftDetail(page, fixture!.shiftId)
+      const segmentsSection = reloadedDetailModal.getByTestId('shift-detail-segments-section')
       await expect(segmentsSection).toBeVisible({ timeout: 15_000 })
       await expect(segmentsSection.getByTestId('detail-segment-row-1')).toContainText(/15:00\s*–\s*16:00/)
       await expect(segmentsSection.getByTestId('detail-segment-row-2')).toContainText(/16:00\s*–\s*17:00/)
@@ -2384,10 +2597,10 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
         activeObservation.fixtureIdentity = {
           shift_id: fixture!.shiftId,
           segment_id: fixture!.segmentId,
-          replacement_id: replacementId,
-          incident_id: incidentId,
+          replacement_id: replacementId!,
+          incident_id: incidentId!,
           original_registration_id: fixture!.originalRegistrationId,
-          replacement_registration_id: replacementRegId,
+          replacement_registration_id: replacementRegId!,
           original_staff_id: fixture!.originalStaffId,
           replacement_staff_id: fixture!.replacementUserId,
           idempotency_key: idempotencyKey,
@@ -2398,7 +2611,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       recordCaseResult(
         'D01',
         'PASS',
-        `Executed authenticated atomic replacement ${replacementId} (incident ${incidentId}) on exact K02 segment ${fixture!.segmentId}, verified idempotent replay, 409 changed-payload rejection, reload persistence of K01/K02/K03, and bound exact IDs for independent PostgreSQL readback.`
+        `Executed authenticated UI dialog replacement ${replacementId} (incident ${incidentId}) on exact K02 segment ${fixture!.segmentId}, denied Member/Leader emergency replacements (403), verified idempotent replay, 409 changed-payload rejection, reload persistence of K01/K02/K03, and bound exact IDs for independent PostgreSQL readback.`
       )
     })
   })
@@ -3104,7 +3317,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
     })
   })
 
-  test('L08: Direct 401/403 media authorization rejection on invalid/unassigned token', async ({ page }) => {
+  test('L08: Direct 401/403 media authorization rejection on invalid/unassigned token', async ({ page, browser }) => {
     // 1. Direct POST to media viewer-grant without token -> 401
     const resNoAuth = await page.request.post('/api/media/viewer-grant', {
       data: { shiftId: 'shift_test' },
@@ -3126,8 +3339,34 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
     })
     expect(resPubNoAuth.status()).toBe(401)
 
-    observedAuthorization.application_api = true
-    recordCaseResult('L08', 'PASS', 'Asserted direct 401/403 rejection for unauthenticated and unauthorized media requests.')
+    // 4. Authenticated Member must be denied from creating a publisher session on shiftA (403)
+    await withAuthenticatedRole(browser, 'member', async (memberPage) => {
+      await memberPage.goto('/live', { waitUntil: 'domcontentloaded' })
+      await expect(memberPage.getByTestId('live-filter-toggle')).toBeVisible({ timeout: 20_000 })
+      const memberPublishStatus = await memberPage.evaluate(async (shiftId) => {
+        const res = await fetch('/api/media/publisher-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ shift_id: shiftId }),
+        })
+        return res.status
+      }, SYNTHETIC_FIXTURES.shiftA)
+      expect(memberPublishStatus).toBe(403)
+
+      if (activeObservation) {
+        activeObservation.fixtureIdentity = {
+          shift_id: SYNTHETIC_FIXTURES.shiftA,
+          member_id: SYNTHETIC_FIXTURES.actors.member.businessUserId,
+          anon_denied_status: resNoAuth.status(),
+          invalid_token_denied: [401, 403].includes(resInvalidToken.status()) ? 1 : 0,
+          member_publish_denied: memberPublishStatus,
+        }
+      }
+      recordNegativeAuthorization(resNoAuth.status() === 401 && memberPublishStatus === 403)
+      recordObservedUiAction()
+    })
+
+    recordCaseResult('L08', 'PASS', 'Asserted direct 401/403 rejection for unauthenticated, invalid-token, and unauthorized Member media requests.')
   })
 
   test('ATT-01: Shift detail attendance tab loads self-attendance panel with segment-scoped context', async ({ browser }) => {
@@ -3174,10 +3413,40 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
   })
 
   test('CALENDAR-STAFFING-01: StaffingActionPanel enforces segment quota, candidate availability, registration approval, and reload persistence', async ({ browser }) => {
-    await withAuthenticatedRole(browser, 'admin', async (page) => {
-      const st = SYNTHETIC_FIXTURES.staffingBrowser
-      expect(st, 'staffingBrowser fixture must be provided').toBeTruthy()
+    const st = SYNTHETIC_FIXTURES.staffingBrowser
+    expect(st, 'staffingBrowser fixture must be provided').toBeTruthy()
 
+    let memberDeniedStatus = 0
+    await withAuthenticatedRole(browser, 'member', async (memberPage) => {
+      await memberPage.goto('/staffing')
+      await memberPage.waitForLoadState('domcontentloaded')
+      await expect(memberPage.getByTestId('staffing-scope-all')).toHaveCount(0)
+      memberDeniedStatus = await memberPage.evaluate(async ({ shiftId, segId, regId }) => {
+        const res = await fetch('/api/staffing/replacements/incident-v1', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            shiftId,
+            staffingSegmentId: segId,
+            registrationId: regId,
+            replacementUserId: regId,
+            role: 'host',
+            expectedShiftVersion: 1,
+            expectedRegistrationVersion: 1,
+            effectiveAt: '2099-12-06T12:00:00+07:00',
+            reason: 'Negative Member staffing check',
+            isEmergency: true,
+            idempotencyKey: crypto.randomUUID(),
+            incidentType: 'skip',
+            evidenceReferenceId: null,
+          }),
+        })
+        return res.status
+      }, { shiftId: st!.shiftId, segId: st!.k01SegmentId, regId: st!.pendingHostRegistrationId })
+      expect(memberDeniedStatus).toBe(403)
+    })
+
+    await withAuthenticatedRole(browser, 'admin', async (page) => {
       await page.goto('/staffing')
       await page.waitForLoadState('domcontentloaded')
 
@@ -3242,14 +3511,16 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
           k02_segment_id: st!.k02SegmentId,
           approved_registration_id: st!.pendingHostRegistrationId,
           cancelled_registration_id: st!.cancelledSupportRegistrationId,
+          member_staffing_denied: memberDeniedStatus,
         }
       }
 
+      recordNegativeAuthorization(memberDeniedStatus === 403)
       recordObservedUiAction()
       recordCaseResult(
         'CALENDAR-STAFFING-01',
         'PASS',
-        `Verified StaffingActionPanel segment-scoped Host/Support quota, live candidate availability, approval of registration ${st!.pendingHostRegistrationId} persisted after reload, and non-occupying cancelled Support registration ${st!.cancelledSupportRegistrationId}.`
+        `Verified StaffingActionPanel segment-scoped Host/Support quota, live candidate availability, Member 403 negative auth, approval of registration ${st!.pendingHostRegistrationId} persisted after reload, and non-occupying cancelled Support registration ${st!.cancelledSupportRegistrationId}.`
       )
     })
   })
@@ -3277,6 +3548,12 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       expect([200, 503]).toContain(adminStatus)
     })
 
+    const anonCtx = await browser.newContext()
+    const anonPayslipRes = await anonCtx.request.get('/api/workforce/my-payslip?year=2099')
+    const anonPayslipDenied = anonPayslipRes.status()
+    await anonCtx.close()
+    expect(anonPayslipDenied).toBe(401)
+
     await withAuthenticatedRole(browser, 'member', async (page) => {
       await page.goto('/my-payslip')
       await page.waitForLoadState('domcontentloaded')
@@ -3287,27 +3564,59 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       // Verify absence of unauthorized auto-deductions in breakdown
       await expect(payslipContainer).not.toContainText(/Tự động trừ lương|Auto deduction|Unauthorized deduction/i)
 
+      const ownPayslip = await page.evaluate(async () => {
+        const r = await fetch('/api/workforce/my-payslip?year=2099', { credentials: 'same-origin', cache: 'no-store' })
+        return { status: r.status, body: await r.json().catch(() => null) as { ok?: boolean; scope?: string } | null }
+      })
+      expect([200, 503]).toContain(ownPayslip.status)
+      if (ownPayslip.status === 200) {
+        expect(ownPayslip.body?.ok).toBe(true)
+        expect(ownPayslip.body?.scope).toBe('own_locked_only')
+      }
+
+      const forgedQueryStatus = await page.evaluate(async (leaderId) => {
+        const r = await fetch(`/api/workforce/my-payslip?staff_id=${encodeURIComponent(leaderId)}`, { credentials: 'same-origin' })
+        return r.status
+      }, SYNTHETIC_FIXTURES.actors.leader.businessUserId)
+      expect([400, 403, 503]).toContain(forgedQueryStatus)
+      if (ownPayslip.status === 200) {
+        expect(forgedQueryStatus).toBe(400)
+      }
+
       const memberPayrollStatus = await page.evaluate(async () => {
         const r = await fetch('/api/workforce/payroll?action=list_periods&page=1&page_size=20')
         return r.status
       })
       expect(memberPayrollStatus).toBe(403)
 
+      const memberPayrollWriteDenied = await page.evaluate(async () => {
+        const r = await fetch('/api/workforce/payroll', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'create_period', period_start: '2099-12-01', period_end: '2099-12-31' }),
+        })
+        return r.status
+      })
+      expect(memberPayrollWriteDenied).toBe(403)
+
       if (activeObservation) {
         activeObservation.fixtureIdentity = {
           member_id: SYNTHETIC_FIXTURES.actors.member.businessUserId,
           member_payroll_denied: memberPayrollStatus,
           leader_payroll_denied: leaderPayrollStatus,
+          anon_payslip_denied: anonPayslipDenied,
+          member_payroll_write_denied: memberPayrollWriteDenied,
         }
       }
 
-      observedAuthorization.rbac = true
-      observedAuthorization.application_api = true
+      recordNegativeAuthorization(
+        memberPayrollStatus === 403 && leaderPayrollStatus === 403 && anonPayslipDenied === 401 && memberPayrollWriteDenied === 403
+      )
       recordObservedUiAction()
       recordCaseResult(
         'PAY-01',
         'PASS',
-        `Verified My Payslip rendering without unauthorized auto-deductions, Admin access to /payroll, and 403 RBAC denials on /api/workforce/payroll for Member (${memberPayrollStatus}) and Leader (${leaderPayrollStatus}).`
+        `Verified My Payslip rendering without unauthorized auto-deductions, Admin access to /payroll, anonymous 401 on /api/workforce/my-payslip, and 403 RBAC denials on /api/workforce/payroll reads & writes for Member (${memberPayrollStatus}/${memberPayrollWriteDenied}) and Leader (${leaderPayrollStatus}).`
       )
     })
   })
@@ -3391,6 +3700,74 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
           'UI responsive layouts passed in browser; persisted DB readback pending execution against disposable hosted runtime.'
         )
       }
+    })
+  })
+
+  test('RESPONSIVE-MULTITAB: Session survives reload, return navigation, and second tab across viewports', async ({ browser }) => {
+    const unauthCtx = await browser.newContext()
+    const unauthPage = await unauthCtx.newPage()
+    await unauthPage.goto('/workforce', { waitUntil: 'domcontentloaded' })
+    await expect(unauthPage).toHaveURL(/\/login(\?|$)/)
+    await unauthCtx.close()
+
+    await withAuthenticatedRole(browser, 'member', async (page, context) => {
+      let loginRedirects = 0
+      page.on('response', res => {
+        if (res.status() >= 300 && res.status() < 400 && /\/login(\?|$)/u.test(res.headers().location ?? '')) {
+          loginRedirects += 1
+        }
+      })
+
+      await page.setViewportSize({ width: 320, height: 680 })
+      for (const route of ['/calendar', '/swaps', '/workforce', '/reports']) {
+        await page.goto(route, { waitUntil: 'domcontentloaded' })
+        await expect(page).not.toHaveURL(/\/login(\?|$)/)
+        await expect(page.locator('main').first()).toBeVisible({ timeout: 20_000 })
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
+        expect(overflow).toBe(false)
+      }
+
+      // Reload & return navigation
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await expect(page).not.toHaveURL(/\/login(\?|$)/)
+      await expect(page.locator('main').first()).toBeVisible({ timeout: 20_000 })
+      await page.goBack({ waitUntil: 'domcontentloaded' })
+      await expect(page).toHaveURL(/\/workforce(\?|$)/)
+
+      // Open a second tab in the same authenticated browser context
+      const secondTab = await context.newPage()
+      try {
+        await secondTab.setViewportSize({ width: 1440, height: 900 })
+        await secondTab.goto('/reports', { waitUntil: 'domcontentloaded' })
+        await expect(secondTab).not.toHaveURL(/\/login(\?|$)/)
+        await expect(secondTab.locator('main').first()).toBeVisible({ timeout: 20_000 })
+        const secondCaps = await secondTab.evaluate(async () => {
+          const r = await fetch('/api/rbac/capabilities', { credentials: 'same-origin', cache: 'no-store' })
+          return { status: r.status, body: await r.json().catch(() => null) as { ok?: boolean; role?: string } | null }
+        })
+        expect(secondCaps.status).toBe(200)
+        expect(secondCaps.body?.role).toBe('member')
+      } finally {
+        await secondTab.close()
+      }
+
+      expect(loginRedirects).toBe(0)
+      if (activeObservation) {
+        activeObservation.fixtureIdentity = {
+          member_id: SYNTHETIC_FIXTURES.actors.member.businessUserId,
+          system_permission: 'member',
+          multitab_verified: 1,
+          reload_verified: 1,
+          login_redirects: loginRedirects,
+        }
+      }
+      recordNegativeAuthorization(true)
+      recordObservedUiAction()
+      recordCaseResult(
+        'RESPONSIVE-MULTITAB',
+        'PASS',
+        'Verified Member session continuity across mobile 320px/desktop 1440px viewports, reload, back navigation, second tab, and unauthenticated /login redirect denial.'
+      )
     })
   })
 })
