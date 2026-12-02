@@ -162,6 +162,20 @@ def actor_context_sql(sub: str, role: str = "authenticated", db_role: str = "aut
 
 
 def main() -> int:
+    raw_receipt_path = os.environ.get("RC19_W4_RAW_HISTORICAL_RECEIPTS")
+    if not raw_receipt_path:
+        raise RuntimeError("RAW_HISTORICAL_RECEIPTS_REQUIRED: source-file arrays are not Production receipts")
+    # Bind the input to a reviewed retained artifact, independently of the legacy
+    # digest (which cannot distinguish statement boundaries or array bounds).
+    raw_sha256 = os.environ.get("RC19_W4_RAW_HISTORICAL_RECEIPTS_SHA256", "")
+    if len(raw_sha256) != 64 or any(c not in "0123456789abcdef" for c in raw_sha256):
+        raise RuntimeError("REVIEWED_RAW_RECEIPT_ARTIFACT_SHA256_REQUIRED")
+    if hashlib.sha256(Path(raw_receipt_path).read_bytes()).hexdigest() != raw_sha256:
+        raise RuntimeError("RAW_RECEIPT_ARTIFACT_HASH_MISMATCH")
+    verified_raw_receipt_sql = subprocess.run(
+        ["node", str(ROOT / "scripts/rc19-w4-raw-historical-receipts.mjs"), raw_receipt_path],
+        check=True, capture_output=True, text=True,
+    ).stdout
     # Never overwrite the retained 2026-11-18 aggregate receipt.
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
     run_evidence_dir = Path(tempfile.mkdtemp(prefix="legacy-recheck-", dir=EVIDENCE_DIR))
@@ -204,46 +218,11 @@ def main() -> int:
         assert m, "RBAC seed INSERT not found"
         psql("rc19_w4_baseline", m.group(0))
 
-        # Seed complete 117-version Production ledger baseline:
-        # 89 (through 20261101073742) + 20 (C5.3 through 20261108135226) + 7 (pre-W4 through 20261111000000) + 1 (20261111200000)
-        ledger89 = json.loads(LEDGER_89_MANIFEST.read_text(encoding="utf-8"))
-        forward20 = json.loads(FORWARD_20_MANIFEST.read_text(encoding="utf-8"))
-        seed_receipts_sql: list[str] = []
-        for entry in ledger89["entries"]:
-            ver = entry["production_version"]
-            prod_name = entry.get("production_name")
-            name_sql = q(prod_name) if prod_name is not None else "NULL"
-            if ver in EMPTY_STATEMENT_VERSIONS:
-                stmts_sql = "'{}'::text[]"
-            else:
-                src_raw = (ROOT / entry["source_file"]).read_text(encoding="utf-8").replace("\r\n", "\n")
-                stmts_sql = f"ARRAY[{q(src_raw)}]"
-            seed_receipts_sql.append(
-                f"INSERT INTO supabase_migrations.schema_migrations (version, name, statements) "
-                f"VALUES ({q(ver)}, {name_sql}, {stmts_sql});"
-            )
-        for entry in forward20["entries"]:
-            ver = entry["version"]
-            src_path = ROOT / entry["file"]
-            name = src_path.stem[len(ver) + 1:]
-            src_raw = src_path.read_text(encoding="utf-8").replace("\r\n", "\n")
-            seed_receipts_sql.append(
-                f"INSERT INTO supabase_migrations.schema_migrations (version, name, statements) "
-                f"VALUES ({q(ver)}, {q(name)}, ARRAY[{q(src_raw)}]);"
-            )
-        psql("rc19_w4_baseline", "\n".join(seed_receipts_sql))
-
-        # Apply 7 pre-W4 migrations cleanly and record receipts (20261109100000..20261111000000)
+        # Apply schema predecessors, but never invent historical receipt arrays
+        # from source files. Only the retained raw ledger may seed the baseline.
         for ver, path, name in PRE_W4_MIGRATIONS:
-            raw = path.read_text(encoding="utf-8").replace("\r\n", "\n")
-            psql("rc19_w4_baseline", raw, tuples_only=False)
-            psql(
-                "rc19_w4_baseline",
-                f"INSERT INTO supabase_migrations.schema_migrations (version, name, statements) "
-                f"VALUES ({q(ver)}, {q(name)}, ARRAY[{q(raw)}]);"
-            )
-        # Historical empty-statement receipt present in Production ledger (see commit d431a6c8 / PR #183; no invented SQL)
-        psql("rc19_w4_baseline", "INSERT INTO supabase_migrations.schema_migrations (version, name, statements) VALUES ('20261111200000', '20261111200000', '{}'::text[]);")
+            psql("rc19_w4_baseline", path.read_text(encoding="utf-8"), tuples_only=False)
+        psql("rc19_w4_baseline", verified_raw_receipt_sql)
 
         baseline_count = int(psql("rc19_w4_baseline", "SELECT count(*) FROM supabase_migrations.schema_migrations;").stdout.strip())
         assert baseline_count == 117, f"Expected 117 baseline Production receipts, got {baseline_count}"
