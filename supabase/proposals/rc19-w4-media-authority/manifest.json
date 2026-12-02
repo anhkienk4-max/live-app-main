@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "change": "RC19 W4 #189 media session authority",
+  "status": "REVIEW_ONLY_NOT_APPLIED",
+  "auto_apply": false,
+  "target_environment": null,
+  "base_migration": {
+    "path": "supabase/migrations/20261124150000_rc19_w4_deltac_live_monitoring_sharing.sql",
+    "git_blob": "b474a3e831e370bb5bc2c05b2c3ddd9769dea498"
+  },
+  "files": [
+    {
+      "path": "supabase/proposals/rc19-w4-media-authority/media-session-authority.sql",
+      "git_blob": "421b1331e05db94abc878af6b3945e9cea158918"
+    },
+    {
+      "path": "supabase/proposals/rc19-w4-media-authority/media-session-authority.test.sql",
+      "git_blob": "3918f993866514a7e35d8de1a07786e70b46a2ed"
+    },
+    {
+      "path": "supabase/proposals/rc19-w4-media-authority/heartbeat-handler.patch",
+      "git_blob": "2e8f6374adf8283fe443dab9cfb186a7590420c7"
+    },
+    {
+      "path": "supabase/proposals/rc19-w4-media-authority/README.md",
+      "git_blob": "50392078ef6c84f84f4a076b83065501a0ec6a2d"
+    }
+  ],
+  "approval_required_before_release": true,
+  "release_requirements": [
+    "Review original explicit versus automatically issued ACL provenance; no unapproved data reconciliation",
+    "Execute proposal and tests only in seeded disposable PG17 fixture",
+    "Create reviewed forward migration and regenerate inventory without changing original migration bytes",
+    "Integrate API patch and verify actual GoTrue/RPC/PG receipt, role and session revocation, concurrency and recovery compatibility",
+    "Actual gateway active-media revocation and WAN evidence, Owner production authorization"
+  ]
+}

@@ -137,7 +137,7 @@ async function sampleVideoFrame(page: Page, testId: string) {
 }
 
 test.describe('RC19 W4 Delta C: Actual App OPS WebRTC WHIP/WHEP MediaMTX Integration', () => {
-  test('L01-L15: Full Application Tab Publisher -> Native MediaMTX -> Viewer 1 & 2 Decoded RTP Frames, Route Persistence, Room Isolation, Revocation', async ({ browser }) => {
+  test('Scoped native loopback: mock application roles, synthetic capture, two viewers, route persistence and room isolation', async ({ browser }) => {
     // 1. Setup multi-account contexts
     const supA = await createOpsUserContext(browser, {
       userId: '5', // Emily Davis (Support assigned to s1 & s2)
@@ -155,6 +155,17 @@ test.describe('RC19 W4 Delta C: Actual App OPS WebRTC WHIP/WHEP MediaMTX Integra
       userId: '3', // Sarah Johnson (Host assigned to s1)
     })
 
+    const fallbackRequests: string[] = []
+    for (const { page } of [supA, leaderB, adminC, hostD_s2, hostE_s1]) {
+      page.on('request', request => {
+        const url = new URL(request.url())
+        if (url.origin === MEDIAMTX_ORIGIN && (url.pathname.endsWith('/frame')
+          || (url.pathname.endsWith('/whip') && request.method() === 'POST'
+            && !request.headers()['content-type']?.startsWith('application/sdp')))) {
+          fallbackRequests.push(request.method() + ' ' + url.pathname)
+        }
+      })
+    }
     try {
       // Step 1: Support A saves valid live link with optimistic version & readback
       await supA.page.goto('/live')
@@ -266,6 +277,7 @@ test.describe('RC19 W4 Delta C: Actual App OPS WebRTC WHIP/WHEP MediaMTX Integra
       expect(sample1!.video?.framesDecoded).toBeGreaterThan(0)
       expect(sample2!.video?.framesDecoded).toBeGreaterThan(sample1!.video?.framesDecoded ?? 0)
       expect(sample2!.video?.packetsReceived).toBeGreaterThan(sample1!.video?.packetsReceived ?? 0)
+      expect(sample2!.audio?.packetsReceived).toBeGreaterThan(sample1!.audio?.packetsReceived ?? 0)
 
       const dt = ((sample2!.video?.timestamp ?? 0) - (sample1!.video?.timestamp ?? 0)) / 1000
       const df = (sample2!.video?.framesDecoded ?? 0) - (sample1!.video?.framesDecoded ?? 0)
@@ -340,6 +352,7 @@ test.describe('RC19 W4 Delta C: Actual App OPS WebRTC WHIP/WHEP MediaMTX Integra
 
       // Leader B immediately sees stream transition to ended
       await expect(leaderB.page.getByTestId('live-shared-stream-ended')).toBeVisible()
+      expect(fallbackRequests).toEqual([])
     } finally {
       await supA.context.close()
       await leaderB.context.close()

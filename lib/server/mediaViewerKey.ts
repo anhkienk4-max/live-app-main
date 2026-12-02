@@ -67,11 +67,14 @@ export function getPublicMediaJwks(settings:MediaKeySettings){
   const jwk=createPublicKey(settings.privateKey).export({format:'jwk'})
   return {keys:[{kty:'EC',crv:'P-256',x:jwk.x,y:jwk.y,kid:settings.kid,use:'sig',alg:'ES256'}]}
 }
-export function signMediaViewerGrant({settings,path,now=Date.now()}:{
-  settings:MediaKeySettings;path:string;now?:number
+export function signMediaViewerGrant({settings,path,now=Date.now(),validUntil}:{
+  settings:MediaKeySettings;path:string;now?:number;validUntil?:number
 }){
   if(!isMediaPath(path)||!Number.isFinite(now))throw new Error('MEDIA_PATH_INVALID')
-  const iat=Math.floor(now/1000),exp=iat+90
+  const iat=Math.floor(now/1000)
+  if(validUntil!==undefined&&!Number.isFinite(validUntil))throw new Error('MEDIA_GRANT_EXPIRED')
+  const exp=validUntil===undefined?iat+90:Math.min(iat+90,Math.floor(validUntil/1000))
+  if(!Number.isFinite(exp)||exp*1000<=now)throw new Error('MEDIA_GRANT_EXPIRED')
   const first=encode({alg:'ES256',typ:'JWT',kid:settings.kid})
   const second=encode({iss:settings.issuer,aud:settings.audience,iat,nbf:iat-1,
     exp,mediamtx_permissions:[{action:'read',path}]})

@@ -319,7 +319,6 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
             }
             mockSessions.set(data.shiftId, session)
             const credential = signMediaPublishGrant({ settings, path: mediaPath, sub: businessUser.id, now })
-            const iceServers = resolveServerMediaIceServers({ mediaOrigin: settings.mediaOrigin, sub: businessUser.id, now })
             return Response.json(
               {
                 ok: true,
@@ -329,8 +328,8 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
                 mediaOrigin: settings.mediaOrigin,
                 whipUrl: credential.whipUrl,
                 whepUrl: `${settings.mediaOrigin}/${mediaPath}/whep`,
+                iceServers: resolveServerMediaIceServers({ mediaOrigin: settings.mediaOrigin, sub: businessUser.id, now }),
                 hlsUrl: `${settings.mediaOrigin}/${mediaPath}/index.m3u8`,
-                iceServers,
                 token: credential.token,
                 expiresAt: credential.expiresAt,
               },
@@ -339,16 +338,17 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
           }
 
           if (data.action === 'heartbeat') {
+            const existing = mockSessions.get(data.shiftId)
+            // An unauthorized caller must never delete another publisher's session.
+            if (!existing || existing.sessionId !== data.sessionId || existing.publisherAuthUserId !== actor.id
+              || existing.publisherBusinessUserId !== businessUser.id) {
+              return errorResponse('MEDIA_SESSION_NOT_ACTIVE', 404)
+            }
             if (!canManageShiftLiveLink(businessUser, shift, mockExtraRegistrations)) {
               mockSessions.delete(data.shiftId)
               return errorResponse('MEDIA_PERMISSION_DENIED', 403)
             }
-            const existing = mockSessions.get(data.shiftId)
-            if (!existing || existing.sessionId !== data.sessionId || existing.publisherBusinessUserId !== businessUser.id) {
-              return errorResponse('MEDIA_SESSION_NOT_ACTIVE', 404)
-            }
             const credential = signMediaPublishGrant({ settings, path: existing.mediaPath, sub: businessUser.id, now })
-            const iceServers = resolveServerMediaIceServers({ mediaOrigin: settings.mediaOrigin, sub: businessUser.id, now })
             return Response.json(
               {
                 ok: true,
@@ -358,8 +358,8 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
                 mediaOrigin: settings.mediaOrigin,
                 whipUrl: credential.whipUrl,
                 whepUrl: `${settings.mediaOrigin}/${existing.mediaPath}/whep`,
+                iceServers: resolveServerMediaIceServers({ mediaOrigin: settings.mediaOrigin, sub: businessUser.id, now }),
                 hlsUrl: `${settings.mediaOrigin}/${existing.mediaPath}/index.m3u8`,
-                iceServers,
                 token: credential.token,
                 expiresAt: credential.expiresAt,
               },
@@ -390,7 +390,6 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
             return errorResponse('MEDIA_SESSION_NOT_ACTIVE', 404)
           }
           const credential = signMediaViewerGrant({ settings, path: existing.mediaPath, now })
-          const iceServers = resolveServerMediaIceServers({ mediaOrigin: settings.mediaOrigin, sub: businessUser.id, now })
           return Response.json(
             {
               ok: true,
@@ -399,9 +398,9 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
               mediaPath: existing.mediaPath,
               mediaOrigin: settings.mediaOrigin,
               whepUrl: `${settings.mediaOrigin}/${existing.mediaPath}/whep`,
+              iceServers: resolveServerMediaIceServers({ mediaOrigin: settings.mediaOrigin, sub: actor.businessUserId ?? actor.id, now }),
               hlsUrl: `${settings.mediaOrigin}/${existing.mediaPath}/index.m3u8`,
               frameUrl: `${settings.mediaOrigin}/${existing.mediaPath}/frame`,
-              iceServers,
               token: credential.token,
               expiresAt: credential.expiresAt,
               publisherBusinessUserId: existing.publisherBusinessUserId,
@@ -423,15 +422,16 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
           if (rpc.error || !rpc.data || typeof rpc.data !== 'object') {
             return mapSupabaseRpcError(rpc.error)
           }
-          const session = rpc.data as { session_id: string; shift_id: string; media_path: string }
+          const session = rpc.data as { session_id: string; shift_id: string; media_path: string; publisher_auth_user_id?: string; publisher_business_user_id?: string }
+          if (!actor.businessUserId || session.publisher_auth_user_id !== actor.id
+            || session.publisher_business_user_id !== actor.businessUserId
+            || typeof session.session_id !== 'string' || !session.session_id.trim()
+            || session.shift_id !== data.shiftId || session.media_path !== deterministicShiftMediaPath(data.shiftId)) {
+            return errorResponse('MEDIA_ACL_UNAVAILABLE', 503)
+          }
           const credential = signMediaPublishGrant({
             settings,
             path: session.media_path,
-            sub: actor.businessUserId ?? actor.id,
-            now,
-          })
-          const iceServers = resolveServerMediaIceServers({
-            mediaOrigin: settings.mediaOrigin,
             sub: actor.businessUserId ?? actor.id,
             now,
           })
@@ -444,8 +444,8 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
               mediaOrigin: settings.mediaOrigin,
               whipUrl: credential.whipUrl,
               whepUrl: `${settings.mediaOrigin}/${session.media_path}/whep`,
+              iceServers: resolveServerMediaIceServers({ mediaOrigin: settings.mediaOrigin, sub: actor.businessUserId ?? actor.id, now }),
               hlsUrl: `${settings.mediaOrigin}/${session.media_path}/index.m3u8`,
-              iceServers,
               token: credential.token,
               expiresAt: credential.expiresAt,
             },
@@ -454,27 +454,32 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
         }
 
         if (data.action === 'heartbeat') {
-          const activeCheck = await db
-            .from('media_publish_sessions')
-            .select('id, shift_id, media_path, publisher_auth_user_id, status')
-            .eq('id', data.sessionId)
-            .eq('shift_id', data.shiftId)
-            .eq('status', 'active')
-            .limit(1)
-          if (activeCheck.error) return mapSupabaseRpcError(activeCheck.error)
-          const row = activeCheck.data?.[0] as
-            | { id: string; shift_id: string; media_path: string; publisher_auth_user_id: string }
-            | undefined
-          if (!row) return errorResponse('MEDIA_SESSION_NOT_ACTIVE', 404)
-          if (row.publisher_auth_user_id !== actor.id) return errorResponse('MEDIA_PERMISSION_DENIED', 403)
+          const rpc = await db.rpc('heartbeat_shift_media_publish_session', {
+            p_shift_id: data.shiftId,
+            p_session_id: data.sessionId,
+          })
+          if (rpc.error || !rpc.data || typeof rpc.data !== 'object') {
+            return mapSupabaseRpcError(rpc.error)
+          }
+          const row = rpc.data as {
+            id: string
+            shift_id: string
+            media_path: string
+            publisher_auth_user_id: string
+            publisher_business_user_id: string
+            status: string
+            last_heartbeat_at: string
+          }
+          if (!actor.businessUserId || row.publisher_auth_user_id !== actor.id
+            || row.publisher_business_user_id !== actor.businessUserId) return errorResponse('MEDIA_PERMISSION_DENIED', 403)
+          if (row.id !== data.sessionId || row.shift_id !== data.shiftId || row.status !== 'active'
+            || row.media_path !== deterministicShiftMediaPath(data.shiftId)
+            || typeof row.last_heartbeat_at !== 'string' || !Number.isFinite(Date.parse(row.last_heartbeat_at))) {
+            return errorResponse('MEDIA_ACL_UNAVAILABLE', 503)
+          }
           const credential = signMediaPublishGrant({
             settings,
             path: row.media_path,
-            sub: actor.businessUserId ?? actor.id,
-            now,
-          })
-          const iceServers = resolveServerMediaIceServers({
-            mediaOrigin: settings.mediaOrigin,
             sub: actor.businessUserId ?? actor.id,
             now,
           })
@@ -487,8 +492,8 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
               mediaOrigin: settings.mediaOrigin,
               whipUrl: credential.whipUrl,
               whepUrl: `${settings.mediaOrigin}/${row.media_path}/whep`,
+              iceServers: resolveServerMediaIceServers({ mediaOrigin: settings.mediaOrigin, sub: actor.businessUserId ?? actor.id, now }),
               hlsUrl: `${settings.mediaOrigin}/${row.media_path}/index.m3u8`,
-              iceServers,
               token: credential.token,
               expiresAt: credential.expiresAt,
             },
@@ -517,13 +522,16 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
           shift_id: string
           media_path: string
           publisher_business_user_id?: string
+          valid_until?: string
         }
-        const credential = signMediaViewerGrant({ settings, path: viewerAuth.media_path, now })
-        const iceServers = resolveServerMediaIceServers({
-          mediaOrigin: settings.mediaOrigin,
-          sub: actor.businessUserId ?? actor.id,
-          now,
-        })
+        const signingNow = (options.now ?? Date.now)()
+        const validUntil = typeof viewerAuth.valid_until === 'string' ? Date.parse(viewerAuth.valid_until) : NaN
+        if (typeof viewerAuth.session_id !== 'string' || !viewerAuth.session_id.trim()
+          || viewerAuth.shift_id !== data.shiftId || viewerAuth.media_path !== deterministicShiftMediaPath(data.shiftId)
+          || typeof viewerAuth.publisher_business_user_id !== 'string' || !viewerAuth.publisher_business_user_id.trim()
+          || !Number.isFinite(validUntil)) return errorResponse('MEDIA_ACL_UNAVAILABLE', 503)
+        if (Math.floor(validUntil / 1000) * 1000 <= signingNow) return errorResponse('MEDIA_PERMISSION_DENIED', 403)
+        const credential = signMediaViewerGrant({ settings, path: viewerAuth.media_path, now: signingNow, validUntil })
         return Response.json(
           {
             ok: true,
@@ -532,9 +540,9 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
             mediaPath: viewerAuth.media_path,
             mediaOrigin: settings.mediaOrigin,
             whepUrl: `${settings.mediaOrigin}/${viewerAuth.media_path}/whep`,
+            iceServers: resolveServerMediaIceServers({ mediaOrigin: settings.mediaOrigin, sub: actor.businessUserId ?? actor.id, now }),
             hlsUrl: `${settings.mediaOrigin}/${viewerAuth.media_path}/index.m3u8`,
             frameUrl: `${settings.mediaOrigin}/${viewerAuth.media_path}/frame`,
-            iceServers,
             token: credential.token,
             expiresAt: credential.expiresAt,
             publisherBusinessUserId: viewerAuth.publisher_business_user_id,

@@ -8,6 +8,7 @@ import { createSelfAttendancePhotoPostHandler } from '@/lib/server/selfAttendanc
 import {
   AttendanceDriveAclError,
   assertPrivateAttendanceDriveAcl,
+  classifyAttendanceDrivePreflightAcl,
   inspectAttendanceDrivePermissions,
 } from '@/lib/utils/attendanceDriveAcl'
 
@@ -59,7 +60,7 @@ const FULL_RESTRICTED_CHAIN = [
   },
 ]
 
-function createRestrictedChainSupabaseStub(options: { insertCountRef?: { count: number } } = {}) {
+function createRestrictedChainSupabaseStub(options: { insertCountRef?: { count: number }; registryWrites?: { count: number } } = {}) {
   const shiftRow = {
     id: 'shift-w4-acl-1',
     date: '2026-11-19',
@@ -69,6 +70,7 @@ function createRestrictedChainSupabaseStub(options: { insertCountRef?: { count: 
     execution_source: 'internal',
   }
   return {
+    async rpc() { return { data: true, error: null } },
     from(table: string) {
       let inPaths: string[] = []
       const chain: Record<string, unknown> = {
@@ -82,6 +84,10 @@ function createRestrictedChainSupabaseStub(options: { insertCountRef?: { count: 
         insert() {
           if (options.insertCountRef) options.insertCountRef.count += 1
           return chain
+        },
+        async upsert() {
+          if (options.registryWrites) options.registryWrites.count += 1
+          return { error: null }
         },
         single: async () => ({ data: null, error: null }),
         maybeSingle: async () => {
@@ -146,7 +152,7 @@ test('verifyAttendanceDriveWriteAcl queries Drive Limited Access fields and bloc
   const limitedClient = {
     files: {
       get: async () => ({
-        data: { id: folderId, trashed: false, inheritedPermissionsDisabled: true },
+        data: { id: folderId, mimeType: 'application/vnd.google-apps.folder', trashed: false, inheritedPermissionsDisabled: true },
       }),
     },
     permissions: {
@@ -167,7 +173,7 @@ test('verifyAttendanceDriveWriteAcl queries Drive Limited Access fields and bloc
   const publicInheritedClient = {
     files: {
       get: async () => ({
-        data: { id: folderId, trashed: false, inheritedPermissionsDisabled: false },
+        data: { id: folderId, mimeType: 'application/vnd.google-apps.folder', trashed: false, inheritedPermissionsDisabled: false },
       }),
     },
     permissions: {
@@ -323,4 +329,80 @@ test('folder materialization and photo correction routes fail closed 503 on Atte
   const correctionSrc = readFileSync(new URL('../lib/server/selfAttendancePhotoCorrectionHandler.ts', import.meta.url), 'utf8')
   assert.match(correctionSrc, /await prepareAttendancePhotoDestination\(admin,/)
   assert.match(correctionSrc, /if\(error instanceof AttendanceDriveAclError\)return fail\(error\.code,503\)/)
+})
+
+
+test('ACL inspection cannot accept another object, a non-folder or missing metadata', async () => {
+  const folderId = '14UbygcI5M5GYEjfkkoxR91tWxyLSqYwd'
+  const valid = { id: folderId, mimeType: 'application/vnd.google-apps.folder', trashed: false }
+  for (const meta of [{ ...valid, id: 'foreign-folder-id' }, { ...valid, mimeType: 'image/jpeg' }, { ...valid, trashed: undefined }, null]) {
+    let permissionReads = 0
+    await assert.rejects(() => verifyAttendanceDriveWriteAcl(folderId, {}, {
+      files: { get: async () => ({ data: meta }) },
+      permissions: { list: async () => { permissionReads += 1; return { data: { permissions: [{ type: 'user', role: 'owner' }] } } } },
+    }), /ATTENDANCE_DRIVE_ACL_UNVERIFIED/)
+    assert.equal(permissionReads, 0)
+  }
+  await assert.rejects(() => verifyAttendanceDriveWriteAcl(folderId, {}, {
+    permissions: { list: async () => ({ data: { permissions: [{ type: 'user', role: 'owner' }] } }) },
+  }), /ATTENDANCE_DRIVE_ACL_UNVERIFIED/)
+})
+
+test('private attendance root cannot authorize a directly shared descendant', async () => {
+  for (const eventKind of ['check_in', 'check_out'] as const) {
+    const registryWrites = { count: 0 }
+    const client = createRestrictedChainSupabaseStub({ registryWrites })
+    const root = eventKind === 'check_in' ? FULL_RESTRICTED_CHAIN[3] : FULL_RESTRICTED_CHAIN[4]
+    const children = new Map<string, { id: string; name: string; parentId: string }>()
+    let creates = 0
+    const checked: string[] = []
+    await assert.rejects(() => prepareAttendancePhotoDestination(client, {
+      shiftId: 'shift-w4-acl-1', shiftDate: '2026-11-19', role: 'host',
+      eventKind, fileName: 'photo.jpg', actorBusinessUserId: 'staff-1',
+    }, {
+      createDrive: rootId => ({
+        root: rootId,
+        drive: {
+          name: 'google_drive',
+          healthCheck: async () => ({ ok: true, provider: 'google_drive', root_readable: true, root_can_add_children: true }),
+          async ensureFolder(parentId: string, name: string) {
+            creates += 1
+            const child = { id: 'shared-child-folder-001', name, parentId }
+            children.set(child.id, child)
+            return { provider: 'google_drive', ...child }
+          },
+          async getMetadata(id: string) {
+            const child = children.get(id)
+            return { id, name: child?.name ?? root.folder_path.split('/').at(-1),
+              kind: 'folder', trashed: false, parent_ids: [child?.parentId ?? root.parent_folder_id],
+              capabilities: { canAddChildren: true } }
+          },
+        } as never,
+      }),
+      verifyWriteAcl: async folderId => {
+        checked.push(folderId)
+        if (folderId === 'shared-child-folder-001') throw new AttendanceDriveAclError('ATTENDANCE_DRIVE_PUBLIC_ACCESS_BLOCKED')
+        return { publicAccess: false }
+      },
+    }), /ATTENDANCE_DRIVE_PUBLIC_ACCESS_BLOCKED/)
+    assert.equal(creates, 1, 'no nested folder creation after the shared child is discovered')
+    assert.equal(registryWrites.count, 0)
+    assert.ok(checked.includes(root.folder_id))
+    assert.ok(checked.includes('shared-child-folder-001'))
+  }
+})
+
+
+test('Attendance Drive preflight readiness requires private ACL proof for both photo roots', () => {
+  const privateResult = { public_access: false, checkin_public_access: false, checkout_public_access: false }
+  assert.equal(classifyAttendanceDrivePreflightAcl(privateResult), 'private')
+  for (const key of Object.keys(privateResult)) {
+    assert.equal(classifyAttendanceDrivePreflightAcl({ ...privateResult, [key]: true }), 'public_acl')
+    assert.equal(classifyAttendanceDrivePreflightAcl({ ...privateResult, [key]: undefined }), 'unverified')
+    assert.equal(classifyAttendanceDrivePreflightAcl({ ...privateResult, [key]: 'false' }), 'unverified')
+  }
+  assert.equal(classifyAttendanceDrivePreflightAcl({ public_access: false }), 'unverified')
+  const ui = readFileSync(new URL('../components/features/payroll/AttendanceDrivePreflight.tsx', import.meta.url), 'utf8')
+  assert.match(ui, /const acl = classifyAttendanceDrivePreflightAcl\(result\)\s*if\(acl!=='private'\)\s*\{[\s\S]*?setStatus\('blocked'\)\s*return\s*\}[\s\S]*?setStatus\('ready'\)/u)
+  assert.doesNotMatch(ui, /status==='ready'&&publicAccess/u)
 })

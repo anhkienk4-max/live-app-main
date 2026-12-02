@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
+import { classifyAttendanceDrivePreflightAcl } from '@/lib/utils/attendanceDriveAcl'
 
 type Result = 'idle'|'checking'|'ready'|'blocked'
 
@@ -10,14 +11,14 @@ type Result = 'idle'|'checking'|'ready'|'blocked'
 export function AttendanceDrivePreflight() {
   const [status,setStatus] = React.useState<Result>('idle')
   const [enabled,setEnabled] = React.useState(false)
-  const [publicAccess,setPublicAccess] = React.useState(false)
-  const [blockedReason,setBlockedReason] = React.useState<'credentials'|'permission'|'unknown'>('unknown')
+  const [blockedReason,setBlockedReason] = React.useState<'credentials'|'permission'|'public_acl'|'unknown'>('unknown')
   const lock = React.useRef(false)
 
   async function verify() {
     if(lock.current)return
     lock.current=true
     setStatus('checking')
+    setBlockedReason('unknown')
     try {
       const response=await fetch('/api/workforce/self-attendance-photo/preflight',{
         method:'GET',credentials:'same-origin',cache:'no-store',
@@ -36,7 +37,8 @@ export function AttendanceDrivePreflight() {
           }
         } catch {/* Return generic safe status for invalid payloads. */}
         setBlockedReason(code==='ATTENDANCE_DRIVE_NOT_CONFIGURED'?'credentials':
-          code==='ATTENDANCE_DRIVE_PERMISSION_DENIED'?'permission':'unknown')
+          code==='ATTENDANCE_DRIVE_PERMISSION_DENIED'?'permission':
+          code==='ATTENDANCE_DRIVE_PUBLIC_ACCESS_BLOCKED'?'public_acl':'unknown')
         setStatus('blocked')
         return
       }
@@ -51,8 +53,13 @@ export function AttendanceDrivePreflight() {
         typeof result.public_access!=='boolean'){
         setStatus('blocked');return
       }
+      const acl = classifyAttendanceDrivePreflightAcl(result)
+      if(acl!=='private') {
+        setBlockedReason(acl==='public_acl'?'public_acl':'unknown')
+        setStatus('blocked')
+        return
+      }
       setEnabled(result.feature_enabled)
-      setPublicAccess(result.public_access)
       setStatus('ready')
     }catch{
       setStatus('blocked')
@@ -71,20 +78,17 @@ export function AttendanceDrivePreflight() {
         {status==='checking'?'Đang kiểm tra…':'Kiểm tra quyền Drive'}
       </Button>
       {status==='idle'&&<span role="status" className="text-xs text-slate-600">Chưa kiểm tra</span>}
-      {status==='ready'&&!publicAccess&&<span role="status" className="text-xs text-green-800">
+      {status==='ready'&&<span role="status" className="text-xs text-green-800">
         Đã xác nhận quyền đọc/ghi và không thấy chia sẻ Drive công khai. Tính năng check-in ảnh {enabled?'đang bật':'đang tắt'}.
-      </span>}
-      {status==='ready'&&publicAccess&&<span role="alert" className="text-xs text-amber-800">
-        Quyền ghi Drive đã xác nhận. Quyền chia sẻ Drive hiện có được giữ nguyên;
-        người có liên kết Drive vẫn có thể truy cập trực tiếp, độc lập với quyền chỉnh sửa trong ADA Ops.
-        Tính năng check-in ảnh {enabled?'đang bật':'đang tắt'}.
       </span>}
       {status==='blocked'&&<span role="alert" className="text-xs text-rose-800">
         {blockedReason==='credentials'
           ? 'Ứng dụng thiếu kết nối OAuth Google Drive trên môi trường hiện tại. Cần xác minh cấu hình runtime trước khi bật check-in ảnh.'
           : blockedReason==='permission'
             ? 'OAuth chưa có quyền tạo file trong thư mục CHECK IN/OUT. Kiểm tra quyền Writer của tài khoản ứng dụng.'
-            : 'Chưa xác nhận được quyền Drive của ứng dụng. Giữ khóa check-in ảnh và kiểm tra cấu hình Admin.'}
+            : blockedReason==='public_acl'
+              ? 'Chưa an toàn để lưu ảnh chấm công: người có liên kết Drive vẫn có thể truy cập trực tiếp nếu thư mục có quyền công khai. Giữ khóa check-in ảnh; không tự thay đổi quyền chia sẻ.'
+              : 'Chưa xác nhận được quyền Drive của ứng dụng. Giữ khóa check-in ảnh và kiểm tra cấu hình Admin.'}
       </span>}
     </div>
   </div>

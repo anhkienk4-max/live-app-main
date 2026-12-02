@@ -14,9 +14,6 @@ import {
   resolveWebRtcIceServers,
   subscribeWhepSession,
 } from '@/lib/media/webrtcClient'
-import { requestPublishSessionStop } from '@/lib/media/liveTabGatewayClient'
-import { createMediaHealthHandler, evaluateMediaWanReadiness } from '@/lib/server/mediaHealthHandler'
-import { resolveServerMediaIceServers } from '@/lib/server/mediaViewerKey'
 
 describe('RC19 W4 Delta C: WebRTC WHIP/WHEP Protocol Contracts', () => {
   it('isWebRtcSupported reports false in Node environment without global window', () => {
@@ -43,6 +40,30 @@ describe('RC19 W4 Delta C: WebRTC WHIP/WHEP Protocol Contracts', () => {
         }),
       /WEBRTC_UNSUPPORTED/,
     )
+  })
+
+  it('ICE resolution isolates loopback and preserves only validated explicit grant credentials', () => {
+    assert.deepEqual(resolveWebRtcIceServers('http://127.0.0.1:8889/shift_1/whip'), [])
+    assert.deepEqual(resolveWebRtcIceServers('http://[::1]:8889/shift_1/whep'), [])
+    assert.deepEqual(resolveWebRtcIceServers('https://media.example.test/shift_1/whip'), [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' },
+    ])
+    const grant = [{ urls: ['turns:relay.example.test:5349?transport=tcp', 'turn:relay.example.test:3478'], username: 'temporary-user', credential: 'temporary-password' }]
+    assert.deepEqual(resolveWebRtcIceServers('https://media.example.test/shift_1/whep', grant), grant)
+    assert.deepEqual(resolveWebRtcIceServers('https://media.example.test/shift_1/whep', []), [])
+    for (const invalid of [
+      [{ urls: ['stun:relay.example.test:3478', 'https://invalid.example.test'] }],
+      [{ urls: 'turn:relay.example.test:3478' }],
+      [{ urls: 'stun:relay.example.test:65536' }],
+      [{ urls: 'stun:user@relay.example.test' }],
+      [{ urls: 'stun:relay.example.test?transport=tcp' }],
+      [{ urls: 'stun:relay.example.test', credential: 'not-allowed' }],
+      [{ urls: '' }],
+      null,
+    ]) {
+      assert.throws(() => resolveWebRtcIceServers('https://media.example.test/shift_1/whep', invalid as RTCIceServer[]), /MEDIA_ICE_SERVERS_INVALID/)
+    }
   })
 
   it('generateSyntheticSdpOffer produces RFC-compliant SDP with bundle, video and audio m-lines', () => {
@@ -226,164 +247,3 @@ describe('RC19 W4 Delta C: WebRTC WHIP/WHEP Protocol Contracts', () => {
     }
   })
 })
-
-describe('RC19 W4 Delta C: Server-side ICE / TURN Convergence & Validation', () => {
-  it('resolveWebRtcIceServers isolates loopback, preserves server-issued TURN credentials, and forbids secrets in NEXT_PUBLIC_*', () => {
-    assert.deepEqual(resolveWebRtcIceServers('http://127.0.0.1:8889/shift_1/whip', undefined, ''), [])
-    assert.deepEqual(resolveWebRtcIceServers('https://media.ops5729.top/shift_1/whip', undefined, ''), [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun.cloudflare.com:3478' },
-    ])
-    const turnGrant = resolveWebRtcIceServers('https://media.ops5729.top/shift_1/whep', [
-      { urls: ['turns:turn.ops5729.top:5349?transport=tcp', 'turn:turn.ops5729.top:3478'], username: 'u1', credential: 'c1' },
-    ])
-    assert.deepEqual(turnGrant, [
-      { urls: ['turns:turn.ops5729.top:5349?transport=tcp', 'turn:turn.ops5729.top:3478'], username: 'u1', credential: 'c1' },
-    ])
-    const publicStun = resolveWebRtcIceServers(
-      'https://media.ops5729.top/shift_1/whep',
-      undefined,
-      JSON.stringify([{ urls: 'stun:stun.example.test:3478' }]),
-    )
-    assert.deepEqual(publicStun, [{ urls: 'stun:stun.example.test:3478' }])
-    assert.throws(
-      () => resolveWebRtcIceServers(
-        'https://media.ops5729.top/shift_1/whep',
-        undefined,
-        JSON.stringify([{ urls: 'turns:relay.example.test:5349', username: 't', credential: 'static_secret' }]),
-      ),
-      /MEDIA_PUBLIC_TURN_SECRET_FORBIDDEN/,
-    )
-    assert.throws(
-      () => resolveWebRtcIceServers(
-        'https://media.ops5729.top/shift_1/whep',
-        undefined,
-        JSON.stringify([{ urls: 'https://malicious.example.test' }]),
-      ),
-      /MEDIA_ICE_SERVERS_INVALID/,
-    )
-    assert.throws(
-      () => resolveWebRtcIceServers('https://media.ops5729.top/shift_1/whip', [{ urls: 'https://not-an-ice-server.example.test' }]),
-      /MEDIA_ICE_SERVERS_INVALID/,
-    )
-  })
-
-  it('resolveServerMediaIceServers issues time-bounded HMAC-SHA1 TURN REST credentials and fails closed on misconfig or NEXT_PUBLIC secret leak', () => {
-    const now = 1_700_000_000_000
-    assert.deepEqual(resolveServerMediaIceServers({ mediaOrigin: 'http://127.0.0.1:8889', now, env: {} }), [])
-    const turnIssued = resolveServerMediaIceServers({
-      mediaOrigin: 'https://media.ops5729.top',
-      sub: 'user-123',
-      now,
-      ttlSeconds: 90,
-      env: {
-        MEDIA_ICE_SERVERS: JSON.stringify([{ urls: 'stun:stun.cloudflare.com:3478' }]),
-        MEDIA_TURN_URLS: 'turns:turn.ops5729.top:5349?transport=tcp,turn:turn.ops5729.top:3478',
-        MEDIA_TURN_SHARED_SECRET: 'super_server_only_secret',
-      },
-    })
-    assert.equal(turnIssued.length, 2)
-    assert.deepEqual(turnIssued[0], { urls: 'stun:stun.cloudflare.com:3478' })
-    assert.deepEqual(turnIssued[1]?.urls, ['turns:turn.ops5729.top:5349?transport=tcp', 'turn:turn.ops5729.top:3478'])
-    assert.equal(turnIssued[1]?.username, '1700000090:user-123')
-    assert.ok(typeof turnIssued[1]?.credential === 'string' && turnIssued[1]!.credential!.length > 10)
-    assert.notEqual(turnIssued[1]?.credential, 'super_server_only_secret')
-
-    assert.throws(
-      () => resolveServerMediaIceServers({
-        mediaOrigin: 'https://media.ops5729.top',
-        env: { NEXT_PUBLIC_MEDIA_TURN_SHARED_SECRET: 'leaked' },
-      }),
-      /MEDIA_PUBLIC_TURN_SECRET_FORBIDDEN/,
-    )
-    assert.throws(
-      () => resolveServerMediaIceServers({
-        mediaOrigin: 'https://media.ops5729.top',
-        env: { MEDIA_TURN_URLS: 'turns:turn.ops5729.top:5349' },
-      }),
-      /MEDIA_TURN_CONFIG_INCOMPLETE/,
-    )
-    for (const invalidServerIce of [
-      [{ urls: 'https://bad.example.test' }],
-      [{ urls: 'stun:relay.example.test:65536' }],
-      [{ urls: 'stun:user@relay.example.test' }],
-      [{ urls: 'stun:relay.example.test:3478?transport=udp' }],
-      [{ urls: 'turn:relay.example.test:3478' }],
-      [{ urls: 'stun:stun.cloudflare.com:3478', username: 'unexpected', credential: 'c' }],
-    ]) {
-      assert.throws(
-        () => resolveServerMediaIceServers({
-          mediaOrigin: 'https://media.ops5729.top',
-          env: { MEDIA_ICE_SERVERS: JSON.stringify(invalidServerIce) },
-        }),
-        /MEDIA_ICE_SERVERS_INVALID/,
-      )
-    }
-  })
-})
-
-describe('Previous WebRTC unit checks', () => {
-  it('resolveWebRtcIceServers handles loopback empty list cleanly', () => {
-    assert.deepEqual(resolveWebRtcIceServers('http://localhost:8889/shift_1/whip', undefined, ''), [])
-  })
-
-  it('requestPublishSessionStop passes keepalive: true when requested for browser pagehide teardown', async () => {
-    const originalFetch = globalThis.fetch
-    let capturedInit: RequestInit | undefined
-    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
-      capturedInit = init
-      return new Response(JSON.stringify({ ok: true, stopped: true }), { status: 200 })
-    }) as typeof fetch
-    try {
-      await requestPublishSessionStop({ shiftId: 'shift_unload_1', sessionId: 'sess_1', keepalive: true })
-      assert.equal(capturedInit?.method, 'POST')
-      assert.equal(capturedInit?.keepalive, true)
-      assert.equal(capturedInit?.credentials, 'same-origin')
-    } finally {
-      globalThis.fetch = originalFetch
-    }
-  })
-
-  it('evaluateMediaWanReadiness and createMediaHealthHandler fail closed without leaking secrets', async () => {
-    const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
-    const privatePem = privateKey.export({ format: 'pem', type: 'pkcs8' }).toString()
-
-    const unconfigured = evaluateMediaWanReadiness({ MEDIA_VIEWER_ENABLED: 'false' })
-    assert.equal(unconfigured.ok, false)
-    assert.equal(unconfigured.wan_ready_for_validation, false)
-    assert.equal(unconfigured.actual_wan_verified, false)
-    assert.equal(unconfigured.release_status, 'HOLD_NO_GO')
-    assert.ok(unconfigured.blockers.includes('MEDIA_VIEWER_DISABLED'))
-
-    const configured = evaluateMediaWanReadiness({
-      MEDIA_VIEWER_ENABLED: 'true',
-      MEDIA_JWT_KID: 'prod-k1',
-      MEDIA_JWT_ES256_PRIVATE_KEY_PEM: privatePem,
-      MEDIA_APP_ORIGIN: 'https://ops5729.top',
-      MEDIA_JWT_ISSUER: 'https://ops5729.top',
-      MEDIA_PUBLIC_HLS_ORIGIN: 'https://media.ops5729.top',
-      MEDIA_TURN_URLS: 'turns:turn.ops5729.top:5349?transport=tcp,turn:turn.ops5729.top:3478?transport=udp',
-      MEDIA_TURN_SHARED_SECRET: 'top-secret-turn-hmac-do-not-expose',
-    })
-    assert.equal(configured.ok, true)
-    assert.equal(configured.media_signing_ready, true)
-    assert.equal(configured.app_origin_https, true)
-    assert.equal(configured.media_origin_https, true)
-    assert.equal(configured.origin_isolated, true)
-    assert.equal(configured.turn_configured, true)
-    assert.equal(configured.turn_tls_configured, true)
-    assert.equal(configured.turn_tcp_configured, true)
-    assert.equal(configured.wan_ready_for_validation, true)
-    assert.equal(configured.actual_wan_verified, false)
-    assert.equal(configured.release_status, 'HOLD_NO_GO')
-    assert.equal(JSON.stringify(configured).includes('top-secret-turn-hmac-do-not-expose'), false)
-    assert.equal(JSON.stringify(configured).includes('PRIVATE KEY'), false)
-
-    const handler = createMediaHealthHandler({
-      resolveUser: async () => null,
-    })
-    const anonRes = await handler.GET(new Request('https://ops5729.top/api/media/health'))
-    assert.equal(anonRes.status, 401)
-  })
-})
-

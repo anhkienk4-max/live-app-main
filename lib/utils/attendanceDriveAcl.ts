@@ -78,3 +78,11 @@ export function assertPrivateAttendanceDriveAcl(status: AttendanceDriveAclStatus
     throw new AttendanceDriveAclError('ATTENDANCE_DRIVE_PUBLIC_ACCESS_BLOCKED')
   }
 }
+
+/** A successful diagnostic response is not permission to write sensitive photos.
+ * Missing or contradictory folder-level proof must not promote readiness. */
+export function classifyAttendanceDrivePreflightAcl(result: Record<string, unknown>): 'private' | 'public_acl' | 'unverified' {
+  const flags = [result.public_access, result.checkin_public_access, result.checkout_public_access]
+  if (flags.some(flag => flag === true)) return 'public_acl'
+  return flags.every(flag => flag === false) ? 'private' : 'unverified'
+}

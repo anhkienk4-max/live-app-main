@@ -87,7 +87,7 @@ export async function negotiateRtcSession(options: SessionOptions) {
       if (!locationUrl) return
       // Best effort remote teardown; local capture/receive stops immediately even offline.
       await fetch(locationUrl, {
-        method: 'DELETE', redirect: 'error', credentials: 'omit', keepalive: true,
+        method: 'DELETE', redirect: 'error', credentials: 'omit',
         headers: { Authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(options.cleanupTimeoutMs ?? 5_000),
       }).catch(() => undefined)
@@ -172,126 +172,41 @@ export interface WhepSubscriberHandle {
   stop: () => Promise<void>
 }
 
-const ALLOWED_ICE_SCHEMES = /^(?:stuns?|turns?):/iu
-const DEFAULT_WAN_ICE_SERVERS: RTCIceServer[] = [
-  { urls: 'stun:stun.l.google.com:19302' },
-  { urls: 'stun:stun.cloudflare.com:3478' },
-]
-
-function sanitizeIceServer(entry: unknown): RTCIceServer | null {
-  if (!entry || typeof entry !== 'object') return null
-  const candidate = entry as Record<string, unknown>
-  const rawUrls = typeof candidate.urls === 'string'
-    ? [candidate.urls]
-    : Array.isArray(candidate.urls)
-      ? candidate.urls.filter((u): u is string => typeof u === 'string')
-      : []
-  const validUrls = rawUrls.map(u => u.trim()).filter(u => u.length > 0 && ALLOWED_ICE_SCHEMES.test(u))
-  if (validUrls.length === 0) return null
-  const server: RTCIceServer = { urls: validUrls.length === 1 ? validUrls[0] : validUrls }
-  if (typeof candidate.username === 'string' && candidate.username.trim().length > 0) {
-    server.username = candidate.username
+// Session grants may supply short-lived TURN credentials. Never load TURN
+// usernames/passwords from NEXT_PUBLIC build variables.
+export function resolveWebRtcIceServers(endpoint: string, explicit?: RTCIceServer[]): RTCIceServer[] {
+  const url = new URL(endpoint)
+  if (explicit === undefined) {
+    if (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return []
+    return [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }]
   }
-  if (typeof candidate.credential === 'string' && candidate.credential.length > 0) {
-    server.credential = candidate.credential
-  }
-  return server
-}
-
-function assertNoPublicTurnSecret(env?: Record<string, string | undefined>) {
-  if (
-    env?.NEXT_PUBLIC_MEDIA_TURN_SHARED_SECRET?.trim()
-    || env?.NEXT_PUBLIC_MEDIA_TURN_SECRET?.trim()
-  ) {
-    throw new Error('MEDIA_PUBLIC_TURN_SECRET_FORBIDDEN')
-  }
-}
-
-function parseConfiguredIceServers(rawEnv?: string): RTCIceServer[] {
-  const trimmed = rawEnv?.trim()
-  if (!trimmed) return []
-  let entries: unknown[]
-  if (trimmed.startsWith('[')) {
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(trimmed)
-    } catch {
-      throw new Error('MEDIA_ICE_SERVERS_INVALID')
+  if (!Array.isArray(explicit) || explicit.length > 16) throw new Error('MEDIA_ICE_SERVERS_INVALID')
+  return explicit.map(entry => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    const urls = typeof entry.urls === 'string' ? [entry.urls] : entry.urls
+    if (!Array.isArray(urls) || urls.length === 0 || urls.length > 16) throw new Error('MEDIA_ICE_SERVERS_INVALID')
+    let needsTurnCredentials = false
+    for (const value of urls) {
+      const match = typeof value === 'string' && value.length <= 512
+        ? /^(stun|stuns|turn|turns):(?:\[[0-9a-f:]+\]|[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(?::([0-9]{1,5}))?(?:\?transport=(udp|tcp))?$/iu.exec(value)
+        : null
+      if (!match || (match[2] && (Number(match[2]) < 1 || Number(match[2]) > 65535))) throw new Error('MEDIA_ICE_SERVERS_INVALID')
+      const isTurn = match[1].toLowerCase().startsWith('turn')
+      if (!isTurn && match[3]) throw new Error('MEDIA_ICE_SERVERS_INVALID')
+      if (isTurn) needsTurnCredentials = true
     }
-    if (!Array.isArray(parsed)) {
-      throw new Error('MEDIA_ICE_SERVERS_INVALID')
-    }
-    entries = parsed
-  } else {
-    try {
-      const parsed: unknown = JSON.parse(trimmed)
-      if (!Array.isArray(parsed)) {
+    if (needsTurnCredentials) {
+      if (typeof entry.username !== 'string' || !entry.username.trim() || typeof entry.credential !== 'string' || !entry.credential) {
         throw new Error('MEDIA_ICE_SERVERS_INVALID')
       }
-      entries = parsed
-    } catch {
-      entries = trimmed.split(',').map(url => ({ urls: url.trim() })).filter(item => item.urls.length > 0)
-    }
-  }
-  const sanitized: RTCIceServer[] = []
-  for (const item of entries) {
-    if (
-      item
-      && typeof item === 'object'
-      && 'credential' in item
-      && typeof (item as Record<string, unknown>).credential === 'string'
-      && ((item as Record<string, unknown>).credential as string).length > 0
-    ) {
-      throw new Error('MEDIA_PUBLIC_TURN_SECRET_FORBIDDEN')
-    }
-    const clean = sanitizeIceServer(item)
-    if (!clean) {
+    } else if (entry.username !== undefined || entry.credential !== undefined) {
       throw new Error('MEDIA_ICE_SERVERS_INVALID')
     }
-    sanitized.push(clean)
-  }
-  return sanitized
-}
-
-/**
- * Resolves validated ICE servers for WHIP/WHEP negotiation.
- * - Rejects non-STUN/TURN URL schemes fail-closed.
- * - Rejects static TURN credentials embedded in NEXT_PUBLIC_* variables fail-closed.
- * - Uses empty ICE server list on loopback endpoints unless explicitly provided
- *   so isolated/loopback sessions avoid unnecessary external STUN timeouts.
- * - Supports explicit per-session short-lived server-issued TURN/STUN servers
- *   or public STUN lists via NEXT_PUBLIC_MEDIA_ICE_SERVERS for WAN NAT traversal.
- */
-export function resolveWebRtcIceServers(
-  endpoint: string,
-  explicitIceServers?: RTCIceServer[],
-  envConfig: string | undefined = typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_MEDIA_ICE_SERVERS : undefined,
-): RTCIceServer[] {
-  if (typeof process !== 'undefined' && process.env) {
-    assertNoPublicTurnSecret(process.env)
-  }
-  if (Array.isArray(explicitIceServers)) {
-    const validated: RTCIceServer[] = []
-    for (const entry of explicitIceServers) {
-      const clean = sanitizeIceServer(entry)
-      if (!clean) {
-        throw new Error('MEDIA_ICE_SERVERS_INVALID')
-      }
-      validated.push(clean)
+    return {
+      urls: typeof entry.urls === 'string' ? urls[0] : [...urls],
+      ...(needsTurnCredentials ? { username: entry.username, credential: entry.credential } : {}),
     }
-    return validated
-  }
-  const configured = parseConfiguredIceServers(envConfig)
-  if (configured.length > 0) return configured
-  try {
-    const parsed = new URL(endpoint)
-    if (['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)) {
-      return []
-    }
-  } catch {
-    // Endpoint validation occurs inside negotiateRtcSession.
-  }
-  return DEFAULT_WAN_ICE_SERVERS
+  })
 }
 
 export function isWebRtcSupported(): boolean {
@@ -301,8 +216,7 @@ export function isWebRtcSupported(): boolean {
 /** Publishes captured video and optional audio through an authorized WHIP session. */
 export async function publishWhipSession(options: WhipPublishOptions): Promise<WhipPublisherHandle> {
   if (!isWebRtcSupported()) throw new Error('WEBRTC_UNSUPPORTED')
-  const iceServers = resolveWebRtcIceServers(options.whipUrl, options.iceServers)
-  const pc = new RTCPeerConnection({ iceServers })
+  const pc = new RTCPeerConnection({ iceServers: resolveWebRtcIceServers(options.whipUrl, options.iceServers) })
   return negotiateRtcSession({
     pc, protocol: 'whip', endpoint: options.whipUrl, token: options.token,
     signal: options.signal, onConnectionStateChange: options.onConnectionStateChange,
@@ -313,8 +227,7 @@ export async function publishWhipSession(options: WhipPublishOptions): Promise<W
 /** Receives authorized video and audio through a WHEP session. */
 export async function subscribeWhepSession(options: WhepSubscribeOptions): Promise<WhepSubscriberHandle> {
   if (!isWebRtcSupported()) throw new Error('WEBRTC_UNSUPPORTED')
-  const iceServers = resolveWebRtcIceServers(options.whepUrl, options.iceServers)
-  const pc = new RTCPeerConnection({ iceServers })
+  const pc = new RTCPeerConnection({ iceServers: resolveWebRtcIceServers(options.whepUrl, options.iceServers) })
   return negotiateRtcSession({
     pc, protocol: 'whep', endpoint: options.whepUrl, token: options.token,
     signal: options.signal, onConnectionStateChange: options.onConnectionStateChange,

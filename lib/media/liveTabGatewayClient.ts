@@ -104,13 +104,11 @@ export async function requestPublishSessionStop(input: {
   shiftId: string
   sessionId?: string
   actorId?: string | null
-  keepalive?: boolean
 }): Promise<void> {
   await fetch('/api/media/publisher-session', {
     method: 'POST',
     credentials: 'same-origin',
     redirect: 'error',
-    keepalive: Boolean(input.keepalive),
     headers: {
       'Content-Type': 'application/json',
       ...buildMediaActorHeaders(input.actorId),
@@ -120,7 +118,7 @@ export async function requestPublishSessionStop(input: {
       shiftId: input.shiftId,
       ...(input.sessionId ? { sessionId: input.sessionId } : {}),
     }),
-    ...(input.keepalive ? {} : { signal: AbortSignal.timeout(5_000) }),
+    signal: AbortSignal.timeout(5_000),
   }).catch(() => undefined)
 }
 
@@ -216,9 +214,6 @@ export async function requestViewerSessionGrant(input: {
   if (!response.ok || !payload || payload.ok !== true) {
     const code = payload && !payload.ok ? payload.error?.code : 'MEDIA_VIEWER_DENIED'
     if (code === 'MEDIA_SESSION_NOT_ACTIVE') return { active: false }
-    if ((response.status === 401 || response.status === 403) && !code) {
-      return { active: false, deniedCode: response.status === 401 ? 'AUTHENTICATION_REQUIRED' : 'MEDIA_PERMISSION_DENIED' }
-    }
     return { active: false, deniedCode: code }
   }
 

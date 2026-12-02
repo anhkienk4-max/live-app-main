@@ -31,6 +31,11 @@ on:
         required: false
         default: false
         type: boolean
+      strict_temporal_acceptance:
+        description: Run the same-fixture real-clock Combined lifecycle in its dedicated bounded long-runtime mode
+        required: false
+        default: false
+        type: boolean
       browser_grep:
         description: Bounded diagnostic Playwright grep; approved SWAP, D01/D02, D03/D08, D06, D08, D04 or D04/D05 regression only
         required: false
@@ -51,7 +56,7 @@ jobs:
   hosted-application-acceptance:
     name: Reviewed candidate on fresh job-local Supabase runtime
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: ${{ inputs.strict_temporal_acceptance && 330 || 60 }}
     steps:
       - name: Checkout exact harness commit
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -72,13 +77,27 @@ jobs:
           EXPECTED_APPLICATION_SHA: ${{ inputs.application_sha }}
           TARGETED_BATCH: ${{ inputs.targeted_batch }}
           DIAGNOSTIC_ONLY: ${{ inputs.diagnostic_only }}
+          STRICT_TEMPORAL_ACCEPTANCE: ${{ inputs.strict_temporal_acceptance }}
+          REQUESTED_BROWSER_GREP: ${{ inputs.browser_grep }}
+          RUN_BROWSER_UAT: ${{ inputs.run_browser_uat }}
+          DIAGNOSTIC_BROWSER_UAT: ${{ inputs.diagnostic_browser_uat }}
         run: |
           set -euo pipefail
+          printf 'RC19_W4_ACCEPTANCE_JOB_STARTED_AT_MS=%s\n' "$(date +%s%3N)" >> "$GITHUB_ENV"
           case "$TARGETED_BATCH" in
-            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|NOTE_REVIEW_REASONS_ONLY|REMAINING_CONTRACTS_ONLY|REPORT_NOTE_SNAPSHOTS_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
+            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|NOTE_REVIEW_REASONS_ONLY|REMAINING_CONTRACTS_ONLY|REPORT_NOTE_SNAPSHOTS_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY|SWAP_EXPIRY_CRON_ONLY) ;;
             *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
           esac
           [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
+          if [[ "$TARGETED_BATCH" == SWAP_EXPIRY_CRON_ONLY ]]; then
+            [[ "$RUN_BROWSER_UAT" == false && "$DIAGNOSTIC_BROWSER_UAT" == false && -z "$REQUESTED_BROWSER_GREP" && "$STRICT_TEMPORAL_ACCEPTANCE" == false ]] || { echo "::error::Cron delivery diagnostic forbids unrelated acceptance modes"; exit 1; }
+          fi
+          if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == true ]]; then
+            [[ "$DIAGNOSTIC_ONLY" == false && -z "$TARGETED_BATCH" && -z "$REQUESTED_BROWSER_GREP" &&
+               "$RUN_BROWSER_UAT" == false && "$DIAGNOSTIC_BROWSER_UAT" == false ]] || {
+              echo "::error::Strict temporal mode forbids diagnostic selectors and unrelated browser batches"; exit 1;
+            }
+          fi
           harness_sha="$(git rev-parse HEAD)"
           valid_sha() { [[ ${#1} -eq 40 && "$1" != *[!0-9a-f]* ]]; }
           valid_sha "$EXPECTED_HARNESS_SHA"
@@ -131,6 +150,7 @@ jobs:
           EXPECTED_HARNESS_SHA: ${{ inputs.harness_sha }}
           TARGETED_BATCH: ${{ inputs.targeted_batch }}
           EXPECTED_APPLICATION_SHA: ${{ inputs.application_sha }}
+          STRICT_TEMPORAL_ACCEPTANCE: ${{ inputs.strict_temporal_acceptance }}
         run: |
           set -euo pipefail
           [[ "$(git rev-parse HEAD)" == "$EXPECTED_HARNESS_SHA" ]] || {
@@ -179,13 +199,18 @@ jobs:
               install -D "tests/$file" "$app_dir/tests/$file"
             done
           fi
-          if [[ "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
+          if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
             install -D tests/rc19-w4-combined-hosted-probe.integration.mjs "$app_dir/tests/rc19-w4-combined-hosted-probe.integration.mjs"
-            if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
+            install -D tests/rc19-w4-combined-session.mjs "$app_dir/tests/rc19-w4-combined-session.mjs"
+            install -D tests/rc19-w4-combined-session.test.mjs "$app_dir/tests/rc19-w4-combined-session.test.mjs"
+            install -D tests/rc19-w4-combined-shift-boundary.test.mjs "$app_dir/tests/rc19-w4-combined-shift-boundary.test.mjs"
+            install -D tests/rc19-w4-combined-shift-boundary.mjs "$app_dir/tests/rc19-w4-combined-shift-boundary.mjs"
+            if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
               install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
               install -D tests/rc19-w4-pass-swap-overnight.integration.mjs "$app_dir/tests/rc19-w4-pass-swap-overnight.integration.mjs"
+              install -D tests/rc19-w4-combined-strict-temporal-pass-swap.mjs "$app_dir/tests/rc19-w4-combined-strict-temporal-pass-swap.mjs"
             fi
-            if [[ "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
+            if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
               install -D tests/rc19-w4-combined-payroll-browser.mjs "$app_dir/tests/rc19-w4-combined-payroll-browser.mjs"
               install -D tests/rc19-w4-combined-temporal-closure.mjs "$app_dir/tests/rc19-w4-combined-temporal-closure.mjs"
             fi
@@ -802,12 +827,29 @@ jobs:
             > "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
 
       - name: Install pinned Playwright browser for requested browser UAT
-        if: inputs.run_browser_uat && (!inputs.diagnostic_only || inputs.diagnostic_browser_uat)
+        if: (inputs.run_browser_uat && (!inputs.diagnostic_only || inputs.diagnostic_browser_uat)) || inputs.strict_temporal_acceptance
         working-directory: rc19-w4-application
         run: pnpm exec playwright install --with-deps chromium
 
+      - name: Verify fresh real PostgreSQL 17 expiry cron delivery
+        if: inputs.targeted_batch == 'SWAP_EXPIRY_CRON_ONLY'
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          probe=scripts/rc19-recovery/verify-rc19-expiry-cron.mjs
+          node --check "$probe"
+          node --test scripts/rc19-recovery/verify-rc19-expiry-cron.test.mjs
+          probe_exit=0
+          node "$probe" > "$RUNNER_TEMP/rc19-w4-expiry-cron.json" || probe_exit=$?
+          jq -e 'type=="object" and .expiry_business_acceptance==false and .production_authorized==false' "$RUNNER_TEMP/rc19-w4-expiry-cron.json" >/dev/null
+          jq --slurpfile evidence "$RUNNER_TEMP/rc19-w4-expiry-cron.json" '.steps.expiry_cron=$evidence[0]' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-expiry-cron-manifest.json"
+          mv "$RUNNER_TEMP/rc19-w4-expiry-cron-manifest.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+          jq -c '.steps.expiry_cron' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" >> "$GITHUB_STEP_SUMMARY"
+          [[ "$probe_exit" == 0 ]]
+          jq -e --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" '.status=="SCOPED_CRON_DELIVERY_PASS" and .runtime_marker==$marker and .new_run_observed==true and .scheduler_privileges_denied==true and .postgres_major==17' "$RUNNER_TEMP/rc19-w4-expiry-cron.json" >/dev/null
+
       - name: Verify disposable Storage upload, readback, and anonymous denial
-        if: inputs.diagnostic_only
+        if: inputs.diagnostic_only && inputs.targeted_batch != 'SWAP_EXPIRY_CRON_ONLY'
         run: |
           set -euo pipefail
           STORAGE_URL="$RC19_W4_RUNTIME_URL"
@@ -852,6 +894,7 @@ jobs:
           EXPECTED_APPLICATION_SHA: ${{ inputs.application_sha }}
           DIAGNOSTIC_ONLY: ${{ inputs.diagnostic_only }}
           TARGETED_BATCH: ${{ inputs.targeted_batch }}
+          STRICT_TEMPORAL_ACCEPTANCE: ${{ inputs.strict_temporal_acceptance }}
         run: |
           set -euo pipefail
           [[ "$DIAGNOSTIC_ONLY" == true ]]
@@ -897,15 +940,15 @@ jobs:
           PY
 
       - name: Build and start Next.js against the marked disposable runtime
-        if: inputs.targeted_batch != 'SEGMENT_STAFFING_SCOPED_ONLY' && inputs.targeted_batch != 'SEGMENT_STAFFING_FAILED_FOUR_ONLY'
+        if: inputs.targeted_batch != 'SEGMENT_STAFFING_SCOPED_ONLY' && inputs.targeted_batch != 'SEGMENT_STAFFING_FAILED_FOUR_ONLY' && inputs.targeted_batch != 'SWAP_EXPIRY_CRON_ONLY'
         working-directory: rc19-w4-application
         env:
           # Workforce D-cases must exercise the real feature-gated UI on the
           # isolated acceptance runtime. This does not change project settings.
           FEATURE_ACTUAL_STAFFING: 'true'
-          FEATURE_PAYROLL: ${{ (inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || (inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_FOLLOWUP_ONLY')) && 'true' || 'false' }}
-          FEATURE_MY_PAYSLIP: ${{ (inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || (inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_FOLLOWUP_ONLY')) && 'true' || 'false' }}
-          NEXT_PUBLIC_FEATURE_MY_PAYSLIP: ${{ (inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || (inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_FOLLOWUP_ONLY')) && 'true' || 'false' }}
+          FEATURE_PAYROLL: ${{ (inputs.strict_temporal_acceptance || inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_FOLLOWUP_ONLY') && 'true' || 'false' }}
+          FEATURE_MY_PAYSLIP: ${{ (inputs.strict_temporal_acceptance || inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_FOLLOWUP_ONLY') && 'true' || 'false' }}
+          NEXT_PUBLIC_FEATURE_MY_PAYSLIP: ${{ (inputs.strict_temporal_acceptance || inputs.targeted_batch == 'COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY' || inputs.targeted_batch == 'COMBINED_TEMPORAL_FOLLOWUP_ONLY') && 'true' || 'false' }}
           RUN_BROWSER_UAT: ${{ inputs.run_browser_uat }}
           DIAGNOSTIC_ONLY: ${{ inputs.diagnostic_only }}
           DIAGNOSTIC_BROWSER_UAT: ${{ inputs.diagnostic_browser_uat }}
@@ -913,6 +956,9 @@ jobs:
           EXPECTED_APPLICATION_SHA: ${{ inputs.application_sha }}
           REQUESTED_BROWSER_GREP: ${{ inputs.browser_grep }}
           TARGETED_BATCH: ${{ inputs.targeted_batch }}
+          STRICT_TEMPORAL_ACCEPTANCE: ${{ inputs.strict_temporal_acceptance }}
+          STRICT_TEMPORAL_APPLICATION_SHA: ${{ inputs.application_sha }}
+          STRICT_TEMPORAL_HARNESS_SHA: ${{ inputs.harness_sha }}
         run: |
           set -euo pipefail
           [[ -n "${DATABASE_URL:-}" && "$DATABASE_URL" == "$RC19_W4_RUNTIME_DATABASE_URL" ]] || {
@@ -1471,21 +1517,32 @@ jobs:
             exit 1
           fi
 
-          if [[ "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
-            [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" && -z "$REQUESTED_BROWSER_GREP" ]] || {
-              echo "::error::Combined scoped probe requires bounded browser diagnostic mode"; exit 1;
-            }
+          if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
+            if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" ]]; then
+              [[ "$DIAGNOSTIC_ONLY" == "false" && "$RUN_BROWSER_UAT" == "false" && "$DIAGNOSTIC_BROWSER_UAT" == "false" && -z "$REQUESTED_BROWSER_GREP" && -z "$TARGETED_BATCH" ]] || {
+                echo "::error::Strict temporal mode cannot inherit a diagnostic selector"; exit 1;
+              }
+              export RC19_W4_COMBINED_STRICT_TEMPORAL=true
+              export RC19_W4_COMBINED_TEMPORAL_CLOSURE=true
+              export RC19_W4_TEMPORAL_HARNESS_SHA="$STRICT_TEMPORAL_HARNESS_SHA"
+              export RC19_W4_STRICT_TEMPORAL_BUDGET_MINUTES=330
+            else
+              [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" && -z "$REQUESTED_BROWSER_GREP" ]] || {
+                echo "::error::Combined scoped probe requires bounded browser diagnostic mode"; exit 1;
+              }
+            fi
             export RC19_W4_TEMPORAL_APPLICATION_SHA="$EXPECTED_APPLICATION_SHA"
-            if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
-              for checked_module in tests/rc19-w4-combined-hosted-probe.integration.mjs tests/rc19-w4-combined-payroll-browser.mjs tests/rc19-w4-combined-temporal-closure.mjs tests/rc19-w4-pass-swap-overnight.integration.mjs; do
+            if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
+              for checked_module in tests/rc19-w4-combined-session.mjs tests/rc19-w4-combined-hosted-probe.integration.mjs tests/rc19-w4-combined-shift-boundary.mjs tests/rc19-w4-combined-payroll-browser.mjs tests/rc19-w4-combined-temporal-closure.mjs tests/rc19-w4-pass-swap-overnight.integration.mjs tests/rc19-w4-combined-strict-temporal-pass-swap.mjs; do
                 node --check "$checked_module"
               done
+              node --test tests/rc19-w4-combined-shift-boundary.test.mjs tests/rc19-w4-combined-session.test.mjs
             fi
             export RC19_W4_TEMPORAL_EVIDENCE_DIR="$RUNNER_TEMP/rc19-w4-combined-evidence"
             mkdir -p "$RC19_W4_TEMPORAL_EVIDENCE_DIR"
             browser_payroll=false
             helper_hash=''
-            if [[ "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
+            if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
               export RC19_W4_COMBINED_PAYSLIP_BROWSER=true
               browser_payroll=true
               helper_hash="$(sha256sum tests/rc19-w4-combined-payroll-browser.mjs | cut -d' ' -f1)"
@@ -1497,14 +1554,22 @@ jobs:
             expected_line_count=3
             expected_own_lines=1
             expected_own_net=720000
-            if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
+            if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
               export RC19_W4_COMBINED_TEMPORAL_CLOSURE=true
               temporal_closure=true
               expected_line_count=5
               expected_own_lines=3
               expected_own_net=726000
               temporal_helper_hash="$(sha256sum tests/rc19-w4-combined-temporal-closure.mjs | cut -d' ' -f1)"
-              if [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
+              if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" ]]; then
+                # Strict mode must execute its own prospective same-fixture PASS/Swap.
+                # The separate old overnight diagnostic is neither a prerequisite nor
+                # reusable evidence for this mode. No historical equivalence is claimed.
+                jq '.steps.swap_overnight={status:"not_run",reason:"STRICT_MODE_REQUIRES_OWN_SAME_FIXTURE_PASS_SWAP",full_06_04:false}' \
+                  "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-strict-overnight-scope.json"
+                mv "$RUNNER_TEMP/rc19-w4-strict-overnight-scope.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+                echo "Strict temporal mode: executing prospective same-fixture lifecycle; separate overnight diagnostic is not reused."
+              elif [[ "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" ]]; then
               supplement_module="$PWD/tests/rc19-w4-pass-swap-overnight.integration.mjs"
               supplement_hash="$(sha256sum "$supplement_module" | cut -d' ' -f1)"
               supplement_log="$RUNNER_TEMP/rc19-w4-swap-overnight.tap"
@@ -1564,7 +1629,88 @@ jobs:
             probe_exit=0
             pnpm exec node --import "$PWD/tests/typescript-alias-loader.mjs" --test --test-isolation=none --test-reporter=tap "$module" > "$log" 2>&1 || probe_exit=$?
             evidence="$(find "$RC19_W4_TEMPORAL_EVIDENCE_DIR" -maxdepth 1 -type f -name 'rc19-w4-combined-lifecycle-*.json' -print -quit)"
-            if [[ "$probe_exit" -eq 0 && -n "$evidence" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" --argjson browser_payroll "$browser_payroll" --arg helper_hash "$helper_hash" --argjson temporal_closure "$temporal_closure" --arg temporal_helper_hash "$temporal_helper_hash" --argjson expected_line_count "$expected_line_count" --argjson expected_own_lines "$expected_own_lines" --argjson expected_own_net "$expected_own_net" '
+            if [[ "$probe_exit" -eq 0 && -n "$evidence" ]] && {
+              if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" ]]; then
+                jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg hsha "$STRICT_TEMPORAL_HARNESS_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" '
+                  .schema=="rc19-w4-combined-lifecycle/v3" and .status=="SCOPED_PASS" and .credentials_included==false and .full_06_05==false and
+                  .application_sha==$sha and .harness_sha==$hsha and .module_sha256==$digest and .runtime_marker==$marker and
+                  .strict_temporal.status=="PASS" and .strict_temporal.harness_sha==$hsha and .strict_temporal.job_budget_minutes==330 and
+                  .strict_temporal.provider_scope=="synthetic_drive_transport_not_G11" and .strict_temporal.full_06_05==false and
+                  .strict_temporal.shift.id==.fixture.shift_id and (.strict_temporal.shift.segment_postgres_readback|length)==3 and
+                  (.steps.daily_pass=="PASS" and .steps.segment_swap=="PASS" and .steps.prospective_temporal=="PASS") and
+                  .strict_temporal.pass_swap.status=="PASS" and (.strict_temporal.pass_swap.segment_ids|sort)==(.fixture.segment_ids|sort) and
+                  (.strict_temporal.status_boundary.status_transition_receipts|length)==4 and
+                  .strict_temporal.status_boundary.status_transition_receipts[0].label=="BEFORE_PREPARATION" and
+                  .strict_temporal.status_boundary.status_transition_receipts[0].database_clock>=.strict_temporal.status_boundary.status_transition_receipts[0].registration_cutoff_at and
+                  .strict_temporal.status_boundary.status_transition_receipts[0].database_clock<.strict_temporal.status_boundary.status_transition_receipts[0].start_at and
+                  .strict_temporal.status_boundary.status_transition_receipts[0].assigned_segment_start_at==.strict_temporal.status_boundary.status_transition_receipts[0].start_at and
+                  .strict_temporal.status_boundary.status_transition_receipts[0].assigned_segment_end_at>.strict_temporal.status_boundary.status_transition_receipts[2].database_clock and
+                  .strict_temporal.status_boundary.status_transition_receipts[1].status=="preparing" and
+                  .strict_temporal.status_boundary.status_transition_receipts[1].database_clock<.strict_temporal.status_boundary.status_transition_receipts[1].start_at and
+                  (.strict_temporal.status_boundary.status_transition_receipts[2].status=="preparing" or .strict_temporal.status_boundary.status_transition_receipts[2].status=="live") and
+                  .strict_temporal.status_boundary.status_transition_receipts[2].database_clock>=.strict_temporal.status_boundary.status_transition_receipts[2].start_at and
+                  .strict_temporal.status_boundary.status_transition_receipts[2].database_clock<.strict_temporal.status_boundary.status_transition_receipts[2].assigned_segment_end_at and
+                  .strict_temporal.status_boundary.status_transition_receipts[3].status=="live" and
+                  .strict_temporal.status_boundary.status_transition_receipts[3].effective_status=="live" and
+                  all(.strict_temporal.status_boundary.status_transition_receipts[];
+                    .authenticated_member_readback.status==.status and
+                    .authenticated_member_readback.status_mode==.status_mode and
+                    .authenticated_member_readback.version==.version) and
+                  all(.strict_temporal.status_boundary.updates[];.status=="preparing" or .status=="live") and
+                  .strict_temporal.pass_swap.positive_daily_pass.approved_before_cutoff==true and
+                  (.strict_temporal.pass_swap.positive_daily_pass.operation_receipts|length)==3 and
+                  all(.strict_temporal.pass_swap.positive_daily_pass.operation_receipts[];
+                    .actor_business_user_id==.postgres_receipt.actor_id and .request.p_action==.postgres_receipt.action and
+                    .request.p_idempotency_key==.postgres_receipt.idempotency_key and .request.p_payload==.postgres_receipt.request_payload and .response==.postgres_receipt.response) and
+                  (.strict_temporal.pass_swap.reciprocal_exchange.operation_receipts|length)==3 and
+                  all(.strict_temporal.pass_swap.reciprocal_exchange.operation_receipts[];
+                    .actor_business_user_id==.postgres_receipt.actor_id and .request.p_action==.postgres_receipt.action and
+                    .request.p_idempotency_key==.postgres_receipt.idempotency_key and .request.p_payload==.postgres_receipt.request_payload and .response==.postgres_receipt.response) and
+                  .strict_temporal.pass_swap.negative_daily_pass.status=="DENIED" and
+                  .strict_temporal.pass_swap.negative_daily_pass.sqlstate=="P0001" and
+                  .strict_temporal.pass_swap.negative_daily_pass.error_code=="DAILY_PASS_DEADLINE_EXCEEDED" and
+                  .strict_temporal.pass_swap.negative_daily_pass.independent_postgres_readback.receipt_count==0 and
+                  (.fixture.registration_ids_by_segment|map(.actor_id))==[.actor_business_user_ids.member,.actor_business_user_ids.replacement_member,.actor_business_user_ids.member] and
+                  (.strict_temporal.post_replacement_assignment_postgres_readback|length)==3 and
+                  ([.strict_temporal.post_replacement_assignment_postgres_readback[].user_id])==[.actor_business_user_ids.member,.actor_business_user_ids.second_segment_member,.actor_business_user_ids.member] and
+                  .strict_temporal.replacement_transition.receipt_postgres_readback.shift_id==.fixture.shift_id and
+                  .strict_temporal.replacement_transition.receipt_postgres_readback.staffing_segment_id==.fixture.segment_ids[1] and
+                  .strict_temporal.replacement_transition.receipt_postgres_readback.old_user_id==.actor_business_user_ids.replacement_member and
+                  .strict_temporal.replacement_transition.receipt_postgres_readback.replacement_user_id==.actor_business_user_ids.second_segment_member and
+                  (.strict_temporal.replacement_transition.old_attendance_postgres_readback|length)==2 and
+                  (.strict_temporal.replacement_transition.new_attendance_postgres_readback|length)==2 and
+                  .browser_execution.interaction_count>0 and (.browser|length)>0 and ([.browser[]]|all(.==true)) and
+                  (.strict_temporal.attendance_postgres_readback|length)>=6 and
+                  (.strict_temporal.actual_postgres_readback|length)==5 and
+                  ([.strict_temporal.actual_postgres_readback[].id]|unique|length)==5 and
+                  all(.strict_temporal.actual_postgres_readback[];.review_status=="approved" and .worked_seconds>0) and
+                  ([.strict_temporal.actual_postgres_readback[]|select(.segment_index==1)|.worked_seconds]|add)>=7200 and
+                  .strict_temporal.actual_work_seconds==([.strict_temporal.actual_postgres_readback[].worked_seconds]|add) and
+                  .strict_temporal.report_reconciliation.report_postgres_readback.shift_id==.fixture.shift_id and
+                  .strict_temporal.report_reconciliation.reported_worked_seconds==.strict_temporal.actual_work_seconds and
+                  .strict_temporal.payroll_reconciliation.period.status=="locked" and
+                  (.strict_temporal.payroll_reconciliation.lines|length)==5 and
+                  ([.strict_temporal.payroll_reconciliation.lines[].segment_id]|sort)==([.strict_temporal.actual_postgres_readback[].id]|sort) and
+                  ([.strict_temporal.payroll_reconciliation.lines[].id]|unique|length)==5 and
+                  .strict_temporal.payroll_reconciliation.total_worked_seconds==.strict_temporal.actual_work_seconds and
+                  .strict_temporal.negative_authorization.payroll_locked_recalculation_http==409 and
+                  .strict_temporal.payroll_reconciliation.browser_payroll.interaction_count>0 and
+                  .strict_temporal.payroll_reconciliation.browser_payroll.download_count==2 and
+                  (.strict_temporal.payroll_reconciliation.browser_payroll.matched_lines|length)==5 and
+                  all(.strict_temporal.payroll_reconciliation.browser_payroll.matched_lines[];.csv_net_vnd==.net_vnd) and
+                  .strict_temporal.payroll_reconciliation.browser_payroll.csv_total_net_vnd==([.strict_temporal.payroll_reconciliation.lines[].net_vnd|tonumber]|add) and
+                  (.strict_temporal.payroll_reconciliation.browser_payroll.own_payslip_line_ids|length)==3 and
+                  (. as $root | ([.strict_temporal.actual_postgres_readback[]|select(.staff_id==$root.actor_business_user_ids.member)|.worked_seconds]|add) as $own_seconds |
+                    .strict_temporal.payroll_reconciliation.browser_payroll.own_payslip_net_vnd==$own_seconds*100) and
+                  .strict_temporal.payroll_reconciliation.browser_payroll.negative_authorization.member_export==403 and
+                  (.strict_temporal.session_identity_checks|length)>=8 and
+                  all(.strict_temporal.session_identity_checks[];.gotrue_identity_verified==true and .expires_at>.verified_at) and
+                  (.strict_temporal.runtime_health_checks|length)>=1 and
+                  all(.strict_temporal.runtime_health_checks[];.runtime_marker_matches==true and .next_login_http==200) and
+                  .credentials_included==false
+                ' "$evidence" > /dev/null
+              else
+                jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" --argjson browser_payroll "$browser_payroll" --arg helper_hash "$helper_hash" --argjson temporal_closure "$temporal_closure" --arg temporal_helper_hash "$temporal_helper_hash" --argjson expected_line_count "$expected_line_count" --argjson expected_own_lines "$expected_own_lines" --argjson expected_own_net "$expected_own_net" '
               .schema=="rc19-w4-combined-lifecycle/v2" and .status=="SCOPED_PASS" and .credentials_included==false and
               .application_sha==$sha and .runtime_marker==$marker and .module_sha256==$digest and
               (.steps | keys | sort)==(["import","calendar_browser","staffing","assignment","authenticated_attendance","actual_work","approval","payroll","reporting","live_monitoring","multi_segment_assignment","replacement_lifecycle","replacement_rollback"]+(if $browser_payroll then ["payslip","browser_csv"] else [] end)+(if $temporal_closure then ["gallery_attendance","multi_interval_payroll"] else [] end)|sort) and
@@ -1719,10 +1865,13 @@ jobs:
                 (.import_confirmation_and_reimport.history_counts.replacements==1) and
                 (.import_confirmation_and_reimport.history_counts.incidents>=1) and
                 (.import_confirmation_and_reimport.history_counts.attendance==(if $temporal_closure then 8 else 6 end)))
-            ' "$evidence" >/dev/null; then
-              jq --slurpfile evidence "$evidence" --arg hash "$module_hash" '
-                .scope="combined-lifecycle-scoped-diagnostic" | .strict_acceptance=false | .browser_uat_requested=true |
-                .steps.combined_lifecycle={status:"SCOPED_PASS",full_06_05:false,module_origin_sha:"4319d7bc0de0300fd8ea5f337a6f1e3cc64b89e4",module_sha256:$hash,evidence:$evidence[0]} |
+                ' "$evidence" >/dev/null
+              fi
+            }; then
+              jq --slurpfile evidence "$evidence" --arg hash "$module_hash" --arg strict "$STRICT_TEMPORAL_ACCEPTANCE" '
+                .scope=(if $strict=="true" then "strict-temporal-combined-scoped-acceptance" else "combined-lifecycle-scoped-diagnostic" end) |
+                .strict_acceptance=false | .browser_uat_requested=($strict!="true") |
+                .steps.combined_lifecycle={status:(if $strict=="true" then "SCOPED_PASS" else "SCOPED_PASS" end),full_06_05:false,module_origin_sha:"4319d7bc0de0300fd8ea5f337a6f1e3cc64b89e4",module_sha256:$hash,evidence:$evidence[0]} |
                 .steps.combined_lifecycle.application_sha=.application_sha | .steps.combined_lifecycle.test_module_source_sha=.harness_sha |
                 .steps.application={status:"not_run",reason:"COMBINED_SCOPED_ONLY"}
               ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-combined-final.json"
@@ -1750,6 +1899,12 @@ jobs:
           code = api_code.group(1) if api_code else http_codes[0] if http_codes else (codes[0] if codes else ("BROWSER_" + browser_kind.group(1) if browser_kind else ("ERR_MODULE_NOT_FOUND" if "ERR_MODULE_NOT_FOUND" in raw else "UNRESOLVED")))
           result = {"status":"FAIL","full_06_05":False,"module_origin_sha":"4319d7bc0de0300fd8ea5f337a6f1e3cc64b89e4","exit_code":int(exit_code),"module_sha256":digest,"failure_stage":stage.group(1) if stage else "unresolved","safe_error_code":code,"browser_substage":browser_stages[-1] if browser_stages else None,"browser_failure_kind":browser_kind.group(1) if browser_kind else None,"raw_log_in_artifact":False}
           result['diagnostic']=diagnostic
+          status_match=re.search(r"COMBINED_TEMPORAL_STATUS_EVIDENCE (\{[^\n]*\})",raw)
+          if status_match:
+              try:
+                  status_evidence=json.loads(status_match.group(1))
+                  if isinstance(status_evidence,dict): result['status_evidence']=status_evidence
+              except (ValueError,TypeError): pass
           if diagnostic.get('assertion_code'): result['safe_error_code']=diagnostic['assertion_code']
           Path(output).write_text(json.dumps(result))
           PY
@@ -1900,7 +2055,7 @@ jobs:
               echo "::error::A targeted browser selector is allowed only in the separately requested diagnostic mode"; exit 1;
             }
             case "$REQUESTED_BROWSER_GREP" in
-              'SWAP-01|SWAP-03|SWAP-04'|'D01|D02'|'D03|D08'|'D06'|'D08'|'D04'|'D04|D05'|'D04-MANAGER'|'D08-DETAIL'|'D07-D09-PRIVACY'|'D04-MANAGER|D07-D09-PRIVACY'|'D11') ;;
+              'SWAP-01|SWAP-03|SWAP-04'|'D01|D02'|'D03|D08'|'D06'|'D08'|'D04'|'D04|D05'|'D04-MANAGER'|'D08-DETAIL'|'D07-D09-PRIVACY'|'D04-MANAGER|D07-D09-PRIVACY'|'D07 & D09|D07-D09-PRIVACY'|'D11'|'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11') ;;
               *) echo "::error::Browser selector is outside the reviewed diagnostic allowlist"; exit 1 ;;
             esac
             export RC19_W4_BROWSER_GREP="$REQUESTED_BROWSER_GREP"
@@ -1952,7 +2107,7 @@ jobs:
                 "$RUNNER_TEMP/rc19-w4-app-artifact/diagnostic-failed.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               echo "::warning::The bounded diagnostic entrypoint failed with $failure_code; sanitized runtime evidence is retained."
               echo "Application diagnostic code: $failure_code" >> "$GITHUB_STEP_SUMMARY"
-              if [[ -n "$TARGETED_BATCH" || "$REQUESTED_BROWSER_GREP" == 'D01|D02' || "$REQUESTED_BROWSER_GREP" == 'D03|D08' || "$REQUESTED_BROWSER_GREP" == 'D06' || "$REQUESTED_BROWSER_GREP" == 'D08' || "$REQUESTED_BROWSER_GREP" == 'D04' || "$REQUESTED_BROWSER_GREP" == 'D04|D05' || "$REQUESTED_BROWSER_GREP" == 'D04-MANAGER' || "$REQUESTED_BROWSER_GREP" == 'D08-DETAIL' || "$REQUESTED_BROWSER_GREP" == 'D07-D09-PRIVACY' || "$REQUESTED_BROWSER_GREP" == 'D04-MANAGER|D07-D09-PRIVACY' || "$REQUESTED_BROWSER_GREP" == 'D11' ]]; then exit 1; fi
+              if [[ -n "$TARGETED_BATCH" || -n "$REQUESTED_BROWSER_GREP" ]]; then exit 1; fi
               exit 0
             fi
             jq '.steps.application = {status:"failed",code:"LANE01_ACCEPTANCE_FAILED"}' \
@@ -1977,7 +2132,7 @@ jobs:
               jq --argjson requested "$RUN_BROWSER_UAT" '.scope="application-runtime-diagnostic" | .strict_acceptance=false | .browser_uat_requested=$requested' \
                 "$RUNNER_TEMP/rc19-w4-app-artifact/diagnostic-invalid.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               echo "::warning::The diagnostic report did not prove exact-SHA Auth and canonical identity; strict acceptance remains unrun."
-              if [[ -n "$TARGETED_BATCH" || "$REQUESTED_BROWSER_GREP" == 'D01|D02' || "$REQUESTED_BROWSER_GREP" == 'D03|D08' || "$REQUESTED_BROWSER_GREP" == 'D06' || "$REQUESTED_BROWSER_GREP" == 'D08' || "$REQUESTED_BROWSER_GREP" == 'D04' || "$REQUESTED_BROWSER_GREP" == 'D04|D05' || "$REQUESTED_BROWSER_GREP" == 'D04-MANAGER' || "$REQUESTED_BROWSER_GREP" == 'D08-DETAIL' || "$REQUESTED_BROWSER_GREP" == 'D07-D09-PRIVACY' || "$REQUESTED_BROWSER_GREP" == 'D04-MANAGER|D07-D09-PRIVACY' || "$REQUESTED_BROWSER_GREP" == 'D11' ]]; then exit 1; fi
+              if [[ -n "$TARGETED_BATCH" || -n "$REQUESTED_BROWSER_GREP" ]]; then exit 1; fi
               exit 0
             }
             if [[ "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
@@ -2015,7 +2170,7 @@ jobs:
                synthetic_users,authorization,browser_uat,
                cases:[.cases[]|{case_id,status,evidence_scope}],
                business_cases:[.business_cases[]|{case_id,status,actor:{role:.actor.role,scope_key:.actor.scope_key},expected:.expected.result,actual:{rpc_code:.actual.rpc_code,diagnostics:.actual.diagnostics},database_readback:{status:.database_readback.status,matches_expected:.database_readback.matches_expected}}],
-               browser_cases:[.browser_cases[]|{case_id,status,actor:{role:.actor.role,auth_user_id:.actor.auth_user_id,business_user_id:.actor.business_user_id,fixture_identity:.actor.fixture_identity},actual:{expected_route:.actual.expected_route,actual_route:.actual.actual_route,response_statuses:.actual.response_statuses,locator_failure_class:.actual.locator_failure_class,failure_evidence:.actual.failure_evidence,cause_classification:.actual.cause_classification},database_readback:{status:.database_readback.status,matches_expected:.database_readback.matches_expected},browser_interaction:{performed:.browser_interaction.performed,authenticated:.browser_interaction.authenticated,interaction_count:.browser_interaction.interaction_count,status:.browser_interaction.status}}],
+               browser_cases:[.browser_cases[]|{case_id,status,actor:{role:.actor.role,auth_user_id:.actor.auth_user_id,business_user_id:.actor.business_user_id,fixture_identity:.actor.fixture_identity},actual:{expected_route:.actual.expected_route,actual_route:.actual.actual_route,response_statuses:.actual.response_statuses,locator_failure_class:.actual.locator_failure_class,failure_evidence:.actual.failure_evidence,cause_classification:.actual.cause_classification},database_readback:{status:.database_readback.status,matches_expected:.database_readback.matches_expected},negative_authorization:{tested:.negative_authorization.tested,passed:.negative_authorization.passed},browser_interaction:{performed:.browser_interaction.performed,authenticated:.browser_interaction.authenticated,interaction_count:.browser_interaction.interaction_count,status:.browser_interaction.status}}],
                fixtures:{authenticated_users:.fixtures.authenticated_users,brands:.fixtures.brands,
                  platforms:.fixtures.platforms,parent_shifts:.fixtures.parent_shifts,
                  staffing_segments:.fixtures.staffing_segments,canonical_assignments:.fixtures.canonical_assignments,
@@ -2097,10 +2252,15 @@ jobs:
                 .application_sha == $sha and .runtime_database_marker == $marker and
                 .database_binding.runtime_marker_match == true and .database_binding.application_target_match == true and
                 .browser_uat.ran == true and .browser_uat.passed == true and .browser_uat.authenticated == true and
-                .browser_uat.expected == 2 and .browser_uat.failed == 0 and .browser_uat.skipped == 0 and .browser_uat.flaky == 0 and
-                ([.browser_cases[].case_id] | sort) == ["D03","D08"] and
+                .browser_uat.expected == 3 and .browser_uat.failed == 0 and .browser_uat.skipped == 0 and .browser_uat.flaky == 0 and
+                ([.browser_cases[].case_id] | sort) == ["D03","D08","D08-DETAIL"] and
                 all(.browser_cases[]; .status == "PASS" and .browser_interaction.authenticated == true and
                   .browser_interaction.interaction_count > 0 and .database_readback.status == "passed" and .database_readback.matches_expected == true) and
+                ([.browser_cases[] | select(.case_id == "D08-DETAIL" and .actor.role == "admin" and
+                  .browser_interaction.interaction_count >= 4 and
+                  .database_readback.fixture_identity.original_ids != "" and
+                  .database_readback.fixture_identity.replacement_ids == "" and
+                  .database_readback.fixture_identity.original_ids == .database_readback.fixture_identity.restored_ids)] | length) == 1 and
                 ([.cases[] | select(.case_id == "delta-d03-d08-pass-swap-no-automatic-penalty" and .status == "PASS" and
                   .actual.rpc_code == "D03_D08_NEUTRALITY_OK" and
                   .actual.diagnostics.completed_requests == 2 and .actual.diagnostics.before == .actual.diagnostics.after and
@@ -2108,7 +2268,7 @@ jobs:
                   .database_readback.status == "passed" and .database_readback.matches_expected == true and
                   .negative_authorization.tested == true and .negative_authorization.passed == true)] | length) == 1
               ' "$report" >/dev/null; then neutrality_status="SCOPED_PASS"; fi
-              jq --arg status "$neutrality_status" '.steps.target_browser={status:$status,required_cases:["D03","D08"],required_backend:"delta-d03-d08-pass-swap-no-automatic-penalty",full_06_03:false,evidence_source:"lane01-acceptance.json"}' \
+              jq --arg status "$neutrality_status" '.steps.target_browser={status:$status,required_cases:["D03","D08","D08-DETAIL"],required_backend:"delta-d03-d08-pass-swap-no-automatic-penalty",full_06_03:false,evidence_source:"lane01-acceptance.json"}' \
                 "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d03-d08-target.json"
               mv "$RUNNER_TEMP/rc19-w4-app-artifact/d03-d08-target.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               [[ "$neutrality_status" == "SCOPED_PASS" ]] || exit 1
@@ -2209,6 +2369,24 @@ jobs:
               mv "$RUNNER_TEMP/rc19-w4-app-artifact/d04-d07-d09-target.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               [[ "$combined_status" == "SCOPED_PASS" ]] || exit 1
             fi
+            if [[ "$REQUESTED_BROWSER_GREP" == 'D07 & D09|D07-D09-PRIVACY' ]]; then
+              report_status="FAIL"
+              if jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" '
+                .application_sha == $sha and .runtime_database_marker == $marker and
+                .database_binding.runtime_marker_match == true and .database_binding.application_target_match == true and
+                .browser_uat.ran == true and .browser_uat.passed == true and .browser_uat.authenticated == true and
+                .browser_uat.expected == 2 and .browser_uat.failed == 0 and .browser_uat.skipped == 0 and .browser_uat.flaky == 0 and
+                ([.browser_cases[].case_id] | sort) == ["D07 & D09","D07-D09-PRIVACY"] and
+                all(.browser_cases[]; .status == "PASS" and .actor.role == "admin" and .browser_interaction.authenticated == true and
+                  .browser_interaction.interaction_count >= 5 and .database_readback.status == "passed" and .database_readback.matches_expected == true) and
+                ([.browser_cases[] | select(.case_id == "D07-D09-PRIVACY" and .database_readback.fixture_identity.internal_note_count > 0 and .database_readback.fixture_identity.internal_incident_count > 0)] | length) == 1 and
+                ([.cases[] | select(.case_id == "external-summary-approval-revisions-privacy-retry" and .status == "PASS" and .database_readback.status == "passed" and .database_readback.matches_expected == true)] | length) == 1
+              ' "$report" >/dev/null; then report_status="SCOPED_PASS"; fi
+              jq --arg status "$report_status" '.steps.target_browser={status:$status,required_cases:["D07 & D09","D07-D09-PRIVACY"],full_06_03:false,scope:"Authenticated XLSX/relogin/revision isolation plus nonempty external projection privacy",evidence_source:"lane01-acceptance.json"}' \
+                "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d07-d09-full-target.json"
+              mv "$RUNNER_TEMP/rc19-w4-app-artifact/d07-d09-full-target.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+              [[ "$report_status" == "SCOPED_PASS" ]] || exit 1
+            fi
             if [[ "$REQUESTED_BROWSER_GREP" == 'D07-D09-PRIVACY' ]]; then
               privacy_status="FAIL"
               if jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" '
@@ -2293,6 +2471,14 @@ jobs:
                 ([.browser_cases[].case_id] | sort) == ["D04","D05"] and
                 all(.browser_cases[]; .status == "PASS" and .browser_interaction.authenticated == true and
                   .browser_interaction.interaction_count > 0 and .database_readback.status == "passed" and .database_readback.matches_expected == true) and
+                ([.browser_cases[] | select(.case_id == "D05" and
+                  .negative_authorization.tested == true and .negative_authorization.passed == true and
+                  .actor.fixture_identity.member_capability_role == "member" and .actor.fixture_identity.leader_capability_role == "leader" and
+                  .actor.fixture_identity.member_payroll_denied == 403 and .actor.fixture_identity.leader_payroll_denied == 403 and
+                  (.actor.fixture_identity.member_auth_user_id | type == "string" and length > 0) and
+                  (.actor.fixture_identity.leader_auth_user_id | type == "string" and length > 0) and
+                  .actor.fixture_identity.member_auth_user_id != .actor.fixture_identity.leader_auth_user_id and
+                  .actor.fixture_identity.member_business_user_id != .actor.fixture_identity.leader_business_user_id)] | length) == 1 and
                 ([.cases[] | select(.case_id == "delta-d04-standalone-incident-workflow" and .status == "PASS" and
                   .actual.rpc_code == "D04_STANDALONE_OK" and (.actual.diagnostics.roles | sort) == ["host","support","technical"] and
                   .actual.diagnostics.exact_rows == 3 and .actual.diagnostics.confirmed == 2 and .actual.diagnostics.rejected == 1 and
@@ -2312,6 +2498,89 @@ jobs:
                 "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d04-d05-target.json"
               mv "$RUNNER_TEMP/rc19-w4-app-artifact/d04-d05-target.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               [[ "$reconciliation_status" == "SCOPED_PASS" ]] || exit 1
+            fi
+            if [[ "$REQUESTED_BROWSER_GREP" == 'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11' ]]; then
+              matrix_status="FAIL"
+              if jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" '
+                .application_sha == $sha and .runtime_database_marker == $marker and
+                .database_binding.runtime_marker_match == true and .database_binding.application_target_match == true and
+                .browser_uat.ran == true and .browser_uat.passed == true and .browser_uat.authenticated == true and
+                .browser_uat.expected == 13 and .browser_uat.failed == 0 and .browser_uat.skipped == 0 and .browser_uat.flaky == 0 and
+                ([.browser_cases[].case_id] | sort) == ["D01","D02","D03","D04","D04-MANAGER","D05","D06","D07 & D09","D07-D09-PRIVACY","D08","D08-DETAIL","D10","D11"] and
+                all(.browser_cases[]; .status == "PASS" and .browser_interaction.authenticated == true and
+                  .browser_interaction.interaction_count > 0 and .database_readback.status == "passed" and .database_readback.matches_expected == true) and
+                ([.browser_cases[] | select(.case_id == "D04-MANAGER" and .actor.role == "admin" and
+                  .database_readback.fixture_identity.version == 4 and .database_readback.fixture_identity.review_state == "rejected")] | length) == 1 and
+                ([.browser_cases[] | select(.case_id == "D08-DETAIL" and .actor.role == "admin" and
+                  .browser_interaction.interaction_count >= 4 and .database_readback.fixture_identity.original_ids != "" and
+                  .database_readback.fixture_identity.replacement_ids == "" and
+                  .database_readback.fixture_identity.original_ids == .database_readback.fixture_identity.restored_ids)] | length) == 1 and
+                ([.browser_cases[] | select((.case_id == "D07 & D09" or .case_id == "D07-D09-PRIVACY") and
+                  .actor.role == "admin" and .browser_interaction.interaction_count >= 5)] | length) == 2 and
+                ([.browser_cases[] | select(.case_id == "D07-D09-PRIVACY" and
+                  .database_readback.fixture_identity.internal_note_count > 0 and .database_readback.fixture_identity.internal_incident_count > 0)] | length) == 1 and
+                ([.browser_cases[] | select(.case_id == "D06" and
+                  (.database_readback.fixture_identity as $i | $i.async_response_checks as $a |
+                    $i.version==3 and $i.workflow_state=="submitted" and
+                    $a.late_load_note_id==$i.note_id and $a.late_load_version==1 and
+                    $a.late_save_note_id==$i.note_id and $a.late_save_version==2 and
+                    $a.late_submit_note_id==$i.note_id and $a.late_submit_version==3 and
+                    ($a.late_save_idempotency_key|test("^[a-f0-9-]{36}$")) and
+                    ($a.late_submit_idempotency_key|test("^[a-f0-9-]{36}$")) and
+                    $a.late_save_idempotency_key!=$a.late_submit_idempotency_key and
+                    ($a.unsubmitted_text_sha256s|length)==3 and ($a.unsubmitted_text_sha256s|unique|length)==3))] | length) == 1 and
+                ([.browser_cases[] | select(.case_id == "D11" and .actor.role == "admin" and
+                  .browser_interaction.interaction_count>=3 and
+                  (.database_readback.fixture_identity.sha256|test("^[a-f0-9]{64}$")) and .database_readback.fixture_identity.byte_length>0 and
+                  .database_readback.fixture_identity.grant_revoked==true and .database_readback.fixture_identity.member_raw_read_denied==true and
+                  .database_readback.fixture_identity.leader_raw_read_denied==true and .database_readback.fixture_identity.private_attendance_create_denied==true and
+                  .database_readback.fixture_identity.duplicate_registry_denied==true and .database_readback.fixture_identity.public_redirect_denied==true)] | length) == 1 and
+                ([.cases[] | select(.case_id == "delta-d01-atomic-skip-replacement" and .status == "PASS" and
+                  .database_readback.status == "passed" and .database_readback.matches_expected == true)] | length) == 1 and
+                ([.cases[] | select(.case_id == "delta-d03-d08-pass-swap-no-automatic-penalty" and .status == "PASS" and
+                  .actual.rpc_code == "D03_D08_NEUTRALITY_OK" and
+                  .actual.diagnostics.completed_requests == 2 and .actual.diagnostics.before == .actual.diagnostics.after and
+                  .actual.diagnostics.before.incident_count == 2 and .actual.diagnostics.before.photo_count == 0 and
+                  .database_readback.status == "passed" and .database_readback.matches_expected == true and
+                  .negative_authorization.tested == true and .negative_authorization.passed == true)] | length) == 1 and
+                ([.cases[] | select(.case_id == "delta-d04-standalone-incident-workflow" and .status == "PASS" and
+                  .actual.rpc_code == "D04_STANDALONE_OK" and (.actual.diagnostics.roles | sort) == ["host","support","technical"] and
+                  .actual.diagnostics.exact_rows == 3 and .actual.diagnostics.confirmed == 2 and .actual.diagnostics.rejected == 1 and
+                  .actual.diagnostics.unknown_late_minutes == true and .actual.diagnostics.roster_actual_payroll_unchanged == true and
+                  .database_readback.status == "passed" and .database_readback.matches_expected == true and
+                  .negative_authorization.tested == true and .negative_authorization.passed == true)] | length) == 1 and
+                ([.cases[] | select(.case_id == "delta-d05-incident-replacement-concurrent-reconciliation" and .status == "PASS" and
+                  .actual.rpc_code == "D05_DEDUP_OK" and .actual.diagnostics.winner_count == 1 and .actual.diagnostics.loser_count == 1 and
+                  .actual.diagnostics.canonical_incident_count == 1 and .actual.diagnostics.receipt_count == 1 and
+                  .actual.diagnostics.note_count == 1 and .actual.diagnostics.revision_count == 3 and
+                  .actual.diagnostics.existing_review_preserved == true and .actual.diagnostics.denials_rolled_back == true and
+                  .actual.diagnostics.replay_unchanged == true and
+                  .database_readback.status == "passed" and .database_readback.matches_expected == true and
+                  .negative_authorization.tested == true and .negative_authorization.passed == true)] | length) == 1 and
+                ([.cases[] | select(.case_id == "operational-note-draft-submit-review-revisions" and .status == "PASS" and
+                  .actual.rpc_code == "DRAFT_EDIT_SUBMIT_REVIEW_OK" and .actual.diagnostics.fresh_session == true and
+                  .actual.diagnostics.prior_session_cleared == true and .actual.diagnostics.shift_a_b_a_readback == true and
+                  .actual.diagnostics.wrong_shift_denial == "NOTE_SHIFT_IMMUTABLE" and
+                  .actual.diagnostics.original_revision_count == 4 and .actual.diagnostics.other_draft_revision_count == 1 and
+                  .actual.diagnostics.exact_draft_rows == 2 and
+                  .database_readback.status == "passed" and .database_readback.matches_expected == true and
+                  .negative_authorization.tested == true and .negative_authorization.passed == true)] | length) == 1 and
+                ([.cases[] | select(.case_id == "delta-d08-d09-canonical-staff-history" and .status == "PASS" and
+                  .actual.rpc_code == "INCIDENT_HISTORY_SCOPED_OK" and .actual.diagnostics.exact_pg_rows == 2 and
+                  .actual.diagnostics.admin_rows == 2 and .actual.diagnostics.leader_rows == 2 and .actual.diagnostics.member_rows == 2 and
+                  .actual.diagnostics.replacement_rows == 0 and .actual.diagnostics.foreign_brand_rows == 0 and
+                  .actual.diagnostics.revoked_agency_rows == 0 and .actual.diagnostics.cross_member_denied == true and
+                  .actual.diagnostics.anonymous_denied == true and .actual.diagnostics.invalid_cursor_denied == true and
+                  .actual.diagnostics.cursor_pages == 2 and .database_readback.status == "passed" and
+                  .database_readback.matches_expected == true and .negative_authorization.tested == true and
+                  .negative_authorization.passed == true)] | length) == 1 and
+                ([.cases[] | select(.case_id == "external-summary-approval-revisions-privacy-retry" and .status == "PASS" and .database_readback.status == "passed" and .database_readback.matches_expected == true)] | length) == 1
+
+              ' "$report" >/dev/null; then matrix_status="SCOPED_PASS"; fi
+              jq --arg status "$matrix_status" '.steps.target_browser={status:$status,required_cases:["D01","D02","D03","D04","D04-MANAGER","D05","D06","D07 & D09","D07-D09-PRIVACY","D08","D08-DETAIL","D10","D11"],required_backend:["delta-d01-atomic-skip-replacement","delta-d03-d08-pass-swap-no-automatic-penalty","delta-d04-standalone-incident-workflow","delta-d05-incident-replacement-concurrent-reconciliation","operational-note-draft-submit-review-revisions","delta-d08-d09-canonical-staff-history","external-summary-approval-revisions-privacy-retry"],full_06_03:false,scope:"Single exact-candidate D01-D11 browser matrix plus bounded backend probes; not full combined lifecycle, WAN, or real Drive",evidence_source:"lane01-acceptance.json"}' \
+                "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d01-d11-browser-matrix.json"
+              mv "$RUNNER_TEMP/rc19-w4-app-artifact/d01-d11-browser-matrix.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+              [[ "$matrix_status" == "SCOPED_PASS" ]] || exit 1
             fi
             if [[ "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
               [[ "$lifecycle_status" == "PASS" && "$temporal_status" == "PASS" ]] || exit 1
@@ -2381,7 +2650,7 @@ jobs:
             > "$RUNNER_TEMP/rc19-w4-app-artifact/lane01-acceptance.json"
 
       - name: Verify authenticated Realtime delivery against scoped synthetic shift
-        if: inputs.diagnostic_only && inputs.diagnostic_realtime
+        if: inputs.diagnostic_only && inputs.diagnostic_realtime && inputs.targeted_batch != 'SWAP_EXPIRY_CRON_ONLY'
         working-directory: rc19-w4-application
         run: |
           set -euo pipefail
@@ -2665,9 +2934,9 @@ jobs:
           value=json.loads(path.read_text()) if path.is_file() else {}
           result=fields(value,["application_sha","harness_sha","scope"])
           result["steps"]={}
-          for name in ("combined_lifecycle","swap_overnight","swap_supplements","swap_distinct_keys","rollback_swap","note_review","report_note","next"):
+          for name in ("combined_lifecycle","swap_overnight","swap_supplements","swap_distinct_keys","rollback_swap","note_review","report_note","next","expiry_cron"):
               item=value.get("steps",{}).get(name,{})
-              result["steps"][name]=fields(item,["status","failure_stage","safe_error_code","exit_code","reason","prior_run_id"])
+              result["steps"][name]=fields(item,["status","failure_stage","safe_error_code","exit_code","reason","prior_run_id","code","runtime_marker","new_run_observed","expiry_business_acceptance"])
               if isinstance(item.get("diagnostic"),dict):
                   result["steps"][name]["diagnostic"]=fields(item["diagnostic"],["stage","kind","assertion_code","expected","actual","operator","module_line"])
           supplement=value.get("steps",{}).get("swap_supplements",{}).get("evidence",{})

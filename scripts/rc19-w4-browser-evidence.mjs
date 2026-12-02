@@ -2,6 +2,21 @@ import { isDeepStrictEqual } from 'node:util'
 
 export const BROWSER_CASE_EVIDENCE_ATTACHMENT = 'rc19-w4-case-evidence.json'
 
+// The existing hosted gates expect exact case IDs, not substring matches.
+// D03/D08 deliberately includes D08-DETAIL (three-case retained contract).
+// Keep unrelated selectors unchanged, including the full operational suite.
+export function resolveBrowserAcceptanceGrep(selector) {
+  const exactCases = {
+    D04: ['D04'],
+    'D04|D05': ['D04', 'D05'],
+    D08: ['D08'],
+    'D03|D08': ['D03', 'D08', 'D08-DETAIL'],
+    'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11': ["D01","D02","D03","D04","D04-MANAGER","D05","D06","D07 & D09","D07-D09-PRIVACY","D08","D08-DETAIL","D10","D11"],
+  }
+  if (!Object.hasOwn(exactCases, selector)) return selector
+  return '(?:^|\\s)(?:' + exactCases[selector].join('|') + '):'
+}
+
 /**
  * Read the observation attached to one specific Playwright attempt. A missing,
  * stale, or cross-test attachment is not evidence and is never correlated by
@@ -79,4 +94,40 @@ export function classifyBrowserFailure({ caseId, failureClass, observation, expe
   }
   if (failureClass === 'TIMEOUT') return 'BROWSER_ACTION_OR_APPLICATION_READINESS_TIMEOUT'
   return 'APPLICATION_OR_BROWSER_ASSERTION_REQUIRES_CASE_EVIDENCE'
+}
+
+// Original D criteria are broader than individual runtime cases. Correlate all
+// explicitly relevant observations, never promote a complete criterion here.
+// Failure in any associated case must not be hidden by an earlier PASS.
+export function correlateOriginalDScopedEvidence(caseId, backendCases = [], browserCases = []) {
+  const backendIds = {
+    D01: ['delta-d01-atomic-skip-replacement'],
+    D03: ['delta-d03-d08-pass-swap-no-automatic-penalty', 'workforce-full-scope-pagination'],
+    D04: ['delta-d04-standalone-incident-workflow'],
+    D05: ['delta-d05-incident-replacement-concurrent-reconciliation', 'agency-membership-effective-scope', 'agency-wrong-agency-denial', 'agency-revocation-denial'],
+    D06: ['operational-note-draft-submit-review-revisions'],
+    D07: ['external-summary-approval-revisions-privacy-retry'],
+    D08: ['delta-d08-d09-canonical-staff-history', 'delta-d03-d08-pass-swap-no-automatic-penalty', 'workforce-full-scope-pagination'],
+    D09: ['external-summary-approval-revisions-privacy-retry', 'delta-d08-d09-canonical-staff-history'],
+  }[caseId] ?? []
+  const browserIds = {
+    D04: ['D04', 'D04-MANAGER'],
+    D07: ['D07', 'D07 & D09', 'D07-D09-PRIVACY'],
+    D08: ['D08', 'D08-DETAIL'],
+    D09: ['D09', 'D07 & D09', 'D07-D09-PRIVACY'],
+  }[caseId] ?? [caseId]
+  const backend = backendIds.flatMap(id => backendCases.filter(item => item.case_id === id))
+  const browser = browserCases.filter(item => browserIds.some(id =>
+    item.case_id === id || item.case_id === `browser:${id}`
+    || item.case_id.startsWith(`browser:${id}:`) || item.case_id.startsWith(`${id}:`)))
+  const selectRepresentative = items => items.find(item => item.status === 'FAIL')
+    ?? items.find(item => item.status === 'PASS') ?? items[0]
+  const summarize = items => items.map(({ case_id, status }) => ({ case_id, status }))
+  return {
+    backendResult: selectRepresentative(backend),
+    browserCaseItem: selectRepresentative(browser),
+    status: [...backend, ...browser].some(item => item.status === 'FAIL')
+      ? 'fail' : backend.length || browser.length ? 'blocked' : 'not_run',
+    scoped_case_evidence: { backend: summarize(backend), browser: summarize(browser) },
+  }
 }

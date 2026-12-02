@@ -81,7 +81,7 @@ export function SwapRequestFormModal({ open, onOpenChange, brands, platforms, on
   const effectiveSourceRegistrationId = sourceRegistration?.id || sourceRegistrationId
   const targetKey = JSON.stringify([owner, sourceId, targetPage, targetSearch, targetRevision])
   const target = open && mode === 'exchange' && targetSnapshot?.key === targetKey ? targetSnapshot : null
-  const rawTargetRows = target?.items.filter(shift => shift.status === 'scheduled' && !shift.deleted_at && !shift.archived_at) ?? []
+  const rawTargetRows = target?.items.filter(shift => ['scheduled', 'preparing'].includes(shift.status) && !shift.deleted_at && !shift.archived_at) ?? []
   const targetRows = selectedSource && !rawTargetRows.some(shift => shift.id === selectedSource.id)
     ? [selectedSource, ...rawTargetRows]
     : rawTargetRows
@@ -109,7 +109,7 @@ export function SwapRequestFormModal({ open, onOpenChange, brands, platforms, on
     if (!open || !owner || (from && to && to < from)) return
     let active = true
     void shiftService.getRegistrationPage('mine', { page: sourcePage, pageSize, filters: {
-      statuses: ['scheduled'], registrationStatuses: ['approved', 'manually_assigned'], from,
+      statuses: ['scheduled', 'preparing'], registrationStatuses: ['approved', 'manually_assigned'], from,
       ...(to ? { to } : {}), ...(sourceSearch ? { search: sourceSearch } : {}),
       ...(brandId ? { brandIds: [brandId] } : {}), ...(platformId ? { platformIds: [platformId] } : {}),
     } }).then(result => {
@@ -147,7 +147,7 @@ export function SwapRequestFormModal({ open, onOpenChange, brands, platforms, on
   React.useEffect(() => {
     if (!open || !owner || mode !== 'exchange' || !selectedSource || !role) return
     let active = true
-    void shiftService.getPage({ page: targetPage, pageSize, filters: { statuses: ['scheduled'], from: getCurrentBusinessDate(), ...(targetSearch ? { search: targetSearch } : {}) } }).then(result => {
+    void shiftService.getPage({ page: targetPage, pageSize, filters: { statuses: ['scheduled', 'preparing'], from: getCurrentBusinessDate(), ...(targetSearch ? { search: targetSearch } : {}) } }).then(result => {
       if (active) setTargetSnapshot({ key: targetKey, items: result.items, total: result.total, page: result.page, error: null })
     }).catch(error => {
       if (active) setTargetSnapshot({ key: targetKey, items: [], total: 0, page: targetPage, error: error instanceof Error ? error.message : 'TARGET_LOAD_FAILED' })
@@ -277,7 +277,7 @@ export function SwapRequestFormModal({ open, onOpenChange, brands, platforms, on
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (submitLock.current || busy) return
-    if (!owner || currentUser?.id !== owner || !source || source.error || !selectedSource || selectedSource.status !== 'scheduled' || !sourceRegistration || !validCandidate || reason.trim().length < 10) {
+    if (!owner || currentUser?.id !== owner || !source || source.error || !selectedSource || !['scheduled', 'preparing'].includes(selectedSource.status) || !sourceRegistration || !validCandidate || reason.trim().length < 10) {
       toast({ title: t('validationError'), description: copy('Chọn ca, vai trò, người nhận hợp lệ và nhập lý do ít nhất 10 ký tự.', 'Select a valid shift, role and recipient, then enter a reason of at least 10 characters.'), variant: 'destructive' })
       return
     }

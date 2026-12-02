@@ -1,8 +1,8 @@
 {
-  "application_sha": "c63993552dd946fb1104263ffe52d71b26654f1b",
-  "harness_sha": "d4a2375eed32c778d5ca4866469cd00a42d0b6c4",
+  "application_sha": "69d1009bdf79a3d79a11eb19a940f2567d481e5e",
+  "harness_sha": "cafc3fdca732c3c115b8d8bbb73fe1de7d07f76a",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "browser-d11-private-storage-registry",
-  "browser_grep": "D11",
+  "diagnostic_batch": "browser-d04-d05-identity-correlation-retry-20261202",
+  "browser_grep": "D04|D05",
   "reviewed": true
 }

@@ -167,11 +167,10 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
     }
   }, [currentUserActive, currentUserId, stopCapture])
 
-  // Clean up on full app shell unmount and browser tab close/reload (L12).
+  // Clean up on full app shell unmount (window close / navigation out of dashboard shell).
   React.useEffect(() => {
-    const teardownOnUnload = () => {
+    return () => {
       trackEndedCleanupRef.current?.()
-      trackEndedCleanupRef.current = null
       nativeGenerationRef.current += 1
       nativeAttemptRef.current?.abort()
       nativeAttemptRef.current = null
@@ -179,9 +178,7 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
         void whipPublisherRef.current.stop().catch(() => undefined)
         whipPublisherRef.current = null
       }
-      streamRef.current?.getTracks().forEach(track => {
-        try { track.stop() } catch { /* ignore already stopped tracks */ }
-      })
+      streamRef.current?.getTracks().forEach(track => track.stop())
       const grant = publishGrantRef.current
       if (grant) {
         if (frameAttemptedRef.current) void deleteGatewayStream(grant)
@@ -189,16 +186,10 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
           shiftId: grant.shiftId,
           sessionId: grant.sessionId,
           actorId: publisherUserIdRef.current,
-          keepalive: true,
         })
       }
       publishGrantRef.current = null
       streamRef.current = null
-    }
-    window.addEventListener('pagehide', teardownOnUnload)
-    return () => {
-      window.removeEventListener('pagehide', teardownOnUnload)
-      teardownOnUnload()
     }
   }, [])
 

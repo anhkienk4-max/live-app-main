@@ -8,6 +8,7 @@
     {"id": "BR-004", "name": "Different filter dimensions use AND", "expression": "different_filter_dimensions = AND", "status": "CANONICAL", "source": "GL-03 requirement"},
     {"id": "BR-005", "name": "Staffing display precedence", "expression": "confirmed_assignment > imported_staffing_label > unassigned", "precedence": ["confirmed assignment", "imported staffing label", "unassigned"], "status": "CANONICAL", "source": "GL-03 requirement"},
     {"id": "BR-006", "name": "Frontend hiding is not authorization", "expression": "frontend_hiding != authorization", "status": "CANONICAL", "source": "GL-03 requirement"},
+    {"id": "BR-008", "name": "PASS and Exchange segment expiry", "expression": "unapproved PASS deadline = source assignment segment start; Exchange deadline = earlier source/counterpart segment start; expiry never mutates roster; existing lead time and authorization guards remain mandatory", "status": "CANONICAL", "source": "Owner decision: Issue #93 comment 7337940275, 2026-12-02"},
     {"id": "BR-007", "name": "Backend and RPC permission is authoritative", "expression": "backend_or_rpc_permission = authoritative", "status": "CANONICAL", "source": "GL-03 requirement"}
   ]
 }

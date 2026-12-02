@@ -162,7 +162,9 @@ def actor_context_sql(sub: str, role: str = "authenticated", db_role: str = "aut
 
 
 def main() -> int:
+    # Never overwrite the retained 2026-11-18 aggregate receipt.
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
+    run_evidence_dir = Path(tempfile.mkdtemp(prefix="legacy-recheck-", dir=EVIDENCE_DIR))
     start_disposable_cluster()
     try:
         # Verify loopback PG17 cluster identity
@@ -838,9 +840,18 @@ def main() -> int:
         race4_db = psql("rc19_w4_test_runtime", f"SELECT r.state || '|' || l.overtime_seconds || '|' || l.gross_vnd || '|' || p.status FROM public.workforce_overtime_requests r JOIN public.workforce_payroll_lines l ON l.segment_id = r.segment_id JOIN public.workforce_payroll_periods p ON p.id = l.period_id WHERE r.id = {q(ot_race4_id)}::uuid;").stdout.strip().splitlines()[-1]
         assert race4_db == "admin_confirmed|1800|275000|reviewed", f"Unexpected confirm-before-lock invariant state: {race4_db}"
 
-        # Record summary JSON evidence
+        # Compare all four actual ledger digests; the three manually populated
+        # ledgers do not establish official CLI statement-array equivalence.
+        ledger_parity_match = len({parity_report[db]["receipts_130"] for db in parity_dbs}) == 1
+        # Even equal legacy digests cannot establish full-row/array-boundary
+        # equality or historical managed Auth compatibility.
         evidence = {
-            "result": "PASS",
+            "result": "SCOPED_PASS" if ledger_parity_match else "BLOCKED",
+            "scope": "LEGACY_DISPOSABLE_REHEARSAL_ONLY",
+            "full_05_20": False,
+            "production_authorized": False,
+            "receipt_fingerprint_contract": "legacy-newline-joined-statement-md5",
+            "historical_upgrade": "BLOCKED",
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
             "postgres_server_version_num": version_num,
             "endpoint": f"{PGHOST}:{PGPORT}",
@@ -851,7 +862,7 @@ def main() -> int:
             "stepwise_schema_dump_sha256": sha_stepwise,
             "manifest_schema_dump_sha256": sha_manifest,
             "schema_parity_match": sha_stepwise == sha_manifest,
-            "ledger_parity_match": parity_report["rc19_w4_stepwise"]["receipts_130"] == parity_report["rc19_w4_manifest"]["receipts_130"] == parity_report["rc19_w4_preexisting_audit"]["receipts_130"],
+            "ledger_parity_match": ledger_parity_match,
             "preserved_117_receipts_untouched": True,
             "raw_supabase_cli_dryrun_blocked_on_unaligned_ledger": raw_cli_blocked_on_aliases,
             "raw_supabase_cli_dryrun_error": raw_cli_err_line,
@@ -874,10 +885,11 @@ def main() -> int:
                 "concurrent_admin_confirm_vs_reject": "PASS (winner committed, loser C515_OT_STALE_REQUEST)",
             },
         }
-        ev_file = EVIDENCE_DIR / "disposable-pg17-rehearsal.json"
-        ev_file.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
-        print(f"DISPOSABLE_PG17_REHEARSAL_PASS pg={version_num} schema_sha256={sha_manifest} evidence={ev_file.relative_to(ROOT)}")
-        return 0
+        ev_file = run_evidence_dir / "disposable-pg17-rehearsal.json"
+        with ev_file.open("x", encoding="utf-8") as handle:
+            handle.write(json.dumps(evidence, indent=2) + "\n")
+        print(f"LEGACY_DISPOSABLE_PG17_REHEARSAL_{evidence['result']} pg={version_num} schema_sha256={sha_manifest} evidence={ev_file.relative_to(ROOT)}")
+        return 0 if ledger_parity_match else 2
     finally:
         stop_disposable_cluster()
 

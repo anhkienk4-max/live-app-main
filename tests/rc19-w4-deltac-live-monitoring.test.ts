@@ -289,3 +289,68 @@ test('C2 app-shell layout mounts persistent LiveTabPublisherProvider above LiveS
   assert.match(capture, /useOptionalLiveTabPublisher/)
   assert.match(capture, /!persistentManagedRef\.current/)
 })
+
+test('C3 denied mock heartbeat cannot terminate the current publisher', async () => {
+  resetMockMediaSessionsForTests()
+  const now = Date.parse('2026-11-25T15:00:00Z')
+  const handler = createMediaPublisherSessionHandler({ settings: () => testSettings, now: () => now, mode: () => 'mock', allowLocalMock: () => true })
+  const post = (actor: string, body: object) => handler.POST(new Request(testSettings.appOrigin + '/api/media/publisher-session', {
+    method: 'POST', headers: { origin: testSettings.appOrigin, 'content-type': 'application/json', 'x-ada-live-actor-id': actor }, body: JSON.stringify(body),
+  }))
+  try {
+    const start = await post('5', { action: 'start', shiftId: 's1' })
+    assert.equal(start.status, 200)
+    const {sessionId} = await start.json()
+    const heartbeat = { action: 'heartbeat', shiftId: 's1', sessionId }
+    assert.equal((await post('4', heartbeat)).status, 404)
+    assert.equal((await post('5', heartbeat)).status, 200)
+  } finally { resetMockMediaSessionsForTests() }
+})
+test('C3 Supabase credential signing rejects foreign RPC identity and caps viewer expiry', async () => {
+  const now = Date.parse('2026-11-26T15:00:00Z')
+  const actor = { id: 'auth-1', businessUserId: 'business-1', systemPermission: 'admin' as const }
+  const base = { session_id: 'session-1', shift_id: 's1', media_path: deterministicShiftMediaPath('s1'),
+    publisher_auth_user_id: actor.id, publisher_business_user_id: actor.businessUserId, valid_until: new Date(now + 12_999).toISOString() }
+  let payload: Record<string, unknown> = base
+  let heartbeatPayload: Record<string, unknown> = { id: 'session-1', shift_id: 's1', media_path: base.media_path,
+    publisher_auth_user_id: actor.id, publisher_business_user_id: actor.businessUserId, status: 'active',
+    last_heartbeat_at: new Date(now).toISOString() }
+  const db = {
+    async rpc(name: string) {
+      return { data: name === 'heartbeat_shift_media_publish_session' ? heartbeatPayload : payload, error: null }
+    },
+    from() { throw new Error('MEDIA_HEARTBEAT_MUST_USE_AUTHORIZED_RPC') },
+  }
+  const handler = createMediaPublisherSessionHandler({ settings: () => testSettings, now: () => now,
+    mode: () => 'supabase', resolveUser: async () => actor, createClient: async () => db as never })
+  const post = (body: object) => handler.POST(new Request(testSettings.appOrigin + '/api/media/publisher-session', {
+    method: 'POST', headers: { origin: testSettings.appOrigin, 'content-type': 'application/json' }, body: JSON.stringify(body),
+  }))
+  const start = { action: 'start', shiftId: 's1' }
+  assert.equal((await post(start)).status, 200)
+  for (const patch of [{shift_id:'foreign'}, {media_path:'foreign'}, {publisher_auth_user_id:'other'}, {publisher_business_user_id:'other'}, {session_id:''}]) {
+    payload = {...base,...patch}
+    const response = await post(start)
+    assert.equal(response.status,503)
+    assert.equal((await response.json()).token,undefined)
+  }
+  payload = base
+  const viewer = { action: 'viewer-grant', shiftId: 's1' }
+  const response = await post(viewer)
+  assert.equal(response.status,200)
+  const body = await response.json()
+  assert.equal(Date.parse(body.expiresAt),now+12_000)
+  for(const patch of [{shift_id:'foreign'}, {media_path:'foreign'}, {valid_until:'bad'}, {valid_until:new Date(now).toISOString()}]){
+    payload={...base,...patch}
+    const denied=await post(viewer)
+    assert.ok([403,503].includes(denied.status))
+    assert.equal((await denied.json()).token,undefined)
+  }
+  const heartbeat = {action:'heartbeat',shiftId:'s1',sessionId:'session-1'}
+  assert.equal((await post(heartbeat)).status,200)
+  heartbeatPayload={...heartbeatPayload,last_heartbeat_at:'invalid'}
+  assert.equal((await post(heartbeat)).status,503)
+  heartbeatPayload={...heartbeatPayload,last_heartbeat_at:new Date(now).toISOString()}
+  heartbeatPayload={...heartbeatPayload,publisher_business_user_id:'other'}
+  assert.equal((await post(heartbeat)).status,403)
+})

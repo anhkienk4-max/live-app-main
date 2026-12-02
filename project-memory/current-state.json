@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "d5214654542a62ed15a2d7cbde0b18b2dc95bcb0",
+    "head": "f5db38222a1d4751194c1f4b51eb49eb11dcffec",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -130,11 +130,11 @@
         "app": 103,
         "components": 202,
         "lib": 317,
-        "scripts": 208,
-        "supabase": 186,
-        "tests": 476
+        "scripts": 210,
+        "supabase": 192,
+        "tests": 487
       },
-      "total": 1492
+      "total": 1511
     },
     "tests": {
       "files": [
@@ -410,13 +410,17 @@
         "tests/rc19-w4-historical-replacement-actual-contract.test.ts",
         "tests/rc19-w4-ledger-transition.test.ts",
         "tests/rc19-w4-legacy-segment-compatibility.test.ts",
+        "tests/rc19-w4-media-server-ice.test.ts",
+        "tests/rc19-w4-pass-swap-preparing-eligibility.test.ts",
         "tests/rc19-w4-payroll-browser-csv.test.ts",
         "tests/rc19-w4-production-cli-migration-runner.test.ts",
         "tests/rc19-w4-segment-aware-pass-swap-contract.test.ts",
         "tests/rc19-w4-segment-aware-pass-swap-frontend.test.ts",
         "tests/rc19-w4-staffing-conflict-api.test.ts",
+        "tests/rc19-w4-storage-drive-probe-cleanup.test.ts",
         "tests/rc19-w4-swap-brand-security-postgres17.test.ts",
         "tests/rc19-w4-swap-brand-security.test.ts",
+        "tests/rc19-w4-swap-expiry.test.ts",
         "tests/rc19-w4-swap-lifecycle-contract.test.ts",
         "tests/rc19-w4-swap-receipt-contract.test.ts",
         "tests/rc19-w4-swap-recovery-fixture.test.ts",
@@ -492,7 +496,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 353
+      "count": 357
     },
     "migrations": {
       "files": [
@@ -653,9 +657,12 @@
         "supabase/migrations/20261130110000_rc19_w4_standalone_incident_workflow.sql",
         "supabase/migrations/20261130120000_rc19_w4_incident_replacement_dedup.sql",
         "supabase/migrations/20261201053955_rc19_w4_note_review_reasons.sql",
-        "supabase/migrations/20261201071532_rc19_w4_report_review_version.sql"
+        "supabase/migrations/20261201071532_rc19_w4_report_review_version.sql",
+        "supabase/migrations/20261201100000_rc19_w4_media_session_authority.sql",
+        "supabase/migrations/20261201120000_rc19_w4_pass_swap_preparing_eligibility.sql",
+        "supabase/migrations/20261202073805_rc19_w4_swap_segment_expiry.sql"
       ],
-      "count": 158
+      "count": 161
     }
   },
   "verification": {
@@ -669,5 +676,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-01T08:06:07Z"
+  "synced_at": "2026-12-02T19:21:17+07:00"
 }

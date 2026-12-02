@@ -8,7 +8,9 @@
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { generateKeyPairSync } from 'node:crypto'
-import { writeFileSync, unlinkSync } from 'node:fs'
+import { writeFileSync, unlinkSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { ensureMediaMtxBinary, PINNED_MEDIAMTX_VERSION } from './ensure-mediamtx.mjs'
 import path from 'node:path'
 
 const ROOT = process.cwd()
@@ -17,8 +19,14 @@ const MEDIAMTX_PORT = '8889'
 const MEDIAMTX_UDP = '8189'
 const APP_ORIGIN = `http://127.0.0.1:${NEXT_PORT}`
 const MEDIAMTX_ORIGIN = `http://127.0.0.1:${MEDIAMTX_PORT}`
-const MEDIAMTX_BIN = process.env.MEDIAMTX_PATH || path.join(process.env.TEMP, 'mediamtx.exe')
-const MEDIAMTX_CONF = path.join(process.env.TEMP, 'mediamtx-app-integration.yml')
+const MEDIAMTX_BIN = await ensureMediaMtxBinary()
+const versionResult = spawnSync(MEDIAMTX_BIN, ['--version'], { encoding: 'utf8', timeout: 5000 })
+const observedVersion = versionResult.stdout?.trim()
+if (versionResult.status !== 0 || observedVersion !== PINNED_MEDIAMTX_VERSION) {
+  throw new Error('MEDIAMTX_PINNED_VERSION_MISMATCH: expected ' + PINNED_MEDIAMTX_VERSION)
+}
+const runDirectory = mkdtempSync(path.join(tmpdir(), 'ada-mediamtx-app-'))
+const MEDIAMTX_CONF = path.join(runDirectory, 'mediamtx-app-integration.yml')
 const TEMP_PW_CONFIG = path.join(ROOT, '.pw-deltac-app.config.mjs')
 
 const ephemeralPair = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
@@ -67,8 +75,8 @@ metrics: false
 
 webrtc: true
 webrtcAddress: 127.0.0.1:${MEDIAMTX_PORT}
-webrtcAllowOrigins: ["*"]
-webrtcLocalUDPAddress: :${MEDIAMTX_UDP}
+webrtcAllowOrigins: ["${APP_ORIGIN}"]
+webrtcLocalUDPAddress: 127.0.0.1:${MEDIAMTX_UDP}
 webrtcAdditionalHosts: ["127.0.0.1"]
 webrtcICEServers2: []
 
@@ -92,6 +100,8 @@ const nextEnv = {
   NEXT_PUBLIC_APP_ORIGIN: APP_ORIGIN,
   MEDIA_ORIGIN: MEDIAMTX_ORIGIN,
   NEXT_PUBLIC_MEDIA_ORIGIN: MEDIAMTX_ORIGIN,
+  NEXT_PUBLIC_ALLOW_MEDIA_FRAME_FALLBACK: 'false',
+  NEXT_PUBLIC_USE_FRAME_FALLBACK: 'false',
 }
 delete nextEnv.VERCEL
 delete nextEnv.VERCEL_ENV
@@ -172,7 +182,7 @@ try {
   if (pw.status !== 0) {
     process.exitCode = pw.status ?? 1
   } else {
-    console.log('\n[4/4] PASS: Actual App OPS WebRTC WHIP/WHEP MediaMTX Integration Verified!')
+    console.log('\n[4/4] SCOPED PASS: native loopback MediaMTX, mock application identities, synthetic capture; not authenticated WAN acceptance.')
   }
 } finally {
   killProcessTree(nextProc)
@@ -180,4 +190,5 @@ try {
   try {
     unlinkSync(TEMP_PW_CONFIG)
   } catch {}
+  rmSync(runDirectory, { recursive: true, force: true })
 }

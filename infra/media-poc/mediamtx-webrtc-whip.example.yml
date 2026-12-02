@@ -27,11 +27,9 @@ webrtc: true
 webrtcAddress: 127.0.0.1:8889
 webrtcAllowOrigins: ["https://ops5729.top"]
 webrtcLocalUDPAddress: :8189
-webrtcLocalTCPAddress: :8189
 webrtcICEServers2:
   - url: stun:stun.l.google.com:19302
-  - url: stun:stun.cloudflare.com:3478
-  # Production requires turns:<domain>:5349 / turn:<domain>:3478 with time-limited HMAC username/password
+  # Production requires turn:<domain>:5349 with time-limited HMAC username/password
 
 # Optional low-latency fMP4 HLS fallback for video-only H.264 streams
 hls: true
@@ -50,9 +48,3 @@ pathDefaults:
   overridePublisher: false
   # Exact media_path values (`shift_<id>`) must be present in the ES256 JWT
   # `mediamtx_permissions` claim (`action: publish` or `action: read`).
-
-paths:
-  all_others:
-    record: false
-    source: publisher
-    overridePublisher: false

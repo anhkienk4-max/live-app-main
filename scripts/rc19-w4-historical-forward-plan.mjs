@@ -55,3 +55,48 @@ export function assertRetainedRuntimeSource(current, retained, runtime, pendingV
   assert.ok(delta.every(row => row.version > latest), 'NON_FORWARD_SOURCE_RUNTIME_DELTA')
   return delta
 }
+
+// A retained aggregate digest is not a receipt-by-receipt proof. Explicitly
+// compare every reported target, including official CLI, without rewriting
+// the original evidence or treating an equal legacy digest as exact parity.
+export function assessLegacyRehearsal(history) {
+  const keys = ['rc19_w4_stepwise', 'rc19_w4_manifest', 'rc19_w4_preexisting_audit', 'rc19_w4_supabase_cli']
+  const report = history.catalog_parity_across_stepwise_manifest_preexisting_cli
+  assert.equal(history.baseline_production_receipt_count, 117, 'LEGACY_BASELINE_COUNT')
+  assert.equal(history.total_receipts_after_cutover, 130, 'LEGACY_FORWARD_COUNT')
+  assert.match(history.baseline_117_receipts_sha256, /^[a-f0-9]{64}$/u)
+  assert.ok(report && typeof report === 'object', 'LEGACY_TARGETS_MISSING')
+  assert.equal(typeof history.ledger_parity_match, 'boolean', 'LEGACY_PARITY_FLAG_INVALID')
+  const digests = keys.map(key => {
+    assert.ok(Object.hasOwn(report, key), 'LEGACY_TARGET_MISSING:' + key)
+    const target = report[key]
+    assert.equal(target.preserved_117_receipts, history.baseline_117_receipts_sha256, 'LEGACY_BASELINE_DIGEST_DRIFT:' + key)
+    assert.match(target.receipts_130, /^[a-f0-9]{64}$/u)
+    return target.receipts_130
+  })
+  const all_targets_legacy_digest_match = new Set(digests).size === 1
+  return {
+    all_targets_legacy_digest_match,
+    reported_parity_contradiction: history.ledger_parity_match !== all_targets_legacy_digest_match,
+    exact_receipt_equivalence: 'UNVERIFIED',
+    historical_upgrade: 'BLOCKED',
+    full_05_20: false,
+    production_authorized: false,
+  }
+}
+
+// Exact legacy projection used by the retained 117 -> 130 rehearsal and the
+// Owner-supplied read-only observation (#80 comment 7320035110). Matching this
+// diagnostic is necessary, never sufficient for full-row/catalog equivalence.
+export const HISTORICAL_BASELINE_LEGACY_SQL = `SELECT encode(sha256(convert_to(
+  btrim(string_agg(version || '|' || coalesce(name, '<NULL>') || '|' ||
+    coalesce(md5(array_to_string(statements, E'\\n')), '<NULL>'), E'\\n' ORDER BY version), E' \\t\\n\\r'),
+  'UTF8')), 'hex') FROM supabase_migrations.schema_migrations;`
+
+export function assertHistoricalBaselineDigest(actual) {
+  assert.match(actual, /^[a-f0-9]{64}$/u, 'HISTORICAL_BASELINE_DIGEST_INVALID')
+  assert.equal(actual, '13c5db7b7e8d02c2eb30a8a78be12a06d62aabef96d0ced41315d3a7be3ddd3f',
+    'HISTORICAL_BASELINE_RECEIPT_DIGEST_MISMATCH')
+  return { legacy_digest_match: true, exact_receipt_equivalence: 'UNVERIFIED',
+    historical_upgrade: 'BLOCKED', full_05_20: false, production_authorized: false }
+}

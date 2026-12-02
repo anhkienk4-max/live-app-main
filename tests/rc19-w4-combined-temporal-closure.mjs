@@ -15,7 +15,8 @@ const jsonRequest = (actor, body) => new Request('http://127.0.0.1/api/workforce
 // Extends the canonical Combined fixture. Auth/RPC/DB are real; only provider
 // transport is the same explicitly synthetic adapter used by Combined. Never G11.
 export async function executeGalleryTemporalClosure({ pool, marker, shift, segment, assignment, member,
-  administrator, outsider, resolveUser, adapter, runtimeUrl, anonKey, awaitBoundary, stage }) {
+  administrator, outsider, resolveUser, adapter, runtimeUrl, anonKey, awaitBoundary, stage, initialBoundaryWaitMs = 150_000 }) {
+  assert.ok([150_000, 630_000].includes(initialBoundaryWaitMs), 'COMBINED_GALLERY_BOUNDARY_BUDGET_INVALID')
   assert.match(marker, /^RC19_W4_APPLICATION_\d+_\d+$/u)
   const url = new URL(runtimeUrl)
   assert.ok(['127.0.0.1', 'localhost', '::1'].includes(url.hostname))
@@ -51,7 +52,7 @@ export async function executeGalleryTemporalClosure({ pool, marker, shift, segme
     return { status: response.status, body: await response.json() }
   }
   stage('gallery_k03_real_clock_boundary')
-  await awaitBoundary(Date.parse(segment.start_at) + 1000, Date.parse(segment.end_at), 150_000)
+  await awaitBoundary(Date.parse(segment.start_at) + 1000, Date.parse(segment.end_at), initialBoundaryWaitMs)
   const start = Date.parse(segment.start_at), actualEnd = start + 60_000
   const initial = await snapshot()
   assert.equal(initial.events.length, 0)

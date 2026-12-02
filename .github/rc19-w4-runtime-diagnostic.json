@@ -1,10 +1,11 @@
 {
-  "mode": "bounded-runtime-diagnostic",
+  "mode": "strict-temporal-acceptance",
+  "strict_temporal_acceptance": true,
   "reviewed": true,
-  "application_sha": "d4fa8f430f3160c91b87a827eba33223adfd870a",
-  "harness_sha": "b298dcc2a77d0982e33a8597fc707cfcbd5464f9",
+  "application_sha": "69d1009bdf79a3d79a11eb19a940f2567d481e5e",
+  "harness_sha": "cafc3fdca732c3c115b8d8bbb73fe1de7d07f76a",
   "browser_uat_requested": false,
-  "targeted_batch": "REPORT_NOTE_SNAPSHOTS_ONLY",
+  "targeted_batch": "",
   "browser_grep": "",
-  "diagnostic_id": "RC19-W4-D07-PERSISTED-REVIEW-VERSION-FORWARD-FIX-20261201"
+  "acceptance_id": "RC19-W4-STRICT-K03-BOUNDARY-REPAIR-20261202"
 }

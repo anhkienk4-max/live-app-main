@@ -271,6 +271,59 @@ test('anonymous and expired dashboard sessions redirect to login', async () => {
   }
 })
 
+test('middleware retries a typed transient Auth error once without clearing a valid session', async () => {
+  let calls = 0
+  const update = createSessionUpdater((request, onResponse) => ({
+    auth: {
+      async getClaims() {
+        calls += 1
+        if (calls === 1) return { data: null, error: new AuthRetryableFetchError('transport unavailable', 503) }
+        const response = NextResponse.next({ request })
+        response.cookies.set('sb-session', 'fresh-session', { path: '/' })
+        onResponse(response)
+        return { data: { claims: { sub: 'supabase-user-1' } }, error: null }
+      },
+    },
+  }))
+  const response = await update(new NextRequest('http://localhost/swaps'))
+  assert.equal(calls, 2)
+  assert.equal(response.status, 200)
+  assert.equal(response.cookies.get('sb-session')?.value, 'fresh-session')
+  assert.match(response.headers.get('cache-control') || '', /no-store/)
+})
+
+test('middleware fails closed after one transient retry and does not clear session on outage', async () => {
+  let calls = 0
+  const update = createSessionUpdater(() => ({
+    auth: { async getClaims() {
+      calls += 1
+      return { data: null, error: new AuthRetryableFetchError('transport unavailable', 503) }
+    } },
+  }))
+  const response = await update(new NextRequest('http://localhost/swaps'))
+  assert.equal(calls, 2)
+  assert.equal(response.status, 307)
+  const reason = new URL(response.headers.get('location') || '').searchParams.get('reason')
+  assert.equal(reason, 'auth_unavailable')
+  assert.equal(shouldClearLocalSessionForLoginReason(reason), false)
+})
+
+test('middleware does not retry an expired session or promote missing identity', async () => {
+  for (const result of [
+    { data: null, error: new AuthSessionMissingError() },
+    { data: { claims: {} }, error: null },
+  ]) {
+    let calls = 0
+    const update = createSessionUpdater(() => ({
+      auth: { async getClaims() { calls += 1; return result } },
+    }))
+    const response = await update(new NextRequest('http://localhost/swaps'))
+    assert.equal(calls, 1)
+    assert.equal(response.status, 307)
+    assert.equal(new URL(response.headers.get('location') || '').searchParams.get('reason'), 'session_expired')
+  }
+})
+
 test('login is a stable recovery boundary even when stale claims appear authenticated', async () => {
   let claimsChecks = 0
   const update = createSessionUpdater((request, onResponse) => {

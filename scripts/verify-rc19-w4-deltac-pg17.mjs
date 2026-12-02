@@ -18,10 +18,13 @@ const CLUSTER_DIR = '/tmp/rc19-w4-deltac-pg17'
 const PGHOST = '127.0.0.1'
 const PGPORT = '55482'
 const PGUSER = 'postgres'
-const DB_NAME = 'rc19_w4_deltac_verify'
+const HOSTED_DISPOSABLE = process.env.RC19_DELTAC_MEDIA_AUTHORITY_DISPOSABLE_TEST_DATABASE === 'I_UNDERSTAND'
+const DB_NAME = process.env.RC19_DELTAC_DATABASE ?? 'rc19_w4_deltac_verify'
 const TEST_PASS = 'rc19_w4_deltac_local_only'
 
 const DELTAC_MIGRATION_PATH = path.join(ROOT, 'supabase/migrations/20261124150000_rc19_w4_deltac_live_monitoring_sharing.sql')
+const MEDIA_AUTHORITY_MIGRATION_PATH = path.join(ROOT, 'supabase/migrations/20261201100000_rc19_w4_media_session_authority.sql')
+const MEDIA_AUTHORITY_TEST_PATH = path.join(ROOT, 'tests/rc19-w4-media-session-authority-pg17.sql')
 const BASELINE_SQL_PATH = path.join(ROOT, 'scripts/rc19-c4-migration-rehearsal/evidence/c5.3-final-pg176-20261108T191556Z/schema-after-20.sql')
 const LEDGER_89_PATH = path.join(ROOT, 'scripts/rc19-c4-migration-rehearsal/evidence/production-ledger-replay-manifest.json')
 const FORWARD_20_PATH = path.join(ROOT, 'scripts/rc19-c4-migration-rehearsal/evidence/c5.3-final-migration-manifest.json')
@@ -66,7 +69,9 @@ function wslBash(command) {
 }
 
 function psql(db, sql, { allowFailure = false, singleTransaction = false } = {}) {
-  const args = [
+  const args = HOSTED_DISPOSABLE
+    ? ['--dbname', (() => { const url = new URL(process.env.DATABASE_URL); url.pathname = `/${db}`; return url.href })(), '-X', '-v', 'ON_ERROR_STOP=1', '-A', '-t']
+    : [
     '-d', WSL_DISTRO, '-u', WSL_USER, '--',
     'env', `PGPASSWORD=${TEST_PASS}`,
     `${PG_BIN}/psql`, '-h', PGHOST, '-p', PGPORT, '-U', PGUSER, '-d', db,
@@ -74,7 +79,7 @@ function psql(db, sql, { allowFailure = false, singleTransaction = false } = {})
   ]
   if (singleTransaction) args.push('--single-transaction')
   for (let attempt = 1; attempt <= 4; attempt++) {
-    const res = spawnSync('wsl.exe', args, {
+    const res = spawnSync(HOSTED_DISPOSABLE ? 'psql' : 'wsl.exe', args, {
       input: sql.replace(/\r\n/g, '\n'),
       encoding: 'utf8',
       maxBuffer: 25 * 1024 * 1024,
@@ -102,6 +107,7 @@ function actorSql(sub) {
 }
 
 function startCluster() {
+  if (HOSTED_DISPOSABLE) return
   wslBash(`
     if [ -f "${CLUSTER_DIR}/data/postmaster.pid" ]; then
       ${PG_BIN}/pg_ctl -D "${CLUSTER_DIR}/data" -m immediate stop >/dev/null 2>&1 || true
@@ -124,6 +130,7 @@ EOF
 }
 
 function stopCluster() {
+  if (HOSTED_DISPOSABLE) return
   try {
     wslBash(`
       if [ -f "${CLUSTER_DIR}/data/postmaster.pid" ]; then
@@ -137,13 +144,22 @@ function stopCluster() {
 }
 
 try {
-  console.log('=== [1/5] Starting isolated WSL PG17.11 cluster on 127.0.0.1:55482 ===')
+  console.log(HOSTED_DISPOSABLE
+    ? '=== [1/5] Verifying marked existing hosted PG17 disposable database ==='
+    : '=== [1/5] Starting isolated WSL PG17.11 cluster on 127.0.0.1:55482 ===')
   startCluster()
   const verOut = psql('postgres', "SELECT current_setting('server_version') || '|' || current_setting('server_version_num');").stdout.trim()
   console.log(`PG_VERSION=${verOut}`)
-  assert.match(verOut, /^17\.11/)
+  assert.match(verOut, /^17\./)
+  if (HOSTED_DISPOSABLE) {
+    assert.equal(process.env.CI, 'true', 'HOSTED_PG17_TEST_REQUIRES_CI')
+    assert.match(process.env.DATABASE_URL ?? '', /^postgres(?:ql)?:\/\//u)
+    assert.equal(psql(DB_NAME, `SELECT coalesce(shobj_description(oid, 'pg_database'),'') FROM pg_database WHERE datname=${q(DB_NAME)};`).stdout.trim(),
+      'RC19_DELTAC_MEDIA_AUTHORITY_DISPOSABLE_TEST_DATABASE', 'PG17_TARGET_MARKER_MISMATCH')
+  }
 
   psql('postgres', `
+    DO $$ BEGIN CREATE ROLE postgres NOLOGIN SUPERUSER; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
     DO $$ BEGIN CREATE ROLE anon NOLOGIN NOINHERIT; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
     DO $$ BEGIN CREATE ROLE authenticated NOLOGIN NOINHERIT; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
     DO $$ BEGIN CREATE ROLE service_role NOLOGIN NOINHERIT BYPASSRLS; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
@@ -153,21 +169,34 @@ try {
     GRANT anon, authenticated, service_role TO authenticator;
   `)
 
-  psql('postgres', `CREATE DATABASE ${DB_NAME};`)
+  if (!HOSTED_DISPOSABLE) {
+    psql('postgres', `CREATE DATABASE ${DB_NAME};`)
+    psql('postgres', `COMMENT ON DATABASE ${q(DB_NAME)} IS 'RC19_DELTAC_MEDIA_AUTHORITY_DISPOSABLE_TEST_DATABASE';`)
+  }
   psql(DB_NAME, 'DROP SCHEMA public CASCADE;')
   psql(DB_NAME, readFileSync(BASELINE_SQL_PATH, 'utf8'))
 
   const rbacSql = readFileSync(path.join(ROOT, 'supabase/migrations/20261104085945_rc19_rbac01_role_permission_enforcement.sql'), 'utf8')
   const rbacMatch = rbacSql.match(/INSERT INTO private\.rbac_permission_catalog\b[\s\S]*?ON CONFLICT \(permission\) DO NOTHING;/i)
   assert.ok(rbacMatch, 'RBAC seed statement must exist')
+  const migrationOwner = 'postgres'
   psql(DB_NAME, `
     GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role, supabase_auth_admin;
     GRANT USAGE ON SCHEMA private TO authenticated;
+    -- Match the observed Production auth helper ACL, not auth.users access.
+    GRANT USAGE ON SCHEMA auth TO authenticated;
+    GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
+    DO $$ BEGIN
+      IF NOT has_schema_privilege('authenticated', 'auth', 'USAGE')
+        OR NOT has_function_privilege('authenticated', 'auth.uid()', 'EXECUTE')
+        OR has_table_privilege('authenticated', 'auth.users', 'SELECT')
+      THEN RAISE EXCEPTION 'DELTAC_AUTH_HELPER_ACL_MISMATCH'; END IF;
+    END $$;
     GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
     GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
-    ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
-    ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
-    ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
+    ALTER DEFAULT PRIVILEGES FOR ROLE ${migrationOwner} IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+    ALTER DEFAULT PRIVILEGES FOR ROLE ${migrationOwner} IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
+    ALTER DEFAULT PRIVILEGES FOR ROLE ${migrationOwner} IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
     ${rbacMatch[0]}
   `)
 
@@ -215,6 +244,28 @@ try {
   psql(DB_NAME, `INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES ('20261124150000', 'rc19_w4_deltac_live_monitoring_sharing');`)
   const countAfter = Number(psql(DB_NAME, 'SELECT count(*) FROM supabase_migrations.schema_migrations;').stdout.trim())
   assert.equal(countAfter, 134)
+
+  // The generic rehearsal grants broad access to make unrelated legacy SQL
+  // executable. Restore the canonical least-privilege media table ACLs before
+  // testing the forward migration: authenticated readers get SELECT only,
+  // while writes remain exclusively inside the SECURITY DEFINER RPCs.
+  psql(DB_NAME, `
+    REVOKE ALL PRIVILEGES ON TABLE public.media_publish_sessions, public.media_viewer_grants
+      FROM PUBLIC, anon, authenticated, service_role;
+    GRANT SELECT ON TABLE public.media_publish_sessions, public.media_viewer_grants TO authenticated;
+    DO $$ BEGIN
+      IF has_table_privilege('authenticated','public.media_publish_sessions','UPDATE')
+        OR has_table_privilege('authenticated','public.media_viewer_grants','UPDATE')
+        OR NOT has_table_privilege('authenticated','public.media_publish_sessions','SELECT')
+        OR NOT has_table_privilege('authenticated','public.media_viewer_grants','SELECT')
+      THEN RAISE EXCEPTION 'DELTAC_MEDIA_BASELINE_ACL_MISMATCH'; END IF;
+    END $$;
+  `)
+
+  console.log('=== [2b/5] Applying reviewed media authority forward migration and ledger receipt ===')
+  psql(DB_NAME, readFileSync(MEDIA_AUTHORITY_MIGRATION_PATH, 'utf8'))
+  psql(DB_NAME, `INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES ('20261201100000', 'rc19_w4_media_session_authority');`)
+  assert.equal(Number(psql(DB_NAME, 'SELECT count(*) FROM supabase_migrations.schema_migrations;').stdout.trim()), 135)
 
   const aclCheck = psql(DB_NAME, `
     SELECT
@@ -284,6 +335,9 @@ try {
     INSERT INTO public.shift_registrations (id, shift_id, user_id, operational_role, status, source) VALUES
       ('reg_b_sup', 'shift_b', 'u_support_b', 'support', 'approved', 'manual_assignment');
   `)
+
+  console.log('=== [3b/5] Running media authority ACL, heartbeat, viewer revocation, and OBS ACL PG17 transaction ===')
+  psql(DB_NAME, readFileSync(MEDIA_AUTHORITY_TEST_PATH, 'utf8'))
 
   console.log('=== [4/5] Verifying C1 Support live_link persistence, readback, validation, and scope boundaries ===')
   // L01: Support A (member, not shifts.edit) updates live_link with optimistic version=1

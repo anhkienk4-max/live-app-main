@@ -85,6 +85,8 @@ jobs:
             *) echo "::error::Expected PostgreSQL 17, got ${version_num}"; exit 1 ;;
           esac
           psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rc19_sto01_disposable'
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rc19_deltac_authority_disposable'
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE rc19_deltac_authority_disposable IS 'RC19_DELTAC_MEDIA_AUTHORITY_DISPOSABLE_TEST_DATABASE'"
           psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rc19_sto01_migrations_disposable'
           psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE rc19_sto01_migrations_disposable IS 'RC19_STO01_MIGRATIONS_DISPOSABLE_TEST_DATABASE'"
           psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rc19_unified_import_disposable'
@@ -124,6 +126,15 @@ jobs:
       - name: ESLint Code Quality
         run: |
           pnpm run lint
+
+      - name: G11 focused storage and provenance regression (independent of PG17 Media)
+        run: |
+          node --import ./tests/typescript-alias-loader.mjs --test \
+            tests/google-drive-file-provider.test.ts \
+            tests/rc19-w4-storage-drive-probe-cleanup.test.ts \
+            tests/rc19-batch05a4-storage-runtime-integration.test.ts \
+            tests/rc19-w4-attendance-drive-acl-failclosed.test.ts \
+            tests/release-provenance.test.ts
 
       - name: Verify pinned RC19 historical migration source inventory (offline only)
         run: |
@@ -192,6 +203,14 @@ jobs:
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/rc19-c4-migration-rehearsal -p test_auth_schema_restore_contract.py
           node --test tests/rc19-w4-kao-repair-guard.test.mjs
           node --test tests/rc19-agency-membership-dry-run.test.mjs
+
+      - name: PG17 media session authority upgrade and authenticated ACL fixture
+        env:
+          CI: 'true'
+          DATABASE_URL: postgresql://rc19_ci:rc19-ci-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/postgres
+          RC19_DELTAC_DATABASE: rc19_deltac_authority_disposable
+          RC19_DELTAC_MEDIA_AUTHORITY_DISPOSABLE_TEST_DATABASE: I_UNDERSTAND
+        run: node scripts/verify-rc19-w4-deltac-pg17.mjs
 
       - name: Owner ID 23 Segmented Staffing & Database Identity Suites
         env:

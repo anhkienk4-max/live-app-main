@@ -46,8 +46,8 @@ export function createOperationalStorageFolderMaterializer(
     const verifyWritable = async (folderId: string, expectedParentId?: string) => {
       if (placement.provider !== 'google_drive' || !placement.expectedBaseParentId) return
       const folder = await readMetadata(folderId, placement.provider)
-      if (folder.id !== folderId || folder.kind !== 'folder' || folder.trashed === true
-        || (expectedParentId && !folder.parent_ids?.includes(expectedParentId))
+      if (folder.id !== folderId || folder.kind !== 'folder' || folder.trashed !== false
+        || (expectedParentId && (folder.parent_ids?.length !== 1 || folder.parent_ids[0] !== expectedParentId))
         || folder.capabilities?.canAddChildren !== true) {
         throw new Error('GOOGLE_DRIVE_FOLDER_NOT_WRITABLE')
       }
@@ -55,8 +55,11 @@ export function createOperationalStorageFolderMaterializer(
     if (placement.expectedBaseParentId) {
       if (!getMetadata) throw new OperationalStoragePlacementError('STORAGE_ROUTE_CONFIG_INVALID')
       const folder = await readMetadata(placement.baseFolderId, placement.provider)
-      if (folder.id !== placement.baseFolderId || folder.kind !== 'folder' || folder.trashed === true
-        || !folder.parent_ids?.includes(placement.expectedBaseParentId)) {
+      if (folder.id !== placement.baseFolderId || folder.kind !== 'folder'
+        || (placement.provider === 'google_drive' ? folder.trashed !== false : folder.trashed === true)
+        || (placement.provider === 'google_drive'
+          ? folder.parent_ids?.length !== 1 || folder.parent_ids[0] !== placement.expectedBaseParentId
+          : !folder.parent_ids?.includes(placement.expectedBaseParentId))) {
         throw new OperationalStoragePlacementError('STORAGE_ROUTE_CONFIG_INVALID')
       }
     }
@@ -66,6 +69,10 @@ export function createOperationalStorageFolderMaterializer(
       await verifyWritable(parentId)
       // shortcut: concurrent creation is coalesced within this Node process; a durable lock is needed across server instances.
       const child = await ensureFolderOnce(ensureFolder, parentId, segment, placement.provider)
+      if (placement.provider === 'google_drive' && placement.expectedBaseParentId
+        && (child.provider !== placement.provider || child.parentId !== parentId || !child.id.trim())) {
+        throw new Error('GOOGLE_DRIVE_FOLDER_NOT_WRITABLE')
+      }
       await verifyWritable(child.id, parentId)
       logicalSegments.push(segment)
       await onFolderMaterialized?.({

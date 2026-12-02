@@ -81,7 +81,8 @@ export async function inspectAttendanceDriveRoot(
   }) as unknown as DrivePermissionsClient)
 
   let fileInheritedPermissionsDisabled: boolean | null = null
-  if (drive.files?.get) {
+  if (!drive.files?.get) throw new AttendanceDriveAclError('ATTENDANCE_DRIVE_ACL_UNVERIFIED')
+  {
     try {
       const fileResponse = await drive.files.get({
         fileId: rootId,
@@ -89,7 +90,7 @@ export async function inspectAttendanceDriveRoot(
         supportsAllDrives: true,
       })
       const meta = fileResponse?.data
-      if (!meta || meta.trashed === true) {
+      if (!meta || meta.id !== rootId || meta.mimeType !== 'application/vnd.google-apps.folder' || meta.trashed !== false) {
         throw new AttendanceDriveAclError('ATTENDANCE_DRIVE_ACL_UNVERIFIED')
       }
       fileInheritedPermissionsDisabled = meta.inheritedPermissionsDisabled ?? null

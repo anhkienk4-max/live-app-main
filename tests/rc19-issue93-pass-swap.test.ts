@@ -168,6 +168,50 @@ test('Issue #93: Exchange is NOT subject to PASS deadlines (120m / 1440m)', () =
   assert.equal(duringLiveRes.code, 'EXCHANGE_DURING_LIVE_NOT_ALLOWED')
 })
 
+test('Issue #93: preparing Daily PASS preserves the exact 120-minute creation cutoff', () => {
+  const shift = createSampleShift({ status: 'preparing', date: '2026-11-20', start_time: '14:00', end_time: '18:00' })
+  const exactly120 = validateSwapTiming(shift, new Date('2026-11-20T12:00:00+07:00'), 'replacement')
+  assert.equal(exactly120.allowed, true)
+
+  const under120 = validateSwapTiming(shift, new Date('2026-11-20T12:01:00+07:00'), 'replacement')
+  assert.equal(under120.allowed, false)
+  assert.equal(under120.code, 'DAILY_PASS_DEADLINE_EXCEEDED')
+
+  // Daily timing constrains request creation; a request created on time may
+  // complete its existing approval workflow while the shift is still pre-live.
+  assert.equal(validateSwapApprovalTiming({ sourceShift: shift, mode: 'replacement',
+    approvalTime: new Date('2026-11-20T13:00:00+07:00') }).allowed, true)
+})
+
+test('Issue #93: preparing Campaign PASS keeps the 24-hour create and approval rules', () => {
+  const shift = createSampleShift({ status: 'preparing', date: '2026-11-20', start_time: '14:00', end_time: '18:00', campaign_id: 'campaign-1' })
+  assert.equal(validateSwapTiming(shift, new Date('2026-11-19T14:00:00+07:00'), 'replacement').allowed, true)
+  const lateCreate = validateSwapTiming(shift, new Date('2026-11-19T14:01:00+07:00'), 'replacement')
+  assert.equal(lateCreate.allowed, false)
+  assert.equal(lateCreate.code, 'CAMPAIGN_PASS_DEADLINE_EXCEEDED')
+
+  assert.equal(validateSwapApprovalTiming({ sourceShift: shift, mode: 'replacement', approvalTime: new Date('2026-11-19T14:00:00+07:00') }).allowed, true)
+  const lateApproval = validateSwapApprovalTiming({ sourceShift: shift, mode: 'replacement', approvalTime: new Date('2026-11-19T14:01:00+07:00') })
+  assert.equal(lateApproval.allowed, false)
+  assert.equal(lateApproval.code, 'CAMPAIGN_PASS_APPROVAL_DEADLINE_EXCEEDED')
+})
+
+test('Issue #93: preparing Exchange is allowed before actual start and denied at live start', () => {
+  const shift = createSampleShift({ status: 'preparing', date: '2026-11-20', start_time: '14:00', end_time: '18:00' })
+  assert.equal(validateSwapTiming(shift, new Date('2026-11-20T13:00:00+07:00'), 'exchange').allowed, true)
+
+  const atStart = validateSwapTiming(shift, new Date('2026-11-20T14:00:00+07:00'), 'exchange')
+  assert.equal(atStart.allowed, false)
+  assert.equal(atStart.code, 'EXCHANGE_DURING_LIVE_NOT_ALLOWED')
+})
+
+test('Issue #93: a preparing status does not make a completed shift eligible', () => {
+  const shift = createSampleShift({ status: 'completed', date: '2026-11-20', start_time: '14:00', end_time: '18:00' })
+  const result = validateSwapTiming(shift, new Date('2026-11-20T12:00:00+07:00'), 'exchange')
+  assert.equal(result.allowed, false)
+  assert.equal(result.code, 'SHIFT_NOT_SCHEDULED')
+})
+
 test('Issue #93: Ordinary PASS during live is PROHIBITED (Emergency Backup Reassignment required)', () => {
   const shift = createSampleShift({ date: '2026-11-20', start_time: '14:00', end_time: '18:00' })
   const duringLiveTime = new Date('2026-11-20T15:00:00+07:00')

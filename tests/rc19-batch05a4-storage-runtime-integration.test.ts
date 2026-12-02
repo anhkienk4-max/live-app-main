@@ -21,7 +21,7 @@ import {
 import { createOperationalStorageDomainRouteRepository } from '@/lib/server/operationalStorageRouteRepository'
 import { createOperationalStorageFolderMaterializer } from '@/lib/server/operationalStorageFolderMaterializer'
 import { createOperationalFileRouteHandler } from '@/lib/server/operationalFileRouteHandler'
-import { createOperationalStorageDriveProbeHandler } from '@/lib/server/operationalStorageDriveProbeHandler'
+import { createOperationalStorageDriveProbeHandler, isOperationalStorageDriveProbeEnabled } from '@/lib/server/operationalStorageDriveProbeHandler'
 import { createScheduleSourceStorageHandler } from '@/lib/server/scheduleSourceStorageHandler'
 
 const files = new Map(registry.folders.map(folder => [folder.path, folder]))
@@ -305,9 +305,42 @@ test('domain materialization requires positive Google Drive write capability on 
     .resolveDomainCategoryPlacement('schedule_export', 'synthetic.csv')
   const materialize = createOperationalStorageFolderMaterializer(
     async (parentId, name, provider) => ({ id: `${parentId}/${name}`, parentId, name, provider }),
-    async id => ({ id, kind: 'folder', parent_ids: [placement.expectedBaseParentId!], capabilities: { canAddChildren: false } }),
+    async id => ({ id, kind: 'folder', trashed: false, parent_ids: [placement.expectedBaseParentId!], capabilities: { canAddChildren: false } }),
   )
   await assert.rejects(() => materialize(placement), /GOOGLE_DRIVE_FOLDER_NOT_WRITABLE/u)
+})
+
+test('domain folder materializer rejects unknown or ambiguous Drive identity before creating descendants', async () => {
+  const placement = await createOperationalStorageDomainRouteRepository({ client: registryClient().client })
+    .resolveAttendancePhotoPlacement({
+      shiftId: 'shift-123', shiftDate: '2026-11-01', operationalRole: 'host',
+      eventKind: 'check_in', fileName: 'synthetic.jpg',
+    })
+  for (const scenario of ['base-unknown', 'base-multi-parent', 'child-unknown', 'child-multi-parent', 'child-provider', 'child-parent'] as const) {
+    let ensures = 0
+    let callbacks = 0
+    let childParent = ''
+    const materialize = createOperationalStorageFolderMaterializer(
+      async (parentId, name, provider) => {
+        ensures++
+        childParent = parentId
+        return { id: 'child-folder', parentId: scenario === 'child-parent' ? 'wrong-parent' : parentId,
+          name, provider: scenario === 'child-provider' ? 'onedrive' : provider }
+      },
+      async id => {
+        const base = id === placement.baseFolderId
+        const parent = base ? placement.expectedBaseParentId! : childParent
+        const prefix = base ? 'base' : 'child'
+        return { id, kind: 'folder', trashed: scenario === prefix + '-unknown' ? undefined : false,
+          parent_ids: scenario === prefix + '-multi-parent' ? [parent, 'unapproved-parent'] : [parent],
+          capabilities: { canAddChildren: true } }
+      },
+    )
+    await assert.rejects(() => materialize(placement, async () => { callbacks++ }),
+      scenario.startsWith('base-') ? /STORAGE_ROUTE_CONFIG_INVALID/u : /GOOGLE_DRIVE_FOLDER_NOT_WRITABLE/u, scenario)
+    assert.equal(ensures, scenario.startsWith('base-') ? 0 : 1, scenario)
+    assert.equal(callbacks, 0, scenario)
+  }
 })
 
 test('folder materializer reports the actual Drive parent and leaf IDs for persistence', async () => {
@@ -325,7 +358,7 @@ test('folder materializer reports the actual Drive parent and leaf IDs for persi
       parents.set(id, [parentId])
       return { id, parentId, name, provider }
     },
-    async id => ({ id, kind: 'folder', parent_ids: parents.get(id), capabilities: { canAddChildren: true } }),
+    async id => ({ id, kind: 'folder', trashed: false, parent_ids: parents.get(id), capabilities: { canAddChildren: true } }),
   )
   const leafId = await materialize(placement, async folder => { folders.push(folder) })
   assert.equal(leafId, folders.at(-1)?.id)
@@ -367,7 +400,7 @@ test('attendance folder materialization reuses verified shift prefixes across ph
     },
     async id => {
       metadataReads += 1
-      return { id, kind: 'folder', parent_ids: parents.get(id), capabilities: { canAddChildren: true } }
+      return { id, kind: 'folder', trashed: false, parent_ids: parents.get(id), capabilities: { canAddChildren: true } }
     },
     true,
   )
@@ -404,11 +437,11 @@ test('concurrent attendance folder retries share each in-flight Drive folder cre
   }
   const materializeA = createOperationalStorageFolderMaterializer(
     ensureFolder,
-    async id => ({ id, kind: 'folder', parent_ids: parents.get(id), capabilities: { canAddChildren: true } }),
+    async id => ({ id, kind: 'folder', trashed: false, parent_ids: parents.get(id), capabilities: { canAddChildren: true } }),
   )
   const materializeB = createOperationalStorageFolderMaterializer(
     ensureFolder,
-    async id => ({ id, kind: 'folder', parent_ids: parents.get(id), capabilities: { canAddChildren: true } }),
+    async id => ({ id, kind: 'folder', trashed: false, parent_ids: parents.get(id), capabilities: { canAddChildren: true } }),
   )
 
   const [leafA, leafB] = await Promise.all([materializeA(placement), materializeB(placement)])
@@ -751,6 +784,53 @@ test('operational-file reads require the actor assignment and never redirect pri
   assert.equal(viewCalls, 0)
 })
 
+test('production Drive canary is closed by default and self-expires on the same deployment', async () => {
+  const start = Date.parse('2026-12-02T05:00:00.000Z')
+  const enabled = {
+    VERCEL_ENV: 'production', RC19_STORAGE_DRIVE_PROBE_ENABLED: 'true',
+    RC19_STORAGE_DRIVE_PROBE_WINDOW_START: new Date(start).toISOString(),
+    RC19_STORAGE_DRIVE_PROBE_EXPIRES_AT: new Date(start + 3600_000).toISOString(),
+  }
+  assert.equal(isOperationalStorageDriveProbeEnabled(enabled, start - 1), false)
+  assert.equal(isOperationalStorageDriveProbeEnabled(enabled, start), true)
+  assert.equal(isOperationalStorageDriveProbeEnabled(enabled, start + 3600_000 - 1), true)
+  assert.equal(isOperationalStorageDriveProbeEnabled(enabled, start + 3600_000), false)
+  for (const env of [
+    { ...enabled, RC19_STORAGE_DRIVE_PROBE_ENABLED: 'false' },
+    { ...enabled, RC19_STORAGE_DRIVE_PROBE_WINDOW_START: undefined },
+    { ...enabled, RC19_STORAGE_DRIVE_PROBE_EXPIRES_AT: undefined },
+    { ...enabled, RC19_STORAGE_DRIVE_PROBE_EXPIRES_AT: 'invalid' },
+    { ...enabled, RC19_STORAGE_DRIVE_PROBE_EXPIRES_AT: '2026-12-02T06:00:00Z' },
+    { ...enabled, RC19_STORAGE_DRIVE_PROBE_EXPIRES_AT: new Date(start + 3600_001).toISOString() },
+    { ...enabled, RC19_STORAGE_DRIVE_PROBE_EXPIRES_AT: new Date(start).toISOString() },
+    { NODE_ENV: 'production', RC19_STORAGE_DRIVE_PROBE_ENABLED: 'true' },
+  ]) assert.equal(isOperationalStorageDriveProbeEnabled(env, start), false)
+  assert.equal(isOperationalStorageDriveProbeEnabled(enabled, Number.NaN), false)
+  const expired = {
+    ...enabled, RC19_STORAGE_DRIVE_PROBE_WINDOW_START: new Date(Date.now() - 120_000).toISOString(),
+    RC19_STORAGE_DRIVE_PROBE_EXPIRES_AT: new Date(Date.now() - 60_000).toISOString(),
+  }
+  let dbCalls = 0
+  const storageState = probeStorage(new Uint8Array())
+  const handler = createOperationalStorageDriveProbeHandler({
+    env: expired,
+    createClient: () => { dbCalls += 1; throw new Error('unexpected database call') },
+    resolveUser: async () => ({ id: 'admin-auth', systemPermission: 'admin', businessUserId: 'admin' }),
+    storage: storageState.storage as never,
+  })
+  for (const mode of ['metadata', 'upload_readback']) {
+    const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' },
+      body: JSON.stringify({ mode }),
+    }))
+    assert.equal(response.status, 404)
+    assert.deepEqual(await response.json(), { ok: false, error: { code: 'STORAGE_PROBE_DISABLED' } })
+  }
+  assert.equal(dbCalls, 0)
+  assert.equal(storageState.uploads, 0)
+  assert.equal(storageState.deletes, 0)
+})
+
 test('Drive probe is admin-only, feature-disabled by default, rate-limited, audited, readback-verified and cleaned up', async () => {
   const bytes = new TextEncoder().encode('ADA Ops RC19 synthetic Drive probe. No business or personal data.\n')
   const storageState = probeStorage(bytes)
@@ -760,6 +840,7 @@ test('Drive probe is admin-only, feature-disabled by default, rate-limited, audi
     createClient: () => dbState.client,
     resolveUser: async () => ({ id: 'admin-auth', systemPermission: 'admin', businessUserId: 'admin' }),
     storage: storageState.storage as never,
+    verifyPrivateFolderAcl: async folderId => { assert.equal(folderId, '1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P') },
   })
   const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' }, body: JSON.stringify({ mode: 'upload_readback' }),
@@ -770,8 +851,11 @@ test('Drive probe is admin-only, feature-disabled by default, rate-limited, audi
   assert.equal(result.provider_parent_id, result.folder_id)
   assert.equal(result.checksum_sha256, createHash('sha256').update(bytes).digest('hex'))
   assert.equal(result.readback_verified, true)
+  assert.equal(result.folder_acl_verified, true)
   assert.equal(result.cleanup_status, 'trashed')
   assert.equal(storageState.uploads, 1)
+  assert.equal(storageState.reads, 1)
+  assert.equal(storageState.deletes, 1)
   assert.equal(dbState.updated[0]?.status, 'passed')
   assert.equal(dbState.updated[0]?.provider_file_id, 'probe-file')
 
@@ -788,6 +872,7 @@ test('Drive probe is admin-only, feature-disabled by default, rate-limited, audi
     env: { RC19_STORAGE_DRIVE_PROBE_ENABLED: 'true' }, createClient: () => { throw new Error('not reached') },
     resolveUser: async () => ({ id: 'leader-auth', systemPermission: 'leader' as const }),
     storage: storageState.storage as never,
+    verifyPrivateFolderAcl: async folderId => { assert.equal(folderId, '1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P') },
   })
   assert.equal((await denied(new Request('https://example.test/api/internal/storage-drive-probe', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' }, body: JSON.stringify({ mode: 'metadata' }),
@@ -795,13 +880,43 @@ test('Drive probe is admin-only, feature-disabled by default, rate-limited, audi
   assert.equal(calls, 0)
 })
 
-test('Drive probe fails closed for wrong or missing provider MIME and size even when bytes match', async () => {
+test('Drive probe cannot return PASS without a matching persisted audit completion receipt', async () => {
+  const bytes = new TextEncoder().encode('ADA Ops RC19 synthetic Drive probe. No business or personal data.\n')
+  for (const mode of ['metadata', 'upload_readback'] as const) {
+    for (const fault of ['missing', 'wrong_id', 'wrong_status', 'wrong_checksum', 'wrong_completed_at', 'error'] as const) {
+      const storageState = probeStorage(bytes)
+      const dbState = probeClient(true, fault)
+      const handler = createOperationalStorageDriveProbeHandler({
+        env: { RC19_STORAGE_DRIVE_PROBE_ENABLED: 'true' },
+        createClient: () => dbState.client,
+        resolveUser: async () => ({ id: 'admin-auth', systemPermission: 'admin', businessUserId: 'admin' }),
+        storage: storageState.storage as never,
+        verifyPrivateFolderAcl: async () => {},
+      })
+      const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' },
+        body: JSON.stringify({ mode }),
+      }))
+      assert.equal(response.status, 503, mode + ':' + fault)
+      assert.deepEqual(await response.json(), { ok: false, error: { code: 'STORAGE_PROBE_AUDIT_WRITE_FAILED' } })
+      assert.equal(dbState.updated.length, 1)
+      assert.equal(storageState.uploads, mode === 'upload_readback' ? 1 : 0)
+      assert.equal(storageState.deletes, mode === 'upload_readback' ? 1 : 0)
+    }
+  }
+})
+
+test('Drive probe fails closed without reading or trashing unverified provider metadata even when bytes match', async () => {
   const bytes = new TextEncoder().encode('ADA Ops RC19 synthetic Drive probe. No business or personal data.\n')
   for (const metadataOverride of [
     { mime_type: 'application/pdf' },
     { mime_type: undefined },
     { size_bytes: bytes.byteLength + 1 },
     { size_bytes: undefined },
+    { trashed: undefined },
+    { name: 'unrelated.txt' },
+    { parent_ids: ['unrelated-parent'] },
+    { parent_ids: ['1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P', 'unrelated-parent'] },
   ]) {
     const storageState = probeStorage(bytes, metadataOverride)
     const dbState = probeClient(true)
@@ -810,6 +925,7 @@ test('Drive probe fails closed for wrong or missing provider MIME and size even 
       createClient: () => dbState.client,
       resolveUser: async () => ({ id: 'admin-auth', systemPermission: 'admin', businessUserId: 'admin' }),
       storage: storageState.storage as never,
+      verifyPrivateFolderAcl: async folderId => { assert.equal(folderId, '1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P') },
     })
     const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' }, body: JSON.stringify({ mode: 'upload_readback' }),
@@ -819,10 +935,125 @@ test('Drive probe fails closed for wrong or missing provider MIME and size even 
     assert.equal(result.ok, false)
     assert.equal(result.error.code, 'STORAGE_PROBE_READBACK_MISMATCH')
     assert.equal(result.readback_verified, false)
-    assert.equal(result.cleanup_status, 'trashed')
+    assert.equal(result.cleanup_status, 'pending_reconciliation')
     assert.equal(storageState.uploads, 1)
+    assert.equal(storageState.reads, 0)
+    assert.equal(storageState.deletes, 0)
+    assert.equal(dbState.updated[0]?.cleanup_status, 'pending_reconciliation')
     assert.equal(dbState.updated[0]?.status, 'failed')
     assert.equal(dbState.updated[0]?.readback_verified, false)
+  }
+})
+
+test('Drive probe never interprets a foreign provider receipt as a Google Drive cleanup target', async () => {
+  const bytes = new TextEncoder().encode('ADA Ops RC19 synthetic Drive probe. No business or personal data.\n')
+  const storageState = probeStorage(bytes)
+  const dbState = probeClient(true)
+  let fileMetadataCalls = 0
+  const storage = {
+    ...storageState.storage,
+    async upload(input: FileUploadInput) {
+      const result = await storageState.storage.upload(input)
+      return { asset: { ...result.asset, provider: 'one_drive' } }
+    },
+    async getMetadata(reference: string | { external_file_id: string }) {
+      if (typeof reference !== 'string') fileMetadataCalls += 1
+      return storageState.storage.getMetadata(reference)
+    },
+  }
+  const handler = createOperationalStorageDriveProbeHandler({
+    env: { RC19_STORAGE_DRIVE_PROBE_ENABLED: 'true' },
+    createClient: () => dbState.client,
+    resolveUser: async () => ({ id: 'admin-auth', systemPermission: 'admin', businessUserId: 'admin' }),
+    storage: storage as never,
+    verifyPrivateFolderAcl: async folderId => { assert.equal(folderId, '1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P') },
+  })
+  const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' }, body: JSON.stringify({ mode: 'upload_readback' }),
+  }))
+  assert.equal(response.status, 502)
+  const result = await response.json()
+  assert.equal(result.error.code, 'STORAGE_PROBE_UPLOAD_PROVIDER_MISMATCH')
+  assert.equal(result.provider_file_id, null)
+  assert.equal(result.provider_parent_id, null)
+  assert.equal(result.readback_verified, false)
+  assert.equal(result.cleanup_status, 'pending_reconciliation')
+  assert.equal(storageState.uploads, 1)
+  assert.equal(fileMetadataCalls, 0)
+  assert.equal(storageState.reads, 0)
+  assert.equal(storageState.deletes, 0)
+  assert.equal(dbState.updated[0]?.status, 'failed')
+  assert.equal(dbState.updated[0]?.provider_file_id, null)
+  assert.equal(dbState.updated[0]?.provider_parent_id, null)
+  assert.equal(dbState.updated[0]?.cleanup_status, 'pending_reconciliation')
+})
+
+test('Drive probe rejects an unknown or trashed UAT folder before any upload', async () => {
+  const bytes = new TextEncoder().encode('ADA Ops RC19 synthetic Drive probe. No business or personal data.\n')
+  for (const trashed of [undefined, true]) {
+    const storageState = probeStorage(bytes)
+    const dbState = probeClient(true)
+    const storage = {
+      ...storageState.storage,
+      async getMetadata(reference: string | { external_file_id: string }) {
+        const metadata = await storageState.storage.getMetadata(reference)
+        return typeof reference === 'string' ? { ...metadata, trashed } : metadata
+      },
+    }
+    const handler = createOperationalStorageDriveProbeHandler({
+      env: { RC19_STORAGE_DRIVE_PROBE_ENABLED: 'true' },
+      createClient: () => dbState.client,
+      resolveUser: async () => ({ id: 'admin-auth', systemPermission: 'admin', businessUserId: 'admin' }),
+      storage: storage as never,
+      verifyPrivateFolderAcl: async folderId => { assert.equal(folderId, '1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P') },
+    })
+    const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' },
+      body: JSON.stringify({ mode: 'upload_readback' }),
+    }))
+    assert.equal(response.status, 502)
+    const result = await response.json()
+    assert.equal(result.error.code, 'STORAGE_PROBE_FOLDER_VALIDATION_FAILED')
+    assert.equal(storageState.uploads, 0)
+    assert.equal(storageState.reads, 0)
+    assert.equal(storageState.deletes, 0)
+    assert.equal(dbState.updated[0]?.status, 'failed')
+  }
+})
+
+test('Drive probe requires runtime ACL verification for metadata and upload, with no writes on denied or unknown ACL', async () => {
+  const bytes = new TextEncoder().encode('ADA Ops RC19 synthetic Drive probe. No business or personal data.\n')
+  for (const mode of ['metadata', 'upload_readback'] as const) {
+    for (const code of ['ATTENDANCE_DRIVE_PUBLIC_ACCESS_BLOCKED', 'ATTENDANCE_DRIVE_ACL_UNVERIFIED']) {
+      const storageState = probeStorage(bytes)
+      const dbState = probeClient(true)
+      let aclCalls = 0
+      const handler = createOperationalStorageDriveProbeHandler({
+        env: { RC19_STORAGE_DRIVE_PROBE_ENABLED: 'true' },
+        createClient: () => dbState.client,
+        resolveUser: async () => ({ id: 'admin-auth', systemPermission: 'admin', businessUserId: 'admin' }),
+        storage: storageState.storage as never,
+        verifyPrivateFolderAcl: async id => {
+          assert.equal(id, '1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P')
+          aclCalls++
+          throw new Error(code)
+        },
+      })
+      const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' },
+        body: JSON.stringify({ mode }),
+      }))
+      assert.equal(response.status, 502)
+      const result = await response.json()
+      assert.equal(result.error.code, code)
+      assert.equal(result.folder_acl_verified, false)
+      assert.equal(result.cleanup_status, 'not_applicable')
+      assert.equal(aclCalls, 1)
+      assert.equal(storageState.uploads, 0)
+      assert.equal(storageState.reads, 0)
+      assert.equal(storageState.deletes, 0)
+      assert.equal(dbState.updated[0]?.status, 'failed')
+    }
   }
 })
 
@@ -940,19 +1171,33 @@ function scheduleClient() {
   return { db: db as unknown as SupabaseClient, rows }
 }
 
-function probeClient(allowed: boolean) {
+function probeClient(allowed: boolean, receiptFault?: 'missing' | 'wrong_id' | 'wrong_status' | 'wrong_checksum' | 'wrong_completed_at' | 'error') {
   const updated: Array<Record<string, unknown>> = []
   const client = {
     async rpc(name: string) { assert.equal(name, 'claim_operational_storage_drive_probe_rate_limit'); return { data: allowed, error: null } },
     from(table: string) {
       assert.equal(table, 'operational_storage_drive_probe_runs')
       let payload: Record<string, unknown> = {}
+      let updating = false
+      const filters: Array<[string, unknown]> = []
       const query = {
         insert(value: Record<string, unknown>) { payload = value; return query },
-        update(value: Record<string, unknown>) { updated.push(value); payload = value; return query },
+        update(value: Record<string, unknown>) { updating = true; updated.push(value); payload = value; return query },
         select() { return query },
-        eq() { return query },
-        async single() { return { data: { id: 'run-1', ...payload }, error: null } },
+        eq(column: string, value: unknown) { filters.push([column, value]); return query },
+        async single() {
+          if (updating) {
+            assert.deepEqual(filters, [['id', 'run-1'], ['status', 'started']])
+            if (receiptFault === 'missing') return { data: null, error: null }
+            if (receiptFault === 'error') return { data: null, error: { code: 'PGRST116' } }
+            const override = receiptFault === 'wrong_id' ? { id: 'foreign-run' }
+              : receiptFault === 'wrong_status' ? { status: 'started' }
+                : receiptFault === 'wrong_checksum' ? { checksum_sha256: 'bad' }
+                  : receiptFault === 'wrong_completed_at' ? { completed_at: null } : {}
+            return { data: { id: 'run-1', ...payload, ...override }, error: null }
+          }
+          return { data: { id: 'run-1', ...payload }, error: null }
+        },
       }
       return query
     },
@@ -960,29 +1205,36 @@ function probeClient(allowed: boolean) {
   return { client: client as unknown as SupabaseClient, updated }
 }
 
-function probeStorage(bytes: Uint8Array, metadataOverride: { mime_type?: string; size_bytes?: number } = {}) {
+function probeStorage(bytes: Uint8Array, metadataOverride: {
+  mime_type?: string; size_bytes?: number; name?: string; parent_ids?: string[]; trashed?: boolean
+} = {}) {
   let trashed = false
   let uploads = 0
+  let reads = 0
+  let deletes = 0
+  let uploadedName = ''
   const storage = {
     async getMetadata(reference: string | { external_file_id: string }) {
       if (typeof reference === 'string') return {
         id: reference, kind: 'folder' as const, parent_ids: ['177g-GBHRY06rHx9ID8rpQOqR-uve9-kj'],
         capabilities: { canAddChildren: true }, trashed: false,
       }
-      return { id: reference.external_file_id, kind: 'file' as const,
+      return { id: reference.external_file_id, kind: 'file' as const, name: uploadedName,
         parent_ids: ['1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P'], trashed,
         mime_type: 'text/plain', size_bytes: bytes.byteLength, ...metadataOverride }
     },
     async upload(input: FileUploadInput) {
       uploads += 1
+      uploadedName = input.name
+      assert.equal(uploadedName, 'rc19-synthetic-probe-run-1.txt')
       assert.equal(input.external_parent_id, '1ucgT3BkHtKOqDqkKY5i7Gd5s6akTPH1P')
       return { asset: { id: 'probe-file', provider: 'google_drive', external_file_id: 'probe-file',
         external_parent_id: input.external_parent_id, name: input.name, mime_type: 'text/plain', size_bytes: input.size_bytes,
         entity_type: 'attachment', entity_id: 'run-1', status: 'active', created_by: input.created_by,
         created_at: new Date().toISOString() } }
     },
-    async read() { return bytes },
-    async delete() { trashed = true },
+    async read() { reads += 1; return bytes },
+    async delete() { deletes += 1; trashed = true },
   }
-  return { storage, get uploads() { return uploads } }
+  return { storage, get uploads() { return uploads }, get reads() { return reads }, get deletes() { return deletes } }
 }

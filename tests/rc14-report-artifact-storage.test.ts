@@ -221,7 +221,7 @@ test('DATA/SOURCE upload resolves canonical folder, writes provider bytes, and s
       }
     },
     async getMetadata(reference: { external_file_id: string }) {
-      return { id: reference.external_file_id, name: 'source.xlsx', kind: 'file', parent_ids: ['source-parent'], mime_type: uploads[0].mime_type, size_bytes: providerFiles.get(reference.external_file_id)?.byteLength }
+      return { id: reference.external_file_id, name: 'source.xlsx', kind: 'file', trashed: false, parent_ids: ['source-parent'], mime_type: uploads[0].mime_type, size_bytes: providerFiles.get(reference.external_file_id)?.byteLength }
     },
     async read(reference: { external_file_id: string }) { return providerFiles.get(reference.external_file_id) ?? new Uint8Array() },
     async delete() {},
@@ -365,7 +365,7 @@ test('same DATA/SOURCE content is idempotent and skips a second provider upload'
     storage: {
       async upload() { uploads += 1; throw new Error('should not upload') },
       async getMetadata(reference: { external_file_id: string }) {
-        return { id: reference.external_file_id, name: 'existing.xlsx', kind: 'file', parent_ids: ['source-parent'], mime_type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', size_bytes: 3 }
+        return { id: reference.external_file_id, name: 'existing.xlsx', kind: 'file', trashed: false, parent_ids: ['source-parent'], mime_type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', size_bytes: 3 }
       },
       async read() { return new Uint8Array([1, 2, 3]) },
       async delete() {},
@@ -451,7 +451,7 @@ test('confirmed report generates XLSX into canonical DATA/REPORT and persists on
         }
       },
       async getMetadata(reference: { external_file_id: string }) {
-        return { id: reference.external_file_id, name: 'report.xlsx', kind: 'file', parent_ids: ['report-parent'], mime_type: uploads[0].mime_type, size_bytes: providerFiles.get(reference.external_file_id)?.byteLength }
+        return { id: reference.external_file_id, name: 'report.xlsx', kind: 'file', trashed: false, parent_ids: ['report-parent'], mime_type: uploads[0].mime_type, size_bytes: providerFiles.get(reference.external_file_id)?.byteLength }
       },
       async read(reference: { external_file_id: string }) { return providerFiles.get(reference.external_file_id) ?? new Uint8Array() },
       async delete() {},
