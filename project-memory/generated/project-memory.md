@@ -2,12 +2,12 @@
 
 <!-- GENERATED FILE. Do not edit. Source records are the JSON files in this directory. -->
 
-Generated at: 2026-12-02T07:37:09Z
+Generated at: 2026-12-02T07:45:06Z
 
 ## Repository
 
 - Canonical source branch: `integration/rc19-w4-codex02`
-- Snapshot HEAD: `e1cbc38bad3410ace5ef922f7738dd90068dc444`
+- Snapshot HEAD: `e955b5aae7a41df8cd2f883339f17ac5440de21c`
 - origin/main: `9b5f3889b243f9ee795e4466a18f24cd896c162f`
 - Base: `origin/main` at `73b1999ea07cbc227d1bd4052088cc6c6f4cc8e5`
 
@@ -21,9 +21,9 @@ Generated at: 2026-12-02T07:37:09Z
 ## Inventory
 
 - Routes: 95
-- Source files in tracked inventory roots: 1506
-- Tests: 356
-- Migrations: 160
+- Source files in tracked inventory roots: 1509
+- Tests: 357
+- Migrations: 161
 
 ## Modules
 
@@ -62,6 +62,7 @@ Generated at: 2026-12-02T07:37:09Z
 | BR-004 | different_filter_dimensions = AND |
 | BR-005 | confirmed_assignment > imported_staffing_label > unassigned |
 | BR-006 | frontend_hiding != authorization |
+| BR-008 | unapproved PASS deadline = source assignment segment start; Exchange deadline = earlier source/counterpart segment start; expiry never mutates roster; existing lead time and authorization guards remain mandatory |
 | BR-007 | backend_or_rpc_permission = authoritative |
 
 Update with `npm run memory:sync`; validate with `npm run memory:validate`.

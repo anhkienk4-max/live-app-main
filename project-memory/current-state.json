@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "e1cbc38bad3410ace5ef922f7738dd90068dc444",
+    "head": "e955b5aae7a41df8cd2f883339f17ac5440de21c",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -131,10 +131,10 @@
         "components": 202,
         "lib": 317,
         "scripts": 208,
-        "supabase": 191,
-        "tests": 485
+        "supabase": 192,
+        "tests": 487
       },
-      "total": 1506
+      "total": 1509
     },
     "tests": {
       "files": [
@@ -420,6 +420,7 @@
         "tests/rc19-w4-storage-drive-probe-cleanup.test.ts",
         "tests/rc19-w4-swap-brand-security-postgres17.test.ts",
         "tests/rc19-w4-swap-brand-security.test.ts",
+        "tests/rc19-w4-swap-expiry.test.ts",
         "tests/rc19-w4-swap-lifecycle-contract.test.ts",
         "tests/rc19-w4-swap-receipt-contract.test.ts",
         "tests/rc19-w4-swap-recovery-fixture.test.ts",
@@ -495,7 +496,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 356
+      "count": 357
     },
     "migrations": {
       "files": [
@@ -658,9 +659,10 @@
         "supabase/migrations/20261201053955_rc19_w4_note_review_reasons.sql",
         "supabase/migrations/20261201071532_rc19_w4_report_review_version.sql",
         "supabase/migrations/20261201100000_rc19_w4_media_session_authority.sql",
-        "supabase/migrations/20261201120000_rc19_w4_pass_swap_preparing_eligibility.sql"
+        "supabase/migrations/20261201120000_rc19_w4_pass_swap_preparing_eligibility.sql",
+        "supabase/migrations/20261202073805_rc19_w4_swap_segment_expiry.sql"
       ],
-      "count": 160
+      "count": 161
     }
   },
   "verification": {
@@ -674,5 +676,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-02T07:37:09Z"
+  "synced_at": "2026-12-02T07:45:06Z"
 }
