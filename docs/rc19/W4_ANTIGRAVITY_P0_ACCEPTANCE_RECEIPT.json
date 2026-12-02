@@ -1,6 +1,6 @@
 {
   "schema": "rc19-w4-antigravity-p0-acceptance-receipt/v1",
-  "generated_at_utc": "2026-12-01T10:21:40.707Z",
+  "generated_at_utc": "2026-12-02T05:52:35.320Z",
   "credentials_included": false,
   "single_run_pass_claimed": false,
   "master_checklist_promotion_claimed": false,
@@ -18,7 +18,30 @@
       "tests/rc19-reports-export-authority.test.ts"
     ],
     "canonical_memory_modified": false,
-    "integration_branch_modified": false
+    "integration_branch_modified": false,
+    "latest_code_sha": "72dc07d60f15db6a64462f2d975d9eabaab89f14",
+    "integration_observed_sha": "3040921d09990807bc711381bee2b8ee6cb4daa7",
+    "branch_files_modified_since_base_sync": [
+      "components/features/calendar/DayView.tsx",
+      "components/features/reports/ReportOperationalNotesReview.tsx",
+      "e2e/rc19-w4-browser-acceptance.spec.ts",
+      "scripts/rc19-w4-application-acceptance.mjs",
+      "tests/rc19-reports-export-authority.test.ts",
+      "components/features/calendar/CalendarView.tsx",
+      "components/features/live/LiveSharedStreamViewer.tsx",
+      "lib/auth/session.ts",
+      "lib/live/liveTabGatewayClient.ts",
+      "lib/server/mediaPublisherSessionHandler.ts",
+      "lib/server/mediaViewerKey.ts",
+      "lib/supabase/middleware.ts",
+      "lib/webrtc/webrtcClient.ts",
+      "playwright.rc19-w4-hosted-acceptance.config.ts",
+      "scripts/verify-deltac-authenticated-acceptance.mjs",
+      "tests/rc19-w4-deltac-webrtc.test.ts",
+      "infra/media-poc/nginx-webrtc-whip-whep.conf.example",
+      "docs/rc19/W4_LIVE_MONITORING_L01_L15_RUNTIME_RECEIPT.json",
+      "docs/rc19/W4_ANTIGRAVITY_P0_ACCEPTANCE_RECEIPT.json"
+    ]
   },
   "separate_runs": [
     {
@@ -594,6 +617,210 @@
         "ATT-01": "attempt 0 passed (actual_rpc PASS, harness BLOCKED due to missing DB readback hook)",
         "RESPONSIVE-OPERATIONAL": "attempt 0 passed (actual_rpc PASS, harness BLOCKED due to missing DB readback hook)"
       }
+    },
+    {
+      "run_label": "static_build_and_focused_unit_regression_72dc07d6",
+      "application_sha": "72dc07d60f15db6a64462f2d975d9eabaab89f14",
+      "harness_sha": "72dc07d60f15db6a64462f2d975d9eabaab89f14",
+      "eslint_passed": true,
+      "eslint_error_count": 0,
+      "tsc_noemit_passed": true,
+      "next_build_passed": true,
+      "next_build_static_pages": 50,
+      "focused_unit_tests": {
+        "suites": 14,
+        "pass": 169,
+        "fail": 0
+      }
+    },
+    {
+      "run_label": "local_disposable_targeted_p3_acceptance_72dc07d6",
+      "runtime_type": "local_disposable_pg17_12_gotrue_postgrest_storage_nextjs_firefox1572",
+      "runtime_marker": "RC19_W4_APPLICATION_90006_1",
+      "application_sha": "72dc07d60f15db6a64462f2d975d9eabaab89f14",
+      "harness_sha": "72dc07d60f15db6a64462f2d975d9eabaab89f14",
+      "browser_grep": "(L01:|L02 & L03:|ATT-01:|RESPONSIVE-OPERATIONAL:)",
+      "browser_runtime_note": "Executed under preinstalled Playwright firefox-1572 (0 retries, Attempt 0 clean pass) because this Linux 6.18.57 host kernel triggers Chromium child NetworkService/Chrome_ChildIOT trap int3 crashes during multi-viewport navigation sweeps; L01/L02/ATT-01 also passed Attempt 0 under chromium-1228.",
+      "raw_artifact_retained": true,
+      "raw_artifact_path": "/tmp/rc19-final-p3-app.json",
+      "raw_artifact_sha256": "082a5d74654569069aca24a6f6e90b953945aa9c601d89e403728b1b0455eed1",
+      "raw_artifact_bytes": 399178,
+      "browser_uat": {
+        "requested": true,
+        "ran": true,
+        "passed": true,
+        "authenticated": true,
+        "interaction_count": 8,
+        "expected": 4,
+        "skipped": 0,
+        "failed": 0,
+        "flaky": 0,
+        "suite_passed": true,
+        "status": "PASS",
+        "blocker": null
+      },
+      "backend_api_rpc_summary": {
+        "pass": 24,
+        "fail": 0,
+        "blocked": 1,
+        "blocked_cases": [
+          "pass-swap-expiry"
+        ]
+      },
+      "targeted_browser_cases": [
+        {
+          "case_id": "L01",
+          "status": "PASS",
+          "actual_rpc": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "interaction_count": 2,
+          "fixture_identity": {
+            "shift_id": "edca5599-667a-408e-a4c5-d30532d7a4a8",
+            "edited_by_actor_id": "46c0cd37-5b6e-4923-aa4b-2a555d893d8b",
+            "live_link": "https://www.tiktok.com/@adaops_p0_1796189845980/live",
+            "persisted_version": 5,
+            "member_edit_hidden": 1
+          }
+        },
+        {
+          "case_id": "L02",
+          "status": "PASS",
+          "actual_rpc": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "interaction_count": 2,
+          "fixture_identity": {
+            "shift_id": "edca5599-667a-408e-a4c5-d30532d7a4a8",
+            "actor_id": "46c0cd37-5b6e-4923-aa4b-2a555d893d8b",
+            "shift_version": 5,
+            "live_link": "https://www.tiktok.com/@adaops_p0_1796189845980/live",
+            "media_session_active": 0,
+            "media_session_id": "none",
+            "anon_denied_status": 401
+          }
+        },
+        {
+          "case_id": "ATT-01",
+          "status": "PASS",
+          "actual_rpc": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "interaction_count": 2,
+          "fixture_identity": {
+            "shift_id": "edca5599-667a-408e-a4c5-d30532d7a4a8",
+            "registration_id": "a0fb26cf-64f2-4b14-94f2-7eb7ea927565",
+            "staffing_segment_id": "9502f1d3-db86-48c2-b2b0-3da208d55999",
+            "member_id": "bc274160-d4e1-4262-b5ac-f9a3cdc67496",
+            "operational_role": "host",
+            "admin_proxy_hidden": 1
+          }
+        },
+        {
+          "case_id": "RESPONSIVE-OPERATIONAL",
+          "status": "PASS",
+          "actual_rpc": "PASS",
+          "database_readback_status": "passed",
+          "database_readback_matches": true,
+          "interaction_count": 2,
+          "fixture_identity": {
+            "member_id": "bc274160-d4e1-4262-b5ac-f9a3cdc67496",
+            "system_permission": "member",
+            "screens_verified": 4,
+            "viewports_verified": 4,
+            "login_redirects": 0
+          }
+        }
+      ]
+    },
+    {
+      "run_label": "local_disposable_live_monitoring_l01_l15_72dc07d6",
+      "runtime_type": "local_disposable_pg17_12_gotrue_postgrest_storage_nextjs_chromium1255_mediamtx",
+      "runtime_marker": "RC19_W4_APPLICATION_90008_1",
+      "application_sha": "72dc07d60f15db6a64462f2d975d9eabaab89f14",
+      "harness_sha": "72dc07d60f15db6a64462f2d975d9eabaab89f14",
+      "receipt_file": "docs/rc19/W4_LIVE_MONITORING_L01_L15_RUNTIME_RECEIPT.json",
+      "receipt_sha256": "0db3ec44be4ed13b99e7df8b8cd519f3a0e28489d055c6a3de7b3c033b991325",
+      "raw_log_sha256": "8988a1a83ce0d166bde04aaacb8aea9ecfafd5cb76e08b65a0fe95721b6628ff",
+      "criteria_total": 15,
+      "criteria_scoped_loopback_pass": 15,
+      "actual_wan_verified": false,
+      "l13_direct_sql_hack_used": false,
+      "l13_manual_pc_close_used": false
     }
-  ]
+  ],
+  "p1_conflict_safe_reconciliation": {
+    "integration_head_observed": "3040921d09990807bc711381bee2b8ee6cb4daa7",
+    "clean_incoming_from_branch": [
+      "components/features/calendar/CalendarView.tsx",
+      "playwright.rc19-w4-hosted-acceptance.config.ts",
+      "lib/supabase/middleware.ts",
+      "infra/media-poc/nginx-webrtc-whip-whep.conf.example",
+      "docs/rc19/W4_LIVE_MONITORING_L01_L15_RUNTIME_RECEIPT.json",
+      "docs/rc19/W4_ANTIGRAVITY_P0_ACCEPTANCE_RECEIPT.json"
+    ],
+    "hunk_reconcile_preserve_integration_authority": [
+      {
+        "file": "components/features/live/LiveSharedStreamViewer.tsx",
+        "instruction": "Preserve integration dba1a7ce ICE grant convergence; no overwrite needed."
+      },
+      {
+        "file": "lib/live/liveTabGatewayClient.ts",
+        "instruction": "Preserve integration 401/403 normalized mapping and keepalive contract."
+      },
+      {
+        "file": "lib/webrtc/webrtcClient.ts",
+        "instruction": "Preserve integration dba1a7ce strict ICE URL validation and resolveWebRtcIceServers; layer assertNoPublicTurnSecret cleanly without relaxing client checks."
+      },
+      {
+        "file": "lib/server/mediaViewerKey.ts",
+        "instruction": "Preserve integration 3149e5c8/f1002315 media path and ACL fail-closed 503 guards; layer strict regex assertValidServerIceUrl (ports 1..65535, no userinfo, no ?transport= on STUN, required TURN credentials)."
+      },
+      {
+        "file": "lib/server/mediaPublisherSessionHandler.ts",
+        "instruction": "Preserve integration heartbeat_shift_media_publish_session, valid_until, deterministic media_path, and 503 MEDIA_ACL_UNAVAILABLE; retain iceServers payload fields."
+      },
+      {
+        "file": "e2e/rc19-w4-browser-acceptance.spec.ts",
+        "instruction": "Merge only scoped P3 hunks (L01, L02 & L03, ATT-01, RESPONSIVE-OPERATIONAL page reuse) onto integration b5318558."
+      },
+      {
+        "file": "scripts/rc19-w4-application-acceptance.mjs",
+        "instruction": "Preserve integration b5318558 resolveBrowserAcceptanceGrep and correlateOriginalDScopedEvidence; append L01/L02/ATT-01/RESPONSIVE-OPERATIONAL PG17 readback hooks."
+      },
+      {
+        "file": "scripts/verify-deltac-authenticated-acceptance.mjs",
+        "instruction": "Cherry-pick Antigravity P0/P1 real UI lifecycle fixes (L03/L04/L12/L13 zero SQL/manual-PC hacks); do NOT duplicate migration 20261201100000."
+      },
+      {
+        "file": "tests/rc19-w4-deltac-webrtc.test.ts",
+        "instruction": "Merge integration dba1a7ce client tests with server MEDIA_ICE_SERVERS negative validation tests."
+      }
+    ],
+    "forbidden_overwrites": [
+      "Combined Lifecycle",
+      "Historical Migration",
+      "Drive G11 / backup",
+      "project-memory/*",
+      "supabase/migrations/20261201100000_rc19_w4_media_session_authority.sql (never duplicate on feat branch)"
+    ]
+  },
+  "p2_wan_readiness": {
+    "code_and_config_ready": true,
+    "actual_wan_verified": false,
+    "production_deployment_status": "HOLD_NO_GO",
+    "verified_controls": [
+      "Server-issued ephemeral HMAC-SHA1 TURN REST credentials via MEDIA_TURN_SHARED_SECRET with NEXT_PUBLIC_* secret leak rejection",
+      "Strict ICE URL/credential validation (assertValidServerIceUrl in lib/server/mediaViewerKey.ts + resolveWebRtcIceServers in lib/webrtc/webrtcClient.ts)",
+      "Production HTTPS enforcement (assertSafeLiveMediaOrigin / HTTPS origin check)",
+      "Reference TLS proxy vhost for WHIP/WHEP (infra/media-poc/nginx-webrtc-whip-whep.conf.example: POST/PATCH/DELETE/OPTIONS, Authorization/If-Match/Location/ETag/Link, pinned CORS)",
+      "Reference MediaMTX 8189 UDP/TCP + ICE config (infra/media-poc/mediamtx-webrtc-whip.example.yml)"
+    ],
+    "owner_provisioned_prerequisites": [
+      "Public TLS/HTTPS origin for dedicated media host (e.g. media.<domain>) routing to MediaMTX 8889",
+      "Public UDP/TCP 8189 firewall/NAT forwarding to MediaMTX ICE listener",
+      "Production STUN + coturn/Cloudflare/Twilio TURN server with MEDIA_ICE_SERVERS / MEDIA_TURN_URLS + MEDIA_TURN_SHARED_SECRET",
+      "Two physically distinct WAN client networks (e.g. cellular CGNAT + residential/office ISP) for live cross-ISP WAN UAT before promotion"
+    ]
+  }
 }
