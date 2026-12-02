@@ -1,8 +1,8 @@
 {
-  "application_sha": "398b65b4acebad545cb52bd17efedce97d3f5cab",
-  "harness_sha": "bebed514f525dd27095a03ee95236312f2609682",
+  "application_sha": "69d1009bdf79a3d79a11eb19a940f2567d481e5e",
+  "harness_sha": "cafc3fdca732c3c115b8d8bbb73fe1de7d07f76a",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "browser-d04-d05-exact-actor-20261202",
+  "diagnostic_batch": "browser-d04-d05-identity-correlation-retry-20261202",
   "browser_grep": "D04|D05",
   "reviewed": true
 }
