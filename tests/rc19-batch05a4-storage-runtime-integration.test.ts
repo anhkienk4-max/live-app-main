@@ -21,7 +21,7 @@ import {
 import { createOperationalStorageDomainRouteRepository } from '@/lib/server/operationalStorageRouteRepository'
 import { createOperationalStorageFolderMaterializer } from '@/lib/server/operationalStorageFolderMaterializer'
 import { createOperationalFileRouteHandler } from '@/lib/server/operationalFileRouteHandler'
-import { createOperationalStorageDriveProbeHandler } from '@/lib/server/operationalStorageDriveProbeHandler'
+import { createOperationalStorageDriveProbeHandler, isOperationalStorageDriveProbeEnabled } from '@/lib/server/operationalStorageDriveProbeHandler'
 import { createScheduleSourceStorageHandler } from '@/lib/server/scheduleSourceStorageHandler'
 
 const files = new Map(registry.folders.map(folder => [folder.path, folder]))
@@ -782,6 +782,53 @@ test('operational-file reads require the actor assignment and never redirect pri
   assert.equal((await large.GET(new Request('https://example.test/api/operational-files?file_id=file-1'))).status, 413)
   assert.equal(providerReads, beforeLarge + 1)
   assert.equal(viewCalls, 0)
+})
+
+test('production Drive canary is closed by default and self-expires on the same deployment', async () => {
+  const start = Date.parse('2026-12-02T05:00:00.000Z')
+  const enabled = {
+    VERCEL_ENV: 'production', RC19_STORAGE_DRIVE_PROBE_ENABLED: 'true',
+    RC19_STORAGE_DRIVE_PROBE_WINDOW_START: new Date(start).toISOString(),
+    RC19_STORAGE_DRIVE_PROBE_EXPIRES_AT: new Date(start + 3600_000).toISOString(),
+  }
+  assert.equal(isOperationalStorageDriveProbeEnabled(enabled, start - 1), false)
+  assert.equal(isOperationalStorageDriveProbeEnabled(enabled, start), true)
+  assert.equal(isOperationalStorageDriveProbeEnabled(enabled, start + 3600_000 - 1), true)
+  assert.equal(isOperationalStorageDriveProbeEnabled(enabled, start + 3600_000), false)
+  for (const env of [
+    { ...enabled, RC19_STORAGE_DRIVE_PROBE_ENABLED: 'false' },
+    { ...enabled, RC19_STORAGE_DRIVE_PROBE_WINDOW_START: undefined },
+    { ...enabled, RC19_STORAGE_DRIVE_PROBE_EXPIRES_AT: undefined },
+    { ...enabled, RC19_STORAGE_DRIVE_PROBE_EXPIRES_AT: 'invalid' },
+    { ...enabled, RC19_STORAGE_DRIVE_PROBE_EXPIRES_AT: '2026-12-02T06:00:00Z' },
+    { ...enabled, RC19_STORAGE_DRIVE_PROBE_EXPIRES_AT: new Date(start + 3600_001).toISOString() },
+    { ...enabled, RC19_STORAGE_DRIVE_PROBE_EXPIRES_AT: new Date(start).toISOString() },
+    { NODE_ENV: 'production', RC19_STORAGE_DRIVE_PROBE_ENABLED: 'true' },
+  ]) assert.equal(isOperationalStorageDriveProbeEnabled(env, start), false)
+  assert.equal(isOperationalStorageDriveProbeEnabled(enabled, Number.NaN), false)
+  const expired = {
+    ...enabled, RC19_STORAGE_DRIVE_PROBE_WINDOW_START: new Date(Date.now() - 120_000).toISOString(),
+    RC19_STORAGE_DRIVE_PROBE_EXPIRES_AT: new Date(Date.now() - 60_000).toISOString(),
+  }
+  let dbCalls = 0
+  const storageState = probeStorage(new Uint8Array())
+  const handler = createOperationalStorageDriveProbeHandler({
+    env: expired,
+    createClient: () => { dbCalls += 1; throw new Error('unexpected database call') },
+    resolveUser: async () => ({ id: 'admin-auth', systemPermission: 'admin', businessUserId: 'admin' }),
+    storage: storageState.storage as never,
+  })
+  for (const mode of ['metadata', 'upload_readback']) {
+    const response = await handler(new Request('https://example.test/api/internal/storage-drive-probe', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://example.test' },
+      body: JSON.stringify({ mode }),
+    }))
+    assert.equal(response.status, 404)
+    assert.deepEqual(await response.json(), { ok: false, error: { code: 'STORAGE_PROBE_DISABLED' } })
+  }
+  assert.equal(dbCalls, 0)
+  assert.equal(storageState.uploads, 0)
+  assert.equal(storageState.deletes, 0)
 })
 
 test('Drive probe is admin-only, feature-disabled by default, rate-limited, audited, readback-verified and cleaned up', async () => {

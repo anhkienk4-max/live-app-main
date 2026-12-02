@@ -49,6 +49,24 @@ const unavailable = () => Response.json({ ok: false, error: { code: 'STORAGE_PRO
   headers: { 'Cache-Control': 'no-store' },
 })
 
+/** A production probe must expire on the immutable deployment itself.
+ * Removing Vercel project env values only affects future deployments. */
+export function isOperationalStorageDriveProbeEnabled(
+  env: Record<string, string | undefined>,
+  now = Date.now(),
+): boolean {
+  if (env.RC19_STORAGE_DRIVE_PROBE_ENABLED !== 'true') return false
+  if (env.VERCEL_ENV !== 'production' && env.NODE_ENV !== 'production') return true
+  const startRaw = env.RC19_STORAGE_DRIVE_PROBE_WINDOW_START
+  const endRaw = env.RC19_STORAGE_DRIVE_PROBE_EXPIRES_AT
+  if (!startRaw || !endRaw || !Number.isFinite(now)) return false
+  const start = Date.parse(startRaw)
+  const end = Date.parse(endRaw)
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return false
+  if (new Date(start).toISOString() !== startRaw || new Date(end).toISOString() !== endRaw) return false
+  return end > start && end - start <= 60 * 60 * 1000 && now >= start && now < end
+}
+
 function safeErrorCode(error: unknown): string {
   const message = error instanceof Error ? error.message : ''
   return /^[A-Z][A-Z0-9_]{1,100}$/u.test(message) ? message : 'STORAGE_PROBE_FAILED'
@@ -76,7 +94,7 @@ export function createOperationalStorageDriveProbeHandler(dependencies: {
     }
     try {
       const actor = await requireRole(request, 'admin', dependencies.resolveUser)
-      if (env.RC19_STORAGE_DRIVE_PROBE_ENABLED !== 'true') return unavailable()
+      if (!isOperationalStorageDriveProbeEnabled(env)) return unavailable()
 
       const body = await readJsonBody(request, 4096)
       if (!body || typeof body !== 'object' || Array.isArray(body) || !('mode' in body)
