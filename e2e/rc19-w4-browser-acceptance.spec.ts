@@ -217,6 +217,8 @@ type BrowserObservation = {
   viewMode?: string
   successfulUiActions: number
   fixtureIdentity?: Record<string, string | number>
+  negativeAuthorizationTested?: boolean
+  negativeAuthorizationPassed?: boolean
   status?: string
   failure?: string
   testId?: string
@@ -505,6 +507,14 @@ function recordObservedUiAction() {
   if (activeObservation) activeObservation.successfulUiActions += 1
 }
 
+function recordNegativeAuthorization(passed: boolean) {
+  if (activeObservation) {
+    activeObservation.negativeAuthorizationTested = true
+    activeObservation.negativeAuthorizationPassed = passed
+  }
+  if (passed) observedAuthorization.rbac = true
+}
+
 test.beforeAll(async () => {
   if (!fs.existsSync(evidenceDir)) {
     fs.mkdirSync(evidenceDir, { recursive: true })
@@ -555,6 +565,8 @@ test.afterEach(async ({ page }, testInfo) => {
         auth_user_id: activeObservation.authUserId ?? null,
         business_user_id: activeObservation.businessUserId ?? null,
         authenticated: activeObservation.authenticated,
+        negative_authorization_tested: activeObservation.negativeAuthorizationTested === true,
+        negative_authorization_passed: activeObservation.negativeAuthorizationPassed === true,
         fixture_identity: activeObservation.fixtureIdentity ?? null,
         expected_routes: activeObservation.expectedRoutes,
         actual_routes: activeObservation.actualRoutes,
@@ -1390,6 +1402,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
   })
 
   test('D05: Workforce scope indicators enforce Member self-scope vs Leader scope banners', async ({ browser }) => {
+    const evidence: Record<string, string | number> = {}
     // 1. Member self-scope verification in isolated context
     await withAuthenticatedRole(browser, 'member', async (memberPage) => {
       await memberPage.goto('/workforce')
@@ -1398,6 +1411,21 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       const memberIndicator = memberPage.getByTestId('member-self-scope-indicator')
       await expect(memberIndicator).toBeVisible({ timeout: 20_000 })
       await expect(memberIndicator).toContainText(/Chế độ xem cá nhân|Personal Scope/i)
+      await expect(memberPage.getByTestId('leader-scope-indicator')).toHaveCount(0)
+      await expect.poll(async () => memberPage.evaluate(async () => {
+        const res = await fetch('/api/rbac/capabilities', { credentials: 'same-origin', cache: 'no-store' })
+        const body = await res.json().catch(() => null) as { ok?: boolean; role?: string } | null
+        return { status: res.status, ok: body?.ok, role: body?.role }
+      }), { timeout: 15_000 }).toEqual({ status: 200, ok: true, role: 'member' })
+      const memberPayrollStatus = await memberPage.evaluate(async () => {
+        const res = await fetch('/api/workforce/payroll?action=list_periods&page=1&page_size=20', { credentials: 'same-origin', cache: 'no-store' })
+        return res.status
+      })
+      expect(memberPayrollStatus).toBe(403)
+      evidence.member_business_user_id = SYNTHETIC_FIXTURES.actors.member.businessUserId
+      evidence.member_auth_user_id = SYNTHETIC_FIXTURES.actors.member.authUserId
+      evidence.member_capability_role = 'member'
+      evidence.member_payroll_denied = memberPayrollStatus
       recordObservedUiAction()
     })
 
@@ -1409,11 +1437,27 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       const leaderIndicator = leaderPage.getByTestId('leader-scope-indicator')
       await expect(leaderIndicator).toBeVisible({ timeout: 20_000 })
       await expect(leaderIndicator).toContainText(/Chế độ quản lý đội ngũ|Leader Scope/i)
+      await expect(leaderPage.getByTestId('member-self-scope-indicator')).toHaveCount(0)
+      await expect.poll(async () => leaderPage.evaluate(async () => {
+        const res = await fetch('/api/rbac/capabilities', { credentials: 'same-origin', cache: 'no-store' })
+        const body = await res.json().catch(() => null) as { ok?: boolean; role?: string } | null
+        return { status: res.status, ok: body?.ok, role: body?.role }
+      }), { timeout: 15_000 }).toEqual({ status: 200, ok: true, role: 'leader' })
+      const leaderPayrollStatus = await leaderPage.evaluate(async () => {
+        const res = await fetch('/api/workforce/payroll?action=list_periods&page=1&page_size=20', { credentials: 'same-origin', cache: 'no-store' })
+        return res.status
+      })
+      expect(leaderPayrollStatus).toBe(403)
+      evidence.leader_business_user_id = SYNTHETIC_FIXTURES.actors.leader.businessUserId
+      evidence.leader_auth_user_id = SYNTHETIC_FIXTURES.actors.leader.authUserId
+      evidence.leader_capability_role = 'leader'
+      evidence.leader_payroll_denied = leaderPayrollStatus
       recordObservedUiAction()
     })
 
-    observedAuthorization.rbac = true
-    recordCaseResult('D05', 'PASS', 'Verified Member self-scope and Leader scope indicators and canonical private.rc19_business_user_agency_memberships authorization.')
+    if (activeObservation) activeObservation.fixtureIdentity = { ...activeObservation.fixtureIdentity, ...evidence }
+    recordNegativeAuthorization(evidence.member_payroll_denied === 403 && evidence.leader_payroll_denied === 403)
+    recordCaseResult('D05', 'PASS', 'Scoped browser evidence: Member and Leader session identity, capability role, opposite scope control absent and actual payroll HTTP 403. Full replacement/concurrency D05 is separate.')
   })
 
   test('D06: Operational notes persistent draft survives tab switching without note loss', async ({ browser }) => {
