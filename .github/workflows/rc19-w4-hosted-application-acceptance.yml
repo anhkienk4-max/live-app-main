@@ -198,6 +198,7 @@ jobs:
           fi
           if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_LIFECYCLE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
             install -D tests/rc19-w4-combined-hosted-probe.integration.mjs "$app_dir/tests/rc19-w4-combined-hosted-probe.integration.mjs"
+            install -D tests/rc19-w4-combined-shift-boundary.mjs "$app_dir/tests/rc19-w4-combined-shift-boundary.mjs"
             if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
               install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
               install -D tests/rc19-w4-pass-swap-overnight.integration.mjs "$app_dir/tests/rc19-w4-pass-swap-overnight.integration.mjs"
@@ -1509,9 +1510,10 @@ jobs:
             fi
             export RC19_W4_TEMPORAL_APPLICATION_SHA="$EXPECTED_APPLICATION_SHA"
             if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
-              for checked_module in tests/rc19-w4-combined-hosted-probe.integration.mjs tests/rc19-w4-combined-payroll-browser.mjs tests/rc19-w4-combined-temporal-closure.mjs tests/rc19-w4-pass-swap-overnight.integration.mjs tests/rc19-w4-combined-strict-temporal-pass-swap.mjs; do
+              for checked_module in tests/rc19-w4-combined-hosted-probe.integration.mjs tests/rc19-w4-combined-shift-boundary.mjs tests/rc19-w4-combined-payroll-browser.mjs tests/rc19-w4-combined-temporal-closure.mjs tests/rc19-w4-pass-swap-overnight.integration.mjs tests/rc19-w4-combined-strict-temporal-pass-swap.mjs; do
                 node --check "$checked_module"
               done
+              node --test tests/rc19-w4-combined-shift-boundary.test.mjs
             fi
             export RC19_W4_TEMPORAL_EVIDENCE_DIR="$RUNNER_TEMP/rc19-w4-combined-evidence"
             mkdir -p "$RC19_W4_TEMPORAL_EVIDENCE_DIR"
@@ -1614,6 +1616,24 @@ jobs:
                   .strict_temporal.shift.id==.fixture.shift_id and (.strict_temporal.shift.segment_postgres_readback|length)==3 and
                   (.steps.daily_pass=="PASS" and .steps.segment_swap=="PASS" and .steps.prospective_temporal=="PASS") and
                   .strict_temporal.pass_swap.status=="PASS" and (.strict_temporal.pass_swap.segment_ids|sort)==(.fixture.segment_ids|sort) and
+                  (.strict_temporal.status_boundary.status_transition_receipts|length)==4 and
+                  .strict_temporal.status_boundary.status_transition_receipts[0].label=="BEFORE_PREPARATION" and
+                  .strict_temporal.status_boundary.status_transition_receipts[0].database_clock>=.strict_temporal.status_boundary.status_transition_receipts[0].registration_cutoff_at and
+                  .strict_temporal.status_boundary.status_transition_receipts[0].database_clock<.strict_temporal.status_boundary.status_transition_receipts[0].start_at and
+                  .strict_temporal.status_boundary.status_transition_receipts[0].assigned_segment_start_at==.strict_temporal.status_boundary.status_transition_receipts[0].start_at and
+                  .strict_temporal.status_boundary.status_transition_receipts[0].assigned_segment_end_at>.strict_temporal.status_boundary.status_transition_receipts[2].database_clock and
+                  .strict_temporal.status_boundary.status_transition_receipts[1].status=="preparing" and
+                  .strict_temporal.status_boundary.status_transition_receipts[1].database_clock<.strict_temporal.status_boundary.status_transition_receipts[1].start_at and
+                  (.strict_temporal.status_boundary.status_transition_receipts[2].status=="preparing" or .strict_temporal.status_boundary.status_transition_receipts[2].status=="live") and
+                  .strict_temporal.status_boundary.status_transition_receipts[2].database_clock>=.strict_temporal.status_boundary.status_transition_receipts[2].start_at and
+                  .strict_temporal.status_boundary.status_transition_receipts[2].database_clock<.strict_temporal.status_boundary.status_transition_receipts[2].assigned_segment_end_at and
+                  .strict_temporal.status_boundary.status_transition_receipts[3].status=="live" and
+                  .strict_temporal.status_boundary.status_transition_receipts[3].effective_status=="live" and
+                  all(.strict_temporal.status_boundary.status_transition_receipts[];
+                    .authenticated_member_readback.status==.status and
+                    .authenticated_member_readback.status_mode==.status_mode and
+                    .authenticated_member_readback.version==.version) and
+                  all(.strict_temporal.status_boundary.updates[];.status=="preparing" or .status=="live") and
                   .strict_temporal.pass_swap.positive_daily_pass.approved_before_cutoff==true and
                   (.strict_temporal.pass_swap.positive_daily_pass.operation_receipts|length)==3 and
                   all(.strict_temporal.pass_swap.positive_daily_pass.operation_receipts[];
@@ -1854,6 +1874,12 @@ jobs:
           code = api_code.group(1) if api_code else http_codes[0] if http_codes else (codes[0] if codes else ("BROWSER_" + browser_kind.group(1) if browser_kind else ("ERR_MODULE_NOT_FOUND" if "ERR_MODULE_NOT_FOUND" in raw else "UNRESOLVED")))
           result = {"status":"FAIL","full_06_05":False,"module_origin_sha":"4319d7bc0de0300fd8ea5f337a6f1e3cc64b89e4","exit_code":int(exit_code),"module_sha256":digest,"failure_stage":stage.group(1) if stage else "unresolved","safe_error_code":code,"browser_substage":browser_stages[-1] if browser_stages else None,"browser_failure_kind":browser_kind.group(1) if browser_kind else None,"raw_log_in_artifact":False}
           result['diagnostic']=diagnostic
+          status_match=re.search(r"COMBINED_TEMPORAL_STATUS_EVIDENCE (\{[^\n]*\})",raw)
+          if status_match:
+              try:
+                  status_evidence=json.loads(status_match.group(1))
+                  if isinstance(status_evidence,dict): result['status_evidence']=status_evidence
+              except (ValueError,TypeError): pass
           if diagnostic.get('assertion_code'): result['safe_error_code']=diagnostic['assertion_code']
           Path(output).write_text(json.dumps(result))
           PY

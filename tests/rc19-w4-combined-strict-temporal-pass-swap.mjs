@@ -57,23 +57,36 @@ export async function executeCombinedStrictTemporalPassSwap({
     const auth = await member.client.auth.getUser()
     assert.ifError(auth.error)
     assert.equal(auth.data.user?.id, member.authUserId, `COMBINED_STRICT_${label}_MEMBER_AUTH`)
-    const database = (await pool.query(`select id,status,status_mode,registration_cutoff_at,start_at,
-        clock_timestamp() as observed_at
-      from public.shifts where id=$1`, [shift.id])).rows[0]
+    const database = (await pool.query(`select shift.id,shift.status,shift.status_mode,shift.version,
+        shift.registration_cutoff_at,shift.start_at,shift.end_at,observed.observed_at,
+        observed.observed_at as database_clock,
+        case when shift.status_mode='auto' then
+          case when observed.observed_at>=shift.end_at then 'completed'
+            when observed.observed_at>=shift.start_at then 'live'
+            when observed.observed_at>=shift.registration_cutoff_at then 'preparing'
+            else 'scheduled' end
+          else shift.status end as effective_status
+      from public.shifts shift cross join lateral (select clock_timestamp() as observed_at)
+        observed where shift.id=$1`, [shift.id])).rows[0]
     assert.ok(database, `COMBINED_STRICT_${label}_SHIFT_POSTGRES_READBACK`)
     assert.ok(database.registration_cutoff_at, `COMBINED_STRICT_${label}_REGISTRATION_CUTOFF_REQUIRED`)
     assert.ok(['auto', 'manual'].includes(database.status_mode), `COMBINED_STRICT_${label}_STATUS_MODE_REQUIRED`)
     const memberRead = await member.client.from('shifts')
-      .select('id,status,status_mode,registration_cutoff_at,start_at')
+      .select('id,status,status_mode,version,registration_cutoff_at,start_at,end_at')
       .eq('id', shift.id).single()
     assert.ifError(memberRead.error)
     assert.equal(memberRead.data?.id, shift.id, `COMBINED_STRICT_${label}_MEMBER_SHIFT_READ`)
     assert.equal(memberRead.data?.status, database.status, `COMBINED_STRICT_${label}_MEMBER_STATUS_DIVERGENCE`)
     assert.equal(memberRead.data?.status_mode, database.status_mode, `COMBINED_STRICT_${label}_MEMBER_STATUS_MODE_DIVERGENCE`)
+    assert.equal(memberRead.data?.version, database.version, `COMBINED_STRICT_${label}_MEMBER_VERSION_DIVERGENCE`)
     assert.equal(Date.parse(memberRead.data?.registration_cutoff_at), Date.parse(database.registration_cutoff_at),
       `COMBINED_STRICT_${label}_MEMBER_REGISTRATION_CUTOFF_DIVERGENCE`)
     assert.equal(Date.parse(memberRead.data?.start_at), Date.parse(database.start_at),
       `COMBINED_STRICT_${label}_MEMBER_START_DIVERGENCE`)
+    assert.equal(Date.parse(memberRead.data?.end_at), Date.parse(database.end_at),
+      `COMBINED_STRICT_${label}_MEMBER_END_DIVERGENCE`)
+    assert.ok(['scheduled', 'preparing', 'live', 'completed'].includes(database.effective_status),
+      `COMBINED_STRICT_${label}_EFFECTIVE_STATUS_INVALID`)
     return {
       label,
       member_auth_user_id: auth.data.user.id,

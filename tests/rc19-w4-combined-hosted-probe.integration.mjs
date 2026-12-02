@@ -12,6 +12,7 @@ import { createClient } from '@supabase/supabase-js'
 import sharp from 'sharp'
 import { seedTemporalAgencyFixture } from './rc19-w4-temporal-agency-fixture.mjs'
 import { executeCombinedStrictTemporalPassSwap, combinedEndpointSeconds } from './rc19-w4-combined-strict-temporal-pass-swap.mjs'
+import { advanceStrictShiftToLive } from './rc19-w4-combined-shift-boundary.mjs'
 import { createAuthIdentity, isAuthBusinessIdentityConsistent, mapAuthIdentityToBusinessUser } from '../lib/auth/authIdentity.ts'
 import { createWorkforceActualHandler } from '../lib/server/workforceActualHandler.ts'
 import { createWorkforcePayrollHandler } from '../lib/server/workforcePayrollHandler.ts'
@@ -428,6 +429,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
   const expectedActualCount = temporalClosureRequested ? 5 : 3
   let executionStage = 'verify_runtime_identity'
   let assignmentSubstage = 'NOT_STARTED'
+  let strictTemporalPassSwapEvidence = null
+  let shiftStatusBoundaryEvidence = { observations: [] }
   let actorIdentities = {}
 
   try {
@@ -854,7 +857,6 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     assert.deepEqual(assignmentsAfterStale, assignmentsBeforeStale,
       'COMBINED_STALE_ASSIGNMENT_CHANGED_ROSTER_OR_VERSION')
     assignmentSubstage = 'ASSIGNMENT_EVIDENCE'
-    let strictTemporalPassSwapEvidence = null
     let k02Assignment = k02AssignmentPg.rows[0]
     let finalAssignmentsPg = { rows: allSegmentAssignmentsPg.rows }
     if (strictTemporalRequested) {
@@ -903,18 +905,82 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
 
     assignmentSubstage = 'SHIFT_READ_BEFORE_TRANSITION'
     if (strictTemporalRequested) {
-      executionStage = 'wait_for_real_shift_start'
-      await awaitDatabaseBoundary(Date.parse(staffingSegment.start_at), Date.parse(staffingSegment.end_at),
-        135 * 60_000 + 5_000)
+      executionStage = 'strict_temporal_prepare_before_real_shift_start'
+      shiftStatusBoundaryEvidence = await advanceStrictShiftToLive({
+        readSnapshot: async label => {
+          const database = (await pool.query(`select shift.id,shift.status,shift.status_mode,shift.version,
+              shift.registration_cutoff_at,shift.start_at,shift.end_at,observed.database_clock,
+              segment.start_at as assigned_segment_start_at,segment.end_at as assigned_segment_end_at,
+              case when shift.status_mode='auto' then
+                case when observed.database_clock>=shift.end_at then 'completed'
+                  when observed.database_clock>=shift.start_at then 'live'
+                  when observed.database_clock>=shift.registration_cutoff_at then 'preparing'
+                  else 'scheduled' end
+                else shift.status end as effective_status
+            from public.shifts shift
+            join public.shift_staffing_segments segment on segment.shift_id=shift.id and segment.id=$2
+            cross join lateral (select clock_timestamp() as database_clock) observed
+            where shift.id=$1`, [shift.id, staffingSegment.id])).rows[0]
+          assert.ok(database, `COMBINED_STRICT_${label}_POSTGRES_SHIFT_READBACK`)
+          const authenticated = await member.client.from('shifts')
+            .select('id,status,status_mode,version,registration_cutoff_at,start_at,end_at')
+            .eq('id', shift.id).single()
+          assert.ifError(authenticated.error)
+          assert.equal(authenticated.data?.id, shift.id, `COMBINED_STRICT_${label}_MEMBER_SHIFT_READ`)
+          for (const field of ['status', 'status_mode', 'version', 'registration_cutoff_at', 'start_at', 'end_at']) {
+            const pgValue = database[field]
+            const apiValue = authenticated.data?.[field]
+            assert.equal(field.endsWith('_at') ? Date.parse(apiValue) : apiValue,
+              field.endsWith('_at') ? Date.parse(pgValue) : pgValue,
+              `COMBINED_STRICT_${label}_MEMBER_${field.toUpperCase()}_DIVERGENCE`)
+          }
+          return {
+            label,
+            ...database,
+            database_clock: utcIso(database.database_clock),
+            registration_cutoff_at: utcIso(database.registration_cutoff_at),
+            start_at: utcIso(database.start_at),
+            end_at: utcIso(database.end_at),
+            assigned_segment_start_at: utcIso(database.assigned_segment_start_at),
+            assigned_segment_end_at: utcIso(database.assigned_segment_end_at),
+            authenticated_member_readback: authenticated.data,
+          }
+        },
+        updateStatus: async (status, expectedVersion) => {
+          const updated = await shiftRepository.update(shift.id, { status }, false, expectedVersion)
+          assert.ok(updated, `COMBINED_STRICT_SHIFT_${status.toUpperCase()}_TRANSITION_FAILED`)
+          return { shift_id: updated.id, status: updated.status, status_mode: updated.status_mode, version: updated.version }
+        },
+        awaitStartBoundary: async (startAt, endAt) => {
+          executionStage = 'wait_for_real_shift_start'
+          return awaitDatabaseBoundary(startAt, endAt, 124 * 60_000)
+        },
+        onSnapshot: snapshot => {
+          shiftStatusBoundaryEvidence.observations.push({
+            label: snapshot.label,
+            status: snapshot.status,
+            effective_status: snapshot.effective_status,
+            status_mode: snapshot.status_mode,
+            version: snapshot.version,
+            database_clock: snapshot.database_clock,
+            registration_cutoff_at: snapshot.registration_cutoff_at,
+            start_at: snapshot.start_at,
+            end_at: snapshot.end_at,
+            assigned_segment_start_at: snapshot.assigned_segment_start_at,
+            assigned_segment_end_at: snapshot.assigned_segment_end_at,
+          })
+        },
+      })
+    } else {
+      const shiftNow = await shiftRepository.getById(shift.id)
+      assert.ok(shiftNow, 'SHIFT_FIXTURE_READ_FAILED')
+      assignmentSubstage = 'SHIFT_PREPARE_TRANSITION'
+      let transitioned = await shiftRepository.update(shift.id, { status: 'preparing' }, false, shiftNow.version)
+      assert.ok(transitioned, 'SHIFT_FIXTURE_PREPARING_FAILED')
+      assignmentSubstage = 'SHIFT_LIVE_TRANSITION'
+      transitioned = await shiftRepository.update(shift.id, { status: 'live' }, false, transitioned.version)
+      assert.ok(transitioned, 'SHIFT_FIXTURE_LIVE_FAILED')
     }
-    const shiftNow = await shiftRepository.getById(shift.id)
-    assert.ok(shiftNow, 'SHIFT_FIXTURE_READ_FAILED')
-    assignmentSubstage = 'SHIFT_PREPARE_TRANSITION'
-    let transitioned = await shiftRepository.update(shift.id, { status: 'preparing' }, false, shiftNow.version)
-    assert.ok(transitioned, 'SHIFT_FIXTURE_PREPARING_FAILED')
-    assignmentSubstage = 'SHIFT_LIVE_TRANSITION'
-    transitioned = await shiftRepository.update(shift.id, { status: 'live' }, false, transitioned.version)
-    assert.ok(transitioned, 'SHIFT_FIXTURE_LIVE_FAILED')
     executionStage = 'authenticated_calendar_and_live_monitoring'
     const browserEvidence = await executeCalendarAndLiveBrowser({ member, outsider, shift, otherShiftId:otherImported.shift.id, shiftDate, marker,
       applicationSha: actualApplicationSha })
@@ -1917,6 +1983,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         job_started_at:new Date(Number(process.env.RC19_W4_ACCEPTANCE_JOB_STARTED_AT_MS)).toISOString(),
         fixture_clock_at:new Date(fixtureClock).toISOString(),runtime_health_checks:runtimeHealthChecks,
         shift:{id:shift.id,start_at:staffingSegment.start_at,end_at:scheduledEnd.toISOString(),segment_postgres_readback:segmentPgReadback.rows},
+        status_boundary:shiftStatusBoundaryEvidence,
         pass_swap:strictTemporalPassSwapEvidence,
         post_replacement_assignment_postgres_readback:postReplacementAssignmentReadback?.rows??[],
         replacement_transition:replacementLifecycleEvidence?{
@@ -1960,6 +2027,14 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       assertion_code:assertionCode,expected:safeScalar(error?.expected),actual:safeScalar(error?.actual),
       operator:/^[A-Za-z]{2,30}$/u.test(error?.operator??'')?error.operator:null,
       module_line:location?Number(location[1]):null}))
+    if (strictTemporalRequested) {
+      const eligibility = strictTemporalPassSwapEvidence?.scheduler_and_member_readback
+      console.error('COMBINED_TEMPORAL_STATUS_EVIDENCE '+JSON.stringify({
+        before_cutoff: eligibility?.before_two_hour_pass_cutoff?.postgres ?? null,
+        after_cutoff: eligibility?.after_two_hour_pass_cutoff?.postgres ?? null,
+        lifecycle_boundary: shiftStatusBoundaryEvidence.observations,
+      }))
+    }
     const apiFailure=String(error?.message??'').match(/COMBINED_[A-Z_]+_HTTP_[0-9]{3}:([A-Z][A-Z0-9_]{3,100})/u)
     if(apiFailure) console.error(`COMBINED_API_FAILURE:${apiFailure[1]}`)
     if (executionStage === 'multi_segment_concurrent_assignment_and_stale_rollback') {
