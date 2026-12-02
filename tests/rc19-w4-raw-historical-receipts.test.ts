@@ -51,3 +51,9 @@ test('legacy runner refuses missing raw evidence before runtime provisioning', (
   assert.notEqual(result.status,0)
   assert.match(result.stderr,/RAW_HISTORICAL_RECEIPTS_REQUIRED/)
 })
+
+test('stdin rejects unverified raw metadata without echoing content', () => {
+ const result=spawnSync('node',['scripts/rc19-w4-raw-historical-receipts.mjs','-'],{input:JSON.stringify(document),encoding:'utf8'})
+ assert.notEqual(result.status,0);assert.equal(result.stdout,'');assert.match(result.stderr,/RAW_HISTORICAL_RECEIPTS_REJECTED/)
+ assert.ok(!result.stderr.includes("parser's name"))
+})

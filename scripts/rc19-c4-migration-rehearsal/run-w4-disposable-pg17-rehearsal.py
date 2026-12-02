@@ -170,12 +170,13 @@ def main() -> int:
     raw_sha256 = os.environ.get("RC19_W4_RAW_HISTORICAL_RECEIPTS_SHA256", "")
     if len(raw_sha256) != 64 or any(c not in "0123456789abcdef" for c in raw_sha256):
         raise RuntimeError("REVIEWED_RAW_RECEIPT_ARTIFACT_SHA256_REQUIRED")
-    if hashlib.sha256(Path(raw_receipt_path).read_bytes()).hexdigest() != raw_sha256:
+    raw_receipt_bytes = sys.stdin.buffer.read() if raw_receipt_path == "-" else Path(raw_receipt_path).read_bytes()
+    if hashlib.sha256(raw_receipt_bytes).hexdigest() != raw_sha256:
         raise RuntimeError("RAW_RECEIPT_ARTIFACT_HASH_MISMATCH")
     verified_raw_receipt_sql = subprocess.run(
-        ["node", str(ROOT / "scripts/rc19-w4-raw-historical-receipts.mjs"), raw_receipt_path],
-        check=True, capture_output=True, text=True,
-    ).stdout
+        ["node", str(ROOT / "scripts/rc19-w4-raw-historical-receipts.mjs"), "-"],
+        input=raw_receipt_bytes, check=True, capture_output=True,
+    ).stdout.decode("utf-8")
     # Never overwrite the retained 2026-11-18 aggregate receipt.
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
     run_evidence_dir = Path(tempfile.mkdtemp(prefix="legacy-recheck-", dir=EVIDENCE_DIR))

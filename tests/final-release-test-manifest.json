@@ -277,6 +277,8 @@
     "tests/rc19-w4-payroll-browser-csv.test.ts",
     "tests/rc19-w4-production-cli-migration-runner.test.ts",
     "tests/rc19-w4-raw-historical-receipts.test.ts",
+    "tests/rc19-w4-retained-artifacts.test.ts",
+    "tests/rc19-w4-rollback-client-source.test.ts",
     "tests/rc19-w4-segment-aware-pass-swap-contract.test.ts",
     "tests/rc19-w4-segment-aware-pass-swap-frontend.test.ts",
     "tests/rc19-w4-staffing-conflict-api.test.ts",

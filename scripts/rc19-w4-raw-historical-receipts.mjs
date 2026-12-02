@@ -54,6 +54,6 @@ export function rawHistoricalReceiptSql(document, expected = OBSERVED_LEDGER) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // Raw SQL is consumed via a captured subprocess pipe; never print to CI logs.
-  try { process.stdout.write(rawHistoricalReceiptSql(JSON.parse(readFileSync(process.argv[2], 'utf8')))) }
+  try { process.stdout.write(rawHistoricalReceiptSql(JSON.parse(readFileSync(process.argv[2] === '-' ? 0 : process.argv[2], 'utf8')))) }
   catch { process.stderr.write('RAW_HISTORICAL_RECEIPTS_REJECTED\n'); process.exitCode = 1 }
 }
