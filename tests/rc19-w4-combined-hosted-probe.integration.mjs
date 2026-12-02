@@ -1362,8 +1362,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     const afterLiveShift = await shiftRepository.getById(shift.id)
     assert.ok(afterLiveShift, 'COMBINED_POST_MONITORING_SHIFT_REQUIRED')
     assert.equal(afterLiveShift.version, replacementVersion, 'COMBINED_POST_REPLACEMENT_VERSION_MISMATCH')
-    transitioned = await shiftRepository.update(shift.id, { status: 'completed' }, false, afterLiveShift.version)
-    assert.ok(transitioned, 'SHIFT_FIXTURE_COMPLETION_FAILED')
+    const completedShift = await shiftRepository.update(shift.id, { status: 'completed' }, false, afterLiveShift.version)
+    assert.ok(completedShift, 'SHIFT_FIXTURE_COMPLETION_FAILED')
 
     const actualHandler = createWorkforceActualHandler({
       client: () => service,

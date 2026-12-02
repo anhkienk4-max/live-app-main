@@ -13,6 +13,12 @@ const eslintConfig = defineConfig([
       "react-hooks/incompatible-library": "off",
     },
   },
+  {
+    // This long-running ESM probe must reject undeclared branch-local names
+    // before spending hours waiting for real staffing boundaries.
+    files: ["tests/rc19-w4-combined-hosted-probe.integration.mjs"],
+    rules: { "no-undef": "error" },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
