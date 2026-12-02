@@ -85,10 +85,13 @@ jobs:
           set -euo pipefail
           printf 'RC19_W4_ACCEPTANCE_JOB_STARTED_AT_MS=%s\n' "$(date +%s%3N)" >> "$GITHUB_ENV"
           case "$TARGETED_BATCH" in
-            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|NOTE_REVIEW_REASONS_ONLY|REMAINING_CONTRACTS_ONLY|REPORT_NOTE_SNAPSHOTS_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY) ;;
+            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|NOTE_REVIEW_REASONS_ONLY|REMAINING_CONTRACTS_ONLY|REPORT_NOTE_SNAPSHOTS_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY|SWAP_EXPIRY_CRON_ONLY) ;;
             *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
           esac
           [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
+          if [[ "$TARGETED_BATCH" == SWAP_EXPIRY_CRON_ONLY ]]; then
+            [[ "$RUN_BROWSER_UAT" == false && "$DIAGNOSTIC_BROWSER_UAT" == false && -z "$REQUESTED_BROWSER_GREP" && "$STRICT_TEMPORAL_ACCEPTANCE" == false ]] || { echo "::error::Cron delivery diagnostic forbids unrelated acceptance modes"; exit 1; }
+          fi
           if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == true ]]; then
             [[ "$DIAGNOSTIC_ONLY" == false && -z "$TARGETED_BATCH" && -z "$REQUESTED_BROWSER_GREP" &&
                "$RUN_BROWSER_UAT" == false && "$DIAGNOSTIC_BROWSER_UAT" == false ]] || {
@@ -828,8 +831,25 @@ jobs:
         working-directory: rc19-w4-application
         run: pnpm exec playwright install --with-deps chromium
 
+      - name: Verify fresh real PostgreSQL 17 expiry cron delivery
+        if: inputs.targeted_batch == 'SWAP_EXPIRY_CRON_ONLY'
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          probe=scripts/rc19-recovery/verify-rc19-expiry-cron.mjs
+          node --check "$probe"
+          node --test scripts/rc19-recovery/verify-rc19-expiry-cron.test.mjs
+          probe_exit=0
+          node "$probe" > "$RUNNER_TEMP/rc19-w4-expiry-cron.json" || probe_exit=$?
+          jq -e 'type=="object" and .expiry_business_acceptance==false and .production_authorized==false' "$RUNNER_TEMP/rc19-w4-expiry-cron.json" >/dev/null
+          jq --slurpfile evidence "$RUNNER_TEMP/rc19-w4-expiry-cron.json" '.steps.expiry_cron=$evidence[0]' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-expiry-cron-manifest.json"
+          mv "$RUNNER_TEMP/rc19-w4-expiry-cron-manifest.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+          jq -c '.steps.expiry_cron' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" >> "$GITHUB_STEP_SUMMARY"
+          [[ "$probe_exit" == 0 ]]
+          jq -e --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" '.status=="SCOPED_CRON_DELIVERY_PASS" and .runtime_marker==$marker and .new_run_observed==true and .scheduler_privileges_denied==true and .postgres_major==17' "$RUNNER_TEMP/rc19-w4-expiry-cron.json" >/dev/null
+
       - name: Verify disposable Storage upload, readback, and anonymous denial
-        if: inputs.diagnostic_only
+        if: inputs.diagnostic_only && inputs.targeted_batch != 'SWAP_EXPIRY_CRON_ONLY'
         run: |
           set -euo pipefail
           STORAGE_URL="$RC19_W4_RUNTIME_URL"
@@ -920,7 +940,7 @@ jobs:
           PY
 
       - name: Build and start Next.js against the marked disposable runtime
-        if: inputs.targeted_batch != 'SEGMENT_STAFFING_SCOPED_ONLY' && inputs.targeted_batch != 'SEGMENT_STAFFING_FAILED_FOUR_ONLY'
+        if: inputs.targeted_batch != 'SEGMENT_STAFFING_SCOPED_ONLY' && inputs.targeted_batch != 'SEGMENT_STAFFING_FAILED_FOUR_ONLY' && inputs.targeted_batch != 'SWAP_EXPIRY_CRON_ONLY'
         working-directory: rc19-w4-application
         env:
           # Workforce D-cases must exercise the real feature-gated UI on the
@@ -2622,7 +2642,7 @@ jobs:
             > "$RUNNER_TEMP/rc19-w4-app-artifact/lane01-acceptance.json"
 
       - name: Verify authenticated Realtime delivery against scoped synthetic shift
-        if: inputs.diagnostic_only && inputs.diagnostic_realtime
+        if: inputs.diagnostic_only && inputs.diagnostic_realtime && inputs.targeted_batch != 'SWAP_EXPIRY_CRON_ONLY'
         working-directory: rc19-w4-application
         run: |
           set -euo pipefail
@@ -2906,9 +2926,9 @@ jobs:
           value=json.loads(path.read_text()) if path.is_file() else {}
           result=fields(value,["application_sha","harness_sha","scope"])
           result["steps"]={}
-          for name in ("combined_lifecycle","swap_overnight","swap_supplements","swap_distinct_keys","rollback_swap","note_review","report_note","next"):
+          for name in ("combined_lifecycle","swap_overnight","swap_supplements","swap_distinct_keys","rollback_swap","note_review","report_note","next","expiry_cron"):
               item=value.get("steps",{}).get(name,{})
-              result["steps"][name]=fields(item,["status","failure_stage","safe_error_code","exit_code","reason","prior_run_id"])
+              result["steps"][name]=fields(item,["status","failure_stage","safe_error_code","exit_code","reason","prior_run_id","code","runtime_marker","new_run_observed","expiry_business_acceptance"])
               if isinstance(item.get("diagnostic"),dict):
                   result["steps"][name]["diagnostic"]=fields(item["diagnostic"],["stage","kind","assertion_code","expected","actual","operator","module_line"])
           supplement=value.get("steps",{}).get("swap_supplements",{}).get("evidence",{})
