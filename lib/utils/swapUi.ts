@@ -10,7 +10,7 @@ export type SwapUiActions = {
 }
 
 export type SwapStatusPresentation = {
-  label: SwapStatus
+  label: SwapStatus | 'swapExpired'
   tone: 'warning' | 'info' | 'success' | 'danger' | 'neutral'
 }
 
@@ -40,7 +40,25 @@ export function formatSegmentTimeRange(startAt?: string | null, endAt?: string |
   }
 }
 
-export function getSwapStatusPresentation(status: SwapStatus): SwapStatusPresentation {
+type SwapHistoryEvent = NonNullable<SwapRequest['approval_history']>[number]
+
+export function isSwapExpiryEvent(event: SwapHistoryEvent): boolean {
+  return event.action === 'cancelled' && event.actor_id === 'system'
+    && event.reason === 'SWAP_REQUEST_EXPIRED' && event.to_status === 'cancelled'
+}
+
+export function getSwapMutationRefreshCode(error: unknown): 'SWAP_REQUEST_EXPIRED' | 'STALE_WRITE' | 'SWAP_EXPIRY_ASSIGNMENT_UNRESOLVED' | null {
+  if (!(error instanceof Error)) return null
+  const code = 'code' in error ? error.code : undefined
+  for (const known of ['SWAP_REQUEST_EXPIRED', 'STALE_WRITE', 'SWAP_EXPIRY_ASSIGNMENT_UNRESOLVED'] as const) {
+    if (code === known || error.message === known) return known
+  }
+  return null
+}
+
+export function getSwapStatusPresentation(status: SwapStatus, history?: SwapRequest['approval_history']): SwapStatusPresentation {
+  const lastEvent = history?.at(-1)
+  if (status === 'cancelled' && lastEvent && isSwapExpiryEvent(lastEvent)) return { label: 'swapExpired', tone: 'danger' }
   if (status === 'pending') return { label: status, tone: 'warning' }
   if (status === 'accepted') return { label: status, tone: 'info' }
   if (status === 'approved' || status === 'completed') return { label: status, tone: 'success' }

@@ -71,7 +71,9 @@ function requestError(op: string, e: SupabaseErrorShape): SwapRequestError {
     ? 'STALE_WRITE'
     : message.includes('EXPECTED_VERSION_REQUIRED')
       ? 'EXPECTED_VERSION_REQUIRED'
-      : e.code || 'SWAP_REQUEST_FAILED'
+      : message === 'SWAP_REQUEST_EXPIRED' || message === 'SWAP_EXPIRY_ASSIGNMENT_UNRESOLVED'
+        ? message
+        : e.code || 'SWAP_REQUEST_FAILED'
   return new SwapRequestError(message, code)
 }
 export function swapFromRow(row: NullableSwapRow): SwapRequest {

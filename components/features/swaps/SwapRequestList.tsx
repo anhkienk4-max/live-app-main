@@ -19,7 +19,7 @@ import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { useShiftChangeRefresh } from '@/lib/hooks/useShiftChangeRefresh'
 import { useTranslation, type TranslationKey } from '@/lib/i18n'
 import { downloadSwapRequestTemplate, exportSwapsToExcel } from '@/lib/utils/excelUtils'
-import { getSwapUiActions, getSwapStatusPresentation } from '@/lib/utils/swapUi'
+import { getSwapUiActions, getSwapStatusPresentation, getSwapMutationRefreshCode } from '@/lib/utils/swapUi'
 import { deriveSwapAttention } from '@/lib/ui/operational-attention'
 import { formatShiftTimeRange } from '@/lib/utils/shiftUtils'
 import { MobileActionMenu } from '@/components/ui/mobile-action-menu'
@@ -151,7 +151,9 @@ export function SwapRequestList() {
       toast({ title: t('success'), description: t(action === 'approve' ? 'approved' : action === 'accept' ? 'accepted' : 'rejected'), variant: 'success' })
       await loadData()
     } catch (error) {
-      toast({ title: t('error'), description: error instanceof Error ? error.message : t('validationError'), variant: 'destructive' })
+      const refreshCode = getSwapMutationRefreshCode(error)
+      toast({ title: t('error'), description: refreshCode === 'SWAP_REQUEST_EXPIRED' ? t('swapExpired') : error instanceof Error ? error.message : t('validationError'), variant: 'destructive' })
+      if (refreshCode) await loadData()
     } finally { setReviewingId(null) }
   }
 
@@ -173,7 +175,12 @@ export function SwapRequestList() {
       setCancelTarget(null)
       await loadData()
     } catch (error) {
-      toast({ title: t('error'), description: error instanceof Error ? error.message : t('validationError'), variant: 'destructive' })
+      const refreshCode = getSwapMutationRefreshCode(error)
+      toast({ title: t('error'), description: refreshCode === 'SWAP_REQUEST_EXPIRED' ? t('swapExpired') : error instanceof Error ? error.message : t('validationError'), variant: 'destructive' })
+      if (refreshCode) {
+        setCancelTarget(null)
+        await loadData()
+      }
       throw error
     }
   }
@@ -260,7 +267,7 @@ export function SwapRequestList() {
       const shift = shiftById.get(swap.shift_id)
       if (!shift) return null
       const actions = getSwapUiActions(swap, currentUser)
-      const statusPresentation = getSwapStatusPresentation(swap.status)
+      const statusPresentation = getSwapStatusPresentation(swap.status, swap.approval_history)
       const attentionItems = deriveSwapAttention({swapId:swap.id,status:swap.status,actorHasValidAction:actions.showAccept || actions.showCounterpartReject || actions.showApprove || actions.showReviewerReject})
       return <tr key={swap.id} className="border-t border-slate-100 align-top hover:bg-slate-50/70">
         <td className="max-w-[280px] px-3 py-2.5"><button type="button" onClick={()=>setSelectedSwap(swap)} title={shift.title} className="block max-w-full truncate text-left font-semibold text-primary">{shift.title}</button><p title={swap.id} className="max-w-[220px] truncate text-[10px] text-muted-foreground">{swap.id}</p><p className="mt-1 text-[10px]">{shift.date} / {formatShiftTimeRange(shift)}</p><p className="max-w-[230px] truncate text-[10px] text-muted-foreground" title={`${shift.studio || ''} / ${nameFor(brands,shift.brand_id)} / ${nameFor(platforms,shift.platform_id)} / ${nameFor(campaigns,shift.campaign_id)}`}>{shift.studio || '—'} / {nameFor(platforms,shift.platform_id)}</p></td>

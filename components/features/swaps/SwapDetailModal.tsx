@@ -10,7 +10,7 @@ import { CheckCircle, XCircle, Clock, User as UserIcon, Calendar, Briefcase } fr
 
 import { formatShiftTimeRange } from '@/lib/utils/shiftUtils'
 import { useTranslation } from '@/lib/i18n'
-import { getSwapStatusPresentation } from '@/lib/utils/swapUi'
+import { getSwapStatusPresentation, isSwapExpiryEvent } from '@/lib/utils/swapUi'
 
 interface SwapDetailModalProps {
   open: boolean
@@ -47,7 +47,7 @@ export function SwapDetailModal({
 }: SwapDetailModalProps) {
 
   const { t } = useTranslation()
-  const statusPresentation = getSwapStatusPresentation(swap.status)
+  const statusPresentation = getSwapStatusPresentation(swap.status, swap.approval_history)
   const getBrandName = (id: string) => brands.find(b => b.id === id)?.name || 'Unknown'
   const getBrandColor = (id: string) => brands.find(b => b.id === id)?.color || '#2563EB'
   const getPlatformName = (id: string) => platforms.find(p => p.id === id)?.name || 'Unknown'
@@ -235,7 +235,7 @@ export function SwapDetailModal({
             <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold"><Clock className="h-4 w-4" />Timeline</h3>
             {swap.approval_history?.length ? swap.approval_history.map((event, index) => (
               <div key={index} className="border-l pl-3 pb-3 text-xs">
-                <p className="font-medium">{event.action} / {event.from_status || '—'} / {event.to_status || '—'}</p>
+                <p className="font-medium">{isSwapExpiryEvent(event) ? t('swapExpired') : event.action} / {event.from_status || '—'} / {event.to_status || '—'}</p>
                 <p className="mt-1 text-muted-foreground">{format(new Date(event.at), 'dd/MM/yyyy HH:mm')} / {event.actor_id === requester.id ? requester.full_name : event.actor_id === newHost?.id ? newHost.full_name : event.actor_id}</p>
                 {event.notes && <p className="mt-1 whitespace-pre-wrap">{event.notes}</p>}
               </div>
