@@ -2767,12 +2767,12 @@ async function main() {
         negative_authorization: { tested: true, passed: true } }
     })
   caseResults.push({ case_id: 'pass-swap-expiry', actor: 'Synthetic requester/candidate/Leader',
-    expected: 'Do not introduce an expiry status, deadline, or post-start transition until the Owner approves that policy.',
-    actual: { rpc_code: 'POLICY_PENDING' },
+    expected: 'PASS expires at exact source segment start; Exchange at the earlier segment start; unapproved expiry leaves roster unchanged (Owner #93 comment 7337940275).',
+    actual: { rpc_code: 'EXPIRY_RUNTIME_ACCEPTANCE_PENDING' },
     database_readback: { status: 'not_run', matches_expected: false },
     negative_authorization: { tested: false, passed: false },
-    evidence_scope: 'Issue #93 Owner clarification approves Daily 2-hour and Campaign 24-hour request timing, but leaves expiry and post-start behavior pending; no transition policy is inferred.',
-    started_at: new Date().toISOString(), completed_at: new Date().toISOString(), status: 'BLOCKED' })
+    evidence_scope: 'Owner policy approved; canonical forward expiry implementation requires actual authenticated PG17 lifecycle, concurrency, receipt and scheduler acceptance.',
+    started_at: new Date().toISOString(), completed_at: new Date().toISOString(), status: 'NOT RUN' })
   await executeCase('delta-d04-standalone-incident-workflow', 'Authenticated Admin and scoped actors',
     'Actual record/review/correction without replacement for all operational roles, overnight business date, unknown late minutes, immutable notes, idempotency and no roster/payroll changes.', async () => {
       const clock = JSON.parse(readDatabase(databaseContainer, `SELECT json_build_object('date',((statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-1)::text,'now',statement_timestamp())::text`))

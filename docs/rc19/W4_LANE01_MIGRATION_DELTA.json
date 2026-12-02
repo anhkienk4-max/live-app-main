@@ -11,9 +11,9 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 160,
+    "canonical_migration_count": 161,
     "duplicate_versions": 0,
-    "delta_migration_count": 11,
+    "delta_migration_count": 12,
     "delta_migrations": [
       {
         "version": "20261129074442",
@@ -169,6 +169,20 @@
         "transactional": true,
         "historical_file_modified": false,
         "acceptance": "Pre-start preparing eligibility, exact cutoff and real-time exchange; all nine retired mutation overloads remain denied, receipt entrypoint retained. Exact disposable runtime pending."
+      },
+      {
+        "version": "20261202073805",
+        "file": "supabase/migrations/20261202073805_rc19_w4_swap_segment_expiry.sql",
+        "size_bytes": 8851,
+        "git_blob": "e64afe8f41008abc2ec279b44c3e447a2838ff1b",
+        "sha256": "ea679bdb2678162ff6ea3fd38e8cfdef4597b71978ed5b1f3d03e9199a55f1a5",
+        "dependencies_before": [
+          "20261126150000_rc19_w4_segment_aware_pass_swap",
+          "20261127100000_rc19_w4_segment_aware_swap_receipts"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Owner-approved segment expiry guard and scheduler; actual PG17/Auth acceptance pending."
       }
     ]
   },

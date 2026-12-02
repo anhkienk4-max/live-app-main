@@ -282,6 +282,7 @@
     "tests/rc19-w4-storage-drive-probe-cleanup.test.ts",
     "tests/rc19-w4-swap-brand-security-postgres17.test.ts",
     "tests/rc19-w4-swap-brand-security.test.ts",
+    "tests/rc19-w4-swap-expiry.test.ts",
     "tests/rc19-w4-swap-lifecycle-contract.test.ts",
     "tests/rc19-w4-swap-receipt-contract.test.ts",
     "tests/rc19-w4-swap-recovery-fixture.test.ts",

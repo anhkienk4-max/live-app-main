@@ -351,6 +351,14 @@
       "statement_count": 24,
       "statement_array_json_sha256": "0f1d1437fd9f0a599a22ca746df08bab3412dc42693e7c620615a54044b8d70a",
       "expected_array_dims": "[1:24]"
+    },
+    {
+      "version": "20261202073805",
+      "file": "supabase/migrations/20261202073805_rc19_w4_swap_segment_expiry.sql",
+      "source_sha256": "ea679bdb2678162ff6ea3fd38e8cfdef4597b71978ed5b1f3d03e9199a55f1a5",
+      "statement_count": 15,
+      "statement_array_json_sha256": "6c361861eb8698a73359e1abc6e0bb2050efd776fbe8853f0ccfad5f8602b61b",
+      "expected_array_dims": "[1:15]"
     }
   ],
   "actual_historical_receipt_pair_comparison": "BLOCKED_MISSING_MATCHING_RAW_130_ROW_PAIR",
