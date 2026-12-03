@@ -91,8 +91,8 @@
   "local_source_hashes_received": true,
   "original_recovery_manifest_received": false,
   "escrow_status": "OWNER_CONFIRMED_SEPARATE_NOT_ACCESSED",
-  "decryption_executed": false,
-  "restore_verified": false,
+  "decryption_executed": true,
+  "restore_verified": true,
   "full_01_03": false,
   "full_07_06": false,
   "full_05_20": false,
@@ -122,6 +122,17 @@
     "manifest_loss_root_cause": "finalizeManifest awaits upload before writing local manifest; rejected OAuth request loses in-memory restore result",
     "restore_sequence_scope": "source order only; not actual prior restore parity PASS",
     "verify_only_module": "scripts/rc19-recovery/verify-existing-owner-backup.mjs",
-    "verify_only_runtime_status": "NOT_RUN_REQUIRES_OWNER_LOCAL_ESCROW"
-  }
+    "verify_only_runtime_status": "OWNER_LOCAL_SCOPED_ARCHIVE_RESTORE_PASS"
+  },
+  "decryption_environment": "OWNER_LOCAL_RAM_PG17",
+  "cloud_decryption_executed": false,
+  "restore_verification_scope": "ARCHIVE_ONLY; NOT FULL SOURCE DATA PARITY OR HISTORICAL UPGRADE",
+  "archive_only_restore_receipt": {
+    "path": "docs/rc19/W4_EXISTING_BACKUP_RESTORE_RECEIPT_20261203.json",
+    "sha256": "3e2b511616f9cf69e829719a84a3c5d8213a1866e5ea50ab10a5eb1512448c7e",
+    "drive_file_id": "1C9-DQFnh_aIHOOsl3GPpmMyoPxHVYaZ1",
+    "runtime_marker": "rc19-owner-archive-0NzAPN"
+  },
+  "current_source_full_row_ledger_hash_parity": true,
+  "ledger_comparison_receipt": "docs/rc19/W4_BACKUP_LEDGER_PARITY_20261203.json"
 }
