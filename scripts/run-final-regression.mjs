@@ -4,9 +4,16 @@ import { spawn } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
 
 const manifest = JSON.parse(readFileSync('tests/final-release-test-manifest.json', 'utf8'))
-const inventory = readdirSync('tests').filter(name => /\.test\.(ts|tsx)$/.test(name))
+const testNames = readdirSync('tests')
+// Standalone MJS contracts can be explicitly required by this gate; other MJS
+// integration/diagnostic suites retain their dedicated execution boundaries.
+const requiredStandaloneTests = ['rc19-existing-owner-backup-verifier.test.mjs']
+for (const name of requiredStandaloneTests) {
+  assert.ok(testNames.includes(name), `Required standalone regression missing: ${name}`)
+}
+const inventory = testNames.filter(name => /\.test\.(ts|tsx)$/.test(name) || requiredStandaloneTests.includes(name))
   .sort().map(name => `tests/${name}`)
-assert.deepEqual([...manifest.node_test_files].sort(), inventory, 'Release manifest must include every TS/TSX test file')
+assert.deepEqual([...manifest.node_test_files].sort(), inventory, 'Release manifest must include every TS/TSX test and required standalone MJS contract')
 const persistedE2e = 'tests/rc19-c511-persisted-e2e.test.ts'
 const isolatedRuntimeEnv = [
   'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_URL', 'SUPABASE_SECRET_KEY',
