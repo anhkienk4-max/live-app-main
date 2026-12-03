@@ -107,9 +107,21 @@
   "backup_source_pipeline_review": {
     "wrapper_only": true,
     "node_dependency": "create-verified-prod-117-encrypted-backup.mjs",
-    "node_dependency_received": false,
+    "node_dependency_received": true,
     "reuse_requires_original_recovery_manifest": true,
     "reuse_requires_distinct_output_directory": true,
-    "restore_sequence_verified": false
+    "restore_sequence_verified": true,
+    "node_dependency_sha256": "f1ef4bb9dde38ea4a9c5b0f0aa010f9863336a67ac8354ef22e9cbacfc8d3609",
+    "source_execution_order": [
+      "archive_creation",
+      "local_ram_restore_and_readback",
+      "ram_cleanup",
+      "drive_upload",
+      "manifest_write"
+    ],
+    "manifest_loss_root_cause": "finalizeManifest awaits upload before writing local manifest; rejected OAuth request loses in-memory restore result",
+    "restore_sequence_scope": "source order only; not actual prior restore parity PASS",
+    "verify_only_module": "scripts/rc19-recovery/verify-existing-owner-backup.mjs",
+    "verify_only_runtime_status": "NOT_RUN_REQUIRES_OWNER_LOCAL_ESCROW"
   }
 }
