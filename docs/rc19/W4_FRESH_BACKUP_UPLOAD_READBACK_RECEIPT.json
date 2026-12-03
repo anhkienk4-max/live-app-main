@@ -20,10 +20,11 @@
         "user:owner"
       ],
       "download_sha256_matches_provider": true,
-      "local_source_sha256_matches": null,
+      "local_source_sha256_matches": true,
       "download_sha256": "c196a818dd7809fe583236c9f18ad235a42e8c4d49b518f6569d9a598d1e24a1",
       "parent_matches": true,
-      "permission_metadata_owner_only": true
+      "permission_metadata_owner_only": true,
+      "owner_uploaded_source_sha256": "c196a818dd7809fe583236c9f18ad235a42e8c4d49b518f6569d9a598d1e24a1"
     },
     {
       "name": "02-full-database-117.sql.gz.gpg",
@@ -39,10 +40,11 @@
         "user:owner"
       ],
       "download_sha256_matches_provider": true,
-      "local_source_sha256_matches": null,
+      "local_source_sha256_matches": true,
       "download_sha256": "e88fceb635ce57c48ab8b1f48a3d612937b4257eb08750cc6d82306dd46591b0",
       "parent_matches": true,
-      "permission_metadata_owner_only": true
+      "permission_metadata_owner_only": true,
+      "owner_uploaded_source_sha256": "e88fceb635ce57c48ab8b1f48a3d612937b4257eb08750cc6d82306dd46591b0"
     },
     {
       "name": "03-default-acl-and-event-triggers-post.sql.gz.gpg",
@@ -58,10 +60,11 @@
         "user:owner"
       ],
       "download_sha256_matches_provider": true,
-      "local_source_sha256_matches": null,
+      "local_source_sha256_matches": true,
       "download_sha256": "0515e19757605af732d7039293ffe4259fe54a5d512a18c22d13838fd93da2a4",
       "parent_matches": true,
-      "permission_metadata_owner_only": true
+      "permission_metadata_owner_only": true,
+      "owner_uploaded_source_sha256": "0515e19757605af732d7039293ffe4259fe54a5d512a18c22d13838fd93da2a4"
     },
     {
       "name": "04-supabase-storage-objects.tar.gz.gpg",
@@ -77,14 +80,15 @@
         "user:owner"
       ],
       "download_sha256_matches_provider": true,
-      "local_source_sha256_matches": null,
+      "local_source_sha256_matches": true,
       "download_sha256": "704215e75c15a924c63210ed2126eea10ae0d1f0d25e28fc58f76ced8a490d23",
       "parent_matches": true,
-      "permission_metadata_owner_only": true
+      "permission_metadata_owner_only": true,
+      "owner_uploaded_source_sha256": "704215e75c15a924c63210ed2126eea10ae0d1f0d25e28fc58f76ced8a490d23"
     }
   ],
   "backup_source_pipeline_sha256": "e6dffdcc265b28f5bb78f1ecd5bf39ba0fd4606f1a40678e7f51526e34399a24",
-  "local_source_hashes_received": false,
+  "local_source_hashes_received": true,
   "original_recovery_manifest_received": false,
   "escrow_status": "OWNER_CONFIRMED_SEPARATE_NOT_ACCESSED",
   "decryption_executed": false,
@@ -96,5 +100,16 @@
   "full_G11": false,
   "production_mutation": false,
   "credentials_included": false,
-  "total_ciphertext_bytes": 15025604
+  "total_ciphertext_bytes": 15025604,
+  "local_source_hash_evidence": "Owner PowerShell SHA256 screenshot and independently hashed Owner-uploaded encrypted archives; all four equal existing Drive download hashes",
+  "backup_source_pipeline_received": true,
+  "backup_source_pipeline_sha256_verified": true,
+  "backup_source_pipeline_review": {
+    "wrapper_only": true,
+    "node_dependency": "create-verified-prod-117-encrypted-backup.mjs",
+    "node_dependency_received": false,
+    "reuse_requires_original_recovery_manifest": true,
+    "reuse_requires_distinct_output_directory": true,
+    "restore_sequence_verified": false
+  }
 }
