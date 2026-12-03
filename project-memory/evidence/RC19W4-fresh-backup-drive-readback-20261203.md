@@ -1,0 +1,11 @@
+# Fresh encrypted backup transport readback — 03 Dec 2026
+
+Scope: actual connected Google Drive encrypted-file metadata and full ciphertext download verification. No decryption or database restore was performed. No full backup freshness/recovery, historical upgrade or G11 application-OAuth acceptance is claimed.
+
+Existing folder:168iIkmPqQOo3BHnWo7qUs6tBX9Zvo_gt. Owner uploaded exactly four archive files. Each resource's observed parent is exactly this folder, shared=false, permissions=user:owner only. Downloaded sizes and locally computed SHA256 match Drive's SHA256 metadata for all four. Files remain encrypted in private untracked attachments, never in Git/Actions artifacts. Local Owner ciphertext hashes have not yet been supplied, so end-to-end source hash comparison remains pending.
+
+Transport receipt: docs/rc19/W4_FRESH_BACKUP_UPLOAD_READBACK_RECEIPT.json. A supplementary JSON copy was uploaded as fresh-backup-upload-readback-20261203.json, Drive ID1iMYzyJ8e7vmVkW_-zC5UkkKibdxL3ECf, owner-only, exact parent verified. Its3729 bytes/SHA2566598014fdc091f06a4dcff19dde77ac476cb3d654471f61e4c3db1ff4214775f match the local receipt. This is not the missing original recovery manifest. Archive names, Drive IDs, exact bytes and hashes are in that receipt. Aggregate ciphertext bytes15025604.
+
+The source pipeline hash in the receipt is Owner-provided from local preflight, not independently fetched source. The actual original.ps1 remains on Windows and has not been supplied in Cloud. The pipeline reported Drive authentication failure after creating four nontrivial archives, but that does not establish which restore steps completed or that a restore passed. The original recovery/manifest JSON is still absent. Keep the same archive set; recover verification/manifest by reviewing the original source and using existing archives, without another Production dump.
+
+Remaining: compare all four local Owner SHA256s; obtain sanitized pipeline source and original/new recovery proof; verify escrow and actual isolated restore, full-row ledger/statement arrays/Auth/catalog/Storage parity; execute current forward plan and receipt-aware recovery as authorized. Master47/66 remains unchanged. No new backup, public share/ACL change, Production mutation, deployment or main merge.
