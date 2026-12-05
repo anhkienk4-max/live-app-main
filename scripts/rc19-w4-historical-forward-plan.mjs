@@ -115,15 +115,17 @@ export const HISTORICAL_BASELINE_EXACT = Object.freeze({
   "auth_column_count": 275,
   "auth_columns_sha256": "50be0f9651c62306b9004b2f788cd8316cdcde18ed1296e33a989171e2880051"
 })
+// Stable catalog deparsing and ordering across managed and restored PG17.
+export const HISTORICAL_BASELINE_EXACT_PGOPTIONS = '-c search_path=pg_catalog -c TimeZone=UTC'
 export const HISTORICAL_BASELINE_EXACT_SQL = `SELECT jsonb_build_object(
   'receipts', (SELECT count(*) FROM supabase_migrations.schema_migrations),
   'latest', (SELECT max(version) FROM supabase_migrations.schema_migrations),
-  'full_row_json_sha256', (SELECT encode(sha256(convert_to(jsonb_agg(to_jsonb(m) ORDER BY version)::text,'UTF8')),'hex') FROM supabase_migrations.schema_migrations m),
-  'full_row_dims_sha256', (SELECT encode(sha256(convert_to(jsonb_agg(jsonb_build_object('row',to_jsonb(m),'statement_array_dims',array_dims(m.statements)) ORDER BY version)::text,'UTF8')),'hex') FROM supabase_migrations.schema_migrations m),
+  'full_row_json_sha256', (SELECT encode(sha256(convert_to(jsonb_agg(to_jsonb(m) ORDER BY version COLLATE "C")::text,'UTF8')),'hex') FROM supabase_migrations.schema_migrations m),
+  'full_row_dims_sha256', (SELECT encode(sha256(convert_to(jsonb_agg(jsonb_build_object('row',to_jsonb(m),'statement_array_dims',array_dims(m.statements)) ORDER BY version COLLATE "C")::text,'UTF8')),'hex') FROM supabase_migrations.schema_migrations m),
   'auth_versions_count', (SELECT count(*) FROM auth.schema_migrations),
-  'auth_versions_sha256', (SELECT encode(sha256(convert_to(jsonb_agg(version ORDER BY version)::text,'UTF8')),'hex') FROM auth.schema_migrations),
+  'auth_versions_sha256', (SELECT encode(sha256(convert_to(jsonb_agg(version ORDER BY version COLLATE "C")::text,'UTF8')),'hex') FROM auth.schema_migrations),
   'auth_column_count', (SELECT count(*) FROM information_schema.columns WHERE table_schema='auth'),
-  'auth_columns_sha256', (SELECT encode(sha256(convert_to(jsonb_agg(to_jsonb(c) ORDER BY c.table_name,c.ordinal_position)::text,'UTF8')),'hex') FROM (SELECT table_name,column_name,ordinal_position,data_type,udt_schema,udt_name,is_nullable,column_default,is_identity,identity_generation,is_generated,generation_expression,character_maximum_length,numeric_precision,numeric_scale,datetime_precision FROM information_schema.columns WHERE table_schema='auth') c)
+  'auth_columns_sha256', (SELECT encode(sha256(convert_to(jsonb_agg(to_jsonb(c) ORDER BY c.table_name COLLATE "C",c.ordinal_position)::text,'UTF8')),'hex') FROM (SELECT table_name,column_name,ordinal_position,data_type,udt_schema,udt_name,is_nullable,column_default,is_identity,identity_generation,is_generated,generation_expression,character_maximum_length,numeric_precision,numeric_scale,datetime_precision FROM information_schema.columns WHERE table_schema='auth') c)
 )::text;`
 
 export function assertHistoricalExactBaseline(actual) {

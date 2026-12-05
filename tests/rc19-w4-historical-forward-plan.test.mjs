@@ -2,7 +2,7 @@ import { bindHistoricalSerialization } from '../scripts/rc19-w4-ledger-transitio
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { buildHistoricalForwardPlan, assertHistoricalRunnerCoverage, assertHistoricalBaselineVersions, assertRetainedRuntimeSource, assessLegacyRehearsal, assertHistoricalBaselineDigest, HISTORICAL_BASELINE_EXACT, HISTORICAL_BASELINE_EXACT_SQL, assertHistoricalExactBaseline } from '../scripts/rc19-w4-historical-forward-plan.mjs'
+import { buildHistoricalForwardPlan, assertHistoricalRunnerCoverage, assertHistoricalBaselineVersions, assertRetainedRuntimeSource, assessLegacyRehearsal, assertHistoricalBaselineDigest, HISTORICAL_BASELINE_EXACT, HISTORICAL_BASELINE_EXACT_SQL, HISTORICAL_BASELINE_EXACT_PGOPTIONS, assertHistoricalExactBaseline } from '../scripts/rc19-w4-historical-forward-plan.mjs'
 const row = (version, order, prev) => ({version, file:`supabase/migrations/${version}_fixture.sql`, sha256:'a'.repeat(64),git_blob:'b'.repeat(40),execution_order:order,previous_ordered_version:prev})
 const fixture=()=>({schema:'rc19-w4-historical-upgrade-inventory/v1',production_authorized:false,full_05_20:false,historical_upgrade:'BLOCKED',production_observation:{production_receipts:2,versions:['20261110000000','20261111200000'],latest_receipt:'20261111200000'},aliases:['20261101000000'],fresh_runtime:{bridge_versions:['20261102000000']},forward:[row('20261112000000',1,null),row('20261124000000',2,'20261112000000')],counts:{forward:2,expected_ledger_after_forward_if_baseline_unchanged:4}})
 test('ordered full plan preserves scope',()=>{const p=buildHistoricalForwardPlan(fixture());assert.equal(p.files.length,2);assert.equal(p.expected_receipts,4);assert.equal(p.production_authorized,false);assert.equal(p.historical_upgrade,'BLOCKED')})
@@ -95,4 +95,12 @@ test('every independently observed exact baseline field is required before forwa
   const runner = readFileSync(new URL('../scripts/rc19-c4-migration-rehearsal/run-production-supabase-cli-migrations.mjs', import.meta.url), 'utf8')
   assert.ok(runner.indexOf('historicalExactBaseline = assertHistoricalExactBaseline(') > 0)
   assert.ok(runner.indexOf('historicalExactBaseline = assertHistoricalExactBaseline(') < runner.indexOf('const tempWorkdir = mkdtempSync('))
+})
+
+
+test('exact baseline uses stable catalog rendering and ordering without changing expected hashes', () => {
+  assert.equal(HISTORICAL_BASELINE_EXACT_PGOPTIONS, '-c search_path=pg_catalog -c TimeZone=UTC')
+  assert.equal((HISTORICAL_BASELINE_EXACT_SQL.match(/COLLATE "C"/g) ?? []).length, 4)
+  const runner = readFileSync(new URL('../scripts/rc19-c4-migration-rehearsal/run-production-supabase-cli-migrations.mjs', import.meta.url), 'utf8')
+  assert.ok(runner.includes('PGOPTIONS: HISTORICAL_BASELINE_EXACT_PGOPTIONS'))
 })

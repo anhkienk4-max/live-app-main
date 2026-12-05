@@ -29,7 +29,7 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildHistoricalForwardPlan, assertHistoricalRunnerCoverage, assertHistoricalBaselineVersions, HISTORICAL_BASELINE_LEGACY_SQL, assertHistoricalBaselineDigest, HISTORICAL_BASELINE_EXACT_SQL, assertHistoricalExactBaseline } from '../rc19-w4-historical-forward-plan.mjs'
+import { buildHistoricalForwardPlan, assertHistoricalRunnerCoverage, assertHistoricalBaselineVersions, HISTORICAL_BASELINE_LEGACY_SQL, assertHistoricalBaselineDigest, HISTORICAL_BASELINE_EXACT_SQL, HISTORICAL_BASELINE_EXACT_PGOPTIONS, assertHistoricalExactBaseline } from '../rc19-w4-historical-forward-plan.mjs'
 import { LEDGER_SNAPSHOT_SQL, parseLedgerSnapshot, verifyLedgerTransition, bindHistoricalSerialization } from '../rc19-w4-ledger-transition.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -602,7 +602,7 @@ function main() {
         throw new RunnerGuardError('HISTORICAL_BASELINE_RECEIPT_DIGEST_MISMATCH', 'Baseline differs from retained Production observation; do not reconstruct or rewrite receipts')
       }
       try {
-        historicalExactBaseline = assertHistoricalExactBaseline(JSON.parse(runPsql(opts.psqlBin, psqlEnv, HISTORICAL_BASELINE_EXACT_SQL)))
+        historicalExactBaseline = assertHistoricalExactBaseline(JSON.parse(runPsql(opts.psqlBin, {...psqlEnv, PGOPTIONS: HISTORICAL_BASELINE_EXACT_PGOPTIONS}, HISTORICAL_BASELINE_EXACT_SQL)))
       } catch (error) {
         const code = /^HISTORICAL_EXACT_BASELINE_MISMATCH:[a-z_0-9]+$/u.test(error?.message ?? '') ? error.message : 'HISTORICAL_EXACT_BASELINE_READ_FAILED'
         throw new RunnerGuardError('HISTORICAL_EXACT_BASELINE_FAILED', code)
