@@ -507,9 +507,9 @@ export function verifyAuthAsset(file) {
   if(process.arch!=='x64'||!st.isFile()||st.isSymbolicLink()||st.size!==10070296||sha256File(file)!==AUTH_ASSET_SHA256)
     throw new RunnerGuardError('AUTH_OFFICIAL_ASSET_PIN_MISMATCH')
 }
-const AUTH_EXTRACT_PY = `import sys,tarfile,os
+const AUTH_EXTRACT_PY = `import sys,tarfile
 with tarfile.open(sys.argv[1], 'r:xz') as t:
-    hits=[m for m in t.getmembers() if m.isfile() and os.path.basename(m.name) in ('auth','gotrue')]
+    hits=[m for m in t.getmembers() if m.isfile() and m.name in ('auth','./auth')]
     if len(hits)!=1 or not (1024 < hits[0].size <= 80*1024*1024):
         raise SystemExit('AUTH_BINARY_ARCHIVE_LAYOUT_INVALID')
     f=t.extractfile(hits[0])
@@ -584,9 +584,12 @@ function authFailure(code,log='') {
   if(state)error.sqlstate=state.toUpperCase()
   return error
 }
-async function runAuthRehearsal(opts,staged,pg,root,summary,binary) {
+async function runAuthRehearsal(staged,pg,root,summary,binary) {
   const original=coreSnapshot(pg)
   const password=localAuthAdminPassword(pg),secret=randomBytes(32).toString('hex')
+  const connection={...pg.env,PGHOST:'127.0.0.1',PGUSER:'supabase_auth_admin',PGPASSWORD:password}
+  if(runPsqlScalar(pg.psql,connection,'SELECT current_user')!=='supabase_auth_admin')throw new RunnerGuardError('AUTH_SERVICE_ROLE_BINDING_FAILED')
+  summary.auth_service_role_binding=true
   let apiPort=randomInt(50000,65000)
   if(apiPort===pg.port)apiPort=64999
   const env=authLocalEnv(root,pg.port,apiPort,password,secret)
@@ -660,7 +663,7 @@ async function runAuthRehearsal(opts,staged,pg,root,summary,binary) {
   summary.auth_ledger_catalog_unchanged=true
   summary.auth_runtime_version=AUTH_VERSION
   summary.auth_runtime_asset_sha256=AUTH_ASSET_SHA256
-  summary.auth_synthetic_rows_discarded_with_ram=true
+  summary.auth_synthetic_rows_ram_only=true
 }
 async function forwardMain() {
   let opts,ramRoot,pg,passphrase,staged,stage='preflight',receipt
@@ -703,7 +706,7 @@ async function forwardMain() {
     await readExactBaseline(staged,pg,summary)
     if(opts.authAsset){
       stage='auth_specific_runtime'
-      await runAuthRehearsal(opts,staged,pg,ramRoot,summary,authBinary)
+      await runAuthRehearsal(staged,pg,ramRoot,summary,authBinary)
       if(interrupted)throw new RunnerGuardError('VERIFICATION_INTERRUPTED')
       receipt={status:'SCOPED_HISTORICAL_AUTH_PASS',stage:'complete',...summary}
       return
@@ -751,7 +754,8 @@ async function forwardMain() {
         target:opts?.authAsset?'LOCAL_RAM_PG17_AUTH_ONLY':'LOCAL_RAM_PG17_FORWARD_ONLY',ram_drill_cleaned:Boolean(stopped&&(!ramRoot||!existsSync(ramRoot))),
         backup_executed:false,production_connected:false,storage_restore_repeated:false,credentials_included:false,
         managed_auth_runtime_compatibility:receipt.status==='SCOPED_HISTORICAL_AUTH_PASS'&&stopped?'SCOPED_HISTORICAL_BASELINE_AUTH_PASS':'NOT_VERIFIED',...(opts?.authAsset?{application_forward_repeated:false,post_forward_auth_verified:false}:{}),full_recovery_gate_pass:false,full_05_20:false,full_rollback_pass:false})
-      if(!receipt.ram_drill_cleaned){receipt.status='FAIL';receipt.diagnostic_code='LOCAL_POSTGRES_STOP_FAILED_RAM_RETAINED'}
+      if(!receipt.ram_drill_cleaned){receipt.status='FAIL';receipt.diagnostic_code='LOCAL_POSTGRES_STOP_FAILED_RAM_RETAINED';receipt.managed_auth_runtime_compatibility='NOT_VERIFIED'}
+      if(opts?.authAsset)receipt.auth_synthetic_rows_discarded_with_ram=receipt.ram_drill_cleaned&&receipt.auth_synthetic_rows_ram_only===true
       if(opts&&!opts.checkOnly)writeFileSync(opts.receipt,JSON.stringify(receipt,null,2)+'\n',{flag:'wx',mode:0o600})
       const {auth_column_digests, ...consoleReceipt}=receipt
       console.log(JSON.stringify({...consoleReceipt,...(auth_column_digests?{auth_column_digests_saved:auth_column_digests.length}: {})}))
