@@ -60,7 +60,7 @@ function sha256File(filePath) {
 
 
 function runPsqlScalar(psqlBin, env, sql) {
-  return execFileSync(psqlBin, ['-X', '-v', 'ON_ERROR_STOP=1', '-At', '-c', sql], {
+  return execFileSync(psqlBin, ['-X', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose', '-At', '-c', sql], {
     env,
     encoding: 'utf8',
     maxBuffer: 25 * 1024 * 1024,
@@ -255,7 +255,7 @@ export function parseVerificationArgs(args) {
 }
 
 
-const SOURCE_SHA = '92488c6cf6a2b55f11512f08ee50373530c05097'
+const SOURCE_SHA = '980aa8a37bb3be3c6052bc87d1c7d121c59d7144'
 const RETAINED_SHA = '812c9912eb96fd775b87ccc4b59c3efe5a373c57'
 const SOURCE_PATHS = [
   'supabase/config.toml','supabase/migrations',
@@ -325,6 +325,44 @@ export function forwardCliArgs(source, cli, pg, execute) {
     '--supabase-bin='+cli,'--psql-bin='+pg.psql,'--expect-baseline-count=117',
     ...(execute ? ['--execute','--confirm-target=LOCAL_DISPOSABLE'] : [])]
 }
+// Only scalar count/version/hash values are emitted. No user rows or SQL text.
+export function describeExactBaseline(expected, observed) {
+  const fields = Object.keys(expected)
+  const readback = fields.map(field => {
+    const value = observed?.[field]
+    const safe = typeof expected[field] === 'number'
+      ? Number.isSafeInteger(value) && value >= 0
+      : typeof value === 'string' && (field === 'latest' ? /^\d{14}$/u : /^[a-f0-9]{64}$/u).test(value)
+    return {field, match: safe && value === expected[field], observed: safe ? value : null}
+  })
+  return {all_match:readback.every(row=>row.match), mismatched_fields:readback.filter(row=>!row.match).map(row=>row.field), readback}
+}
+async function readExactBaseline(staged, pg, summary) {
+  const helper=await import(path.join(staged.source,'scripts','rc19-w4-historical-forward-plan.mjs'))
+  const env={...pg.env,PGOPTIONS:helper.HISTORICAL_BASELINE_EXACT_PGOPTIONS}
+  let observed
+  try {
+    observed=JSON.parse(runPsqlScalar(pg.psql,env,helper.HISTORICAL_BASELINE_EXACT_SQL))
+  } catch(error) {
+    const failure=new RunnerGuardError('HISTORICAL_EXACT_BASELINE_READ_FAILED')
+    const state=String(error.stderr??'').match(/ERROR:\s+([0-9A-Z]{5}):/u)?.[1]
+    if(state)failure.sqlstate=state
+    throw failure
+  }
+  summary.exact_baseline=describeExactBaseline(helper.HISTORICAL_BASELINE_EXACT,observed)
+  if(!summary.exact_baseline.all_match) {
+    // Keep column-level digests locally in the sanitized receipt to diagnose
+    // schema differences without another restore. No default expressions,
+    // generation expressions, credentials or stored user values are emitted.
+    if(summary.exact_baseline.mismatched_fields.some(f=>f.startsWith('auth_'))) {
+      try {
+        summary.auth_column_digests=JSON.parse(runPsqlScalar(pg.psql,env,`SELECT coalesce(jsonb_agg(jsonb_build_object('table',c.table_name,'column',c.column_name,'ordinal',c.ordinal_position,'sha256',encode(sha256(convert_to(to_jsonb(c)::text,'UTF8')),'hex')) ORDER BY c.table_name COLLATE "C",c.ordinal_position),'[]'::jsonb)::text FROM (SELECT table_name,column_name,ordinal_position,data_type,udt_schema,udt_name,is_nullable,column_default,is_identity,identity_generation,is_generated,generation_expression,character_maximum_length,numeric_precision,numeric_scale,datetime_precision FROM information_schema.columns WHERE table_schema='auth') c;`))
+      } catch { summary.auth_column_digests_unavailable=true }
+    }
+    throw new RunnerGuardError('HISTORICAL_EXACT_BASELINE_MISMATCH')
+  }
+  helper.assertHistoricalExactBaseline(observed)
+}
 function enablePrivateCli(pg) {
   // Restore begins with all TCP auth rejected. Only after the pinned archive
   // has been restored, permit an ephemeral SCRAM credential on loopback.
@@ -363,6 +401,8 @@ export function summarizeForwardProcess(raw, exitCode) {
   const code = typeof failure?.error === 'string' && /^[A-Z][A-Z0-9_]{1,80}$/.test(failure.error) ? failure.error : 'FORWARD_CLI_FAILED'
   const state = (raw.stderr+' '+raw.stdout).match(/SQLSTATE[\s:()]*([0-9A-Z]{5})\b/i)?.[1]?.toUpperCase()
   const error = new RunnerGuardError(code)
+  const fieldMatch = typeof failure?.message === 'string' && failure.message.match(/^HISTORICAL_EXACT_BASELINE_MISMATCH:(receipts|latest|full_row_json_sha256|full_row_dims_sha256|auth_versions_count|auth_versions_sha256|auth_column_count|auth_columns_sha256)$/u)
+  if(fieldMatch)error.baselineField=fieldMatch[1]
   if (state) error.sqlstate=state
   const matches = [...(raw.stderr+' '+raw.stdout).matchAll(/Applying migration\s+(\d{14})_[^\s]+/g)]
   if(matches.length)error.migrationVersion=matches.at(-1)[1]
@@ -413,6 +453,8 @@ async function forwardMain() {
     passphrase=null
     stage='mark_disposable_database'
     runPsqlScalar(pg.psql,pg.env,"COMMENT ON DATABASE rc19_w4_archive_forward IS 'RC19_W4_DISPOSABLE_PG17_REHEARSAL_ONLY';")
+    stage='exact_baseline_readback'
+    await readExactBaseline(staged,pg,summary)
     const password=enablePrivateCli(pg)
     if(interrupted)throw new RunnerGuardError('VERIFICATION_INTERRUPTED')
     stage='historical_dry_run'
@@ -430,7 +472,7 @@ async function forwardMain() {
   }catch(error){
     keepRam=error.keepRam===true
     receipt={status:'FAIL',stage,...summary,diagnostic_code:interrupted?'VERIFICATION_INTERRUPTED':error instanceof RunnerGuardError?error.code:'LOCAL_FORWARD_EXECUTION_FAILED',
-      ...(error.sqlstate?{sqlstate:error.sqlstate}:{}),...(error.migrationVersion?{migration_version:error.migrationVersion}:{})}
+      ...(error.sqlstate?{sqlstate:error.sqlstate}:{}),...(error.migrationVersion?{migration_version:error.migrationVersion}:{}),...(error.baselineField?{baseline_field:error.baselineField}:{})}
     if(pg){try{receipt.observed_receipts=Number(runPsqlScalar(pg.psql,pg.env,'SELECT count(*) FROM supabase_migrations.schema_migrations;'))}catch{/* partial failure */}}
   }finally{
     process.removeListener('SIGINT',interrupt);process.removeListener('SIGTERM',interrupt)
@@ -444,7 +486,8 @@ async function forwardMain() {
         managed_auth_runtime_compatibility:'NOT_VERIFIED',full_recovery_gate_pass:false,full_05_20:false,full_rollback_pass:false})
       if(!receipt.ram_drill_cleaned){receipt.status='FAIL';receipt.diagnostic_code='LOCAL_POSTGRES_STOP_FAILED_RAM_RETAINED'}
       if(opts&&!opts.checkOnly)writeFileSync(opts.receipt,JSON.stringify(receipt,null,2)+'\n',{flag:'wx',mode:0o600})
-      console.log(JSON.stringify(receipt))
+      const {auth_column_digests, ...consoleReceipt}=receipt
+      console.log(JSON.stringify({...consoleReceipt,...(auth_column_digests?{auth_column_digests_saved:auth_column_digests.length}: {})}))
       if(receipt.status!=='SCOPED_HISTORICAL_FORWARD_PASS')process.exitCode=1
     }
   }

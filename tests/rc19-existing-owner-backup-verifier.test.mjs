@@ -143,3 +143,17 @@ test('forward execution requires a loopback-only network namespace', async () =>
   assert.throws(()=>assertPrivateNetwork(lo+'\n2: eth0: <UP> mtu 1500'),/ISOLATED_LOOPBACK_NETWORK_REQUIRED/)
   assert.throws(()=>assertPrivateNetwork('1: lo: <LOOPBACK> mtu 65536'),/ISOLATED_LOOPBACK_NETWORK_REQUIRED/)
 })
+
+
+test('exact baseline readback identifies every mismatched field without exposing raw data', async () => {
+  const { describeExactBaseline, summarizeForwardProcess }=await import('../scripts/rc19-recovery/run-owner-forward-ram.mjs')
+  const expected={receipts:117, latest:'20261111200000',auth_columns_sha256:'a'.repeat(64)}
+  assert.equal(describeExactBaseline(expected,expected).all_match,true)
+  const observed={...expected,auth_columns_sha256:'b'.repeat(64)}
+  assert.deepEqual(describeExactBaseline(expected,observed).mismatched_fields,['auth_columns_sha256'])
+  const bad=describeExactBaseline(expected,{...observed,latest:'PRIVATE_DATA',receipts:'SECRET'})
+  assert.equal(bad.all_match,false)
+  assert.ok(!JSON.stringify(bad).includes('PRIVATE_DATA'))
+  assert.ok(!JSON.stringify(bad).includes('SECRET'))
+  assert.throws(()=>summarizeForwardProcess({stdout:'',stderr:JSON.stringify({error:'HISTORICAL_EXACT_BASELINE_FAILED',message:'HISTORICAL_EXACT_BASELINE_MISMATCH:auth_columns_sha256'})},1),e=>e.baselineField==='auth_columns_sha256')
+})
