@@ -324,16 +324,18 @@ const SOURCE_PATHS = [
 export function parseForwardArgs(args) {
   const prefixes = ['--repo-dir=', '--archive-dir=', '--receipt-out=', '--cli=']
   const checkOnly = args.includes('--check-only')
+  const combined=args.includes('--combined-recovery')
   const authArgs=args.filter(a=>a.startsWith('--auth-asset='))
+  if(combined&&authArgs.length!==1)throw new RunnerGuardError('COMBINED_AUTH_ASSET_REQUIRED')
   if(authArgs.length>1||authArgs.some(a=>a==='--auth-asset='))throw new RunnerGuardError('AUTH_ASSET_EXPLICIT_PATH_REQUIRED')
-  const values = args.filter(a => a !== '--check-only' && !a.startsWith('--auth-asset='))
-  if (args.length !== values.length + Number(checkOnly) + authArgs.length || values.length !== prefixes.length ||
+  const values = args.filter(a => a !== '--check-only' && a !== '--combined-recovery' && !a.startsWith('--auth-asset='))
+  if (args.length !== values.length + Number(checkOnly) + Number(combined) + authArgs.length || values.length !== prefixes.length ||
       prefixes.some(p => values.filter(a => a.startsWith(p) && a.length > p.length).length !== 1)) {
     throw new RunnerGuardError('FORWARD_EXPLICIT_ARGUMENTS_REQUIRED')
   }
   const get = key => path.resolve(values.find(a => a.startsWith(key)).slice(key.length))
   const archive = parseVerificationArgs(['--archive-dir=' + get('--archive-dir='), '--receipt-out=' + get('--receipt-out=')])
-  return {...archive, repo: get('--repo-dir='), cli: get('--cli='), checkOnly, ...(authArgs.length?{authAsset:path.resolve(authArgs[0].slice('--auth-asset='.length))}:{})}
+  return {...archive, repo: get('--repo-dir='), cli: get('--cli='), checkOnly, combined, ...(authArgs.length?{authAsset:path.resolve(authArgs[0].slice('--auth-asset='.length))}:{})}
 }
 function gitRead(repo, args) {
   return execFileSync('git', ['-C', repo, ...args], {encoding:'utf8', stdio:['ignore','pipe','pipe']}).trim()
@@ -584,7 +586,7 @@ function authFailure(code,log='') {
   if(state)error.sqlstate=state.toUpperCase()
   return error
 }
-async function runAuthRehearsal(staged,pg,root,summary,binary) {
+async function runAuthRehearsal(staged,pg,root,summary,binary,verifyState=()=>readExactBaseline(staged,pg,{})) {
   const original=coreSnapshot(pg)
   const password=localAuthAdminPassword(pg),secret=randomBytes(32).toString('hex')
   const connection={...pg.env,PGHOST:'127.0.0.1',PGUSER:'supabase_auth_admin',PGPASSWORD:password}
@@ -620,7 +622,7 @@ async function runAuthRehearsal(staged,pg,root,summary,binary) {
     }
     if(!ready||exited)throw authFailure('AUTH_COLD_START_FAILED',log)
     summary.auth_cold_start=true
-    await readExactBaseline(staged,pg,{})
+    await verifyState()
     if(coreSnapshot(pg)!==original)throw new RunnerGuardError('AUTH_STARTUP_MUTATED_HISTORICAL_CORE_ROWS')
     summary.auth_startup_baseline_unchanged=true
     const email='rc19-'+randomBytes(16).toString('hex')+'@example.invalid'
@@ -657,13 +659,91 @@ async function runAuthRehearsal(staged,pg,root,summary,binary) {
     await done
     log=''
   }
-  await readExactBaseline(staged,pg,{})
+  await verifyState()
   if(coreSnapshot(pg,id)!==original)throw new RunnerGuardError('AUTH_HISTORICAL_CORE_ROWS_CHANGED')
   summary.auth_historical_core_rows_unchanged=true
   summary.auth_ledger_catalog_unchanged=true
   summary.auth_runtime_version=AUTH_VERSION
   summary.auth_runtime_asset_sha256=AUTH_ASSET_SHA256
   summary.auth_synthetic_rows_ram_only=true
+}
+// Historical business comparisons preserve every original column, including
+// nulls and duplicates. New columns are not treated as historical data.
+// Compare complete post-forward rows separately across Auth activity.
+// Only counts and mismatch labels leave RAM, never row values or hashes.
+const RECOVERY_BASE_TABLES=Object.freeze([
+  'public.shifts','public.shift_registrations','public.shift_staffing_segments',
+  'public.self_attendance_events','public.self_attendance_photo_evidence',
+  'public.reports','public.report_revisions','public.workforce_payroll_periods',
+  'public.workforce_payroll_lines','public.swap_requests'
+])
+const RECOVERY_RECEIPT_TABLE='private.rc19_swap_operation_receipts'
+const RECOVERY_POST_TABLES=Object.freeze([...RECOVERY_BASE_TABLES,RECOVERY_RECEIPT_TABLE])
+function safeRecoveryIdentifier(value) {
+  if(typeof value!=='string'||!/^[a-z_][a-z0-9_]*$/u.test(value))
+    throw new RunnerGuardError('RECOVERY_IDENTIFIER_INVALID')
+  return '"'+value+'"'
+}
+function recoveryTable(table) {
+  if(!RECOVERY_POST_TABLES.includes(table))throw new RunnerGuardError('RECOVERY_TABLE_NOT_ALLOWLISTED')
+  return table.split('.').map(safeRecoveryIdentifier).join('.')
+}
+export function recoveryProjectionSql(table,columns) {
+  if(!Array.isArray(columns)||!columns.length||new Set(columns).size!==columns.length)
+    throw new RunnerGuardError('RECOVERY_COLUMNS_INVALID')
+  const fields=columns.map(safeRecoveryIdentifier).join(',')
+  return 'SELECT jsonb_build_object(\'rows\',count(*),\'digest\',encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text COLLATE "C"),\'[]\'::jsonb)::text,\'UTF8\')),\'hex\'))::text FROM (SELECT '+fields+' FROM '+recoveryTable(table)+') t;'
+}
+function recoveryColumns(pg,table) {
+  recoveryTable(table)
+  const [schema,name]=table.split('.')
+  const sql="SELECT coalesce(jsonb_agg(column_name ORDER BY ordinal_position),'[]'::jsonb)::text FROM information_schema.columns WHERE table_schema='"+schema+"' AND table_name='"+name+"';"
+  const cols=JSON.parse(runPsqlScalar(pg.psql,pg.env,sql))
+  if(!cols.length)throw new RunnerGuardError('RECOVERY_REQUIRED_TABLE_MISSING')
+  cols.forEach(safeRecoveryIdentifier)
+  return cols
+}
+function snapshotRecoveryTables(pg,tables,prior=null) {
+  const result={}
+  for(const table of tables){
+    const available=recoveryColumns(pg,table)
+    const columns=prior?prior[table]?.columns:available
+    if(!columns?.length||!columns.every(c=>available.includes(c)))
+      throw new RunnerGuardError('RECOVERY_ORIGINAL_COLUMN_MISSING')
+    const row=JSON.parse(runPsqlScalar(pg.psql,{...pg.env,PGTZ:'UTC'},recoveryProjectionSql(table,columns)))
+    if(!Number.isSafeInteger(row.rows)||row.rows<0||!/^[a-f0-9]{64}$/u.test(row.digest))
+      throw new RunnerGuardError('RECOVERY_PROJECTION_INVALID')
+    result[table]={columns,...row}
+  }
+  return result
+}
+export function compareRecoverySnapshots(before,after) {
+  const names=Object.keys(before).sort()
+  if(!names.length||names.some(name=>!RECOVERY_POST_TABLES.includes(name))||
+    JSON.stringify(names)!==JSON.stringify(Object.keys(after).sort()))
+    throw new RunnerGuardError('RECOVERY_SNAPSHOT_SCOPE_MISMATCH')
+  const tables=names.map(table=>{
+    const a=before[table],b=after[table]
+    const valid=x=>Array.isArray(x?.columns)&&x.columns.length>0&&Number.isSafeInteger(x.rows)&&x.rows>=0&&typeof x.digest==='string'&&/^[a-f0-9]{64}$/u.test(x.digest)
+    if(!valid(a)||!valid(b))throw new RunnerGuardError('RECOVERY_PROJECTION_INVALID')
+    const match=JSON.stringify(a.columns)===JSON.stringify(b.columns)&&a.rows===b.rows&&a.digest===b.digest
+    return {table,columns:a.columns.length,before_rows:a.rows,after_rows:b.rows,match,nonempty:a.rows>0}
+  })
+  return {all_match:tables.every(t=>t.match),nonempty_tables:tables.filter(t=>t.nonempty).length,empty_tables:tables.filter(t=>!t.nonempty).map(t=>t.table),tables}
+}
+async function exactRecoveryState(staged,pg) {
+  const helper=await import(path.join(staged.source,'scripts','rc19-w4-historical-forward-plan.mjs'))
+  return JSON.parse(runPsqlScalar(pg.psql,{...pg.env,PGOPTIONS:helper.HISTORICAL_BASELINE_EXACT_PGOPTIONS},helper.HISTORICAL_BASELINE_EXACT_SQL))
+}
+export function assertPostForwardAuthState(baseline,forward,current=forward) {
+  const auth=['auth_versions_count','auth_versions_sha256','auth_column_count','auth_columns_sha256']
+  const ledger=['receipts','latest','full_row_json_sha256','full_row_dims_sha256']
+  if(baseline?.receipts!==117||baseline.auth_versions_count!==85||baseline.auth_column_count!==275||
+     forward?.receipts!==159||forward.latest!=='20261202073805'||
+     ![baseline,forward,current].every(state=>state&&[...auth,...ledger].every(key=>key.endsWith('sha256')?/^[a-f0-9]{64}$/u.test(state[key]??''):state[key]!==undefined))||
+     !auth.every(key=>baseline[key]===forward[key])||
+     ![...auth,...ledger].every(key=>current[key]===forward[key]))
+    throw new RunnerGuardError('COMBINED_AUTH_LEDGER_CATALOG_MISMATCH')
 }
 async function forwardMain() {
   let opts,ramRoot,pg,passphrase,staged,stage='preflight',receipt
@@ -677,7 +757,7 @@ async function forwardMain() {
       ramRoot=mkdtempSync('/dev/shm/rc19-owner-forward-preflight-');chmodSync(ramRoot,0o700)
       stageSource(opts,ramRoot,ready.gitDir)
       if(opts.authAsset)stageAuthBinary(opts,ramRoot)
-      console.log(JSON.stringify({status:opts.authAsset?'AUTH_PREFLIGHT_PASS':'FORWARD_PREFLIGHT_PASS',source_sha:SOURCE_SHA,cli_version:ready.cliVersion,archive_count:4,restore_executed:false,production_connected:false}))
+      console.log(JSON.stringify({status:opts.combined?'COMBINED_PREFLIGHT_PASS':opts.authAsset?'AUTH_PREFLIGHT_PASS':'FORWARD_PREFLIGHT_PASS',source_sha:SOURCE_SHA,cli_version:ready.cliVersion,archive_count:4,restore_executed:false,production_connected:false}))
       return
     }
     passphrase=process.env.BACKUP_ENC_PASSPHRASE ?? ''
@@ -704,12 +784,19 @@ async function forwardMain() {
     runPsqlScalar(pg.psql,pg.env,"COMMENT ON DATABASE rc19_w4_archive_forward IS 'RC19_W4_DISPOSABLE_PG17_REHEARSAL_ONLY';")
     stage='exact_baseline_readback'
     await readExactBaseline(staged,pg,summary)
-    if(opts.authAsset){
+    if(opts.authAsset&&!opts.combined){
       stage='auth_specific_runtime'
       await runAuthRehearsal(staged,pg,ramRoot,summary,authBinary)
       if(interrupted)throw new RunnerGuardError('VERIFICATION_INTERRUPTED')
       receipt={status:'SCOPED_HISTORICAL_AUTH_PASS',stage:'complete',...summary}
       return
+    }
+    let businessBefore,authBefore,exactBefore
+    if(opts.combined){
+      stage='combined_historical_business_snapshot'
+      businessBefore=snapshotRecoveryTables(pg,RECOVERY_BASE_TABLES)
+      authBefore=coreSnapshot(pg)
+      exactBefore=await exactRecoveryState(staged,pg)
     }
     stage='local_cron_prerequisite'
     summary.local_cron=prepareLocalCron(pg)
@@ -729,7 +816,26 @@ async function forwardMain() {
     readPausedCron(pg)
     summary.expiry_job_registered_exactly_once=runPsqlScalar(pg.psql,pg.env,CRON_JOB_SQL)==='1'
     if(!summary.expiry_job_registered_exactly_once)throw new RunnerGuardError('LOCAL_CRON_EXPIRY_JOB_READBACK_FAILED')
-    receipt={status:'SCOPED_HISTORICAL_FORWARD_PASS',stage:'complete',...summary}
+    if(opts.combined){
+      stage='combined_post_forward_business_snapshot'
+      const exactAfter=await exactRecoveryState(staged,pg)
+      assertPostForwardAuthState(exactBefore,exactAfter)
+      if(coreSnapshot(pg)!==authBefore)throw new RunnerGuardError('COMBINED_MIGRATION_CHANGED_HISTORICAL_AUTH_ROWS')
+      summary.forward_auth_core_rows_unchanged=true
+      summary.business_forward=compareRecoverySnapshots(businessBefore,snapshotRecoveryTables(pg,RECOVERY_BASE_TABLES,businessBefore))
+      const afterMigration=snapshotRecoveryTables(pg,RECOVERY_POST_TABLES)
+      stage='combined_post_forward_auth_runtime'
+      const verify=async()=>assertPostForwardAuthState(exactBefore,exactAfter,await exactRecoveryState(staged,pg))
+      await runAuthRehearsal(staged,pg,ramRoot,summary,authBinary,verify)
+      if(interrupted)throw new RunnerGuardError('VERIFICATION_INTERRUPTED')
+      summary.post_forward_auth_runtime_pass=true
+      stage='combined_post_auth_business_snapshot'
+      summary.business_after_auth=compareRecoverySnapshots(afterMigration,snapshotRecoveryTables(pg,RECOVERY_POST_TABLES))
+      readPausedCron(pg)
+      if(runPsqlScalar(pg.psql,pg.env,CRON_JOB_SQL)!=='1')throw new RunnerGuardError('LOCAL_CRON_EXPIRY_JOB_READBACK_FAILED')
+      if(!summary.business_forward.all_match||!summary.business_after_auth.all_match)throw new RunnerGuardError('COMBINED_BUSINESS_PRESERVATION_MISMATCH')
+      receipt={status:'SCOPED_COMBINED_POST_FORWARD_AUTH_PASS',stage:'complete',...summary}
+    }else receipt={status:'SCOPED_HISTORICAL_FORWARD_PASS',stage:'complete',...summary}
   }catch(error){
     keepRam=error.keepRam===true
     receipt={status:'FAIL',stage,...summary,diagnostic_code:interrupted?'VERIFICATION_INTERRUPTED':error instanceof RunnerGuardError?error.code:'LOCAL_FORWARD_EXECUTION_FAILED',
@@ -750,16 +856,16 @@ async function forwardMain() {
     const stopped=pg?pg.stop():!keepRam
     if(ramRoot&&stopped)rmSync(ramRoot,{recursive:true,force:true})
     if(receipt){
-      Object.assign(receipt,{schema:opts?.authAsset?'rc19-owner-archive-auth-rehearsal/v1':'rc19-owner-archive-forward-rehearsal/v1',source_sha:SOURCE_SHA,generated_at_utc:new Date().toISOString(),
-        target:opts?.authAsset?'LOCAL_RAM_PG17_AUTH_ONLY':'LOCAL_RAM_PG17_FORWARD_ONLY',ram_drill_cleaned:Boolean(stopped&&(!ramRoot||!existsSync(ramRoot))),
+      Object.assign(receipt,{schema:opts?.combined?'rc19-owner-combined-recovery-rehearsal/v1':opts?.authAsset?'rc19-owner-archive-auth-rehearsal/v1':'rc19-owner-archive-forward-rehearsal/v1',source_sha:SOURCE_SHA,generated_at_utc:new Date().toISOString(),
+        target:opts?.combined?'LOCAL_RAM_PG17_COMBINED_RECOVERY':opts?.authAsset?'LOCAL_RAM_PG17_AUTH_ONLY':'LOCAL_RAM_PG17_FORWARD_ONLY',ram_drill_cleaned:Boolean(stopped&&(!ramRoot||!existsSync(ramRoot))),
         backup_executed:false,production_connected:false,storage_restore_repeated:false,credentials_included:false,
-        managed_auth_runtime_compatibility:receipt.status==='SCOPED_HISTORICAL_AUTH_PASS'&&stopped?'SCOPED_HISTORICAL_BASELINE_AUTH_PASS':'NOT_VERIFIED',...(opts?.authAsset?{application_forward_repeated:false,post_forward_auth_verified:false}:{}),full_recovery_gate_pass:false,full_05_20:false,full_rollback_pass:false})
-      if(!receipt.ram_drill_cleaned){receipt.status='FAIL';receipt.diagnostic_code='LOCAL_POSTGRES_STOP_FAILED_RAM_RETAINED';receipt.managed_auth_runtime_compatibility='NOT_VERIFIED'}
+        managed_auth_runtime_compatibility:receipt.status==='SCOPED_COMBINED_POST_FORWARD_AUTH_PASS'&&stopped?'SCOPED_POST_FORWARD_AUTH_PASS':receipt.status==='SCOPED_HISTORICAL_AUTH_PASS'&&stopped?'SCOPED_HISTORICAL_BASELINE_AUTH_PASS':'NOT_VERIFIED',...(opts?.authAsset?{application_forward_repeated:opts.combined&&receipt.forward?.mode==='execute',post_forward_auth_verified:opts.combined&&receipt.post_forward_auth_runtime_pass===true&&stopped,full_business_recovery_verified:false,application_rollback_runtime_verified:false}:{}),full_recovery_gate_pass:false,full_05_20:false,full_rollback_pass:false})
+      if(!receipt.ram_drill_cleaned){receipt.status='FAIL';receipt.diagnostic_code='LOCAL_POSTGRES_STOP_FAILED_RAM_RETAINED';receipt.managed_auth_runtime_compatibility='NOT_VERIFIED';if(opts?.authAsset)receipt.post_forward_auth_verified=false}
       if(opts?.authAsset)receipt.auth_synthetic_rows_discarded_with_ram=receipt.ram_drill_cleaned&&receipt.auth_synthetic_rows_ram_only===true
       if(opts&&!opts.checkOnly)writeFileSync(opts.receipt,JSON.stringify(receipt,null,2)+'\n',{flag:'wx',mode:0o600})
       const {auth_column_digests, ...consoleReceipt}=receipt
       console.log(JSON.stringify({...consoleReceipt,...(auth_column_digests?{auth_column_digests_saved:auth_column_digests.length}: {})}))
-      if(!['SCOPED_HISTORICAL_FORWARD_PASS','SCOPED_HISTORICAL_AUTH_PASS'].includes(receipt.status))process.exitCode=1
+      if(!['SCOPED_HISTORICAL_FORWARD_PASS','SCOPED_HISTORICAL_AUTH_PASS','SCOPED_COMBINED_POST_FORWARD_AUTH_PASS'].includes(receipt.status))process.exitCode=1
     }
   }
 }

@@ -216,3 +216,42 @@ test('Auth-only mode requires explicit pinned asset and loopback-only runtime se
   assert.throws(()=>authCoreSnapshotSql("x' OR true"),/AUTH_SYNTHETIC_ID_INVALID/)
   assert.match(authCoreSnapshotSql('00000000-0000-0000-0000-000000000001'),/auth\.refresh_tokens/)
 })
+
+test('combined recovery is explicit, requires the pinned Auth asset and rejects duplicate flags',async()=>{
+  const {parseForwardArgs}=await import('../scripts/rc19-recovery/run-owner-forward-ram.mjs')
+  scratch(dir=>{
+    const argv=['--repo-dir='+dir,'--archive-dir='+dir,'--receipt-out='+path.join(dir,'combined.json'),'--cli='+path.join(dir,'cli')]
+    const asset='--auth-asset='+path.join(dir,'official.tar.xz')
+    assert.equal(parseForwardArgs([...argv,asset,'--combined-recovery','--check-only']).combined,true)
+    assert.equal(parseForwardArgs([...argv,asset]).combined,false)
+    assert.throws(()=>parseForwardArgs([...argv,'--combined-recovery']),/COMBINED_AUTH_ASSET_REQUIRED/)
+    assert.throws(()=>parseForwardArgs([...argv,asset,'--combined-recovery','--combined-recovery']),/FORWARD_EXPLICIT_ARGUMENTS_REQUIRED/)
+  })
+})
+test('historical business snapshots detect changed data and scope without exposing row digests',async()=>{
+  const {recoveryProjectionSql,compareRecoverySnapshots}=await import('../scripts/rc19-recovery/run-owner-forward-ram.mjs')
+  const table='public.workforce_payroll_lines'
+  const sql=recoveryProjectionSql(table,['id','amount'])
+  assert.match(sql,/SELECT "id","amount" FROM "public"\."workforce_payroll_lines"/)
+  assert.match(sql,/ORDER BY to_jsonb\(t\)::text COLLATE "C"/)
+  assert.throws(()=>recoveryProjectionSql('auth.users',['id']),/RECOVERY_TABLE_NOT_ALLOWLISTED/)
+  assert.throws(()=>recoveryProjectionSql(table,['id','x; DROP TABLE']),/RECOVERY_IDENTIFIER_INVALID/)
+  const before={[table]:{columns:['id','amount'],rows:2,digest:'a'.repeat(64)}}
+  const same=compareRecoverySnapshots(before,before)
+  assert.equal(same.all_match,true);assert.equal(same.nonempty_tables,1)
+  assert.ok(!JSON.stringify(same).includes('a'.repeat(64)))
+  for(const bad of [{...before[table],digest:'b'.repeat(64)},{...before[table],rows:1},{...before[table],columns:['id']}])
+    assert.equal(compareRecoverySnapshots(before,{[table]:bad}).all_match,false)
+  assert.throws(()=>compareRecoverySnapshots(before,{}),/RECOVERY_SNAPSHOT_SCOPE_MISMATCH/)
+  const empty={[table]:{...before[table],rows:0}}
+  assert.deepEqual(compareRecoverySnapshots(empty,empty).empty_tables,[table])
+})
+test('post-forward Auth cannot pass on the 117 ledger or changed Auth metadata or new receipt digest',async()=>{
+  const {assertPostForwardAuthState}=await import('../scripts/rc19-recovery/run-owner-forward-ram.mjs')
+  const a={receipts:117,latest:'20261111200000',full_row_json_sha256:'a'.repeat(64),full_row_dims_sha256:'b'.repeat(64),auth_versions_count:85,auth_versions_sha256:'c'.repeat(64),auth_column_count:275,auth_columns_sha256:'d'.repeat(64)}
+  const b={...a,receipts:159,latest:'20261202073805',full_row_json_sha256:'e'.repeat(64),full_row_dims_sha256:'f'.repeat(64)}
+  assert.doesNotThrow(()=>assertPostForwardAuthState(a,b,b))
+  assert.throws(()=>assertPostForwardAuthState(a,a,a),/COMBINED_AUTH_LEDGER_CATALOG_MISMATCH/)
+  assert.throws(()=>assertPostForwardAuthState(a,{...b,auth_versions_count:86}),/COMBINED_AUTH_LEDGER_CATALOG_MISMATCH/)
+  assert.throws(()=>assertPostForwardAuthState(a,b,{...b,full_row_dims_sha256:'0'.repeat(64)}),/COMBINED_AUTH_LEDGER_CATALOG_MISMATCH/)
+})
