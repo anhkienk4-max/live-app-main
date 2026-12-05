@@ -2677,7 +2677,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
         expect(payload.incident.review_state).toBe(state)
         expect(payload.incident.version).toBe(version)
         expect(payload.incident.verified_late_minutes).toBeNull()
-        await expect(panel.getByRole('button').filter({hasText:f.staffId}).filter({hasText:`${state} · v${version}`})).toBeVisible({timeout:15_000})
+        await expect(panel.getByTestId(`standalone-incident-item-${payload.incident.id}`).filter({hasText:`${state} · v${version}`})).toBeVisible({timeout:15_000})
         recordObservedUiAction()
         return payload
       }
@@ -2686,7 +2686,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       const noteId=recorded.note_id
       expect(incidentId).toBeTruthy()
       expect(noteId).toBeTruthy()
-      await panel.getByRole('button').filter({hasText:f.staffId}).filter({hasText:'pending · v1'}).click()
+      await panel.getByTestId(`standalone-incident-item-${incidentId}`).filter({hasText:'pending · v1'}).click()
       const review=panel.getByLabel('Lý do duyệt / hiệu chỉnh')
       await review.fill('D04 manager UI confirm observation')
       const confirmed=await mutate('Xác nhận','confirm','confirmed',2)
@@ -2716,7 +2716,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
           expect(persisted?.note_id).toBe(noteId)
           expect(persisted?.incident.version).toBe(4)
           expect(persisted?.incident.review_state).toBe('rejected')
-          await expect(reopenedDetail.getByTestId('standalone-incident-panel').getByRole('button').filter({hasText:f.staffId}).filter({hasText:'rejected · v4'})).toBeVisible({timeout:20_000})
+          await expect(reopenedDetail.getByTestId('standalone-incident-panel').getByTestId(`standalone-incident-item-${incidentId}`).filter({hasText:'rejected · v4'})).toBeVisible({timeout:20_000})
           recordObservedUiAction()
         } finally { await fresh.close() }
       })

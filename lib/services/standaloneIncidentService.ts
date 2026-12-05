@@ -22,17 +22,67 @@ function client() {
   if(getAuthMode()!=='supabase') throw new Error('INCIDENT_WORKFLOW_UNAVAILABLE')
   return createClient()
 }
+export function extractStandaloneIncidentErrorCode(
+  error: { code?: string | null; message?: string | null; details?: string | null } | null | undefined,
+  fallback: string,
+): string {
+  const message = error?.message?.trim() ?? ''
+  const upperToken = /\b([A-Z][A-Z0-9_]{3,})\b/u.exec(message)?.[1]
+  if (error?.code === 'P0001' || !error?.code) {
+    if (upperToken) return upperToken
+    if (message) return message
+  }
+  return upperToken || error?.code || fallback
+}
+export function mapStandaloneIncidentError(error: unknown, isVi = true): string {
+  const raw = error instanceof Error ? error.message : String(error ?? '')
+  const code = raw.toUpperCase()
+  if (code.includes('VERSION') || code.includes('CONFLICT') || code.includes('STALE')) {
+    return isVi
+      ? 'Xung đột phiên bản: sự cố đã được cập nhật trước đó. Vui lòng tải lại trước khi thao tác.'
+      : 'Version conflict: this incident was modified elsewhere. Reload before retrying.'
+  }
+  if (code.includes('LOCK') || code.includes('PAYROLL') || code.includes('FINALIZED') || code.includes('PERIOD')) {
+    return isVi
+      ? 'Không thể thay đổi sự cố vì kỳ lương hoặc lịch sử ca đã bị khóa.'
+      : 'Cannot modify incident because payroll or shift history is locked.'
+  }
+  if (code.includes('DUPLICATE') || code.includes('23505') || code.includes('ALREADY')) {
+    return isVi
+      ? 'Đã tồn tại bản ghi sự cố trùng cho phân công này.'
+      : 'An incident record already exists for this assignment.'
+  }
+  if (code.includes('SCOPE') || code.includes('42501') || code.includes('UNAUTHORIZED') || code.includes('FORBIDDEN') || code.includes('DENIED')) {
+    return isVi
+      ? 'Không có quyền hoặc sai phạm vi Brand/Agency cho thao tác sự cố này.'
+      : 'You lack permission or Brand/Agency scope for this incident action.'
+  }
+  if (code.includes('REASON')) {
+    return isVi
+      ? 'Vui lòng nhập lý do hợp lệ khi ghi nhận, duyệt hoặc hiệu chỉnh sự cố.'
+      : 'Please provide a valid reason for this incident action.'
+  }
+  return isVi
+    ? 'Không lưu được sự cố. Kiểm tra quyền, thời gian, bản ghi trùng hoặc tải lại nếu có xung đột phiên bản.'
+    : 'Unable to save incident. Check permissions, timestamps, duplicates, or reload on version conflict.'
+}
 export const standaloneIncidentService = {
   async list(shiftId:string):Promise<StandaloneIncident[]> {
     const {data,error}=await client().rpc('list_shift_standalone_incidents_v1',{p_shift_id:shiftId})
-    if(error) throw new Error(error.code || 'INCIDENT_READ_FAILED')
+    if(error) {
+      const code = extractStandaloneIncidentErrorCode(error, 'INCIDENT_READ_FAILED')
+      throw Object.assign(new Error(code), { code })
+    }
     const rows=z.array(row).parse(data)
     if(rows.some(item=>item.incident.shift_id!==shiftId)) throw new Error('INCIDENT_SCOPE_MISMATCH')
     return rows
   },
   async mutate(request:StandaloneIncidentRequest):Promise<StandaloneIncident> {
     const {data,error}=await client().rpc('mutate_staff_incident_v1',request)
-    if(error) throw new Error(error.code || 'INCIDENT_WRITE_FAILED')
+    if(error) {
+      const code = extractStandaloneIncidentErrorCode(error, 'INCIDENT_WRITE_FAILED')
+      throw Object.assign(new Error(code), { code })
+    }
     const result=row.parse(data)
     if(result.incident.shift_id!==request.p_shift_id||result.incident.original_registration_id!==request.p_registration_id
       ||(request.p_incident_id&&result.incident.id!==request.p_incident_id)) throw new Error('INCIDENT_RECEIPT_MISMATCH')

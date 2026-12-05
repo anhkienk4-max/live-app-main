@@ -1203,7 +1203,7 @@ export function ShiftDetailModal({
 
           <DialogBody className="mx-0 pb-1 bg-muted/5 p-0 overflow-y-auto">
             <Tabs key={`${shift.id}:${currentUser?.id ?? ''}`} value={currentTab} onValueChange={handleTabChange} className="min-w-0">
-              <TabsList className="mx-4 mt-4 grid w-auto grid-cols-5 sm:mx-6" data-testid="shift-detail-permanent-tabs">
+              <TabsList className="mx-4 mt-4 grid h-auto w-auto grid-cols-2 gap-1 sm:mx-6 sm:grid-cols-5" data-testid="shift-detail-permanent-tabs">
                 <TabsTrigger className="min-w-0 px-2 text-xs sm:text-sm" value="overview">{t('shiftOverview')}</TabsTrigger>
                 <TabsTrigger className="min-w-0 px-2 text-xs sm:text-sm" value="staffing">{t('staffing')}</TabsTrigger>
                 <TabsTrigger className="min-w-0 px-2 text-xs sm:text-sm" value="details">{t('additionalInfo')}</TabsTrigger>

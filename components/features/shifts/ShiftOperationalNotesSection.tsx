@@ -854,7 +854,7 @@ function ShiftOperationalNotesEditor({
 
   return (
     <div className="space-y-4" data-testid="shift-operational-notes-section">
-      {isLeaderOrAdmin && currentUser && <StandaloneIncidentPanel key={shift.id+':'+currentUser.id} shiftId={shift.id} registrations={registrations} onChanged={()=>{void loadNotes()}} />}
+      {isLeaderOrAdmin && currentUser && <StandaloneIncidentPanel key={shift.id+':'+currentUser.id} shiftId={shift.id} registrations={registrations} segments={shift.persisted_staffing_segments ?? shift.staffing_segments} onChanged={()=>{void loadNotes()}} />}
       {schemaUnavailable ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900" data-testid="shift-notes-schema-unavailable">
           <div className="flex items-center gap-2 font-semibold">

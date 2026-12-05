@@ -36,6 +36,9 @@ import {
   type StaffIncidentSummary,
   type WorkforceIncidentSummary,
 } from '@/lib/services/shiftIncidentService'
+import { brandService, platformService } from '@/lib/services/dataService'
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 interface WorkforceIncidentSummaryPanelProps {
   initialPeriod?: string
@@ -46,7 +49,18 @@ interface WorkforceIncidentSummaryPanelProps {
   onSelectStaff?: (staffId: string) => void
 }
 
-export function WorkforceIncidentSummaryPanel({
+export function WorkforceIncidentSummaryPanel(props: WorkforceIncidentSummaryPanelProps) {
+  // Reset filters and pending results on actor or effective scope changes.
+  const scopeKey = JSON.stringify([
+    props.currentUser?.id ?? null, props.currentUser?.role ?? null,
+    props.currentUser?.system_permission ?? null,
+    props.allowedBrandIds ? [...props.allowedBrandIds].sort() : null,
+    props.allowedAgencyIds ? [...props.allowedAgencyIds].sort() : null,
+  ])
+  return <WorkforceIncidentSummaryPanelContent key={scopeKey} {...props} />
+}
+
+function WorkforceIncidentSummaryPanelContent({
   initialPeriod,
   initialRole,
   currentUser,
@@ -84,18 +98,54 @@ export function WorkforceIncidentSummaryPanel({
 
   const [loading, setLoading] = React.useState(true)
   const [schemaUnavailable, setSchemaUnavailable] = React.useState(false)
+  const [loadError, setLoadError] = React.useState<string | null>(null)
   const [summary, setSummary] = React.useState<WorkforceIncidentSummary | null>(null)
+  const [brandOptions, setBrandOptions] = React.useState<Array<{ id: string; label: string }>>([])
+  const [platformOptions, setPlatformOptions] = React.useState<Array<{ id: string; label: string }>>([])
+  const requestSeqRef = React.useRef(0)
+  const [prevMemberActorId, setPrevMemberActorId] = React.useState(isMember ? currentUser?.id : undefined)
+  if (isMember && currentUser?.id && prevMemberActorId !== currentUser.id) {
+    setPrevMemberActorId(currentUser.id)
+    setEmployeeId(currentUser.id)
+  }
+
+  React.useEffect(() => {
+    let active = true
+    void Promise.all([
+      brandService.getAll().catch(() => []),
+      platformService.getAll().catch(() => []),
+    ]).then(([brands, platforms]) => {
+      if (!active) return
+      const allowedSet = allowedBrandIds ? new Set(allowedBrandIds) : null
+      setBrandOptions(
+        brands
+          .filter(b => b.status === 'active' && (!allowedSet || allowedSet.has(b.id)))
+          .map(b => ({ id: b.id, label: b.name || b.id })),
+      )
+      setPlatformOptions(
+        platforms
+          .filter(p => p.status === 'active')
+          .map(p => ({ id: p.id, label: p.name || p.id })),
+      )
+    })
+    return () => { active = false }
+  }, [allowedBrandIds])
+
+  const validAgencyOptions = React.useMemo(
+    () => (allowedAgencyIds ?? []).filter(id => UUID_PATTERN.test(id)),
+    [allowedAgencyIds],
+  )
 
   // Enforce member self-only scope
-  const effectiveEmployeeId = React.useMemo(() => {
-    if (isMember && currentUser?.id) {
-      return currentUser.id
-    }
-    return employeeId.trim() || undefined
-  }, [isMember, currentUser?.id, employeeId])
+  const currentUserId = currentUser?.id
+  const effectiveEmployeeId = isMember && currentUserId
+    ? currentUserId
+    : (employeeId.trim() || undefined)
 
   const loadData = React.useCallback(async () => {
+    const reqId = ++requestSeqRef.current
     setLoading(true)
+    setLoadError(null)
     try {
       const data = await shiftIncidentService.getWorkforceSummary({
         month: period,
@@ -107,26 +157,34 @@ export function WorkforceIncidentSummaryPanel({
         status: status === 'all' ? undefined : status,
         incidentType: incidentType === 'all' ? undefined : incidentType,
       })
+      if (reqId !== requestSeqRef.current) return
       setSummary(data)
       setSchemaUnavailable(false)
+      setLoadError(null)
     } catch (err: unknown) {
+      if (reqId !== requestSeqRef.current) return
       if (
         err instanceof Error &&
         (err.message.includes('SCHEMA_NOT_DEPLOYED') ||
           (err as { code?: string }).code === 'SCHEMA_NOT_DEPLOYED')
       ) {
         setSchemaUnavailable(true)
+        setLoadError(null)
       } else {
         setSummary(null)
+        setLoadError('WORKFORCE_SUMMARY_FAILED')
       }
     } finally {
-      setLoading(false)
+      if (reqId === requestSeqRef.current) {
+        setLoading(false)
+      }
     }
   }, [period, effectiveEmployeeId, role, brandId, agencyId, platform, status, incidentType])
 
   React.useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load of workforce incidents
     void loadData()
+    return () => { requestSeqRef.current += 1 }
   }, [loadData])
 
   return (
@@ -228,9 +286,11 @@ export function WorkforceIncidentSummaryPanel({
                 <SelectItem value="all" className="text-xs">
                   {isVi ? 'Tất cả Brand' : 'All Brands'}
                 </SelectItem>
-                {(allowedBrandIds ?? ['Brand Alpha', 'Brand Beta', 'Brand Gamma']).map(b => (
-                  <SelectItem key={b} value={b} className="text-xs">
-                    {b}
+                {(brandOptions.length > 0
+                  ? brandOptions
+                  : (allowedBrandIds ?? []).map(id => ({ id, label: id }))).map(b => (
+                  <SelectItem key={b.id} value={b.id} className="text-xs">
+                    {b.label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -239,7 +299,7 @@ export function WorkforceIncidentSummaryPanel({
 
           {/* 5. Agency selector */}
           <div className="w-32">
-            <Select value={agencyId} onValueChange={setAgencyId}>
+            <Select value={agencyId} onValueChange={setAgencyId} disabled={validAgencyOptions.length === 0}>
               <SelectTrigger className="h-8 text-xs" data-testid="incident-agency-filter">
                 <SelectValue placeholder={isVi ? 'Tất cả Agency' : 'All Agencies'} />
               </SelectTrigger>
@@ -247,7 +307,7 @@ export function WorkforceIncidentSummaryPanel({
                 <SelectItem value="all" className="text-xs">
                   {isVi ? 'Tất cả Agency' : 'All Agencies'}
                 </SelectItem>
-                {(allowedAgencyIds ?? ['Agency Standard', 'Agency In-House']).map(a => (
+                {validAgencyOptions.map(a => (
                   <SelectItem key={a} value={a} className="text-xs">
                     {a}
                   </SelectItem>
@@ -266,10 +326,18 @@ export function WorkforceIncidentSummaryPanel({
                 <SelectItem value="all" className="text-xs">
                   {isVi ? 'Tất cả nền tảng' : 'All Platforms'}
                 </SelectItem>
-                <SelectItem value="tiktok" className="text-xs">TikTok</SelectItem>
-                <SelectItem value="shopee" className="text-xs">Shopee</SelectItem>
-                <SelectItem value="lazada" className="text-xs">Lazada</SelectItem>
-                <SelectItem value="facebook" className="text-xs">Facebook</SelectItem>
+                {(platformOptions.length > 0
+                  ? platformOptions
+                  : [
+                      { id: 'tiktok', label: 'TikTok' },
+                      { id: 'shopee', label: 'Shopee' },
+                      { id: 'lazada', label: 'Lazada' },
+                      { id: 'facebook', label: 'Facebook' },
+                    ]).map(p => (
+                  <SelectItem key={p.id} value={p.id} className="text-xs">
+                    {p.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -370,6 +438,21 @@ export function WorkforceIncidentSummaryPanel({
               ? 'Dữ liệu tổng hợp sẽ tự động hiển thị sau khi backend triển khai RPC get_workforce_incident_summary.'
               : 'Aggregates will display automatically after backend RPC get_workforce_incident_summary is deployed.'}
           </p>
+        </div>
+      ) : loadError && !loading ? (
+        <div
+          role="alert"
+          data-testid="workforce-incident-error"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"
+        >
+          <span>
+            {isVi
+              ? `Không thể tải thống kê sự cố nhân sự (${loadError}).`
+              : `Unable to load workforce incident summary (${loadError}).`}
+          </span>
+          <Button type="button" size="sm" variant="outline" onClick={() => void loadData()}>
+            {isVi ? 'Thử lại' : 'Retry'}
+          </Button>
         </div>
       ) : (
         <>

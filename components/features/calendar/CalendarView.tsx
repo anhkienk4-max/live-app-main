@@ -1156,7 +1156,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
           }}
           onEdit={() => {
             setEditingShift(selectedShift)
-            setSelectedShift(null)
+            handleSelectShift(null)
           }}
           onDelete={() => {
             loadData()
