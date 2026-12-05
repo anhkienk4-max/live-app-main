@@ -110,3 +110,27 @@ test('launcher pins the exact standalone verifier source', () => {
   const launcher = readFileSync(new URL('../scripts/rc19-recovery/verify-existing-owner-backup.ps1', import.meta.url), 'utf8')
   assert.ok(launcher.includes(createHash('sha256').update(verifier).digest('hex')))
 })
+
+
+test('forward rehearsal adapter requires all explicit paths and never accepts a remote target', async () => {
+  const { parseForwardArgs, forwardCliArgs } = await import('../scripts/rc19-recovery/run-owner-forward-ram.mjs')
+  scratch(dir => {
+  const argv=['--repo-dir='+dir,'--archive-dir='+dir,'--receipt-out='+path.join(dir,'new.json'),'--cli='+path.join(dir,'cli')]
+  assert.equal(parseForwardArgs([...argv,'--check-only']).checkOnly,true)
+  assert.throws(()=>parseForwardArgs([...argv,'--db-url=remote']),/FORWARD_EXPLICIT_ARGUMENTS_REQUIRED/)
+  const pg={port:28451,psql:'/usr/lib/postgresql/17/bin/psql',env:{PGDATABASE:'rc19_w4_archive_forward'}}
+  const dry=forwardCliArgs(dir,'/pinned/cli',pg,false)
+  assert.ok(dry.includes('--target=local-disposable'));assert.ok(!dry.includes('--execute'))
+  assert.ok(forwardCliArgs(dir,'/pinned/cli',pg,true).includes('--confirm-target=LOCAL_DISPOSABLE'))
+  assert.throws(()=>forwardCliArgs(dir,'/pinned/cli',{...pg,env:{PGDATABASE:'postgres'}},true),/FORWARD_PRIVATE_TARGET_REQUIRED/)
+  })
+})
+test('forward adapter suppresses raw SQL output and does not promote partial receipt counts', async () => {
+  const { summarizeForwardProcess }=await import('../scripts/rc19-recovery/run-owner-forward-ram.mjs')
+  assert.throws(()=>summarizeForwardProcess({stdout:'',stderr:'SQLSTATE 42703 PRIVATE_ROW'},1),err=>err.sqlstate==='42703'&&!err.message.includes('PRIVATE_ROW'))
+  const result={ok:true,target_mode:'local-disposable',cli_version:'3.2.0',mode:'execute',baseline_receipts_count:117,candidate_migrations_count:42,
+    post_receipts_count:159,historical_receipts_modified:0,historical_exact_baseline:{full_row_and_array_bounds_match:true,auth_metadata_match:true},
+    production_authorized:false,full_05_20:false,applied_canonical_receipts:Array(42).fill({}),rls_verified_on_new_table:true,cli_stdout:'PRIVATE_ROW'}
+  assert.equal(summarizeForwardProcess({stdout:JSON.stringify(result),stderr:''},0).post_receipts,159)
+  assert.throws(()=>summarizeForwardProcess({stdout:JSON.stringify({...result,post_receipts_count:158}),stderr:''},0),/FORWARD_RESULT_CONTRACT_FAILED/)
+})
