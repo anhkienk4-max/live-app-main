@@ -196,3 +196,23 @@ test('55000 nested CLI diagnostics are allowlisted and last applying is not the 
   assert.deepEqual(describeForwardLedger(plan,['20261111200000','20261202073805']),{ordered_prefix_verified:false})
   assert.equal(describeForwardLedger(plan,['20261111200000','20261201120000','20261202073805']).first_missing_version,null)
 })
+
+test('Auth-only mode requires explicit pinned asset and loopback-only runtime settings', async()=>{
+  const {parseForwardArgs,authLocalEnv,authCoreSnapshotSql,AUTH_ASSET_SHA256}=await import('../scripts/rc19-recovery/run-owner-forward-ram.mjs')
+  scratch(dir=>{
+    const argv=['--repo-dir='+dir,'--archive-dir='+dir,'--receipt-out='+path.join(dir,'auth.json'),'--cli='+path.join(dir,'cli')]
+    assert.equal(parseForwardArgs([...argv,'--auth-asset='+path.join(dir,'official.tar.xz'),'--check-only']).authAsset,path.join(dir,'official.tar.xz'))
+    assert.throws(()=>parseForwardArgs([...argv,'--auth-asset=']),/AUTH_ASSET_EXPLICIT_PATH_REQUIRED/)
+    assert.throws(()=>parseForwardArgs([...argv,'--auth-asset=a','--auth-asset=b']),/AUTH_ASSET_EXPLICIT_PATH_REQUIRED/)
+  })
+  const env=authLocalEnv('/dev/shm/rc19-test',28451,51001,'a'.repeat(64),'b'.repeat(64))
+  assert.equal(env.GOTRUE_API_HOST,'127.0.0.1')
+  assert.equal(env.GOTRUE_DB_CLEANUP_ENABLED,'false')
+  assert.equal(env.GOTRUE_DISABLE_SIGNUP,'true')
+  assert.match(env.DATABASE_URL,/supabase_auth_admin:.*@127\.0\.0\.1:28451\/rc19_w4_archive_forward\?/)
+  assert.equal(env.HTTP_PROXY,undefined)
+  assert.throws(()=>authLocalEnv('/tmp',5432,51001,'a'.repeat(64),'b'.repeat(64)),/AUTH_LOCAL_ENV_INVALID/)
+  assert.match(AUTH_ASSET_SHA256,/^[a-f0-9]{64}$/)
+  assert.throws(()=>authCoreSnapshotSql("x' OR true"),/AUTH_SYNTHETIC_ID_INVALID/)
+  assert.match(authCoreSnapshotSql('00000000-0000-0000-0000-000000000001'),/auth\.refresh_tokens/)
+})

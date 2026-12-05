@@ -5,7 +5,7 @@
  * f1ef4bb9dde38ea4a9c5b0f0aa010f9863336a67ac8354ef22e9cbacfc8d3609.
  */
 import { execFileSync, spawn as nodeSpawn, spawnSync } from 'node:child_process'
-import { createHash, randomBytes, randomInt } from 'node:crypto'
+import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto'
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
   rmSync, statfsSync, writeFileSync, statSync } from 'node:fs'
 import path from 'node:path'
@@ -324,14 +324,16 @@ const SOURCE_PATHS = [
 export function parseForwardArgs(args) {
   const prefixes = ['--repo-dir=', '--archive-dir=', '--receipt-out=', '--cli=']
   const checkOnly = args.includes('--check-only')
-  const values = args.filter(a => a !== '--check-only')
-  if (args.length !== values.length + Number(checkOnly) || values.length !== prefixes.length ||
+  const authArgs=args.filter(a=>a.startsWith('--auth-asset='))
+  if(authArgs.length>1||authArgs.some(a=>a==='--auth-asset='))throw new RunnerGuardError('AUTH_ASSET_EXPLICIT_PATH_REQUIRED')
+  const values = args.filter(a => a !== '--check-only' && !a.startsWith('--auth-asset='))
+  if (args.length !== values.length + Number(checkOnly) + authArgs.length || values.length !== prefixes.length ||
       prefixes.some(p => values.filter(a => a.startsWith(p) && a.length > p.length).length !== 1)) {
     throw new RunnerGuardError('FORWARD_EXPLICIT_ARGUMENTS_REQUIRED')
   }
   const get = key => path.resolve(values.find(a => a.startsWith(key)).slice(key.length))
   const archive = parseVerificationArgs(['--archive-dir=' + get('--archive-dir='), '--receipt-out=' + get('--receipt-out=')])
-  return {...archive, repo: get('--repo-dir='), cli: get('--cli='), checkOnly}
+  return {...archive, repo: get('--repo-dir='), cli: get('--cli='), checkOnly, ...(authArgs.length?{authAsset:path.resolve(authArgs[0].slice('--auth-asset='.length))}:{})}
 }
 function gitRead(repo, args) {
   return execFileSync('git', ['-C', repo, ...args], {encoding:'utf8', stdio:['ignore','pipe','pipe']}).trim()
@@ -345,6 +347,7 @@ function preflight(opts) {
   verifyArchivePins(opts.dir)
   requireRam()
   requireLocalCronPackage()
+  if(opts.authAsset)verifyAuthAsset(opts.authAsset)
   if (!lstatSync(opts.cli).isFile() || lstatSync(opts.cli).isSymbolicLink()) throw new RunnerGuardError('PINNED_CLI_FILE_REQUIRED')
   const cliVersion = execFileSync(opts.cli, ['--version'], {encoding:'utf8',timeout:20000,stdio:['ignore','pipe','pipe']}).trim().split(/\r?\n/)[0]
   if (cliVersion !== '3.2.0') throw new RunnerGuardError('CLI_3_2_0_REQUIRED')
@@ -493,6 +496,172 @@ export function describeForwardLedger(plan, observed) {
   return {ordered_prefix_verified:true,observed_receipts:observed.length,
     last_recorded_version:observed.at(-1),first_missing_version:expected[observed.length]??null}
 }
+// Auth-specific mode restores the identical pinned 117 baseline but does not
+// replay the 42 already-proven application migrations or Storage archive.
+// Only a checksum-pinned official binary executes, in the same loopback-only
+// network namespace and RAM directory, with disposable credentials.
+export const AUTH_ASSET_SHA256='056ed85d91c2077746fbf639e19ffdd557460c561139dada217f9560606d6852'
+export const AUTH_VERSION='2.199.0'
+export function verifyAuthAsset(file) {
+  const st=lstatSync(file)
+  if(process.arch!=='x64'||!st.isFile()||st.isSymbolicLink()||st.size!==10070296||sha256File(file)!==AUTH_ASSET_SHA256)
+    throw new RunnerGuardError('AUTH_OFFICIAL_ASSET_PIN_MISMATCH')
+}
+const AUTH_EXTRACT_PY = `import sys,tarfile,os
+with tarfile.open(sys.argv[1], 'r:xz') as t:
+    hits=[m for m in t.getmembers() if m.isfile() and os.path.basename(m.name) in ('auth','gotrue')]
+    if len(hits)!=1 or not (1024 < hits[0].size <= 80*1024*1024):
+        raise SystemExit('AUTH_BINARY_ARCHIVE_LAYOUT_INVALID')
+    f=t.extractfile(hits[0])
+    with open(sys.argv[2], 'xb') as o:
+        while True:
+            b=f.read(1024*1024)
+            if not b: break
+            o.write(b)
+`
+function stageAuthBinary(opts,root) {
+  const archive=path.join(root,'auth-release.tar.xz'), binary=path.join(root,'auth-runtime')
+  writeFileSync(archive,readFileSync(opts.authAsset),{flag:'wx',mode:0o600})
+  verifyAuthAsset(archive)
+  const env={PATH:'/usr/local/bin:/usr/bin:/bin',HOME:root,TMPDIR:root,LANG:'C.UTF-8'}
+  try{
+    execFileSync('python3',['-c',AUTH_EXTRACT_PY,archive,binary],{env,stdio:['ignore','pipe','pipe'],timeout:30000})
+    chmodSync(binary,0o700)
+    const version=execFileSync(binary,['version'],{env,cwd:root,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:10000}).trim()
+    if(version!==AUTH_VERSION&&version!=='v'+AUTH_VERSION)throw new RunnerGuardError('AUTH_BINARY_VERSION_MISMATCH')
+  }catch(e){throw e instanceof RunnerGuardError?e:new RunnerGuardError('AUTH_BINARY_PREFLIGHT_FAILED')}
+  return binary
+}
+export function authLocalEnv(root,pgPort,apiPort,password,secret) {
+  if(![pgPort,apiPort].every(p=>Number.isInteger(p)&&p>=20000&&p<65000)||pgPort===apiPort||
+      !/^[a-f0-9]{64}$/u.test(password)||!(/^[a-f0-9]{64}$/u.test(secret)))
+    throw new RunnerGuardError('AUTH_LOCAL_ENV_INVALID')
+  const origin='http://127.0.0.1:'+apiPort
+  const db='postgresql://supabase_auth_admin:'+password+'@127.0.0.1:'+pgPort+'/'+LOCAL_CRON_DATABASE+'?sslmode=disable&search_path=auth'
+  return {PATH:'/usr/local/bin:/usr/bin:/bin',HOME:root,TMPDIR:root,LANG:'C.UTF-8',LC_ALL:'C.UTF-8',
+    DATABASE_URL:db,GOTRUE_DB_URL:db,GOTRUE_DB_DRIVER:'postgres',DB_NAMESPACE:'auth',GOTRUE_DB_NAMESPACE:'auth',
+    GOTRUE_API_HOST:'127.0.0.1',PORT:String(apiPort),GOTRUE_API_PORT:String(apiPort),API_EXTERNAL_URL:origin,
+    GOTRUE_SITE_URL:origin,GOTRUE_JWT_SECRET:secret,GOTRUE_JWT_EXP:'600',GOTRUE_JWT_AUD:'authenticated',
+    GOTRUE_JWT_DEFAULT_GROUP_NAME:'authenticated',GOTRUE_JWT_ADMIN_ROLES:'service_role',
+    GOTRUE_EXTERNAL_EMAIL_ENABLED:'true',GOTRUE_EXTERNAL_PHONE_ENABLED:'false',GOTRUE_DISABLE_SIGNUP:'true',
+    GOTRUE_MAILER_AUTOCONFIRM:'true',GOTRUE_DB_CLEANUP_ENABLED:'false',GOTRUE_DB_MAX_POOL_SIZE:'4',GOTRUE_DB_MAX_IDLE_POOL_SIZE:'2',
+    GOTRUE_LOG_LEVEL:'info',GOTRUE_SMTP_HOST:'127.0.0.1',GOTRUE_SMTP_PORT:'1'}
+}
+function localAuthAdminPassword(pg) {
+  if(runPsqlScalar(pg.psql,pg.env,"SELECT count(*) FROM pg_roles WHERE rolname='supabase_auth_admin' AND rolcanlogin AND NOT rolsuper;")!=='1')
+    throw new RunnerGuardError('AUTH_RESTORED_SERVICE_ROLE_REQUIRED')
+  const password=randomBytes(32).toString('hex')
+  execFileSync(pg.psql,['-X','-v','ON_ERROR_STOP=1','-q'],{
+    input:"SET password_encryption='scram-sha-256'; ALTER ROLE supabase_auth_admin PASSWORD '"+password+"';\n",
+    env:pg.env,stdio:['pipe','pipe','pipe']})
+  writeFileSync(path.join(pg.data,'pg_hba.conf'),
+    'local all postgres trust\nlocal all all reject\nhost '+LOCAL_CRON_DATABASE+' supabase_auth_admin 127.0.0.1/32 scram-sha-256\nhost all all 127.0.0.1/32 reject\n',
+    {mode:0o600})
+  if(runPsqlScalar(pg.psql,pg.env,'SELECT pg_reload_conf();')!=='t')throw new RunnerGuardError('AUTH_LOCAL_HBA_FAILED')
+  return password
+}
+const AUTH_CORE_TABLES=Object.freeze(['users','identities','sessions','refresh_tokens'])
+export function authCoreSnapshotSql(exclude=null) {
+  if(exclude!==null&&!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/u.test(exclude))throw new RunnerGuardError('AUTH_SYNTHETIC_ID_INVALID')
+  return 'SELECT jsonb_build_object('+AUTH_CORE_TABLES.map(table=>{
+    const field=table==='users'?'id':'user_id'
+    const where=exclude===null?'':" WHERE "+field+"::text IS DISTINCT FROM '"+exclude+"'"
+    return "'"+table+"',(SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text COLLATE \"C\"),'[]'::jsonb)::text,'UTF8')),'hex') FROM auth."+table+" t"+where+")"
+  }).join(',')+')::text;'
+}
+function coreSnapshot(pg,exclude=null) {
+  return runPsqlScalar(pg.psql,pg.env,authCoreSnapshotSql(exclude))
+}
+function authAdminJwt(secret) {
+  const now=Math.floor(Date.now()/1000)
+  const enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url')
+  const content=enc({alg:'HS256',typ:'JWT'})+'.'+enc({role:'service_role',aud:'authenticated',iat:now,exp:now+600})
+  return content+'.'+createHmac('sha256',secret).update(content).digest('base64url')
+}
+function authFailure(code,log='') {
+  const error=new RunnerGuardError(code)
+  const state=log.match(/SQLSTATE[\s:()]*([0-9A-Z]{5})\b/i)?.[1]
+  if(state)error.sqlstate=state.toUpperCase()
+  return error
+}
+async function runAuthRehearsal(opts,staged,pg,root,summary,binary) {
+  const original=coreSnapshot(pg)
+  const password=localAuthAdminPassword(pg),secret=randomBytes(32).toString('hex')
+  let apiPort=randomInt(50000,65000)
+  if(apiPort===pg.port)apiPort=64999
+  const env=authLocalEnv(root,pg.port,apiPort,password,secret)
+  // No "serve" argument: default root command migrates embedded SQL then
+  // starts the HTTP service, exercising the exact historical failure path.
+  const child=spawn(binary,[],{cwd:root,env,stdio:['ignore','pipe','pipe']})
+  let exited=false,log=''
+  const done=new Promise(resolve=>{
+    child.once('close',()=>{exited=true;resolve()})
+    child.once('error',()=>{exited=true;resolve()})
+  })
+  for(const pipe of [child.stdout,child.stderr])pipe.on('data',buf=>{log=(log+buf.toString()).slice(-65536)})
+  const base='http://127.0.0.1:'+apiPort
+  const request=async(method,route,data,token)=>{
+    const response=await fetch(base+route,{method,redirect:'error',signal:AbortSignal.timeout(10000),
+      headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},
+      ...(data===undefined?{}:{body:JSON.stringify(data)})})
+    let result=null
+    try{result=await response.json()}catch{/* status retained only */}
+    return {status:response.status,ok:response.ok,result}
+  }
+  let id=null
+  try{
+    let ready=false
+    for(let i=0;i<60&&!exited;i++){
+      try{const res=await request('GET','/health');if(res.ok){ready=true;break}}catch{/* bounded retry */}
+      await new Promise(resolve=>setTimeout(resolve,500))
+    }
+    if(!ready||exited)throw authFailure('AUTH_COLD_START_FAILED',log)
+    summary.auth_cold_start=true
+    await readExactBaseline(staged,pg,{})
+    if(coreSnapshot(pg)!==original)throw new RunnerGuardError('AUTH_STARTUP_MUTATED_HISTORICAL_CORE_ROWS')
+    summary.auth_startup_baseline_unchanged=true
+    const email='rc19-'+randomBytes(16).toString('hex')+'@example.invalid'
+    const syntheticPassword='R!9a'+randomBytes(24).toString('hex')
+    const admin=authAdminJwt(secret)
+    const created=await request('POST','/admin/users',{email,password:syntheticPassword,email_confirm:true},admin)
+    id=created.result?.id
+    if(!created.ok||typeof id!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/u.test(id)||created.result?.email!==email)
+      throw new RunnerGuardError('AUTH_SYNTHETIC_CREATE_FAILED')
+    summary.auth_synthetic_create=true
+    const login=await request('POST','/token?grant_type=password',{email,password:syntheticPassword})
+    if(!login.ok||login.result?.user?.id!==id||!login.result?.access_token||!login.result?.refresh_token)
+      throw new RunnerGuardError('AUTH_SYNTHETIC_LOGIN_FAILED')
+    summary.auth_login=true
+    const user=await request('GET','/user',undefined,login.result.access_token)
+    if(!user.ok||user.result?.id!==id)throw new RunnerGuardError('AUTH_SYNTHETIC_USER_READ_FAILED')
+    const refreshed=await request('POST','/token?grant_type=refresh_token',{refresh_token:login.result.refresh_token})
+    if(!refreshed.ok||refreshed.result?.user?.id!==id||!refreshed.result?.access_token||!refreshed.result?.refresh_token)
+      throw new RunnerGuardError('AUTH_SYNTHETIC_REFRESH_FAILED')
+    const freshUser=await request('GET','/user',undefined,refreshed.result.access_token)
+    if(!freshUser.ok||freshUser.result?.id!==id)throw new RunnerGuardError('AUTH_REFRESHED_USER_READ_FAILED')
+    summary.auth_refresh=true
+    const wrong=await request('POST','/token?grant_type=password',{email,password:'Invalid!'+randomBytes(16).toString('hex')})
+    const anon=await request('GET','/user')
+    const forbidden=await request('GET','/admin/users/'+id,undefined,refreshed.result.access_token)
+    if(![400,401,422].includes(wrong.status)||![401,403].includes(anon.status)||![401,403].includes(forbidden.status))
+      throw new RunnerGuardError('AUTH_NEGATIVE_AUTHORIZATION_FAILED')
+    summary.auth_negative_authorization=true
+    const row=JSON.parse(runPsqlScalar(pg.psql,pg.env,"SELECT jsonb_build_object('users',(SELECT count(*) FROM auth.users WHERE id='"+id+"'::uuid),'identities',(SELECT count(*) FROM auth.identities WHERE user_id='"+id+"'::uuid),'sessions',(SELECT count(*) FROM auth.sessions WHERE user_id='"+id+"'::uuid),'refresh',(SELECT count(*) FROM auth.refresh_tokens WHERE user_id::text='"+id+"'))::text;"))
+    if(row.users!==1||row.identities<1||row.sessions<1||row.refresh<1)throw new RunnerGuardError('AUTH_SYNTHETIC_PG_READBACK_FAILED')
+    summary.auth_synthetic_pg_readback=true
+  }finally{
+    if(!exited)child.kill('SIGKILL')
+    await done
+    log=''
+  }
+  await readExactBaseline(staged,pg,{})
+  if(coreSnapshot(pg,id)!==original)throw new RunnerGuardError('AUTH_HISTORICAL_CORE_ROWS_CHANGED')
+  summary.auth_historical_core_rows_unchanged=true
+  summary.auth_ledger_catalog_unchanged=true
+  summary.auth_runtime_version=AUTH_VERSION
+  summary.auth_runtime_asset_sha256=AUTH_ASSET_SHA256
+  summary.auth_synthetic_rows_discarded_with_ram=true
+}
 async function forwardMain() {
   let opts,ramRoot,pg,passphrase,staged,stage='preflight',receipt
   let keepRam=false,interrupted=false,summary={}
@@ -504,7 +673,8 @@ async function forwardMain() {
     if (opts.checkOnly) {
       ramRoot=mkdtempSync('/dev/shm/rc19-owner-forward-preflight-');chmodSync(ramRoot,0o700)
       stageSource(opts,ramRoot,ready.gitDir)
-      console.log(JSON.stringify({status:'FORWARD_PREFLIGHT_PASS',source_sha:SOURCE_SHA,cli_version:ready.cliVersion,archive_count:4,restore_executed:false,production_connected:false}))
+      if(opts.authAsset)stageAuthBinary(opts,ramRoot)
+      console.log(JSON.stringify({status:opts.authAsset?'AUTH_PREFLIGHT_PASS':'FORWARD_PREFLIGHT_PASS',source_sha:SOURCE_SHA,cli_version:ready.cliVersion,archive_count:4,restore_executed:false,production_connected:false}))
       return
     }
     passphrase=process.env.BACKUP_ENC_PASSPHRASE ?? ''
@@ -513,6 +683,8 @@ async function forwardMain() {
     ramRoot=mkdtempSync('/dev/shm/rc19-owner-forward-');chmodSync(ramRoot,0o700)
     stage='pinned_source_snapshot'
     staged=stageSource(opts,ramRoot,ready.gitDir)
+    stage='auth_binary_preflight'
+    const authBinary=opts.authAsset?stageAuthBinary(opts,ramRoot):null
     stage='local_postgres_start'
     pg=startLocalPg(ramRoot)
     const archives=verifyArchivePins(opts.dir)
@@ -529,6 +701,13 @@ async function forwardMain() {
     runPsqlScalar(pg.psql,pg.env,"COMMENT ON DATABASE rc19_w4_archive_forward IS 'RC19_W4_DISPOSABLE_PG17_REHEARSAL_ONLY';")
     stage='exact_baseline_readback'
     await readExactBaseline(staged,pg,summary)
+    if(opts.authAsset){
+      stage='auth_specific_runtime'
+      await runAuthRehearsal(opts,staged,pg,ramRoot,summary,authBinary)
+      if(interrupted)throw new RunnerGuardError('VERIFICATION_INTERRUPTED')
+      receipt={status:'SCOPED_HISTORICAL_AUTH_PASS',stage:'complete',...summary}
+      return
+    }
     stage='local_cron_prerequisite'
     summary.local_cron=prepareLocalCron(pg)
     const password=enablePrivateCli(pg)
@@ -568,15 +747,15 @@ async function forwardMain() {
     const stopped=pg?pg.stop():!keepRam
     if(ramRoot&&stopped)rmSync(ramRoot,{recursive:true,force:true})
     if(receipt){
-      Object.assign(receipt,{schema:'rc19-owner-archive-forward-rehearsal/v1',source_sha:SOURCE_SHA,generated_at_utc:new Date().toISOString(),
-        target:'LOCAL_RAM_PG17_FORWARD_ONLY',ram_drill_cleaned:Boolean(stopped&&(!ramRoot||!existsSync(ramRoot))),
+      Object.assign(receipt,{schema:opts?.authAsset?'rc19-owner-archive-auth-rehearsal/v1':'rc19-owner-archive-forward-rehearsal/v1',source_sha:SOURCE_SHA,generated_at_utc:new Date().toISOString(),
+        target:opts?.authAsset?'LOCAL_RAM_PG17_AUTH_ONLY':'LOCAL_RAM_PG17_FORWARD_ONLY',ram_drill_cleaned:Boolean(stopped&&(!ramRoot||!existsSync(ramRoot))),
         backup_executed:false,production_connected:false,storage_restore_repeated:false,credentials_included:false,
-        managed_auth_runtime_compatibility:'NOT_VERIFIED',full_recovery_gate_pass:false,full_05_20:false,full_rollback_pass:false})
+        managed_auth_runtime_compatibility:receipt.status==='SCOPED_HISTORICAL_AUTH_PASS'&&stopped?'SCOPED_HISTORICAL_BASELINE_AUTH_PASS':'NOT_VERIFIED',...(opts?.authAsset?{application_forward_repeated:false,post_forward_auth_verified:false}:{}),full_recovery_gate_pass:false,full_05_20:false,full_rollback_pass:false})
       if(!receipt.ram_drill_cleaned){receipt.status='FAIL';receipt.diagnostic_code='LOCAL_POSTGRES_STOP_FAILED_RAM_RETAINED'}
       if(opts&&!opts.checkOnly)writeFileSync(opts.receipt,JSON.stringify(receipt,null,2)+'\n',{flag:'wx',mode:0o600})
       const {auth_column_digests, ...consoleReceipt}=receipt
       console.log(JSON.stringify({...consoleReceipt,...(auth_column_digests?{auth_column_digests_saved:auth_column_digests.length}: {})}))
-      if(receipt.status!=='SCOPED_HISTORICAL_FORWARD_PASS')process.exitCode=1
+      if(!['SCOPED_HISTORICAL_FORWARD_PASS','SCOPED_HISTORICAL_AUTH_PASS'].includes(receipt.status))process.exitCode=1
     }
   }
 }
