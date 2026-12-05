@@ -37,7 +37,7 @@ jobs:
       - name: Verify exact application and reusable harness pins
         id: reviewed
         env:
-          PINNED_HARNESS_SHA: 375d9c9a582b1500eb6182256aad46e32bc7c227
+          PINNED_HARNESS_SHA: 23e66a04c5d818216364d3f195e1f8b180ae3099
         run: |
           set -euo pipefail
           marker=.github/rc19-w4-runtime-diagnostic.json
@@ -75,8 +75,8 @@ jobs:
           echo "strict_temporal=$strict_temporal" >> "$GITHUB_OUTPUT"
           echo "browser_uat=$browser_uat" >> "$GITHUB_OUTPUT"
           browser_grep="$(jq -r '.browser_grep // ""' "$marker")"
-          case "$browser_grep" in ""|'D06') ;; *) echo "::error::Unreviewed browser selector"; exit 1 ;; esac
-          [[ -z "$browser_grep" || ( "$browser_uat" == true && -z "$targeted_batch" ) ]] || { echo "::error::D06 requires bounded browser mode without a competing batch"; exit 1; }
+          case "$browser_grep" in ""|'D06'|'D04-MANAGER|D07-D09-PRIVACY') ;; *) echo "::error::Unreviewed browser selector"; exit 1 ;; esac
+          [[ -z "$browser_grep" || ( "$browser_uat" == true && -z "$targeted_batch" ) ]] || { echo "::error::Targeted browser acceptance requires bounded browser mode without a competing batch"; exit 1; }
           echo "browser_grep=$browser_grep" >> "$GITHUB_OUTPUT"
           echo "targeted_batch=$targeted_batch" >> "$GITHUB_OUTPUT"
           inspect_only=false
@@ -88,12 +88,12 @@ jobs:
           echo "inspect_only=$inspect_only" >> "$GITHUB_OUTPUT"
 
   hosted-runtime-diagnostic:
-    name: Call exact-SHA strict temporal disposable runtime acceptance
+    name: Call exact-SHA disposable runtime acceptance
     needs: verify-diagnostic-pins
     if: github.ref == 'refs/heads/integration/rc19-w4-codex02' && needs.verify-diagnostic-pins.outputs.inspect_only != 'true'
-    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@375d9c9a582b1500eb6182256aad46e32bc7c227
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@23e66a04c5d818216364d3f195e1f8b180ae3099
     with:
-      harness_sha: 375d9c9a582b1500eb6182256aad46e32bc7c227
+      harness_sha: 23e66a04c5d818216364d3f195e1f8b180ae3099
       application_sha: ${{ needs.verify-diagnostic-pins.outputs.application_sha }}
       run_browser_uat: ${{ fromJSON(needs.verify-diagnostic-pins.outputs.browser_uat) }}
       diagnostic_only: ${{ needs.verify-diagnostic-pins.outputs.strict_temporal != 'true' }}
