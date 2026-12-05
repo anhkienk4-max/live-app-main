@@ -29,7 +29,7 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildHistoricalForwardPlan, assertHistoricalRunnerCoverage, assertHistoricalBaselineVersions, HISTORICAL_BASELINE_LEGACY_SQL, assertHistoricalBaselineDigest } from '../rc19-w4-historical-forward-plan.mjs'
+import { buildHistoricalForwardPlan, assertHistoricalRunnerCoverage, assertHistoricalBaselineVersions, HISTORICAL_BASELINE_LEGACY_SQL, assertHistoricalBaselineDigest, HISTORICAL_BASELINE_EXACT_SQL, assertHistoricalExactBaseline } from '../rc19-w4-historical-forward-plan.mjs'
 import { LEDGER_SNAPSHOT_SQL, parseLedgerSnapshot, verifyLedgerTransition, bindHistoricalSerialization } from '../rc19-w4-ledger-transition.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -587,6 +587,7 @@ function main() {
       const marker = runPsql(opts.psqlBin, psqlEnv, "SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database();")
       if (marker !== 'RC19_W4_DISPOSABLE_PG17_REHEARSAL_ONLY') throw new RunnerGuardError('HISTORICAL_REHEARSAL_MARKER_REQUIRED', 'Marked disposable database required')
     }
+    let historicalExactBaseline = null
     const baselineLedger = snapshotLedger(opts.psqlBin, psqlEnv)
     if (historicalPlan) {
       try { assertHistoricalBaselineVersions(baselineLedger, historicalPlan) } catch {
@@ -599,6 +600,12 @@ function main() {
       const digest = runPsql(opts.psqlBin, psqlEnv, HISTORICAL_BASELINE_LEGACY_SQL)
       try { assertHistoricalBaselineDigest(digest) } catch {
         throw new RunnerGuardError('HISTORICAL_BASELINE_RECEIPT_DIGEST_MISMATCH', 'Baseline differs from retained Production observation; do not reconstruct or rewrite receipts')
+      }
+      try {
+        historicalExactBaseline = assertHistoricalExactBaseline(JSON.parse(runPsql(opts.psqlBin, psqlEnv, HISTORICAL_BASELINE_EXACT_SQL)))
+      } catch (error) {
+        const code = /^HISTORICAL_EXACT_BASELINE_MISMATCH:[a-z_0-9]+$/u.test(error?.message ?? '') ? error.message : 'HISTORICAL_EXACT_BASELINE_READ_FAILED'
+        throw new RunnerGuardError('HISTORICAL_EXACT_BASELINE_FAILED', code)
       }
     }
     if (opts.expectBaselineCount > 0 && baselineLedger.length !== opts.expectBaselineCount) {
@@ -712,7 +719,7 @@ function main() {
         verified_candidate_sha: verifiedCandidateSha,
         baseline_receipts_count: baselineLedger.length,
         candidate_migrations_count: pendingFiles.length,
-        ...(historicalPlan ? { historical_upgrade_scope: 'local_disposable_rehearsal_only', production_authorized: false, full_05_20: false } : {}),
+        ...(historicalPlan ? { historical_upgrade_scope: 'local_disposable_rehearsal_only', historical_exact_baseline: historicalExactBaseline, production_authorized: false, full_05_20: false } : {}),
         post_receipts_count: postLedger.length,
         historical_receipts_modified: historicalModified,
         receipt_fingerprint_contract: 'sha256-full-row-jsonb-and-statement-array-dimensions-v1',

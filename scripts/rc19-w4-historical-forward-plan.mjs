@@ -100,3 +100,38 @@ export function assertHistoricalBaselineDigest(actual) {
   return { legacy_digest_match: true, exact_receipt_equivalence: 'UNVERIFIED',
     historical_upgrade: 'BLOCKED', full_05_20: false, production_authorized: false }
 }
+
+// Production READ ONLY observation 2026-12-05T15:05:42Z. Full row JSON digest also
+// matches the verified 03-Dec archive restore receipt. Array bounds and Auth
+// metadata require an actual readback on the marked local restored baseline.
+// No user rows or stored migration SQL are returned by this projection.
+export const HISTORICAL_BASELINE_EXACT = Object.freeze({
+  "receipts": 117,
+  "latest": "20261111200000",
+  "full_row_json_sha256": "672a6123339ffca04f6c5c218b006cab4fedc8f94920e768988a5815cd479954",
+  "full_row_dims_sha256": "601d84a6800e7321ee2fa133dc311393e81d24b74779697f1e7f09a29956f8c2",
+  "auth_versions_count": 85,
+  "auth_versions_sha256": "f67922b2fb89d0cacfc0629b7b000197eede0f003eda2bc3fc8a65396c9d1754",
+  "auth_column_count": 275,
+  "auth_columns_sha256": "50be0f9651c62306b9004b2f788cd8316cdcde18ed1296e33a989171e2880051"
+})
+export const HISTORICAL_BASELINE_EXACT_SQL = `SELECT jsonb_build_object(
+  'receipts', (SELECT count(*) FROM supabase_migrations.schema_migrations),
+  'latest', (SELECT max(version) FROM supabase_migrations.schema_migrations),
+  'full_row_json_sha256', (SELECT encode(sha256(convert_to(jsonb_agg(to_jsonb(m) ORDER BY version)::text,'UTF8')),'hex') FROM supabase_migrations.schema_migrations m),
+  'full_row_dims_sha256', (SELECT encode(sha256(convert_to(jsonb_agg(jsonb_build_object('row',to_jsonb(m),'statement_array_dims',array_dims(m.statements)) ORDER BY version)::text,'UTF8')),'hex') FROM supabase_migrations.schema_migrations m),
+  'auth_versions_count', (SELECT count(*) FROM auth.schema_migrations),
+  'auth_versions_sha256', (SELECT encode(sha256(convert_to(jsonb_agg(version ORDER BY version)::text,'UTF8')),'hex') FROM auth.schema_migrations),
+  'auth_column_count', (SELECT count(*) FROM information_schema.columns WHERE table_schema='auth'),
+  'auth_columns_sha256', (SELECT encode(sha256(convert_to(jsonb_agg(to_jsonb(c) ORDER BY c.table_name,c.ordinal_position)::text,'UTF8')),'hex') FROM (SELECT table_name,column_name,ordinal_position,data_type,udt_schema,udt_name,is_nullable,column_default,is_identity,identity_generation,is_generated,generation_expression,character_maximum_length,numeric_precision,numeric_scale,datetime_precision FROM information_schema.columns WHERE table_schema='auth') c)
+)::text;`
+
+export function assertHistoricalExactBaseline(actual) {
+  assert.ok(actual && typeof actual === 'object' && !Array.isArray(actual), 'HISTORICAL_EXACT_BASELINE_INVALID')
+  for (const [key, expected] of Object.entries(HISTORICAL_BASELINE_EXACT)) {
+    // Do not print actual catalog/row content on mismatch.
+    if (actual[key] !== expected) throw new Error('HISTORICAL_EXACT_BASELINE_MISMATCH:' + key)
+  }
+  return { full_row_and_array_bounds_match: true, auth_metadata_match: true,
+    managed_auth_runtime_compatibility: 'NOT_VERIFIED', full_05_20: false, production_authorized: false }
+}
