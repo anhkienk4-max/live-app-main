@@ -129,7 +129,7 @@ test('forward adapter suppresses raw SQL output and does not promote partial rec
   const { summarizeForwardProcess }=await import('../scripts/rc19-recovery/run-owner-forward-ram.mjs')
   assert.throws(()=>summarizeForwardProcess({stdout:'',stderr:'SQLSTATE 42703 PRIVATE_ROW'},1),err=>err.sqlstate==='42703'&&!err.message.includes('PRIVATE_ROW'))
   const result={ok:true,target_mode:'local-disposable',cli_version:'3.2.0',mode:'execute',baseline_receipts_count:117,candidate_migrations_count:42,
-    post_receipts_count:159,historical_receipts_modified:0,historical_exact_baseline:{full_row_and_array_bounds_match:true,auth_metadata_match:true},
+    post_receipts_count:159,historical_receipts_modified:0,historical_exact_baseline:{full_row_and_array_bounds_match:true,auth_metadata_match:true,auth_metadata_layout:'VERIFIED_DUMP_RESTORE_COMPACT_LAYOUT',auth_physical_hash_match:false},
     production_authorized:false,full_05_20:false,applied_canonical_receipts:Array(42).fill({}),rls_verified_on_new_table:true,cli_stdout:'PRIVATE_ROW'}
   assert.equal(summarizeForwardProcess({stdout:JSON.stringify(result),stderr:''},0).post_receipts,159)
   assert.throws(()=>summarizeForwardProcess({stdout:JSON.stringify({...result,post_receipts_count:158}),stderr:''},0),/FORWARD_RESULT_CONTRACT_FAILED/)
@@ -156,4 +156,17 @@ test('exact baseline readback identifies every mismatched field without exposing
   assert.ok(!JSON.stringify(bad).includes('PRIVATE_DATA'))
   assert.ok(!JSON.stringify(bad).includes('SECRET'))
   assert.throws(()=>summarizeForwardProcess({stdout:'',stderr:JSON.stringify({error:'HISTORICAL_EXACT_BASELINE_FAILED',message:'HISTORICAL_EXACT_BASELINE_MISMATCH:auth_columns_sha256'})},1),e=>e.baselineField==='auth_columns_sha256')
+})
+
+
+test('forward diagnostic and CLI agree on the verified compact Auth layout only', async () => {
+  const {describeExactBaseline}=await import('../scripts/rc19-recovery/run-owner-forward-ram.mjs')
+  const {HISTORICAL_BASELINE_EXACT,HISTORICAL_AUTH_COMPACT_SHA256,classifyHistoricalAuthLayout,assertHistoricalExactBaseline}=await import('../scripts/rc19-w4-historical-forward-plan.mjs')
+  const actual={...HISTORICAL_BASELINE_EXACT,auth_columns_sha256:HISTORICAL_AUTH_COMPACT_SHA256}
+  const detail=describeExactBaseline(HISTORICAL_BASELINE_EXACT,actual,classifyHistoricalAuthLayout)
+  assert.equal(detail.all_match,true)
+  assert.equal(detail.readback.find(r=>r.field==='auth_columns_sha256').physical_hash_match,false)
+  assert.equal(assertHistoricalExactBaseline(actual).auth_metadata_layout,'VERIFIED_DUMP_RESTORE_COMPACT_LAYOUT')
+  assert.equal(describeExactBaseline(HISTORICAL_BASELINE_EXACT,{...actual,auth_columns_sha256:'f'.repeat(64)},classifyHistoricalAuthLayout).all_match,false)
+  assert.equal(describeExactBaseline(HISTORICAL_BASELINE_EXACT,{...actual,receipts:116},classifyHistoricalAuthLayout).all_match,false)
 })

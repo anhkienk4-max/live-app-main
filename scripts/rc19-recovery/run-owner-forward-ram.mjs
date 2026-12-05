@@ -255,7 +255,7 @@ export function parseVerificationArgs(args) {
 }
 
 
-const SOURCE_SHA = '980aa8a37bb3be3c6052bc87d1c7d121c59d7144'
+const SOURCE_SHA = '4c2ce1fb625cfe9c1666cdfabb22ee8e01d69957'
 const RETAINED_SHA = '812c9912eb96fd775b87ccc4b59c3efe5a373c57'
 const SOURCE_PATHS = [
   'supabase/config.toml','supabase/migrations',
@@ -266,6 +266,7 @@ const SOURCE_PATHS = [
   'docs/rc19/W4_PRODUCTION_READONLY_LEDGER_RECEIPT.json',
   'docs/rc19/W4_MIGRATION_PROVENANCE_MANIFEST.json',
   'docs/rc19/W4_CLI_3_2_SERIALIZATION_SOURCE_PROOF.json',
+  'docs/rc19/W4_AUTH_COLUMN_LAYOUT_RECONCILIATION.json',
   'scripts/rc19-c4-migration-rehearsal/evidence/w4-final-integration-20261118/disposable-pg17-rehearsal.json',
 ]
 export function parseForwardArgs(args) {
@@ -326,14 +327,16 @@ export function forwardCliArgs(source, cli, pg, execute) {
     ...(execute ? ['--execute','--confirm-target=LOCAL_DISPOSABLE'] : [])]
 }
 // Only scalar count/version/hash values are emitted. No user rows or SQL text.
-export function describeExactBaseline(expected, observed) {
+export function describeExactBaseline(expected, observed, classifyAuthLayout = () => null) {
   const fields = Object.keys(expected)
   const readback = fields.map(field => {
     const value = observed?.[field]
     const safe = typeof expected[field] === 'number'
       ? Number.isSafeInteger(value) && value >= 0
       : typeof value === 'string' && (field === 'latest' ? /^\d{14}$/u : /^[a-f0-9]{64}$/u).test(value)
-    return {field, match: safe && value === expected[field], observed: safe ? value : null}
+    const layout = field === 'auth_columns_sha256' && safe ? classifyAuthLayout(value) : null
+    return {field, match: safe && (value === expected[field] || layout === 'VERIFIED_DUMP_RESTORE_COMPACT_LAYOUT'), observed: safe ? value : null,
+      ...(layout ? {layout, physical_hash_match:value === expected[field]} : {})}
   })
   return {all_match:readback.every(row=>row.match), mismatched_fields:readback.filter(row=>!row.match).map(row=>row.field), readback}
 }
@@ -349,7 +352,7 @@ async function readExactBaseline(staged, pg, summary) {
     if(state)failure.sqlstate=state
     throw failure
   }
-  summary.exact_baseline=describeExactBaseline(helper.HISTORICAL_BASELINE_EXACT,observed)
+  summary.exact_baseline=describeExactBaseline(helper.HISTORICAL_BASELINE_EXACT,observed,helper.classifyHistoricalAuthLayout)
   if(!summary.exact_baseline.all_match) {
     // Keep column-level digests locally in the sanitized receipt to diagnose
     // schema differences without another restore. No default expressions,
@@ -383,6 +386,7 @@ export function summarizeForwardProcess(raw, exitCode) {
     if (result.target_mode !== 'local-disposable' || result.cli_version !== '3.2.0' ||
         result.historical_exact_baseline?.full_row_and_array_bounds_match !== true ||
         result.historical_exact_baseline?.auth_metadata_match !== true ||
+        !['EXACT_PRODUCTION_PHYSICAL_LAYOUT','VERIFIED_DUMP_RESTORE_COMPACT_LAYOUT'].includes(result.historical_exact_baseline?.auth_metadata_layout) ||
         result.baseline_receipts_count !== 117 || result.candidate_migrations_count !== 42 ||
         result.historical_receipts_modified !== 0 || result.production_authorized !== false ||
         result.full_05_20 !== false ||
@@ -392,6 +396,8 @@ export function summarizeForwardProcess(raw, exitCode) {
     }
     return {mode:result.mode,baseline_receipts:117,forward_files:42,post_receipts:result.post_receipts_count,
       historical_receipts_modified:0,exact_baseline_match:true,auth_metadata_match_before:true,
+      auth_metadata_layout:result.historical_exact_baseline.auth_metadata_layout,
+      auth_physical_hash_match:result.historical_exact_baseline.auth_physical_hash_match,
       exact_forward_statement_receipts_verified:result.mode === 'execute'}
   }
   // CLI output may contain actual database values. Never emit it, even when
