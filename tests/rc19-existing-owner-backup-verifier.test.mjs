@@ -170,3 +170,29 @@ test('forward diagnostic and CLI agree on the verified compact Auth layout only'
   assert.equal(describeExactBaseline(HISTORICAL_BASELINE_EXACT,{...actual,auth_columns_sha256:'f'.repeat(64)},classifyHistoricalAuthLayout).all_match,false)
   assert.equal(describeExactBaseline(HISTORICAL_BASELINE_EXACT,{...actual,receipts:116},classifyHistoricalAuthLayout).all_match,false)
 })
+
+test('historical rehearsal requires real paused pg_cron and extension-owned scheduler objects', async () => {
+  const {localCronConfig,assertPausedCron,assertCronExtension,CRON_EXTENSION_SQL,CRON_JOB_SQL}=await import('../scripts/rc19-recovery/run-owner-forward-ram.mjs')
+  assert.match(localCronConfig(),/shared_preload_libraries = 'pg_cron'/)
+  assert.match(localCronConfig(),/cron\.launch_active_jobs = off/)
+  const settings={preloaded:true,database:'rc19_w4_archive_forward',launch_active_jobs:'off'}
+  assert.doesNotThrow(()=>assertPausedCron(settings))
+  for (const bad of [{...settings,preloaded:false},{...settings,database:'postgres'},{...settings,launch_active_jobs:'on'},{...settings,launch_active_jobs:null}])
+    assert.throws(()=>assertPausedCron(bad),/LOCAL_CRON_NOT_VERIFIED_PAUSED/)
+  const extension={extension_version:'1.6.4',job_extension_owned:true,schedule_extension_owned:true}
+  assert.doesNotThrow(()=>assertCronExtension(extension))
+  for(const bad of [{...extension,job_extension_owned:false},{...extension,schedule_extension_owned:false},{...extension,extension_version:null}])
+    assert.throws(()=>assertCronExtension(bad),/LOCAL_CRON_EXTENSION_OWNERSHIP_REQUIRED/)
+  assert.match(CRON_EXTENSION_SQL,/pg_depend/)
+  assert.match(CRON_JOB_SQL,/rc19-expire-unapproved-swaps/)
+})
+test('55000 nested CLI diagnostics are allowlisted and last applying is not the failing version', async () => {
+  const {summarizeForwardProcess,describeForwardLedger}=await import('../scripts/rc19-recovery/run-owner-forward-ram.mjs')
+  const stderr=JSON.stringify({ok:false,stderr:'Applying migration 20261201120000_a.sql...\nERROR: SWAP_EXPIRY_SCHEDULER_BASELINE_REQUIRED (SQLSTATE 55000)\nPRIVATE_ROW'})
+  assert.throws(()=>summarizeForwardProcess({stdout:'',stderr},1),e=>e.sqlstate==='55000'&&e.guardCode==='SWAP_EXPIRY_SCHEDULER_BASELINE_REQUIRED'&&e.lastReportedApplyingVersion==='20261201120000'&&e.migrationVersion===undefined&&!JSON.stringify(e).includes('PRIVATE_ROW'))
+  assert.throws(()=>summarizeForwardProcess({stdout:'',stderr:JSON.stringify({stderr:"ERROR: PRIVATE_PERSON (SQLSTATE 55000)\nSELECT 'SWAP_EXPIRY_SCHEDULER_BASELINE_REQUIRED';"})},1),e=>e.sqlstate==='55000'&&e.guardCode===undefined&&!JSON.stringify(e).includes('PRIVATE_PERSON'))
+  const plan={production_observation:{versions:['20261111200000']},forward:[{version:'20261201120000'},{version:'20261202073805'}]}
+  assert.deepEqual(describeForwardLedger(plan,['20261111200000','20261201120000']),{ordered_prefix_verified:true,observed_receipts:2,last_recorded_version:'20261201120000',first_missing_version:'20261202073805'})
+  assert.deepEqual(describeForwardLedger(plan,['20261111200000','20261202073805']),{ordered_prefix_verified:false})
+  assert.equal(describeForwardLedger(plan,['20261111200000','20261201120000','20261202073805']).first_missing_version,null)
+})

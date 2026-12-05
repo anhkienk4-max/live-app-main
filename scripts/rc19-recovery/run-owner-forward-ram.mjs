@@ -215,6 +215,56 @@ function requireRam() {
   if (process.getuid?.() === 0) throw new RunnerGuardError('RUN_AS_ORDINARY_WSL_USER_NOT_ROOT')
 }
 
+// Use the real PG17 extension, not a synthetic cron table. Fail before
+// decryption if the local dependency is unavailable. Historical jobs must
+// never run against restored personal/operational rows during this drill.
+export const LOCAL_CRON_DATABASE = 'rc19_w4_archive_forward'
+export function localCronConfig() {
+  return "shared_preload_libraries = 'pg_cron'\ncron.database_name = '"+LOCAL_CRON_DATABASE+"'\ncron.launch_active_jobs = off\ncron.log_statement = off\n"
+}
+function requireLocalCronPackage() {
+  if (!existsSync('/usr/lib/postgresql/17/lib/pg_cron.so') ||
+      !existsSync('/usr/share/postgresql/17/extension/pg_cron.control')) {
+    throw new RunnerGuardError('LOCAL_PG17_CRON_PACKAGE_REQUIRED')
+  }
+}
+export const CRON_SETTINGS_SQL = "SELECT jsonb_build_object('preloaded', 'pg_cron' = ANY(string_to_array(replace(current_setting('shared_preload_libraries'),' ',''),',')), 'database', (SELECT setting FROM pg_settings WHERE name='cron.database_name'), 'launch_active_jobs', (SELECT setting FROM pg_settings WHERE name='cron.launch_active_jobs'))::text;"
+export function assertPausedCron(settings) {
+  if (settings?.preloaded !== true || settings.database !== LOCAL_CRON_DATABASE || settings.launch_active_jobs !== 'off') {
+    throw new RunnerGuardError('LOCAL_CRON_NOT_VERIFIED_PAUSED')
+  }
+}
+function readPausedCron(pg) {
+  const settings = JSON.parse(runPsqlScalar(pg.psql,pg.env,CRON_SETTINGS_SQL))
+  assertPausedCron(settings)
+  return settings
+}
+export const CRON_EXTENSION_SQL = `SELECT jsonb_build_object(
+  'extension_version',(SELECT extversion FROM pg_extension WHERE extname='pg_cron'),
+  'job_extension_owned',EXISTS(SELECT 1 FROM pg_depend d JOIN pg_extension e ON e.oid=d.refobjid WHERE e.extname='pg_cron' AND d.refclassid='pg_extension'::regclass AND d.classid='pg_class'::regclass AND d.objid=to_regclass('cron.job') AND d.deptype='e'),
+  'schedule_extension_owned',EXISTS(SELECT 1 FROM pg_depend d JOIN pg_extension e ON e.oid=d.refobjid WHERE e.extname='pg_cron' AND d.refclassid='pg_extension'::regclass AND d.classid='pg_proc'::regclass AND d.objid=to_regprocedure('cron.schedule(text,text,text)') AND d.deptype='e')
+)::text;`
+export function assertCronExtension(result) {
+  if (!/^\d+(?:\.\d+){1,3}$/u.test(result?.extension_version ?? '') ||
+      result.job_extension_owned !== true || result.schedule_extension_owned !== true) {
+    throw new RunnerGuardError('LOCAL_CRON_EXTENSION_OWNERSHIP_REQUIRED')
+  }
+}
+function prepareLocalCron(pg) {
+  const settings=readPausedCron(pg)
+  // The archive excludes provider-managed scheduler objects. Install the
+  // package in the disposable database only; never replace an existing schema.
+  if (runPsqlScalar(pg.psql,pg.env,"SELECT current_database()") !== LOCAL_CRON_DATABASE)
+    throw new RunnerGuardError('LOCAL_CRON_DATABASE_MISMATCH')
+  runPsqlScalar(pg.psql,pg.env,'CREATE EXTENSION IF NOT EXISTS pg_cron;')
+  const result=JSON.parse(runPsqlScalar(pg.psql,pg.env,CRON_EXTENSION_SQL))
+  assertCronExtension(result)
+  return {...settings,...result,production_version_reference:'1.6.4',runtime_delivery_verified:false}
+}
+export const CRON_JOB_SQL = `SELECT count(*)::int FROM cron.job
+ WHERE jobname='rc19-expire-unapproved-swaps' AND username='postgres'
+ AND database='rc19_w4_archive_forward' AND schedule='* * * * *'
+ AND command='select private.rc19_expire_unapproved_swaps();' AND active;`
 function startLocalPg(ramRoot) {
   const bin = '/usr/lib/postgresql/17/bin'
   const data = path.join(ramRoot, 'pgdata')
@@ -232,11 +282,13 @@ function startLocalPg(ramRoot) {
   }
   try {
     invoke('initdb', ['-D', data, '-U', 'postgres', '--auth-local=trust', '--auth-host=reject', '-E', 'UTF8', '--locale=C.UTF-8'])
-    writeFileSync(path.join(data, 'postgresql.auto.conf'), `listen_addresses = '127.0.0.1'\nport = ${port}\nunix_socket_directories = '${socket}'\nmax_connections = 10\nfsync = off\nsynchronous_commit = off\n`, { mode: 0o600 })
+    writeFileSync(path.join(data, 'postgresql.auto.conf'), `listen_addresses = '127.0.0.1'\nport = ${port}\nunix_socket_directories = '${socket}'\nmax_connections = 10\nfsync = off\nsynchronous_commit = off\n` + localCronConfig(), { mode: 0o600 })
     invoke('pg_ctl', ['-D', data, '-l', path.join(ramRoot, 'postgres.log'), '-w', 'start'])
     started = true
     invoke('createdb', ['rc19_w4_archive_forward'])
-    return { env: { ...env, PGDATABASE: 'rc19_w4_archive_forward' }, psql: path.join(bin, 'psql'), stop, data, port }
+    const pg={ env: { ...env, PGDATABASE: LOCAL_CRON_DATABASE }, psql: path.join(bin, 'psql'), stop, data, port }
+    readPausedCron(pg)
+    return pg
   } catch {
     if (!stop()) { const error = new RunnerGuardError('LOCAL_POSTGRES_STOP_FAILED_RAM_RETAINED'); error.keepRam = true; throw error }
     throw new RunnerGuardError('LOCAL_POSTGRES_START_FAILED')
@@ -292,6 +344,7 @@ function preflight(opts) {
   assertPrivateNetwork(execFileSync('ip',['-o','link','show'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}))
   verifyArchivePins(opts.dir)
   requireRam()
+  requireLocalCronPackage()
   if (!lstatSync(opts.cli).isFile() || lstatSync(opts.cli).isSymbolicLink()) throw new RunnerGuardError('PINNED_CLI_FILE_REQUIRED')
   const cliVersion = execFileSync(opts.cli, ['--version'], {encoding:'utf8',timeout:20000,stdio:['ignore','pipe','pipe']}).trim().split(/\r?\n/)[0]
   if (cliVersion !== '3.2.0') throw new RunnerGuardError('CLI_3_2_0_REQUIRED')
@@ -405,13 +458,16 @@ export function summarizeForwardProcess(raw, exitCode) {
   let failure
   try { failure = JSON.parse(raw.stderr) } catch { failure = null }
   const code = typeof failure?.error === 'string' && /^[A-Z][A-Z0-9_]{1,80}$/.test(failure.error) ? failure.error : 'FORWARD_CLI_FAILED'
-  const state = (raw.stderr+' '+raw.stdout).match(/SQLSTATE[\s:()]*([0-9A-Z]{5})\b/i)?.[1]?.toUpperCase()
+  const cliLog = typeof failure?.stderr === 'string' ? failure.stderr : raw.stderr
+  const state = cliLog.match(/SQLSTATE[\s:()]*([0-9A-Z]{5})\b/i)?.[1]?.toUpperCase()
+  const guard = cliLog.match(/^\s*ERROR:\s+(W4_SEGMENT_SWAP_RPC_PRIVILEGE_CHECK_FAILED|SWAP_EXPIRY_SCHEDULER_BASELINE_REQUIRED|SWAP_EXPIRY_BASELINE_REQUIRED|SWAP_EXPIRY_JOB_CONFLICT)(?:\s*\(SQLSTATE 55000\))?\s*$/mu)?.[1]
   const error = new RunnerGuardError(code)
   const fieldMatch = typeof failure?.message === 'string' && failure.message.match(/^HISTORICAL_EXACT_BASELINE_MISMATCH:(receipts|latest|full_row_json_sha256|full_row_dims_sha256|auth_versions_count|auth_versions_sha256|auth_column_count|auth_columns_sha256)$/u)
   if(fieldMatch)error.baselineField=fieldMatch[1]
   if (state) error.sqlstate=state
-  const matches = [...(raw.stderr+' '+raw.stdout).matchAll(/Applying migration\s+(\d{14})_[^\s]+/g)]
-  if(matches.length)error.migrationVersion=matches.at(-1)[1]
+  if (guard && state === '55000') error.guardCode=guard
+  const matches = [...cliLog.matchAll(/Applying migration\s+(\d{14})_[^\s]+/g)]
+  if(matches.length)error.lastReportedApplyingVersion=matches.at(-1)[1]
   throw error
 }
 async function runForwardCli(opts, staged, pg, password, execute) {
@@ -425,8 +481,20 @@ async function runForwardCli(opts, staged, pg, password, execute) {
   const exitCode = await new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',resolve)})
   return summarizeForwardProcess({stdout:Buffer.concat(stdout).toString('utf8'),stderr:Buffer.concat(stderr).toString('utf8')},exitCode)
 }
+// CLI progress output is not authoritative on a failed transaction. Derive
+// the first missing version from the exact ordered ledger, not log order.
+export function describeForwardLedger(plan, observed) {
+  const expected=[...plan.production_observation.versions,...plan.forward.map(row=>row.version)]
+  if (new Set(expected).size !== expected.length || !Array.isArray(observed) ||
+      observed.length < plan.production_observation.versions.length || observed.length > expected.length ||
+      !observed.every((version,i)=>version===expected[i])) {
+    return {ordered_prefix_verified:false}
+  }
+  return {ordered_prefix_verified:true,observed_receipts:observed.length,
+    last_recorded_version:observed.at(-1),first_missing_version:expected[observed.length]??null}
+}
 async function forwardMain() {
-  let opts,ramRoot,pg,passphrase,stage='preflight',receipt
+  let opts,ramRoot,pg,passphrase,staged,stage='preflight',receipt
   let keepRam=false,interrupted=false,summary={}
   const interrupt=()=>{interrupted=true;for(const child of activeChildren)child.kill('SIGKILL')}
   process.once('SIGINT',interrupt);process.once('SIGTERM',interrupt)
@@ -444,7 +512,7 @@ async function forwardMain() {
     if(passphrase.length<16)throw new RunnerGuardError('EXISTING_PASSPHRASE_REQUIRED')
     ramRoot=mkdtempSync('/dev/shm/rc19-owner-forward-');chmodSync(ramRoot,0o700)
     stage='pinned_source_snapshot'
-    const staged=stageSource(opts,ramRoot,ready.gitDir)
+    staged=stageSource(opts,ramRoot,ready.gitDir)
     stage='local_postgres_start'
     pg=startLocalPg(ramRoot)
     const archives=verifyArchivePins(opts.dir)
@@ -461,6 +529,8 @@ async function forwardMain() {
     runPsqlScalar(pg.psql,pg.env,"COMMENT ON DATABASE rc19_w4_archive_forward IS 'RC19_W4_DISPOSABLE_PG17_REHEARSAL_ONLY';")
     stage='exact_baseline_readback'
     await readExactBaseline(staged,pg,summary)
+    stage='local_cron_prerequisite'
+    summary.local_cron=prepareLocalCron(pg)
     const password=enablePrivateCli(pg)
     if(interrupted)throw new RunnerGuardError('VERIFICATION_INTERRUPTED')
     stage='historical_dry_run'
@@ -474,12 +544,24 @@ async function forwardMain() {
     const latest=runPsqlScalar(pg.psql,pg.env,'SELECT max(version) FROM supabase_migrations.schema_migrations;')
     if(count!==159||latest!=='20261202073805')throw new RunnerGuardError('FORWARD_POST_LEDGER_MISMATCH')
     summary.post_receipts=count;summary.latest=latest
+    readPausedCron(pg)
+    summary.expiry_job_registered_exactly_once=runPsqlScalar(pg.psql,pg.env,CRON_JOB_SQL)==='1'
+    if(!summary.expiry_job_registered_exactly_once)throw new RunnerGuardError('LOCAL_CRON_EXPIRY_JOB_READBACK_FAILED')
     receipt={status:'SCOPED_HISTORICAL_FORWARD_PASS',stage:'complete',...summary}
   }catch(error){
     keepRam=error.keepRam===true
     receipt={status:'FAIL',stage,...summary,diagnostic_code:interrupted?'VERIFICATION_INTERRUPTED':error instanceof RunnerGuardError?error.code:'LOCAL_FORWARD_EXECUTION_FAILED',
-      ...(error.sqlstate?{sqlstate:error.sqlstate}:{}),...(error.migrationVersion?{migration_version:error.migrationVersion}:{}),...(error.baselineField?{baseline_field:error.baselineField}:{})}
+      ...(error.sqlstate?{sqlstate:error.sqlstate}:{}),...(error.guardCode?{guard_code:error.guardCode}:{}),...(error.lastReportedApplyingVersion?{last_reported_applying_version:error.lastReportedApplyingVersion}:{}),...(error.baselineField?{baseline_field:error.baselineField}:{})}
     if(pg){try{receipt.observed_receipts=Number(runPsqlScalar(pg.psql,pg.env,'SELECT count(*) FROM supabase_migrations.schema_migrations;'))}catch{/* partial failure */}}
+    if(pg&&staged&&stage==='historical_forward_execute'){
+      try {
+        const plan=JSON.parse(readFileSync(path.join(staged.source,'docs/rc19/W4_HISTORICAL_UPGRADE_INVENTORY.json'),'utf8'))
+        const versions=JSON.parse(runPsqlScalar(pg.psql,pg.env,"SELECT coalesce(jsonb_agg(version ORDER BY version COLLATE \"C\"),'[]'::jsonb)::text FROM supabase_migrations.schema_migrations;"))
+        receipt.forward_ledger=describeForwardLedger(plan,versions)
+        if(receipt.forward_ledger.ordered_prefix_verified&&receipt.forward_ledger.first_missing_version)
+          receipt.migration_version=receipt.forward_ledger.first_missing_version
+      } catch { receipt.forward_ledger_unavailable=true }
+    }
   }finally{
     process.removeListener('SIGINT',interrupt);process.removeListener('SIGTERM',interrupt)
     passphrase=null
