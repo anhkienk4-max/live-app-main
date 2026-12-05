@@ -134,3 +134,12 @@ test('forward adapter suppresses raw SQL output and does not promote partial rec
   assert.equal(summarizeForwardProcess({stdout:JSON.stringify(result),stderr:''},0).post_receipts,159)
   assert.throws(()=>summarizeForwardProcess({stdout:JSON.stringify({...result,post_receipts_count:158}),stderr:''},0),/FORWARD_RESULT_CONTRACT_FAILED/)
 })
+
+
+test('forward execution requires a loopback-only network namespace', async () => {
+  const { assertPrivateNetwork }=await import('../scripts/rc19-recovery/run-owner-forward-ram.mjs')
+  const lo='1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 state UNKNOWN'
+  assert.doesNotThrow(()=>assertPrivateNetwork(lo))
+  assert.throws(()=>assertPrivateNetwork(lo+'\n2: eth0: <UP> mtu 1500'),/ISOLATED_LOOPBACK_NETWORK_REQUIRED/)
+  assert.throws(()=>assertPrivateNetwork('1: lo: <LOOPBACK> mtu 65536'),/ISOLATED_LOOPBACK_NETWORK_REQUIRED/)
+})
