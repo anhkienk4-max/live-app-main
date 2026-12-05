@@ -1906,6 +1906,8 @@ jobs:
                   if isinstance(status_evidence,dict): result['status_evidence']=status_evidence
               except (ValueError,TypeError): pass
           if diagnostic.get('assertion_code'): result['safe_error_code']=diagnostic['assertion_code']
+          elif diagnostic.get('kind') in ('ReferenceError','TypeError','RangeError','SyntaxError'):
+              result['safe_error_code']='COMBINED_'+re.sub(r'(?<!^)(?=[A-Z])','_',diagnostic['kind']).upper()
           Path(output).write_text(json.dumps(result))
           PY
             jq --slurpfile failure "$RUNNER_TEMP/rc19-w4-combined-failure.json" '
