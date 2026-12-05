@@ -1,0 +1,514 @@
+{
+  "schema": "rc19-managed-auth-release-source-preflight/v1",
+  "status": "SCOPED_SOURCE_VERSION_COVERAGE_PASS",
+  "observed_utc": "2026-12-05 17:15:55.923032",
+  "production_read_only": true,
+  "production_auth_receipt_count": 85,
+  "production_auth_versions_sha256": "f67922b2fb89d0cacfc0629b7b000197eede0f003eda2bc3fc8a65396c9d1754",
+  "production_auth_versions": [
+    "00",
+    "20171026211738",
+    "20171026211808",
+    "20171026211834",
+    "20180103212743",
+    "20180108183307",
+    "20180119214651",
+    "20180125194653",
+    "20210710035447",
+    "20210722035447",
+    "20210730183235",
+    "20210909172000",
+    "20210927181326",
+    "20211122151130",
+    "20211124214934",
+    "20211202183645",
+    "20220114185221",
+    "20220114185340",
+    "20220224000811",
+    "20220323170000",
+    "20220429102000",
+    "20220531120530",
+    "20220614074223",
+    "20220811173540",
+    "20221003041349",
+    "20221003041400",
+    "20221011041400",
+    "20221020193600",
+    "20221021073300",
+    "20221021082433",
+    "20221027105023",
+    "20221114143122",
+    "20221114143410",
+    "20221125140132",
+    "20221208132122",
+    "20221215195500",
+    "20221215195800",
+    "20221215195900",
+    "20230116124310",
+    "20230116124412",
+    "20230131181311",
+    "20230322519590",
+    "20230402418590",
+    "20230411005111",
+    "20230508135423",
+    "20230523124323",
+    "20230818113222",
+    "20230914180801",
+    "20231027141322",
+    "20231114161723",
+    "20231117164230",
+    "20240115144230",
+    "20240214120130",
+    "20240306115329",
+    "20240314092811",
+    "20240427152123",
+    "20240612123726",
+    "20240729123726",
+    "20240802193726",
+    "20240806073726",
+    "20241009103726",
+    "20250717082212",
+    "20250731150234",
+    "20250804100000",
+    "20250901200500",
+    "20250903112500",
+    "20250904133000",
+    "20250925093508",
+    "20251007112900",
+    "20251104100000",
+    "20251111201300",
+    "20251201000000",
+    "20260115000000",
+    "20260121000000",
+    "20260219120000",
+    "20260302000000",
+    "20260625000000",
+    "20260821000000",
+    "20260821010000",
+    "20260824000000",
+    "20260824000001",
+    "20260831180000",
+    "20260911120000",
+    "20261030120000",
+    "20261116120000"
+  ],
+  "upstream_repository": "https://github.com/supabase/auth",
+  "upstream_tag": "v2.199.0",
+  "upstream_commit": "0725a1d90cd9fbbb2a26f3baf18afd400a436f66",
+  "upstream_tree_truncated": false,
+  "upstream_migration_count": 78,
+  "upstream_migrations": [
+    {
+      "version": "00",
+      "path": "migrations/00_init_auth_schema.up.sql",
+      "git_blob": "a040095ae1e55f43bc35535e892a3cfc4c5981f9"
+    },
+    {
+      "version": "20210710035447",
+      "path": "migrations/20210710035447_alter_users.up.sql",
+      "git_blob": "fc8de129da43eca351100b1d222b2809f1367fe8"
+    },
+    {
+      "version": "20210722035447",
+      "path": "migrations/20210722035447_adds_confirmed_at.up.sql",
+      "git_blob": "aabd42e98760541a59f61a054918c66e922819d4"
+    },
+    {
+      "version": "20210730183235",
+      "path": "migrations/20210730183235_add_email_change_confirmed.up.sql",
+      "git_blob": "dc92c9cfae6f671013b4a5b7e2e26a831c36debc"
+    },
+    {
+      "version": "20210909172000",
+      "path": "migrations/20210909172000_create_identities_table.up.sql",
+      "git_blob": "2f3a5357012d59ea94f8d895024a1c4a09f6979b"
+    },
+    {
+      "version": "20210927181326",
+      "path": "migrations/20210927181326_add_refresh_token_parent.up.sql",
+      "git_blob": "a2b1c73fea2e3dd3e3ba07f93cce4bcbda26e2e3"
+    },
+    {
+      "version": "20211122151130",
+      "path": "migrations/20211122151130_create_user_id_idx.up.sql",
+      "git_blob": "d259aae6b8c892dce84ebfba2a095b05fc00a5fe"
+    },
+    {
+      "version": "20211124214934",
+      "path": "migrations/20211124214934_update_auth_functions.up.sql",
+      "git_blob": "2fb784bbb4cc07361bdd3f22af068bb215e21221"
+    },
+    {
+      "version": "20211202183645",
+      "path": "migrations/20211202183645_update_auth_uid.up.sql",
+      "git_blob": "3ecadfd5cb2fae1e94028c2be53f36c0cf4785ee"
+    },
+    {
+      "version": "20220114185221",
+      "path": "migrations/20220114185221_update_user_idx.up.sql",
+      "git_blob": "02fe76a07cd92f3fec21927aaf2da515d8769373"
+    },
+    {
+      "version": "20220114185340",
+      "path": "migrations/20220114185340_add_banned_until.up.sql",
+      "git_blob": "7530a7c1bb36042417107d0c43b8ab67de67e1a5"
+    },
+    {
+      "version": "20220224000811",
+      "path": "migrations/20220224000811_update_auth_functions.up.sql",
+      "git_blob": "4be423739aa3bf07bc3769aea5cc7751959ad53e"
+    },
+    {
+      "version": "20220323170000",
+      "path": "migrations/20220323170000_add_user_reauthentication.up.sql",
+      "git_blob": "277dbdb5a06d10c15804bb49a689adcfeeb2edd5"
+    },
+    {
+      "version": "20220429102000",
+      "path": "migrations/20220429102000_add_unique_idx.up.sql",
+      "git_blob": "9d7644df2ccb53f8f9021a7d41dcd1dfa2945084"
+    },
+    {
+      "version": "20220531120530",
+      "path": "migrations/20220531120530_add_auth_jwt_function.up.sql",
+      "git_blob": "11f84e85f16ebbc01864a646bd4272f5d34857be"
+    },
+    {
+      "version": "20220614074223",
+      "path": "migrations/20220614074223_add_ip_address_to_audit_log.postgres.up.sql",
+      "git_blob": "a1a66b4b3b1c513ceff3f9c1c20f3638af87dc2c"
+    },
+    {
+      "version": "20220811173540",
+      "path": "migrations/20220811173540_add_sessions_table.up.sql",
+      "git_blob": "c16ef3ca56d2d0f585a8716e86d77bb413593896"
+    },
+    {
+      "version": "20221003041349",
+      "path": "migrations/20221003041349_add_mfa_schema.up.sql",
+      "git_blob": "26c4e4b69b7124c977de4a1100527d43e1a4e0dc"
+    },
+    {
+      "version": "20221003041400",
+      "path": "migrations/20221003041400_add_aal_and_factor_id_to_sessions.up.sql",
+      "git_blob": "426a42f591325301166436df6b918d9b26af7240"
+    },
+    {
+      "version": "20221011041400",
+      "path": "migrations/20221011041400_add_mfa_indexes.up.sql",
+      "git_blob": "def57a299f0b7a0a11b591930b854668e3acb377"
+    },
+    {
+      "version": "20221020193600",
+      "path": "migrations/20221020193600_add_sessions_user_id_index.up.sql",
+      "git_blob": "f5ba0425774ad841872934ca3b249bf025e7d688"
+    },
+    {
+      "version": "20221021073300",
+      "path": "migrations/20221021073300_add_refresh_tokens_session_id_revoked_index.up.sql",
+      "git_blob": "0c47d4a75c72a3b4b1bf766b7f14d0e1a8db0a6e"
+    },
+    {
+      "version": "20221021082433",
+      "path": "migrations/20221021082433_add_saml.up.sql",
+      "git_blob": "30ac3d03a989ca9b7f06b706487ec32a2234c0b7"
+    },
+    {
+      "version": "20221027105023",
+      "path": "migrations/20221027105023_add_identities_user_id_idx.up.sql",
+      "git_blob": "12e7aa5562b49dce88c2847df2f56777e68dd7af"
+    },
+    {
+      "version": "20221114143122",
+      "path": "migrations/20221114143122_add_session_not_after_column.up.sql",
+      "git_blob": "c729911c1e52d39ef1643d386146329b0d7f9349"
+    },
+    {
+      "version": "20221114143410",
+      "path": "migrations/20221114143410_remove_parent_foreign_key_refresh_tokens.up.sql",
+      "git_blob": "62d207848bca6ff99865fb20129dfd0f4e7bc0ff"
+    },
+    {
+      "version": "20221125140132",
+      "path": "migrations/20221125140132_backfill_email_identity.up.sql",
+      "git_blob": "cd06425c040821b78394cc1770fb8cc2edcc1abf"
+    },
+    {
+      "version": "20221208132122",
+      "path": "migrations/20221208132122_backfill_email_last_sign_in_at.up.sql",
+      "git_blob": "8975f1eb9783cac03e23581dc941cea1fe592262"
+    },
+    {
+      "version": "20221215195500",
+      "path": "migrations/20221215195500_modify_users_email_unique_index.up.sql",
+      "git_blob": "c12de04f657811527fafa9d940eea195f4938140"
+    },
+    {
+      "version": "20221215195800",
+      "path": "migrations/20221215195800_add_identities_email_column.up.sql",
+      "git_blob": "eb60334c4c7c5d037d019e15b3ea75cc29716d4b"
+    },
+    {
+      "version": "20221215195900",
+      "path": "migrations/20221215195900_remove_sso_sessions.up.sql",
+      "git_blob": "228302d01bfe0be5f19a265d091e05b5aae36295"
+    },
+    {
+      "version": "20230116124310",
+      "path": "migrations/20230116124310_alter_phone_type.up.sql",
+      "git_blob": "6cafd60f06520fa1ae96bbc5c730e99d304c0fc8"
+    },
+    {
+      "version": "20230116124412",
+      "path": "migrations/20230116124412_add_deleted_at.up.sql",
+      "git_blob": "999abaa88de4ab4f61f06c37c7ea7785b187a9e8"
+    },
+    {
+      "version": "20230131181311",
+      "path": "migrations/20230131181311_backfill_invite_identities.up.sql",
+      "git_blob": "2fcb3582849bac38c661af2ae082d05592cfa385"
+    },
+    {
+      "version": "20230322519590",
+      "path": "migrations/20230322519590_add_flow_state_table.up.sql",
+      "git_blob": "c54455f90360d3fb11976d55cbff86afc7187433"
+    },
+    {
+      "version": "20230402418590",
+      "path": "migrations/20230402418590_add_authentication_method_to_flow_state_table.up.sql",
+      "git_blob": "e83af856687c08f60523aa99fb02c4a91450ec22"
+    },
+    {
+      "version": "20230411005111",
+      "path": "migrations/20230411005111_remove_duplicate_idx.up.sql",
+      "git_blob": "dc23931c772e23b85743ddfdf939aa9c04de65cb"
+    },
+    {
+      "version": "20230508135423",
+      "path": "migrations/20230508135423_add_cleanup_indexes.up.sql",
+      "git_blob": "162acee1598ab39dc0edfa731f875a487a24f37b"
+    },
+    {
+      "version": "20230523124323",
+      "path": "migrations/20230523124323_add_mfa_challenge_cleanup_index.up.sql",
+      "git_blob": "667d5020be0c5f6d32e1b1a8241ed649961b6e14"
+    },
+    {
+      "version": "20230818113222",
+      "path": "migrations/20230818113222_add_flow_state_to_relay_state.up.sql",
+      "git_blob": "f940e706cc93ae5063aa57ce3fd0c827682d0410"
+    },
+    {
+      "version": "20230914180801",
+      "path": "migrations/20230914180801_add_mfa_factors_user_id_idx.up.sql",
+      "git_blob": "805c97cb8e3f30d6d960c43676f7c94fce0496f4"
+    },
+    {
+      "version": "20231027141322",
+      "path": "migrations/20231027141322_add_session_refresh_columns.up.sql",
+      "git_blob": "79efba9bcfb7cdf40294035e8c4eec3f17fcb2af"
+    },
+    {
+      "version": "20231114161723",
+      "path": "migrations/20231114161723_add_sessions_tag.up.sql",
+      "git_blob": "7acf1bb9dd8484c0037c4f0283e5711a61b79bdd"
+    },
+    {
+      "version": "20231117164230",
+      "path": "migrations/20231117164230_add_id_pkey_identities.up.sql",
+      "git_blob": "31ed280d3b76f084b9b5e8ffda05343f86c4036b"
+    },
+    {
+      "version": "20240115144230",
+      "path": "migrations/20240115144230_remove_ip_address_from_saml_relay_state.up.sql",
+      "git_blob": "169ec37b29bbe7317f6ee058ba5b847481551a25"
+    },
+    {
+      "version": "20240214120130",
+      "path": "migrations/20240214120130_add_is_anonymous_column.up.sql",
+      "git_blob": "6ef963f5736e54ea6c2d6c6fabbcb6b4880709e6"
+    },
+    {
+      "version": "20240306115329",
+      "path": "migrations/20240306115329_add_issued_at_to_flow_state.up.sql",
+      "git_blob": "d6eff157ae6ab363e49323268351d6941a262709"
+    },
+    {
+      "version": "20240314092811",
+      "path": "migrations/20240314092811_add_saml_name_id_format.up.sql",
+      "git_blob": "0196250d20ddf717e766a92376fc4df5add5a4e0"
+    },
+    {
+      "version": "20240427152123",
+      "path": "migrations/20240427152123_add_one_time_tokens_table.up.sql",
+      "git_blob": "38100c08cf1d6cd65db11b637243787d1e997319"
+    },
+    {
+      "version": "20240612123726",
+      "path": "migrations/20240612123726_enable_rls_update_grants.up.sql",
+      "git_blob": "9201e84962a98fbb9069bbd320554198a41482b8"
+    },
+    {
+      "version": "20240729123726",
+      "path": "migrations/20240729123726_add_mfa_phone_config.up.sql",
+      "git_blob": "ec94d7bcbe2f07768efb3fd2420577d49b9c7195"
+    },
+    {
+      "version": "20240802193726",
+      "path": "migrations/20240802193726_add_mfa_factors_column_last_challenged_at.up.sql",
+      "git_blob": "bc3eea989450d8e4875b80aa7fc372ea68ad104e"
+    },
+    {
+      "version": "20240806073726",
+      "path": "migrations/20240806073726_drop_uniqueness_constraint_on_phone.up.sql",
+      "git_blob": "ade27eaf66d48b0be341e20b3fc407595054e12c"
+    },
+    {
+      "version": "20241009103726",
+      "path": "migrations/20241009103726_add_web_authn.up.sql",
+      "git_blob": "04d897265385938764df88155b8bd9edfd2ca9d8"
+    },
+    {
+      "version": "20250717082212",
+      "path": "migrations/20250717082212_add_disabled_to_sso_providers.up.sql",
+      "git_blob": "13285394743f4577c2ddfdaee40eb2a3688bec94"
+    },
+    {
+      "version": "20250731150234",
+      "path": "migrations/20250731150234_add_oauth_clients_table.up.sql",
+      "git_blob": "9abf69a496ba1f75287e7446c788531dcb743891"
+    },
+    {
+      "version": "20250804100000",
+      "path": "migrations/20250804100000_add_oauth_authorizations_consents.up.sql",
+      "git_blob": "a74b4305cbf4b707a4e5c2b18340b2dab3cd89fd"
+    },
+    {
+      "version": "20250901200500",
+      "path": "migrations/20250901200500_add_oauth_client_type.up.sql",
+      "git_blob": "a9712a704b998dc5981c3172eb09854473ff1458"
+    },
+    {
+      "version": "20250903112500",
+      "path": "migrations/20250903112500_remove_oauth_client_id_column.up.sql",
+      "git_blob": "273ff9e2576de7f2308daa610f1223c7a8b1ad34"
+    },
+    {
+      "version": "20250904133000",
+      "path": "migrations/20250904133000_add_oauth_client_id_to_session.up.sql",
+      "git_blob": "5ad7a74a6bb4237779670afa70f0367f12ae75e5"
+    },
+    {
+      "version": "20250925093508",
+      "path": "migrations/20250925093508_add_last_webauthn_challenge_data.up.sql",
+      "git_blob": "e78d1722565ac6f47b64cabe7c56296ed33274ce"
+    },
+    {
+      "version": "20251007112900",
+      "path": "migrations/20251007112900_add_session_refresh_token_columns.up.sql",
+      "git_blob": "5b1ca2b3e39be14e918e085a90044212b8381136"
+    },
+    {
+      "version": "20251104100000",
+      "path": "migrations/20251104100000_add_nonce_to_oauth_authorizations.up.sql",
+      "git_blob": "cdbd514c93c7262b07c5902938142c0ab2226b3b"
+    },
+    {
+      "version": "20251111201300",
+      "path": "migrations/20251111201300_add_scopes_to_sessions.up.sql",
+      "git_blob": "f869fdce3f1a964d765410c6281fec343148d6ee"
+    },
+    {
+      "version": "20251201000000",
+      "path": "migrations/20251201000000_add_oauth_client_states_table.up.sql",
+      "git_blob": "6bece1a570247091e1aaa2715462e40f7f628d82"
+    },
+    {
+      "version": "20260115000000",
+      "path": "migrations/20260115000000_add_flow_state_oauth_context.up.sql",
+      "git_blob": "225b13d0168d3562f1af6a0758da02c7885d893b"
+    },
+    {
+      "version": "20260121000000",
+      "path": "migrations/20260121000000_add_token_endpoint_auth_method.up.sql",
+      "git_blob": "a50a942844de6fe757b9034424c99049b30089df"
+    },
+    {
+      "version": "20260219120000",
+      "path": "migrations/20260219120000_add_custom_oauth_providers.up.sql",
+      "git_blob": "0755f7c48495ec763e35f3e1a6b4febf1318a034"
+    },
+    {
+      "version": "20260302000000",
+      "path": "migrations/20260302000000_add_passkeys.up.sql",
+      "git_blob": "efea0965325ed5710d4e0b3240674c1a45bd86ac"
+    },
+    {
+      "version": "20260625000000",
+      "path": "migrations/20260625000000_add_custom_claims_allowlist.up.sql",
+      "git_blob": "928a02fb5e38c0162fa35ec4ea17250fa76945f7"
+    },
+    {
+      "version": "20260821000000",
+      "path": "migrations/20260821000000_add_scim_users.up.sql",
+      "git_blob": "03178f3acce26d7510070981fa49aef4a5dddb0b"
+    },
+    {
+      "version": "20260821010000",
+      "path": "migrations/20260821010000_add_scim_tokens.up.sql",
+      "git_blob": "6b45799c2b46b4f4365ca938323d2fdc93f9f5db"
+    },
+    {
+      "version": "20260824000000",
+      "path": "migrations/20260824000000_add_recovery_codes_factor_type.up.sql",
+      "git_blob": "d559aded3aa0175f768c2b866787190009f01e70"
+    },
+    {
+      "version": "20260824000001",
+      "path": "migrations/20260824000001_add_recovery_codes_tables.up.sql",
+      "git_blob": "9aa5d032fde23ec19aa8b26e4c00c492a0077b6b"
+    },
+    {
+      "version": "20260831180000",
+      "path": "migrations/20260831180000_add_expires_at_to_one_time_tokens.up.sql",
+      "git_blob": "e0afcc3dca66e5b14d91e13b656550b54956a6c0"
+    },
+    {
+      "version": "20260911120000",
+      "path": "migrations/20260911120000_add_link_token_hash_to_one_time_tokens.up.sql",
+      "git_blob": "5d4a6d1cad38f48c789024e984789c17cb55db21"
+    },
+    {
+      "version": "20261030120000",
+      "path": "migrations/20261030120000_add_dedicated_scope_to_saml_providers.up.sql",
+      "git_blob": "60fcd715bb384da57fd6d688b23702096085eb95"
+    },
+    {
+      "version": "20261116120000",
+      "path": "migrations/20261116120000_add_client_auth_method_to_custom_oauth_providers.up.sql",
+      "git_blob": "2eb9ccfe1c21e7c3b26c808ff035ec6a0fd459b1"
+    }
+  ],
+  "missing_upstream_versions": [],
+  "retained_legacy_receipt_versions": [
+    "20171026211738",
+    "20171026211808",
+    "20171026211834",
+    "20180103212743",
+    "20180108183307",
+    "20180119214651",
+    "20180125194653"
+  ],
+  "official_linux_amd64_asset": {
+    "name": "auth-v2.199.0-amd64.tar.xz",
+    "url": "https://github.com/supabase/auth/releases/download/v2.199.0/auth-v2.199.0-amd64.tar.xz",
+    "bytes": 10070296,
+    "sha256": "056ed85d91c2077746fbf639e19ffdd557460c561139dada217f9560606d6852",
+    "verified_asset_bytes": false
+  },
+  "source_scope": "migration version coverage only; no assertion of binary equivalence, migration content parity or deployed Production Auth image identity",
+  "managed_auth_runtime_compatibility": "NOT_VERIFIED",
+  "full_05_20": false,
+  "full_07_07": false,
+  "production_authorized": false
+}
