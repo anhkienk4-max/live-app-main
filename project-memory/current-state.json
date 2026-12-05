@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "914a95fea7645ecacf944f90bb3f13290f4a0e3c",
+    "head": "5df05d896d0418a73e18fe388061f115e9b02621",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -73,6 +73,7 @@
       "app/api/internal/file-provider-diagnostics/route.ts",
       "app/api/internal/release-provenance/route.ts",
       "app/api/internal/storage-drive-probe/route.ts",
+      "app/api/media/health/route.ts",
       "app/api/media/jwks/route.ts",
       "app/api/media/publisher-session/route.ts",
       "app/api/media/viewer-grant/route.ts",
@@ -127,14 +128,14 @@
     ],
     "source_files": {
       "roots": {
-        "app": 103,
+        "app": 104,
         "components": 202,
-        "lib": 317,
+        "lib": 318,
         "scripts": 214,
         "supabase": 192,
         "tests": 491
       },
-      "total": 1519
+      "total": 1521
     },
     "tests": {
       "files": [
@@ -679,5 +680,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-05T14:06:48+00:00"
+  "synced_at": "2026-12-05T14:34:57+00:00"
 }
