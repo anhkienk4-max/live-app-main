@@ -1,0 +1,33 @@
+{
+  "schema": "rc19-auth-column-layout-reconciliation/v1",
+  "observed_at_utc": "2026-12-05T16:34:19.563025Z",
+  "source_receipt_sha256": "726f5072e8263220bfa24915abb06265019791550e1b71004a6b218227b6f326",
+  "source_receipt_generated_at_utc": "2026-12-05T16:23:31.757Z",
+  "source_receipt_source_sha": "980aa8a37bb3be3c6052bc87d1c7d121c59d7144",
+  "production_read_only": true,
+  "production_columns": 275,
+  "restored_columns": 275,
+  "physical_column_matches": 260,
+  "physical_column_mismatches": 15,
+  "missing_or_extra_columns": 0,
+  "dropped_slots": [
+    {
+      "table": "oauth_clients",
+      "attnum": 2,
+      "shifted_columns": 12
+    },
+    {
+      "table": "saml_relay_states",
+      "attnum": 6,
+      "shifted_columns": 3
+    }
+  ],
+  "production_physical_sha256": "50be0f9651c62306b9004b2f788cd8316cdcde18ed1296e33a989171e2880051",
+  "production_logical_sha256": "493ed835670e21862a7dcba952d71269f36530c1c60fce478cd5b3f47e6514ac",
+  "restore_physical_sha256": "493ed835670e21862a7dcba952d71269f36530c1c60fce478cd5b3f47e6514ac",
+  "logical_projection": "Replace ordinal_position with row_number() over surviving columns partitioned by table_name ordered by ordinal_position; preserve all other selected metadata and C ordering.",
+  "scope": "EXACT_SELECTED_AUTH_COLUMN_METADATA_LOGICAL_PARITY_ONLY",
+  "managed_auth_runtime_compatibility": "NOT_VERIFIED",
+  "full_05_20": false,
+  "production_authorized": false
+}

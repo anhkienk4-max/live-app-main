@@ -2,7 +2,7 @@ import { bindHistoricalSerialization } from '../scripts/rc19-w4-ledger-transitio
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { buildHistoricalForwardPlan, assertHistoricalRunnerCoverage, assertHistoricalBaselineVersions, assertRetainedRuntimeSource, assessLegacyRehearsal, assertHistoricalBaselineDigest, HISTORICAL_BASELINE_EXACT, HISTORICAL_BASELINE_EXACT_SQL, HISTORICAL_BASELINE_EXACT_PGOPTIONS, assertHistoricalExactBaseline } from '../scripts/rc19-w4-historical-forward-plan.mjs'
+import { buildHistoricalForwardPlan, assertHistoricalRunnerCoverage, assertHistoricalBaselineVersions, assertRetainedRuntimeSource, assessLegacyRehearsal, assertHistoricalBaselineDigest, HISTORICAL_BASELINE_EXACT, HISTORICAL_BASELINE_EXACT_SQL, HISTORICAL_BASELINE_EXACT_PGOPTIONS, HISTORICAL_AUTH_COMPACT_SHA256, classifyHistoricalAuthLayout, assertHistoricalExactBaseline } from '../scripts/rc19-w4-historical-forward-plan.mjs'
 const row = (version, order, prev) => ({version, file:`supabase/migrations/${version}_fixture.sql`, sha256:'a'.repeat(64),git_blob:'b'.repeat(40),execution_order:order,previous_ordered_version:prev})
 const fixture=()=>({schema:'rc19-w4-historical-upgrade-inventory/v1',production_authorized:false,full_05_20:false,historical_upgrade:'BLOCKED',production_observation:{production_receipts:2,versions:['20261110000000','20261111200000'],latest_receipt:'20261111200000'},aliases:['20261101000000'],fresh_runtime:{bridge_versions:['20261102000000']},forward:[row('20261112000000',1,null),row('20261124000000',2,'20261112000000')],counts:{forward:2,expected_ledger_after_forward_if_baseline_unchanged:4}})
 test('ordered full plan preserves scope',()=>{const p=buildHistoricalForwardPlan(fixture());assert.equal(p.files.length,2);assert.equal(p.expected_receipts,4);assert.equal(p.production_authorized,false);assert.equal(p.historical_upgrade,'BLOCKED')})
@@ -103,4 +103,22 @@ test('exact baseline uses stable catalog rendering and ordering without changing
   assert.equal((HISTORICAL_BASELINE_EXACT_SQL.match(/COLLATE "C"/g) ?? []).length, 4)
   const runner = readFileSync(new URL('../scripts/rc19-c4-migration-rehearsal/run-production-supabase-cli-migrations.mjs', import.meta.url), 'utf8')
   assert.ok(runner.includes('PGOPTIONS: HISTORICAL_BASELINE_EXACT_PGOPTIONS'))
+})
+
+
+test('only independently verified physical and compact Auth fingerprints pass, without promoting managed Auth', () => {
+  const evidence = JSON.parse(readFileSync(new URL('../docs/rc19/W4_AUTH_COLUMN_LAYOUT_RECONCILIATION.json', import.meta.url), 'utf8'))
+  assert.equal(evidence.production_logical_sha256, HISTORICAL_AUTH_COMPACT_SHA256)
+  assert.equal(evidence.production_physical_sha256, HISTORICAL_BASELINE_EXACT.auth_columns_sha256)
+  assert.equal(evidence.restore_physical_sha256, HISTORICAL_AUTH_COMPACT_SHA256)
+  const actual={...HISTORICAL_BASELINE_EXACT,auth_columns_sha256:HISTORICAL_AUTH_COMPACT_SHA256}
+  const result=assertHistoricalExactBaseline(actual)
+  assert.equal(result.auth_metadata_layout,'VERIFIED_DUMP_RESTORE_COMPACT_LAYOUT')
+  assert.equal(result.auth_physical_hash_match,false)
+  assert.equal(result.managed_auth_runtime_compatibility,'NOT_VERIFIED')
+  assert.equal(result.full_05_20,false)
+  assert.equal(result.production_authorized,false)
+  assert.equal(classifyHistoricalAuthLayout('f'.repeat(64)),null)
+  assert.throws(()=>assertHistoricalExactBaseline({...actual,auth_columns_sha256:'f'.repeat(64)}),/HISTORICAL_EXACT_BASELINE_MISMATCH:auth_columns_sha256/)
+  for(const key of Object.keys(actual).filter(k=>k!=='auth_columns_sha256')) assert.throws(()=>assertHistoricalExactBaseline({...actual,[key]:null}),new RegExp('HISTORICAL_EXACT_BASELINE_MISMATCH:'+key))
 })

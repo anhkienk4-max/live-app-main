@@ -7,7 +7,7 @@ const manifest = JSON.parse(readFileSync('tests/final-release-test-manifest.json
 const testNames = readdirSync('tests')
 // Standalone MJS contracts can be explicitly required by this gate; other MJS
 // integration/diagnostic suites retain their dedicated execution boundaries.
-const requiredStandaloneTests = ['rc19-existing-owner-backup-verifier.test.mjs','rc19-w4-browser-evidence.test.mjs','rc19-w4-standalone-incident-contract.test.mjs']
+const requiredStandaloneTests = ['rc19-existing-owner-backup-verifier.test.mjs','rc19-w4-browser-evidence.test.mjs','rc19-w4-standalone-incident-contract.test.mjs','rc19-w4-historical-forward-plan.test.mjs']
 for (const name of requiredStandaloneTests) {
   assert.ok(testNames.includes(name), `Required standalone regression missing: ${name}`)
 }

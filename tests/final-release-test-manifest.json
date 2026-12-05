@@ -271,6 +271,7 @@
     "tests/rc19-w4-deltac-webrtc.test.ts",
     "tests/rc19-w4-exact-segment-attendance-behavioral.test.ts",
     "tests/rc19-w4-external-summary-revision-integrity.test.ts",
+    "tests/rc19-w4-historical-forward-plan.test.mjs",
     "tests/rc19-w4-historical-replacement-actual-contract.test.ts",
     "tests/rc19-w4-ledger-transition.test.ts",
     "tests/rc19-w4-legacy-segment-compatibility.test.ts",
