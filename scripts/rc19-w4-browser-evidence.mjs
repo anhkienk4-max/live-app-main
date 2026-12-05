@@ -13,6 +13,9 @@ export function resolveBrowserAcceptanceGrep(selector) {
     'D03|D08': ['D03', 'D08', 'D08-DETAIL'],
     'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11': ["D01","D02","D03","D04","D04-MANAGER","D05","D06","D07 & D09","D07-D09-PRIVACY","D08","D08-DETAIL","D10","D11"],
   }
+  const closingIds = new Set(['D01-UI', 'D02-PARTIAL', 'D03-NONVIOLATION', 'D05-DENIALS', 'D07-WORKFLOW', 'D08-BOUNDARY', 'L01-EDIT', 'L08-MEMBER', 'RESPONSIVE-MULTITAB'])
+  const requested = selector.split('|')
+  if (requested.every(id => closingIds.has(id))) return '(?:^|\\s)(?:' + requested.join('|') + '):'
   if (!Object.hasOwn(exactCases, selector)) return selector
   return '(?:^|\\s)(?:' + exactCases[selector].join('|') + '):'
 }
@@ -111,9 +114,13 @@ export function correlateOriginalDScopedEvidence(caseId, backendCases = [], brow
     D09: ['external-summary-approval-revisions-privacy-retry', 'delta-d08-d09-canonical-staff-history'],
   }[caseId] ?? []
   const browserIds = {
+    D01: ['D01', 'D01-UI'],
+    D02: ['D02', 'D02-PARTIAL'],
+    D03: ['D03', 'D03-NONVIOLATION'],
+    D05: ['D05', 'D05-DENIALS'],
     D04: ['D04', 'D04-MANAGER'],
-    D07: ['D07', 'D07 & D09', 'D07-D09-PRIVACY'],
-    D08: ['D08', 'D08-DETAIL'],
+    D07: ['D07', 'D07 & D09', 'D07-D09-PRIVACY', 'D07-WORKFLOW'],
+    D08: ['D08', 'D08-DETAIL', 'D08-BOUNDARY'],
     D09: ['D09', 'D07 & D09', 'D07-D09-PRIVACY'],
   }[caseId] ?? [caseId]
   const backend = backendIds.flatMap(id => backendCases.filter(item => item.case_id === id))

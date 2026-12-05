@@ -45,3 +45,9 @@ test('Workforce and Standalone incident panels remove fake placeholders, guard a
   assert.match(standalonePanelSource, /mapStandaloneIncidentError/u)
   assert.match(standalonePanelSource, /data-testid="standalone-incident-error"/u)
 })
+
+test('scope changes remount summary and invalidate in-flight responses', () => {
+  assert.match(workforcePanelSource, /WorkforceIncidentSummaryPanelContent key=\{scopeKey\}/u)
+  assert.match(workforcePanelSource, /return \(\) => \{ requestSeqRef\.current \+= 1 \}/u)
+  assert.doesNotMatch(workforcePanelSource, /setLoadError\(err\.message/u)
+})

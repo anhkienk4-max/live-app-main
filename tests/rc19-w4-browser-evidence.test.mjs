@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { classifyBrowserCase, classifyBrowserFailure, readCaseEvidence, readCaseEvidenceAttempts, BROWSER_CASE_EVIDENCE_ATTACHMENT, resolveBrowserAcceptanceGrep } from '../scripts/rc19-w4-browser-evidence.mjs'
+import { classifyBrowserCase, classifyBrowserFailure, readCaseEvidence, readCaseEvidenceAttempts, BROWSER_CASE_EVIDENCE_ATTACHMENT, resolveBrowserAcceptanceGrep, correlateOriginalDScopedEvidence } from '../scripts/rc19-w4-browser-evidence.mjs'
 
 const identity = {
   testId: 'spec-42', projectName: 'hosted-chromium', attempt: 0,
@@ -88,7 +88,8 @@ test('unverified D-case readbacks and UI-only fallbacks cannot promote original 
   }
   const originals = runner.slice(runner.indexOf('const originalD = ['), runner.indexOf('const originalL = ['))
   assert.doesNotMatch(originals, /authenticated\s*\?\?\s*true|interaction_count\s*\?\?\s*1|backendResult\?\.status === 'PASS' \? 'passed'/u)
-  assert.match(originals, /\? 'fail' : backendResult \|\| browserCaseItem \? 'blocked' : 'not_run'/u)
+  assert.match(originals, /correlateOriginalDScopedEvidence\(case_id, caseResults, browserResult\.cases \?\? browserResult\.suiteCases \?\? \[\]\)/u)
+  assert.match(originals, /status: resultStatus/u)
 })
 
 test('D07 classifies the observed revision endpoint failure instead of an unrelated view-mode value', () => {
@@ -128,5 +129,37 @@ test('bounded D04/D05 and D08 selectors match exactly the cases required by host
   }
   for (const selector of ['D04-MANAGER', 'D08-DETAIL', 'D07 & D09|D07-D09-PRIVACY', 'D01|D02', 'BROWSER-AUTH-01|D03|D04|D08']) {
     assert.equal(resolveBrowserAcceptanceGrep(selector), selector)
+  }
+})
+
+// Closing-case evidence is scoped; later failures take precedence over earlier passes.
+test('all six new D closing cases correlate without promoting full criteria', () => {
+  const pairs = [['D01','D01-UI'],['D02','D02-PARTIAL'],['D03','D03-NONVIOLATION'],['D05','D05-DENIALS'],['D07','D07-WORKFLOW'],['D08','D08-BOUNDARY']]
+  for (const [original, closing] of pairs) {
+    const passed = { case_id: `browser:${original}`, status: 'PASS' }
+    const later = { case_id: `browser:${closing}:exact-fixture`, status: 'FAIL' }
+    const unrelated = { case_id: `browser:${closing}-UNRELATED`, status: 'FAIL' }
+    assert.equal(correlateOriginalDScopedEvidence(original).status, 'not_run')
+    assert.equal(correlateOriginalDScopedEvidence(original, [], [passed, unrelated]).status, 'blocked')
+    const observed = correlateOriginalDScopedEvidence(original, [], [passed, later, unrelated])
+    assert.equal(observed.status, 'fail')
+    assert.equal(observed.browserCaseItem, later)
+    assert.deepEqual(observed.scoped_case_evidence.browser, [passed, later])
+    assert.equal(correlateOriginalDScopedEvidence(original, [], [{ ...later, status: 'PASS' }]).status, 'blocked')
+  }
+  const backendFailure = { case_id: 'delta-d01-atomic-skip-replacement', status: 'FAIL' }
+  assert.equal(correlateOriginalDScopedEvidence('D01', [backendFailure], [{case_id:'D01-UI',status:'PASS'}]).status, 'fail')
+})
+
+test('closing-case selectors are exact and cannot match similarly named cases', () => {
+  const ids = ['D01-UI','D02-PARTIAL','D03-NONVIOLATION','D05-DENIALS','D07-WORKFLOW','D08-BOUNDARY','L01-EDIT','L08-MEMBER','RESPONSIVE-MULTITAB']
+  const combined = new RegExp(resolveBrowserAcceptanceGrep(ids.join('|')), 'u')
+  for (const id of ids) {
+    const single = new RegExp(resolveBrowserAcceptanceGrep(id), 'u')
+    for (const pattern of [single, combined]) {
+      assert.equal(pattern.test(`hosted-chromium spec ${id}: exact case`), true)
+      assert.equal(pattern.test(`hosted-chromium spec X${id}: unrelated`), false)
+      assert.equal(pattern.test(`hosted-chromium spec ${id}-OTHER: unrelated`), false)
+    }
   }
 })
