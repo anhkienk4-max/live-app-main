@@ -321,21 +321,138 @@ const SOURCE_PATHS = [
   'docs/rc19/W4_AUTH_COLUMN_LAYOUT_RECONCILIATION.json',
   'scripts/rc19-c4-migration-rehearsal/evidence/w4-final-integration-20261118/disposable-pg17-rehearsal.json',
 ]
+
+// Exact proposal proved by disposable runtime artifact 15985253628.
+// The historical baseline still uses the original 42-file forward plan.
+// This mode tests DDL without adding a fabricated migration receipt.
+export const D08_PROPOSAL_SOURCE_SHA='6a5dbe2736ff1d9afd721f89742269bebd628ee2'
+export const D08_PROPOSAL_SHA256='3aa8c7159eeca5446fa6cb1f4d9de5df812b0e5e5eae5910bf94575dbc2a81f7'
+const D08_PROPOSAL_PATH='supabase/proposals/rc19-w4-d08-lateness/verified-arrival.sql'
+const D08_PRIVATE_TABLES=Object.freeze([
+  'private.rc19_staff_incidents','private.rc19_standalone_incident_notes',
+  'private.rc19_standalone_incident_revisions','private.rc19_standalone_incident_requests'
+])
+const D08_RPC_SIGNATURES=Object.freeze([
+  'private.rc19_require_incident_manager(text)',
+  'public.get_staff_incident_arrival_sources_v1(text,uuid)',
+  'public.verify_staff_incident_lateness_v1(text,uuid,integer,text,uuid,timestamptz,text,text,uuid)'
+])
+export function d08ProposalTransactionBody(sql) {
+  if(typeof sql!=='string'||createHash('sha256').update(sql).digest('hex')!==D08_PROPOSAL_SHA256)
+    throw new RunnerGuardError('D08_PROPOSAL_HASH_MISMATCH')
+  if(!/^BEGIN;\r?\n/u.test(sql)||!/\r?\nCOMMIT;\r?\n?$/u.test(sql))
+    throw new RunnerGuardError('D08_PROPOSAL_TRANSACTION_REQUIRED')
+  return sql.replace(/^BEGIN;\r?\n/u,'').replace(/\r?\nCOMMIT;\r?\n?$/u,'')
+}
+function stageD08Proposal(opts) {
+  const migrationTree=sha=>gitRead(opts.repo,['ls-tree','-r',sha,'--','supabase/migrations'])
+  if(migrationTree(SOURCE_SHA)!==migrationTree(D08_PROPOSAL_SOURCE_SHA))
+    throw new RunnerGuardError('D08_HISTORICAL_MIGRATION_TREE_MISMATCH')
+  const sql=execFileSync('git',['-C',opts.repo,'show',D08_PROPOSAL_SOURCE_SHA+':'+D08_PROPOSAL_PATH],
+    {encoding:'utf8',stdio:['ignore','pipe','pipe']})
+  d08ProposalTransactionBody(sql)
+  return sql
+}
+export function assertD08HistoricalTarget(identity) {
+  if(identity?.database!==LOCAL_CRON_DATABASE||identity.marker!=='RC19_W4_DISPOSABLE_PG17_REHEARSAL_ONLY'
+    ||!Number.isInteger(identity.server_version_num)||identity.server_version_num<170000||identity.server_version_num>=180000
+    ||identity.receipts!==159||identity.latest!=='20261202073805'||identity.cron_paused!==true)
+    throw new RunnerGuardError('D08_HISTORICAL_TARGET_MISMATCH')
+}
+function d08Catalog(pg) {
+  const signatures=D08_RPC_SIGNATURES.map(s=>"'"+s+"'").join(',')
+  return JSON.parse(runPsqlScalar(pg.psql,pg.env,`SELECT jsonb_build_object(
+    'constraint',(SELECT pg_get_constraintdef(oid) FROM pg_constraint
+      WHERE conrelid='private.rc19_standalone_incident_revisions'::regclass
+      AND conname='rc19_standalone_incident_revisions_action_check'),
+    'functions',(SELECT jsonb_agg(CASE WHEN p.oid IS NULL THEN NULL ELSE jsonb_build_object(
+      'definition_sha256',encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex'),
+      'owner',pg_get_userbyid(p.proowner),'security_definer',p.prosecdef,'config',p.proconfig,
+      'anon',has_function_privilege('anon',p.oid,'EXECUTE'),
+      'authenticated',has_function_privilege('authenticated',p.oid,'EXECUTE'),
+      'service_role',has_function_privilege('service_role',p.oid,'EXECUTE'),
+      'public',EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
+        WHERE acl.grantee=0 AND acl.privilege_type='EXECUTE')) END ORDER BY n)
+      FROM unnest(ARRAY[${signatures}]) WITH ORDINALITY AS f(sig,n)
+      LEFT JOIN pg_proc p ON p.oid=to_regprocedure(f.sig))
+  )::text`))
+}
+export function assertD08Catalog(before,after) {
+  const invalid=()=>{throw new RunnerGuardError('D08_CATALOG_OR_ACL_MISMATCH')}
+  if(typeof before?.constraint!=='string'||before.constraint.includes('verify_lateness')||
+    !Array.isArray(before.functions)||before.functions.length!==3||!before.functions[0]||
+    before.functions.slice(1).some(x=>x!==null))invalid()
+  if(typeof after?.constraint!=='string'||!after.constraint.includes('verify_lateness')||
+    !Array.isArray(after.functions)||after.functions.length!==3)invalid()
+  const actions=['record','confirm','reject','correct','link_replacement','verify_lateness']
+  const found=[...after.constraint.matchAll(/'([a-z_]+)'/gu)].map(m=>m[1]).sort()
+  if(JSON.stringify(found)!==JSON.stringify([...actions].sort()))invalid()
+  for(const [index,f] of after.functions.entries()){
+    if(f?.owner!=='postgres'||f.security_definer!==true||!Array.isArray(f.config)||!f.config.includes('search_path=""')
+      ||f.anon!==false||f.service_role!==false||f.public!==false||f.authenticated!==(index!==0)
+      ||!/^[a-f0-9]{64}$/u.test(f.definition_sha256??''))invalid()
+  }
+  if(before.functions[0].definition_sha256===after.functions[0].definition_sha256)invalid()
+}
+function runD08Psql(pg,sql,expectFailure) {
+  const child=spawnSync(pg.psql,['-X','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-q','-At','-f','-'],
+    {env:pg.env,input:sql,encoding:'utf8',maxBuffer:1024*1024,timeout:120000})
+  if(expectFailure){
+    if(child.status===0||!/(?:ERROR:\s+)22012:/u.test(child.stderr??''))
+      throw new RunnerGuardError('D08_EXPECTED_ROLLBACK_FAULT_MISSING')
+  }else if(child.status!==0)throw new RunnerGuardError('D08_PROPOSAL_EXECUTION_FAILED')
+}
+async function rehearseD08Proposal(staged,pg,sql,summary) {
+  const identity=JSON.parse(runPsqlScalar(pg.psql,pg.env,`SELECT jsonb_build_object(
+    'database',current_database(),'marker',shobj_description((SELECT oid FROM pg_database WHERE datname=current_database()),'pg_database'),
+    'server_version_num',current_setting('server_version_num')::int,'receipts',(SELECT count(*) FROM supabase_migrations.schema_migrations),
+    'latest',(SELECT max(version) FROM supabase_migrations.schema_migrations),
+    'cron_paused',current_setting('cron.launch_active_jobs')='off')::text`))
+  assertD08HistoricalTarget(identity)
+  const body=d08ProposalTransactionBody(sql)
+  const tables=[...RECOVERY_POST_TABLES,...D08_PRIVATE_TABLES]
+  const rows=()=>snapshotRecoveryTables(pg,tables)
+  const prior=rows(),priorCatalog=d08Catalog(pg),priorLedger=await exactRecoveryState(staged,pg),priorAuth=coreSnapshot(pg)
+  if(prior['public.shifts'].rows<1||prior['public.shift_registrations'].rows<1)
+    throw new RunnerGuardError('D08_NONEMPTY_HISTORICAL_BASELINE_REQUIRED')
+  // Deliberately fail after actual DDL. psql exits, closing the transaction.
+  runD08Psql(pg,'BEGIN;\n'+body+'\nSELECT 1/0;\nCOMMIT;\n',true)
+  const faultParity=compareRecoverySnapshots(prior,rows())
+  if(!faultParity.all_match||JSON.stringify(priorCatalog)!==JSON.stringify(d08Catalog(pg))
+    ||JSON.stringify(priorLedger)!==JSON.stringify(await exactRecoveryState(staged,pg))||priorAuth!==coreSnapshot(pg))
+    throw new RunnerGuardError('D08_ROLLBACK_PARITY_MISMATCH')
+  // Retry the same unchanged bytes on the restored private database only.
+  runD08Psql(pg,sql,false)
+  const forwardParity=compareRecoverySnapshots(prior,rows())
+  const after=d08Catalog(pg)
+  assertD08Catalog(priorCatalog,after)
+  if(!forwardParity.all_match||JSON.stringify(priorLedger)!==JSON.stringify(await exactRecoveryState(staged,pg))
+    ||priorAuth!==coreSnapshot(pg)||runPsqlScalar(pg.psql,pg.env,CRON_JOB_SQL)!=='1')
+    throw new RunnerGuardError('D08_FORWARD_PARITY_MISMATCH')
+  readPausedCron(pg)
+  summary.d08_proposal={status:'SCOPED_HISTORICAL_DDL_PASS',source_sha:D08_PROPOSAL_SOURCE_SHA,sha256:D08_PROPOSAL_SHA256,
+    rollback_fault_sqlstate:'22012',rollback_data_catalog_ledger_auth_match:true,retry_data_ledger_auth_match:true,
+    rpc_acl_verified:true,rollback: faultParity,forward:forwardParity,
+    historical_receipts:159,canonical_migration:false,full_D08:false,full_06_03:false,production_authorized:false}
+}
+
 export function parseForwardArgs(args) {
   const prefixes = ['--repo-dir=', '--archive-dir=', '--receipt-out=', '--cli=']
   const checkOnly = args.includes('--check-only')
   const combined=args.includes('--combined-recovery')
+  const d08=args.includes('--d08-proposal-rehearsal')
   const authArgs=args.filter(a=>a.startsWith('--auth-asset='))
+  if(d08&&(combined||authArgs.length))throw new RunnerGuardError('D08_STANDALONE_REHEARSAL_REQUIRED')
   if(combined&&authArgs.length!==1)throw new RunnerGuardError('COMBINED_AUTH_ASSET_REQUIRED')
   if(authArgs.length>1||authArgs.some(a=>a==='--auth-asset='))throw new RunnerGuardError('AUTH_ASSET_EXPLICIT_PATH_REQUIRED')
-  const values = args.filter(a => a !== '--check-only' && a !== '--combined-recovery' && !a.startsWith('--auth-asset='))
-  if (args.length !== values.length + Number(checkOnly) + Number(combined) + authArgs.length || values.length !== prefixes.length ||
+  const values = args.filter(a => a !== '--check-only' && a !== '--combined-recovery' && a !== '--d08-proposal-rehearsal' && !a.startsWith('--auth-asset='))
+  if (args.length !== values.length + Number(checkOnly) + Number(combined) + Number(d08) + authArgs.length || values.length !== prefixes.length ||
       prefixes.some(p => values.filter(a => a.startsWith(p) && a.length > p.length).length !== 1)) {
     throw new RunnerGuardError('FORWARD_EXPLICIT_ARGUMENTS_REQUIRED')
   }
   const get = key => path.resolve(values.find(a => a.startsWith(key)).slice(key.length))
   const archive = parseVerificationArgs(['--archive-dir=' + get('--archive-dir='), '--receipt-out=' + get('--receipt-out=')])
-  return {...archive, repo: get('--repo-dir='), cli: get('--cli='), checkOnly, combined, ...(authArgs.length?{authAsset:path.resolve(authArgs[0].slice('--auth-asset='.length))}:{})}
+  return {...archive, repo: get('--repo-dir='), cli: get('--cli='), checkOnly, combined, d08, ...(authArgs.length?{authAsset:path.resolve(authArgs[0].slice('--auth-asset='.length))}:{})}
 }
 function gitRead(repo, args) {
   return execFileSync('git', ['-C', repo, ...args], {encoding:'utf8', stdio:['ignore','pipe','pipe']}).trim()
@@ -679,13 +796,14 @@ const RECOVERY_BASE_TABLES=Object.freeze([
 ])
 const RECOVERY_RECEIPT_TABLE='private.rc19_swap_operation_receipts'
 const RECOVERY_POST_TABLES=Object.freeze([...RECOVERY_BASE_TABLES,RECOVERY_RECEIPT_TABLE])
+const RECOVERY_ALLOWED_TABLES=Object.freeze([...RECOVERY_POST_TABLES,...D08_PRIVATE_TABLES])
 function safeRecoveryIdentifier(value) {
   if(typeof value!=='string'||!/^[a-z_][a-z0-9_]*$/u.test(value))
     throw new RunnerGuardError('RECOVERY_IDENTIFIER_INVALID')
   return '"'+value+'"'
 }
 function recoveryTable(table) {
-  if(!RECOVERY_POST_TABLES.includes(table))throw new RunnerGuardError('RECOVERY_TABLE_NOT_ALLOWLISTED')
+  if(!RECOVERY_ALLOWED_TABLES.includes(table))throw new RunnerGuardError('RECOVERY_TABLE_NOT_ALLOWLISTED')
   return table.split('.').map(safeRecoveryIdentifier).join('.')
 }
 export function recoveryProjectionSql(table,columns) {
@@ -719,7 +837,7 @@ function snapshotRecoveryTables(pg,tables,prior=null) {
 }
 export function compareRecoverySnapshots(before,after) {
   const names=Object.keys(before).sort()
-  if(!names.length||names.some(name=>!RECOVERY_POST_TABLES.includes(name))||
+  if(!names.length||names.some(name=>!RECOVERY_ALLOWED_TABLES.includes(name))||
     JSON.stringify(names)!==JSON.stringify(Object.keys(after).sort()))
     throw new RunnerGuardError('RECOVERY_SNAPSHOT_SCOPE_MISMATCH')
   const tables=names.map(table=>{
@@ -753,11 +871,12 @@ async function forwardMain() {
   try {
     opts=parseForwardArgs(process.argv.slice(2))
     const ready=preflight(opts)
+    const d08Sql=opts.d08?stageD08Proposal(opts):null
     if (opts.checkOnly) {
       ramRoot=mkdtempSync('/dev/shm/rc19-owner-forward-preflight-');chmodSync(ramRoot,0o700)
       stageSource(opts,ramRoot,ready.gitDir)
       if(opts.authAsset)stageAuthBinary(opts,ramRoot)
-      console.log(JSON.stringify({status:opts.combined?'COMBINED_PREFLIGHT_PASS':opts.authAsset?'AUTH_PREFLIGHT_PASS':'FORWARD_PREFLIGHT_PASS',source_sha:SOURCE_SHA,cli_version:ready.cliVersion,archive_count:4,restore_executed:false,production_connected:false}))
+      console.log(JSON.stringify({status:opts.d08?'D08_PREFLIGHT_PASS':opts.combined?'COMBINED_PREFLIGHT_PASS':opts.authAsset?'AUTH_PREFLIGHT_PASS':'FORWARD_PREFLIGHT_PASS',source_sha:SOURCE_SHA,cli_version:ready.cliVersion,archive_count:4,restore_executed:false,production_connected:false}))
       return
     }
     passphrase=process.env.BACKUP_ENC_PASSPHRASE ?? ''
@@ -835,6 +954,11 @@ async function forwardMain() {
       if(runPsqlScalar(pg.psql,pg.env,CRON_JOB_SQL)!=='1')throw new RunnerGuardError('LOCAL_CRON_EXPIRY_JOB_READBACK_FAILED')
       if(!summary.business_forward.all_match||!summary.business_after_auth.all_match)throw new RunnerGuardError('COMBINED_BUSINESS_PRESERVATION_MISMATCH')
       receipt={status:'SCOPED_COMBINED_POST_FORWARD_AUTH_PASS',stage:'complete',...summary}
+    }else if(opts.d08){
+      stage='d08_historical_proposal_rollback_and_retry'
+      await rehearseD08Proposal(staged,pg,d08Sql,summary)
+      if(interrupted)throw new RunnerGuardError('VERIFICATION_INTERRUPTED')
+      receipt={status:'SCOPED_HISTORICAL_D08_PROPOSAL_PASS',stage:'complete',...summary}
     }else receipt={status:'SCOPED_HISTORICAL_FORWARD_PASS',stage:'complete',...summary}
   }catch(error){
     keepRam=error.keepRam===true
@@ -856,8 +980,8 @@ async function forwardMain() {
     const stopped=pg?pg.stop():!keepRam
     if(ramRoot&&stopped)rmSync(ramRoot,{recursive:true,force:true})
     if(receipt){
-      Object.assign(receipt,{schema:opts?.combined?'rc19-owner-combined-recovery-rehearsal/v1':opts?.authAsset?'rc19-owner-archive-auth-rehearsal/v1':'rc19-owner-archive-forward-rehearsal/v1',source_sha:SOURCE_SHA,generated_at_utc:new Date().toISOString(),
-        target:opts?.combined?'LOCAL_RAM_PG17_COMBINED_RECOVERY':opts?.authAsset?'LOCAL_RAM_PG17_AUTH_ONLY':'LOCAL_RAM_PG17_FORWARD_ONLY',ram_drill_cleaned:Boolean(stopped&&(!ramRoot||!existsSync(ramRoot))),
+      Object.assign(receipt,{schema:opts?.d08?'rc19-owner-d08-historical-proposal-rehearsal/v1':opts?.combined?'rc19-owner-combined-recovery-rehearsal/v1':opts?.authAsset?'rc19-owner-archive-auth-rehearsal/v1':'rc19-owner-archive-forward-rehearsal/v1',source_sha:SOURCE_SHA,generated_at_utc:new Date().toISOString(),
+        target:opts?.d08?'LOCAL_RAM_PG17_D08_PROPOSAL':opts?.combined?'LOCAL_RAM_PG17_COMBINED_RECOVERY':opts?.authAsset?'LOCAL_RAM_PG17_AUTH_ONLY':'LOCAL_RAM_PG17_FORWARD_ONLY',ram_drill_cleaned:Boolean(stopped&&(!ramRoot||!existsSync(ramRoot))),
         backup_executed:false,production_connected:false,storage_restore_repeated:false,credentials_included:false,
         managed_auth_runtime_compatibility:receipt.status==='SCOPED_COMBINED_POST_FORWARD_AUTH_PASS'&&stopped?'SCOPED_POST_FORWARD_AUTH_PASS':receipt.status==='SCOPED_HISTORICAL_AUTH_PASS'&&stopped?'SCOPED_HISTORICAL_BASELINE_AUTH_PASS':'NOT_VERIFIED',...(opts?.authAsset?{application_forward_repeated:opts.combined&&receipt.forward?.mode==='execute',post_forward_auth_verified:opts.combined&&receipt.post_forward_auth_runtime_pass===true&&stopped,full_business_recovery_verified:false,application_rollback_runtime_verified:false}:{}),full_recovery_gate_pass:false,full_05_20:false,full_rollback_pass:false})
       if(!receipt.ram_drill_cleaned){receipt.status='FAIL';receipt.diagnostic_code='LOCAL_POSTGRES_STOP_FAILED_RAM_RETAINED';receipt.managed_auth_runtime_compatibility='NOT_VERIFIED';if(opts?.authAsset)receipt.post_forward_auth_verified=false}
@@ -865,7 +989,7 @@ async function forwardMain() {
       if(opts&&!opts.checkOnly)writeFileSync(opts.receipt,JSON.stringify(receipt,null,2)+'\n',{flag:'wx',mode:0o600})
       const {auth_column_digests, ...consoleReceipt}=receipt
       console.log(JSON.stringify({...consoleReceipt,...(auth_column_digests?{auth_column_digests_saved:auth_column_digests.length}: {})}))
-      if(!['SCOPED_HISTORICAL_FORWARD_PASS','SCOPED_HISTORICAL_AUTH_PASS','SCOPED_COMBINED_POST_FORWARD_AUTH_PASS'].includes(receipt.status))process.exitCode=1
+      if(!['SCOPED_HISTORICAL_FORWARD_PASS','SCOPED_HISTORICAL_AUTH_PASS','SCOPED_COMBINED_POST_FORWARD_AUTH_PASS','SCOPED_HISTORICAL_D08_PROPOSAL_PASS'].includes(receipt.status))process.exitCode=1
     }
   }
 }

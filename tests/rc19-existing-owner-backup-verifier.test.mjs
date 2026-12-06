@@ -255,3 +255,38 @@ test('post-forward Auth cannot pass on the 117 ledger or changed Auth metadata o
   assert.throws(()=>assertPostForwardAuthState(a,{...b,auth_versions_count:86}),/COMBINED_AUTH_LEDGER_CATALOG_MISMATCH/)
   assert.throws(()=>assertPostForwardAuthState(a,b,{...b,full_row_dims_sha256:'0'.repeat(64)}),/COMBINED_AUTH_LEDGER_CATALOG_MISMATCH/)
 })
+
+
+test('D08 historical proposal mode is explicit and isolated from prior combined/Auth modes',async()=>{
+  const {parseForwardArgs,assertD08HistoricalTarget,d08ProposalTransactionBody,D08_PROPOSAL_SHA256}=await import('../scripts/rc19-recovery/run-owner-forward-ram.mjs')
+  scratch(dir=>{
+    const args=['--repo-dir='+dir,'--archive-dir='+dir,'--receipt-out='+path.join(dir,'d08.json'),'--cli='+path.join(dir,'cli')]
+    assert.equal(parseForwardArgs([...args,'--d08-proposal-rehearsal','--check-only']).d08,true)
+    assert.throws(()=>parseForwardArgs([...args,'--d08-proposal-rehearsal','--d08-proposal-rehearsal']),/FORWARD_EXPLICIT_ARGUMENTS_REQUIRED/)
+    assert.throws(()=>parseForwardArgs([...args,'--d08-proposal-rehearsal','--auth-asset=x']),/D08_STANDALONE_REHEARSAL_REQUIRED/)
+  })
+  const target={database:'rc19_w4_archive_forward',marker:'RC19_W4_DISPOSABLE_PG17_REHEARSAL_ONLY',server_version_num:170006,receipts:159,latest:'20261202073805',cron_paused:true}
+  assert.doesNotThrow(()=>assertD08HistoricalTarget(target))
+  for(const patch of [{database:'postgres'},{marker:null},{server_version_num:160006},{receipts:117},{latest:'20261202073804'},{cron_paused:false}])
+    assert.throws(()=>assertD08HistoricalTarget({...target,...patch}),/D08_HISTORICAL_TARGET_MISMATCH/)
+  const sql=readFileSync(new URL('../supabase/proposals/rc19-w4-d08-lateness/verified-arrival.sql',import.meta.url),'utf8')
+  assert.equal(createHash('sha256').update(sql).digest('hex'),D08_PROPOSAL_SHA256)
+  const body=d08ProposalTransactionBody(sql)
+  assert.match(body,/ALTER TABLE private\.rc19_standalone_incident_revisions/u)
+  assert.doesNotMatch(body,/^(?:BEGIN|COMMIT);$/mu)
+  assert.throws(()=>d08ProposalTransactionBody(sql+'--changed'),/D08_PROPOSAL_HASH_MISMATCH/)
+})
+
+test('D08 historical catalog acceptance fails on missing action, widened grants or unchanged manager guard',async()=>{
+  const {assertD08Catalog}=await import('../scripts/rc19-recovery/run-owner-forward-ram.mjs')
+  const fn=(authenticated,hash)=>({owner:'postgres',security_definer:true,config:['search_path=""'],anon:false,authenticated,service_role:false,public:false,definition_sha256:hash.repeat(64)})
+  const before={constraint:"CHECK (action IN ('record','confirm','reject','correct','link_replacement'))",functions:[fn(false,'a'),null,null]}
+  const after={constraint:"CHECK (action IN ('record','confirm','reject','correct','link_replacement','verify_lateness'))",functions:[fn(false,'b'),fn(true,'c'),fn(true,'d')]}
+  assert.doesNotThrow(()=>assertD08Catalog(before,after))
+  for(const patch of [{anon:true},{public:true},{service_role:true},{authenticated:false},{security_definer:false},{config:[]}]){
+    const bad={...after,functions:[after.functions[0],{...after.functions[1],...patch},after.functions[2]]}
+    assert.throws(()=>assertD08Catalog(before,bad),/D08_CATALOG_OR_ACL_MISMATCH/)
+  }
+  assert.throws(()=>assertD08Catalog(before,{...after,constraint:before.constraint}),/D08_CATALOG_OR_ACL_MISMATCH/)
+  assert.throws(()=>assertD08Catalog(before,{...after,functions:[before.functions[0],...after.functions.slice(1)]}),/D08_CATALOG_OR_ACL_MISMATCH/)
+})
