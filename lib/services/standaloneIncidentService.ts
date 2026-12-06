@@ -18,6 +18,23 @@ export type StandaloneIncidentRequest = {
   p_incident_id:string|null;p_expected_version:number|null;p_incident_type:StandaloneIncidentType|null;
   p_reason:string;p_effective_at:string|null;p_idempotency_key:string
 }
+const arrivalVerification=z.object({
+  policy_version:z.literal('ADA-D08-2026-12-06'),source:z.enum(['ops_check_in','zalo_evidence']),
+  ops_event_id:z.string().uuid().nullable(),evidence_ref:z.string().nullable(),
+  arrival_at:z.string(),deadline_at:z.string(),segment_start_at:z.string(),
+  offset_minutes:z.union([z.literal(15),z.literal(30)]),reviewer_id:z.string(),reviewed_at:z.string(),
+  verified_late_minutes:z.number().int().positive()
+})
+const arrivalSources=z.object({
+  incident_id:z.string().uuid(),version:z.number().int().positive(),
+  ops_check_in:z.object({event_id:z.string().uuid(),recorded_at:z.string()}).nullable(),
+  verification:arrivalVerification.nullable()
+})
+export type IncidentArrivalSources=z.infer<typeof arrivalSources>
+export type IncidentArrivalRequest={
+  p_shift_id:string;p_incident_id:string;p_expected_version:number;p_source:'ops_check_in'|'zalo_evidence';
+  p_ops_event_id:string|null;p_zalo_arrival_at:string|null;p_evidence_ref:string|null;p_reason:string;p_idempotency_key:string
+}
 function client() {
   if(getAuthMode()!=='supabase') throw new Error('INCIDENT_WORKFLOW_UNAVAILABLE')
   return createClient()
@@ -57,6 +74,9 @@ export function mapStandaloneIncidentError(error: unknown, isVi = true): string 
       ? 'Không có quyền hoặc sai phạm vi Brand/Agency cho thao tác sự cố này.'
       : 'You lack permission or Brand/Agency scope for this incident action.'
   }
+  if (code.includes('ARRIVAL_ON_TIME_RECLASSIFY')) return isVi?'Giờ có mặt đúng hạn. Hãy hiệu chỉnh phân loại sự kiện, không xác nhận đi trễ.':'Arrival was on time; correct the incident classification.'
+  if (code.includes('ARRIVAL_HANDOVER_REVIEW_REQUIRED')) return isVi?'Ca thay người giữa khung cần rà soát riêng, chưa tính phút trễ tự động.':'Mid-segment replacement needs separate review.'
+  if (code.includes('ARRIVAL')) return isVi?'Không xác minh được giờ có mặt. Kiểm tra nguồn, mốc thời gian, quyền và phiên bản triển khai.':'Arrival verification unavailable or invalid; check evidence, access and deployment.'
   if (code.includes('REASON')) {
     return isVi
       ? 'Vui lòng nhập lý do hợp lệ khi ghi nhận, duyệt hoặc hiệu chỉnh sự cố.'
@@ -67,6 +87,21 @@ export function mapStandaloneIncidentError(error: unknown, isVi = true): string 
     : 'Unable to save incident. Check permissions, timestamps, duplicates, or reload on version conflict.'
 }
 export const standaloneIncidentService = {
+  async arrivalSources(shiftId:string,incidentId:string):Promise<IncidentArrivalSources> {
+    const {data,error}=await client().rpc('get_staff_incident_arrival_sources_v1',{p_shift_id:shiftId,p_incident_id:incidentId})
+    if(error)throw new Error(extractStandaloneIncidentErrorCode(error,'INCIDENT_ARRIVAL_UNAVAILABLE'))
+    const parsed=arrivalSources.parse(data)
+    if(parsed.incident_id!==incidentId)throw new Error('INCIDENT_SCOPE_MISMATCH')
+    return parsed
+  },
+  async verifyArrival(request:IncidentArrivalRequest) {
+    const {data,error}=await client().rpc('verify_staff_incident_lateness_v1',request)
+    if(error)throw new Error(extractStandaloneIncidentErrorCode(error,'INCIDENT_ARRIVAL_WRITE_FAILED'))
+    const result=z.object({incident_id:z.string().uuid(),version:z.number().int().positive(),verification:arrivalVerification,replayed:z.boolean()}).parse(data)
+    if(result.incident_id!==request.p_incident_id||result.version!==request.p_expected_version+1
+      ||result.verification.source!==request.p_source)throw new Error('INCIDENT_RECEIPT_MISMATCH')
+    return result
+  },
   async list(shiftId:string):Promise<StandaloneIncident[]> {
     const {data,error}=await client().rpc('list_shift_standalone_incidents_v1',{p_shift_id:shiftId})
     if(error) {

@@ -1,7 +1,7 @@
 'use client'
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
-import { mapStandaloneIncidentError, standaloneIncidentService, standaloneIncidentTypes, type StandaloneIncident, type StandaloneIncidentType, type StandaloneIncidentRequest } from '@/lib/services/standaloneIncidentService'
+import { mapStandaloneIncidentError, standaloneIncidentService, standaloneIncidentTypes, type StandaloneIncident, type StandaloneIncidentType, type StandaloneIncidentRequest, type IncidentArrivalSources, type IncidentArrivalRequest } from '@/lib/services/standaloneIncidentService'
 import type { ShiftRegistration } from '@/lib/types/database.types'
 
 const labels:Record<StandaloneIncidentType,string>={skip:'Bỏ ca',absent:'Vắng mặt',authorized_absence:'Vắng có phép',late:'Đi trễ',early_leave:'Về sớm'}
@@ -23,6 +23,12 @@ export function StandaloneIncidentPanel({shiftId,registrations,segments,onChange
   const [busy,setBusy]=React.useState(false)
   const [error,setError]=React.useState('')
   const [loaded,setLoaded]=React.useState(false)
+  const [arrivalSources,setArrivalSources]=React.useState<IncidentArrivalSources|null>(null)
+  const [arrivalSource,setArrivalSource]=React.useState<IncidentArrivalRequest['p_source']|' '>(' ')
+  const [arrivalTime,setArrivalTime]=React.useState('')
+  const [arrivalRef,setArrivalRef]=React.useState('')
+  const [arrivalReason,setArrivalReason]=React.useState('')
+  const arrivalPending=React.useRef<{payload:string;key:string}|null>(null)
   const alive=React.useRef(false)
   const readSequence=React.useRef(0)
   const pending=React.useRef<{payload:string;key:string}|null>(null)
@@ -78,7 +84,43 @@ export function StandaloneIncidentPanel({shiftId,registrations,segments,onChange
     return()=>{active=false;alive.current=false}
   },[shiftId])
   const eligible=registrations.filter(r=>r.shift_id===shiftId&&['approved','manually_assigned'].includes(r.status))
-  const current=items.find(item=>item.incident.id===selected)
+  const current=items.find(item=>item.incident.id===selected&&item.incident.shift_id===shiftId)
+  const sourcesCurrent=arrivalSources?.incident_id===current?.incident.id&&arrivalSources?.version===current?.incident.version?arrivalSources:null
+  const loadArrival=async()=>{
+    if(busy||!current)return
+    const sequence=readSequence.current
+    setBusy(true);setError('')
+    try {
+      const result=await standaloneIncidentService.arrivalSources(shiftId,current.incident.id)
+      if(alive.current&&sequence===readSequence.current)setArrivalSources(result)
+    } catch(err){if(alive.current&&sequence===readSequence.current)setError(mapStandaloneIncidentError(err,true))}
+    finally{if(alive.current)setBusy(false)}
+  }
+  const verifyArrival=async()=>{
+    if(busy||!current||!sourcesCurrent||arrivalSource===' '||arrivalReason.trim().length<8)return
+    const timestamp=arrivalSource==='zalo_evidence'?new Date(arrivalTime+'+07:00'):null
+    if(timestamp&&!Number.isFinite(timestamp.getTime())){setError('Giờ có mặt không hợp lệ.');return}
+    if(arrivalSource==='ops_check_in'&&!sourcesCurrent.ops_check_in)return
+    if(arrivalSource==='zalo_evidence'&&!arrivalRef.trim())return
+    const body:Omit<IncidentArrivalRequest,'p_idempotency_key'>={
+      p_shift_id:shiftId,p_incident_id:current.incident.id,p_expected_version:current.incident.version,p_source:arrivalSource,
+      p_ops_event_id:arrivalSource==='ops_check_in'?sourcesCurrent.ops_check_in?.event_id??null:null,
+      p_zalo_arrival_at:timestamp?.toISOString()??null,p_evidence_ref:arrivalSource==='zalo_evidence'?arrivalRef.trim():null,p_reason:arrivalReason.trim()
+    }
+    const payload=JSON.stringify(body)
+    if(arrivalPending.current?.payload!==payload)arrivalPending.current={payload,key:crypto.randomUUID()}
+    const sequence=readSequence.current
+    setBusy(true);setError('')
+    try{
+      await standaloneIncidentService.verifyArrival({...body,p_idempotency_key:arrivalPending.current.key})
+      arrivalPending.current=null
+      if(!alive.current||sequence!==readSequence.current)return
+      setArrivalSources(null);setArrivalSource(' ');setArrivalReason('');setArrivalTime('');setArrivalRef('')
+      await load()
+      if(alive.current)onChanged()
+    }catch(err){if(alive.current&&sequence===readSequence.current)setError(mapStandaloneIncidentError(err,true))}
+    finally{if(alive.current)setBusy(false)}
+  }
   const send=async(action:StandaloneIncidentRequest['p_action'])=>{
     if(busy)return
     const event=action==='record'?null:current?.incident
@@ -124,7 +166,7 @@ export function StandaloneIncidentPanel({shiftId,registrations,segments,onChange
           const lateDetail=i.incident_type==='late'
             ?(i.verified_late_minutes!=null?` · ${i.verified_late_minutes} phút`:' · Chưa xác minh phút trễ')
             :''
-          return <button type="button" key={i.id} data-testid={`standalone-incident-item-${i.id}`} className={`block w-full border rounded p-2 text-left text-xs ${selected===i.id?'border-indigo-500 bg-indigo-50/60':''}`} disabled={busy} onClick={()=>{setSelected(i.id);setCorrection(i.incident_type);setReviewReason('');setError('')}}>{labels[i.incident_type]} · {i.operational_role} · {formatSegmentLabel(i.staffing_segment_id)} · {staffDisplay}{lateDetail} · {i.review_state} · v{i.version}</button>
+          return <button type="button" key={i.id} data-testid={`standalone-incident-item-${i.id}`} className={`block w-full border rounded p-2 text-left text-xs ${selected===i.id?'border-indigo-500 bg-indigo-50/60':''}`} disabled={busy} onClick={()=>{setSelected(i.id);setCorrection(i.incident_type);setReviewReason('');setError('');setArrivalSources(null);setArrivalSource(' ');setArrivalReason('');setArrivalTime('');setArrivalRef('')}}>{labels[i.incident_type]} · {i.operational_role} · {formatSegmentLabel(i.staffing_segment_id)} · {staffDisplay}{lateDetail} · {i.review_state} · v{i.version}</button>
         })}
         {current&&<div className="space-y-2 text-xs"><p>{current.incident.reason}</p>
           <label className="block">Lý do duyệt / hiệu chỉnh<textarea className="block w-full border rounded p-2" maxLength={1000} value={reviewReason} onChange={e=>setReviewReason(e.target.value)} disabled={busy}/></label>
@@ -132,7 +174,21 @@ export function StandaloneIncidentPanel({shiftId,registrations,segments,onChange
             {['pending','corrected'].includes(current.incident.review_state)&&<><Button type="button" size="sm" disabled={busy||!reviewReason.trim()} onClick={()=>void send('confirm')}>Xác nhận</Button><Button type="button" size="sm" variant="outline" disabled={busy||!reviewReason.trim()} onClick={()=>void send('reject')}>Từ chối</Button></>}
             <select className="rounded border p-1" value={correction} onChange={e=>setCorrection(e.target.value as StandaloneIncidentType)}>{standaloneIncidentTypes.map(t=><option key={t} value={t}>{labels[t]}</option>)}</select>
             <Button type="button" size="sm" variant="outline" disabled={busy||!reviewReason.trim()} onClick={()=>void send('correct')}>Hiệu chỉnh</Button>
-          </div></div>}
+          </div>{current.incident.incident_type==='late'&&current.incident.review_state==='confirmed'&&<div className="space-y-2 rounded border p-3" data-testid="incident-arrival-verification">
+            <p className="font-semibold">Xác minh giờ có mặt</p>
+            <p className="text-muted-foreground">Host trước khung 15 phút; Trợ và Kỹ thuật trước khung 30 phút. Chọn nguồn chính thức sau đối chiếu. Không tính theo giờ tải ảnh, không tự động trừ lương.</p>
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>void loadArrival()}>Tải nguồn xác minh</Button>
+            {sourcesCurrent&&<>
+              {sourcesCurrent.verification&&<p>Đã xác minh: {sourcesCurrent.verification.verified_late_minutes} phút ({sourcesCurrent.verification.source==='ops_check_in'?'OPS':'Zalo'})</p>}
+              <label className="block">Nguồn chính thức<select data-testid="incident-arrival-source" className="block w-full rounded border p-2" value={arrivalSource} disabled={busy} onChange={e=>setArrivalSource(e.target.value as IncidentArrivalRequest['p_source']|' ')}>
+                <option value=" ">Chọn nguồn</option><option value="ops_check_in" disabled={!sourcesCurrent.ops_check_in}>OPS check-in</option><option value="zalo_evidence">Zalo / bằng chứng đã xác minh</option>
+              </select></label>
+              {arrivalSource==='ops_check_in'&&sourcesCurrent.ops_check_in&&<p>Giờ check-in OPS: {new Date(sourcesCurrent.ops_check_in.recorded_at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}. Chỉ dùng sau khi xác minh đây là nguồn giờ có mặt chính thức.</p>}
+              {arrivalSource==='zalo_evidence'&&<><label className="block">Giờ có mặt được xác minh (giờ Việt Nam)<input type="datetime-local" className="block w-full rounded border p-2" value={arrivalTime} disabled={busy} onChange={e=>setArrivalTime(e.target.value)}/></label><label className="block">Mã tham chiếu bằng chứng<input className="block w-full rounded border p-2" maxLength={200} value={arrivalRef} disabled={busy} onChange={e=>setArrivalRef(e.target.value)}/></label></>}
+              <label className="block">Lý do và xác nhận nguồn<textarea className="block w-full rounded border p-2" maxLength={1000} value={arrivalReason} disabled={busy} onChange={e=>setArrivalReason(e.target.value)}/></label>
+              <Button type="button" size="sm" disabled={busy||arrivalSource===' '||arrivalReason.trim().length<8||(arrivalSource==='zalo_evidence'&&(!arrivalTime||!arrivalRef.trim()))||(arrivalSource==='ops_check_in'&&!sourcesCurrent.ops_check_in)} onClick={()=>void verifyArrival()}>Xác nhận nguồn và tính phút trễ</Button>
+            </>}
+          </div>}</div>}
       </div>
     </>}
   </section>
