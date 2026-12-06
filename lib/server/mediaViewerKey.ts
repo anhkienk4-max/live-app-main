@@ -23,9 +23,13 @@ const httpsOrigin=(raw:string,expectedHost?:string)=>{
     ||expectedHost&&url.hostname!==expectedHost)throw new Error('MEDIA_ORIGIN_INVALID')
   return url.origin
 }
+/** Explicit server-side release scope; never rely on a browser flag for authorization. */
+export function isRemoteMediaDeferred(env:NodeJS.ProcessEnv=process.env):boolean{
+  return env.MEDIA_REMOTE_WAN_DEFERRED==='true'
+}
 /** Loads secret lazily; importing or building the app never issues credentials. */
 export function loadMediaKeySettings(env:NodeJS.ProcessEnv=process.env):MediaKeySettings{
-  if(env.MEDIA_VIEWER_ENABLED!=='true')throw new Error('MEDIA_VIEWER_DISABLED')
+  if(isRemoteMediaDeferred(env)||env.MEDIA_VIEWER_ENABLED!=='true')throw new Error('MEDIA_VIEWER_DISABLED')
   const privatePem=env.MEDIA_JWT_ES256_PRIVATE_KEY_PEM?.replace(/\\n/g,'\n')
   if(!privatePem||privatePem.length>10000)throw new Error('MEDIA_SIGNING_KEY_MISSING')
   const kid=env.MEDIA_JWT_KID
@@ -107,6 +111,7 @@ export function deterministicShiftMediaPath(shiftId:string):string{
 }
 
 export function loadLiveSessionMediaSettings(env:NodeJS.ProcessEnv=process.env):MediaKeySettings{
+  if(isRemoteMediaDeferred(env))throw new Error('MEDIA_VIEWER_DISABLED')
   if(env.MEDIA_VIEWER_ENABLED==='true'&&env.MEDIA_DEV_EPHEMERAL_KEY_ENABLED!=='true'){
     return loadMediaKeySettings(env)
   }

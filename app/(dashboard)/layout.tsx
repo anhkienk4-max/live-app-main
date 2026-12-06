@@ -17,6 +17,7 @@ import { createSupabaseMasterDataRepository } from '@/lib/services/supabaseMaste
 import { createClient } from '@/lib/supabase/server'
 import type { User } from '@/lib/types/database.types'
 import { resolveOperationalStorageRoutingMode } from '@/lib/server/operationalStorageRoutingMode'
+import { isRemoteMediaDeferred } from '@/lib/server/mediaViewerKey'
 
 type DashboardHeaderUser = {
   email?: string
@@ -125,7 +126,7 @@ export default async function DashboardLayout({
       >
         <ProductionAppShell user={user || undefined}>
           <RoleLensProvider>
-            <LiveTabPublisherProvider>{children}</LiveTabPublisherProvider>
+            <LiveTabPublisherProvider remoteMediaDeferred={isRemoteMediaDeferred()}>{children}</LiveTabPublisherProvider>
           </RoleLensProvider>
         </ProductionAppShell>
       </div>

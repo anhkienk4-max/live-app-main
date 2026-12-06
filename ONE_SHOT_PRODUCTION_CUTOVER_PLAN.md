@@ -69,6 +69,8 @@ The table is a review aid, not an execution allowlist. Use the manifest's comple
 
 ## 3. Release sequence and hard stops
 
+Owner decision 06 Dec ICT ([#80](https://github.com/anhkienk4-max/live-app-main/issues/80#issuecomment-7455467879)): consolidated Hosted Disposable UAT instead of a new Staging/Preview; remote WAN excluded from this release, original 02.10/L01–L15 remain unaccepted. For the reviewed WAN-excluded candidate require `MEDIA_REMOTE_WAN_DEFERRED=true`, `MEDIA_VIEWER_ENABLED=false`, `MEDIA_DEV_EPHEMERAL_KEY_ENABLED=false` and `NEXT_PUBLIC_MEDIA_PLAYER_UI_ENABLED=false`. Verify local capture/official links and non-media core role workflows, no remote viewer polling or publisher credentials, and separately verify existing gateway/session access is not active. Source flags are not proof of deployed settings or gateway revocation. Do not change Production configuration before Owner GO.
+
 | Step | Required before advancing | Action |
 | --- | --- | --- |
 | A. Acceptance and freeze | Original 06.03–06.05 business gates, strict temporal result, reviewed final source, no unresolved source changes | Record immutable candidate SHA/tree and exact push/PR test attestations; no merge |

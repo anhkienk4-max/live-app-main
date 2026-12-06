@@ -13,6 +13,7 @@ import {
 } from '@/lib/server/authGuards'
 import {
   deterministicShiftMediaPath,
+  isRemoteMediaDeferred,
   loadLiveSessionMediaSettings,
   resolveServerMediaIceServers,
   signMediaPublishGrant,
@@ -159,6 +160,7 @@ export function createMediaPublisherSessionHandler(options: HandlerDependencies 
     async GET(request: Request): Promise<Response> {
       try {
         const actor = await resolveActor(request)
+        if (isRemoteMediaDeferred()) return errorResponse('MEDIA_UNAVAILABLE', 503)
         const url = new URL(request.url)
         const shiftId = url.searchParams.get('shiftId')?.trim()
         if (!shiftId || shiftId.length > 120) {

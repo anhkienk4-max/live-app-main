@@ -32,6 +32,7 @@ export function LiveStreamPanel({
 }) {
   const { currentUser } = useCurrentUser()
   const publisher = useOptionalLiveTabPublisher()
+  const remoteMediaDeferred = publisher?.remoteMediaDeferred === true
   const hasDirectEditPermission = Boolean(currentUser && hasPermission(currentUser, 'shifts.edit'))
   const canEdit = Boolean(
     currentUser && canManageShiftLiveLink(currentUser, shift, registrations),
@@ -221,15 +222,22 @@ export function LiveStreamPanel({
         </div>
       )}
 
-      <AdaHlsPlayer key={shift.id + ':' + shift.status} shiftId={shift.id} isLive={shift.status === 'live'} />
+      {!remoteMediaDeferred && <AdaHlsPlayer key={shift.id + ':' + shift.status} shiftId={shift.id} isLive={shift.status === 'live'} />}
 
       {link && <LiveTabCapture key={shift.id + ':' + link.href} shift={shift} />}
 
-      <LiveSharedStreamViewer
-        key={shift.id + ':' + shift.status + ':viewer'}
-        shift={shift}
-        isLocalPublisher={isLocalPublisher}
-      />
+      {!remoteMediaDeferred && (
+        <LiveSharedStreamViewer
+          key={shift.id + ':' + shift.status + ':viewer'}
+          shift={shift}
+          isLocalPublisher={isLocalPublisher}
+        />
+      )}
+      {remoteMediaDeferred && (
+        <p role="status" className="mt-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700" data-testid="remote-media-deferred">
+          Xem từ xa giữa các tài khoản chưa được bật. Bạn vẫn có thể xem tab LIVE cục bộ hoặc mở link chính thức.
+        </p>
+      )}
 
       {link && (
         <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="live-embed-unavailable">

@@ -43,6 +43,7 @@ export type ActiveSharedShiftSummary = Pick<
 >
 
 export interface LiveTabPublisherContextValue {
+  remoteMediaDeferred: boolean
   activeShift: ActiveSharedShiftSummary | null
   publisherUserId: string | null
   captureState: PersistentCaptureState
@@ -64,7 +65,7 @@ export function useOptionalLiveTabPublisher(): LiveTabPublisherContextValue | nu
   return React.useContext(LiveTabPublisherContext)
 }
 
-export function LiveTabPublisherProvider({ children }: { children: React.ReactNode }) {
+export function LiveTabPublisherProvider({ children, remoteMediaDeferred = false }: { children: React.ReactNode; remoteMediaDeferred?: boolean }) {
   const { currentUser } = useCurrentUser()
   const router = useRouter()
 
@@ -258,6 +259,7 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
 
   // Background offscreen video -> frame publisher loop. Runs independently of /live route or active modal!
   React.useEffect(() => {
+    if (remoteMediaDeferred) return
     if (captureState !== 'capturing' || !stream) return
     let cancelled = false
     let sending = false
@@ -367,7 +369,7 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
       video.pause()
       video.srcObject = null
     }
-  }, [captureState, connectNative, frameFallbackAllowed, stopCapture, stream, useNative])
+  }, [captureState, connectNative, frameFallbackAllowed, remoteMediaDeferred, stopCapture, stream, useNative])
 
   const setRequesting = React.useCallback((shift: ActiveSharedShiftSummary | null) => {
     setError(null)
@@ -429,6 +431,12 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
     videoTrack.addEventListener('ended', handleEnded, { once: true })
     trackEndedCleanupRef.current = () => videoTrack.removeEventListener('ended', handleEnded)
 
+    // Retain local preview and normal track cleanup without requesting a remote session.
+    if (remoteMediaDeferred) {
+      setPublishStatus('local-only')
+      setPublishError(null)
+      return
+    }
     setPublishStatus('starting')
     setPublishError(null)
     try {
@@ -468,7 +476,7 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
         setPublishError('Chế độ xem cục bộ (chưa bật máy chủ phát đa tài khoản).')
       }
     }
-  }, [connectNative, currentUserId, frameFallbackAllowed, setCaptureFailure, stopCapture, useNative])
+  }, [connectNative, currentUserId, frameFallbackAllowed, remoteMediaDeferred, setCaptureFailure, stopCapture, useNative])
 
   const reportShiftStatus = React.useCallback((shiftId: string, status: Shift['status']) => {
     if (
@@ -487,6 +495,7 @@ export function LiveTabPublisherProvider({ children }: { children: React.ReactNo
   }
 
   const value: LiveTabPublisherContextValue = {
+    remoteMediaDeferred,
     activeShift,
     publisherUserId,
     captureState,

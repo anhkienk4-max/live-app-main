@@ -10,6 +10,9 @@ import {
 import {
   deterministicShiftMediaPath,
   getPublicMediaJwks,
+  isRemoteMediaDeferred,
+  loadLiveSessionMediaSettings,
+  loadMediaKeySettings,
   signMediaPublishGrant,
   signMediaViewerGrant,
 } from '../lib/server/mediaViewerKey.ts'
@@ -353,4 +356,33 @@ test('C3 Supabase credential signing rejects foreign RPC identity and caps viewe
   heartbeatPayload={...heartbeatPayload,last_heartbeat_at:new Date(now).toISOString()}
   heartbeatPayload={...heartbeatPayload,publisher_business_user_id:'other'}
   assert.equal((await post(heartbeat)).status,403)
+})
+
+test('RC19 deferred WAN: server release scope overrides enabled media and dev ephemeral signing', () => {
+  const env = {
+    MEDIA_REMOTE_WAN_DEFERRED: 'true',
+    MEDIA_VIEWER_ENABLED: 'true',
+    MEDIA_DEV_EPHEMERAL_KEY_ENABLED: 'true',
+    NODE_ENV: 'development',
+  }
+  assert.equal(isRemoteMediaDeferred(env), true)
+  assert.equal(isRemoteMediaDeferred({}), false)
+  assert.throws(() => loadMediaKeySettings(env), /MEDIA_VIEWER_DISABLED/)
+  assert.throws(() => loadLiveSessionMediaSettings(env), /MEDIA_VIEWER_DISABLED/)
+})
+
+test('RC19 deferred WAN: dashboard passes server scope and preserves local capture without remote viewers or publisher request', () => {
+  const layout = readFileSync('app/(dashboard)/layout.tsx', 'utf8')
+  const panel = readFileSync('components/features/live/LiveStreamPanel.tsx', 'utf8')
+  const provider = readFileSync('components/features/live/LiveTabPublisherContext.tsx', 'utf8')
+  const handler = readFileSync('lib/server/mediaPublisherSessionHandler.ts', 'utf8')
+  assert.match(layout, /remoteMediaDeferred=\{isRemoteMediaDeferred\(\)\}/)
+  assert.match(panel, /\{!remoteMediaDeferred && <AdaHlsPlayer/)
+  assert.match(panel, /\{!remoteMediaDeferred && \(\s*<LiveSharedStreamViewer/)
+  assert.match(panel, /\{link && <LiveTabCapture key=/)
+  assert.match(panel, /data-testid="open-official-live"/)
+  assert.match(panel, /data-testid="remote-media-deferred"/)
+  assert.match(provider, /if \(remoteMediaDeferred\) return\s+if \(captureState !== 'capturing'/)
+  assert.match(provider, /if \(remoteMediaDeferred\) \{\s*setPublishStatus\('local-only'\)\s*setPublishError\(null\)\s*return\s*\}[\s\S]*?requestPublishSessionStart\(/)
+  assert.match(handler, /await resolveActor\(request\)\s+if \(isRemoteMediaDeferred\(\)\) return errorResponse\('MEDIA_UNAVAILABLE', 503\)/)
 })
