@@ -1,10 +1,10 @@
 {
-  "application_sha": "1c6213bb67e0d9ff7c44b8fdc8aef222691c46b0",
-  "harness_sha": "ca836709d2dd26cec2a0ad58923ac8486e44bff4",
+  "application_sha": "2515360a23300f5e9f2edfaf1ad15a3c7c632111",
+  "harness_sha": "264b9a921fcf3b5c3b086e8b1019f92be7f2447b",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "d08-ui-complete-day-view-20261206",
-  "browser_grep": "D08-ARRIVAL-UI",
-  "wan_disabled_uat": false,
+  "diagnostic_batch": "rc19-w4-disposable-d-matrix-wan-disabled-20261207",
+  "browser_grep": "D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11",
+  "wan_disabled_uat": true,
   "reviewed": true,
   "targeted_batch": ""
 }
