@@ -1144,7 +1144,8 @@ jobs:
               ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-rollback-swap-final.json"
             else
               stage="$(sed -n 's/.*ROLLBACK_SWAP_FAILURE_STAGE=\([a-z_]*\).*/\1/p' "$log" | head -1)"
-              jq --arg stage "${stage:-canonical_fixture_or_missing_evidence}" --argjson exit_code "$probe_exit" '.scope="retired-swap-and-fresh-session-replay" | .strict_acceptance=false | .steps.rollback_swap={status:"FAIL",failure_stage:$stage,code:"MISSING_OR_INVALID_ROLLBACK_SWAP_EVIDENCE",exit_code:$exit_code}' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-rollback-swap-final.json"
+              fixture_code="$(sed -nE 's/.*ROLLBACK_SWAP_FIXTURE_CODE=([A-Z0-9_]{3,100} [A-Z0-9_:]{3,201})$/\1/p' "$log" | head -1)"
+              jq --arg stage "${stage:-canonical_fixture_or_missing_evidence}" --arg fixture_code "$fixture_code" --argjson exit_code "$probe_exit" '.scope="retired-swap-and-fresh-session-replay" | .strict_acceptance=false | .steps.rollback_swap={status:"FAIL",failure_stage:$stage,code:"MISSING_OR_INVALID_ROLLBACK_SWAP_EVIDENCE",fixture_code:$fixture_code,exit_code:$exit_code}' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-rollback-swap-final.json"
             fi
             mv "$RUNNER_TEMP/rc19-w4-rollback-swap-final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
             if [[ "$TARGETED_BATCH" == "SWAP_ROLLBACK_COMPATIBILITY_ONLY" ]]; then

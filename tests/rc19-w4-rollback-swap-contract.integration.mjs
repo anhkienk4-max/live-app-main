@@ -23,7 +23,16 @@ const ok = (result, label) => {
 // deployed rollback acceptance. The existing fixture enforces local PG17,
 // exact app SHA, marked DB/PostgREST identity and real GoTrue sessions.
 test('RC19 recovery: retired legacy swap calls deny without mutation, receipt client works', async () => {
-  const fixture = await createTemporalApprovalFixture()
+  let fixture
+  try {
+    fixture = await createTemporalApprovalFixture({ scenario: 'recovery_swap' })
+  } catch (error) {
+    const code=typeof error?.code==='string'&&/^[A-Z0-9_]{3,100}$/u.test(error.code)?error.code:'UNKNOWN'
+    const message=typeof error?.message==='string'&&/^[A-Z][A-Z0-9_]{2,100}(?::[A-Z0-9_]{3,100})?$/u.test(error.message)?error.message:'UNKNOWN'
+    console.error('ROLLBACK_SWAP_FAILURE_STAGE=canonical_fixture')
+    console.error('ROLLBACK_SWAP_FIXTURE_CODE='+code+' '+message)
+    throw error
+  }
   const { service, pool, marker, databaseContainer, creator, member, other, leader, brandId, platformId } = fixture
   const cases = []
   let stage = 'retired_rpc_catalog', failure, currentClient, sessionReplay, fixtureIdentity, retiredPrivileges, lastLegacyObservation, schedule, diagnostic

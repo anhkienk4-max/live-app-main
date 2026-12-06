@@ -138,7 +138,7 @@ async function seedActor(service, runtimeUrl, anonKey, name, permission, operati
 }
 
 export async function createTemporalApprovalFixture({ scenario = 'approved_actual' } = {}) {
-  assert.ok(['approved_actual', 'cancelled_actual'].includes(scenario), 'TEMPORAL_FIXTURE_SCENARIO_INVALID')
+  assert.ok(['approved_actual', 'cancelled_actual', 'recovery_swap'].includes(scenario), 'TEMPORAL_FIXTURE_SCENARIO_INVALID')
   const actualApplicationSha = execFileSync('git', ['rev-parse', 'HEAD'], {
     cwd: process.cwd(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
   }).trim()
@@ -230,6 +230,12 @@ export async function createTemporalApprovalFixture({ scenario = 'approved_actua
         p_reason: 'Temporal Payroll isolated acceptance scope',
       }), `LEADER_SCOPE_GRANT_${scopeKey}`)
     }
+
+    // Recovery only needs verified actors, catalog and scoped Leader. Its own
+    // test creates a future shift, so do not require unrelated historical Payroll.
+    if (scenario === 'recovery_swap') return { service, pool, marker, databaseContainer,
+      actualApplicationSha, evidenceDir, fixture_sha256: testModuleSha256, creator,
+      administrator, leader, member, other, actorIdentities, brandId, platformId }
 
     const latestBusinessDateParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',

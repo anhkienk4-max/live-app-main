@@ -2674,8 +2674,9 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
         const responsePromise=page.waitForResponse(r=>r.url().includes('/rest/v1/rpc/mutate_staff_incident_v1')&&r.request().method()==='POST'&&r.request().postDataJSON()?.p_action===action&&r.request().postDataJSON()?.p_shift_id===f.shiftId)
         await panel.getByRole('button',{name:button,exact:true}).click()
         const r=await responsePromise
-        expect(r.status()).toBe(200)
         const body=await r.json()
+        const token=typeof body?.message==='string'&&/^[A-Z][A-Z0-9_]{2,119}$/u.test(body.message)?body.message:'UNKNOWN'
+        expect(r.status(),`D08_UI_${action} HTTP_${r.status()} ${typeof body?.code==='string'&&/^[A-Z0-9]{5}$/u.test(body.code)?body.code:'UNKNOWN'} ${token}`).toBe(200)
         expect(body.incident.shift_id).toBe(f.shiftId)
         expect(body.incident.original_registration_id).toBe(f.assignmentId)
         expect(body.incident.version).toBe(version)

@@ -3515,7 +3515,12 @@ async function main() {
       const requestedArrivalUiGrep=process.env.RC19_W4_BROWSER_GREP?.trim()??''
       if(!requestedArrivalUiGrep||new RegExp(resolveBrowserAcceptanceGrep(requestedArrivalUiGrep),'u').test('D08-ARRIVAL-UI: manager chooses OPS then Zalo evidence and persists exact verified minutes')){
         const {seedTemporalAttendanceFixture}=await import('../tests/rc19-w4-temporal-agency-fixture.mjs')
-        const businessDate=readDatabase(databaseContainer,"SELECT ((statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-2)::text")
+        const businessDate=d04ManagerDate
+        const observedLocal=businessDate+'T15:05'
+        const observedAt=new Date(observedLocal+'+07:00').toISOString()
+        // Membership was provisioned 48h before the real clock; verify the exact
+        // historical subject at the observed instant before creating this fixture.
+        if(readDatabase(databaseContainer,`SELECT CASE WHEN private.rc19_has_active_agency_membership(${sqlLiteral(d04Host.id)},${sqlLiteral(agencyIds.inScope)}::uuid,${sqlLiteral(observedAt)}::timestamptz) THEN 1 ELSE 0 END`)!=='1')stop('D08_UI_ORIGINAL_MEMBERSHIP_NOT_EFFECTIVE')
         const shiftId=await createShift(admin.client,service,brandIds[0],platformId,`RC19 acceptance ${suffix} D08 source UI`,businessDate,[segment(1,'15:00','16:00','host')],null,null,{startTime:'14:00',endTime:'16:00',requiredHostCount:1,requiredSupportCount:0,requiredTechnicalCount:0,manualFixture})
         bindShiftAgency(shiftId,true)
         const segs=await requireNoError(await service.from('shift_staffing_segments').select('id,start_at,end_at').eq('shift_id',shiftId),'D08_UI_SEGMENTS')
@@ -3531,7 +3536,7 @@ async function main() {
         const seeded=await seedTemporalAttendanceFixture({service,databaseContainer,marker,shiftId,staffId:d04Host.id,assignmentId:reg.id,start:opsArrival,end:new Date(Date.parse(seg.end_at)).toISOString(),role:'host'})
         const eventId=readDatabase(databaseContainer,`SELECT id FROM public.self_attendance_events WHERE request_id=${sqlLiteral(seeded.events[0].request_id)}::uuid AND assignment_id=${sqlLiteral(reg.id)}`)
         if(!/^[a-f0-9-]{36}$/u.test(eventId)||readDatabase(databaseContainer,`SELECT count(*) FROM private.rc19_staff_incidents WHERE shift_id=${sqlLiteral(shiftId)}`)!=='0')stop('D08_UI_FIXTURE_MISMATCH')
-        d08ArrivalUi={shiftId,businessDate,assignmentId:reg.id,staffId:d04Host.id,segmentId:seg.id,observedLocal:businessDate+'T15:05',eventId,opsArrival,zaloArrival,zaloLocal,evidenceRef:'synthetic-d08-ui-'+marker,attendanceSnapshot:arrivalUiAttendanceSnapshot(databaseContainer,shiftId),neutralSnapshot:managerIncidentNeutralSnapshot(databaseContainer,shiftId)}
+        d08ArrivalUi={shiftId,businessDate,assignmentId:reg.id,staffId:d04Host.id,segmentId:seg.id,observedLocal,eventId,opsArrival,zaloArrival,zaloLocal,evidenceRef:'synthetic-d08-ui-'+marker,attendanceSnapshot:arrivalUiAttendanceSnapshot(databaseContainer,shiftId),neutralSnapshot:managerIncidentNeutralSnapshot(databaseContainer,shiftId)}
       }
       const managerSnapshot=managerIncidentNeutralSnapshot(databaseContainer,d04ManagerShift)
       const managerEmpty=readDatabase(databaseContainer,`SELECT count(*) FROM private.rc19_staff_incidents WHERE shift_id=${sqlLiteral(d04ManagerShift)}`)
