@@ -2658,7 +2658,9 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       const a=SYNTHETIC_FIXTURES.d08ArrivalUi!, f=a
       expect(f&&a,'D08 exact isolated browser fixture required').toBeTruthy()
       const open=async (p:Page)=>{
-        await p.goto(`/calendar?tab=calendar&calendar_view=month&calendar_date=${f.businessDate}`,{waitUntil:'domcontentloaded'})
+        await p.goto(`/calendar?tab=calendar&calendar_view=day&calendar_date=${f.businessDate}`,{waitUntil:'domcontentloaded'})
+        // Month cells intentionally cap visible shift cards; the exact day view renders all shifts.
+        await expect(p.getByTestId(`day-shift-${f.shiftId}`)).toBeVisible({timeout:30_000})
         const detail=await openFullShiftDetail(p,f.shiftId)
         await detail.getByTestId('tab-operational-notes').click()
         const panel=detail.getByTestId('standalone-incident-panel')
