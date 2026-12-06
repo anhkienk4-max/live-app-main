@@ -96,7 +96,7 @@ jobs:
           fi
           printf 'RC19_W4_ACCEPTANCE_JOB_STARTED_AT_MS=%s\n' "$(date +%s%3N)" >> "$GITHUB_ENV"
           case "$TARGETED_BATCH" in
-            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|NOTE_REVIEW_REASONS_ONLY|REMAINING_CONTRACTS_ONLY|REPORT_NOTE_SNAPSHOTS_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY|SWAP_EXPIRY_CRON_ONLY|D03_CLASSIFICATION_ONLY) ;;
+            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|NOTE_REVIEW_REASONS_ONLY|REMAINING_CONTRACTS_ONLY|REPORT_NOTE_SNAPSHOTS_ONLY|REPORT_NOTE_BROWSER_EXPORT_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY|SWAP_EXPIRY_CRON_ONLY|D03_CLASSIFICATION_ONLY) ;;
             *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
           esac
           [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
@@ -185,7 +185,7 @@ jobs:
             install -D tests/rc19-w4-rollback-swap-contract.integration.mjs "$app_dir/tests/rc19-w4-rollback-swap-contract.integration.mjs"
             install -D scripts/rc19-w4-swap-recovery-fixture.mjs "$app_dir/scripts/rc19-w4-swap-recovery-fixture.mjs"
           fi
-          if [[ "$TARGETED_BATCH" == "REPORT_NOTE_SNAPSHOTS_ONLY" ]]; then
+          if [[ "$TARGETED_BATCH" == "REPORT_NOTE_SNAPSHOTS_ONLY" || "$TARGETED_BATCH" == "REPORT_NOTE_BROWSER_EXPORT_ONLY" ]]; then
             install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
             install -D tests/rc19-w4-report-note-snapshots.integration.mjs "$app_dir/tests/rc19-w4-report-note-snapshots.integration.mjs"
           fi
@@ -839,7 +839,7 @@ jobs:
             > "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
 
       - name: Install pinned Playwright browser for requested browser UAT
-        if: (inputs.run_browser_uat && (!inputs.diagnostic_only || inputs.diagnostic_browser_uat)) || inputs.strict_temporal_acceptance
+        if: (inputs.run_browser_uat && (!inputs.diagnostic_only || inputs.diagnostic_browser_uat)) || inputs.strict_temporal_acceptance || inputs.targeted_batch == 'REPORT_NOTE_BROWSER_EXPORT_ONLY'
         working-directory: rc19-w4-application
         run: pnpm exec playwright install --with-deps chromium
 
@@ -1132,10 +1132,13 @@ jobs:
             fi
           fi
 
-          if [[ "$TARGETED_BATCH" == "REPORT_NOTE_SNAPSHOTS_ONLY" ]]; then
+          if [[ "$TARGETED_BATCH" == "REPORT_NOTE_SNAPSHOTS_ONLY" || "$TARGETED_BATCH" == "REPORT_NOTE_BROWSER_EXPORT_ONLY" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == true && "$RUN_BROWSER_UAT" == false && "$DIAGNOSTIC_BROWSER_UAT" == false && -z "$REQUESTED_BROWSER_GREP" ]] || exit 1
             export RC19_W4_TEMPORAL_APPLICATION_SHA="$EXPECTED_APPLICATION_SHA"
             export RC19_W4_TEMPORAL_EVIDENCE_DIR="$RUNNER_TEMP/rc19-w4-report-note"
+            browser_export=false
+            if [[ "$TARGETED_BATCH" == "REPORT_NOTE_BROWSER_EXPORT_ONLY" ]]; then browser_export=true; fi
+            export RC19_W4_REPORT_NOTE_BROWSER_EXPORT="$browser_export"
             mkdir -p "$RC19_W4_TEMPORAL_EVIDENCE_DIR"
             module="$PWD/tests/rc19-w4-report-note-snapshots.integration.mjs"
             module_hash="$(sha256sum "$module" | cut -d' ' -f1)"
@@ -1146,12 +1149,16 @@ jobs:
             pnpm exec node --import "$PWD/tests/typescript-alias-loader.mjs" --test --test-isolation=none "$module" > "$RUNNER_TEMP/rc19-w4-report-note.tap" 2>&1 || probe_exit=$?
             evidence="$(find "$RC19_W4_TEMPORAL_EVIDENCE_DIR" -maxdepth 1 -type f -name 'rc19-w4-report-note-*.json' -print -quit)"
             complete=false
-            if [[ -n "$evidence" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" --arg fixture "$fixture_hash" '
+            if [[ -n "$evidence" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" --arg fixture "$fixture_hash" --argjson browser "$browser_export" '
               .schema=="rc19-w4-report-note-snapshots/v1" and .application_sha==$sha and .runtime_marker==$marker and .module_sha256==$digest and .fixture_sha256==$fixture and
-              .browser_executed==false and .export_download_executed==false and .full_D07==false and .full_06_03==false and .credentials_included==false
+              .browser_executed==$browser and .export_download_executed==$browser and .full_D07==false and .full_06_03==false and .credentials_included==false
             ' "$evidence" > /dev/null; then
-              if [[ "$probe_exit" -eq 0 ]] && jq -e '
+              if [[ "$probe_exit" -eq 0 ]] && jq -e --argjson browser "$browser_export" '
                 . as $r | .status=="SCOPED_PASS" and .failure_stage==null and
+                (if $browser then (.browser_export as $b | $b.status=="SCOPED_PASS" and $b.application_sha==$r.application_sha and $b.runtime_marker==$r.runtime_marker and $b.report_id==$r.fixture.report_id and $b.note_id==$r.fixture.note_id and $b.credentials_included==false and
+                  ($b.actors|length)==3 and all($b.actors[];.postgres_verified==true) and ($b.internal_revision_reads|map(.revision))==[4,6] and all($b.internal_revision_reads[];.http_status==200 and .ui_note_exact==true and .api_sha256==.pg_sha256) and
+                  ($b.downloads|map(.revision))==[4,6,4] and all($b.downloads[];.http_status==200 and .matched_cells==17 and .byte_length>0 and .private_values_absent==true) and
+                  $b.downloads[0].semantic_sha256==$b.downloads[2].semantic_sha256 and ($b.negative_authorization|map(.http_status)|sort)==[401,403,403]) else .browser_export==null end) and
                 ([.cases[].id]|sort)==(["REPORT-NOTE-PREVIEW-SUBMIT","REPORT-NOTE-CORRECTION-IMMUTABILITY","REPORT-NOTE-RELOGIN-REPLAY-PRIVACY"]|sort) and all(.cases[];.status=="PASS") and
                 .postgres_readback.report.id==.fixture.report_id and .postgres_readback.report.shift_id==.fixture.shift_id and .postgres_readback.report.version_number==6 and .postgres_readback.report.status=="confirmed" and
                 (.postgres_readback.revisions|length)==6 and (.postgres_readback.sources|length)==6 and (.postgres_readback.receipts|length)==4 and

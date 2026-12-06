@@ -20,13 +20,147 @@ const ok = (result, code) => {
   return result.data
 }
 
+// Opt-in gap-only browser supplement on the exact marked fixture. Keep the
+// earlier D matrix immutable; do not change application or provider behaviour.
+async function runReportNoteBrowserExport({ f, reportId, noteId, noteTextA, noteTextB, segmentId, originalRevision, finalRevision, persisted }) {
+  const { chromium, expect } = await import('@playwright/test')
+  const { default: ExcelJS } = await import('exceljs')
+  const origin=new URL(process.env.RC19_W4_NEXT_BASE_URL)
+  assert.ok(origin.protocol==='http:'&&['127.0.0.1','localhost'].includes(origin.hostname)&&origin.port==='3000','D07_BROWSER_LOOPBACK_REQUIRED')
+  assert.match(f.marker,/^RC19_W4_APPLICATION_[0-9]+_[0-9]+$/u)
+  assert.equal((await f.pool.query('select count(*)::integer as n from public.rc19_w4_application_runtime_probe where marker=$1',[f.marker])).rows[0].n,1)
+  let stage='login_setup', browser
+  const evidence={status:'FAIL',application_sha:f.actualApplicationSha,runtime_marker:f.marker,report_id:reportId,note_id:noteId,
+    actors:[],downloads:[],negative_authorization:[],internal_revision_reads:[],credentials_included:false,full_D07:false}
+  const privateValues=[noteId,noteTextA,noteTextB,segmentId,f.member.businessUserId]
+  try {
+    browser=await chromium.launch({headless:true})
+    const login=async actor=>{
+      stage='login_'+actor.permission
+      assert.ok(actor.email.endsWith('@example.test'),'D07_SYNTHETIC_ACTOR_REQUIRED')
+      const password=randomUUID()+'Aa9!'
+      const changed=await f.service.auth.admin.updateUserById(actor.authUserId,{password})
+      assert.ifError(changed.error)
+      const context=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true})
+      const page=await context.newPage()
+      await page.goto(new URL('/login',origin).href,{waitUntil:'domcontentloaded'})
+      await page.locator('[data-testid="email-input"], [data-testid="login-email"], input[type="email"]').first().fill(actor.email)
+      await page.locator('[data-testid="password-input"], [data-testid="login-password"], input[type="password"]').first().fill(password)
+      await page.locator('[data-testid="email-login-btn"], [data-testid="login-submit"], button[type="submit"]').first().click()
+      await page.waitForURL(url=>!url.pathname.endsWith('/login'),{timeout:20000})
+      const raw=decodeURIComponent((await context.cookies()).filter(c=>/-auth-token(?:\.\d+)?$/u.test(c.name))
+        .sort((a,b)=>Number(a.name.match(/\.(\d+)$/u)?.[1]??-1)-Number(b.name.match(/\.(\d+)$/u)?.[1]??-1)).map(c=>c.value).join(''))
+      const session=JSON.parse(raw.startsWith('base64-')?Buffer.from(raw.slice(7),'base64url').toString('utf8'):raw)
+      const user=session.user??session.currentSession?.user, token=session.access_token??session.currentSession?.access_token
+      assert.equal(user?.id,actor.authUserId,'D07_BROWSER_AUTH_IDENTITY_MISMATCH')
+      const sid=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString()).session_id
+      const verified=(await f.pool.query('select count(*)::integer as n from auth.sessions s join public.business_users u on u.auth_user_id=s.user_id where s.id=$1 and s.user_id=$2 and u.id=$3 and u.system_permission=$4',[sid,actor.authUserId,actor.businessUserId,actor.permission])).rows[0].n
+      assert.equal(verified,1,'D07_BROWSER_POSTGRES_AUTH_MISMATCH')
+      evidence.actors.push({role:actor.permission,auth_user_id:actor.authUserId,business_user_id:actor.businessUserId,session_sha256:hash(sid),postgres_verified:true})
+      return {context,page}
+    }
+    const {page}=await login(f.creator)
+    stage='open_exact_report'
+    await page.goto(new URL('/reports',origin).href,{waitUntil:'domcontentloaded'})
+    await page.getByRole('button',{name:/Chế độ bảng|Table view/i}).click({timeout:20000})
+    await expect(page).toHaveURL(/(?:\?|&)reports_view=table(?:&|$)/u)
+    await page.getByTestId('reports-search-filter').fill(reportId)
+    await page.getByTestId('reports-apply-filters').click()
+    const menu=page.locator('[data-testid="report-action-menu-'+reportId+'"]:visible')
+    await expect(menu).toHaveCount(1,{timeout:20000})
+    await menu.click()
+    await page.getByRole('menuitem',{name:/Xem bản đầy đủ|View full/i}).click({timeout:15000})
+    const dialog=page.getByRole('dialog')
+    await dialog.getByRole('tab',{name:/Insights|Phân tích/i}).click({timeout:15000})
+    await expect(dialog.getByTestId('preview-audience-internal-btn')).toBeVisible({timeout:15000})
+    const note=dialog.getByTestId('report-note-item-'+noteId)
+    const select=version=>dialog.getByTestId('revision-selector-v'+version).click({timeout:20000})
+    stage='internal_revision_reads'
+    for(const [version,text] of [[originalRevision,noteTextA],[finalRevision,noteTextB]]){
+      await select(version)
+      await expect(note).toBeVisible({timeout:20000})
+      await expect(note.locator('p').filter({hasText:text}).first()).toHaveText(text,{timeout:20000})
+      const res=await page.evaluate(async({reportId,version})=>{
+        const response=await fetch('/api/reports/revision-snapshots?report_id='+encodeURIComponent(reportId)+'&audience=internal&revision_version='+version,{cache:'no-store'})
+        return {status:response.status,data:(await response.json()).data}
+      },{reportId,version})
+      const pg=persisted.sources.find(s=>s.revision_version===version)
+      assert.equal(res.status,200)
+      assert.equal(res.data.reportId,reportId)
+      assert.deepEqual(res.data.sourceSnapshot,pg.source_snapshot,'D07_NETWORK_INTERNAL_SNAPSHOT_MISMATCH')
+      evidence.internal_revision_reads.push({revision:version,http_status:200,note_version:pg.source_snapshot.notes.find(n=>n.noteId===noteId).version,ui_note_exact:true,api_sha256:hash(res.data.sourceSnapshot),pg_sha256:hash(pg.source_snapshot)})
+    }
+    stage='external_revision_download'
+    await dialog.getByTestId('preview-audience-external-btn').click()
+    const exportButton=dialog.getByTestId('export-external-report-revision')
+    const projection=dialog.getByTestId('report-external-projection-view')
+    for(const version of [originalRevision,finalRevision,originalRevision]){
+      await select(version)
+      await expect(projection).toContainText('v'+version,{timeout:20000})
+      await expect(exportButton).toBeEnabled({timeout:20000})
+      const pg=persisted.sources.find(s=>s.revision_version===version).external_projection
+      const bodyText=await projection.innerText()
+      for(const value of privateValues)assert.equal(bodyText.includes(value),false,'D07_EXTERNAL_UI_PRIVATE_VALUE')
+      const downloadPromise=page.waitForEvent('download',{timeout:30000})
+      const responsePromise=page.waitForResponse(response=>{
+        if(new URL(response.url()).pathname!=='/api/reports/export'||response.request().method()!=='POST')return false
+        const body=response.request().postDataJSON()
+        return body?.kind==='external_revision'&&body.revision_version===version&&body.report_ids?.length===1&&body.report_ids[0]===reportId
+      },{timeout:30000})
+      await exportButton.click()
+      const [download,response]=await Promise.all([downloadPromise,responsePromise])
+      assert.equal(response.status(),200)
+      assert.equal(await download.failure(),null)
+      assert.equal(download.suggestedFilename(),'report_'+reportId+'_external_v'+version+'.xlsx')
+      const path=await download.path()
+      const bytes=readFileSync(path)
+      await download.delete()
+      const workbook=new ExcelJS.Workbook()
+      await workbook.xlsx.load(bytes)
+      assert.equal(workbook.worksheets.length,1)
+      const sheet=workbook.getWorksheet('External Revision')
+      assert.ok(sheet)
+      const expectedHeaders=['Report ID','Revision','Status','Revenue','Orders','Peak Viewers','Average Viewers','GMV','Viewers','Product Clicks','CTR','CVR','Average Order Value','Live Duration Minutes','Dashboard Platform','Approved Summary Version','Approved Operational Summary']
+      assert.equal(sheet.actualRowCount,2,'D07_EXTERNAL_EXPORT_ROW_COUNT')
+      const headers=expectedHeaders.map((_,i)=>sheet.getRow(1).getCell(i+1).value)
+      assert.deepEqual(headers,expectedHeaders,'D07_EXTERNAL_EXPORT_HEADER_MISMATCH')
+      assert.equal(sheet.actualColumnCount,expectedHeaders.length)
+      const values=Object.fromEntries(headers.map((key,i)=>[key,sheet.getRow(2).getCell(i+1).value]))
+      const metrics=pg.metrics
+      const expected=[pg.reportId,pg.revisionVersion,pg.status,metrics.revenue,metrics.orders,metrics.peakViewer,metrics.averageViewer,metrics.gmv,metrics.viewers,metrics.productClicks,metrics.ctr,metrics.cvr,metrics.averageOrderValue,metrics.liveDurationMinutes,metrics.dashboardPlatform,pg.operationalSummary?.version??null,pg.operationalSummary?.content??'']
+      for(const [i,key] of headers.entries())assert.equal(values[key]??'',expected[i]??'','D07_EXTERNAL_EXPORT_CELL_MISMATCH_'+i)
+      for(const value of privateValues)assert.equal(JSON.stringify(values).includes(value),false,'D07_EXTERNAL_EXPORT_PRIVATE_VALUE')
+      evidence.downloads.push({revision:version,http_status:response.status(),byte_length:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),semantic_sha256:hash(values),postgres_projection_sha256:hash(pg),private_values_absent:true,matched_cells:headers.length})
+    }
+    assert.equal(evidence.downloads[0].semantic_sha256,evidence.downloads[2].semantic_sha256,'D07_HISTORICAL_EXPORT_REPLAY_CHANGED')
+    stage='negative_export_authorization'
+    for(const actor of [f.member,f.other]){
+      const {context}=await login(actor)
+      const response=await context.request.post(new URL('/api/reports/export',origin).href,{data:{kind:'external_revision',report_ids:[reportId],revision_version:originalRevision}})
+      assert.equal(response.status(),403,'D07_MEMBER_EXPORT_NOT_DENIED')
+      evidence.negative_authorization.push({role:actor.permission,auth_user_id:actor.authUserId,http_status:response.status()})
+      await context.close()
+    }
+    const anonymous=await browser.newContext()
+    const denied=await anonymous.request.post(new URL('/api/reports/export',origin).href,{data:{kind:'external_revision',report_ids:[reportId],revision_version:originalRevision}})
+    assert.equal(denied.status(),401,'D07_ANONYMOUS_EXPORT_NOT_DENIED')
+    evidence.negative_authorization.push({role:'anonymous',http_status:denied.status()})
+    await anonymous.close()
+    evidence.status='SCOPED_PASS'
+  }catch(error){
+    evidence.failure_stage=stage
+    evidence.failure_kind=error?.name==='TimeoutError'?'TIMEOUT':error?.name==='AssertionError'?'ASSERTION':'OTHER'
+  }finally{await browser?.close()}
+  return evidence
+}
+
 // Independent backend D07 supplement. Uses the existing marked PG17/Auth
 // fixture; no browser, provider transport, export download or full D07 claim.
 test('D07: saved notes bind preview, report revisions, correction and fresh-session reads', async () => {
   const f = await createTemporalApprovalFixture()
   const { pool, creator, member, other } = f
   let shift, staffingSegment, assignment, shiftDate, baselineBefore, baselineAfter, setupReadback
-  let reviewFunctionSecurity
+  let reviewFunctionSecurity, browserExport
   let stage = 'isolated_canonical_shift', reportId, noteId, failure, diagnostic, frozen, originalRevision, finalRevision, freshSession
   const cases = [], operations = [], negatives = [], apiObservations = []
   const rpc = async (actor, name, args) => {
@@ -266,6 +400,12 @@ test('D07: saved notes bind preview, report revisions, correction and fresh-sess
       original_api_snapshot_sha256: hash(oldView.body.data.sourceSnapshot), original_pg_snapshot_sha256: hash(frozen.sources[3].source_snapshot),
       corrected_api_snapshot_sha256: hash(newView.body.data.sourceSnapshot), corrected_pg_snapshot_sha256: hash(persisted.sources[5].source_snapshot),
       external_personnel_data_absent: true, handler_transport: 'in_process_real_handler_real_GoTrue_PostgREST' }
+    if (process.env.RC19_W4_REPORT_NOTE_BROWSER_EXPORT === 'true') {
+      stage='authenticated_browser_export'
+      browserExport=await runReportNoteBrowserExport({f,reportId,noteId,noteTextA,noteTextB,segmentId:staffingSegment.id,originalRevision,finalRevision,persisted})
+      assert.equal(browserExport.status,'SCOPED_PASS','D07_BROWSER_EXPORT_FAILED')
+      assert.deepEqual(await read(),persisted,'D07_BROWSER_EXPORT_MUTATED_REPORT_HISTORY')
+    }
     baselineAfter = hash(await readBaseline())
     assert.equal(baselineAfter, baselineBefore, 'REPORT_PROBE_MUTATED_EXISTING_FIXTURE')
     cases.push({ id: 'REPORT-NOTE-RELOGIN-REPLAY-PRIVACY', status: 'PASS', original_revision: originalRevision, corrected_revision: finalRevision,
@@ -291,7 +431,8 @@ test('D07: saved notes bind preview, report revisions, correction and fresh-sess
       cases, operations, negatives, api_observations: apiObservations, fresh_session: freshSession ?? null, failure_stage: failure ? stage : null, diagnostic: diagnostic ?? null,
       postgres_readback: persisted, original_revision: originalRevision ?? null, final_revision: finalRevision ?? null,
       original_source_fingerprint: frozen ? hash(frozen.sources) : null, original_source_fingerprint_after: frozen && persisted ? hash(persisted.sources.slice(0, frozen.sources.length)) : null,
-      browser_executed: false, export_download_executed: false, full_D07: false, full_06_03: false, credentials_included: false,
+      browser_executed: Boolean(browserExport?.actors?.length), export_download_executed: browserExport?.downloads?.length===3,
+      browser_export: browserExport??null, full_D07: false, full_06_03: false, credentials_included: false,
     }, null, 2) + '\n', { flag: 'wx' })
     await pool.end()
   }
