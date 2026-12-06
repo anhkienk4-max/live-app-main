@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "978bbfcba2f7cc44fef6d2e21006bcdd217475ea",
+    "head": "04c441c4da3eb51ad81a5c3acc2d4cbc45e17bad",
     "origin_main": "9b5f3889b243f9ee795e4466a18f24cd896c162f"
   },
   "hardening": {
@@ -681,5 +681,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-06T13:33:41+00:00"
+  "synced_at": "2026-12-06T15:26:51+00:00"
 }
