@@ -52,8 +52,42 @@
     "harness_sha": "2a7be3a8feb5eb086b9a825e8c7eb3c35ddc7d1c",
     "scope": "SCOPED_CANONICAL_BACKEND_D08_D09",
     "job_conclusion": "success",
-    "artifact_zip_independently_unpacked": false,
+    "artifact_zip_independently_unpacked": true,
     "full_D08": false,
     "full_D09": false
+  },
+  "arrival_ui_receipt": {
+    "run_id": 47668548583,
+    "artifact_id": 15995613051,
+    "artifact_sha256": "79852faf5015e3980955eb8d527f757db04c43b6e6ec994335095fc36c8e0f34",
+    "application_sha": "1c6213bb67e0d9ff7c44b8fdc8aef222691c46b0",
+    "harness_sha": "ca836709d2dd26cec2a0ad58923ac8486e44bff4",
+    "status": "SCOPED_PASS",
+    "authenticated_browser_actions": 9,
+    "ops_minutes": 11,
+    "zalo_minutes": 7,
+    "persisted_version": 4,
+    "source": "zalo_evidence",
+    "independent_postgres_match": true,
+    "artifact_zip_independently_unpacked": true
+  },
+  "d_browser_matrix": {
+    "run_id": 47654756829,
+    "artifact_id": 15989279024,
+    "artifact_sha256": "7986beee25d5ade2c57be61d16a31ab6259828bed5404b726197dd9e98467440",
+    "application_sha": "391ff5e732bd7772e8559df45fac766b59f5b8ed",
+    "harness_sha": "2a7be3a8feb5eb086b9a825e8c7eb3c35ddc7d1c",
+    "cases_passed": 13,
+    "authenticated_actions": 62,
+    "failed": 0,
+    "skipped": 0,
+    "artifact_zip_independently_unpacked": true,
+    "real_drive_g11": false
+  },
+  "reviewed_criterion_scope": {
+    "D08": "SCOPED_DONE",
+    "D09": "SCOPED_PREDEPLOY_APP_PRIVACY_DONE_REAL_G11_PENDING",
+    "D11": "FINAL_EXACT_SHA_AND_PROVIDER_PENDING",
+    "full_06_03": false
   }
 }

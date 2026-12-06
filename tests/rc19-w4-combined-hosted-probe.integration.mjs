@@ -1935,6 +1935,67 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       after_sha256: historyDigest(afterReimport), history_counts: Object.fromEntries(
         ['segments','registrations','replacements','incidents','actual','attendance','photos','payroll','reports','revisions','notes','report_sources']
           .map(key => [key,beforeReimport[key].length])) }
+    // Same-fixture recovery after the payroll lock: new GoTrue session and
+    // exact pre-cutoff approval receipts, never reopen a completed shift.
+    let postLockRecovery=null
+    if(strictTemporalRequested){
+      executionStage='post_lock_fresh_session_recovery'
+      await ensureFreshSessions()
+      const approvals=[strictTemporalPassSwapEvidence.positive_daily_pass.operation_receipts.at(-1),
+        strictTemporalPassSwapEvidence.reciprocal_exchange.operation_receipts.at(-1)]
+      assert.equal(approvals.length,2)
+      for(const saved of approvals){
+        assert.equal(saved.action,'approve')
+        assert.equal(saved.actor_business_user_id,leader.businessUserId)
+        assert.equal(saved.actor_auth_user_id,leader.authUserId)
+        assert.equal(saved.response.status,'completed')
+      }
+      const receiptKeys=[...strictTemporalPassSwapEvidence.positive_daily_pass.operation_receipts,
+        ...strictTemporalPassSwapEvidence.reciprocal_exchange.operation_receipts].map(x=>x.request.p_idempotency_key)
+      assert.equal(new Set(receiptKeys).size,6)
+      const readSwapHistory=async()=>({
+        requests:(await pool.query('select to_jsonb(q) as request from public.swap_requests q where q.source_shift_id=$1 order by q.id',[shift.id])).rows,
+        receipts:(await pool.query('select to_jsonb(r) as receipt from private.rc19_swap_operation_receipts r where r.idempotency_key=any($1::uuid[]) order by r.actor_id,r.idempotency_key',[receiptKeys])).rows,
+      })
+      const historyBefore=await readHistory(),swapBefore=await readSwapHistory()
+      assert.equal(historyBefore.period.status,'locked')
+      assert.equal(historyBefore.shift.status,'completed')
+      assert.equal(historyBefore.payroll.length,5)
+      assert.equal(swapBefore.receipts.length,6)
+      assert.ok(swapBefore.requests.length>=2)
+      const sessionId=token=>JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString()).session_id
+      const originalSession=sessionId(leader.token)
+      const fresh=createClient(runtimeUrl,anonKey,{auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false}})
+      const login=await fresh.auth.signInWithPassword({email:leader.email,password:leader.password})
+      assert.ifError(login.error)
+      assert.ok(login.data.session,'COMBINED_RECOVERY_FRESH_SESSION_REQUIRED')
+      const verified=await fresh.auth.getUser()
+      assert.ifError(verified.error)
+      assert.equal(verified.data.user.id,leader.authUserId)
+      assert.equal(verified.data.user.app_metadata.business_user_id,leader.businessUserId)
+      const newSession=sessionId(login.data.session.access_token)
+      assert.notEqual(originalSession,newSession)
+      const sessionRows=(await pool.query('select id,user_id from auth.sessions where id=any($1::uuid[]) order by id',[[originalSession,newSession]])).rows
+      assert.equal(sessionRows.length,2)
+      assert.ok(sessionRows.every(x=>x.user_id===leader.authUserId))
+      const replays=[]
+      for(const saved of approvals){
+        const replay=await fresh.rpc('shift_swap_operation_v1',saved.request).single()
+        assert.ifError(replay.error)
+        assert.deepEqual(replay.data,saved.response,'COMBINED_RECOVERY_RECEIPT_RESPONSE_CHANGED')
+        assert.deepEqual(await readHistory(),historyBefore,'COMBINED_RECOVERY_LOCKED_HISTORY_MUTATED')
+        assert.deepEqual(await readSwapHistory(),swapBefore,'COMBINED_RECOVERY_SWAP_RECEIPTS_MUTATED')
+        replays.push({request_id:saved.request.p_request_id,idempotency_key:saved.request.p_idempotency_key,status:'PASS'})
+      }
+      const historyAfter=await readHistory(),swapAfter=await readSwapHistory()
+      postLockRecovery={status:'PASS',shift_id:shift.id,period_id:periodId,actor_id:leader.businessUserId,
+        fresh_session_distinct:true,postgres_sessions_verified:sessionRows.length,
+        history_before_sha256:historyDigest(historyBefore),history_after_sha256:historyDigest(historyAfter),
+        swap_before_sha256:historyDigest(swapBefore),swap_after_sha256:historyDigest(swapAfter),
+        payroll_lines:historyBefore.payroll.length,receipt_count:swapBefore.receipts.length,
+        nonempty_history_counts:Object.fromEntries(['segments','registrations','attendance','photos','actual','payroll','reports','revisions','notes','report_sources'].map(k=>[k,historyBefore[k].length])),
+        replays,credentials_included:false,production_authorized:false}
+    }
     mkdirSync(evidenceDir, { recursive: true })
     const evidence = { schema: strictTemporalRequested ? 'rc19-w4-combined-lifecycle/v3' : 'rc19-w4-combined-lifecycle/v2', status: 'SCOPED_PASS',
       scope: 'One marked disposable fixture linked across import, Calendar, staffing, assignment, attendance, actual work, approval, Payroll, Reporting and Live Monitoring.',
@@ -1980,6 +2041,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         shift:{id:shift.id,start_at:staffingSegment.start_at,end_at:scheduledEnd.toISOString(),segment_postgres_readback:segmentPgReadback.rows},
         status_boundary:shiftStatusBoundaryEvidence,
         pass_swap:strictTemporalPassSwapEvidence,
+        post_lock_recovery:postLockRecovery,
         post_replacement_assignment_postgres_readback:postReplacementAssignmentReadback?.rows??[],
         replacement_transition:replacementLifecycleEvidence?{
           receipt_postgres_readback:replacementLifecycleEvidence.postgres_readback,

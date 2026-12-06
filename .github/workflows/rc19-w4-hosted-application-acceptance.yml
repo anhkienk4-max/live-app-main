@@ -1685,6 +1685,16 @@ jobs:
                   .strict_temporal.shift.id==.fixture.shift_id and (.strict_temporal.shift.segment_postgres_readback|length)==3 and
                   (.steps.daily_pass=="PASS" and .steps.segment_swap=="PASS" and .steps.prospective_temporal=="PASS") and
                   .strict_temporal.pass_swap.status=="PASS" and (.strict_temporal.pass_swap.segment_ids|sort)==(.fixture.segment_ids|sort) and
+                  (. as $root | .strict_temporal.post_lock_recovery as $r |
+                    $r.status=="PASS" and $r.shift_id==$root.fixture.shift_id and $r.period_id==$root.strict_temporal.payroll_reconciliation.period.id and
+                    $r.actor_id==$root.actor_business_user_ids.leader and $r.fresh_session_distinct==true and $r.postgres_sessions_verified==2 and
+                    $r.payroll_lines==5 and $r.receipt_count==6 and ($r.replays|length)==2 and
+                    ($r.replays|map(.request_id)|sort)==([$root.strict_temporal.pass_swap.positive_daily_pass.request_id,$root.strict_temporal.pass_swap.reciprocal_exchange.request_id]|sort) and
+                    all($r.replays[];.status=="PASS") and
+                    ($r.history_before_sha256|test("^[a-f0-9]{64}$")) and $r.history_before_sha256==$r.history_after_sha256 and
+                    ($r.swap_before_sha256|test("^[a-f0-9]{64}$")) and $r.swap_before_sha256==$r.swap_after_sha256 and
+                    ($r.nonempty_history_counts|length)==10 and all($r.nonempty_history_counts[];.>0) and
+                    $r.credentials_included==false and $r.production_authorized==false) and
                   (.strict_temporal.status_boundary.status_transition_receipts|length)==4 and
                   .strict_temporal.status_boundary.status_transition_receipts[0].label=="BEFORE_PREPARATION" and
                   .strict_temporal.status_boundary.status_transition_receipts[0].database_clock>=.strict_temporal.status_boundary.status_transition_receipts[0].registration_cutoff_at and
