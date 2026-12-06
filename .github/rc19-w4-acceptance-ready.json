@@ -1,8 +1,8 @@
 {
-  "application_sha": "d58fa4505a1e2cb1c155f1ad8349f8a3a9009a69",
-  "harness_sha": "8dfb1058617502db3ca7b27b46ed4ca3a31c6136",
+  "application_sha": "45284201f13cd13c1fa4e240df91c42a615d0580",
+  "harness_sha": "74428df587cd075ba7dda507125d205346aa2cf8",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "d08-actual-ops-zalo-browser-20261206",
+  "diagnostic_batch": "d08-ui-effective-membership-retry-20261206",
   "browser_grep": "D08-ARRIVAL-UI",
   "wan_disabled_uat": false,
   "reviewed": true,
