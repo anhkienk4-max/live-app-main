@@ -3631,10 +3631,18 @@ async function main() {
         wanDisabledUat = await runWanDisabledProbe({ credentials: browserCredentials, fixtures: browserFixtures,
           readDatabase: query => readDatabase(databaseContainer, query), applicationSha: sha, runtimeMarker: marker })
       }
-      browserResult = await runBrowserAcceptance(browserCredentials, browserFixturePath, browserReadbacks, {
-        databaseContainer,
-        browserFixtures,
-      })
+      const wanOnly = process.env.RC19_W4_BROWSER_GREP === 'WAN_DISABLED_ONLY'
+      if (wanOnly) {
+        if (process.env.RC19_W4_WAN_DISABLED_UAT !== 'true') stop('WAN_ONLY_SELECTOR_REQUIRES_REVIEWED_MODE')
+        // Keep earlier D browser evidence at its original run/SHA; do not re-run
+        // it or synthesize a browser matrix PASS in this targeted retry.
+        browserResult.blocker = 'WAN_ONLY_D_BROWSER_NOT_RERUN'
+      } else {
+        browserResult = await runBrowserAcceptance(browserCredentials, browserFixturePath, browserReadbacks, {
+          databaseContainer,
+          browserFixtures,
+        })
+      }
     } catch (error) {
       browserResult.blocker = typeof error?.message === 'string' && /^[A-Z0-9_]+$/u.test(error.message)
         ? error.message : 'BROWSER_ACCEPTANCE_BLOCKED'

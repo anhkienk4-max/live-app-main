@@ -90,7 +90,9 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$WAN_DISABLED_UAT" == true ]]; then
-            [[ "$DIAGNOSTIC_ONLY" == true && "$RUN_BROWSER_UAT" == true && "$DIAGNOSTIC_BROWSER_UAT" == true && "$STRICT_TEMPORAL_ACCEPTANCE" == false && -z "$TARGETED_BATCH" && "$REQUESTED_BROWSER_GREP" == 'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11' ]] || { echo "::error::WAN-disabled UAT requires reviewed bounded D browser matrix"; exit 1; }
+            [[ "$DIAGNOSTIC_ONLY" == true && "$RUN_BROWSER_UAT" == true && "$DIAGNOSTIC_BROWSER_UAT" == true && "$STRICT_TEMPORAL_ACCEPTANCE" == false && -z "$TARGETED_BATCH" && ( "$REQUESTED_BROWSER_GREP" == 'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11' || "$REQUESTED_BROWSER_GREP" == 'WAN_DISABLED_ONLY' ) ]] || { echo "::error::WAN-disabled UAT requires reviewed bounded selector"; exit 1; }
+          elif [[ "$REQUESTED_BROWSER_GREP" == 'WAN_DISABLED_ONLY' ]]; then
+            echo "::error::WAN-only selector requires reviewed WAN mode"; exit 1
           fi
           printf 'RC19_W4_ACCEPTANCE_JOB_STARTED_AT_MS=%s\n' "$(date +%s%3N)" >> "$GITHUB_ENV"
           case "$TARGETED_BATCH" in
@@ -2072,7 +2074,7 @@ jobs:
               echo "::error::A targeted browser selector is allowed only in the separately requested diagnostic mode"; exit 1;
             }
             case "$REQUESTED_BROWSER_GREP" in
-              'SWAP-01|SWAP-03|SWAP-04'|'D01|D02'|'D03|D08'|'D06'|'D08'|'D04'|'D04|D05'|'D04-MANAGER'|'D08-DETAIL'|'D07-D09-PRIVACY'|'D04-MANAGER|D07-D09-PRIVACY'|'D07 & D09|D07-D09-PRIVACY'|'D11'|'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11') ;;
+              'SWAP-01|SWAP-03|SWAP-04'|'D01|D02'|'D03|D08'|'D06'|'D08'|'D04'|'D04|D05'|'D04-MANAGER'|'D08-DETAIL'|'D07-D09-PRIVACY'|'D04-MANAGER|D07-D09-PRIVACY'|'D07 & D09|D07-D09-PRIVACY'|'D11'|'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11'|'WAN_DISABLED_ONLY') ;;
               *) echo "::error::Browser selector is outside the reviewed diagnostic allowlist"; exit 1 ;;
             esac
             export RC19_W4_BROWSER_GREP="$REQUESTED_BROWSER_GREP"

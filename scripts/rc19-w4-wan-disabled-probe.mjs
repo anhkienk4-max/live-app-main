@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 export async function runWanDisabledProbe({ credentials, fixtures, readDatabase, applicationSha, runtimeMarker }) {
   const result = { schema: 'rc19-w4-wan-disabled/v1', status: 'FAIL', application_sha: applicationSha,
     runtime_marker: runtimeMarker, roles: [], full_wan_acceptance: false, local_synthetic_capture: false,
-    local_track_stopped: false, link_postgres_readback: false }
+    local_track_stopped: false, link_postgres_readback: false, navigation: [] }
   let browser
   let stage = 'runtime_guard'
   try {
@@ -65,12 +65,59 @@ export async function runWanDisabledProbe({ credentials, fixtures, readDatabase,
         assert.match(actor.authUserId, /^[0-9a-f-]{36}$/u)
         assert.match(actor.businessUserId, /^[0-9a-f-]{36}$/u)
         assert.equal(readDatabase(`SELECT count(*) FROM public.business_users WHERE id='${actor.businessUserId}' AND auth_user_id='${actor.authUserId}' AND system_permission='${role}'`), '1')
-        stage = role + '_live_panel'
-        await page.goto(origin + '/live')
-        await page.getByTestId('live-filter-toggle').click({ timeout: 20000 })
-        await page.locator('#live-filter-panel input[type="date"]').fill(date)
-        await page.getByTestId('open-live-session-' + shiftId).click({ timeout: 20000 })
+        // Prove the exact persisted shift is visible to this authenticated actor
+        // before exercising the real date-filter interaction; never inject the list.
+        const navigation = { role, collection_http: null, target_visible_in_collection: false,
+          filter_http: null, target_visible_in_filtered_page: false, panel_visible: false }
+        result.navigation.push(navigation)
+        stage = role + '_live_scope_http'
+        const query = new URLSearchParams({ entity: 'live_shifts', page: '1', pageSize: '10',
+          pendingPage: '1', filters: JSON.stringify({ from: date, to: date, shiftIds: [shiftId] }) })
+        const scopeResponse = await ctx.request.get(origin + '/api/operations/collection?' + query)
+        navigation.collection_http = scopeResponse.status()
+        assert.equal(scopeResponse.status(), 200)
+        const scopeBody = await scopeResponse.json()
+        navigation.target_visible_in_collection = Array.isArray(scopeBody.items)
+          && scopeBody.items.some(item => item.id === shiftId)
+        assert.equal(navigation.target_visible_in_collection, true)
+        stage = role + '_live_route'
+        await page.goto(origin + '/live?shift=' + encodeURIComponent(shiftId))
+        assert.equal(new URL(page.url()).pathname, '/live')
+        stage = role + '_live_filter_open'
+        const toggle = page.getByTestId('live-filter-toggle')
+        await toggle.waitFor({ state: 'visible', timeout: 20000 })
+        if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click({ timeout: 20000 })
+        const dateInput = page.locator('#live-filter-panel input[type="date"]')
+        await dateInput.waitFor({ state: 'visible', timeout: 20000 })
+        stage = role + '_live_filter_load'
+        const matchesDateRequest = response => {
+          const url = new URL(response.url())
+          if (url.pathname !== '/api/operations/collection' || url.searchParams.get('entity') !== 'live_shifts') return false
+          try {
+            const filters = JSON.parse(url.searchParams.get('filters') || '{}')
+            return filters.from === date && filters.to === date
+          } catch { return false }
+        }
+        // Attach the response listener before changing the controlled input.
+        // Waiting for the actual exact-date response prevents racing stale results.
+        const [filteredResponse] = await Promise.all([
+          page.waitForResponse(matchesDateRequest, { timeout: 25000 }),
+          dateInput.fill(date),
+        ])
+        navigation.filter_http = filteredResponse.status()
+        assert.equal(filteredResponse.status(), 200)
+        const filteredBody = await filteredResponse.json()
+        navigation.target_visible_in_filtered_page = Array.isArray(filteredBody.items)
+          && filteredBody.items.some(item => item.id === shiftId)
+        assert.equal(navigation.target_visible_in_filtered_page, true)
+        assert.equal(await dateInput.inputValue(), date)
+        stage = role + '_live_select_shift'
+        const shiftCard = page.getByTestId('open-live-session-' + shiftId)
+        await shiftCard.waitFor({ state: 'visible', timeout: 20000 })
+        await shiftCard.click({ timeout: 20000 })
+        stage = role + '_live_deferred_panel'
         await page.getByTestId('remote-media-deferred').waitFor({ state: 'visible', timeout: 20000 })
+        navigation.panel_visible = true
         assert.equal(await page.getByTestId('live-shared-stream-viewer').count(), 0)
         assert.equal(await page.getByTestId('ada-hls-player').count(), 0)
         if (role === 'admin') {
@@ -134,9 +181,10 @@ export async function runWanDisabledProbe({ credentials, fixtures, readDatabase,
     assert.equal(result.session_count_after, result.session_count_before)
     assert.equal(readDatabase(`SELECT live_link FROM public.shifts WHERE id='${shiftId}'`), officialLink)
     result.status = 'SCOPED_PASS'
-  } catch {
-    // Never emit raw Playwright errors, credentials, cookies or token data.
+  } catch (error) {
+    // Only bounded classifier; never emit raw Playwright errors, credentials, cookies or token data.
     result.failure_stage = stage
+    result.failure_kind = error?.name === 'TimeoutError' ? 'TIMEOUT' : error?.name === 'AssertionError' ? 'ASSERTION' : 'OTHER'
   } finally {
     await browser?.close()
   }
