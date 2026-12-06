@@ -20,3 +20,14 @@ test('D08 verified arrival proposal uses the scoped manager, exact source, deadl
   assert.match(ui,/data-testid="incident-arrival-source"/u)
   assert.match(ui,/sourcesCurrent/u)
 })
+
+
+test('D08 fixes unreachable scoped Leader without granting global Workforce access',()=>{
+  assert.match(sql,/CREATE OR REPLACE FUNCTION private\.rc19_require_incident_manager/u)
+  assert.match(sql,/v_permission='admin' AND NOT public\.rbac01_effective_permission\('workforce\.read'\)/u)
+  assert.match(sql,/NOT public\.rbac01_effective_permission\('shifts\.assign_staff'\)/u)
+  assert.match(sql,/NOT private\.rc19_has_leader_brand_scope\(v_shift\.brand_id,'shifts.manage'\)/u)
+  assert.match(sql,/NOT private\.rc19_has_leader_brand_scope\(v_shift\.brand_id,'workforce.read'\)/u)
+  assert.match(sql,/NOT private\.rc19_has_active_agency_membership\(v_actor,v_shift\.authoritative_agency_id\)/u)
+  assert.doesNotMatch(sql,/(?:UPDATE|INSERT INTO|DELETE FROM) private\.rbac_permission_catalog/u)
+})

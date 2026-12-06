@@ -2886,6 +2886,9 @@ async function main() {
       const date=readDatabase(databaseContainer,"SELECT ((clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-1)::text")
       const results=[]
       let firstEventId=null
+      const leaderGlobal=await requireNoError(await leader.client.rpc('rbac01_effective_permission',{p_permission:'workforce.read'}),'D08_LEADER_GLOBAL_PERMISSION_READ_FAILED')
+      const leaderAssign=await requireNoError(await leader.client.rpc('rbac01_effective_permission',{p_permission:'shifts.assign_staff'}),'D08_LEADER_ASSIGN_PERMISSION_READ_FAILED')
+      if(leaderGlobal!==false||leaderAssign!==true)stop('D08_LEADER_SCOPE_BASELINE_INVALID')
       for(const [index,actor,role,source,offset] of [[0,d04Host,'host','zalo_evidence',15],[1,memberSupport,'support','ops_check_in',30],[2,leader,'technical','zalo_evidence',30]]){
         const parentStart=String(index*2+2).padStart(2,'0')+':00',parentEnd=String(index*2+4).padStart(2,'0')+':00'
         const start=String(index*2+3).padStart(2,'0')+':00',end=String(index*2+3).padStart(2,'0')+':30'
@@ -2922,6 +2925,14 @@ async function main() {
         const manager=index===0?leader:admin
         const sourceArgs={p_shift_id:shiftId,p_incident_id:created.incident.id}
         const candidates=await requireNoError(await manager.client.rpc('get_staff_incident_arrival_sources_v1',sourceArgs),'D08_ARRIVAL_READ_SOURCES_FAILED')
+        if(index===0){
+          const scopedList=await requireNoError(await leader.client.rpc('list_shift_standalone_incidents_v1',{p_shift_id:shiftId}),'D08_LEADER_EXISTING_INCIDENT_LIST_FAILED')
+          if(!scopedList.some(x=>x.incident.id===created.incident.id))stop('D08_LEADER_EXISTING_INCIDENT_SCOPE_MISMATCH')
+        }
+        for(const denied of [actor,leaderOtherBrand,leaderRevoked]){
+          const res=await denied.client.rpc('get_staff_incident_arrival_sources_v1',sourceArgs)
+          if(res.error?.code!=='42501')stop('D08_ARRIVAL_READ_DENIAL_MISMATCH')
+        }
         if(candidates.version!==2||candidates.ops_check_in?.event_id!==eventId||Date.parse(candidates.ops_check_in.recorded_at)!==Date.parse(appArrival)||candidates.verification!==null)stop('D08_ARRIVAL_CANDIDATES_MISMATCH')
         const body={...sourceArgs,p_expected_version:2,p_source:source,p_ops_event_id:source==='ops_check_in'?eventId:null,
           p_zalo_arrival_at:source==='zalo_evidence'?chosen:null,p_evidence_ref:source==='zalo_evidence'?'synthetic-zalo-message-'+index:null,
@@ -2930,6 +2941,7 @@ async function main() {
         const deny=async(who,input,code)=>{const res=await call(who,input);if(res.error?.code!==code)stop('D08_ARRIVAL_DENIAL_MISMATCH_'+code)}
         await deny(actor,body,'42501')
         await deny(leaderOtherBrand,body,'42501')
+        await deny(leaderRevoked,body,'42501')
         await deny(manager,{...body,p_source:'zalo_evidence',p_ops_event_id:null,p_zalo_arrival_at:deadline,p_evidence_ref:'synthetic-on-time',p_idempotency_key:randomUUID()},'22023')
         await deny(manager,{...body,p_source:'zalo_evidence',p_ops_event_id:null,p_zalo_arrival_at:new Date(Date.now()+86400000).toISOString(),p_evidence_ref:'synthetic-future',p_idempotency_key:randomUUID()},'22023')
         if(firstEventId)await deny(manager,{...body,p_source:'ops_check_in',p_ops_event_id:firstEventId,p_zalo_arrival_at:null,p_evidence_ref:null,p_idempotency_key:randomUUID()},'42501')
@@ -2951,9 +2963,9 @@ async function main() {
         const summary=await requireNoError(await manager.client.rpc('rc19_workforce_incident_monthly_v2',{...workforceArgs(agencyIds.inScope,brandIds[0],actor.id,100,0),p_month:date.slice(0,7)+'-01'}),'D08_ARRIVAL_MONTHLY_READ_FAILED')
         const item=summary.staff?.find(row=>row.staff_id===actor.id)?.items?.filter(x=>x.incidentId===created.incident.id)
         if(item?.length!==1||item[0].verifiedLateMinutes!==expected||item[0].role!==role||item[0].reviewState!=='confirmed')stop('D08_ARRIVAL_SUMMARY_MISMATCH')
-        results.push({role,source,expected_minutes:expected,actual_minutes:pg.minutes,offset_minutes:offset,segment_not_parent:true,other_source_not_selected:true,history_unique:true,operational_unchanged:true,replay_unchanged:true,negative_denials:index===0?6:7})
+        results.push({role,source,expected_minutes:expected,actual_minutes:pg.minutes,offset_minutes:offset,segment_not_parent:true,other_source_not_selected:true,history_unique:true,operational_unchanged:true,replay_unchanged:true,negative_denials:index===0?10:11})
       }
-      return {actual:{rpc_code:'D08_VERIFIED_ARRIVAL_OK',diagnostics:{roles:results,source_fixture:'synthetic marked exact-assignment attendance records; actual authenticated verification RPC',full_D08:false,proposal_only:true}},database_readback:{status:'passed',matches_expected:true},negative_authorization:{tested:true,passed:true}}
+      return {actual:{rpc_code:'D08_VERIFIED_ARRIVAL_OK',diagnostics:{roles:results,leader_global_workforce_read:false,leader_assign_staff:true,scoped_leader_existing_list:true,revoked_and_foreign_scope_denied:true,source_fixture:'synthetic marked exact-assignment attendance records; actual authenticated verification RPC',full_D08:false,proposal_only:true}},database_readback:{status:'passed',matches_expected:true},negative_authorization:{tested:true,passed:true}}
     })
   if (targetD03) await executeCase('delta-d03-classification-confirmed-nonpunitive', 'Authenticated Admin and scoped Leader/Member',
     'Distinguish confirmed skip/no-show/authorized absence/late, rejected and pending incidents, and missing photo without incident. No attendance or compensation mutation.', async () => {

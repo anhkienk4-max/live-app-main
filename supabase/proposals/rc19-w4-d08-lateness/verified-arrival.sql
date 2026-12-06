@@ -6,6 +6,39 @@ ALTER TABLE private.rc19_standalone_incident_revisions
   ADD CONSTRAINT rc19_standalone_incident_revisions_action_check
     CHECK (action IN ('record','confirm','reject','correct','link_replacement','verify_lateness'));
 
+-- workforce.read is an intentionally hard-restricted GLOBAL Admin privilege.
+-- Scoped Leaders must instead satisfy BOTH existing Brand scopes plus Agency
+-- membership and the effective shifts.assign_staff action. Do not change the
+-- global permission catalog or grant a broader scope to make a test pass.
+CREATE OR REPLACE FUNCTION private.rc19_require_incident_manager(p_shift_id text) RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
+AS $function$
+DECLARE v_actor text:=private.current_business_user_id();
+  v_permission text:=private.current_system_permission();
+  v_shift public.shifts%ROWTYPE;
+BEGIN
+  IF auth.uid() IS NULL OR v_actor IS NULL OR NOT private.current_business_user_is_active()
+    OR v_permission IS NULL OR v_permission NOT IN ('admin','leader')
+    OR NOT public.rbac01_effective_permission('shifts.assign_staff')
+    OR (v_permission='admin' AND NOT public.rbac01_effective_permission('workforce.read')) THEN
+    RAISE EXCEPTION 'INCIDENT_MANAGER_REQUIRED' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_shift FROM public.shifts WHERE id=p_shift_id
+    AND deleted_at IS NULL AND archived_at IS NULL;
+  IF NOT FOUND OR v_shift.authoritative_agency_id IS NULL THEN
+    RAISE EXCEPTION 'INCIDENT_SHIFT_SCOPE_DENIED' USING ERRCODE='42501';
+  END IF;
+  IF v_permission='leader' AND (
+    NOT private.rc19_has_leader_brand_scope(v_shift.brand_id,'shifts.manage')
+    OR NOT private.rc19_has_leader_brand_scope(v_shift.brand_id,'workforce.read')
+    OR NOT private.rc19_has_active_agency_membership(v_actor,v_shift.authoritative_agency_id)) THEN
+    RAISE EXCEPTION 'INCIDENT_SHIFT_SCOPE_DENIED' USING ERRCODE='42501';
+  END IF;
+  RETURN v_actor;
+END;
+$function$;
+REVOKE ALL ON FUNCTION private.rc19_require_incident_manager(text) FROM PUBLIC,anon,authenticated,service_role;
+
 -- Candidate timestamps are not proof of physical presence. A scoped manager
 -- explicitly attests to one source; the server binds app events to assignment.
 CREATE FUNCTION public.get_staff_incident_arrival_sources_v1(p_shift_id text,p_incident_id uuid)
