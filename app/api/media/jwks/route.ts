@@ -8,4 +8,3 @@ const handler = createMediaJwksHandler()
 export async function GET(): Promise<Response> {
   return handler.GET()
 }
-

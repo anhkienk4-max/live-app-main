@@ -422,3 +422,41 @@ test('a generated projection drift remains invalid under the memory-only policy'
     closeRepository(root)
   }
 })
+
+test('release PR to main requires the exact same-repository merge parents and canonical head', () => {
+  const canonicalBranch = 'integration/rc19-w4-codex02'
+  const { root, sourceSnapshot } = createRepository(canonicalBranch)
+  try {
+    const head = runGit(root, ['rev-parse', 'HEAD'])
+    const tree = runGit(root, ['rev-parse', 'HEAD^{tree}'])
+    setOriginBranch(root, canonicalBranch, head)
+    const merged = runGit(root, ['commit-tree', tree, '-p', sourceSnapshot, '-p', head, '-m', 'synthetic PR merge'])
+    runGit(root, ['checkout', '--detach', merged])
+    const eventPath = path.join(root, 'event.json')
+    const repo = { full_name: 'anhkienk4-max/live-app-main' }
+    const event = { repository: repo, pull_request: {
+      head: { ref: canonicalBranch, sha: head, repo },
+      base: { ref: 'main', sha: sourceSnapshot, repo },
+    }}
+    const env = { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'pull_request',
+      GITHUB_BASE_REF: 'main', GITHUB_HEAD_REF: canonicalBranch,
+      GITHUB_EVENT_PATH: eventPath, GITHUB_SHA: merged }
+    const check = (value: object, overrides: NodeJS.ProcessEnv = {}) => {
+      writeFileSync(eventPath, JSON.stringify(value))
+      return validate(root, { ...env, ...overrides })
+    }
+    const good = check(event)
+    assert.equal(good.passed, true, good.output)
+    for (const bad of [
+      { ...event, pull_request: { ...event.pull_request, head: { ...event.pull_request.head, repo: { full_name: 'someone/fork' } } } },
+      { ...event, pull_request: { ...event.pull_request, head: { ...event.pull_request.head, sha: sourceSnapshot } } },
+      { ...event, pull_request: { ...event.pull_request, base: { ...event.pull_request.base, sha: head } } },
+    ]) assert.equal(check(bad).passed, false)
+    assert.equal(check(event, { GITHUB_SHA: head }).passed, false)
+    assert.equal(check(event, { GITHUB_HEAD_REF: 'unrelated' }).passed, false)
+    runGit(root, ['checkout', '--detach', head])
+    assert.equal(check(event, { GITHUB_SHA: head }).passed, false)
+  } finally {
+    closeRepository(root)
+  }
+})

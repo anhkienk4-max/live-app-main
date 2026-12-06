@@ -83,6 +83,35 @@ const isAncestor = (ancestor, descendant) => {
   }
 }
 
+// The canonical integration branch is intentionally ahead of main during
+// release review. Permit only the exact same-repository GitHub merge ref for
+// that direction; never accept arbitrary ancestor targets or detached SHAs.
+const isReviewedReleasePullRequest = (state, live, canonicalCommit, targetCommit) => {
+  if (state.repository.branch !== 'integration/rc19-w4-codex02'
+      || process.env.GITHUB_BASE_REF !== 'main'
+      || process.env.GITHUB_HEAD_REF !== state.repository.branch
+      || !process.env.GITHUB_EVENT_PATH
+      || process.env.GITHUB_SHA !== live.head) return false
+  try {
+    const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'))
+    const pr = event.pull_request
+    const head = pr?.head?.sha
+    const base = pr?.base?.sha
+    if (event.repository?.full_name?.toLowerCase() !== expectedOriginRepository
+        || pr?.head?.repo?.full_name?.toLowerCase() !== expectedOriginRepository
+        || pr?.base?.repo?.full_name?.toLowerCase() !== expectedOriginRepository
+        || pr.head.ref !== state.repository.branch || pr.base.ref !== 'main'
+        || !/^[a-f0-9]{40}$/u.test(head ?? '') || base !== targetCommit
+        || !isAncestor(base, head) || !isAncestor(head, canonicalCommit)
+        || !isAncestor(state.repository.head, head)) return false
+    const parents = git(['rev-list', '--parents', '-n', '1', live.head]).split(' ')
+    return parents.length === 3 && parents[0] === live.head
+      && parents[1] === base && parents[2] === head
+  } catch {
+    return false
+  }
+}
+
 const changedPathsBetween = (from, to) => {
   const output = git(['diff', '--name-only', '--diff-filter=ACDMRTUXB', from, to])
   return output ? output.split(/\r?\n/).filter(Boolean) : []
@@ -118,7 +147,9 @@ if (state) {
           const targetBranch = process.env.GITHUB_BASE_REF
           const targetCommit = originBranchCommit(targetBranch)
           if (!targetCommit) fail('Pull request target branch does not resolve from the expected origin')
-          else if (canonicalCommit && !isAncestor(canonicalCommit, targetCommit)) fail('Pull request target does not descend from the canonical source branch')
+          else if (canonicalCommit && !isAncestor(canonicalCommit, targetCommit)
+            && !isReviewedReleasePullRequest(state, live, canonicalCommit, targetCommit))
+            fail('Pull request target does not descend from the canonical source branch or match the verified release merge ref')
         } else if (['push', 'workflow_dispatch'].includes(process.env.GITHUB_EVENT_NAME)) {
           const eventBranch = process.env.GITHUB_REF_TYPE === 'branch' ? process.env.GITHUB_REF_NAME : ''
           const eventCommit = originBranchCommit(eventBranch)

@@ -35,7 +35,7 @@
 | **Browser Tab Video-Only → LL-HLS** | WebRTC **WHIP** | fMP4 LL-HLS (`index.m3u8`) | H.264 baseline/main required (browser must negotiate H.264 via SDP) | Chrome/Edge/Safari via `hls.js` | < 4% CPU (RTP→fMP4 remux only when `video/H264` negotiated) |
 | **Browser Tab w/ Audio → HLS** | WebRTC **WHIP** | fMP4 HLS | WebRTC mandates **Opus** audio; HLS requires **AAC** | Breaks HLS without audio transcoding | **15–30% CPU** per stream (FFmpeg/GStreamer Opus→AAC transcode required) |
 
-**Key Architectural Finding:**  
+**Key Architectural Finding:**
 Because `LiveTabCapture` captures TikTok/Shopee LIVE tabs on an operator workstation, restricting ingest to **WebRTC WHIP video-only (`H.264` SDP preference)** or using **MediaMTX WebRTC WHEP** fan-out avoids costly audio transcoding altogether while preserving optional local mute/unmute audio playback for the publisher.
 
 ### 2.3 Bandwidth, Latency, CPU & Cost Estimates (1 Concurrent Broadcast Room, 720p30 @ 2.0 Mbps)

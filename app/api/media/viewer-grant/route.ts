@@ -8,4 +8,3 @@ const handler = createMediaViewerGrantHandler()
 export async function POST(request: Request): Promise<Response> {
   return handler.POST(request)
 }
-

@@ -2,10 +2,10 @@
   "mode": "strict-temporal-acceptance",
   "strict_temporal_acceptance": true,
   "reviewed": true,
-  "application_sha": "395f1e3fdca7e04318dc6b1f0f3ea96cb6740e4c",
+  "application_sha": "64279867c82cff84485c0cf14dfc35d5af6ea46b",
   "harness_sha": "23e66a04c5d818216364d3f195e1f8b180ae3099",
   "browser_uat_requested": false,
   "targeted_batch": "",
   "browser_grep": "",
-  "acceptance_id": "RC19-W4-STRICT-INTEGRATED-CANDIDATE-20261205"
+  "acceptance_id": "RC19-W4-STRICT-ACTUAL-SEGMENT-FIX-20261206"
 }

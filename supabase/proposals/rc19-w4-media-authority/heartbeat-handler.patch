@@ -1,8 +1,7 @@
 diff --git a/lib/server/mediaPublisherSessionHandler.ts b/lib/server/mediaPublisherSessionHandler.ts
 --- a/lib/server/mediaPublisherSessionHandler.ts
 +++ b/lib/server/mediaPublisherSessionHandler.ts
-@@ -450,20 +450,21 @@
- 
+@@ -451,19 +451,20 @@
          if (data.action === 'heartbeat') {
 -          const activeCheck = await db
 -            .from('media_publish_sessions')
