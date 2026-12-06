@@ -119,6 +119,8 @@ export interface SwapRecord {
   replacement_staff_id?: string | null
   source_shift_id?: string | null
   target_shift_id?: string | null
+  source_registration_id?: string | null
+  counterpart_registration_id?: string | null
   shift_id?: string | null
   operational_role?: string | null
   mode?: string | null
@@ -128,6 +130,7 @@ export interface SwapRecord {
 
 export interface ShiftRegistrationRecord {
   id?: string
+  staffing_segment_id?: string | null
   user_id: string
   operational_role?: string | null
   status: string
@@ -152,11 +155,12 @@ export function resolveStaffAssignmentVerification(params: {
   shiftId: string
   staffId: string
   operationalRole: 'host' | 'support' | 'technical'
+  assignmentId?: string | null
   shift: ShiftContextRecord
   registrations: ShiftRegistrationRecord[]
   swaps: SwapRecord[]
 }): StaffAssignmentVerification {
-  const { shiftId, staffId, operationalRole, shift, registrations, swaps } = params
+  const { shiftId, staffId, operationalRole, assignmentId, shift, registrations, swaps } = params
 
   // 1. Filter valid approved swaps for this shift:
   // Must have status in ('approved', 'completed') and not soft-deleted.
@@ -171,6 +175,40 @@ export function resolveStaffAssignmentVerification(params: {
       s.operational_role === operationalRole &&
       (s.mode === 'replacement' || s.mode === 'exchange')
   )
+
+  // A segmented shift can contain several distinct assignments for the same
+  // worker. A completed PASS/Exchange of K02 must not surrender K01/K03.
+  // Only an exact, active, role-matched persisted registration proves coverage.
+  // PostgreSQL still validates shift/segment/interval and races on insert/review.
+  if (assignmentId && registrations.some(r => Boolean(r.staffing_segment_id))) {
+    const exact = registrations.find(r => r.id === assignmentId)
+    const surrenderedExact = validSwaps.some(s => {
+      const sourceId = s.source_shift_id || s.shift_id
+      if (sourceId === shiftId && s.requester_id === staffId)
+        return !s.source_registration_id || s.source_registration_id === assignmentId
+      if (s.mode === 'exchange' && s.target_shift_id === shiftId && s.counterpart_id === staffId)
+        return !s.counterpart_registration_id || s.counterpart_registration_id === assignmentId
+      return false
+    })
+    if (exact?.staffing_segment_id && exact.user_id === staffId
+      && exact.operational_role === operationalRole
+      && ['approved', 'manually_assigned'].includes(exact.status) && !surrenderedExact) {
+      return {
+        assignment_verified: true,
+        is_exception: false,
+        requires_exception_approval: false,
+        matched_source: 'shift_registration',
+        exception_reason: null,
+      }
+    }
+    return {
+      assignment_verified: false,
+      is_exception: true,
+      requires_exception_approval: true,
+      matched_source: 'unverified_exception',
+      exception_reason: 'Exact staffing segment assignment not active or surrendered',
+    }
+  }
 
   // 2. CHECK FOR SURRENDERED SHIFT (Task 5: Handover staff cannot override approved swap via old roster):
   // Did staffId surrender this shiftId in an approved swap?
@@ -418,10 +456,10 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             .select('id,shift_id,staff_id,operational_role,assignment_id,event_kind,coverage_kind,actual_start_at,actual_end_at,review_status,evidence_note,review_note,created_by,reviewed_by,reviewed_at,version,created_at')
             .eq('shift_id', shiftId).order('created_at', { ascending: true }).limit(201),
           client.from('shift_registrations')
-            .select('id,user_id,operational_role,status')
+            .select('id,user_id,operational_role,status,staffing_segment_id')
             .eq('shift_id', shiftId).in('status', ['approved', 'manually_assigned']),
           client.from('swap_requests')
-            .select('id,requester_id,counterpart_id,replacement_staff_id,source_shift_id,target_shift_id,shift_id,operational_role,mode,status,deleted_at')
+            .select('id,requester_id,counterpart_id,replacement_staff_id,source_shift_id,target_shift_id,shift_id,operational_role,mode,status,deleted_at,source_registration_id,counterpart_registration_id')
             .or(`source_shift_id.eq.${shiftId},target_shift_id.eq.${shiftId},shift_id.eq.${shiftId}`),
           // Production may not have the staging-only attendance journal migration.
           // Leave existing Workforce reads fully functional unless explicitly enabled.
@@ -435,7 +473,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
               .select('request_id').eq('shift_id', shiftId).limit(201)
             : Promise.resolve({data: [], error: null}),
           cancellationEnabled
-            ? client.from('shift_registrations').select('id,user_id,operational_role,status')
+            ? client.from('shift_registrations').select('id,user_id,operational_role,status,staffing_segment_id')
               .eq('shift_id',shiftId).eq('status','cancelled').limit(201)
             : Promise.resolve({data:[],error:null}),
           cancellationEnabled
@@ -500,6 +538,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             shiftId,
             staffId: seg.staff_id,
             operationalRole: seg.operational_role,
+            assignmentId: seg.assignment_id,
             shift: shiftContext,
             registrations: regsRes.data ?? [],
             swaps: swapsRes.data ?? [],
@@ -688,11 +727,11 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
 
           const [regsRes, swapsRes] = await Promise.all([
             client.from('shift_registrations')
-              .select('id,user_id,operational_role,status')
+              .select('id,user_id,operational_role,status,staffing_segment_id')
               .eq('shift_id', action.shift_id)
               .in('status', ['approved', 'manually_assigned', 'removed']),
             client.from('swap_requests')
-              .select('id,requester_id,counterpart_id,replacement_staff_id,source_shift_id,target_shift_id,shift_id,operational_role,mode,status,deleted_at')
+              .select('id,requester_id,counterpart_id,replacement_staff_id,source_shift_id,target_shift_id,shift_id,operational_role,mode,status,deleted_at,source_registration_id,counterpart_registration_id')
               .or(`source_shift_id.eq.${action.shift_id},target_shift_id.eq.${action.shift_id},shift_id.eq.${action.shift_id}`),
           ])
           if (regsRes?.error || swapsRes?.error) return fail('WORKFORCE_SCOPE_LOOKUP_FAILED', 503)
@@ -701,6 +740,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             shiftId: action.shift_id,
             staffId: action.staff_id,
             operationalRole: action.operational_role,
+            assignmentId: action.assignment_id,
             shift: shift.data,
             registrations: regsRes.data ?? [],
             swaps: swapsRes.data ?? [],
@@ -881,11 +921,11 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
 
           const [regsRes, swapsRes] = await Promise.all([
             client.from('shift_registrations')
-              .select('id,user_id,operational_role,status')
+              .select('id,user_id,operational_role,status,staffing_segment_id')
               .eq('shift_id', current.shift_id)
               .in('status', ['approved', 'manually_assigned', 'removed']),
             client.from('swap_requests')
-              .select('id,requester_id,counterpart_id,replacement_staff_id,source_shift_id,target_shift_id,shift_id,operational_role,mode,status,deleted_at')
+              .select('id,requester_id,counterpart_id,replacement_staff_id,source_shift_id,target_shift_id,shift_id,operational_role,mode,status,deleted_at,source_registration_id,counterpart_registration_id')
               .or(`source_shift_id.eq.${current.shift_id},target_shift_id.eq.${current.shift_id},shift_id.eq.${current.shift_id}`),
           ])
           if (regsRes?.error || swapsRes?.error) return fail('WORKFORCE_SCOPE_LOOKUP_FAILED', 503)
@@ -894,6 +934,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             shiftId: current.shift_id,
             staffId: current.staff_id,
             operationalRole: current.operational_role,
+            assignmentId: current.assignment_id,
             shift,
             registrations: regsRes.data ?? [],
             swaps: swapsRes.data ?? [],

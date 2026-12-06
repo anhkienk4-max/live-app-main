@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createWorkforceActualHandler } from '@/lib/server/workforceActualHandler'
+import { createWorkforceActualHandler, resolveStaffAssignmentVerification } from '@/lib/server/workforceActualHandler'
 import {
   resolveShiftPlannedInterval,
   evaluateLateness,
@@ -3075,4 +3075,38 @@ test('RC1.7A: Stale roster after handover: Handover staff remaining in roster ca
     evidence_note: 'Handover staff attempting to claim old roster slot after approved swap',
   }))
   assert.equal(res.status, 409, 'Stale roster must not override approved swap surrender')
+})
+
+test('RC19 strict temporal: surrendering K02 does not invalidate the same worker active K01 and K03 actual assignments', () => {
+  const input = {
+    shiftId: 'shift-1', staffId: 'worker', operationalRole: 'technical' as const,
+    shift: { id: 'shift-1', technical_id: 'worker' },
+    registrations: [
+      { id: 'k01-new', user_id: 'worker', staffing_segment_id: 'k01', operational_role: 'technical', status: 'approved' },
+      { id: 'k02-old', user_id: 'worker', staffing_segment_id: 'k02', operational_role: 'technical', status: 'removed' },
+      { id: 'k03-active', user_id: 'worker', staffing_segment_id: 'k03', operational_role: 'technical', status: 'manually_assigned' },
+      { id: 'k02-other', user_id: 'other', staffing_segment_id: 'k02', operational_role: 'technical', status: 'approved' },
+    ],
+    swaps: [
+      { id: 'pass-k02', requester_id: 'worker', counterpart_id: 'other', source_shift_id: 'shift-1',
+        source_registration_id: 'k02-old', operational_role: 'technical', mode: 'replacement', status: 'completed' },
+      { id: 'swap-k01', requester_id: 'worker', counterpart_id: 'other', source_shift_id: 'shift-1', target_shift_id: 'shift-1',
+        source_registration_id: 'k02-old', counterpart_registration_id: 'k01-old', operational_role: 'technical', mode: 'exchange', status: 'completed' },
+    ],
+  }
+  for (const assignmentId of ['k01-new', 'k03-active']) {
+    const result = resolveStaffAssignmentVerification({ ...input, assignmentId })
+    assert.equal(result.assignment_verified, true)
+    assert.equal(result.matched_source, 'shift_registration')
+  }
+  for (const assignmentId of ['k02-old', 'k02-other', 'unknown']) {
+    assert.equal(resolveStaffAssignmentVerification({ ...input, assignmentId }).assignment_verified, false)
+  }
+  assert.equal(resolveStaffAssignmentVerification({ ...input, assignmentId: 'k01-new', operationalRole: 'host' }).assignment_verified, false)
+  // A stale active registration for the exact surrendered ID cannot override
+  // the completed swap; unbound legacy surrender remains fail-closed.
+  const stale = input.registrations.map(r => r.id === 'k02-old' ? {...r,status:'approved'} : r)
+  assert.equal(resolveStaffAssignmentVerification({ ...input, registrations: stale, assignmentId: 'k02-old' }).assignment_verified, false)
+  assert.equal(resolveStaffAssignmentVerification({ ...input, assignmentId:'k01-new',
+    swaps:[{...input.swaps[0],source_registration_id:null}] }).assignment_verified, false)
 })
