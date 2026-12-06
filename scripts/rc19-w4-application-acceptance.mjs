@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { createClient } from '@supabase/supabase-js'
 import { classifyBrowserCase, classifyBrowserFailure, readCaseEvidence, readCaseEvidenceAttempts, resolveBrowserAcceptanceGrep, correlateOriginalDScopedEvidence } from './rc19-w4-browser-evidence.mjs'
 import { reconcileOriginalD06 } from './rc19-w4-d06-criterion-evidence.mjs'
+import { runWanDisabledProbe } from './rc19-w4-wan-disabled-probe.mjs'
 
 const schema = 'rc19-w4-application-acceptance/v2'
 const root = process.cwd()
@@ -3094,6 +3095,7 @@ async function main() {
         negative_authorization: { tested: true, passed: true } }
     })
 
+  let wanDisabledUat = null
   const browserRequested = process.env.RC19_W4_RUN_BROWSER_UAT?.trim().toLowerCase() === 'true'
   let browserResult = { app_ready: false, readiness_http_status: null, ran: false, passed: false,
     authenticated: false, interaction_count: 0, status: 'NOT RUN', blocker: null }
@@ -3625,6 +3627,10 @@ async function main() {
             source: 'Same-run authenticated RPC matrix and exact direct PostgreSQL readback for the ADA and Brand 1 report fixture set.' } }
           : {}),
       }
+      if (process.env.RC19_W4_WAN_DISABLED_UAT === 'true') {
+        wanDisabledUat = await runWanDisabledProbe({ credentials: browserCredentials, fixtures: browserFixtures,
+          readDatabase: query => readDatabase(databaseContainer, query), applicationSha: sha, runtimeMarker: marker })
+      }
       browserResult = await runBrowserAcceptance(browserCredentials, browserFixturePath, browserReadbacks, {
         databaseContainer,
         browserFixtures,
@@ -3847,6 +3853,7 @@ async function main() {
       suite_passed: browserResult.suite_passed ?? false,
       status: browserResult.status, blocker: browserResult.blocker },
     browser_cases: browserResult.cases ?? [],
+    wan_disabled_uat: wanDisabledUat,
     business_cases: [
       ...caseResults.map(item => ({
       case_id: item.case_id,

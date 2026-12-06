@@ -31,6 +31,11 @@ on:
         required: false
         default: false
         type: boolean
+      wan_disabled_uat:
+        description: Owner-approved WAN-excluded release probe and bounded D browser matrix
+        required: false
+        default: false
+        type: boolean
       strict_temporal_acceptance:
         description: Run the same-fixture real-clock Combined lifecycle in its dedicated bounded long-runtime mode
         required: false
@@ -81,8 +86,12 @@ jobs:
           REQUESTED_BROWSER_GREP: ${{ inputs.browser_grep }}
           RUN_BROWSER_UAT: ${{ inputs.run_browser_uat }}
           DIAGNOSTIC_BROWSER_UAT: ${{ inputs.diagnostic_browser_uat }}
+          WAN_DISABLED_UAT: ${{ inputs.wan_disabled_uat }}
         run: |
           set -euo pipefail
+          if [[ "$WAN_DISABLED_UAT" == true ]]; then
+            [[ "$DIAGNOSTIC_ONLY" == true && "$RUN_BROWSER_UAT" == true && "$DIAGNOSTIC_BROWSER_UAT" == true && "$STRICT_TEMPORAL_ACCEPTANCE" == false && -z "$TARGETED_BATCH" && "$REQUESTED_BROWSER_GREP" == 'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11' ]] || { echo "::error::WAN-disabled UAT requires reviewed bounded D browser matrix"; exit 1; }
+          fi
           printf 'RC19_W4_ACCEPTANCE_JOB_STARTED_AT_MS=%s\n' "$(date +%s%3N)" >> "$GITHUB_ENV"
           case "$TARGETED_BATCH" in
             ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|NOTE_REVIEW_REASONS_ONLY|REMAINING_CONTRACTS_ONLY|REPORT_NOTE_SNAPSHOTS_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY|SWAP_EXPIRY_CRON_ONLY) ;;
@@ -162,6 +171,7 @@ jobs:
           }
           install -D scripts/rc19-w4-application-acceptance.mjs "$app_dir/scripts/rc19-w4-application-acceptance.mjs"
           install -D scripts/rc19-w4-browser-evidence.mjs "$app_dir/scripts/rc19-w4-browser-evidence.mjs"
+          install -D scripts/rc19-w4-wan-disabled-probe.mjs "$app_dir/scripts/rc19-w4-wan-disabled-probe.mjs"
           install -D scripts/rc19-w4-d06-criterion-evidence.mjs "$app_dir/scripts/rc19-w4-d06-criterion-evidence.mjs"
           install -D e2e/rc19-w4-browser-acceptance.spec.ts "$app_dir/e2e/rc19-w4-browser-acceptance.spec.ts"
           install -D playwright.rc19-w4-hosted-acceptance.config.ts "$app_dir/playwright.rc19-w4-hosted-acceptance.config.ts"
@@ -959,8 +969,13 @@ jobs:
           STRICT_TEMPORAL_ACCEPTANCE: ${{ inputs.strict_temporal_acceptance }}
           STRICT_TEMPORAL_APPLICATION_SHA: ${{ inputs.application_sha }}
           STRICT_TEMPORAL_HARNESS_SHA: ${{ inputs.harness_sha }}
+          RC19_W4_WAN_DISABLED_UAT: ${{ inputs.wan_disabled_uat }}
         run: |
           set -euo pipefail
+          if [[ "$RC19_W4_WAN_DISABLED_UAT" == true ]]; then
+            export MEDIA_REMOTE_WAN_DEFERRED=true MEDIA_VIEWER_ENABLED=false MEDIA_DEV_EPHEMERAL_KEY_ENABLED=false NEXT_PUBLIC_MEDIA_PLAYER_UI_ENABLED=false
+            export FEATURE_PAYROLL=true FEATURE_MY_PAYSLIP=true NEXT_PUBLIC_FEATURE_MY_PAYSLIP=true
+          fi
           [[ -n "${DATABASE_URL:-}" && "$DATABASE_URL" == "$RC19_W4_RUNTIME_DATABASE_URL" ]] || {
             echo "::error::Next.js DATABASE_URL does not match the marked disposable runtime URL"; exit 1;
           }
@@ -2169,7 +2184,7 @@ jobs:
             jq --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" '
               {mode:"bounded-runtime-diagnostic",schema,status:.status,application_sha:$sha,
                runtime_database_marker_match:(.runtime_database_marker == $marker),
-               synthetic_users,authorization,browser_uat,
+               synthetic_users,authorization,browser_uat,wan_disabled_uat,
                cases:[.cases[]|{case_id,status,evidence_scope}],
                business_cases:[.business_cases[]|{case_id,status,actor:{role:.actor.role,scope_key:.actor.scope_key},expected:.expected.result,actual:{rpc_code:.actual.rpc_code,diagnostics:.actual.diagnostics},database_readback:{status:.database_readback.status,matches_expected:.database_readback.matches_expected}}],
                browser_cases:[.browser_cases[]|{case_id,status,actor:{role:.actor.role,auth_user_id:.actor.auth_user_id,business_user_id:.actor.business_user_id,fixture_identity:.actor.fixture_identity},actual:{expected_route:.actual.expected_route,actual_route:.actual.actual_route,response_statuses:.actual.response_statuses,locator_failure_class:.actual.locator_failure_class,failure_evidence:.actual.failure_evidence,cause_classification:.actual.cause_classification},database_readback:{status:.database_readback.status,matches_expected:.database_readback.matches_expected},negative_authorization:{tested:.negative_authorization.tested,passed:.negative_authorization.passed},browser_interaction:{performed:.browser_interaction.performed,authenticated:.browser_interaction.authenticated,interaction_count:.browser_interaction.interaction_count,status:.browser_interaction.status}}],
@@ -2183,6 +2198,11 @@ jobs:
               --argjson requested "$RUN_BROWSER_UAT" '.scope="application-runtime-diagnostic" | .strict_acceptance=false | .browser_uat_requested=$requested | .steps.application = {status:"diagnostic",evidence:$app[0]}' \
               "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/diagnostic.json"
             mv "$RUNNER_TEMP/rc19-w4-app-artifact/diagnostic.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+            if [[ "$RC19_W4_WAN_DISABLED_UAT" == true ]]; then
+              jq --slurpfile report "$report" '.steps.wan_disabled_uat=$report[0].wan_disabled_uat' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/wan-disabled.json"
+              mv "$RUNNER_TEMP/rc19-w4-app-artifact/wan-disabled.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+              jq -c '.wan_disabled_uat' "$report" >> "$GITHUB_STEP_SUMMARY"
+            fi
             echo "Bounded runtime diagnostic completed. Strict final business acceptance was not run; browser UAT requested=$RUN_BROWSER_UAT." >> "$GITHUB_STEP_SUMMARY"
             {
               echo "### Executed authenticated backend case evidence"
@@ -2588,6 +2608,9 @@ jobs:
               [[ "$lifecycle_status" == "PASS" && "$temporal_status" == "PASS" ]] || exit 1
             elif [[ -n "$TARGETED_BATCH" && "$target_browser_status" != "PASS" ]]; then exit 1; fi
             if [[ "$TARGETED_BATCH" == "SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3" && "$temporal_status" != "PASS" ]]; then exit 1; fi
+            if [[ "$RC19_W4_WAN_DISABLED_UAT" == true ]]; then
+              jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" '.wan_disabled_uat as $w | $w.status=="SCOPED_PASS" and $w.application_sha==$sha and $w.runtime_marker==$marker and ($w.roles|map(.role)|sort)==["admin","leader","member"] and all($w.roles[];.remote_statuses==[503,503,503,503] and .browser_media_requests==0 and .official_link_verified==true and .authenticated==true) and $w.session_count_before==0 and $w.session_count_after==0 and $w.link_postgres_readback==true and $w.local_synthetic_capture==true and $w.local_track_stopped==true and $w.anon_denial_status==401 and $w.full_wan_acceptance==false' "$report" > /dev/null || { echo "::error::WAN-disabled scoped probe not passed; retain evidence"; exit 1; }
+            fi
             exit 0
           fi
           jq --arg browser_requested "$RUN_BROWSER_UAT" -e '
