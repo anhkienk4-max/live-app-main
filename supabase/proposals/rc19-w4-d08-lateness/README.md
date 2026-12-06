@@ -7,3 +7,7 @@ Source proposal intentionally outside canonical migration directory until the ex
 RBAC correction after D08 run 47642680070: the existing incident manager guard incorrectly required the global hard-restricted Admin workforce.read bit for Leader too. Retain effective shifts.assign_staff for both roles; Admin requires the global bit; Leader requires both active Brand grants and active authoritative Agency membership. This follows the existing monthly read model. Do not broaden the permission catalog. Verify the Leader's global permission stays false, both scoped grants work, and foreign/missing scopes are denied. No existing canonical migration modified.
 
 Implementation: SQL proposal, existing StandaloneIncidentPanel and service, contract tests. No new project or deployment. Do not use as a production migration until verified and promoted through canonical cutover.
+
+## Canonical candidate promotion, 06 Dec 2026
+
+The Owner-supplied historical DDL rollback/retry receipt completed successfully at 13:04 UTC. The proposal is retained as immutable reference bytes; canonical candidate `20261206131000_rc19_w4_verified_arrival.sql` is byte-identical and is included in the 43-file forward inventory. Do not apply the proposal separately when the canonical receipt exists. Canonical CLI execution on the historical baseline, final application acceptance, and Production authorization remain independent gates. See `docs/rc19/W4_D08_HISTORICAL_PROMOTION_EVIDENCE.json`.

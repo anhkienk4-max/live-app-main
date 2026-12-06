@@ -990,9 +990,21 @@ jobs:
             [[ "$DIAGNOSTIC_ONLY" == true && "$RUN_BROWSER_UAT" == false && "$DIAGNOSTIC_BROWSER_UAT" == false && -z "$REQUESTED_BROWSER_GREP" ]] || exit 1
             [[ "$RC19_W4_RUNTIME_DATABASE_CONTAINER" =~ ^supabase_db_rc19-w4-[0-9]+-[0-9]+$ && "$RC19_W4_RUNTIME_DATABASE_MARKER" =~ ^RC19_W4_APPLICATION_[0-9]+_[0-9]+$ ]] || exit 1
             proposal=supabase/proposals/rc19-w4-d08-lateness/verified-arrival.sql
-            docker exec -i "$RC19_W4_RUNTIME_DATABASE_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$proposal" > "$RUNNER_TEMP/rc19-w4-d08-proposal.log" 2>&1 || { echo "::error::D08 disposable proposal SQL failed"; exit 1; }
+            canonical=supabase/migrations/20261206131000_rc19_w4_verified_arrival.sql
+            receipt_count="$(docker exec "$RC19_W4_RUNTIME_DATABASE_CONTAINER" psql -U postgres -d postgres -Atqc "SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version='20261206131000'")"
+            if [[ -f "$canonical" ]]; then
+              cmp -s "$proposal" "$canonical" || { echo "::error::Canonical D08 differs from rehearsed proposal"; exit 1; }
+              [[ "$receipt_count" == 1 ]] || { echo "::error::Canonical D08 receipt missing"; exit 1; }
+              d08_proposal_only=false
+              d08_status=canonical_receipt_verified
+            else
+              [[ "$receipt_count" == 0 ]] || { echo "::error::Unexpected D08 ledger receipt"; exit 1; }
+              docker exec -i "$RC19_W4_RUNTIME_DATABASE_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$proposal" > "$RUNNER_TEMP/rc19-w4-d08-proposal.log" 2>&1 || { echo "::error::D08 disposable proposal SQL failed"; exit 1; }
+              d08_proposal_only=true
+              d08_status=applied_to_disposable_only
+            fi
             docker exec "$RC19_W4_RUNTIME_DATABASE_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "NOTIFY pgrst, 'reload schema';" >/dev/null
-            jq --arg sha "$(sha256sum "$proposal" | cut -d' ' -f1)" '.steps.d08_proposal={status:"applied_to_disposable_only",sha256:$sha,canonical_migration:false}' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d08-proposal.json"
+            jq --arg sha "$(sha256sum "$proposal" | cut -d' ' -f1)" --arg status "$d08_status" --argjson proposalOnly "$d08_proposal_only" '.steps.d08_proposal={status:$status,sha256:$sha,canonical_migration:($proposalOnly|not)}' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d08-proposal.json"
             mv "$RUNNER_TEMP/rc19-w4-app-artifact/d08-proposal.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
           fi
           pnpm run build > "$RUNNER_TEMP/rc19-w4-next-build.log" 2>&1 || {
@@ -2172,14 +2184,14 @@ jobs:
             }
             if [[ "$TARGETED_BATCH" == "D08_VERIFIED_ARRIVAL_ONLY" ]]; then
               arrival_status="FAIL"
-              if jq -e '
+              if jq -e --argjson proposalOnly "$d08_proposal_only" '
                 .browser_uat.ran==false and ([.cases[]|select(.case_id=="delta-d08-verified-arrival" and .status=="PASS" and .database_readback.matches_expected==true and .negative_authorization.passed==true and .actual.rpc_code=="D08_VERIFIED_ARRIVAL_OK" and
-                  .actual.diagnostics.proposal_only==true and .actual.diagnostics.full_D08==false and .actual.diagnostics.leader_global_workforce_read==false and .actual.diagnostics.leader_assign_staff==true and .actual.diagnostics.scoped_leader_existing_list==true and .actual.diagnostics.revoked_and_foreign_scope_denied==true and (.actual.diagnostics.roles|map(.role))==["host","support","technical"] and
+                  .actual.diagnostics.proposal_only==$proposalOnly and .actual.diagnostics.full_D08==false and .actual.diagnostics.leader_global_workforce_read==false and .actual.diagnostics.leader_assign_staff==true and .actual.diagnostics.scoped_leader_existing_list==true and .actual.diagnostics.revoked_and_foreign_scope_denied==true and (.actual.diagnostics.roles|map(.role))==["host","support","technical"] and
                   (.actual.diagnostics.roles|map(.offset_minutes))==[15,30,30] and (.actual.diagnostics.roles|map(.actual_minutes))==[7,11,7] and
                   all(.actual.diagnostics.roles[];.expected_minutes==.actual_minutes and .segment_not_parent==true and .other_source_not_selected==true and .history_unique==true and .operational_unchanged==true and .replay_unchanged==true and .post_verify_manager_readback==true and .public_projections_redacted==true and .history_unchanged_after_privacy==true and .private_acl_tables==3 and .neutral_note_count==1 and (.privacy_checks|length)==11 and ([.privacy_checks[]|select(.=="source_scope_denied")]|length)==4))]|length)==1
               ' "$report" >/dev/null; then arrival_status="SCOPED_PASS"; fi
-              jq --arg status "$arrival_status" --slurpfile report "$report" '
-                .scope="d08-proposal-disposable-verification" | .strict_acceptance=false | .browser_uat_requested=false |
+              jq --arg status "$arrival_status" --argjson proposalOnly "$d08_proposal_only" --slurpfile report "$report" '
+                .scope=(if $proposalOnly then "d08-proposal-disposable-verification" else "d08-canonical-disposable-verification" end) | .strict_acceptance=false | .browser_uat_requested=false |
                 .steps.d08_verified_arrival={status:$status,full_D08:false,full_06_03:false,cases:[$report[0].cases[]|select(.case_id=="delta-d08-verified-arrival")]}
               ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d08-arrival.json"
               mv "$RUNNER_TEMP/rc19-w4-app-artifact/d08-arrival.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"

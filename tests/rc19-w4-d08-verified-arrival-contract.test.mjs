@@ -31,3 +31,11 @@ test('D08 fixes unreachable scoped Leader without granting global Workforce acce
   assert.match(sql,/NOT private\.rc19_has_active_agency_membership\(v_actor,v_shift\.authoritative_agency_id\)/u)
   assert.doesNotMatch(sql,/(?:UPDATE|INSERT INTO|DELETE FROM) private\.rbac_permission_catalog/u)
 })
+
+
+test('canonical D08 preserves the historically reviewed proposal bytes and transaction boundary',()=>{
+  const canonical=readFileSync(new URL('../supabase/migrations/20261206131000_rc19_w4_verified_arrival.sql',import.meta.url),'utf8')
+  assert.equal(canonical,sql)
+  assert.match(canonical,/^BEGIN;\n/u)
+  assert.match(canonical,/COMMIT;\s*$/u)
+})

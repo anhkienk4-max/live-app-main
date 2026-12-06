@@ -2884,6 +2884,9 @@ async function main() {
     'Explicitly selected Zalo and immutable exact-assignment OPS timestamp, role-specific segment deadline, independent manager review, version/retry/privacy and unchanged compensation.',async()=>{
       const {seedTemporalAttendanceFixture}=await import('../tests/rc19-w4-temporal-agency-fixture.mjs')
       const date=readDatabase(databaseContainer,"SELECT ((clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-1)::text")
+      const canonicalReceipt=readDatabase(databaseContainer,"SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version='20261206131000'")
+      if(!['0','1'].includes(canonicalReceipt))stop('D08_CANONICAL_RECEIPT_COUNT_INVALID')
+      const proposalOnly=canonicalReceipt==='0'
       const results=[]
       let firstEventId=null
       const leaderGlobal=await requireNoError(await leader.client.rpc('rbac01_effective_permission',{p_permission:'workforce.read'}),'D08_LEADER_GLOBAL_PERMISSION_READ_FAILED')
@@ -3010,7 +3013,7 @@ async function main() {
         if(finalPg.version!==pg.version||finalPg.revision_count!==pg.revision_count||!isDeepStrictEqual(finalPg.verification,pg.verification)||snapshot()!==pre)stop('D09_PRIVACY_PROBES_CHANGED_HISTORY')
         results.push({role,source,expected_minutes:expected,actual_minutes:pg.minutes,offset_minutes:offset,segment_not_parent:true,other_source_not_selected:true,history_unique:true,operational_unchanged:true,replay_unchanged:true,negative_denials:index===0?10:11,privacy_checks:privacyChecks,private_acl_tables:acl.protected,neutral_note_count:note.neutral_count,post_verify_manager_readback:true,public_projections_redacted:true,history_unchanged_after_privacy:true})
       }
-      return {actual:{rpc_code:'D08_VERIFIED_ARRIVAL_OK',diagnostics:{roles:results,leader_global_workforce_read:false,leader_assign_staff:true,scoped_leader_existing_list:true,revoked_and_foreign_scope_denied:true,source_fixture:'synthetic marked exact-assignment attendance records; actual authenticated verification RPC',full_D08:false,proposal_only:true}},database_readback:{status:'passed',matches_expected:true},negative_authorization:{tested:true,passed:true}}
+      return {actual:{rpc_code:'D08_VERIFIED_ARRIVAL_OK',diagnostics:{roles:results,leader_global_workforce_read:false,leader_assign_staff:true,scoped_leader_existing_list:true,revoked_and_foreign_scope_denied:true,source_fixture:'synthetic marked exact-assignment attendance records; actual authenticated verification RPC',full_D08:false,proposal_only:proposalOnly}},database_readback:{status:'passed',matches_expected:true},negative_authorization:{tested:true,passed:true}}
     })
   if (targetD03) await executeCase('delta-d03-classification-confirmed-nonpunitive', 'Authenticated Admin and scoped Leader/Member',
     'Distinguish confirmed skip/no-show/authorized absence/late, rejected and pending incidents, and missing photo without incident. No attendance or compensation mutation.', async () => {
