@@ -290,3 +290,17 @@ test('D08 historical catalog acceptance fails on missing action, widened grants 
   assert.throws(()=>assertD08Catalog(before,{...after,constraint:before.constraint}),/D08_CATALOG_OR_ACL_MISMATCH/)
   assert.throws(()=>assertD08Catalog(before,{...after,functions:[before.functions[0],...after.functions.slice(1)]}),/D08_CATALOG_OR_ACL_MISMATCH/)
 })
+
+
+test('canonical D08 forward proof is a distinct pinned 43-file mode, not a proposal replay',async()=>{
+  const {parseForwardArgs,summarizeForwardProcess,D08_CANONICAL_SOURCE_SHA}=await import('../scripts/rc19-recovery/run-owner-forward-ram.mjs')
+  assert.match(D08_CANONICAL_SOURCE_SHA,/^[a-f0-9]{40}$/u)
+  scratch(dir=>{
+    const args=['--repo-dir='+dir,'--archive-dir='+dir,'--receipt-out='+path.join(dir,'d08-canonical.json'),'--cli='+path.join(dir,'cli')]
+    assert.equal(parseForwardArgs([...args,'--d08-canonical-rehearsal','--check-only']).d08Canonical,true)
+    for(const flags of [['--d08-canonical-rehearsal','--d08-proposal-rehearsal'],['--d08-canonical-rehearsal','--auth-asset=x']])assert.throws(()=>parseForwardArgs([...args,...flags]),/D08_STANDALONE_REHEARSAL_REQUIRED/)
+  })
+  const result={ok:true,target_mode:'local-disposable',cli_version:'3.2.0',mode:'execute',baseline_receipts_count:117,candidate_migrations_count:43,post_receipts_count:160,historical_receipts_modified:0,historical_exact_baseline:{full_row_and_array_bounds_match:true,auth_metadata_match:true,auth_metadata_layout:'VERIFIED_DUMP_RESTORE_COMPACT_LAYOUT',auth_physical_hash_match:false},production_authorized:false,full_05_20:false,applied_canonical_receipts:Array(43).fill({}),rls_verified_on_new_table:true}
+  assert.equal(summarizeForwardProcess({stdout:JSON.stringify(result),stderr:''},0,43).post_receipts,160)
+  assert.throws(()=>summarizeForwardProcess({stdout:JSON.stringify(result),stderr:''},0),/FORWARD_RESULT_CONTRACT_FAILED/)
+})

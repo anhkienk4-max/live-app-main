@@ -308,6 +308,8 @@ export function parseVerificationArgs(args) {
 
 
 const SOURCE_SHA = '4c2ce1fb625cfe9c1666cdfabb22ee8e01d69957'
+export const D08_CANONICAL_SOURCE_SHA = '39cd12d50024ff7c5919f5224d549bba2ead86f0'
+const D08_CANONICAL_VERSION = '20261206131000'
 const RETAINED_SHA = '812c9912eb96fd775b87ccc4b59c3efe5a373c57'
 const SOURCE_PATHS = [
   'supabase/config.toml','supabase/migrations',
@@ -382,6 +384,11 @@ export function assertD08Catalog(before,after) {
   if(typeof before?.constraint!=='string'||before.constraint.includes('verify_lateness')||
     !Array.isArray(before.functions)||before.functions.length!==3||!before.functions[0]||
     before.functions.slice(1).some(x=>x!==null))invalid()
+  assertD08FinalCatalog(after)
+  if(before.functions[0].definition_sha256===after.functions[0].definition_sha256)invalid()
+}
+export function assertD08FinalCatalog(after) {
+  const invalid=()=>{throw new RunnerGuardError('D08_CATALOG_OR_ACL_MISMATCH')}
   if(typeof after?.constraint!=='string'||!after.constraint.includes('verify_lateness')||
     !Array.isArray(after.functions)||after.functions.length!==3)invalid()
   const actions=['record','confirm','reject','correct','link_replacement','verify_lateness']
@@ -392,7 +399,6 @@ export function assertD08Catalog(before,after) {
       ||f.anon!==false||f.service_role!==false||f.public!==false||f.authenticated!==(index!==0)
       ||!/^[a-f0-9]{64}$/u.test(f.definition_sha256??''))invalid()
   }
-  if(before.functions[0].definition_sha256===after.functions[0].definition_sha256)invalid()
 }
 function runD08Psql(pg,sql,expectFailure) {
   const child=spawnSync(pg.psql,['-X','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-q','-At','-f','-'],
@@ -441,18 +447,19 @@ export function parseForwardArgs(args) {
   const checkOnly = args.includes('--check-only')
   const combined=args.includes('--combined-recovery')
   const d08=args.includes('--d08-proposal-rehearsal')
+  const d08Canonical=args.includes('--d08-canonical-rehearsal')
   const authArgs=args.filter(a=>a.startsWith('--auth-asset='))
-  if(d08&&(combined||authArgs.length))throw new RunnerGuardError('D08_STANDALONE_REHEARSAL_REQUIRED')
+  if((d08||d08Canonical)&&(combined||authArgs.length||(d08&&d08Canonical)))throw new RunnerGuardError('D08_STANDALONE_REHEARSAL_REQUIRED')
   if(combined&&authArgs.length!==1)throw new RunnerGuardError('COMBINED_AUTH_ASSET_REQUIRED')
   if(authArgs.length>1||authArgs.some(a=>a==='--auth-asset='))throw new RunnerGuardError('AUTH_ASSET_EXPLICIT_PATH_REQUIRED')
-  const values = args.filter(a => a !== '--check-only' && a !== '--combined-recovery' && a !== '--d08-proposal-rehearsal' && !a.startsWith('--auth-asset='))
-  if (args.length !== values.length + Number(checkOnly) + Number(combined) + Number(d08) + authArgs.length || values.length !== prefixes.length ||
+  const values = args.filter(a => a !== '--check-only' && a !== '--combined-recovery' && a !== '--d08-proposal-rehearsal' && a !== '--d08-canonical-rehearsal' && !a.startsWith('--auth-asset='))
+  if (args.length !== values.length + Number(checkOnly) + Number(combined) + Number(d08) + Number(d08Canonical) + authArgs.length || values.length !== prefixes.length ||
       prefixes.some(p => values.filter(a => a.startsWith(p) && a.length > p.length).length !== 1)) {
     throw new RunnerGuardError('FORWARD_EXPLICIT_ARGUMENTS_REQUIRED')
   }
   const get = key => path.resolve(values.find(a => a.startsWith(key)).slice(key.length))
   const archive = parseVerificationArgs(['--archive-dir=' + get('--archive-dir='), '--receipt-out=' + get('--receipt-out=')])
-  return {...archive, repo: get('--repo-dir='), cli: get('--cli='), checkOnly, combined, d08, ...(authArgs.length?{authAsset:path.resolve(authArgs[0].slice('--auth-asset='.length))}:{})}
+  return {...archive, repo: get('--repo-dir='), cli: get('--cli='), checkOnly, combined, d08, d08Canonical, ...(authArgs.length?{authAsset:path.resolve(authArgs[0].slice('--auth-asset='.length))}:{})}
 }
 function gitRead(repo, args) {
   return execFileSync('git', ['-C', repo, ...args], {encoding:'utf8', stdio:['ignore','pipe','pipe']}).trim()
@@ -475,7 +482,7 @@ function preflight(opts) {
     if (!help.includes(flag)) throw new RunnerGuardError('CLI_REQUIRED_FLAG_MISSING')
   }
   if (gitRead(opts.repo, ['rev-parse', '--is-inside-work-tree']) !== 'true') throw new RunnerGuardError('SOURCE_REPO_REQUIRED')
-  for (const sha of [SOURCE_SHA, RETAINED_SHA]) gitRead(opts.repo, ['cat-file','-e',sha+'^{commit}'])
+  for (const sha of [opts.d08Canonical?D08_CANONICAL_SOURCE_SHA:SOURCE_SHA, RETAINED_SHA]) gitRead(opts.repo, ['cat-file','-e',sha+'^{commit}'])
   const gitDir = gitRead(opts.repo,['rev-parse','--path-format=absolute','--git-common-dir'])
   if (!path.isAbsolute(gitDir) || !lstatSync(gitDir).isDirectory()) throw new RunnerGuardError('GIT_COMMON_DIR_NOT_ACCESSIBLE_IN_WSL')
   return { gitDir, cliVersion }
@@ -487,12 +494,12 @@ function stageSource(opts, ramRoot, gitDir) {
     LANG:'C.UTF-8',LC_ALL:'C.UTF-8',GIT_DIR:gitDir,GIT_WORK_TREE:source,
     GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:'/dev/null',GIT_OPTIONAL_LOCKS:'0',
     SUPABASE_TELEMETRY_DISABLED:'1',CI:'true'}
-  const tar = execFileSync('git',['--git-dir='+gitDir,'archive','--format=tar',SOURCE_SHA,...SOURCE_PATHS],
+  const tar = execFileSync('git',['--git-dir='+gitDir,'archive','--format=tar',opts.d08Canonical?D08_CANONICAL_SOURCE_SHA:SOURCE_SHA,...SOURCE_PATHS],
     {env, maxBuffer:100*1024*1024,stdio:['ignore','pipe','pipe']})
   execFileSync('tar',['-xf','-','-C',source],{input:tar,env,stdio:['pipe','pipe','pipe']})
   execFileSync(process.execPath,[path.join(source,'scripts','verify-rc19-w4-historical-upgrade-inventory.mjs')],
     {cwd:source,env,stdio:['ignore','pipe','pipe']})
-  return {source,env}
+  return {source,env,sourceSha:opts.d08Canonical?D08_CANONICAL_SOURCE_SHA:SOURCE_SHA}
 }
 export function forwardCliArgs(source, cli, pg, execute) {
   if (!Number.isInteger(pg.port) || pg.port < 20000 || pg.port >= 50000 || pg.env.PGDATABASE !== 'rc19_w4_archive_forward') throw new RunnerGuardError('FORWARD_PRIVATE_TARGET_REQUIRED')
@@ -554,7 +561,8 @@ function enablePrivateCli(pg) {
   if (runPsqlScalar(pg.psql,pg.env,'SELECT pg_reload_conf();') !== 't') throw new RunnerGuardError('PRIVATE_HBA_RELOAD_FAILED')
   return password
 }
-export function summarizeForwardProcess(raw, exitCode) {
+export function summarizeForwardProcess(raw, exitCode, expectedForward=42) {
+  if(![42,43].includes(expectedForward))throw new RunnerGuardError('FORWARD_RESULT_CONTRACT_FAILED')
   let result
   try { result = JSON.parse(raw.stdout) } catch { result = null }
   if (exitCode === 0 && result?.ok === true) {
@@ -562,14 +570,14 @@ export function summarizeForwardProcess(raw, exitCode) {
         result.historical_exact_baseline?.full_row_and_array_bounds_match !== true ||
         result.historical_exact_baseline?.auth_metadata_match !== true ||
         !['EXACT_PRODUCTION_PHYSICAL_LAYOUT','VERIFIED_DUMP_RESTORE_COMPACT_LAYOUT'].includes(result.historical_exact_baseline?.auth_metadata_layout) ||
-        result.baseline_receipts_count !== 117 || result.candidate_migrations_count !== 42 ||
+        result.baseline_receipts_count !== 117 || result.candidate_migrations_count !== expectedForward ||
         result.historical_receipts_modified !== 0 || result.production_authorized !== false ||
         result.full_05_20 !== false ||
         !((result.mode === 'dry-run' && result.post_receipts_count === 117 && result.applied_canonical_receipts?.length === 0) ||
-          (result.mode === 'execute' && result.post_receipts_count === 159 && result.applied_canonical_receipts?.length === 42 && result.rls_verified_on_new_table === true))) {
+          (result.mode === 'execute' && result.post_receipts_count === 117+expectedForward && result.applied_canonical_receipts?.length === expectedForward && result.rls_verified_on_new_table === true))) {
       throw new RunnerGuardError('FORWARD_RESULT_CONTRACT_FAILED')
     }
-    return {mode:result.mode,baseline_receipts:117,forward_files:42,post_receipts:result.post_receipts_count,
+    return {mode:result.mode,baseline_receipts:117,forward_files:expectedForward,post_receipts:result.post_receipts_count,
       historical_receipts_modified:0,exact_baseline_match:true,auth_metadata_match_before:true,
       auth_metadata_layout:result.historical_exact_baseline.auth_metadata_layout,
       auth_physical_hash_match:result.historical_exact_baseline.auth_physical_hash_match,
@@ -601,7 +609,7 @@ async function runForwardCli(opts, staged, pg, password, execute) {
   const capture=out=>chunk=>{bytes+=chunk.length;if(bytes>20*1024*1024)child.kill('SIGKILL');else out.push(chunk)}
   child.stdout.on('data',capture(stdout));child.stderr.on('data',capture(stderr))
   const exitCode = await new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',resolve)})
-  return summarizeForwardProcess({stdout:Buffer.concat(stdout).toString('utf8'),stderr:Buffer.concat(stderr).toString('utf8')},exitCode)
+  return summarizeForwardProcess({stdout:Buffer.concat(stdout).toString('utf8'),stderr:Buffer.concat(stderr).toString('utf8')},exitCode,opts.d08Canonical?43:42)
 }
 // CLI progress output is not authoritative on a failed transaction. Derive
 // the first missing version from the exact ordered ledger, not log order.
@@ -853,11 +861,11 @@ async function exactRecoveryState(staged,pg) {
   const helper=await import(path.join(staged.source,'scripts','rc19-w4-historical-forward-plan.mjs'))
   return JSON.parse(runPsqlScalar(pg.psql,{...pg.env,PGOPTIONS:helper.HISTORICAL_BASELINE_EXACT_PGOPTIONS},helper.HISTORICAL_BASELINE_EXACT_SQL))
 }
-export function assertPostForwardAuthState(baseline,forward,current=forward) {
+export function assertPostForwardAuthState(baseline,forward,current=forward,canonicalD08=false) {
   const auth=['auth_versions_count','auth_versions_sha256','auth_column_count','auth_columns_sha256']
   const ledger=['receipts','latest','full_row_json_sha256','full_row_dims_sha256']
   if(baseline?.receipts!==117||baseline.auth_versions_count!==85||baseline.auth_column_count!==275||
-     forward?.receipts!==159||forward.latest!=='20261202073805'||
+     forward?.receipts!==(canonicalD08?160:159)||forward.latest!==(canonicalD08?D08_CANONICAL_VERSION:'20261202073805')||
      ![baseline,forward,current].every(state=>state&&[...auth,...ledger].every(key=>key.endsWith('sha256')?/^[a-f0-9]{64}$/u.test(state[key]??''):state[key]!==undefined))||
      !auth.every(key=>baseline[key]===forward[key])||
      ![...auth,...ledger].every(key=>current[key]===forward[key]))
@@ -876,7 +884,7 @@ async function forwardMain() {
       ramRoot=mkdtempSync('/dev/shm/rc19-owner-forward-preflight-');chmodSync(ramRoot,0o700)
       stageSource(opts,ramRoot,ready.gitDir)
       if(opts.authAsset)stageAuthBinary(opts,ramRoot)
-      console.log(JSON.stringify({status:opts.d08?'D08_PREFLIGHT_PASS':opts.combined?'COMBINED_PREFLIGHT_PASS':opts.authAsset?'AUTH_PREFLIGHT_PASS':'FORWARD_PREFLIGHT_PASS',source_sha:SOURCE_SHA,cli_version:ready.cliVersion,archive_count:4,restore_executed:false,production_connected:false}))
+      console.log(JSON.stringify({status:opts.d08Canonical?'D08_CANONICAL_PREFLIGHT_PASS':opts.d08?'D08_PREFLIGHT_PASS':opts.combined?'COMBINED_PREFLIGHT_PASS':opts.authAsset?'AUTH_PREFLIGHT_PASS':'FORWARD_PREFLIGHT_PASS',source_sha:opts.d08Canonical?D08_CANONICAL_SOURCE_SHA:SOURCE_SHA,cli_version:ready.cliVersion,archive_count:4,restore_executed:false,production_connected:false}))
       return
     }
     passphrase=process.env.BACKUP_ENC_PASSPHRASE ?? ''
@@ -911,7 +919,7 @@ async function forwardMain() {
       return
     }
     let businessBefore,authBefore,exactBefore
-    if(opts.combined){
+    if(opts.combined||opts.d08Canonical){
       stage='combined_historical_business_snapshot'
       businessBefore=snapshotRecoveryTables(pg,RECOVERY_BASE_TABLES)
       authBefore=coreSnapshot(pg)
@@ -930,7 +938,7 @@ async function forwardMain() {
     stage='post_forward_independent_readback'
     const count=Number(runPsqlScalar(pg.psql,pg.env,'SELECT count(*) FROM supabase_migrations.schema_migrations;'))
     const latest=runPsqlScalar(pg.psql,pg.env,'SELECT max(version) FROM supabase_migrations.schema_migrations;')
-    if(count!==159||latest!=='20261202073805')throw new RunnerGuardError('FORWARD_POST_LEDGER_MISMATCH')
+    if(count!==(opts.d08Canonical?160:159)||latest!==(opts.d08Canonical?D08_CANONICAL_VERSION:'20261202073805'))throw new RunnerGuardError('FORWARD_POST_LEDGER_MISMATCH')
     summary.post_receipts=count;summary.latest=latest
     readPausedCron(pg)
     summary.expiry_job_registered_exactly_once=runPsqlScalar(pg.psql,pg.env,CRON_JOB_SQL)==='1'
@@ -954,6 +962,19 @@ async function forwardMain() {
       if(runPsqlScalar(pg.psql,pg.env,CRON_JOB_SQL)!=='1')throw new RunnerGuardError('LOCAL_CRON_EXPIRY_JOB_READBACK_FAILED')
       if(!summary.business_forward.all_match||!summary.business_after_auth.all_match)throw new RunnerGuardError('COMBINED_BUSINESS_PRESERVATION_MISMATCH')
       receipt={status:'SCOPED_COMBINED_POST_FORWARD_AUTH_PASS',stage:'complete',...summary}
+    }else if(opts.d08Canonical){
+      stage='d08_canonical_cli_catalog_and_business_readback'
+      const exactAfter=await exactRecoveryState(staged,pg)
+      assertPostForwardAuthState(exactBefore,exactAfter,exactAfter,true)
+      if(coreSnapshot(pg)!==authBefore)throw new RunnerGuardError('COMBINED_MIGRATION_CHANGED_HISTORICAL_AUTH_ROWS')
+      const parity=compareRecoverySnapshots(businessBefore,snapshotRecoveryTables(pg,RECOVERY_BASE_TABLES,businessBefore))
+      assertD08FinalCatalog(d08Catalog(pg))
+      if(!parity.all_match||parity.nonempty_tables<1||summary.forward.exact_forward_statement_receipts_verified!==true)
+        throw new RunnerGuardError('D08_CANONICAL_FORWARD_PARITY_MISMATCH')
+      summary.d08_canonical={status:'SCOPED_CANONICAL_CLI_PASS',version:D08_CANONICAL_VERSION,sha256:D08_PROPOSAL_SHA256,
+        historical_receipts:160,exact_statement_receipt_verified:true,rpc_acl_verified:true,auth_core_rows_unchanged:true,
+        business_forward:parity,full_D08:false,full_06_03:false,production_authorized:false}
+      receipt={status:'SCOPED_HISTORICAL_D08_CANONICAL_PASS',stage:'complete',...summary}
     }else if(opts.d08){
       stage='d08_historical_proposal_rollback_and_retry'
       await rehearseD08Proposal(staged,pg,d08Sql,summary)
@@ -980,8 +1001,8 @@ async function forwardMain() {
     const stopped=pg?pg.stop():!keepRam
     if(ramRoot&&stopped)rmSync(ramRoot,{recursive:true,force:true})
     if(receipt){
-      Object.assign(receipt,{schema:opts?.d08?'rc19-owner-d08-historical-proposal-rehearsal/v1':opts?.combined?'rc19-owner-combined-recovery-rehearsal/v1':opts?.authAsset?'rc19-owner-archive-auth-rehearsal/v1':'rc19-owner-archive-forward-rehearsal/v1',source_sha:SOURCE_SHA,generated_at_utc:new Date().toISOString(),
-        target:opts?.d08?'LOCAL_RAM_PG17_D08_PROPOSAL':opts?.combined?'LOCAL_RAM_PG17_COMBINED_RECOVERY':opts?.authAsset?'LOCAL_RAM_PG17_AUTH_ONLY':'LOCAL_RAM_PG17_FORWARD_ONLY',ram_drill_cleaned:Boolean(stopped&&(!ramRoot||!existsSync(ramRoot))),
+      Object.assign(receipt,{schema:opts?.d08Canonical?'rc19-owner-d08-historical-canonical-rehearsal/v1':opts?.d08?'rc19-owner-d08-historical-proposal-rehearsal/v1':opts?.combined?'rc19-owner-combined-recovery-rehearsal/v1':opts?.authAsset?'rc19-owner-archive-auth-rehearsal/v1':'rc19-owner-archive-forward-rehearsal/v1',source_sha:opts?.d08Canonical?D08_CANONICAL_SOURCE_SHA:SOURCE_SHA,generated_at_utc:new Date().toISOString(),
+        target:opts?.d08Canonical?'LOCAL_RAM_PG17_D08_CANONICAL':opts?.d08?'LOCAL_RAM_PG17_D08_PROPOSAL':opts?.combined?'LOCAL_RAM_PG17_COMBINED_RECOVERY':opts?.authAsset?'LOCAL_RAM_PG17_AUTH_ONLY':'LOCAL_RAM_PG17_FORWARD_ONLY',ram_drill_cleaned:Boolean(stopped&&(!ramRoot||!existsSync(ramRoot))),
         backup_executed:false,production_connected:false,storage_restore_repeated:false,credentials_included:false,
         managed_auth_runtime_compatibility:receipt.status==='SCOPED_COMBINED_POST_FORWARD_AUTH_PASS'&&stopped?'SCOPED_POST_FORWARD_AUTH_PASS':receipt.status==='SCOPED_HISTORICAL_AUTH_PASS'&&stopped?'SCOPED_HISTORICAL_BASELINE_AUTH_PASS':'NOT_VERIFIED',...(opts?.authAsset?{application_forward_repeated:opts.combined&&receipt.forward?.mode==='execute',post_forward_auth_verified:opts.combined&&receipt.post_forward_auth_runtime_pass===true&&stopped,full_business_recovery_verified:false,application_rollback_runtime_verified:false}:{}),full_recovery_gate_pass:false,full_05_20:false,full_rollback_pass:false})
       if(!receipt.ram_drill_cleaned){receipt.status='FAIL';receipt.diagnostic_code='LOCAL_POSTGRES_STOP_FAILED_RAM_RETAINED';receipt.managed_auth_runtime_compatibility='NOT_VERIFIED';if(opts?.authAsset)receipt.post_forward_auth_verified=false}
@@ -989,7 +1010,7 @@ async function forwardMain() {
       if(opts&&!opts.checkOnly)writeFileSync(opts.receipt,JSON.stringify(receipt,null,2)+'\n',{flag:'wx',mode:0o600})
       const {auth_column_digests, ...consoleReceipt}=receipt
       console.log(JSON.stringify({...consoleReceipt,...(auth_column_digests?{auth_column_digests_saved:auth_column_digests.length}: {})}))
-      if(!['SCOPED_HISTORICAL_FORWARD_PASS','SCOPED_HISTORICAL_AUTH_PASS','SCOPED_COMBINED_POST_FORWARD_AUTH_PASS','SCOPED_HISTORICAL_D08_PROPOSAL_PASS'].includes(receipt.status))process.exitCode=1
+      if(!['SCOPED_HISTORICAL_FORWARD_PASS','SCOPED_HISTORICAL_AUTH_PASS','SCOPED_COMBINED_POST_FORWARD_AUTH_PASS','SCOPED_HISTORICAL_D08_PROPOSAL_PASS','SCOPED_HISTORICAL_D08_CANONICAL_PASS'].includes(receipt.status))process.exitCode=1
     }
   }
 }
