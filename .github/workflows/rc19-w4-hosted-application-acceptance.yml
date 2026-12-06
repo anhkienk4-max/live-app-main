@@ -2102,7 +2102,7 @@ jobs:
               echo "::error::A targeted browser selector is allowed only in the separately requested diagnostic mode"; exit 1;
             }
             case "$REQUESTED_BROWSER_GREP" in
-              'SWAP-01|SWAP-03|SWAP-04'|'D01|D02'|'D03|D08'|'D06'|'D08'|'D04'|'D04|D05'|'D04-MANAGER'|'D08-DETAIL'|'D07-D09-PRIVACY'|'D04-MANAGER|D07-D09-PRIVACY'|'D07 & D09|D07-D09-PRIVACY'|'D11'|'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11'|'WAN_DISABLED_ONLY') ;;
+              'SWAP-01|SWAP-03|SWAP-04'|'D01|D02'|'D03|D08'|'D06'|'D08'|'D04'|'D04|D05'|'D04-MANAGER'|'D08-DETAIL'|'D08-ARRIVAL-UI'|'D07-D09-PRIVACY'|'D04-MANAGER|D07-D09-PRIVACY'|'D07 & D09|D07-D09-PRIVACY'|'D11'|'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11'|'WAN_DISABLED_ONLY') ;;
               *) echo "::error::Browser selector is outside the reviewed diagnostic allowlist"; exit 1 ;;
             esac
             export RC19_W4_BROWSER_GREP="$REQUESTED_BROWSER_GREP"
@@ -2490,6 +2490,23 @@ jobs:
                 "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d07-d09-privacy-target.json"
               mv "$RUNNER_TEMP/rc19-w4-app-artifact/d07-d09-privacy-target.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
               [[ "$privacy_status" == "SCOPED_PASS" ]] || exit 1
+            fi
+            if [[ "$REQUESTED_BROWSER_GREP" == 'D08-ARRIVAL-UI' ]]; then
+              arrival_ui_status="FAIL"
+              if jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" '
+                .application_sha==$sha and .runtime_database_marker==$marker and
+                .database_binding.runtime_marker_match==true and .database_binding.application_target_match==true and
+                .browser_uat.ran==true and .browser_uat.passed==true and .browser_uat.authenticated==true and
+                .browser_uat.expected==1 and .browser_uat.failed==0 and .browser_uat.skipped==0 and .browser_uat.flaky==0 and
+                ([.browser_cases[].case_id]|sort)==["D08-ARRIVAL-UI"] and
+                all(.browser_cases[];.status=="PASS" and .actor.role=="admin" and .browser_interaction.authenticated==true and
+                  .browser_interaction.interaction_count>=8 and .database_readback.status=="passed" and .database_readback.matches_expected==true and
+                  .database_readback.fixture_identity.ops_minutes==11 and .database_readback.fixture_identity.zalo_minutes==7 and
+                  .database_readback.fixture_identity.version==4 and .database_readback.fixture_identity.source=="zalo_evidence")
+              ' "$report" >/dev/null; then arrival_ui_status="SCOPED_PASS"; fi
+              jq --arg status "$arrival_ui_status" '.steps.target_browser={status:$status,required_cases:["D08-ARRIVAL-UI"],full_06_03:false,scope:"Actual authenticated OPS/Zalo selection and persisted source verification with independent PG readback"}' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d08-arrival-ui.json"
+              mv "$RUNNER_TEMP/rc19-w4-app-artifact/d08-arrival-ui.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+              [[ "$arrival_ui_status" == "SCOPED_PASS" ]] || exit 1
             fi
             if [[ "$REQUESTED_BROWSER_GREP" == 'D08-DETAIL' ]]; then
               detail_status="FAIL"

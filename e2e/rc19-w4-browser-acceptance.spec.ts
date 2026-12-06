@@ -88,6 +88,7 @@ export interface SharedFixtures {
     missingAssignmentRejected: boolean
   }
   d08Detail?: { original: { id: string; name: string }; replacement: { id: string; name: string }; support: { id: string; name: string }; originalIds: string[]; supportIds: string[] }
+  d08ArrivalUi?: { eventId:string; opsArrival:string; zaloArrival:string; zaloLocal:string; evidenceRef:string }
   d04Manager?: { shiftId: string; businessDate: string; assignmentId: string; staffId: string; segmentId: string; observedLocal: string }
   d04Overnight?: {
     shiftId: string
@@ -291,6 +292,14 @@ function initializeCases() {
       status: isRequiredAcceptanceMode ? 'BLOCKED' : 'NOT RUN',
     },
     {
+      case_id: 'D08-ARRIVAL-UI',
+      actor: 'Admin',
+      expected: 'Actual manager UI selects distinct OPS and Zalo evidence, then reloads the persisted result.',
+      actual: 'Awaiting authenticated execution.',
+      evidence_scope: 'Browser source selection and independent PostgreSQL readback',
+      status: 'NOT RUN',
+    },
+    {
       case_id: 'D04-MANAGER',
       actor: 'Admin',
       expected: 'Record, confirm, correct and reject a standalone incident through Note ca UI with persisted revision identity.',
@@ -442,7 +451,7 @@ function initializeCases() {
 }
 
 function caseIdFromTitle(title: string) {
-  return title.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D04-MANAGER|D08-DETAIL|D07-D09-PRIVACY|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1] ?? title.slice(0, 100)
+  return title.match(/^(BROWSER-[A-Z0-9-]+|CALENDAR-[A-Z0-9-]+|SWAP-\d+|D04-MANAGER|D08-ARRIVAL-UI|D08-DETAIL|D07-D09-PRIVACY|D\d+(?:\/D\d+|\s*&\s*D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+|REPORT-[A-Z0-9-]+)/u)?.[1] ?? title.slice(0, 100)
 }
 
 function routePath(value: string) {
@@ -580,7 +589,7 @@ test.afterEach(async ({ page }, testInfo) => {
     })
   }
   if (testInfo.status === 'failed' || testInfo.status === 'timedOut' || testInfo.status === 'interrupted') {
-    const match = testInfo.title.match(/^(SWAP-\d+|D04-MANAGER|D08-DETAIL|D07-D09-PRIVACY|D\d+(?:\/D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+)/)
+    const match = testInfo.title.match(/^(SWAP-\d+|D04-MANAGER|D08-ARRIVAL-UI|D08-DETAIL|D07-D09-PRIVACY|D\d+(?:\/D\d+)?|L\d+(?:\/L\d+)?|ATT-\d+|PAY-\d+|RESPONSIVE-[A-Z]+)/)
     if (match) {
       const caseId = match[1]
       recordCaseResult(
@@ -2640,6 +2649,119 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       expect(restored.ids).toEqual(original.ids)
       if(activeObservation)activeObservation.fixtureIdentity={original_staff_id:f.original.id,replacement_staff_id:f.replacement.id,support_staff_id:f.support.id,original_ids:original.ids.join(','),replacement_ids:replacement.ids.join(','),support_ids:support.ids.join(','),restored_ids:restored.ids.join(',')}
       recordCaseResult('D08-DETAIL','PASS','Actual Staff Detail A/B/C/A with authenticated canonical RPC, correct pending/confirmed badges and exact original IDs.')
+    })
+  })
+
+  test('D08-ARRIVAL-UI: manager chooses OPS then Zalo evidence and persists exact verified minutes', async ({ browser }) => {
+    test.setTimeout(240_000)
+    await withAuthenticatedRole(browser, 'admin', async (page, context) => {
+      const f=SYNTHETIC_FIXTURES.d04Manager!, a=SYNTHETIC_FIXTURES.d08ArrivalUi!
+      expect(f&&a,'D08 exact isolated browser fixture required').toBeTruthy()
+      const open=async (p:Page)=>{
+        await p.goto(`/calendar?tab=calendar&calendar_view=month&calendar_date=${f.businessDate}`,{waitUntil:'domcontentloaded'})
+        const detail=await openFullShiftDetail(p,f.shiftId)
+        await detail.getByTestId('tab-operational-notes').click()
+        const panel=detail.getByTestId('standalone-incident-panel')
+        await expect(panel.getByLabel('Nhân sự / assignment')).toBeVisible({timeout:20_000})
+        return panel
+      }
+      const panel=await open(page)
+      await panel.getByLabel('Nhân sự / assignment').selectOption(f.assignmentId)
+      await panel.getByLabel('Loại sự kiện').selectOption('late')
+      await panel.getByLabel('Thời điểm quan sát (giờ Việt Nam)').fill(f.observedLocal)
+      await panel.getByLabel('Mô tả sự kiện').fill('D08 UI synthetic observed late')
+      const mutate=async(button:string,action:string,version:number)=>{
+        const responsePromise=page.waitForResponse(r=>r.url().includes('/rest/v1/rpc/mutate_staff_incident_v1')&&r.request().method()==='POST'&&r.request().postDataJSON()?.p_action===action&&r.request().postDataJSON()?.p_shift_id===f.shiftId)
+        await panel.getByRole('button',{name:button,exact:true}).click()
+        const r=await responsePromise
+        expect(r.status()).toBe(200)
+        const body=await r.json()
+        expect(body.incident.shift_id).toBe(f.shiftId)
+        expect(body.incident.original_registration_id).toBe(f.assignmentId)
+        expect(body.incident.version).toBe(version)
+        expect(body.incident.verified_late_minutes).toBeNull()
+        await expect(panel.getByTestId(`standalone-incident-item-${body.incident.id}`).filter({hasText:`v${version}`})).toBeVisible()
+        recordObservedUiAction()
+        return body
+      }
+      const created=await mutate('Ghi nhận chờ duyệt','record',1)
+      const incidentId=created.incident.id
+      const row=panel.getByTestId(`standalone-incident-item-${incidentId}`)
+      await row.click()
+      await panel.getByLabel('Lý do duyệt / hiệu chỉnh').fill('D08 UI synthetic confirmation')
+      const confirmed=await mutate('Xác nhận','confirm',2)
+      expect(confirmed.incident.id).toBe(incidentId)
+      await expect(row).toContainText('Chưa xác minh phút trễ')
+      const loadSources=async(p:Page,container:typeof panel,version:number)=>{
+        const responsePromise=p.waitForResponse(r=>r.url().includes('/rest/v1/rpc/get_staff_incident_arrival_sources_v1')&&r.request().method()==='POST'&&r.request().postDataJSON()?.p_incident_id===incidentId)
+        await container.getByRole('button',{name:'Tải nguồn xác minh',exact:true}).click()
+        const response=await responsePromise
+        expect(response.status()).toBe(200)
+        const body=await response.json()
+        expect(body.incident_id).toBe(incidentId)
+        expect(body.version).toBe(version)
+        expect(body.ops_check_in.event_id).toBe(a.eventId)
+        expect(Date.parse(body.ops_check_in.recorded_at)).toBe(Date.parse(a.opsArrival))
+        await expect(container.getByTestId('incident-arrival-source')).toBeVisible()
+        recordObservedUiAction()
+        return body
+      }
+      const verify=async(source:'ops_check_in'|'zalo_evidence',version:number,minutes:number)=>{
+        await panel.getByTestId('incident-arrival-source').selectOption(source)
+        if(source==='zalo_evidence'){
+          await panel.getByLabel('Giờ có mặt được xác minh (giờ Việt Nam)').fill(a.zaloLocal)
+          await panel.getByLabel('Mã tham chiếu bằng chứng').fill(a.evidenceRef)
+        }
+        await panel.getByLabel('Lý do và xác nhận nguồn').fill('D08 UI synthetic source verification '+source)
+        const responsePromise=page.waitForResponse(r=>r.url().includes('/rest/v1/rpc/verify_staff_incident_lateness_v1')&&r.request().method()==='POST'&&r.request().postDataJSON()?.p_incident_id===incidentId)
+        await panel.getByRole('button',{name:'Xác nhận nguồn và tính phút trễ',exact:true}).click()
+        const response=await responsePromise
+        const payload=response.request().postDataJSON()
+        expect(response.status()).toBe(200)
+        expect(payload.p_shift_id).toBe(f.shiftId)
+        expect(payload.p_expected_version).toBe(version-1)
+        expect(payload.p_source).toBe(source)
+        expect(payload.p_ops_event_id).toBe(source==='ops_check_in'?a.eventId:null)
+        expect(payload.p_evidence_ref).toBe(source==='zalo_evidence'?a.evidenceRef:null)
+        expect(payload.p_zalo_arrival_at).toBe(source==='zalo_evidence'?a.zaloArrival:null)
+        const saved=await response.json()
+        expect(saved.incident_id).toBe(incidentId)
+        expect(saved.version).toBe(version)
+        expect(saved.replayed).toBe(false)
+        expect(saved.verification.source).toBe(source)
+        expect(saved.verification.verified_late_minutes).toBe(minutes)
+        expect(saved.verification.ops_event_id).toBe(payload.p_ops_event_id)
+        expect(saved.verification.evidence_ref).toBe(payload.p_evidence_ref)
+        expect(Date.parse(saved.verification.arrival_at)).toBe(Date.parse(source==='ops_check_in'?a.opsArrival:a.zaloArrival))
+        await expect(row).toContainText(`${minutes} phút`,{timeout:20_000})
+        await expect(row).toContainText(`confirmed · v${version}`)
+        await expect(panel.getByTestId('standalone-incident-error')).toHaveCount(0)
+        recordObservedUiAction()
+        return saved
+      }
+      expect((await loadSources(page,panel,2)).verification).toBeNull()
+      await verify('ops_check_in',3,11)
+      const first=await loadSources(page,panel,3)
+      expect(first.verification.source).toBe('ops_check_in')
+      expect(first.verification.verified_late_minutes).toBe(11)
+      await verify('zalo_evidence',4,7)
+      const fresh=await context.newPage()
+      observePage(fresh)
+      try{
+        const reopened=await open(fresh)
+        const persisted=reopened.getByTestId(`standalone-incident-item-${incidentId}`)
+        await expect(persisted).toContainText('7 phút')
+        await expect(persisted).toContainText('confirmed · v4')
+        await persisted.click()
+        const readback=await loadSources(fresh,reopened,4)
+        expect(readback.verification.source).toBe('zalo_evidence')
+        expect(readback.verification.evidence_ref).toBe(a.evidenceRef)
+        expect(readback.verification.verified_late_minutes).toBe(7)
+        await expect(reopened.getByTestId('incident-arrival-verification')).toContainText('Đã xác minh: 7 phút (Zalo)')
+        recordObservedUiAction()
+      }finally{await fresh.close()}
+      if(activeObservation)activeObservation.fixtureIdentity={shift_id:f.shiftId,assignment_id:f.assignmentId,incident_id:incidentId,ops_event_id:a.eventId,ops_minutes:11,zalo_minutes:7,version:4,source:'zalo_evidence'}
+      recordCaseResult('D08-ARRIVAL-UI','PASS','Actual source selection OPS 11 then Zalo 7, exact RPC payload and reload readback.')
     })
   })
 

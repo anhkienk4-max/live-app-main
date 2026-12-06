@@ -10,6 +10,7 @@ export function resolveBrowserAcceptanceGrep(selector) {
     D04: ['D04'],
     'D04|D05': ['D04', 'D05'],
     D08: ['D08'],
+    'D08-ARRIVAL-UI': ['D08-ARRIVAL-UI'],
     'D03|D08': ['D03', 'D08', 'D08-DETAIL'],
     'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11': ["D01","D02","D03","D04","D04-MANAGER","D05","D06","D07 & D09","D07-D09-PRIVACY","D08","D08-DETAIL","D10","D11"],
   }

@@ -163,3 +163,12 @@ test('closing-case selectors are exact and cannot match similarly named cases', 
     }
   }
 })
+
+
+test('D08 arrival UI selector matches only the new source selection case',()=>{
+  const grep=new RegExp(resolveBrowserAcceptanceGrep('D08-ARRIVAL-UI'),'u')
+  assert.equal(grep.test('D08-ARRIVAL-UI: source selection'),true)
+  assert.equal(grep.test('D08: monthly summary'),false)
+  assert.equal(grep.test('D08-DETAIL: staff history'),false)
+  assert.equal(new RegExp(resolveBrowserAcceptanceGrep('D08'),'u').test('D08-ARRIVAL-UI: source selection'),false)
+})
