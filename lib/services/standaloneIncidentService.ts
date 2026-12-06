@@ -35,6 +35,34 @@ export type IncidentArrivalRequest={
   p_shift_id:string;p_incident_id:string;p_expected_version:number;p_source:'ops_check_in'|'zalo_evidence';
   p_ops_event_id:string|null;p_zalo_arrival_at:string|null;p_evidence_ref:string|null;p_reason:string;p_idempotency_key:string
 }
+type IncidentArrivalReceipt = {
+  incident_id:string;version:number;verification:z.infer<typeof arrivalVerification>;replayed:boolean
+}
+
+// Do not present a successful verification when the RPC receipt belongs to a
+// different arrival event or evidence record. The server remains authoritative.
+export function assertIncidentArrivalReceiptMatches(request:IncidentArrivalRequest, result:IncidentArrivalReceipt):void {
+  const verification = result.verification
+  const sourceMatches = verification.source === request.p_source
+    && (request.p_source === 'ops_check_in'
+      ? request.p_ops_event_id !== null
+        && verification.ops_event_id === request.p_ops_event_id
+        && verification.evidence_ref === null
+        && request.p_zalo_arrival_at === null
+        && request.p_evidence_ref === null
+      : request.p_ops_event_id === null
+        && verification.ops_event_id === null
+        && typeof request.p_zalo_arrival_at === 'string'
+        && Number.isFinite(Date.parse(request.p_zalo_arrival_at))
+        && Date.parse(verification.arrival_at) === Date.parse(request.p_zalo_arrival_at)
+        && typeof request.p_evidence_ref === 'string'
+        && request.p_evidence_ref.trim().length > 0
+        && verification.evidence_ref === request.p_evidence_ref.trim())
+  if (result.incident_id !== request.p_incident_id
+    || result.version !== request.p_expected_version + 1
+    || !sourceMatches) throw new Error('INCIDENT_RECEIPT_MISMATCH')
+}
+
 function client() {
   if(getAuthMode()!=='supabase') throw new Error('INCIDENT_WORKFLOW_UNAVAILABLE')
   return createClient()
@@ -54,6 +82,9 @@ export function extractStandaloneIncidentErrorCode(
 export function mapStandaloneIncidentError(error: unknown, isVi = true): string {
   const raw = error instanceof Error ? error.message : String(error ?? '')
   const code = raw.toUpperCase()
+  if (code.includes('INCIDENT_RECEIPT_MISMATCH')) return isVi
+    ? 'Phản hồi lưu không khớp yêu cầu. Vui lòng tải lại sự cố để kiểm tra trước khi thử lại.'
+    : 'The saved receipt does not match the request. Reload the incident before retrying.'
   if (code.includes('VERSION') || code.includes('CONFLICT') || code.includes('STALE')) {
     return isVi
       ? 'Xung đột phiên bản: sự cố đã được cập nhật trước đó. Vui lòng tải lại trước khi thao tác.'
@@ -69,7 +100,7 @@ export function mapStandaloneIncidentError(error: unknown, isVi = true): string 
       ? 'Đã tồn tại bản ghi sự cố trùng cho phân công này.'
       : 'An incident record already exists for this assignment.'
   }
-  if (code.includes('SCOPE') || code.includes('42501') || code.includes('UNAUTHORIZED') || code.includes('FORBIDDEN') || code.includes('DENIED')) {
+  if (code.includes('INCIDENT_MANAGER_REQUIRED') || code.includes('SCOPE') || code.includes('42501') || code.includes('UNAUTHORIZED') || code.includes('FORBIDDEN') || code.includes('DENIED')) {
     return isVi
       ? 'Không có quyền hoặc sai phạm vi Brand/Agency cho thao tác sự cố này.'
       : 'You lack permission or Brand/Agency scope for this incident action.'
@@ -98,8 +129,7 @@ export const standaloneIncidentService = {
     const {data,error}=await client().rpc('verify_staff_incident_lateness_v1',request)
     if(error)throw new Error(extractStandaloneIncidentErrorCode(error,'INCIDENT_ARRIVAL_WRITE_FAILED'))
     const result=z.object({incident_id:z.string().uuid(),version:z.number().int().positive(),verification:arrivalVerification,replayed:z.boolean()}).parse(data)
-    if(result.incident_id!==request.p_incident_id||result.version!==request.p_expected_version+1
-      ||result.verification.source!==request.p_source)throw new Error('INCIDENT_RECEIPT_MISMATCH')
+    assertIncidentArrivalReceiptMatches(request,result)
     return result
   },
   async list(shiftId:string):Promise<StandaloneIncident[]> {

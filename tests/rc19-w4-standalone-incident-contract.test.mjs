@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import {
+  assertIncidentArrivalReceiptMatches,
   extractStandaloneIncidentErrorCode,
   mapStandaloneIncidentError,
 } from '@/lib/services/standaloneIncidentService'
@@ -50,4 +51,38 @@ test('scope changes remount summary and invalidate in-flight responses', () => {
   assert.match(workforcePanelSource, /WorkforceIncidentSummaryPanelContent key=\{scopeKey\}/u)
   assert.match(workforcePanelSource, /return \(\) => \{ requestSeqRef\.current \+= 1 \}/u)
   assert.doesNotMatch(workforcePanelSource, /setLoadError\(err\.message/u)
+})
+
+test('verified arrival receipt binds the exact selected OPS or Zalo evidence, including idempotent replay', () => {
+  const ops = {p_incident_id:'incident-a',p_expected_version:2,p_source:'ops_check_in',
+    p_ops_event_id:'event-a',p_zalo_arrival_at:null,p_evidence_ref:null}
+  const receipt = {incident_id:'incident-a',version:3,replayed:false,
+    verification:{source:'ops_check_in',ops_event_id:'event-a',evidence_ref:null,arrival_at:'2026-12-06T12:00:00Z'}}
+  const zalo = {...ops,p_source:'zalo_evidence',p_ops_event_id:null,
+    p_zalo_arrival_at:'2026-12-06T19:00:00+07:00',p_evidence_ref:' msg-a '}
+  const zr = {...receipt,verification:{source:'zalo_evidence',ops_event_id:null,
+    evidence_ref:'msg-a',arrival_at:'2026-12-06T12:00:00.000Z'}}
+  const changed = (r,fields) => ({...r,verification:{...r.verification,...fields}})
+  const cases = [
+    ['ops exact',ops,receipt,true],
+    ['ops replay',ops,{...receipt,replayed:true},true],
+    ['ops foreign event',ops,changed(receipt,{ops_event_id:'event-b'}),false],
+    ['ops unexpected private ref',ops,changed(receipt,{evidence_ref:'unexpected'}),false],
+    ['ops wrong incident',ops,{...receipt,incident_id:'incident-b'},false],
+    ['ops stale version',ops,{...receipt,version:2},false],
+    ['ops wrong source',ops,zr,false],
+    ['zalo offset normalization',zalo,zr,true],
+    ['zalo foreign ref',zalo,changed(zr,{evidence_ref:'msg-b'}),false],
+    ['zalo foreign timestamp',zalo,changed(zr,{arrival_at:'2026-12-06T12:01:00Z'}),false],
+    ['zalo foreign event',zalo,changed(zr,{ops_event_id:'event-a'}),false],
+    ['zalo invalid timestamp',{...zalo,p_zalo_arrival_at:'invalid'},zr,false],
+    ['zalo blank evidence',{...zalo,p_evidence_ref:' '},changed(zr,{evidence_ref:''}),false],
+    ['ops conflicting input',{...ops,p_evidence_ref:'msg-a'},receipt,false],
+  ]
+  for (const [name, request, saved, accepted] of cases) {
+    if (accepted) assert.doesNotThrow(() => assertIncidentArrivalReceiptMatches(request, saved), name)
+    else assert.throws(() => assertIncidentArrivalReceiptMatches(request, saved), /INCIDENT_RECEIPT_MISMATCH/u, name)
+  }
+  assert.match(mapStandaloneIncidentError(new Error('INCIDENT_RECEIPT_MISMATCH'), true), /tải lại/u)
+  assert.match(mapStandaloneIncidentError(new Error('INCIDENT_MANAGER_REQUIRED'), true), /phạm vi Brand\/Agency/u)
 })
