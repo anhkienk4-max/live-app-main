@@ -1,10 +1,10 @@
 {
   "application_sha": "e62e348a19f4352714e2e1f3a116c30fd9fd87b3",
-  "harness_sha": "9cc3c9af936ed2f18c17d83685e66b78f61530f0",
+  "harness_sha": "5253fb56c02fbd321c5fdbdb48eea3b79377cfa0",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "d03-confirmed-classification-20261206",
+  "diagnostic_batch": "d07-d09-historical-browser-export-20261206",
   "browser_grep": "",
   "wan_disabled_uat": false,
   "reviewed": true,
-  "targeted_batch": "D03_CLASSIFICATION_ONLY"
+  "targeted_batch": "REPORT_NOTE_BROWSER_EXPORT_ONLY"
 }
