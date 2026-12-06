@@ -1,0 +1,274 @@
+{
+  "schema": "rc19-w4-swap-recovery-runtime-receipt/v1",
+  "status": "SCOPED_PASS",
+  "run_id": 46592170494,
+  "artifact_id": 15459393953,
+  "artifact_sha256": "f78a13c105b4525e95c6f3bef021028e71c1d7af2b5c0fa751ea25d4ee70525b",
+  "application_sha": "d4c493cd5b7a943718c3a27d7279d836a9853876",
+  "harness_sha": "67b08af47ec5a5df297f0e25b418c6318fddfc18",
+  "caller_sha": "417ecfd8e7b5712ede4b1052dc82625f70aa3ec8",
+  "runtime_marker": "RC19_W4_APPLICATION_46592170494_1",
+  "module_sha256": "1d7ccc261cff1097e5d73f51166474225fcceabd14cc9ced4b52dea609ced886",
+  "fixture_helper_sha256": "5338b433573d521fa9ff173280ecd68c7c741e72241a32f5bc7cfa774e3a699f",
+  "schedule_helper_sha256": "c360268e692841f28d77ff5c4bc2415603d9dc64d5db581d5bb2679a1116e26e",
+  "fixture": {
+    "shift_id": "d9dd7187-9a44-4412-b9c2-d59697ba0e90",
+    "source_registration_id": "6b7bcf91-f58d-47d8-bc8b-86cdd488f29d",
+    "staffing_segment_id": "1b347517-79da-4afe-af04-466c4ac62b5d",
+    "agency_id": "5e35cf49-ea67-46fc-a6ee-f2ea8840ed92",
+    "schedule": {
+      "business_date": "2026-12-02",
+      "start_at": "2026-12-02T00:00:00.000Z",
+      "end_at": "2026-12-02T01:00:00.000Z",
+      "membership_effective_from": "2026-11-30T17:00:00.000Z"
+    },
+    "memberships": [
+      {
+        "business_user_id": "tpay_88ced8160c05435b9ce0aca4",
+        "agency_id": "5e35cf49-ea67-46fc-a6ee-f2ea8840ed92",
+        "effective_from": "2026-11-30T17:00:00+00:00",
+        "status": "active"
+      },
+      {
+        "business_user_id": "tpay_c90b0b8050ba4809ae402501",
+        "agency_id": "5e35cf49-ea67-46fc-a6ee-f2ea8840ed92",
+        "effective_from": "2026-11-30T17:00:00+00:00",
+        "status": "active"
+      },
+      {
+        "business_user_id": "tpay_f8a9dbf19ebf4c889c20dcd9",
+        "agency_id": "5e35cf49-ea67-46fc-a6ee-f2ea8840ed92",
+        "effective_from": "2026-11-30T17:00:00+00:00",
+        "status": "active"
+      }
+    ]
+  },
+  "evidence_scope": [
+    "actual_GoTrue",
+    "authenticated_RPC",
+    "independent_PostgreSQL_17_readback"
+  ],
+  "retired_rpc_privileges": [
+    {
+      "signature": "public.approve_shift_swap_request(text,text,integer)",
+      "can_execute": false
+    },
+    {
+      "signature": "public.approve_shift_swap_request(text,text)",
+      "can_execute": false
+    },
+    {
+      "signature": "public.cancel_own_shift_swap_request(text,text,integer)",
+      "can_execute": false
+    },
+    {
+      "signature": "public.cancel_own_shift_swap_request(text,text)",
+      "can_execute": false
+    },
+    {
+      "signature": "public.create_shift_swap_request(text,text,text,text,text,text,text)",
+      "can_execute": false
+    },
+    {
+      "signature": "public.reject_shift_swap_request(text,text,integer)",
+      "can_execute": false
+    },
+    {
+      "signature": "public.reject_shift_swap_request(text,text)",
+      "can_execute": false
+    },
+    {
+      "signature": "public.respond_shift_swap_request(text,text,text,integer)",
+      "can_execute": false
+    },
+    {
+      "signature": "public.respond_shift_swap_request(text,text,text)",
+      "can_execute": false
+    }
+  ],
+  "legacy_denials": [
+    {
+      "rpc": "create_shift_swap_request",
+      "status": "PASS",
+      "actor_id": "tpay_c90b0b8050ba4809ae402501",
+      "auth_user_id": "bc9254f8-942a-49d9-8f35-a7e2251657fd",
+      "sqlstate": "42501",
+      "before_sha256": "dd99b3c2759f31a29cf9edf7e7635f87e490ab82c1e0d38191d131a686f04afc",
+      "after_sha256": "dd99b3c2759f31a29cf9edf7e7635f87e490ab82c1e0d38191d131a686f04afc"
+    },
+    {
+      "rpc": "cancel_own_shift_swap_request",
+      "status": "PASS",
+      "actor_id": "tpay_c90b0b8050ba4809ae402501",
+      "auth_user_id": "bc9254f8-942a-49d9-8f35-a7e2251657fd",
+      "sqlstate": "42501",
+      "before_sha256": "3d86f31b1dcffd94f9e332c10614bde77f57635db25abf38818b3837f262154a",
+      "after_sha256": "3d86f31b1dcffd94f9e332c10614bde77f57635db25abf38818b3837f262154a"
+    },
+    {
+      "rpc": "respond_shift_swap_request",
+      "status": "PASS",
+      "actor_id": "tpay_88ced8160c05435b9ce0aca4",
+      "auth_user_id": "d8c21693-1d55-4168-b49b-39490a0b6ee9",
+      "sqlstate": "42501",
+      "before_sha256": "3d86f31b1dcffd94f9e332c10614bde77f57635db25abf38818b3837f262154a",
+      "after_sha256": "3d86f31b1dcffd94f9e332c10614bde77f57635db25abf38818b3837f262154a"
+    },
+    {
+      "rpc": "reject_shift_swap_request",
+      "status": "PASS",
+      "actor_id": "tpay_f8a9dbf19ebf4c889c20dcd9",
+      "auth_user_id": "99e06537-3f87-4342-b0f8-760f34ac0152",
+      "sqlstate": "42501",
+      "before_sha256": "af69609e989f3b600e2b9056e8e84ebb5261ed0fc55ca2dfe4566d34da16d1ba",
+      "after_sha256": "af69609e989f3b600e2b9056e8e84ebb5261ed0fc55ca2dfe4566d34da16d1ba"
+    },
+    {
+      "rpc": "approve_shift_swap_request",
+      "status": "PASS",
+      "actor_id": "tpay_f8a9dbf19ebf4c889c20dcd9",
+      "auth_user_id": "99e06537-3f87-4342-b0f8-760f34ac0152",
+      "sqlstate": "42501",
+      "before_sha256": "af69609e989f3b600e2b9056e8e84ebb5261ed0fc55ca2dfe4566d34da16d1ba",
+      "after_sha256": "af69609e989f3b600e2b9056e8e84ebb5261ed0fc55ca2dfe4566d34da16d1ba"
+    }
+  ],
+  "expected": {
+    "request_count": 1,
+    "status": "completed",
+    "source_registration": "cancelled",
+    "recipient_registrations": 1,
+    "receipts": 3,
+    "replay_mutation": false
+  },
+  "actual": {
+    "request_count": 1,
+    "status": "completed",
+    "source_registration": "cancelled",
+    "recipient_registrations": 1,
+    "receipts": 3,
+    "replay_mutation": false
+  },
+  "current_client": {
+    "status": "PASS",
+    "request_id": "869f4764-70eb-47e4-8086-df96948cccc0",
+    "receipt_count": 3,
+    "actor_id": "tpay_f8a9dbf19ebf4c889c20dcd9",
+    "idempotency_key": "5e3dba75-66ac-474a-92ec-09f7ca36e856",
+    "expected_version": 3,
+    "replay_unchanged": true,
+    "readback_sha256": "6e179f6eac2872fa9cd88507d5a0de3c04b3300813d95fe29703918578cdb661"
+  },
+  "postgres_roster": [
+    {
+      "id": "50ef0832-0946-496c-81a6-72eb1296a117",
+      "source": "manual_assignment",
+      "status": "approved",
+      "user_id": "tpay_88ced8160c05435b9ce0aca4",
+      "version": 1,
+      "shift_id": "d9dd7187-9a44-4412-b9c2-d59697ba0e90",
+      "created_at": "2026-12-01T06:43:20.192705+00:00",
+      "updated_at": "2026-12-01T06:43:20.192705+00:00",
+      "reviewed_at": "2026-12-01T06:43:20.192705+00:00",
+      "reviewed_by": "tpay_f8a9dbf19ebf4c889c20dcd9",
+      "cancelled_at": null,
+      "match_method": null,
+      "requested_at": "2026-12-01T06:43:20.192705+00:00",
+      "review_notes": null,
+      "imported_name": null,
+      "operational_role": "technical",
+      "staffing_segment_id": "1b347517-79da-4afe-af04-466c4ac62b5d"
+    },
+    {
+      "id": "6b7bcf91-f58d-47d8-bc8b-86cdd488f29d",
+      "source": "manual_assignment",
+      "status": "cancelled",
+      "user_id": "tpay_c90b0b8050ba4809ae402501",
+      "version": 2,
+      "shift_id": "d9dd7187-9a44-4412-b9c2-d59697ba0e90",
+      "created_at": "2026-12-01T06:43:19.612216+00:00",
+      "updated_at": "2026-12-01T06:43:20.192705+00:00",
+      "reviewed_at": "2026-12-01T06:43:19.612216+00:00",
+      "reviewed_by": "tpay_894d82ae009643c8aab9e2b1",
+      "cancelled_at": "2026-12-01T06:43:20.192705+00:00",
+      "match_method": null,
+      "requested_at": "2026-12-01T06:43:19.612216+00:00",
+      "review_notes": "Recovery contract assignment",
+      "imported_name": null,
+      "operational_role": "technical",
+      "staffing_segment_id": "1b347517-79da-4afe-af04-466c4ac62b5d"
+    }
+  ],
+  "postgres_receipts": [
+    {
+      "action": "accept",
+      "actor_id": "tpay_88ced8160c05435b9ce0aca4",
+      "request_id": "869f4764-70eb-47e4-8086-df96948cccc0",
+      "idempotency_key": "0c837df9-d871-42b6-b695-54ac195f6feb",
+      "request_payload": {
+        "notes": null,
+        "expected_version": 2
+      },
+      "response_id": "869f4764-70eb-47e4-8086-df96948cccc0",
+      "response_status": "accepted",
+      "response_version": 3
+    },
+    {
+      "action": "create",
+      "actor_id": "tpay_c90b0b8050ba4809ae402501",
+      "request_id": null,
+      "idempotency_key": "59ad8609-34dc-4239-8d03-ce50ce2a3758",
+      "request_payload": {
+        "mode": "replacement",
+        "notes": null,
+        "reason": "Synthetic recovery contract",
+        "target_shift_id": null,
+        "replacement_staff_id": "tpay_88ced8160c05435b9ce0aca4",
+        "source_registration_id": "6b7bcf91-f58d-47d8-bc8b-86cdd488f29d",
+        "counterpart_registration_id": null
+      },
+      "response_id": "869f4764-70eb-47e4-8086-df96948cccc0",
+      "response_status": "pending",
+      "response_version": 2
+    },
+    {
+      "action": "approve",
+      "actor_id": "tpay_f8a9dbf19ebf4c889c20dcd9",
+      "request_id": "869f4764-70eb-47e4-8086-df96948cccc0",
+      "idempotency_key": "5e3dba75-66ac-474a-92ec-09f7ca36e856",
+      "request_payload": {
+        "notes": null,
+        "expected_version": 3
+      },
+      "response_id": "869f4764-70eb-47e4-8086-df96948cccc0",
+      "response_status": "completed",
+      "response_version": 5
+    }
+  ],
+  "fresh_session_replay": {
+    "status": "PASS",
+    "actor_id": "tpay_f8a9dbf19ebf4c889c20dcd9",
+    "auth_user_id": "99e06537-3f87-4342-b0f8-760f34ac0152",
+    "original_session_sha256": "aeabc87ec5207e0cfead8353332ec1e4471a8c14f0c4b4943e14240437c884c9",
+    "fresh_session_sha256": "3cd3db609bbdd58ba5e82eccbedb44ab693d4a4025408b951d1b5f55d7eb2b40",
+    "postgres_session_readback": [
+      {
+        "session_sha256": "aeabc87ec5207e0cfead8353332ec1e4471a8c14f0c4b4943e14240437c884c9",
+        "user_id": "99e06537-3f87-4342-b0f8-760f34ac0152"
+      },
+      {
+        "session_sha256": "3cd3db609bbdd58ba5e82eccbedb44ab693d4a4025408b951d1b5f55d7eb2b40",
+        "user_id": "99e06537-3f87-4342-b0f8-760f34ac0152"
+      }
+    ],
+    "receipt_key": "5e3dba75-66ac-474a-92ec-09f7ca36e856",
+    "before_sha256": "6e179f6eac2872fa9cd88507d5a0de3c04b3300813d95fe29703918578cdb661",
+    "after_sha256": "6e179f6eac2872fa9cd88507d5a0de3c04b3300813d95fe29703918578cdb661"
+  },
+  "full_06_04": false,
+  "full_07_07": false,
+  "expiry": "POLICY_PENDING",
+  "browser_executed": false,
+  "production_authorized": false,
+  "credentials_included": false
+}

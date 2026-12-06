@@ -1,4 +1,4 @@
-import { getCollectionPage, getCompleteCollection, localListPage, type ListQuery, type ListFilters, type ListPage, type ShiftListPage, OperationsListError } from '@/lib/services/operationsPageService'
+import { getCollectionPage, getCompleteCollection, localListPage, type ListQuery, type ListFilters, type ListPage, type ShiftListPage, type HistoricalReportShiftContext, OperationsListError } from '@/lib/services/operationsPageService'
 import {
   User,
   UserDirectoryEntry,
@@ -11,6 +11,8 @@ import {
   ReportImage,
   DashboardUpdate,
   SwapRequest,
+  SwapConflictCheckInput,
+  SwapConflictCheckStatus,
   ShiftStatus,
   OperationalRole,
   OcrReviewData,
@@ -36,16 +38,22 @@ import {
   ReportRevision,
   LiveReportImage,
   StoredFileArtifact,
+  PersistedStaffingSegment,
+  PlannedStaffingSegmentDraft,
 } from '@/lib/types/database.types'
 import { buildDashboardOcrReviewFromRecognition, parseDashboardOcrText } from '@/lib/utils/ocrMetrics'
 import { recognizeDashboardImage } from '@/lib/services/imageOcrService'
-import { businessLocalDate, DEFAULT_BUSINESS_TIMEZONE, DEFAULT_REQUIRED_STAFF_COUNT, deriveAutomaticShiftStatus, normalizeCapacity, resolveShiftDateTime, shiftDateTimeFields } from '@/lib/utils/shiftUtils'
+import { addDays, format, parseISO } from 'date-fns'
+import { businessLocalDate, DEFAULT_BUSINESS_TIMEZONE, DEFAULT_REQUIRED_STAFF_COUNT, deriveAutomaticShiftStatus, hasShiftTimeConflict, normalizeCapacity, resolveSegmentDateTime, resolveShiftDateTime, shiftDateTimeFields } from '@/lib/utils/shiftUtils'
+import { canManageShiftLiveLink, classifyLiveStreamLink } from '@/lib/utils/liveStreamLink'
+import { validateSwapTiming, validateSwapApprovalTiming } from '@/lib/utils/swapValidation'
 import {
   normalizeStaffingDisplayNames,
   toCanonicalScheduleImportPreviewRow,
 } from '@/lib/utils/scheduleImportPreview'
 import { deriveShiftStaffIdentityMatch } from '@/lib/utils/staffIdentityMatching'
 import { limitReportCandidates } from '@/lib/utils/reportQueue'
+import { isShiftOpenForRegistration } from '@/lib/utils/shiftRegistration'
 import { recordAuditEvent } from '@/lib/services/auditService'
 import { hasPermission, resolveSystemPermission } from '@/lib/permissions'
 import { getAuthMode } from '@/lib/auth/authMode'
@@ -54,7 +62,12 @@ import {
   getSupabaseShiftRepository,
   type ShiftStaffingLabels,
 } from '@/lib/services/supabaseShiftService'
-import { getSupabaseShiftRegistrationRepository } from '@/lib/services/supabaseShiftRegistrationService'
+import {
+  getSupabaseShiftRegistrationRepository,
+  type ReplaceShiftAssignmentInput,
+  type ReplaceShiftAssignmentResult,
+  type ShiftStaffingSegmentOption,
+} from '@/lib/services/supabaseShiftRegistrationService'
 import { addDateOnlyDays, calculateNullableAnalyticsMetrics, startOfBusinessWeek, type AnalyticsMetricKey } from '@/lib/utils/analytics'
 import {
   getSupabaseReportRepository,
@@ -66,7 +79,20 @@ import { getSupabaseSwapRequestRepository } from '@/lib/services/supabaseSwapReq
 import { getSupabaseSettingsRepository } from '@/lib/services/supabaseSettingsService'
 import { getSupabaseDashboardUpdateRepository } from '@/lib/services/supabaseDashboardUpdateService'
 import { getMissingFinalReportMetricKeys } from '@/lib/utils/ocrMetricSerialization'
+import {
+  hasExactScheduleImportIdentity,
+  normalizeShiftQualifier,
+  type PersistedScheduleImportResult,
+} from '@/lib/utils/scheduleImportRecovery'
+import { verifyImportedShiftReadback } from '@/lib/utils/scheduleImportReadback'
+import {
+  computePeakConcurrentRequired,
+  computeShiftStaffingMetrics,
+  persistedSegmentToDraft,
+} from '@/lib/utils/staffingSemantics'
+import { executionSourceForAgency } from '@/lib/utils/executionSource'
 import type { MetricState } from '@/lib/utils/ocrCanonical'
+import { reportQueueState } from '@/lib/utils/reportQueue'
 import {
   liveReportImageCategories,
   maximumLiveReportImages,
@@ -97,6 +123,39 @@ let shifts: Shift[] = mockShifts.map(shift => ({
   status_mode: 'manual',
   ...shiftDateTimeFields(shift.date, shift.start_time, shift.end_time),
 }))
+
+const MOCK_LIVE_LINKS_STORAGE_KEY = 'livestream-ops-mock-live-links-v1'
+const readMockLiveLinksOverlay = (): Record<string, { live_link?: string; version: number; updated_at: string }> => {
+  if (typeof window === 'undefined' || getAuthMode() !== 'mock') return {}
+  try {
+    const raw = window.localStorage.getItem(MOCK_LIVE_LINKS_STORAGE_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw) as unknown
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, { live_link?: string; version: number; updated_at: string }>) : {}
+  } catch {
+    return {}
+  }
+}
+const writeMockLiveLinkOverlay = (shiftId: string, liveLink: string | undefined, version: number, updatedAt: string) => {
+  if (typeof window === 'undefined' || getAuthMode() !== 'mock') return
+  try {
+    const current = readMockLiveLinksOverlay()
+    current[shiftId] = { live_link: liveLink, version, updated_at: updatedAt }
+    window.localStorage.setItem(MOCK_LIVE_LINKS_STORAGE_KEY, JSON.stringify(current))
+  } catch {
+    // Ignore storage errors in sandboxed/private browser modes.
+  }
+}
+const applyMockLiveLinkOverlay = (shift: Shift): Shift => {
+  const overlay = readMockLiveLinksOverlay()[shift.id]
+  if (!overlay) return shift
+  return {
+    ...shift,
+    live_link: overlay.live_link,
+    version: Math.max(shift.version ?? 1, overlay.version),
+    updated_at: overlay.updated_at,
+  }
+}
 const reports = [...mockReports]
 let reportImages: ReportImage[] = []
 let liveReportImages: LiveReportImage[] = []
@@ -106,6 +165,10 @@ let swapRequests = [...mockSwapRequests]
 const scheduleImports: ScheduleImportBatch[] = []
 const scheduleChangeLogs: ScheduleChangeLog[] = []
 let authenticatedBusinessUser: User | null = null
+// The identity provider can briefly have overlapping layout-effect lifetimes
+// during app-router transitions. An older provider must not clear a newer bind,
+// including when both bindings represent the SAME business-user ID.
+let authenticatedBindingRevision = 0
 
 const currentBusinessUserFor = (actorId: string): User | null => {
   if (getAuthMode() === 'supabase') {
@@ -513,7 +576,7 @@ export const userService = {
     }))) } as ListPage<User>
   },
   async getAllFiltered(filters: ListFilters = {}): Promise<User[]> {
-    if (getAuthMode() === 'supabase') return getCompleteCollection<User>('staff', filters)
+    if (getAuthMode() === 'supabase') return Object.keys(filters).length === 0 ? getSupabaseMasterDataRepository().businessUsers.getAll() : getCompleteCollection<User>('staff', filters)
     return filterMockList(users, filters)
   },
 
@@ -796,17 +859,23 @@ export const currentUserService = {
     return user
   },
 
-  bindAuthenticatedUser(user: User): void {
-    if (getAuthMode() !== 'supabase') return
+  bindAuthenticatedUser(user: User): number {
+    if (getAuthMode() !== 'supabase') return 0
+    const revision = ++authenticatedBindingRevision
     authenticatedBusinessUser = {
       ...user,
       operational_roles: user.operational_roles ? [...user.operational_roles] : [],
     }
+    return revision
   },
 
-  clearAuthenticatedUser(expectedBusinessUserId?: string): void {
+  clearAuthenticatedUser(expectedBusinessUserId?: string, expectedBindingRevision?: number): void {
+    // Only the effect that installed this binding is allowed to release it.
+    // A same-user React remount must not lose its actor to an older cleanup.
+    if (expectedBindingRevision !== undefined && expectedBindingRevision !== authenticatedBindingRevision) return
     if (expectedBusinessUserId && authenticatedBusinessUser?.id !== expectedBusinessUserId) return
     authenticatedBusinessUser = null
+    authenticatedBindingRevision++
   },
 }
 
@@ -1258,6 +1327,144 @@ export const campaignService = {
 // Supabase repository (RLS + RPC). The in-memory `shifts` array is maintained
 // as a read projection so the not-yet-cut-over shiftRegistrationService keeps
 // seeing the same rows it mutates. Mock mode keeps the existing in-memory flow.
+function materializeMockShiftSegments(input: {
+  shiftId: string
+  date: string
+  startTime: string
+  endTime: string
+  timezone: string
+  incomingDrafts?: PlannedStaffingSegmentDraft[]
+  existingSegments?: PersistedStaffingSegment[]
+  registrations?: ShiftRegistration[]
+}): {
+  persistedSegments?: PersistedStaffingSegment[]
+  staffingSegments?: PlannedStaffingSegmentDraft[]
+  peaks?: { required_host_count: number; required_support_count: number; required_technical_count: number }
+} {
+  const {
+    shiftId,
+    date,
+    startTime,
+    endTime,
+    timezone,
+    incomingDrafts,
+    existingSegments = [],
+    registrations = [],
+  } = input
+  const sortedDrafts = [...(incomingDrafts ?? [])].sort((a, b) => a.segment_index - b.segment_index)
+  const resolvedRows = sortedDrafts.map(draft => {
+    const resolved = resolveSegmentDateTime(date, startTime, endTime, draft.start_time, draft.end_time, timezone)
+    if (!resolved.valid || !resolved.startAt || !resolved.endAt) {
+      throw new Error('STAFFING_SEGMENT_OUTSIDE_SHIFT')
+    }
+    return {
+      draft,
+      startMs: resolved.startAt.getTime(),
+      endMs: resolved.endAt.getTime(),
+      startAtIso: resolved.startAt.toISOString(),
+      endAtIso: resolved.endAt.toISOString(),
+    }
+  })
+
+  for (let i = 0; i < resolvedRows.length; i += 1) {
+    for (let j = i + 1; j < resolvedRows.length; j += 1) {
+      if (resolvedRows[i].startMs < resolvedRows[j].endMs && resolvedRows[i].endMs > resolvedRows[j].startMs) {
+        throw new Error('STAFFING_SEGMENTS_OVERLAP')
+      }
+    }
+  }
+
+  const matchedIds = new Array<string | undefined>(resolvedRows.length)
+  const keptIdSet = new Set<string>()
+  for (let i = 0; i < resolvedRows.length; i += 1) {
+    const row = resolvedRows[i]
+    const match = existingSegments.find(
+      seg =>
+        !keptIdSet.has(seg.id)
+        && new Date(seg.start_at).toISOString() === row.startAtIso
+        && new Date(seg.end_at).toISOString() === row.endAtIso,
+    )
+    if (match) {
+      matchedIds[i] = match.id
+      keptIdSet.add(match.id)
+    }
+  }
+
+  const incomingIndices = new Set(resolvedRows.map(row => row.draft.segment_index))
+  for (const existingSeg of existingSegments) {
+    if (keptIdSet.has(existingSeg.id)) continue
+    const hasReferencedReg = registrations.some(
+      reg => reg.shift_id === shiftId && reg.staffing_segment_id === existingSeg.id,
+    )
+    if (hasReferencedReg) {
+      throw new Error(
+        incomingIndices.has(existingSeg.segment_index)
+          ? 'STAFFING_SEGMENT_TIME_CHANGE_CONFLICT'
+          : 'STAFFING_SEGMENT_DELETE_CONFLICT',
+      )
+    }
+  }
+
+  for (let i = 0; i < resolvedRows.length; i += 1) {
+    const segId = matchedIds[i]
+    if (!segId) continue
+    const draft = resolvedRows[i].draft
+    const checks: Array<[OperationalRole, number]> = [
+      ['host', Math.max(0, Math.trunc(draft.required_host_count ?? 0))],
+      ['support', Math.max(0, Math.trunc(draft.required_support_count ?? 0))],
+      ['technical', Math.max(0, Math.trunc(draft.required_technical_count ?? 0))],
+    ]
+    for (const [role, requested] of checks) {
+      const approved = registrations.filter(
+        reg =>
+          reg.shift_id === shiftId
+          && reg.staffing_segment_id === segId
+          && reg.operational_role === role
+          && isStaffedRegistration(reg),
+      ).length
+      if (requested < approved) {
+        throw new Error(`STAFFING_CAPACITY_BELOW_APPROVED_COUNT:${role}:approved=${approved}:requested=${requested}`)
+      }
+    }
+  }
+
+  if (resolvedRows.length === 0) {
+    return { persistedSegments: undefined, staffingSegments: undefined, peaks: undefined }
+  }
+
+  const persistedSegments: PersistedStaffingSegment[] = resolvedRows.map((row, idx) => ({
+    id: matchedIds[idx] ?? generateId(),
+    shift_id: shiftId,
+    segment_index: row.draft.segment_index,
+    start_at: row.startAtIso,
+    end_at: row.endAtIso,
+    required_host_count: Math.max(0, Math.trunc(row.draft.required_host_count ?? 0)),
+    required_support_count: Math.max(0, Math.trunc(row.draft.required_support_count ?? 0)),
+    required_technical_count: Math.max(0, Math.trunc(row.draft.required_technical_count ?? 0)),
+    planned_host_names: normalizeStaffingDisplayNames(row.draft.planned_host_names ?? []),
+    planned_support_names: normalizeStaffingDisplayNames(row.draft.planned_support_names ?? []),
+    planned_technical_names: normalizeStaffingDisplayNames(row.draft.planned_technical_names ?? []),
+  }))
+
+  const peaks = {
+    required_host_count: computePeakConcurrentRequired(
+      resolvedRows.map(r => ({ startMs: r.startMs, endMs: r.endMs, count: Math.max(0, r.draft.required_host_count ?? 0) })),
+    ),
+    required_support_count: computePeakConcurrentRequired(
+      resolvedRows.map(r => ({ startMs: r.startMs, endMs: r.endMs, count: Math.max(0, r.draft.required_support_count ?? 0) })),
+    ),
+    required_technical_count: computePeakConcurrentRequired(
+      resolvedRows.map(r => ({ startMs: r.startMs, endMs: r.endMs, count: Math.max(0, r.draft.required_technical_count ?? 0) })),
+    ),
+  }
+
+  return {
+    persistedSegments,
+    staffingSegments: persistedSegments.map(seg => persistedSegmentToDraft(seg, timezone)),
+    peaks,
+  }
+}
+
 const upsertShiftProjection = (shift: Shift) => {
   const index = shifts.findIndex(candidate => candidate.id === shift.id)
   if (index === -1) {
@@ -1290,30 +1497,13 @@ const assertShiftLifecycleTransition = (
   }
 }
 
-const refreshMockAutomaticStatuses = () => {
-  const now = new Date()
-  shifts = shifts.map(shift => {
-    if ((shift.status_mode ?? 'auto') !== 'auto' || shift.status === 'cancelled') return shift
-    const status = deriveAutomaticShiftStatus(shift, now)
-    if (!status || status === shift.status) return shift
-    const before = { ...shift }
-    const updated = { ...shift, status, updated_at: now.toISOString(), version: nextVersion(shift.version) }
-    recordScheduleChange('update', shift.id, before, { ...updated }, { source: 'system' })
-    audit('calendar', 'update', 'shift', shift.id, shift.title || `${shift.date} ${shift.start_time}`, {
-      before,
-      after: { ...updated },
-      source: 'system',
-    })
-    return updated
-  })
-}
-
 export const shiftService = {
   async getLivePage(query: ListQuery,signal?:AbortSignal):Promise<ShiftListPage & {updates:DashboardUpdate[]}> {
     if(getAuthMode()==='supabase')return await getCollectionPage<Shift>('live_shifts',query,signal) as ShiftListPage & {updates:DashboardUpdate[]}
     const actor=actorFor()
     const priority:Record<string,number>={live:0,paused:1,preparing:2,scheduled:3,completed:4,cancelled:5}
-    const matching=filterMockList(shifts,query.filters).filter(shift=>canReadMockPagedShift(shift,actor))
+    const hydratedShifts = shifts.map(applyMockLiveLinkOverlay)
+    const matching=filterMockList(hydratedShifts,query.filters).filter(shift=>canReadMockPagedShift(shift,actor))
       .sort((a,b)=>(priority[a.status]-priority[b.status])||a.date.localeCompare(b.date)||a.start_time.localeCompare(b.start_time)||a.id.localeCompare(b.id))
     const base=localListPage(matching,query)
     const result={...base,registrations:shiftRegistrations.filter(r=>base.items.some(s=>s.id===r.shift_id)&&(resolveSystemPermission(actor)!=='member'||r.user_id===actor.id)),pendingTotal:0,pendingPage:1,pendingIds:[],studios:[]}
@@ -1336,12 +1526,12 @@ export const shiftService = {
 
   async getRegistrationPage(mode: 'open' | 'mine', query: ListQuery, signal?: AbortSignal): Promise<ShiftListPage> {
     if (getAuthMode() === 'supabase') return await getCollectionPage<Shift>(mode === 'open' ? 'open_shifts' : 'my_shifts', query, signal) as ShiftListPage
-    refreshMockAutomaticStatuses()
     const actor = actorFor()
     const owned = shiftRegistrations.filter(r => r.user_id === actor.id && ['pending', 'approved', 'manually_assigned'].includes(r.status))
+    const targetRoles = query.filters?.roles as OperationalRole[] | undefined
     const filtered = filterMockList(shifts, query.filters).filter(shift=>canReadMockPagedShift(shift,actor)).filter(shift => mode === 'open'
-      ? shift.status === 'scheduled' && (resolveShiftDateTime(shift.date, shift.start_time, shift.end_time, shift.timezone)?.endAt.getTime() ?? 0) > Date.now()
-      : owned.some(r => r.shift_id === shift.id && (!query.filters?.roles?.length || query.filters.roles.includes(r.operational_role)) && (!query.filters?.registrationStatuses?.length || query.filters.registrationStatuses.includes(r.status))))
+      ? isShiftOpenForRegistration(shift, shiftRegistrations, new Date(), targetRoles)
+      : owned.some(r => r.shift_id === shift.id && (!targetRoles?.length || targetRoles.includes(r.operational_role)) && (!query.filters?.registrationStatuses?.length || query.filters.registrationStatuses.includes(r.status))))
     const result = localListPage(filtered, query)
     const ids = new Set(result.items.map(item => item.id))
     const visible = shiftRegistrations.filter(r => ids.has(r.shift_id) && (resolveSystemPermission(actor) !== 'member' || r.user_id === actor.id))
@@ -1362,7 +1552,6 @@ export const shiftService = {
 
   async getPage(query: ListQuery, signal?: AbortSignal): Promise<ListPage<Shift>> {
     if (getAuthMode() === 'supabase') return getCollectionPage<Shift>('shifts', query, signal)
-    refreshMockAutomaticStatuses()
     return localListPage(filterMockList(shifts, query.filters).filter(shift=>canReadMockPagedShift(shift,actorFor())), query)
   },
   async getAllFiltered(filters: ListFilters = {}): Promise<Shift[]> {
@@ -1374,7 +1563,6 @@ export const shiftService = {
     if (getAuthMode() === 'supabase') {
       return getSupabaseShiftRepository().getAll()
     }
-    refreshMockAutomaticStatuses()
     return Promise.resolve(shifts.filter(shift => !shift.deleted_at))
   },
 
@@ -1382,7 +1570,6 @@ export const shiftService = {
     if (getAuthMode() === 'supabase') {
       return getSupabaseShiftRepository().getAllComplete()
     }
-    refreshMockAutomaticStatuses()
     return Promise.resolve(shifts.filter(shift => !shift.deleted_at && !shift.archived_at))
   },
 
@@ -1392,7 +1579,6 @@ export const shiftService = {
       if (repository.getReportCandidates) return repository.getReportCandidates(limit)
       return (await repository.getAllComplete()).filter(shift => ['preparing', 'live', 'paused', 'completed'].includes(shift.status)).slice(0, limit)
     }
-    refreshMockAutomaticStatuses()
     const reportable = shifts.filter(shift =>
       !shift.deleted_at && !shift.archived_at &&
       ['preparing', 'live', 'paused', 'completed'].includes(shift.status),
@@ -1406,7 +1592,6 @@ export const shiftService = {
       if (repository.getByIds) return repository.getByIds(ids)
       return (await Promise.all(ids.map(id => repository.getById(id)))).filter((shift): shift is Shift => Boolean(shift))
     }
-    refreshMockAutomaticStatuses()
     const wanted = new Set(ids)
     return Promise.resolve(shifts.filter(shift => wanted.has(shift.id) && !shift.deleted_at && !shift.archived_at))
   },
@@ -1415,7 +1600,6 @@ export const shiftService = {
     if (getAuthMode() === 'supabase') {
       return getSupabaseShiftRepository().getByDateRange(startDate, endDate)
     }
-    refreshMockAutomaticStatuses()
     return Promise.resolve(shifts
       .filter(shift => !shift.deleted_at && !shift.archived_at && shift.date >= startDate && shift.date <= endDate)
       .sort((left, right) => left.date.localeCompare(right.date) || left.start_time.localeCompare(right.start_time) || left.id.localeCompare(right.id)))
@@ -1433,8 +1617,8 @@ export const shiftService = {
     if (getAuthMode() === 'supabase') {
       return getSupabaseShiftRepository().getById(id)
     }
-    refreshMockAutomaticStatuses()
-    return Promise.resolve(shifts.find(s => s.id === id) || null)
+    const found = shifts.find(s => s.id === id)
+    return Promise.resolve(found ? applyMockLiveLinkOverlay(found) : null)
   },
 
   async create(data: Omit<Shift, 'id' | 'created_at' | 'updated_at'>): Promise<Shift> {
@@ -1467,6 +1651,17 @@ export const shiftService = {
     if (requiredHostCount === null || requiredSupportCount === null || requiredTechnicalCount === null) {
       throw new Error('Required staffing counts must be non-negative whole numbers within the allowed capacity.')
     }
+    const shiftId = generateId()
+    const materialized = createData.staffing_segments && createData.staffing_segments.length > 0
+      ? materializeMockShiftSegments({
+          shiftId,
+          date: createData.date,
+          startTime: createData.start_time,
+          endTime: createData.end_time,
+          timezone,
+          incomingDrafts: createData.staffing_segments,
+        })
+      : undefined
     const newShift: Shift = {
       registration_locked: false,
       allow_multi_role: operationalSettings.allow_multi_role_per_shift,
@@ -1476,11 +1671,17 @@ export const shiftService = {
       host_names: createData.host_names ?? [],
       assistant_names: createData.assistant_names ?? [],
       technical_names: createData.technical_names ?? [],
-      required_host_count: requiredHostCount,
-      required_support_count: requiredSupportCount,
-      required_technical_count: requiredTechnicalCount,
+      required_host_count: materialized?.peaks?.required_host_count ?? requiredHostCount,
+      required_support_count: materialized?.peaks?.required_support_count ?? requiredSupportCount,
+      required_technical_count: materialized?.peaks?.required_technical_count ?? requiredTechnicalCount,
+      ...(materialized?.persistedSegments
+        ? {
+            persisted_staffing_segments: materialized.persistedSegments,
+            staffing_segments: materialized.staffingSegments,
+          }
+        : {}),
       ...dateTime,
-      id: generateId(),
+      id: shiftId,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
       version: 1,
@@ -1515,6 +1716,353 @@ export const shiftService = {
       source: newShift.import_batch_id ? 'excel_import' : 'manual',
     })
     return Promise.resolve(newShift)
+  },
+
+  async createFromImport(
+    batchId: string,
+    rowNumber: number,
+    data: Omit<Shift, 'id' | 'created_at' | 'updated_at'>,
+  ): Promise<PersistedScheduleImportResult> {
+    if (getAuthMode() !== 'supabase') throw new Error('ATOMIC_SCHEDULE_IMPORT_REQUIRES_SUPABASE')
+    const result = await getSupabaseShiftRepository().createFromImport(batchId, rowNumber, data)
+    if (result.kind === 'created') {
+      const persisted = result.shift
+      const source = scheduleImports.find(batch => batch.id === batchId)?.source === 'google_sheets'
+        ? 'google_sheets'
+        : 'excel_import'
+      upsertShiftProjection(persisted)
+      recordScheduleChange('create', persisted.id, undefined, { ...persisted }, { source })
+      audit('calendar', 'create', 'shift', persisted.id, persisted.title || `${persisted.date} ${persisted.start_time}`, {
+        after: { ...persisted }, source,
+      })
+    }
+    return result
+  },
+
+  async reconcileFromImport(
+    batchId: string,
+    rowNumber: number,
+    data: Omit<Shift, 'id' | 'created_at' | 'updated_at'>,
+    options?: { allowSafeUpdate?: boolean },
+  ): Promise<PersistedScheduleImportResult> {
+    if (getAuthMode() === 'supabase') {
+      const repository = getSupabaseShiftRepository()
+      const before = undefined
+      const result = repository.reconcileFromImport
+        ? await repository.reconcileFromImport(batchId, rowNumber, data, options)
+        : await repository.createFromImport(batchId, rowNumber, data)
+      if (result.kind === 'created' || result.kind === 'updated') {
+        const persisted = result.shift
+        const source = scheduleImports.find(batch => batch.id === batchId)?.source === 'google_sheets'
+          ? 'google_sheets'
+          : 'excel_import'
+        upsertShiftProjection(persisted)
+        recordScheduleChange(result.kind === 'created' ? 'create' : 'edit', persisted.id, before, { ...persisted }, { source })
+        audit('calendar', result.kind === 'created' ? 'create' : 'update', 'shift', persisted.id, persisted.title || `${persisted.date} ${persisted.start_time}`, {
+          after: { ...persisted }, source,
+        })
+      }
+      return result
+    }
+
+    const agencySource = executionSourceForAgency(data.agency_code)
+    if (data.agency_code && data.execution_source && data.execution_source !== agencySource) {
+      return { kind: 'review_required', failureCode: 'SHIFT_AGENCY_EXECUTION_SOURCE_CONFLICT', batchRowRecorded: false }
+    }
+    const effectiveData: Omit<Shift, 'id' | 'created_at' | 'updated_at'> = {
+      ...data,
+      execution_source: data.execution_source ?? agencySource,
+      timezone: data.timezone || DEFAULT_BUSINESS_TIMEZONE,
+    }
+
+    const readbackAndVerify = (
+      targetShiftId: string,
+      prevRegs?: ShiftRegistration[],
+      prevSegs?: PersistedStaffingSegment[],
+    ) => {
+      const persisted = shifts.find(s => s.id === targetShiftId)
+      if (!persisted) {
+        return {
+          ok: false as const,
+          persisted: undefined,
+          mismatches: ['missing_persisted_shift'],
+          verification: undefined,
+        }
+      }
+      const regs = shiftRegistrations.filter(r => r.shift_id === targetShiftId)
+      const capacities = getShiftRoleCapacities(persisted, shiftRegistrations)
+      const summary = capacities.map(c => ({
+        shift_id: persisted.id,
+        role: c.role,
+        required: c.required,
+        approved: c.approved,
+        pending: c.pending,
+        remaining: c.remaining,
+        approved_staff: [],
+      }))
+      const hydrated: Shift = { ...persisted, staffing_summary: summary }
+      const verification = verifyImportedShiftReadback({
+        expected: effectiveData,
+        persisted: hydrated,
+        persistedSegments: persisted.persisted_staffing_segments,
+        registrations: regs,
+        staffingSummary: summary,
+        previousRegistrations: prevRegs,
+        previousSegments: prevSegs,
+      })
+      return { ok: verification.ok, persisted: hydrated, mismatches: verification.mismatches, verification }
+    }
+
+    const slotCandidates = shifts.filter(s =>
+      !s.deleted_at
+      && !s.archived_at
+      && s.brand_id === effectiveData.brand_id
+      && s.platform_id === effectiveData.platform_id
+      && s.date === effectiveData.date
+      && s.start_time.slice(0, 5) === effectiveData.start_time.slice(0, 5)
+      && s.end_time.slice(0, 5) === effectiveData.end_time.slice(0, 5),
+    )
+    const exactMatches = slotCandidates.filter(s => hasExactScheduleImportIdentity(s, effectiveData))
+    const ambiguousMatches = slotCandidates.filter(s => {
+      if (hasExactScheduleImportIdentity(s, effectiveData)) return false
+      const studioDistinct = Boolean(
+        normalizeShiftQualifier(s.studio)
+        && normalizeShiftQualifier(effectiveData.studio)
+        && normalizeShiftQualifier(s.studio) !== normalizeShiftQualifier(effectiveData.studio),
+      )
+      const campaignDistinct = Boolean(
+        normalizeShiftQualifier(s.campaign_id)
+        && normalizeShiftQualifier(effectiveData.campaign_id)
+        && normalizeShiftQualifier(s.campaign_id) !== normalizeShiftQualifier(effectiveData.campaign_id),
+      )
+      return !(studioDistinct || campaignDistinct)
+    })
+
+    if (exactMatches.length > 1 || ambiguousMatches.length > 0) {
+      return {
+        kind: 'review_required',
+        failureCode: 'IMPORT_SLOT_IDENTITY_AMBIGUOUS_REVIEW_REQUIRED',
+        batchRowRecorded: false,
+      }
+    }
+
+    if (exactMatches.length === 0) {
+      const created = await this.create({
+        ...effectiveData,
+        import_batch_id: batchId,
+        registration_locked: false,
+      })
+      const rb = readbackAndVerify(created.id)
+      if (!rb.ok || !rb.persisted) {
+        return {
+          kind: 'readback_mismatch',
+          shift: rb.persisted,
+          shiftId: created.id,
+          failureCode: 'IMPORT_DB_READBACK_MISMATCH',
+          mismatches: rb.mismatches,
+          verification: rb.verification,
+          batchRowRecorded: false,
+        }
+      }
+      return {
+        kind: 'created',
+        shift: rb.persisted,
+        outcome: 'imported',
+        verification: rb.verification,
+        batchRowRecorded: false,
+      }
+    }
+
+    const existing = exactMatches[0]
+    const existingIndex = shifts.findIndex(s => s.id === existing.id)
+    const prevRegs = shiftRegistrations
+      .filter(r => r.shift_id === existing.id)
+      .map(r => ({ ...r }))
+    const prevSegs = (existing.persisted_staffing_segments ?? []).map(s => ({ ...s }))
+
+    if (effectiveData.agency_code && existing.agency_code && existing.agency_code !== effectiveData.agency_code) {
+      return {
+        kind: 'review_required',
+        failureCode: 'IMPORT_CROSS_AGENCY_CONFLICT',
+        shiftId: existing.id,
+        batchRowRecorded: false,
+      }
+    }
+
+    const tz = existing.timezone || effectiveData.timezone || DEFAULT_BUSINESS_TIMEZONE
+    const effAgency = effectiveData.agency_code ?? existing.agency_code
+    const effSource = effectiveData.execution_source ?? executionSourceForAgency(effAgency) ?? existing.execution_source
+    const effTitle = effectiveData.title?.trim() ? effectiveData.title : existing.title
+    const effNotes = effectiveData.product_notes?.trim() ? effectiveData.product_notes : existing.product_notes
+    const effHosts = effectiveData.host_names && effectiveData.host_names.length > 0 ? effectiveData.host_names : (existing.host_names ?? [])
+    const effSupports = effectiveData.assistant_names && effectiveData.assistant_names.length > 0 ? effectiveData.assistant_names : (existing.assistant_names ?? [])
+    const effTechs = effectiveData.technical_names && effectiveData.technical_names.length > 0 ? effectiveData.technical_names : (existing.technical_names ?? [])
+    const effSupp = { ...(existing.supplemental_fields ?? {}), ...(effectiveData.supplemental_fields ?? {}) }
+
+    const incomingDraftSegs = effectiveData.staffing_segments ?? []
+    let materialized: ReturnType<typeof materializeMockShiftSegments> | undefined
+    try {
+      materialized = incomingDraftSegs.length > 0 || (existing.persisted_staffing_segments?.length ?? 0) > 0
+        ? materializeMockShiftSegments({
+            shiftId: existing.id,
+            date: existing.date,
+            startTime: existing.start_time,
+            endTime: existing.end_time,
+            timezone: tz,
+            incomingDrafts: incomingDraftSegs,
+            existingSegments: existing.persisted_staffing_segments ?? [],
+            registrations: shiftRegistrations,
+          })
+        : undefined
+    } catch (error) {
+      return {
+        kind: 'review_required',
+        failureCode: error instanceof Error ? error.message : 'STAFFING_SEGMENT_RECONCILIATION_CONFLICT',
+        shiftId: existing.id,
+        batchRowRecorded: false,
+      }
+    }
+
+    const nextHostReq = materialized?.peaks?.required_host_count
+      ?? normalizeCapacity(effectiveData.required_host_count, operationalSettings.default_host_count)
+      ?? existing.required_host_count
+    const nextSupportReq = materialized?.peaks?.required_support_count
+      ?? normalizeCapacity(effectiveData.required_support_count, operationalSettings.default_support_count)
+      ?? existing.required_support_count
+    const nextTechReq = materialized?.peaks?.required_technical_count
+      ?? normalizeCapacity(effectiveData.required_technical_count, operationalSettings.default_technical_count)
+      ?? existing.required_technical_count
+
+    const segFingerprint = (segs?: PersistedStaffingSegment[]) =>
+      JSON.stringify((segs ?? []).map(s => ({
+        segment_index: s.segment_index,
+        start_at: new Date(s.start_at).toISOString(),
+        end_at: new Date(s.end_at).toISOString(),
+        required_host_count: s.required_host_count,
+        required_support_count: s.required_support_count,
+        required_technical_count: s.required_technical_count,
+        planned_host_names: s.planned_host_names ?? [],
+        planned_support_names: s.planned_support_names ?? [],
+        planned_technical_names: s.planned_technical_names ?? [],
+      })))
+
+    const unchanged =
+      existing.required_host_count === nextHostReq
+      && existing.required_support_count === nextSupportReq
+      && existing.required_technical_count === nextTechReq
+      && segFingerprint(existing.persisted_staffing_segments) === segFingerprint(materialized?.persistedSegments)
+      && (existing.title ?? '') === (effTitle ?? '')
+      && (existing.product_notes ?? '') === (effNotes ?? '')
+      && (existing.agency_code ?? null) === (effAgency ?? null)
+      && (existing.execution_source ?? null) === (effSource ?? null)
+      && JSON.stringify(existing.host_names ?? []) === JSON.stringify(effHosts)
+      && JSON.stringify(existing.assistant_names ?? []) === JSON.stringify(effSupports)
+      && JSON.stringify(existing.technical_names ?? []) === JSON.stringify(effTechs)
+      && JSON.stringify(existing.supplemental_fields ?? {}) === JSON.stringify(effSupp)
+
+    if (unchanged) {
+      return {
+        kind: 'duplicate_skipped',
+        shift: existing,
+        shiftId: existing.id,
+        batchRowRecorded: false,
+      }
+    }
+
+    if (options?.allowSafeUpdate === false) {
+      return {
+        kind: 'review_required',
+        failureCode: 'IMPORT_SAFE_UPDATE_DISABLED',
+        shiftId: existing.id,
+        batchRowRecorded: false,
+      }
+    }
+
+    if (existing.status === 'completed' || existing.status === 'cancelled') {
+      return {
+        kind: 'review_required',
+        failureCode: 'IMPORT_SHIFT_STATUS_LOCKED',
+        shiftId: existing.id,
+        batchRowRecorded: false,
+      }
+    }
+
+    if (incomingDraftSegs.length === 0 && (existing.persisted_staffing_segments?.length ?? 0) === 0) {
+      const checks: Array<[OperationalRole, number]> = [
+        ['host', nextHostReq ?? 0],
+        ['support', nextSupportReq ?? 0],
+        ['technical', nextTechReq ?? 0],
+      ]
+      for (const [role, reqCount] of checks) {
+        const app = shiftRegistrations.filter(
+          r => r.shift_id === existing.id && r.operational_role === role && isStaffedRegistration(r) && !r.staffing_segment_id,
+        ).length
+        if (reqCount < app) {
+          return {
+            kind: 'review_required',
+            failureCode: `STAFFING_CAPACITY_BELOW_APPROVED_COUNT:${role}:approved=${app}:requested=${reqCount}`,
+            shiftId: existing.id,
+            batchRowRecorded: false,
+          }
+        }
+      }
+    }
+
+    const before = { ...existing }
+    const updatedShift: Shift = {
+      ...existing,
+      required_host_count: nextHostReq,
+      required_support_count: nextSupportReq,
+      required_technical_count: nextTechReq,
+      host_names: effHosts,
+      assistant_names: effSupports,
+      technical_names: effTechs,
+      title: effTitle,
+      product_notes: effNotes,
+      agency_code: effAgency,
+      execution_source: effSource,
+      supplemental_fields: effSupp,
+      persisted_staffing_segments: materialized?.persistedSegments,
+      staffing_segments: materialized?.staffingSegments,
+      updated_by: currentUserService.getId(),
+      updated_at: new Date().toISOString(),
+      version: nextVersion(existing.version),
+    }
+    const updatedCapacities = getShiftRoleCapacities(updatedShift, shiftRegistrations)
+    updatedShift.registration_locked = updatedCapacities.every(c => c.approved >= c.required)
+      ? existing.registration_locked
+      : false
+    shifts[existingIndex] = updatedShift
+
+    const batchSource = scheduleImports.find(batch => batch.id === batchId)?.source === 'google_sheets'
+      ? 'google_sheets'
+      : 'excel_import'
+    recordScheduleChange('edit', existing.id, before, { ...updatedShift }, { source: batchSource })
+    audit('calendar', 'update', 'shift', existing.id, updatedShift.title || `${updatedShift.date} ${updatedShift.start_time}`, {
+      before,
+      after: { ...updatedShift },
+      source: batchSource,
+    })
+
+    const rb = readbackAndVerify(existing.id, prevRegs, prevSegs)
+    if (!rb.ok || !rb.persisted) {
+      return {
+        kind: 'readback_mismatch',
+        shift: rb.persisted,
+        shiftId: existing.id,
+        failureCode: 'IMPORT_DB_READBACK_MISMATCH',
+        mismatches: rb.mismatches,
+        verification: rb.verification,
+        batchRowRecorded: false,
+      }
+    }
+    return {
+      kind: 'updated',
+      shift: rb.persisted,
+      outcome: 'imported',
+      verification: rb.verification,
+      batchRowRecorded: false,
+    }
   },
 
   async update(
@@ -1571,10 +2119,10 @@ export const shiftService = {
     }
     const index = shifts.findIndex(s => s.id === id)
     if (index === -1) return Promise.resolve(null)
-    assertExpectedVersion('Shift', shifts[index].version, data.version)
-    const before = { ...shifts[index] }
-    const candidate = { ...shifts[index], ...data }
-    assertShiftLifecycleTransition(shifts[index].status, candidate.status, shifts[index].status_mode)
+    const before = { ...applyMockLiveLinkOverlay(shifts[index]) }
+    assertExpectedVersion('Shift', before.version, data.version)
+    const candidate = { ...before, ...data }
+    assertShiftLifecycleTransition(before.status, candidate.status, before.status_mode)
     const timezone = candidate.timezone || DEFAULT_BUSINESS_TIMEZONE
     const dateTime = shiftDateTimeFields(candidate.date, candidate.start_time, candidate.end_time, timezone)
     if (!dateTime) throw new Error('Shift date or duration is invalid.')
@@ -1584,18 +2132,49 @@ export const shiftService = {
     if (requiredHostCount === null || requiredSupportCount === null || requiredTechnicalCount === null) {
       throw new Error('Required staffing counts must be non-negative whole numbers within the allowed capacity.')
     }
+    const shouldMaterializeSegments =
+      data.staffing_segments !== undefined
+      || (
+        Boolean(before.staffing_segments?.length)
+        && (data.date !== undefined || data.start_time !== undefined || data.end_time !== undefined)
+      )
+    const materialized = shouldMaterializeSegments
+      ? materializeMockShiftSegments({
+          shiftId: id,
+          date: candidate.date,
+          startTime: candidate.start_time,
+          endTime: candidate.end_time,
+          timezone,
+          incomingDrafts: data.staffing_segments !== undefined ? data.staffing_segments : before.staffing_segments,
+          existingSegments: before.persisted_staffing_segments ?? [],
+          registrations: shiftRegistrations,
+        })
+      : undefined
+    const nextShiftVersion = nextVersion(before.version)
+    const updatedTimestamp = new Date().toISOString()
     shifts[index] = {
       ...candidate,
       status_mode: data.status !== undefined && data.status !== before.status
         ? 'manual'
         : (before.status_mode ?? 'auto'),
       timezone,
-      required_host_count: requiredHostCount,
-      required_support_count: requiredSupportCount,
-      required_technical_count: requiredTechnicalCount,
+      required_host_count: materialized?.peaks?.required_host_count ?? requiredHostCount,
+      required_support_count: materialized?.peaks?.required_support_count ?? requiredSupportCount,
+      required_technical_count: materialized?.peaks?.required_technical_count ?? requiredTechnicalCount,
+      ...(shouldMaterializeSegments
+        ? {
+            persisted_staffing_segments: materialized?.persistedSegments,
+            staffing_segments: materialized?.staffingSegments,
+          }
+        : {}),
       ...dateTime,
-      updated_at: new Date().toISOString(),
-      version: nextVersion(shifts[index].version),
+      updated_at: updatedTimestamp,
+      version: nextShiftVersion,
+    }
+    if ('live_link' in data) {
+      const persistedHref = candidate.live_link?.trim() || undefined
+      shifts[index].live_link = persistedHref
+      writeMockLiveLinkOverlay(id, persistedHref, nextShiftVersion, updatedTimestamp)
     }
     const action = data.registration_locked === true
       ? 'lock'
@@ -1612,6 +2191,78 @@ export const shiftService = {
       reason: options.reason,
     })
     return Promise.resolve(shifts[index])
+  },
+
+  async updateLiveLink(
+    id: string,
+    liveLink: string,
+    actorId = currentUserService.getId(),
+    expectedVersion?: number,
+  ): Promise<Shift | null> {
+    const clean = liveLink.trim()
+    let normalizedHref = ''
+    if (clean) {
+      const classified = classifyLiveStreamLink(clean)
+      if (classified.kind !== 'viewer') {
+        throw new Error('INVALID_LIVE_STREAM_LINK')
+      }
+      normalizedHref = classified.link.href
+    }
+
+    if (getAuthMode() === 'supabase') {
+      const repository = getSupabaseShiftRepository()
+      const persisted = repository.updateLiveLink
+        ? await repository.updateLiveLink(id, normalizedHref, expectedVersion)
+        : await repository.update(id, { live_link: normalizedHref, version: expectedVersion }, false, expectedVersion)
+      if (!persisted) return null
+      upsertShiftProjection(persisted)
+      recordScheduleChange('edit', id, undefined, { ...persisted }, {
+        actor_id: actorId,
+        reason: normalizedHref ? 'Updated live stream link' : 'Cleared live stream link',
+      })
+      audit('calendar', 'update', 'shift', id, persisted.title || `${persisted.date} ${persisted.start_time}`, {
+        actorId,
+        after: { ...persisted },
+        reason: normalizedHref ? 'Updated live stream link' : 'Cleared live stream link',
+      })
+      return persisted
+    }
+
+    const actor = requiredActorFor(actorId)
+    const index = shifts.findIndex(candidate => candidate.id === id)
+    if (index === -1) return null
+    const before = { ...applyMockLiveLinkOverlay(shifts[index]) }
+    if (!canManageShiftLiveLink(actor, before, shiftRegistrations)) {
+      throw new Error('OPERATION_NOT_ALLOWED')
+    }
+    const targetVersion = expectedVersion ?? before.version ?? 1
+    assertExpectedVersion('Shift', before.version, targetVersion)
+    const updatedTimestamp = nowIso()
+    const nextVer = nextVersion(before.version)
+    const nextValue = normalizedHref || undefined
+    shifts[index] = {
+      ...before,
+      live_link: nextValue,
+      updated_by: actor.id,
+      updated_at: updatedTimestamp,
+      version: nextVer,
+    }
+    writeMockLiveLinkOverlay(id, nextValue, nextVer, updatedTimestamp)
+    const verified = await this.getById(id)
+    if (!verified || (verified.live_link ?? '') !== normalizedHref) {
+      throw new Error('LIVE_LINK_READBACK_MISMATCH')
+    }
+    recordScheduleChange('edit', id, before, { ...verified }, {
+      actor_id: actor.id,
+      reason: normalizedHref ? 'Updated live stream link' : 'Cleared live stream link',
+    })
+    audit('calendar', 'update', 'shift', id, verified.title || `${verified.date} ${verified.start_time}`, {
+      actorId: actor.id,
+      before,
+      after: { ...verified },
+      reason: normalizedHref ? 'Updated live stream link' : 'Cleared live stream link',
+    })
+    return verified
   },
 
   async updateStaffingLabels(
@@ -1881,17 +2532,29 @@ export const shiftService = {
     if (getAuthMode() === 'supabase') {
       return getSupabaseShiftRepository().getByDate(date)
     }
-    refreshMockAutomaticStatuses()
-    return Promise.resolve(shifts.filter(s => s.date === date && !s.deleted_at))
+    const prevDate = format(addDays(parseISO(date), -1), 'yyyy-MM-dd')
+    return Promise.resolve(
+      shifts.filter(s => {
+        if (s.deleted_at || s.archived_at) return false
+        if (s.date === date) return true
+        const overnight = s.crosses_midnight || s.end_date === date || (s.end_time < s.start_time && s.end_time > '00:00')
+        return s.date === prevDate && overnight
+      }),
+    )
   },
 
   async getByDateRange(startDate: string, endDate: string): Promise<Shift[]> {
     if (getAuthMode() === 'supabase') {
       return getSupabaseShiftRepository().getByDateRange(startDate, endDate)
     }
-    refreshMockAutomaticStatuses()
+    const prevStart = format(addDays(parseISO(startDate), -1), 'yyyy-MM-dd')
     return Promise.resolve(
-      shifts.filter(s => s.date >= startDate && s.date <= endDate && !s.deleted_at)
+      shifts.filter(s => {
+        if (s.deleted_at || s.archived_at) return false
+        if (s.date >= startDate && s.date <= endDate) return true
+        const overnight = s.crosses_midnight || (s.end_time < s.start_time && s.end_time > '00:00')
+        return s.date === prevStart && overnight && (s.end_date ? s.end_date >= startDate : true)
+      }),
     )
   },
 
@@ -1899,7 +2562,6 @@ export const shiftService = {
     if (getAuthMode() === 'supabase') {
       return getSupabaseShiftRepository().getByStatus(status)
     }
-    refreshMockAutomaticStatuses()
     return Promise.resolve(shifts.filter(s => s.status === status && !s.deleted_at))
   },
 
@@ -1912,7 +2574,6 @@ export const shiftService = {
     if (getAuthMode() === 'supabase') {
       return getSupabaseShiftRepository().getOpen()
     }
-    refreshMockAutomaticStatuses()
     return Promise.resolve(shifts.filter(shift =>
       !shift.deleted_at &&
       shift.status === 'scheduled' &&
@@ -1960,6 +2621,41 @@ export const shiftService = {
   },
 }
 
+export type ReportObligation = { shift: Shift; report: Report | null }
+
+export async function getReportObligationPage(query: ListQuery, signal?: AbortSignal): Promise<ListPage<ReportObligation>> {
+  if (getAuthMode() === 'supabase') return getCollectionPage<ReportObligation>('report_queue', query, signal)
+  const actor = actorFor()
+  if (!actor || actor.status !== 'active' || (actor.account_status && actor.account_status !== 'active') || actor.archived_at || actor.deleted_at || !hasPermission(actor, 'reports.submit')) {
+    return localListPage([], query)
+  }
+  const elevated = hasPermission(actor, 'reports.review')
+  const filters = query.filters ?? {}
+  const rows = shifts.flatMap(shift => {
+    if (shift.deleted_at || shift.archived_at || !['preparing', 'live', 'paused', 'completed'].includes(shift.status)) return []
+    const report = reports.find(item => item.shift_id === shift.id && !item.deleted_at && !item.archived_at) ?? null
+    if (reportQueueState(report ?? undefined) === 'finalized') return []
+    const related = shiftRegistrations.filter(item => item.shift_id === shift.id && item.user_id === actor.id && isStaffedRegistration(item))
+    if (!elevated && shift.host_id !== actor.id && shift.support_id !== actor.id && shift.technical_id !== actor.id && related.length === 0 && report?.submitted_by !== actor.id) return []
+    if (filters.from && shift.date < filters.from || filters.to && shift.date > filters.to) return []
+    if (filters.brandIds?.length && !filters.brandIds.includes(shift.brand_id)) return []
+    if (filters.platformIds?.length && !filters.platformIds.includes(shift.platform_id)) return []
+    if (filters.campaignIds?.length && !filters.campaignIds.includes(shift.campaign_id ?? '')) return []
+    if (filters.hostIds?.length && !filters.hostIds.some(id => shift.host_id === id || shiftRegistrations.some(item => item.shift_id === shift.id && item.operational_role === 'host' && item.user_id === id && isStaffedRegistration(item)))) return []
+    if (filters.supportIds?.length && !filters.supportIds.some(id => shift.support_id === id || shiftRegistrations.some(item => item.shift_id === shift.id && item.operational_role === 'support' && item.user_id === id && isStaffedRegistration(item)))) return []
+    if (filters.technicalIds?.length && !filters.technicalIds.some(id => shift.technical_id === id || shiftRegistrations.some(item => item.shift_id === shift.id && item.operational_role === 'technical' && item.user_id === id && isStaffedRegistration(item)))) return []
+    if (filters.reportStatuses?.length && !filters.reportStatuses.includes(report?.status ?? 'draft')) return []
+    if (filters.metricsStatuses?.length && !filters.metricsStatuses.includes(report?.metrics_confirmed ? 'confirmed' : 'unconfirmed')) return []
+    if (filters.search) {
+      const search = filters.search.toLocaleLowerCase()
+      const names = [brands.find(item => item.id === shift.brand_id)?.name, platforms.find(item => item.id === shift.platform_id)?.name, campaigns.find(item => item.id === shift.campaign_id)?.name]
+      if (![shift.id, shift.title, ...names].filter(Boolean).join(' ').toLocaleLowerCase().includes(search)) return []
+    }
+    return [{ shift, report }]
+  }).sort((left, right) => (right.shift.start_at ?? '').localeCompare(left.shift.start_at ?? '') || right.shift.date.localeCompare(left.shift.date) || right.shift.start_time.localeCompare(left.shift.start_time) || right.shift.id.localeCompare(left.shift.id))
+  return localListPage(rows, query)
+}
+
 export interface ShiftRoleCapacity {
   role: OperationalRole
   required: number
@@ -1971,39 +2667,37 @@ export interface ShiftRoleCapacity {
 export const isStaffedRegistration = (registration: Pick<ShiftRegistration, 'status'>) =>
   registration.status === 'approved' || registration.status === 'manually_assigned'
 
-const capacityForRegistrations = (
-  shift: Shift,
-  registrations: ShiftRegistration[],
-  role: OperationalRole,
-): ShiftRoleCapacity => {
-  const roleRegistrations = registrations.filter(registration =>
-    registration.shift_id === shift.id &&
-    registration.operational_role === role &&
-    (isStaffedRegistration(registration) || registration.status === 'pending')
-  )
-  const required = shift[roleRequiredField[role]] ?? 1
-  const approved = roleRegistrations.filter(isStaffedRegistration).length
-  const pending = roleRegistrations.filter(registration => registration.status === 'pending').length
-  return {
-    role,
-    required,
-    approved,
-    pending,
-    remaining: Math.max(0, required - approved),
-  }
-}
-
 export const getShiftRoleCapacities = (
   shift: Shift,
   registrations: ShiftRegistration[],
-): ShiftRoleCapacity[] =>
-  shift.staffing_summary
-    ? shift.staffing_summary.map(({ role, required, approved, pending, remaining }) => ({ role, required, approved, pending, remaining }))
-    : (['host', 'support', 'technical'] as OperationalRole[])
-      .map(role => capacityForRegistrations(shift, registrations, role))
+): ShiftRoleCapacity[] => {
+  if (shift.staffing_summary && shift.staffing_summary.length > 0) {
+    return shift.staffing_summary.map(({ role, required, approved, pending, remaining }) => ({
+      role,
+      required,
+      approved,
+      pending,
+      remaining,
+    }))
+  }
+  const metrics = computeShiftStaffingMetrics(shift, registrations)
+  return (['host', 'support', 'technical'] as OperationalRole[]).map(role => ({
+    role,
+    required: metrics.roles[role].total_positions_required,
+    approved: metrics.roles[role].approved_assignments,
+    pending: metrics.roles[role].pending_assignments,
+    remaining: metrics.roles[role].remaining_vacancies,
+  }))
+}
 
 const capacityFor = (shift: Shift, role: OperationalRole): ShiftRoleCapacity =>
-  capacityForRegistrations(shift, shiftRegistrations, role)
+  getShiftRoleCapacities(shift, shiftRegistrations).find(item => item.role === role) ?? {
+    role,
+    required: 0,
+    approved: 0,
+    pending: 0,
+    remaining: 0,
+  }
 
 const isFullyStaffed = (shift: Shift) =>
   (['host', 'support', 'technical'] as OperationalRole[]).every(role => {
@@ -2192,6 +2886,7 @@ export const shiftRegistrationService = {
       requested_at: timestamp,
       created_at: timestamp,
       updated_at: timestamp,
+      version: 1,
     }
     shiftRegistrations.push(registration)
     recordScheduleChange('register', shiftId, undefined, { ...registration }, { actor_id: userId })
@@ -2458,12 +3153,13 @@ export const shiftRegistrationService = {
     role: OperationalRole,
     reviewerId: string,
     expectedVersion?: number,
+    staffingSegmentId?: string,
   ): Promise<ShiftRegistration> {
     if (getAuthMode() === 'supabase') {
       if (!hasPermission(requiredActorFor(reviewerId), 'shifts.assign_staff')) {
         throw new Error('Only a Leader or Admin can assign staff.')
       }
-      const registration = await getSupabaseShiftRegistrationRepository().assignManually(shiftId, userId, role, undefined, expectedVersion)
+      const registration = await getSupabaseShiftRegistrationRepository().assignManually(shiftId, userId, role, undefined, expectedVersion, staffingSegmentId)
       recordScheduleChange('manual_assign', shiftId, undefined, { ...registration }, { actor_id: reviewerId })
       audit('calendar', 'assign', 'shift_registration', registration.id, `${registration.user_id} · ${role}`, { actorId: reviewerId, after: { ...registration }, relatedRecords: [{ entity_type: 'shift', entity_id: shiftId, entity_name: shiftId }] })
       return registration
@@ -2513,6 +3209,18 @@ export const shiftRegistrationService = {
     }
     recordScheduleChange('manual_assign', shiftId, undefined, { ...registration }, { actor_id: reviewerId })
     audit('calendar', 'assign', 'shift_registration', registration.id, `${user.full_name} · ${role}`, { actorId: reviewerId, after: { ...registration }, relatedRecords: [{ entity_type: 'shift', entity_id: shift.id, entity_name: shift.title || shift.date }] })
+    return registration
+  },
+
+  async registerForSegment(segmentId: string, userId: string, role: OperationalRole): Promise<ShiftRegistration> {
+    if (getAuthMode() !== 'supabase') throw new Error('SEGMENT_REGISTRATION_REQUIRES_AUTHENTICATED_SUPABASE')
+    const registration = await getSupabaseShiftRegistrationRepository().registerForSegment(segmentId, role)
+    recordScheduleChange('register', registration.shift_id, undefined, { ...registration }, { actor_id: userId })
+    audit('calendar', 'register', 'shift_registration', registration.id, `${registration.user_id} · ${role}`, {
+      actorId: userId,
+      after: { ...registration },
+      relatedRecords: [{ entity_type: 'shift', entity_id: registration.shift_id, entity_name: registration.shift_id }],
+    })
     return registration
   },
 
@@ -2649,24 +3357,62 @@ export const shiftRegistrationService = {
       version: nextVersion(registration.version),
     }
     const assignmentField = roleAssignmentField[registration.operational_role]
-    if (shift[assignmentField] === registration.user_id) {
-      const replacement = shiftRegistrations.find(candidate =>
-        candidate.shift_id === shift.id &&
-        candidate.operational_role === registration.operational_role &&
-        isStaffedRegistration(candidate) &&
-        candidate.id !== id
-      )
-      shifts[shiftIndex] = {
-        ...shift,
-        [assignmentField]: replacement?.user_id,
-        registration_locked: false,
-        updated_at: timestamp,
-        version: nextVersion(shift.version),
-      }
+    const replacement = shiftRegistrations.find(candidate =>
+      candidate.shift_id === shift.id &&
+      candidate.operational_role === registration.operational_role &&
+      isStaffedRegistration(candidate) &&
+      candidate.id !== id
+    )
+    const updatedShift: Shift = {
+      ...shift,
+      ...(shift[assignmentField] === registration.user_id ? { [assignmentField]: replacement?.user_id } : {}),
+      updated_at: timestamp,
+      version: nextVersion(shift.version),
     }
+    // Emulate server's private.refresh_shift_registration_lock(shift.id, true):
+    // only unlocks if understaffed after removal.
+    const updatedCapacities = getShiftRoleCapacities(updatedShift, shiftRegistrations)
+    const isFullyStaffed = updatedCapacities.every(c => c.approved >= c.required)
+    updatedShift.registration_locked = isFullyStaffed ? shift.registration_locked : false
+    shifts[shiftIndex] = updatedShift
     recordScheduleChange('remove_assignment', shift.id, { ...registration }, { ...shiftRegistrations[index] }, { actor_id: reviewerId, reason: notes })
     audit('calendar', 'unassign', 'shift_registration', id, `${actorFor(registration.user_id).full_name} · ${registration.operational_role}`, { actorId: reviewerId, before: { ...registration }, after: { ...shiftRegistrations[index] }, reason: notes })
     return Promise.resolve(shiftRegistrations[index])
+  },
+
+  async replaceAssignment(input: ReplaceShiftAssignmentInput): Promise<ReplaceShiftAssignmentResult> {
+    if (getAuthMode() !== 'supabase') throw new Error('ATOMIC_REPLACEMENT_REQUIRES_PERSISTED_RUNTIME')
+    const actor = requiredActorFor(currentUserService.getId())
+    if (!hasPermission(actor, 'shifts.assign_staff')) throw new Error('STAFFING_PERMISSION_REQUIRED')
+    if (input.emergency && resolveSystemPermission(actor) !== 'admin') throw new Error('EMERGENCY_REPLACEMENT_ADMIN_ONLY')
+    return getSupabaseShiftRegistrationRepository().replaceAssignment(input)
+  },
+
+  async verifyReplacementCapability(shiftId: string, role: OperationalRole): Promise<void> {
+    if (getAuthMode() !== 'supabase') throw new Error('ATOMIC_REPLACEMENT_REQUIRES_PERSISTED_RUNTIME')
+    const actor = requiredActorFor(currentUserService.getId())
+    if (!hasPermission(actor, 'shifts.assign_staff')) throw new Error('STAFFING_PERMISSION_REQUIRED')
+    if (!['admin', 'leader'].includes(resolveSystemPermission(actor))) throw new Error('ACTOR_NOT_AUTHORIZED')
+    return getSupabaseShiftRegistrationRepository().verifyReplacementCapability(shiftId, role)
+  },
+
+  async getSegmentsForShift(shiftId: string): Promise<ShiftStaffingSegmentOption[]> {
+    if (getAuthMode() !== 'supabase') {
+      const target = shifts.find(s => s.id === shiftId && !s.deleted_at && !s.archived_at)
+      if (!target?.persisted_staffing_segments?.length) return []
+      return [...target.persisted_staffing_segments]
+        .sort((a, b) => a.segment_index - b.segment_index || a.start_at.localeCompare(b.start_at) || a.id.localeCompare(b.id))
+        .map(seg => ({
+          id: seg.id,
+          segment_index: seg.segment_index,
+          start_at: seg.start_at,
+          end_at: seg.end_at,
+          required_host_count: seg.required_host_count,
+          required_support_count: seg.required_support_count,
+          required_technical_count: seg.required_technical_count,
+        }))
+    }
+    return getSupabaseShiftRegistrationRepository().getSegmentsForShift(shiftId)
   },
 }
 
@@ -2750,6 +3496,34 @@ export const reportService = {
         return [report.id, brands.find(b => b.id === shift?.brand_id)?.name, platforms.find(p => p.id === shift?.platform_id)?.name, campaigns.find(c => c.id === shift?.campaign_id)?.name].join(' ').toLowerCase().includes(search.toLowerCase())
       })())).sort((a, b) => b.updated_at.localeCompare(a.updated_at) || a.id.localeCompare(b.id))
     return localListPage(filtered, query)
+  },
+  /** Bounded, actor-stable report export including only the six-field
+   * authorized historical context. Never fabricate complete Shift objects. */
+  async getAllFilteredWithHistoricalContext(filters: ListFilters = {}) {
+    if (getAuthMode() !== 'supabase') {
+      return { items: await this.getAllFiltered(filters),
+        historicalShiftContexts: {} as Record<string, HistoricalReportShiftContext> }
+    }
+    const rows = new Map<string, Report>()
+    const contexts: Record<string, HistoricalReportShiftContext> = {}
+    let total: number | undefined
+    let ownerKey: string | undefined
+    for (let page = 1; ; page++) {
+      const result = await getCollectionPage<Report>('reports', { page, pageSize: 50, filters })
+      if (page === 1) ownerKey = result.ownerKey
+      else if (result.ownerKey !== ownerKey) throw new OperationsListError('EXPORT_IDENTITY_CHANGED',409)
+      total ??= result.total
+      if (result.total !== total || result.page !== page ||
+        result.items.some(item => rows.has(item.id)) ||
+        !result.historicalShiftContexts) {
+        throw new OperationsListError('EXPORT_COLLECTION_CHANGED',409)
+      }
+      for (const item of result.items) rows.set(item.id,item)
+      Object.assign(contexts,result.historicalShiftContexts)
+      if (page * 50 >= total) break
+    }
+    if (rows.size !== total) throw new OperationsListError('EXPORT_COLLECTION_CHANGED',409)
+    return { items:[...rows.values()], historicalShiftContexts:contexts }
   },
   async getAllFiltered(filters: ListFilters = {}): Promise<Report[]> {
     if (getAuthMode() === 'supabase') return getCompleteCollection<Report>('reports', filters)
@@ -3997,13 +4771,13 @@ export const swapRequestService = {
     const { search, statuses, scope, requesterIds, roles, ...shiftFilters } = f
     const ids = new Set(filterMockList(shifts, shiftFilters).map(shift => shift.id))
     const filtered = all.filter(swap => ids.has(swap.shift_id)
-      && (!scope || scope === 'all' || (scope === 'mine' ? swap.requester_id === actor.id : swap.counterpart_id === actor.id))
+      && (!scope || scope === 'all' || (scope === 'mine' ? swap.requester_id === actor.id : swapParticipantId(swap) === actor.id))
       && (!requesterIds?.length || requesterIds.includes(swap.requester_id))
       && (!statuses?.length || statuses.includes(swap.status))
       && (!roles?.length || roles.includes(swap.operational_role ?? (swap.new_support_id ? 'support' : swap.new_technical_id ? 'technical' : 'host')))
       && (!search || [swap.id, shifts.find(s=>s.id===swap.shift_id)?.title, swap.reason, users.find(u=>u.id===swap.requester_id)?.full_name, users.find(u=>u.id===(swap.replacement_staff_id||swap.counterpart_id))?.full_name].join(' ').toLowerCase().includes(search.trim().toLowerCase())))
       .sort((a,b)=>b.created_at.localeCompare(a.created_at)||a.id.localeCompare(b.id))
-    return { ...localListPage(filtered,query), counts: { all: all.length, mine: all.filter(s=>s.requester_id===actor.id).length, forMe: all.filter(s=>s.counterpart_id===actor.id).length,
+    return { ...localListPage(filtered,query), counts: { all: all.length, mine: all.filter(s=>s.requester_id===actor.id).length, forMe: all.filter(s=>swapParticipantId(s)===actor.id).length,
       pending: all.filter(s=>s.status==='pending').length, accepted: all.filter(s=>s.status==='accepted'||s.status==='approved').length,
       completed: all.filter(s=>s.status==='completed').length, rejected: all.filter(s=>s.status==='rejected').length, cancelled: all.filter(s=>s.status==='cancelled').length } }
   },
@@ -4028,6 +4802,37 @@ export const swapRequestService = {
     return Promise.resolve(swapRequests.filter(sr =>
       (sr.status === 'pending' || sr.status === 'accepted') && canViewMockSwapRequest(sr, actor),
     ))
+  },
+  async verifyConflict(input: SwapConflictCheckInput): Promise<SwapConflictCheckStatus> {
+    if (getAuthMode() === 'supabase') return getSupabaseSwapRequestRepository().verifyConflict(input)
+    const actor = actorFor()
+    const source = shiftRegistrations.find(reg => reg.id === input.sourceRegistrationId)
+    if (!source || source.user_id !== actor.id || !isStaffedRegistration(source)) throw new Error('SWAP_SOURCE_NOT_AUTHORIZED')
+    const sourceShift = shifts.find(shift => shift.id === source.shift_id && shift.status === 'scheduled' && !shift.deleted_at && !shift.archived_at)
+    if (!sourceShift) throw new Error('SWAP_SOURCE_NOT_ELIGIBLE')
+    const requestTime = (input as { request_time?: Date | string }).request_time ? new Date((input as { request_time?: Date | string }).request_time!) : new Date()
+    const timing = validateSwapTiming(sourceShift, requestTime, input.mode, campaigns)
+    if (!timing.allowed) throw new Error(timing.messageVi || timing.code || 'SWAP_TIMING_INVALID')
+    const conflictsFor = (userId: string, target: Shift, excludedRegistrationId?: string) => {
+      const targetTime = resolveShiftDateTime(target.date, target.start_time, target.end_time, target.timezone)
+      if (!targetTime?.valid) return true
+      const assignedShifts = shiftRegistrations
+        .filter(reg => reg.user_id === userId && reg.id !== excludedRegistrationId && (reg.status === 'pending' || isStaffedRegistration(reg)))
+        .map(reg => shifts.find(shift => shift.id === reg.shift_id))
+        .filter((shift): shift is Shift => Boolean(shift))
+      return hasShiftTimeConflict(assignedShifts, targetTime.startAt, targetTime.endAt, [target.id])
+    }
+    if (input.mode === 'replacement') {
+      const replacement = users.find(user => user.id === input.replacementStaffId && user.status === 'active' && !user.archived_at && !user.deleted_at)
+      if (!replacement || !replacement.operational_roles?.includes(source.operational_role)) throw new Error('SWAP_REPLACEMENT_NOT_ELIGIBLE')
+      const alreadyOnSource = shiftRegistrations.some(reg => reg.shift_id === sourceShift.id && reg.user_id === replacement.id && isStaffedRegistration(reg))
+      return alreadyOnSource || conflictsFor(replacement.id, sourceShift) ? 'CONFLICT' : 'VERIFIED_CLEAR'
+    }
+    if (input.mode !== 'exchange' || !input.targetShiftId || !input.counterpartRegistrationId) throw new Error('SWAP_EXCHANGE_PAYLOAD_INVALID')
+    const target = shifts.find(shift => shift.id === input.targetShiftId && shift.status === 'scheduled' && !shift.deleted_at && !shift.archived_at)
+    const counterpart = shiftRegistrations.find(reg => reg.id === input.counterpartRegistrationId && reg.shift_id === input.targetShiftId && reg.operational_role === source.operational_role && isStaffedRegistration(reg))
+    if (!target || !counterpart || counterpart.user_id === actor.id) throw new Error('SWAP_COUNTERPART_NOT_ELIGIBLE')
+    return conflictsFor(actor.id, target, source.id) || conflictsFor(counterpart.user_id, sourceShift, counterpart.id) ? 'CONFLICT' : 'VERIFIED_CLEAR'
   },
   async create(
     data: Omit<SwapRequest, 'id' | 'status' | 'created_at' | 'updated_at'> & { status?: SwapRequest['status']; mode?: string; source_registration_id?: string; target_shift_id?: string | null; counterpart_registration_id?: string | null; counterpart_id?: string | null },
@@ -4089,6 +4894,9 @@ export const swapRequestService = {
     }
     if (!sourceShift) throw new Error('Source shift not found.')
     if (sourceShift.status !== 'scheduled') throw new Error('Source shift not scheduled.')
+    const requestTime = (data as { request_time?: Date | string }).request_time ? new Date((data as { request_time?: Date | string }).request_time!) : new Date()
+    const sourceTiming = validateSwapTiming(sourceShift, requestTime, effectiveMode, campaigns)
+    if (!sourceTiming.allowed) throw new Error(sourceTiming.messageVi || sourceTiming.code || 'SWAP_TIMING_INVALID')
     // Check inactive
     const requester = users.find(u => u.id === requesterId)
     if (!requester || requester.status !== 'active' || requester.archived_at || requester.deleted_at) throw new Error('Requester inactive.')
@@ -4143,6 +4951,8 @@ export const swapRequestService = {
       const targetShift = shifts.find(s => s.id === targetShiftId)
       if (!targetShift) throw new Error('Target shift not found.')
       if (targetShift.status !== 'scheduled') throw new Error('Target shift not scheduled.')
+      const targetTiming = validateSwapTiming(targetShift, requestTime, 'exchange', campaigns)
+      if (!targetTiming.allowed) throw new Error(targetTiming.messageVi || targetTiming.code || 'TARGET_SWAP_TIMING_INVALID')
       if (targetShift.id === sourceShift.id) throw new Error('Source and target must be different for exchange.')
       const cpReg = shiftRegistrations.find(r => r.id === counterpartRegId)
       if (!cpReg) throw new Error('Counterpart not found.')
@@ -4222,7 +5032,7 @@ export const swapRequestService = {
     audit('swaps', 'update', 'swap_request', id, `Swap · ${req.operational_role} · ${action}`, { actorId, before, after: { ...swapRequests[idx] } })
     return Promise.resolve(swapRequests[idx])
   },
-  async approve(id: string, approverId: string, expectedVersion?: number): Promise<SwapRequest | null> {
+  async approve(id: string, approverId: string, expectedVersion?: number, approvalTimeInput?: Date): Promise<SwapRequest | null> {
     if (getAuthMode() === 'supabase') return getSupabaseSwapRequestRepository().approve(id, undefined, expectedVersion)
     ensureLeaderOrAdmin(approverId)
     const idx = swapRequests.findIndex(sr => sr.id === id)
@@ -4243,6 +5053,17 @@ export const swapRequestService = {
       const tgtShift = req.target_shift_id ? shifts.find(s=> s.id===req.target_shift_id) : srcShift
       if (!srcShift || !tgtShift) throw new Error('Shift stale.')
       if (srcShift.status !== 'scheduled' || tgtShift.status !== 'scheduled') throw new Error('Shift not scheduled.')
+      const approvalTime = approvalTimeInput || ((req as { approval_time?: Date | string }).approval_time ? new Date((req as { approval_time?: Date | string }).approval_time!) : new Date())
+      const approvalTiming = validateSwapApprovalTiming({
+        sourceShift: srcShift,
+        mode: req.mode,
+        targetShift: req.target_shift_id ? tgtShift : null,
+        approvalTime,
+        campaigns,
+      })
+      if (!approvalTiming.allowed) {
+        throw new Error(approvalTiming.messageVi || approvalTiming.code || 'SWAP_APPROVAL_TIMING_INVALID')
+      }
       const requester = users.find(u=> u.id===req.requester_id)
       if (!requester || requester.status!=='active' || requester.archived_at) throw new Error('Requester inactive.')
       // Revalidate role eligibility

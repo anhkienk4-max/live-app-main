@@ -1,0 +1,144 @@
+{
+  "schema": "rc19-w4-incremental-migration-inventory/v1",
+  "scope": "source and fresh disposable runtime only; not historical upgrade or production execution authorization",
+  "application_sha": "41a9a960c9b6170f8ef16b88be021ea3e1f70ccb",
+  "run_id": 46241331506,
+  "artifact_id": 15301234343,
+  "artifact_digest": "sha256:b44f515cc0d3a1a50d2bb8d0088a55a9f64aa68009193caef9c29017e6e60874",
+  "historical_cutoff": "20261118150000",
+  "canonical_count": 149,
+  "fresh_receipt_count": 152,
+  "disposable_bridge_versions": [
+    "20261011092014",
+    "20261103195518",
+    "20261108135225"
+  ],
+  "verification": "All 17 Git blob contents fetched independently; exact byte lengths and SHA-256 matched the migration files listed in acceptance.json. Receipts from fresh runtime only.",
+  "incremental_migrations": [
+    {
+      "version": "20261124093722",
+      "file": "supabase/migrations/20261124093722_rc19_w4_attendance_assignment_links.sql",
+      "git_blob": "08cff4fe68adeaa0793467be46ec9846b5c15bd3",
+      "size_bytes": 32101,
+      "sha256": "aa9c05149d461dcc4a2e58f2693ec48f31444f15033ad14229fd037aee883181"
+    },
+    {
+      "version": "20261124104803",
+      "file": "supabase/migrations/20261124104803_rc19_w4_actual_assignment_evidence.sql",
+      "git_blob": "2d3011708c2b1d79e6c026215be406fd2a07b538",
+      "size_bytes": 6568,
+      "sha256": "78a54c9439f19e191df4a9ac1ca8397fa7ac2796395f96d34243bff5b9be2ee4"
+    },
+    {
+      "version": "20261124120000",
+      "file": "supabase/migrations/20261124120000_rc19_w4_import_staffing_integrity.sql",
+      "git_blob": "cf17f15b884c20099af7b635c5f03a56e3cdac11",
+      "size_bytes": 53637,
+      "sha256": "8af03870ece691e68f5c684a278ff4e45388a502d857c5f5e6a1b3237065d97b"
+    },
+    {
+      "version": "20261124150000",
+      "file": "supabase/migrations/20261124150000_rc19_w4_deltac_live_monitoring_sharing.sql",
+      "git_blob": "b474a3e831e370bb5bc2c05b2c3ddd9769dea498",
+      "size_bytes": 16770,
+      "sha256": "5e6064785b300f99ebad821f74196dc995ee725b6df95b88a5061d902ee4cf33"
+    },
+    {
+      "version": "20261125042222",
+      "file": "supabase/migrations/20261125042222_rc19_w4_delta_d_incident_foundation.sql",
+      "git_blob": "83a4ce90a97a597da935e76b7a84ce8dfc3c729f",
+      "size_bytes": 2517,
+      "sha256": "1842d5ae16bbc10bd7b7e700f832b16504e2723ae6fb828642db1a4ab016c82f"
+    },
+    {
+      "version": "20261125042647",
+      "file": "supabase/migrations/20261125042647_rc19_w4_delta_d_atomic_replacement.sql",
+      "git_blob": "0a18daa194bec3c4383055e775cbab10962c804a",
+      "size_bytes": 20371,
+      "sha256": "f8eda5881de197c95eecb2f2e9a715afa6ca6f686a2afb93d5ce66cb04407a53"
+    },
+    {
+      "version": "20261125175629",
+      "file": "supabase/migrations/20261125175629_rc19_w4_delta_d_workforce_monthly_read_model.sql",
+      "git_blob": "150c6a57d8b9b8abb2a9c644ad6ebf118e92fcf9",
+      "size_bytes": 8298,
+      "sha256": "5b867c2ffd5f94df89aa957408ff90d3dccf78189bbd95566c44e91b26905c2a"
+    },
+    {
+      "version": "20261125175702",
+      "file": "supabase/migrations/20261125175702_rc19_w4_delta_d_note_workflow_v1.sql",
+      "git_blob": "e83f2600461abc017c7f8b9c90c45bd6a89f880f",
+      "size_bytes": 16008,
+      "sha256": "858ad5c93e9058b0def32685b943b2dcfd126c78f1847229a53f559cb70bd578"
+    },
+    {
+      "version": "20261126051534",
+      "file": "supabase/migrations/20261126051534_rc19_w4_d3_report_revision_snapshot.sql",
+      "git_blob": "f6f7b01118b1049c40f27217194b4b57f08b4c36",
+      "size_bytes": 20815,
+      "sha256": "80a15a77318cc97f9e00e68ddceac7e1fa24f5e1e5d8d23717ce5114e238b59f"
+    },
+    {
+      "version": "20261126120000",
+      "file": "supabase/migrations/20261126120000_rc19_w4_d3_external_operational_summary.sql",
+      "git_blob": "190e2a5baa48e78973b39cac8e78965262dd30bc",
+      "size_bytes": 20449,
+      "sha256": "bd4877a717ff00d806f9a07d21736b9f56aad8c61b1f3042b7d20b40f33b9cf8"
+    },
+    {
+      "version": "20261126130000",
+      "file": "supabase/migrations/20261126130000_rc19_w4_canonical_agency_membership.sql",
+      "git_blob": "24c3523aa08cf238bedd27709bf4fb1183e076ac",
+      "size_bytes": 15127,
+      "sha256": "eb377b46e13942b9f4e027d9eaf38bff1160f9fd655557f7dc194aa030c27d8a"
+    },
+    {
+      "version": "20261126140000",
+      "file": "supabase/migrations/20261126140000_rc19_w4_workforce_monthly_scope_totals.sql",
+      "git_blob": "68ec0c5dec5269504b8804e3959a21808edbc389",
+      "size_bytes": 9273,
+      "sha256": "2ba1c3fa37d1d55005d2945256820de0671ad6d84130516a064774ff394740ba"
+    },
+    {
+      "version": "20261126150000",
+      "file": "supabase/migrations/20261126150000_rc19_w4_segment_aware_pass_swap.sql",
+      "git_blob": "92438f684c01bd09edb23a06d263199690265fa0",
+      "size_bytes": 49524,
+      "sha256": "eb05b4d9fbcb6bdaef7e5b1b330f20cce6e066718e70d560e73ed6786bfcc184"
+    },
+    {
+      "version": "20261127090000",
+      "file": "supabase/migrations/20261127090000_rc19_w4_workforce_monthly_full_scope_totals.sql",
+      "git_blob": "46e0bad92743ec3fe87706b689c911924fdbd597",
+      "size_bytes": 12409,
+      "sha256": "43076b5627685c5178389fe077341d1f73f307d189a4a31bd50c01a356fcec0d"
+    },
+    {
+      "version": "20261127100000",
+      "file": "supabase/migrations/20261127100000_rc19_w4_segment_aware_swap_receipts.sql",
+      "git_blob": "20f7887ef150e768d51d88961b14bf23ae958087",
+      "size_bytes": 15402,
+      "sha256": "47ed618ab388026e6b7653fa9cae873d46494371bf11f07351450acfa0b6da44"
+    },
+    {
+      "version": "20261128100000",
+      "file": "supabase/migrations/20261128100000_rc19_w4_reports_agency_code_filter.sql",
+      "git_blob": "aa46ad385261aa722c3c290acf938bae0961dbb1",
+      "size_bytes": 16050,
+      "sha256": "8ee8215c8dfaa4bd5da65f889a3fede0a2c3eead4e7f6c6330539439170306bb"
+    },
+    {
+      "version": "20261128120757",
+      "file": "supabase/migrations/20261128120757_rc19_w4_fix_swap_receipt_replay_actor_binding.sql",
+      "git_blob": "6327550129abbd9d9a3f56747125fdbb03b7e9ea",
+      "size_bytes": 5866,
+      "sha256": "bd7cb9d8be5add0011e3e58a48e26d3432f4520d6d5ec44042eeb69f634fa045"
+    }
+  ],
+  "historical_upgrade_status": "BLOCKED",
+  "remaining": [
+    "Historical clone ledger provenance and catalog parity",
+    "Exact-candidate upgrade rehearsal from authorized historical baseline",
+    "Resolve prior GoTrue SQLSTATE 42703 and final receipt hash discrepancy; fresh runtime does not prove historical compatibility"
+  ]
+}

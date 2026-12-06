@@ -3,6 +3,7 @@ import { connection } from 'next/server'
 import { headers } from 'next/headers'
 import { ProductionAppShell } from '@/components/layout/ProductionAppShell'
 import { RoleLensProvider } from '@/components/providers/RoleLensProvider'
+import { LiveTabPublisherProvider } from '@/components/features/live/LiveTabPublisherContext'
 
 import { getAuthMode, getSupabasePublicConfig } from '@/lib/auth/authMode'
 import { AuthIdentityProvider } from '@/lib/auth/AuthIdentityProvider'
@@ -16,6 +17,7 @@ import { createSupabaseMasterDataRepository } from '@/lib/services/supabaseMaste
 import { createClient } from '@/lib/supabase/server'
 import type { User } from '@/lib/types/database.types'
 import { resolveOperationalStorageRoutingMode } from '@/lib/server/operationalStorageRoutingMode'
+import { isRemoteMediaDeferred } from '@/lib/server/mediaViewerKey'
 
 type DashboardHeaderUser = {
   email?: string
@@ -123,7 +125,9 @@ export default async function DashboardLayout({
         className="contents"
       >
         <ProductionAppShell user={user || undefined}>
-          <RoleLensProvider>{children}</RoleLensProvider>
+          <RoleLensProvider>
+            <LiveTabPublisherProvider remoteMediaDeferred={isRemoteMediaDeferred()}>{children}</LiveTabPublisherProvider>
+          </RoleLensProvider>
         </ProductionAppShell>
       </div>
     </AuthIdentityProvider>

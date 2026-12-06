@@ -1,0 +1,964 @@
+{
+  "schema": "rc19-w4-combined-runtime-receipt/v1",
+  "run_id": 46282530779,
+  "artifact_id": 15319385198,
+  "evidence_url": "https://github.com/anhkienk4-max/live-app-main/actions/runs/46282530779/artifacts/15319385198",
+  "caller_sha": "3f6681370e68a90beefe5c7858dfb31474c8d446",
+  "application_sha": "8103c5a1459fc662606970f631a896706433b615",
+  "harness_sha": "1033e6eda7cbcbb46ee7a501874f148f261c4e39",
+  "full_06_05": false,
+  "scope": "Actual same-fixture GoTrue/API/RPC/browser/PG17 chain; synthetic Drive-contract adapter, not G11",
+  "evidence": {
+    "schema": "rc19-w4-combined-lifecycle/v2",
+    "status": "SCOPED_PASS",
+    "scope": "One marked disposable fixture linked across import, Calendar, staffing, assignment, attendance, actual work, approval, Payroll, Reporting and Live Monitoring.",
+    "limitations": [
+      "Photo bytes use the in-process synthetic Drive-contract adapter; this is not Google Drive G11 evidence.",
+      "This executable scenario does not by itself close every canonical Delta A/B/C/D criterion or the full 06.05 acceptance."
+    ],
+    "steps": {
+      "import": "PASS",
+      "calendar_browser": "PASS",
+      "staffing": "PASS",
+      "assignment": "PASS",
+      "authenticated_attendance": "PASS",
+      "actual_work": "PASS",
+      "approval": "PASS",
+      "payroll": "PASS",
+      "reporting": "PASS",
+      "live_monitoring": "PASS",
+      "multi_segment_assignment": "PASS",
+      "replacement_lifecycle": "PASS",
+      "replacement_rollback": "PASS"
+    },
+    "application_sha": "8103c5a1459fc662606970f631a896706433b615",
+    "module_sha256": "f3b5d70014c09dce45624e4b761f723d6aade8ef51a592c26c68a870625eda51",
+    "runtime_marker": "RC19_W4_APPLICATION_46282530779_1",
+    "actor_business_user_ids": {
+      "fixture_admin": "tpay_24bf9cf8489d423eb01ab579",
+      "approving_admin": "tpay_1d6b89bc891342c3a94a274d",
+      "leader": "tpay_d522978b44664206ace963a6",
+      "member": "tpay_bee7d9f19fde44ec8e3968f6",
+      "outsider": "tpay_57f8f777f90d4045ba1414d2",
+      "other_brand_leader": "tpay_9011e3c7ac8b4a8687ab5437",
+      "second_segment_member": "tpay_6e756c471d404cb392ef8f69",
+      "replacement_member": "tpay_8616570b9cd54ba896d93b03"
+    },
+    "fixture": {
+      "batch_id": "216e9144-4b9e-4836-96c4-5aa1ead6e570",
+      "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+      "segment_id": "75249b03-b226-4934-9b00-880c8c73ea2a",
+      "segment_ids": [
+        "75249b03-b226-4934-9b00-880c8c73ea2a",
+        "180143a2-8be1-4068-a6e3-db1fa29ca7ae",
+        "70320c93-2a3e-49bf-86ce-c8681f1d13a0"
+      ],
+      "assignment_id": "1af77fb8-bc92-4f81-8b40-f6e54bd57b03",
+      "registration_ids_by_segment": [
+        {
+          "segment_index": 1,
+          "assignment_id": "1af77fb8-bc92-4f81-8b40-f6e54bd57b03",
+          "actor_id": "tpay_bee7d9f19fde44ec8e3968f6"
+        },
+        {
+          "segment_index": 2,
+          "assignment_id": "62ba682c-e9a9-4c8c-8a4d-3f82c5e68ab8",
+          "actor_id": "tpay_6e756c471d404cb392ef8f69"
+        },
+        {
+          "segment_index": 3,
+          "assignment_id": "03103384-8005-4192-bb60-ac0998ea39b1",
+          "actor_id": "tpay_bee7d9f19fde44ec8e3968f6"
+        }
+      ],
+      "actor_id": "tpay_bee7d9f19fde44ec8e3968f6",
+      "brand_id": "brand_tpay_9d325bde5dd9473f8306",
+      "agency_id": "86f33f35-38e4-4520-b579-a54ee0469b94",
+      "other_scope_shift_id": "00d598ba-53de-42d9-a4a3-4de576373948"
+    },
+    "import_postgres_readback": {
+      "outcome": "warning",
+      "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+      "brand_id": "brand_tpay_9d325bde5dd9473f8306",
+      "warnings": [
+        "Ends on the next day (2026-11-30)."
+      ]
+    },
+    "import_outcome_contract": {
+      "expected": "warning",
+      "preview_warnings": [
+        "Ends on the next day (2026-11-30)."
+      ]
+    },
+    "import_confirmation_and_reimport": {
+      "original_batch": {
+        "id": "216e9144-4b9e-4836-96c4-5aa1ead6e570",
+        "status": "confirmed",
+        "confirmed_at": "2026-11-29T16:15:08.350907+00:00",
+        "imported_rows": 1,
+        "duplicate_rows": 0,
+        "retryable_rows": 0
+      },
+      "duplicate_batch": {
+        "id": "e1bdca39-a1df-44b0-867a-48d547e316e8",
+        "status": "confirmed",
+        "confirmed_at": "2026-11-29T16:20:04.043678+00:00",
+        "imported_rows": 0,
+        "duplicate_rows": 1,
+        "retryable_rows": 0
+      },
+      "original_shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+      "duplicate_shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+      "foreign_actor_denied_sqlstate": "42501",
+      "before_sha256": "0f3c5af81969edcb0685d4da26d7ff262e2490b1a186f3726d29c87075c11017",
+      "after_sha256": "0f3c5af81969edcb0685d4da26d7ff262e2490b1a186f3726d29c87075c11017",
+      "history_counts": {
+        "segments": 3,
+        "registrations": 4,
+        "replacements": 1,
+        "incidents": 1,
+        "actual": 3,
+        "attendance": 6,
+        "photos": 6,
+        "payroll": 3,
+        "reports": 1,
+        "revisions": 3
+      }
+    },
+    "scope_and_version_denials": {
+      "target_agency_id": "86f33f35-38e4-4520-b579-a54ee0469b94",
+      "other_agency_id": "1d7c876c-e7e0-40dc-950c-16fb93d6d3da",
+      "other_brand_id": "brand_tpay_4f31038e71794e488ece",
+      "other_leader_brand_ids": [
+        "brand_tpay_4f31038e71794e488ece"
+      ],
+      "membership_readback": [
+        {
+          "business_user_id": "tpay_57f8f777f90d4045ba1414d2",
+          "agency_id": "1d7c876c-e7e0-40dc-950c-16fb93d6d3da"
+        },
+        {
+          "business_user_id": "tpay_6e756c471d404cb392ef8f69",
+          "agency_id": "86f33f35-38e4-4520-b579-a54ee0469b94"
+        },
+        {
+          "business_user_id": "tpay_8616570b9cd54ba896d93b03",
+          "agency_id": "86f33f35-38e4-4520-b579-a54ee0469b94"
+        },
+        {
+          "business_user_id": "tpay_9011e3c7ac8b4a8687ab5437",
+          "agency_id": "1d7c876c-e7e0-40dc-950c-16fb93d6d3da"
+        },
+        {
+          "business_user_id": "tpay_bee7d9f19fde44ec8e3968f6",
+          "agency_id": "86f33f35-38e4-4520-b579-a54ee0469b94"
+        },
+        {
+          "business_user_id": "tpay_d522978b44664206ace963a6",
+          "agency_id": "86f33f35-38e4-4520-b579-a54ee0469b94"
+        }
+      ],
+      "cross_agency_assignment": {
+        "sqlstate": "42501",
+        "before": {
+          "version": 3,
+          "registration_count": 0,
+          "registrations": []
+        },
+        "after": {
+          "version": 3,
+          "registration_count": 0,
+          "registrations": []
+        }
+      },
+      "wrong_brand_review": {
+        "http_status": 403,
+        "error_code": "WORKFORCE_LEADER_SCOPE_DENIED"
+      },
+      "stale_version_review": {
+        "http_status": 409,
+        "error_code": "WORKFORCE_ACTUAL_STALE_OR_LOCKED"
+      },
+      "self_review": {
+        "http_status": 403,
+        "error_code": "WORKFORCE_SELF_REVIEW_BLOCKED"
+      },
+      "draft_before_sha256": "0e7fdfec307abeb1dcdf20f6d5e2e850b908ebe80ad7b933996e65212d46f399",
+      "draft_after_sha256": "0e7fdfec307abeb1dcdf20f6d5e2e850b908ebe80ad7b933996e65212d46f399"
+    },
+    "payroll_evidence_gate": {
+      "before_report": [
+        {
+          "segment_id": "539e53dd-9909-46b4-b173-765ba187fd08",
+          "state": "payroll_hold",
+          "missing_evidence": [
+            "final_report",
+            "visibility_kv"
+          ],
+          "version": 1
+        },
+        {
+          "segment_id": "75430aa6-e686-4c39-a020-e2d571696738",
+          "state": "payroll_hold",
+          "missing_evidence": [
+            "final_report",
+            "visibility_kv"
+          ],
+          "version": 1
+        },
+        {
+          "segment_id": "7aacccf2-fb68-437e-a173-698420646091",
+          "state": "payroll_hold",
+          "missing_evidence": [
+            "final_report",
+            "visibility_kv"
+          ],
+          "version": 1
+        }
+      ],
+      "report_id": "d568b71a-c3c7-433e-ba65-437391d47187",
+      "confirmations": [
+        {
+          "segment_id": "75430aa6-e686-4c39-a020-e2d571696738",
+          "state": "admin_confirmed",
+          "version": 2
+        },
+        {
+          "segment_id": "7aacccf2-fb68-437e-a173-698420646091",
+          "state": "admin_confirmed",
+          "version": 2
+        },
+        {
+          "segment_id": "539e53dd-9909-46b4-b173-765ba187fd08",
+          "state": "admin_confirmed",
+          "version": 2
+        }
+      ],
+      "after_report": [
+        {
+          "segment_id": "539e53dd-9909-46b4-b173-765ba187fd08",
+          "state": "admin_confirmed",
+          "missing_evidence": [],
+          "version": 2
+        },
+        {
+          "segment_id": "75430aa6-e686-4c39-a020-e2d571696738",
+          "state": "admin_confirmed",
+          "missing_evidence": [],
+          "version": 2
+        },
+        {
+          "segment_id": "7aacccf2-fb68-437e-a173-698420646091",
+          "state": "admin_confirmed",
+          "missing_evidence": [],
+          "version": 2
+        }
+      ]
+    },
+    "report_postgres_readback": {
+      "id": "d568b71a-c3c7-433e-ba65-437391d47187",
+      "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+      "status": "confirmed",
+      "metrics_confirmed": true,
+      "version_number": 3,
+      "normalized_metrics": {
+        "combined_actual_worked_seconds": 7203,
+        "synthetic_temporal_payroll_fixture": true
+      },
+      "confirmed_revision_count": 1
+    },
+    "payroll_postgres_readback": {
+      "period": {
+        "id": "f98ccfb8-6877-473f-9565-940eb2ce1a7c",
+        "status": "locked",
+        "locked_at": "2026-11-29T16:20:03.785379+00:00"
+      },
+      "lines": [
+        {
+          "id": "e53d680c-dd70-4ab6-b15e-f7a4ceb82d39",
+          "period_id": "f98ccfb8-6877-473f-9565-940eb2ce1a7c",
+          "segment_id": "75430aa6-e686-4c39-a020-e2d571696738",
+          "assignment_id": "1af77fb8-bc92-4f81-8b40-f6e54bd57b03",
+          "staff_id": "tpay_bee7d9f19fde44ec8e3968f6",
+          "rate_card_id": "8272f822-e1d2-4838-84eb-4597febcfbb4",
+          "actual_seconds": 7200,
+          "payable_seconds": 7200,
+          "gross_vnd": 720000,
+          "adjustment_vnd": 0,
+          "net_vnd": 720000,
+          "version": 1,
+          "segment_index": 1
+        },
+        {
+          "id": "6bbb5521-14ff-4732-a11d-3e40b2d56d5c",
+          "period_id": "f98ccfb8-6877-473f-9565-940eb2ce1a7c",
+          "segment_id": "7aacccf2-fb68-437e-a173-698420646091",
+          "assignment_id": "62ba682c-e9a9-4c8c-8a4d-3f82c5e68ab8",
+          "staff_id": "tpay_6e756c471d404cb392ef8f69",
+          "rate_card_id": "6ea343f0-f246-42ea-9a05-620fba7b98bd",
+          "actual_seconds": 1,
+          "payable_seconds": 1,
+          "gross_vnd": 100,
+          "adjustment_vnd": 0,
+          "net_vnd": 100,
+          "version": 1,
+          "segment_index": 2
+        },
+        {
+          "id": "a17a43d1-c3e3-4d84-bc59-cc1161314031",
+          "period_id": "f98ccfb8-6877-473f-9565-940eb2ce1a7c",
+          "segment_id": "539e53dd-9909-46b4-b173-765ba187fd08",
+          "assignment_id": "00bac25b-35cf-44d9-89ae-3342d10d96e6",
+          "staff_id": "tpay_8616570b9cd54ba896d93b03",
+          "rate_card_id": "73492fa9-2a73-4aad-8c95-bc4f9f063e99",
+          "actual_seconds": 2,
+          "payable_seconds": 2,
+          "gross_vnd": 200,
+          "adjustment_vnd": 0,
+          "net_vnd": 200,
+          "version": 1,
+          "segment_index": 2
+        }
+      ]
+    },
+    "multi_segment_assignment": {
+      "imported_segment_postgres_readback": [
+        {
+          "id": "75249b03-b226-4934-9b00-880c8c73ea2a",
+          "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+          "segment_index": 1,
+          "start_at": "2026-11-29T14:20:00+00:00",
+          "end_at": "2026-11-29T16:20:00+00:00"
+        },
+        {
+          "id": "180143a2-8be1-4068-a6e3-db1fa29ca7ae",
+          "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+          "segment_index": 2,
+          "start_at": "2026-11-29T16:20:00+00:00",
+          "end_at": "2026-11-29T17:20:00+00:00"
+        },
+        {
+          "id": "70320c93-2a3e-49bf-86ce-c8681f1d13a0",
+          "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+          "segment_index": 3,
+          "start_at": "2026-11-29T17:20:00+00:00",
+          "end_at": "2026-11-29T18:20:00+00:00"
+        }
+      ],
+      "k02_concurrent_results": [
+        {
+          "status": "REJECTED",
+          "error_code": "P0001",
+          "error_message": "STALE_WRITE"
+        },
+        {
+          "status": "COMMITTED",
+          "error_code": null,
+          "error_message": null
+        }
+      ],
+      "k02_assignment_postgres_readback": [
+        {
+          "id": "62ba682c-e9a9-4c8c-8a4d-3f82c5e68ab8",
+          "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+          "user_id": "tpay_6e756c471d404cb392ef8f69",
+          "operational_role": "technical",
+          "staffing_segment_id": "180143a2-8be1-4068-a6e3-db1fa29ca7ae",
+          "status": "manually_assigned",
+          "version": 1,
+          "segment_index": 2
+        }
+      ],
+      "linked_assignments_postgres_readback": [
+        {
+          "id": "1af77fb8-bc92-4f81-8b40-f6e54bd57b03",
+          "user_id": "tpay_bee7d9f19fde44ec8e3968f6",
+          "staffing_segment_id": "75249b03-b226-4934-9b00-880c8c73ea2a",
+          "segment_index": 1
+        },
+        {
+          "id": "62ba682c-e9a9-4c8c-8a4d-3f82c5e68ab8",
+          "user_id": "tpay_6e756c471d404cb392ef8f69",
+          "staffing_segment_id": "180143a2-8be1-4068-a6e3-db1fa29ca7ae",
+          "segment_index": 2
+        }
+      ],
+      "all_segment_assignments_postgres_readback": [
+        {
+          "id": "1af77fb8-bc92-4f81-8b40-f6e54bd57b03",
+          "user_id": "tpay_bee7d9f19fde44ec8e3968f6",
+          "staffing_segment_id": "75249b03-b226-4934-9b00-880c8c73ea2a",
+          "segment_index": 1
+        },
+        {
+          "id": "62ba682c-e9a9-4c8c-8a4d-3f82c5e68ab8",
+          "user_id": "tpay_6e756c471d404cb392ef8f69",
+          "staffing_segment_id": "180143a2-8be1-4068-a6e3-db1fa29ca7ae",
+          "segment_index": 2
+        },
+        {
+          "id": "03103384-8005-4192-bb60-ac0998ea39b1",
+          "user_id": "tpay_bee7d9f19fde44ec8e3968f6",
+          "staffing_segment_id": "70320c93-2a3e-49bf-86ce-c8681f1d13a0",
+          "segment_index": 3
+        }
+      ],
+      "k03_assignment_id": "03103384-8005-4192-bb60-ac0998ea39b1",
+      "duplicate_k01_denial": {
+        "error_code": "23505",
+        "error_message": "ALREADY_REGISTERED",
+        "unchanged": true
+      },
+      "stale_k03_write": {
+        "error_code": "P0001",
+        "error_message": "STALE_WRITE",
+        "before_sha256": "1c033825e58b216d2cee410eceb45d176b1c2990d6b10da92356a642ecf243e2",
+        "after_sha256": "1c033825e58b216d2cee410eceb45d176b1c2990d6b10da92356a642ecf243e2",
+        "unchanged": true
+      }
+    },
+    "replacement_lifecycle": {
+      "rollback": {
+        "injected_audit_failure": "P0001",
+        "before": {
+          "version": 10,
+          "registrations": [
+            {
+              "id": "03103384-8005-4192-bb60-ac0998ea39b1",
+              "source": "manual_assignment",
+              "status": "manually_assigned",
+              "user_id": "tpay_bee7d9f19fde44ec8e3968f6",
+              "version": 1,
+              "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+              "created_at": "2026-11-29T16:15:09.075392+00:00",
+              "updated_at": "2026-11-29T16:15:09.075392+00:00",
+              "reviewed_at": "2026-11-29T16:15:09.075392+00:00",
+              "reviewed_by": "tpay_24bf9cf8489d423eb01ab579",
+              "cancelled_at": null,
+              "match_method": null,
+              "requested_at": "2026-11-29T16:15:09.075392+00:00",
+              "review_notes": "Combined K03 valid segment assignment",
+              "imported_name": null,
+              "operational_role": "technical",
+              "staffing_segment_id": "70320c93-2a3e-49bf-86ce-c8681f1d13a0"
+            },
+            {
+              "id": "1af77fb8-bc92-4f81-8b40-f6e54bd57b03",
+              "source": "manual_assignment",
+              "status": "manually_assigned",
+              "user_id": "tpay_bee7d9f19fde44ec8e3968f6",
+              "version": 1,
+              "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+              "created_at": "2026-11-29T16:15:08.831403+00:00",
+              "updated_at": "2026-11-29T16:15:08.831403+00:00",
+              "reviewed_at": "2026-11-29T16:15:08.831403+00:00",
+              "reviewed_by": "tpay_24bf9cf8489d423eb01ab579",
+              "cancelled_at": null,
+              "match_method": null,
+              "requested_at": "2026-11-29T16:15:08.831403+00:00",
+              "review_notes": "Temporal Payroll synthetic fixture assignment",
+              "imported_name": null,
+              "operational_role": "technical",
+              "staffing_segment_id": "75249b03-b226-4934-9b00-880c8c73ea2a"
+            },
+            {
+              "id": "62ba682c-e9a9-4c8c-8a4d-3f82c5e68ab8",
+              "source": "manual_assignment",
+              "status": "manually_assigned",
+              "user_id": "tpay_6e756c471d404cb392ef8f69",
+              "version": 1,
+              "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+              "created_at": "2026-11-29T16:15:08.851708+00:00",
+              "updated_at": "2026-11-29T16:15:08.851708+00:00",
+              "reviewed_at": "2026-11-29T16:15:08.851708+00:00",
+              "reviewed_by": "tpay_24bf9cf8489d423eb01ab579",
+              "cancelled_at": null,
+              "match_method": null,
+              "requested_at": "2026-11-29T16:15:08.851708+00:00",
+              "review_notes": "Combined K02 concurrent assignment 1",
+              "imported_name": null,
+              "operational_role": "technical",
+              "staffing_segment_id": "180143a2-8be1-4068-a6e3-db1fa29ca7ae"
+            }
+          ],
+          "receipts": [],
+          "incidents": [],
+          "failpoint_audits": 0
+        },
+        "after": {
+          "version": 10,
+          "registrations": [
+            {
+              "id": "03103384-8005-4192-bb60-ac0998ea39b1",
+              "source": "manual_assignment",
+              "status": "manually_assigned",
+              "user_id": "tpay_bee7d9f19fde44ec8e3968f6",
+              "version": 1,
+              "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+              "created_at": "2026-11-29T16:15:09.075392+00:00",
+              "updated_at": "2026-11-29T16:15:09.075392+00:00",
+              "reviewed_at": "2026-11-29T16:15:09.075392+00:00",
+              "reviewed_by": "tpay_24bf9cf8489d423eb01ab579",
+              "cancelled_at": null,
+              "match_method": null,
+              "requested_at": "2026-11-29T16:15:09.075392+00:00",
+              "review_notes": "Combined K03 valid segment assignment",
+              "imported_name": null,
+              "operational_role": "technical",
+              "staffing_segment_id": "70320c93-2a3e-49bf-86ce-c8681f1d13a0"
+            },
+            {
+              "id": "1af77fb8-bc92-4f81-8b40-f6e54bd57b03",
+              "source": "manual_assignment",
+              "status": "manually_assigned",
+              "user_id": "tpay_bee7d9f19fde44ec8e3968f6",
+              "version": 1,
+              "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+              "created_at": "2026-11-29T16:15:08.831403+00:00",
+              "updated_at": "2026-11-29T16:15:08.831403+00:00",
+              "reviewed_at": "2026-11-29T16:15:08.831403+00:00",
+              "reviewed_by": "tpay_24bf9cf8489d423eb01ab579",
+              "cancelled_at": null,
+              "match_method": null,
+              "requested_at": "2026-11-29T16:15:08.831403+00:00",
+              "review_notes": "Temporal Payroll synthetic fixture assignment",
+              "imported_name": null,
+              "operational_role": "technical",
+              "staffing_segment_id": "75249b03-b226-4934-9b00-880c8c73ea2a"
+            },
+            {
+              "id": "62ba682c-e9a9-4c8c-8a4d-3f82c5e68ab8",
+              "source": "manual_assignment",
+              "status": "manually_assigned",
+              "user_id": "tpay_6e756c471d404cb392ef8f69",
+              "version": 1,
+              "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+              "created_at": "2026-11-29T16:15:08.851708+00:00",
+              "updated_at": "2026-11-29T16:15:08.851708+00:00",
+              "reviewed_at": "2026-11-29T16:15:08.851708+00:00",
+              "reviewed_by": "tpay_24bf9cf8489d423eb01ab579",
+              "cancelled_at": null,
+              "match_method": null,
+              "requested_at": "2026-11-29T16:15:08.851708+00:00",
+              "review_notes": "Combined K02 concurrent assignment 1",
+              "imported_name": null,
+              "operational_role": "technical",
+              "staffing_segment_id": "180143a2-8be1-4068-a6e3-db1fa29ca7ae"
+            }
+          ],
+          "receipts": [],
+          "incidents": [],
+          "failpoint_audits": 0
+        },
+        "unchanged": true
+      },
+      "concurrent_results": [
+        {
+          "status": "REJECTED",
+          "error_code": "40001"
+        },
+        {
+          "status": "COMMITTED",
+          "error_code": null
+        }
+      ],
+      "postgres_readback": {
+        "receipt_id": "c2d404fe-b3dc-40ba-92d1-3150d52de932",
+        "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+        "staffing_segment_id": "180143a2-8be1-4068-a6e3-db1fa29ca7ae",
+        "old_registration_id": "62ba682c-e9a9-4c8c-8a4d-3f82c5e68ab8",
+        "new_registration_id": "00bac25b-35cf-44d9-89ae-3342d10d96e6",
+        "old_user_id": "tpay_6e756c471d404cb392ef8f69",
+        "replacement_user_id": "tpay_8616570b9cd54ba896d93b03",
+        "effective_at": "2026-11-29T16:20:01.456+00:00",
+        "old_status": "removed",
+        "old_segment_id": "180143a2-8be1-4068-a6e3-db1fa29ca7ae",
+        "new_status": "manually_assigned",
+        "new_segment_id": "180143a2-8be1-4068-a6e3-db1fa29ca7ae",
+        "incident_id": "0b9971d8-def5-4346-b62d-075ff62721e9",
+        "incident_type": "planned_reassignment",
+        "review_state": "pending",
+        "audit_count": 1
+      },
+      "old_attendance_postgres_readback": [
+        {
+          "id": "1c86e7e9-ce4b-4b96-9698-988a99e765e3",
+          "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+          "staff_id": "tpay_6e756c471d404cb392ef8f69",
+          "assignment_id": "62ba682c-e9a9-4c8c-8a4d-3f82c5e68ab8",
+          "event_kind": "check_in",
+          "recorded_at": "2026-11-29T16:20:01.213787+00:00"
+        },
+        {
+          "id": "f7eb90f4-85b1-4823-80bc-ff0aebfffff2",
+          "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+          "staff_id": "tpay_6e756c471d404cb392ef8f69",
+          "assignment_id": "62ba682c-e9a9-4c8c-8a4d-3f82c5e68ab8",
+          "event_kind": "check_out",
+          "recorded_at": "2026-11-29T16:20:01.312749+00:00"
+        }
+      ],
+      "committed_shift_version": 13,
+      "post_replacement_attendance_postgres_readback": [
+        {
+          "id": "3dd63cd6-6dea-47cb-b965-0ad9cd4c4aa9",
+          "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+          "staff_id": "tpay_8616570b9cd54ba896d93b03",
+          "assignment_id": "00bac25b-35cf-44d9-89ae-3342d10d96e6",
+          "event_kind": "check_in",
+          "recorded_at": "2026-11-29T16:20:01.901024+00:00"
+        },
+        {
+          "id": "2c891c2e-d603-4e28-aeff-6b8d281cab42",
+          "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+          "staff_id": "tpay_8616570b9cd54ba896d93b03",
+          "assignment_id": "00bac25b-35cf-44d9-89ae-3342d10d96e6",
+          "event_kind": "check_out",
+          "recorded_at": "2026-11-29T16:20:02.005146+00:00"
+        }
+      ],
+      "old_worker_attendance_authenticated_readback": [
+        {
+          "role": "technical",
+          "event": "check_out",
+          "event_id": "f7eb90f4-85b1-4823-80bc-ff0aebfffff2",
+          "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+          "staff_id": "tpay_6e756c471d404cb392ef8f69",
+          "recorded_at": "2026-11-29T16:20:01.312749+00:00",
+          "assignment_id": "62ba682c-e9a9-4c8c-8a4d-3f82c5e68ab8",
+          "photo_available": true,
+          "verification_status": "pending_verification"
+        },
+        {
+          "role": "technical",
+          "event": "check_in",
+          "event_id": "1c86e7e9-ce4b-4b96-9698-988a99e765e3",
+          "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+          "staff_id": "tpay_6e756c471d404cb392ef8f69",
+          "recorded_at": "2026-11-29T16:20:01.213787+00:00",
+          "assignment_id": "62ba682c-e9a9-4c8c-8a4d-3f82c5e68ab8",
+          "photo_available": true,
+          "verification_status": "pending_verification"
+        }
+      ],
+      "attendance_timing": [
+        {
+          "stage": "K01_CHECK_IN",
+          "database_clock": "2026-11-29T16:15:19.227Z",
+          "segment_start": "2026-11-29T14:20:00.000Z",
+          "segment_end": "2026-11-29T16:20:00.000Z",
+          "expected_eligible": true,
+          "actual_eligible": true,
+          "sqlstate": null,
+          "reason": null
+        },
+        {
+          "stage": "K01_CHECK_OUT",
+          "database_clock": "2026-11-29T16:15:19.444Z",
+          "segment_start": "2026-11-29T14:20:00.000Z",
+          "segment_end": "2026-11-29T16:20:00.000Z",
+          "expected_eligible": true,
+          "actual_eligible": true,
+          "sqlstate": null,
+          "reason": null
+        },
+        {
+          "stage": "OLD_K02_CHECK_IN",
+          "database_clock": "2026-11-29T16:20:01.096Z",
+          "segment_start": "2026-11-29T16:20:00.000Z",
+          "segment_end": "2026-11-29T17:20:00.000Z",
+          "expected_eligible": true,
+          "actual_eligible": true,
+          "sqlstate": null,
+          "reason": null
+        },
+        {
+          "stage": "OLD_K02_CHECK_OUT",
+          "database_clock": "2026-11-29T16:20:01.262Z",
+          "segment_start": "2026-11-29T16:20:00.000Z",
+          "segment_end": "2026-11-29T17:20:00.000Z",
+          "expected_eligible": true,
+          "actual_eligible": true,
+          "sqlstate": null,
+          "reason": null
+        },
+        {
+          "stage": "NEW_K02_CHECK_IN",
+          "database_clock": "2026-11-29T16:20:01.825Z",
+          "segment_start": "2026-11-29T16:20:01.456Z",
+          "segment_end": "2026-11-29T17:20:00.000Z",
+          "expected_eligible": true,
+          "actual_eligible": true,
+          "sqlstate": null,
+          "reason": null
+        },
+        {
+          "stage": "NEW_K02_CHECK_OUT",
+          "database_clock": "2026-11-29T16:20:01.948Z",
+          "segment_start": "2026-11-29T16:20:01.456Z",
+          "segment_end": "2026-11-29T17:20:00.000Z",
+          "expected_eligible": true,
+          "actual_eligible": true,
+          "sqlstate": null,
+          "reason": null
+        }
+      ],
+      "actual_readback": [
+        {
+          "id": "7aacccf2-fb68-437e-a173-698420646091",
+          "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+          "staff_id": "tpay_6e756c471d404cb392ef8f69",
+          "assignment_id": "62ba682c-e9a9-4c8c-8a4d-3f82c5e68ab8",
+          "actual_start_at": "2026-11-29T16:20:00+00:00",
+          "actual_end_at": "2026-11-29T16:20:01.456+00:00",
+          "review_status": "approved",
+          "worked_seconds": 1,
+          "registration_status": "removed",
+          "registration_user_id": "tpay_6e756c471d404cb392ef8f69",
+          "staffing_segment_id": "180143a2-8be1-4068-a6e3-db1fa29ca7ae",
+          "segment_index": 2
+        },
+        {
+          "id": "539e53dd-9909-46b4-b173-765ba187fd08",
+          "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+          "staff_id": "tpay_8616570b9cd54ba896d93b03",
+          "assignment_id": "00bac25b-35cf-44d9-89ae-3342d10d96e6",
+          "actual_start_at": "2026-11-29T16:20:01.456+00:00",
+          "actual_end_at": "2026-11-29T16:20:03.027+00:00",
+          "review_status": "approved",
+          "worked_seconds": 2,
+          "registration_status": "manually_assigned",
+          "registration_user_id": "tpay_8616570b9cd54ba896d93b03",
+          "staffing_segment_id": "180143a2-8be1-4068-a6e3-db1fa29ca7ae",
+          "segment_index": 2
+        }
+      ],
+      "payroll_readback": [
+        {
+          "id": "6bbb5521-14ff-4732-a11d-3e40b2d56d5c",
+          "period_id": "f98ccfb8-6877-473f-9565-940eb2ce1a7c",
+          "segment_id": "7aacccf2-fb68-437e-a173-698420646091",
+          "assignment_id": "62ba682c-e9a9-4c8c-8a4d-3f82c5e68ab8",
+          "staff_id": "tpay_6e756c471d404cb392ef8f69",
+          "rate_card_id": "6ea343f0-f246-42ea-9a05-620fba7b98bd",
+          "actual_seconds": 1,
+          "payable_seconds": 1,
+          "gross_vnd": 100,
+          "adjustment_vnd": 0,
+          "net_vnd": 100,
+          "version": 1,
+          "segment_index": 2
+        },
+        {
+          "id": "a17a43d1-c3e3-4d84-bc59-cc1161314031",
+          "period_id": "f98ccfb8-6877-473f-9565-940eb2ce1a7c",
+          "segment_id": "539e53dd-9909-46b4-b173-765ba187fd08",
+          "assignment_id": "00bac25b-35cf-44d9-89ae-3342d10d96e6",
+          "staff_id": "tpay_8616570b9cd54ba896d93b03",
+          "rate_card_id": "73492fa9-2a73-4aad-8c95-bc4f9f063e99",
+          "actual_seconds": 2,
+          "payable_seconds": 2,
+          "gross_vnd": 200,
+          "adjustment_vnd": 0,
+          "net_vnd": 200,
+          "version": 1,
+          "segment_index": 2
+        }
+      ],
+      "reporting_readback": {
+        "report_id": "d568b71a-c3c7-433e-ba65-437391d47187",
+        "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+        "combined_actual_worked_seconds": 7203,
+        "replacement_actual_ids": [
+          "7aacccf2-fb68-437e-a173-698420646091",
+          "539e53dd-9909-46b4-b173-765ba187fd08"
+        ]
+      }
+    },
+    "linked_actual_postgres_readback": [
+      {
+        "id": "75430aa6-e686-4c39-a020-e2d571696738",
+        "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+        "staff_id": "tpay_bee7d9f19fde44ec8e3968f6",
+        "assignment_id": "1af77fb8-bc92-4f81-8b40-f6e54bd57b03",
+        "actual_start_at": "2026-11-29T14:20:00+00:00",
+        "actual_end_at": "2026-11-29T16:20:00+00:00",
+        "review_status": "approved",
+        "worked_seconds": 7200,
+        "registration_status": "manually_assigned",
+        "registration_user_id": "tpay_bee7d9f19fde44ec8e3968f6",
+        "staffing_segment_id": "75249b03-b226-4934-9b00-880c8c73ea2a",
+        "segment_index": 1
+      },
+      {
+        "id": "7aacccf2-fb68-437e-a173-698420646091",
+        "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+        "staff_id": "tpay_6e756c471d404cb392ef8f69",
+        "assignment_id": "62ba682c-e9a9-4c8c-8a4d-3f82c5e68ab8",
+        "actual_start_at": "2026-11-29T16:20:00+00:00",
+        "actual_end_at": "2026-11-29T16:20:01.456+00:00",
+        "review_status": "approved",
+        "worked_seconds": 1,
+        "registration_status": "removed",
+        "registration_user_id": "tpay_6e756c471d404cb392ef8f69",
+        "staffing_segment_id": "180143a2-8be1-4068-a6e3-db1fa29ca7ae",
+        "segment_index": 2
+      },
+      {
+        "id": "539e53dd-9909-46b4-b173-765ba187fd08",
+        "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+        "staff_id": "tpay_8616570b9cd54ba896d93b03",
+        "assignment_id": "00bac25b-35cf-44d9-89ae-3342d10d96e6",
+        "actual_start_at": "2026-11-29T16:20:01.456+00:00",
+        "actual_end_at": "2026-11-29T16:20:03.027+00:00",
+        "review_status": "approved",
+        "worked_seconds": 2,
+        "registration_status": "manually_assigned",
+        "registration_user_id": "tpay_8616570b9cd54ba896d93b03",
+        "staffing_segment_id": "180143a2-8be1-4068-a6e3-db1fa29ca7ae",
+        "segment_index": 2
+      }
+    ],
+    "attendance": {
+      "authenticated_actions": [
+        "check_in",
+        "check_out"
+      ],
+      "relogin_readback_count": 2,
+      "photo_adapter": "synthetic-disposable-only",
+      "postgres_readback": [
+        {
+          "id": "1a4f60b6-39b3-45e8-b162-c4dfb5ff4020",
+          "request_id": "499de532-93d8-4c34-801a-48cccccbc9b9",
+          "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+          "staff_id": "tpay_bee7d9f19fde44ec8e3968f6",
+          "assignment_id": "1af77fb8-bc92-4f81-8b40-f6e54bd57b03",
+          "event_kind": "check_in",
+          "recorded_at": "2026-11-29T16:15:19.273982+00:00",
+          "verification_status": "pending_verification",
+          "external_file_id": "synthetic-combined-file-7417c20b-aafd-4368-879f-b61314753384",
+          "external_parent_id": "synthetic-combined-check_in-01822d16-14c0-4cd2-bb5d-813f851d25c2",
+          "size_bytes": 324,
+          "checksum_sha256": "f867f89ea5c1852169edf5f6ab903a3f7270bddc79def545b261dcbaf2879134",
+          "provider": "google_drive"
+        },
+        {
+          "id": "ed41ef9e-2402-47cd-a298-7cb722c6328f",
+          "request_id": "3a120509-27e0-4e72-ac27-3ba2d06b6b75",
+          "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+          "staff_id": "tpay_bee7d9f19fde44ec8e3968f6",
+          "assignment_id": "1af77fb8-bc92-4f81-8b40-f6e54bd57b03",
+          "event_kind": "check_out",
+          "recorded_at": "2026-11-29T16:15:19.489161+00:00",
+          "verification_status": "pending_verification",
+          "external_file_id": "synthetic-combined-file-15765814-3704-4309-ac30-7e237df73484",
+          "external_parent_id": "synthetic-combined-check_out-6dc13a14-14a7-41d2-b995-47fcb9c25b7e",
+          "size_bytes": 324,
+          "checksum_sha256": "0c537f87bdaea1f54d46dc9af1596a9f88745f08d056a3ccdcb37f5379b24011",
+          "provider": "google_drive"
+        }
+      ]
+    },
+    "browser": {
+      "authenticated": true,
+      "calendar_shift_visible": true,
+      "calendar_segment_detail_visible": true,
+      "live_shift_selected": true,
+      "live_link_saved": true,
+      "invalid_live_link_rejected": true,
+      "unassigned_calendar_denied": true,
+      "unassigned_live_denied": true,
+      "calendar_fragment_identity_verified": true
+    },
+    "browser_execution": {
+      "interaction_count": 7,
+      "calendar_fragment_count": 2,
+      "actor_auth_user_ids": [
+        "74d5d353-5936-45e3-b606-d11ec970b949",
+        "b8db4f42-332c-4ee7-aff1-ee0820e7174b"
+      ],
+      "actor_business_user_ids": [
+        "tpay_bee7d9f19fde44ec8e3968f6",
+        "tpay_57f8f777f90d4045ba1414d2"
+      ],
+      "outsider_live": {
+        "http_status": 200,
+        "actor_business_user_id": "tpay_57f8f777f90d4045ba1414d2",
+        "target_shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+        "allowed_other_shift_id": "00d598ba-53de-42d9-a4a3-4de576373948",
+        "returned_shift_ids": [
+          "00d598ba-53de-42d9-a4a3-4de576373948"
+        ],
+        "total": 1,
+        "independent_postgres_scope": [
+          {
+            "id": "00d598ba-53de-42d9-a4a3-4de576373948",
+            "brand_id": "brand_tpay_4f31038e71794e488ece",
+            "authoritative_agency_id": "1d7c876c-e7e0-40dc-950c-16fb93d6d3da",
+            "outsider_assignments": 0
+          },
+          {
+            "id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+            "brand_id": "brand_tpay_9d325bde5dd9473f8306",
+            "authoritative_agency_id": "86f33f35-38e4-4520-b579-a54ee0469b94",
+            "outsider_assignments": 0
+          }
+        ]
+      }
+    },
+    "live_monitoring_postgres_readback": {
+      "before_denial": {
+        "id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+        "live_link": "https://www.tiktok.com/@combined_rc19_w4_application_46282530779_1/live",
+        "version": 10,
+        "status": "live"
+      },
+      "after_unassigned_mutation_denial": {
+        "live_link": "https://www.tiktok.com/@combined_rc19_w4_application_46282530779_1/live",
+        "version": 10
+      }
+    },
+    "negative_authorization": {
+      "unassigned_calendar_and_live": true,
+      "invalid_live_link_rejected": true,
+      "live_link_rpc_error": "42501",
+      "attendance_denial": {
+        "http_status": 403,
+        "error_code": "ATTENDANCE_PHOTO_SHIFT_NOT_ELIGIBLE"
+      },
+      "cross_segment_attendance_denial": {
+        "http_status": 403,
+        "error_code": "ATTENDANCE_PHOTO_SHIFT_NOT_ELIGIBLE",
+        "request_id": "1660a981-aff5-4f58-ae87-5c98e510c087",
+        "postgres_readback": {
+          "events": 0,
+          "photos": 0
+        }
+      },
+      "outsider_attendance_rows": 0,
+      "foreign_photo_http_status": 403
+    },
+    "expected": {
+      "worked_seconds": 7200,
+      "payroll_lines_before_calculation": 0
+    },
+    "postgres_readback": {
+      "id": "75430aa6-e686-4c39-a020-e2d571696738",
+      "shift_id": "1c3cdfac-a151-4d12-abec-6afbfaa0ab62",
+      "staff_id": "tpay_bee7d9f19fde44ec8e3968f6",
+      "assignment_id": "1af77fb8-bc92-4f81-8b40-f6e54bd57b03",
+      "review_status": "approved",
+      "worked_seconds": 7200,
+      "staffing_segment_id": "75249b03-b226-4934-9b00-880c8c73ea2a",
+      "segment_index": 1,
+      "line_count": 0
+    },
+    "boundary_denials": {
+      "before_segment_status": 409,
+      "after_segment_status": 409,
+      "rows_before": 0,
+      "rows_after": 0
+    },
+    "credentials_included": false
+  }
+}

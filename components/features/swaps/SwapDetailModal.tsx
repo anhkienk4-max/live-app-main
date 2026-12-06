@@ -10,7 +10,7 @@ import { CheckCircle, XCircle, Clock, User as UserIcon, Calendar, Briefcase } fr
 
 import { formatShiftTimeRange } from '@/lib/utils/shiftUtils'
 import { useTranslation } from '@/lib/i18n'
-import { getSwapStatusPresentation } from '@/lib/utils/swapUi'
+import { getSwapStatusPresentation, isSwapExpiryEvent } from '@/lib/utils/swapUi'
 
 interface SwapDetailModalProps {
   open: boolean
@@ -47,7 +47,7 @@ export function SwapDetailModal({
 }: SwapDetailModalProps) {
 
   const { t } = useTranslation()
-  const statusPresentation = getSwapStatusPresentation(swap.status)
+  const statusPresentation = getSwapStatusPresentation(swap.status, swap.approval_history)
   const getBrandName = (id: string) => brands.find(b => b.id === id)?.name || 'Unknown'
   const getBrandColor = (id: string) => brands.find(b => b.id === id)?.color || '#2563EB'
   const getPlatformName = (id: string) => platforms.find(p => p.id === id)?.name || 'Unknown'
@@ -164,6 +164,62 @@ export function SwapDetailModal({
             </div>
           </div>
 
+          {/* Segment & Assignment Details */}
+          <div className="rounded-md border p-3 bg-muted/20 space-y-2">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="flex items-center gap-1.5 text-foreground">
+                <Briefcase className="h-4 w-4 text-muted-foreground" />
+                {swap.mode === 'exchange' ? 'Exchange Assignment Mapping' : 'PASS Assignment Details'}
+              </span>
+              <Badge variant="outline" className="text-[10px] font-mono">
+                Role: {t(swap.operational_role || 'host')}
+              </Badge>
+            </div>
+            {swap.mode === 'exchange' ? (
+              <div data-testid="detail-exchange-mapping" className="grid gap-2 text-xs sm:grid-cols-2 pt-1">
+                <div className="rounded border bg-background/60 p-2 space-y-1">
+                  <span className="text-[11px] font-semibold text-muted-foreground block uppercase">
+                    Source Assignment
+                  </span>
+                  <p className="font-medium">{requester.full_name}</p>
+                  <p className="text-[10px] font-mono text-muted-foreground truncate">
+                    Reg ID: {swap.source_registration_id || '—'}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground">
+                    Shift: {shift.title || shift.id}
+                  </p>
+                </div>
+                <div className="rounded border bg-background/60 p-2 space-y-1">
+                  <span className="text-[11px] font-semibold text-muted-foreground block uppercase">
+                    Counterpart Assignment
+                  </span>
+                  <p className="font-medium">{newHost?.full_name || 'Counterpart'}</p>
+                  <p className="text-[10px] font-mono text-muted-foreground truncate">
+                    Reg ID: {swap.counterpart_registration_id || '—'}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground">
+                    Shift: {swap.target_shift_id || shift.id}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div data-testid="detail-pass-assignment" className="text-xs space-y-1 pt-1">
+                <p>
+                  <span className="text-muted-foreground">Source Registration: </span>
+                  <span className="font-mono font-medium">{swap.source_registration_id || '—'}</span>
+                </p>
+                <p>
+                  <span className="text-muted-foreground">Assigned Role: </span>
+                  <span className="font-medium">{t(swap.operational_role || 'host')}</span>
+                </p>
+                <p>
+                  <span className="text-muted-foreground">Recipient: </span>
+                  <span className="font-medium">{newHost?.full_name || '—'}</span>
+                </p>
+              </div>
+            )}
+          </div>
+
           {/* Reason */}
           {swap.reason && (
             <div className="rounded-md bg-muted/30 p-4 border shadow-none">
@@ -179,7 +235,7 @@ export function SwapDetailModal({
             <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold"><Clock className="h-4 w-4" />Timeline</h3>
             {swap.approval_history?.length ? swap.approval_history.map((event, index) => (
               <div key={index} className="border-l pl-3 pb-3 text-xs">
-                <p className="font-medium">{event.action} / {event.from_status || '—'} / {event.to_status || '—'}</p>
+                <p className="font-medium">{isSwapExpiryEvent(event) ? t('swapExpired') : event.action} / {event.from_status || '—'} / {event.to_status || '—'}</p>
                 <p className="mt-1 text-muted-foreground">{format(new Date(event.at), 'dd/MM/yyyy HH:mm')} / {event.actor_id === requester.id ? requester.full_name : event.actor_id === newHost?.id ? newHost.full_name : event.actor_id}</p>
                 {event.notes && <p className="mt-1 whitespace-pre-wrap">{event.notes}</p>}
               </div>

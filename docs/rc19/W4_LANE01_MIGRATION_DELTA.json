@@ -1,0 +1,213 @@
+{
+  "schema": "rc19-w4-lane01-migration-delta/v1",
+  "scope": "source reconciliation only; not historical upgrade or runtime receipt proof",
+  "source_head_before_delta": "fe0c19c5a195aa0c89d7618f5644e489f9b3ae69",
+  "base_inventory": {
+    "commit": "443346caa5ac57ec050ebc4e84a7ed3c8d4e6214",
+    "file": "docs/rc19/W4_INCREMENTAL_MIGRATION_INVENTORY.json",
+    "sha256": "122f0b72df7a2063b504fa372c712b0510b1aaf27154e7c5389aaa4d7adedb20",
+    "canonical_migration_count": 149,
+    "incremental_migration_count": 17,
+    "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
+  },
+  "current_lane_source": {
+    "canonical_migration_count": 162,
+    "duplicate_versions": 0,
+    "delta_migration_count": 13,
+    "delta_migrations": [
+      {
+        "version": "20261129074442",
+        "file": "supabase/migrations/20261129074442_rc19_w4_historical_replacement_actuals.sql",
+        "size_bytes": 4787,
+        "git_blob": "a0e4c610f80ec496460a720dc5a71e58822a8667",
+        "sha256": "10bc9e5d795c923bd64e711e19052be5f8440fb5b11d7aec7651d9af6cc3bc98",
+        "dependencies_before": [
+          "20261124104803_rc19_w4_actual_assignment_evidence",
+          "20261125042647_rc19_w4_delta_d_atomic_replacement"
+        ],
+        "transactional": true,
+        "historical_file_modified": false
+      },
+      {
+        "version": "20261129130000",
+        "file": "supabase/migrations/20261129130000_rc19_w4_kao_atomic_repair_rollback.sql",
+        "size_bytes": 27113,
+        "git_blob": "0624b57b9bbc1ca2431130cdac9baf2e4764c4de",
+        "sha256": "72951e3b031bc294238b80f8bf9d21a2224c9ee24a5900bdce9d57f820f61715",
+        "dependencies_before": [
+          "20261124120000_rc19_w4_import_staffing_integrity",
+          "20261125042647_rc19_w4_delta_d_atomic_replacement",
+          "20261125175702_rc19_w4_delta_d_note_workflow_v1"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "runtime_gate": "marked disposable PostgreSQL 17 only; marker is checked by both mutation RPCs after hosted caller creates it",
+        "acceptance": "Authenticated Admin repair/replay/rollback, dependency denial, concurrency, fault rollback and independent PostgreSQL readback."
+      },
+      {
+        "version": "20261129140000",
+        "file": "supabase/migrations/20261129140000_rc19_w4_segment_assignment_conflict.sql",
+        "size_bytes": 4571,
+        "git_blob": "d450362fd4685a3e543d9eb3f76fff2795514d9b",
+        "sha256": "677dc55e104629d5f794f5c29949da90f1b81489dbc6bbe9717ec5dc4ecc71c9",
+        "dependencies_before": [
+          "20261109100000_rc19_c511_persisted_staffing_segments",
+          "20261115130000_rc19_w4_segmented_manual_assignment"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Manual assignment of same staff and role in distinct non-overlapping segments; duplicate and cross-parent conflict rejection."
+      },
+      {
+        "version": "20261129160000",
+        "file": "supabase/migrations/20261129160000_rc19_w4_segment_staffing_lifecycle.sql",
+        "size_bytes": 19826,
+        "git_blob": "cb7b557d214b14d24f8831154918d8bc0e38c568",
+        "sha256": "823dafaccefe9f7c339155ff7bb2df6bece45ec0a9299e3802af8439abd3e813",
+        "dependencies_before": [
+          "20261129140000_rc19_w4_segment_assignment_conflict",
+          "20261126130000_rc19_w4_canonical_agency_membership"
+        ],
+        "transactional": true,
+        "historical_file_modified": false
+      },
+      {
+        "version": "20261130100000",
+        "file": "supabase/migrations/20261130100000_rc19_w4_staff_incident_history.sql",
+        "size_bytes": 4091,
+        "git_blob": "cb90a29bb0ca0e8386fef1607804725fd1b19ab2",
+        "sha256": "ae38a272308df807a299587f743b8623680b97dfee55689be6af5867e97caed0",
+        "dependencies_before": [
+          "20261125042222_rc19_w4_delta_d_incident_foundation",
+          "20261126130000_rc19_w4_canonical_agency_membership",
+          "20261127090000_rc19_w4_workforce_monthly_full_scope_totals"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "D08/D09 original-subject history and scoped authenticated read; hosted runtime pending"
+      },
+      {
+        "version": "20261130110000",
+        "file": "supabase/migrations/20261130110000_rc19_w4_standalone_incident_workflow.sql",
+        "size_bytes": 13417,
+        "git_blob": "8c5476fb44341e07b8c986f6106197e164804239",
+        "sha256": "7b6c4f6239af39d0635d8a0046fae8c9ebbd05da5cfed9496d83482765b185cd",
+        "dependencies_before": [
+          "20261125042222_rc19_w4_delta_d_incident_foundation",
+          "20261125175702_rc19_w4_delta_d_note_workflow_v1",
+          "20261126130000_rc19_w4_canonical_agency_membership"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "D04 standalone recording and review, immutable note identity, versioned revisions and actor-bound replay; verified late minutes deliberately unknown until separate evidence contract is proven."
+      },
+      {
+        "version": "20261130120000",
+        "file": "supabase/migrations/20261130120000_rc19_w4_incident_replacement_dedup.sql",
+        "size_bytes": 20208,
+        "git_blob": "5cc99090d09e9d6879be8fc98590ca4a8e15b06c",
+        "sha256": "db76415fbde044ad436344e487e8dbcafae9be003a1b3942c70dc56f739db810",
+        "dependencies_before": [
+          "20261113084154_rc19_c4_atomic_staffing_replacement",
+          "20261125042647_rc19_w4_delta_d_atomic_replacement",
+          "20261130110000_rc19_w4_standalone_incident_workflow"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "D05 duplicate violation family, exact standalone incident reconciliation and approved-history handover guard; actual runtime pending. Historical duplicate rows fail closed."
+      },
+      {
+        "version": "20261201053955",
+        "file": "supabase/migrations/20261201053955_rc19_w4_note_review_reasons.sql",
+        "size_bytes": 13027,
+        "git_blob": "07eb53927e4cbc574ce8926458b2cc2dc1f66f65",
+        "sha256": "1dde32fe844f59ad9d39f709a0e7a641e6417b72ac20810ff09d6e15f9192bc4",
+        "dependencies_before": [
+          "20261125175702_rc19_w4_delta_d_note_workflow_v1"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Existing authenticated note review reasons bind receipts and new immutable revision metadata, without changing author content, states or authority."
+      },
+      {
+        "version": "20261201071532",
+        "file": "supabase/migrations/20261201071532_rc19_w4_report_review_version.sql",
+        "git_blob": "d86e254d1999dc65bc4ca7466a6a2828e3c6c352",
+        "size_bytes": 2238,
+        "sha256": "e55fd71957ae5e8dfe238d21fbeb3c0e79b81ba17301be199b372ec9913bfac3",
+        "dependencies_before": [
+          "20260916090000_report_expected_version_cas",
+          "20261126051534_rc19_w4_d3_report_revision_snapshot"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Return persisted report CAS version after review revision capture, preserving existing authority, lifecycle and immutable source snapshots."
+      },
+      {
+        "version": "20261201100000",
+        "file": "supabase/migrations/20261201100000_rc19_w4_media_session_authority.sql",
+        "size_bytes": 8686,
+        "git_blob": "7418b0ee25516d6e46fa526c07091d791e149ec8",
+        "sha256": "fe724dbbc34123379e5427a90b4312d3c836c148261832441c5b834c02b3d495",
+        "dependencies_before": [
+          "20261124150000_rc19_w4_deltac_live_monitoring_sharing"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Forward replacement for media session authority; PG17 fixture execution pending exact-SHA gate."
+      },
+      {
+        "version": "20261201120000",
+        "file": "supabase/migrations/20261201120000_rc19_w4_pass_swap_preparing_eligibility.sql",
+        "size_bytes": 41446,
+        "git_blob": "767d1590cc5415191daae1cf5288d30efcb85f7f",
+        "sha256": "de3e9ca657184671a18737fe96b2556b843c0e063c7f7d49e9a62609e64e406d",
+        "dependencies_before": [
+          "20261126150000_rc19_w4_segment_aware_pass_swap",
+          "20261127100000_rc19_w4_segment_aware_swap_receipts"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Pre-start preparing eligibility, exact cutoff and real-time exchange; all nine retired mutation overloads remain denied, receipt entrypoint retained. Exact disposable runtime pending."
+      },
+      {
+        "version": "20261202073805",
+        "file": "supabase/migrations/20261202073805_rc19_w4_swap_segment_expiry.sql",
+        "size_bytes": 8851,
+        "git_blob": "e64afe8f41008abc2ec279b44c3e447a2838ff1b",
+        "sha256": "ea679bdb2678162ff6ea3fd38e8cfdef4597b71978ed5b1f3d03e9199a55f1a5",
+        "dependencies_before": [
+          "20261126150000_rc19_w4_segment_aware_pass_swap",
+          "20261127100000_rc19_w4_segment_aware_swap_receipts"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Owner-approved segment expiry guard and scheduler; actual PG17/Auth acceptance pending."
+      },
+      {
+        "version": "20261206131000",
+        "file": "supabase/migrations/20261206131000_rc19_w4_verified_arrival.sql",
+        "git_blob": "0d792d528785a0bbae1f2f4b59995fce693105ef",
+        "size_bytes": 12692,
+        "sha256": "3aa8c7159eeca5446fa6cb1f4d9de5df812b0e5e5eae5910bf94575dbc2a81f7",
+        "dependencies_before": [
+          "20261130110000_rc19_w4_standalone_incident_workflow",
+          "20261130120000_rc19_w4_incident_replacement_dedup"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Owner-reported exact proposal historical DDL rollback/retry and prior authenticated disposable PASS; canonical CLI receipt and latest exact application acceptance pending."
+      }
+    ]
+  },
+  "database_evidence": {
+    "runtime_receipt": "NOT_RUN",
+    "catalog_parity": "NOT_RUN",
+    "historical_upgrade": "BLOCKED",
+    "blockers": [
+      "authorized historical clone identity and baseline not available in this workspace",
+      "prior GoTrue SQLSTATE 42703 has not been independently reproduced or root-caused",
+      "historical receipt hash divergence remains unresolved"
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "schema": "rc19-w4-strict-failure-receipt/v1",
+  "status": "FAIL",
+  "run_id": 46880878105,
+  "artifact_id": 15632732908,
+  "artifact_sha256": "fe45579a3106dfb7fac46f358b1fd6ecc7404324bec2e09376b2b162a1cd5b6c",
+  "application_sha": "69d1009bdf79a3d79a11eb19a940f2567d481e5e",
+  "harness_sha": "cafc3fdca732c3c115b8d8bbb73fe1de7d07f76a",
+  "runtime_marker": "RC19_W4_APPLICATION_46880878105_1",
+  "failure_stage": "combined_saved_note_before_completion",
+  "diagnostic_kind": "ReferenceError",
+  "module_line": 1365,
+  "root_cause": "completion branch assigns transitioned outside the lexical block declaring it",
+  "reproduction": "ESLint no-undef reports transitioned at lines1365 and1366 on original reviewed module",
+  "correction": "local completedShift binding, preserving repository update and expected version",
+  "sanitizer_limitation": "safe_error_code COMBINED_SYNTHETIC_PROVIDER_FAULT refers to earlier deliberate fault injection; diagnostic ReferenceError and source line determine this failure",
+  "full_06_05": false,
+  "rerun_requested": false,
+  "caller_modified": false,
+  "credentials_included": false
+}

@@ -1,0 +1,309 @@
+name: RC19 Unified Production Release Quality Gate
+
+on:
+  push:
+    branches:
+      - gemini/rc19-batch01.3.1-unified-release
+      - integration/rc19-unified-release
+      - integration/rc19-unified-candidate
+      - integration/rc19-w4-codex02
+      - integration/rc19-c4-candidate
+      - chore/rc19-w4-release-readiness
+      - codex/rc19-batch05a43-ci-hardening
+      - codex/rc19-c3-db-enforcement
+  pull_request:
+    branches:
+      - main
+      - feat/ops-full-app-upgrade-rc19
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact commit SHA required for a manual run
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  unified-release-gate:
+    name: RC19 Unified Release Gate (PostgreSQL 17 + Strict Concurrency + Build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    services:
+      postgres17:
+        image: postgres:17.11-alpine
+        env:
+          POSTGRES_USER: rc19_ci
+          POSTGRES_PASSWORD: rc19-ci-${{ github.run_id }}-${{ github.run_attempt }}
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U rc19_ci -d postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
+
+    steps:
+      - name: Checkout reviewed branch at exact commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Verify checkout SHA and record PR head versus merge SHA
+        env:
+          CHECKOUT_SHA: ${{ github.sha }}
+          SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          TESTED_MERGE_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ github.event.inputs.expected_sha }}
+        run: |
+          actual="$(git rev-parse HEAD)"
+          if [[ "$actual" != "$CHECKOUT_SHA" || "$actual" != "$TESTED_MERGE_SHA" ]]; then
+            echo "::error::Checked-out HEAD $actual does not match event SHA $CHECKOUT_SHA"
+            exit 1
+          fi
+          if [[ -n "$EXPECTED_SHA" && "$actual" != "$EXPECTED_SHA" ]]; then
+            echo "::error::Checked-out HEAD $actual does not match requested exact SHA $EXPECTED_SHA"
+            exit 1
+          fi
+          {
+            echo "Source head SHA: $SOURCE_HEAD_SHA"
+            echo "Tested/merge SHA: $TESTED_MERGE_SHA"
+            echo "Checked-out SHA: $actual"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify PostgreSQL 17 and create isolated test databases
+        env:
+          PGPASSWORD: rc19-ci-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          version_num="$(psql -h localhost -U rc19_ci -d postgres -Atqc 'SHOW server_version_num')"
+          case "$version_num" in
+            17*) echo "PostgreSQL server major version: 17 (${version_num})" ;;
+            *) echo "::error::Expected PostgreSQL 17, got ${version_num}"; exit 1 ;;
+          esac
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rc19_sto01_disposable'
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rc19_deltac_authority_disposable'
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE rc19_deltac_authority_disposable IS 'RC19_DELTAC_MEDIA_AUTHORITY_DISPOSABLE_TEST_DATABASE'"
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rc19_sto01_migrations_disposable'
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE rc19_sto01_migrations_disposable IS 'RC19_STO01_MIGRATIONS_DISPOSABLE_TEST_DATABASE'"
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rc19_unified_import_disposable'
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE rc19_unified_import_disposable IS 'RC19_UNIFIED_IMPORT_DISPOSABLE_TEST_DATABASE'"
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rc19_concurrency_disposable'
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE rc19_concurrency_disposable IS 'RC19_CONCURRENCY_DISPOSABLE_TEST_DATABASE'"
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rc19_rbac01_disposable'
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rc19_rbac01b_disposable'
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rc19_rbac02_disposable'
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rc19_rbac_enforcement_disposable'
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rc19_artifact_deletion_disposable'
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE rc19_rbac_enforcement_disposable IS 'RC19_RBAC_ENFORCEMENT_DISPOSABLE_TEST_DATABASE'"
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rc19_restore_disposable TEMPLATE template0'
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE rc19_restore_disposable IS 'RC19_RESTORE_DISPOSABLE_TEST_DATABASE'"
+          marker="$(psql -h localhost -U rc19_ci -d postgres -Atqc "SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = 'rc19_concurrency_disposable'")"
+          test "$marker" = 'RC19_CONCURRENCY_DISPOSABLE_TEST_DATABASE'
+
+      - name: Set up Node.js 24 (matches Vercel Production runtime)
+        id: node_setup
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.18.0'
+
+      - name: Install pinned pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.26.0 --activate
+
+      - name: Verify package lock consistency
+        run: |
+          pnpm install --frozen-lockfile
+
+      - name: TypeScript Static Typecheck
+        run: |
+          pnpm run type-check
+
+      - name: ESLint Code Quality
+        run: |
+          pnpm run lint
+
+      - name: G11 focused storage and provenance regression (independent of PG17 Media)
+        run: |
+          node --import ./tests/typescript-alias-loader.mjs --test \
+            tests/google-drive-file-provider.test.ts \
+            tests/rc19-w4-storage-drive-probe-cleanup.test.ts \
+            tests/rc19-batch05a4-storage-runtime-integration.test.ts \
+            tests/rc19-w4-attendance-drive-acl-failclosed.test.ts \
+            tests/release-provenance.test.ts
+
+      - name: Verify pinned RC19 historical migration source inventory (offline only)
+        run: |
+          node scripts/verify-rc19-w4-historical-upgrade-inventory.mjs
+          node scripts/rc19-w4-verify-incremental-migration-inventory.mjs --with-lane-delta
+          node --test tests/rc19-w4-historical-migration-delta.test.mjs
+
+      - name: RBAC API negative authorization and resolver tests
+        run: |
+          node --import ./tests/typescript-alias-loader.mjs --test \
+            tests/rc19-effective-permission.test.ts \
+            tests/rc19-dynamic-rbac-server-guard.test.ts \
+            tests/rc19-c3-mutation-authorization.test.ts \
+            tests/rc19-rbac01-security.test.ts \
+            tests/rc19-rbac01b-audit-slice.test.ts \
+            tests/rbac02-account-overrides.test.ts \
+            tests/rbac-capabilities.test.ts \
+            tests/report-artifact-export-authority.test.ts \
+            tests/rc19-reports-export-authority.test.ts \
+            tests/rc19-workforce-authority.test.ts
+
+      - name: Disposable PostgreSQL 17 RBAC catalog and RLS contracts
+        env:
+          PGPASSWORD: rc19-ci-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          psql -h localhost -U rc19_ci -d rc19_rbac01_disposable -v ON_ERROR_STOP=1 \
+            -f tests/rbac01/pg17_fixture.sql -f tests/rbac01/pg17_assertions.sql
+          psql -h localhost -U rc19_ci -d rc19_rbac01b_disposable -v ON_ERROR_STOP=1 \
+            -f tests/rbac01b/pg17_fixture.sql -f tests/rbac01b/pg17_assertions.sql
+          psql -h localhost -U rc19_ci -d rc19_rbac02_disposable -v ON_ERROR_STOP=1 \
+            -f tests/rbac02/pg17_fixture.sql -f tests/rbac02/pg17_assertions.sql
+          psql -h localhost -U rc19_ci -d rc19_rbac_enforcement_disposable -v ON_ERROR_STOP=1 \
+            -f tests/rbac-enforcement/pg17_fixture.sql -f tests/rbac-enforcement/pg17_assertions.sql
+          psql -h localhost -U rc19_ci -d rc19_artifact_deletion_disposable -v ON_ERROR_STOP=1 \
+            -f tests/rbac-enforcement/pg17_fixture.sql \
+            -f supabase/migrations/20261007183831_rc14_report_data_artifacts.sql \
+            -f supabase/migrations/20261104174527_rc19_c3_report_artifact_deletion.sql \
+            -f tests/rbac-enforcement/pg17_artifact_deletion.sql
+          echo "Deployable RBAC migrations applied and exercised against isolated PostgreSQL 17; legacy review-only contract suites ran separately." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: PostgreSQL 17 RBAC account update concurrency
+        env:
+          PGPASSWORD: rc19-ci-${{ github.run_id }}-${{ github.run_attempt }}
+        run: bash tests/rbac-enforcement/pg17_concurrency.sh
+
+      - name: PostgreSQL 17 Multi-Connection Concurrency Gate
+        env:
+          CI: 'true'
+          DATABASE_URL: postgresql://rc19_ci:rc19-ci-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/rc19_concurrency_disposable
+          STRICT_CONCURRENCY_GATE: 'true'
+          RC19_CONCURRENCY_DISPOSABLE_TEST_DATABASE: I_UNDERSTAND
+        run: |
+          node --import ./tests/typescript-alias-loader.mjs --test \
+            tests/rc19-postgres17-concurrency.integration.test.ts
+
+      - name: Exact ledger projection on existing marked PostgreSQL 17 service
+        env:
+          CI: 'true'
+          DATABASE_URL: postgresql://rc19_ci:rc19-ci-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/rc19_concurrency_disposable
+          STRICT_CONCURRENCY_GATE: 'true'
+          RC19_CONCURRENCY_DISPOSABLE_TEST_DATABASE: I_UNDERSTAND
+        run: node tests/rc19-w4-ledger-projection-postgres17.mjs
+
+      - name: Historical Auth metadata, KAO dependencies and authoritative Agency input regressions
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/rc19-c4-migration-rehearsal -p test_auth_schema_restore_contract.py
+          node --test tests/rc19-w4-kao-repair-guard.test.mjs
+          node --test tests/rc19-agency-membership-dry-run.test.mjs
+
+      - name: PG17 media session authority upgrade and authenticated ACL fixture
+        env:
+          CI: 'true'
+          DATABASE_URL: postgresql://rc19_ci:rc19-ci-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/postgres
+          RC19_DELTAC_DATABASE: rc19_deltac_authority_disposable
+          RC19_DELTAC_MEDIA_AUTHORITY_DISPOSABLE_TEST_DATABASE: I_UNDERSTAND
+        run: node scripts/verify-rc19-w4-deltac-pg17.mjs
+
+      - name: Owner ID 23 Segmented Staffing & Database Identity Suites
+        env:
+          CI: 'true'
+          DATABASE_URL: postgresql://rc19_ci:rc19-ci-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/postgres
+        run: |
+          node --import ./tests/typescript-alias-loader.mjs --test \
+            tests/rc19-owner23-segmented-staffing.test.ts \
+            tests/rc19-batch01-3-database-identity.test.ts
+
+      - name: PostgreSQL 17 RC19 unified Import agency and supplemental-field migrations
+        env:
+          CI: 'true'
+          DATABASE_URL: postgresql://rc19_ci:rc19-ci-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/rc19_unified_import_disposable
+          RC19_UNIFIED_IMPORT_DISPOSABLE_TEST_DATABASE: I_UNDERSTAND
+        run: |
+          node --import ./tests/typescript-alias-loader.mjs --test \
+            tests/rc19-unified-import-postgres17.test.ts
+
+      - name: PostgreSQL 17 Storage Route Seed (10 real server tests)
+        env:
+          CI: 'true'
+          DATABASE_URL: postgresql://rc19_ci:rc19-ci-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/rc19_sto01_disposable
+          RC19_STO01_DISPOSABLE_TEST_DATABASE: I_UNDERSTAND
+        run: |
+          node --import ./tests/typescript-alias-loader.mjs --test \
+            tests/rc19-sto01-storage-seed-postgres17.test.ts
+
+      - name: PostgreSQL 17 ordered 05A migration, RLS, receipt, and rollback tests
+        env:
+          CI: 'true'
+          DATABASE_URL: postgresql://rc19_ci:rc19-ci-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/rc19_sto01_migrations_disposable
+          RC19_STO01_MIGRATIONS_DISPOSABLE_TEST_DATABASE: I_UNDERSTAND
+        run: |
+          node --import ./tests/typescript-alias-loader.mjs --test \
+            tests/rc19-batch05a-storage-migrations-postgres17.test.ts
+
+      - name: PostgreSQL 17 synthetic fixture backup and isolated restore parity
+        env:
+          CI: 'true'
+          DATABASE_URL: postgresql://rc19_ci:rc19-ci-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/rc19_sto01_migrations_disposable
+          RC19_STO01_MIGRATIONS_DISPOSABLE_TEST_DATABASE: I_UNDERSTAND
+          RC19_RESTORE_REHEARSAL_DISPOSABLE_TEST_DATABASE: I_UNDERSTAND
+        run: |
+          node --import ./tests/typescript-alias-loader.mjs --test \
+            tests/rc19-postgres17-fixture-restore.integration.test.ts
+
+      - name: Storage Runtime & Sequential Migration Verification
+        run: |
+          node --import ./tests/typescript-alias-loader.mjs --test \
+            tests/rc19-sto01-storage-seed-preflight.test.ts \
+            tests/rc19-storage-security-patch.test.ts \
+            tests/rc19-sequential-migration-runner.test.ts \
+            tests/rc19-batch05a41-sequential-migrations.test.ts
+
+      - name: Full canonical Node regression (PostgreSQL 17 suites are gated separately)
+        run: node scripts/run-final-regression.mjs --exclude-postgres17
+
+      - name: Next.js production build (credential-free CI compile)
+        env:
+          CI: 'true'
+          VERCEL: ''
+          VERCEL_ENV: ''
+          VERCEL_TARGET_ENV: ''
+          NEXT_PUBLIC_SUPABASE_URL: ''
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ''
+          SUPABASE_URL: ''
+          SUPABASE_SECRET_KEY: ''
+          OPERATIONAL_STORAGE_ROUTING_MODE: database
+        run: |
+          pnpm run build
+
+      # Keep memory validation mandatory, but do not let stale derived metadata
+      # prevent independent compiler, database and regression diagnostics.
+      - name: Validate canonical project memory
+        if: ${{ !cancelled() && steps.node_setup.outcome == 'success' }}
+        run: pnpm run memory:validate
+
+      - name: Write sanitized exact-SHA gate attestation
+        if: always()
+        env:
+          SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          TESTED_MERGE_SHA: ${{ github.sha }}
+          GATE_RESULT: ${{ job.status }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/rc19-release-attestation"
+          jq -n --arg source "$SOURCE_HEAD_SHA" --arg tested "$TESTED_MERGE_SHA" --arg result "$GATE_RESULT" --arg run "$GITHUB_RUN_ID" '{scope:"release-gate-attestation",source_head_sha:$source,tested_merge_sha:$tested,job_result:$result,run_id:$run,contains_credentials:false}' > "$RUNNER_TEMP/rc19-release-attestation/attestation.json"
+
+      - name: Upload sanitized exact-SHA gate attestation
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rc19-unified-gate-${{ github.run_id }}
+          path: ${{ runner.temp }}/rc19-release-attestation/attestation.json
+          retention-days: 14
+          if-no-files-found: warn

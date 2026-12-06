@@ -1,0 +1,10 @@
+{
+  "application_sha": "1c6213bb67e0d9ff7c44b8fdc8aef222691c46b0",
+  "harness_sha": "ca836709d2dd26cec2a0ad58923ac8486e44bff4",
+  "acceptance_contract": "rc19-w4-application-acceptance/v2",
+  "diagnostic_batch": "d08-ui-complete-day-view-20261206",
+  "browser_grep": "D08-ARRIVAL-UI",
+  "wan_disabled_uat": false,
+  "reviewed": true,
+  "targeted_batch": ""
+}

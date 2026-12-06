@@ -1,0 +1,19 @@
+{
+  "schema": "rc19-w4-d04-failed-runtime-receipt/v1",
+  "run_id": 46289797365,
+  "artifact_id": 15321469465,
+  "artifact_sha256": "f27848ee3eb1b036baa930632696fabbeb176b561595fbbbaca078c3703aaf52",
+  "acceptance_json_sha256": "227fb47ca0b3c2f6f3f65cfdeca4e2f58dac675e363d9f2b2a52e88461027326",
+  "application_sha": "bbaa8edaa34950a7a51ec67f51a99827162270a6",
+  "harness_sha": "ec59e429b3ec25291f9a4a8e52921cbd72d957b9",
+  "caller_sha": "720b1c7515f2eab455a8c981c42875cb922ad208",
+  "status": "FAIL",
+  "migration": "passed",
+  "next": "passed",
+  "browser": "PASS",
+  "backend": "FAIL",
+  "safe_error_code": "D04_STANDALONE_ASSIGN_FAILED_42501_RC19_AGENCY_CANDIDATE_MEMBERSHIP_REQUIRED",
+  "diagnosis": "Prior real PASS/Swap revocation probe revokes member membership; D04 incorrectly reused that actor for new assignment. Corrected to independently active realtimeMember; revoked member remains revoked. No guard changes.",
+  "full_06_03": false,
+  "credentials_included": false
+}

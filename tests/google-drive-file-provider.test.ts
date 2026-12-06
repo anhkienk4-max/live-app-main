@@ -76,7 +76,7 @@ type FakeState = {
   rootMimeType: string
   rootCanAddChildren?: boolean
   rootDriveId?: string
-  customFolder?: { mimeType: string; trashed?: boolean; driveId?: string; capabilities?: { canAddChildren?: boolean; canEdit?: boolean } }
+  customFolder?: { id?: string; mimeType: string; trashed?: boolean; driveId?: string; parents?: string[]; capabilities?: { canAddChildren?: boolean; canEdit?: boolean } }
   allDriveFlags: { list: boolean; create: boolean; get: boolean; update: boolean }
   readData: unknown
   mediaGetCalls: Array<{
@@ -99,7 +99,20 @@ function fakeDrive(state: FakeState) {
     }
     if (params.fileId === 'root-folder') return { data: { id: 'root-folder', name: 'Root', mimeType: state.rootMimeType, trashed: false, driveId: state.rootDriveId, capabilities: { canAddChildren: state.rootCanAddChildren ?? true } } }
     if (params.fileId === 'custom-folder' && state.customFolder) {
-      return { data: { id: 'custom-folder', name: 'Custom', ...state.customFolder } }
+      return { data: { id: 'custom-folder', name: 'Custom', parents: ['root-folder'], ...state.customFolder } }
+    }
+    if (params.fileId === 'parent') {
+      return { data: { id: 'parent', name: 'Parent', mimeType: 'application/vnd.google-apps.folder', parents: ['root-folder'], capabilities: { canAddChildren: true } } }
+    }
+    if (params.fileId === 'foreign-root') {
+      return { data: { id: 'foreign-root', name: 'Foreign root', mimeType: 'application/vnd.google-apps.folder', parents: [] } }
+    }
+    const listedFolder = [...state.folderRows.values()].flat().find(file => file.id === params.fileId)
+    if (listedFolder) return { data: listedFolder }
+    const createdFolder = [...state.folderIds.entries()].find(([, id]) => id === params.fileId)
+    if (createdFolder) {
+      const [parent, name] = createdFolder[0].split('/')
+      return { data: { id: params.fileId, name, mimeType: 'application/vnd.google-apps.folder', parents: [parent], capabilities: { canAddChildren: true } } }
     }
     if (params.alt === 'media') {
       if (!options) throw new Error('media requests require transport options')
@@ -350,6 +363,61 @@ test('invalid custom destination never falls back to the managed root', async ()
   assert.equal(driveState.uploadCalls, 0)
 })
 
+test('custom folder outside the configured root is rejected before upload', async () => {
+  const driveState = state()
+  driveState.customFolder = {
+    mimeType: 'application/vnd.google-apps.folder',
+    parents: ['foreign-root'],
+    capabilities: { canAddChildren: true, canEdit: true },
+  }
+  const provider = createGoogleDriveFileProvider({ env, drive: fakeDrive(driveState), retryDelayMs: 0 })
+  await assert.rejects(
+    () => provider.upload({ ...input, destination: { provider: 'google_drive', external_folder_id: 'custom-folder' } }),
+    (error: unknown) => error instanceof GoogleDriveError && error.code === 'GOOGLE_DRIVE_FOLDER_OUTSIDE_ROOT',
+  )
+  assert.equal(driveState.uploadCalls, 0)
+})
+
+test('custom folder ancestry rejects a provider response for a different folder ID before upload', async () => {
+  const driveState = state()
+  driveState.customFolder = {
+    id: 'different-folder',
+    mimeType: 'application/vnd.google-apps.folder',
+    trashed: false,
+    capabilities: { canAddChildren: true },
+  }
+  const provider = createGoogleDriveFileProvider({ env, drive: fakeDrive(driveState), retryDelayMs: 0 })
+  await assert.rejects(
+    () => provider.upload({ ...input, external_parent_id: 'custom-folder' }),
+    (error: unknown) => error instanceof GoogleDriveError && error.code === 'GOOGLE_DRIVE_FOLDER_INVALID',
+  )
+  assert.equal(driveState.uploadCalls, 0)
+  assert.equal(driveState.folderCreateAttempts, 0)
+})
+
+test('upload rejects ambiguous provider parent receipts regardless of ordering', async () => {
+  for (const parents of [['custom-folder', 'foreign-root'], ['foreign-root', 'custom-folder'], ['foreign-root'], []]) {
+    const driveState = state()
+    driveState.customFolder = { mimeType: 'application/vnd.google-apps.folder', trashed: false, capabilities: { canAddChildren: true } }
+    const drive = fakeDrive(driveState)
+    const provider = createGoogleDriveFileProvider({
+      env, retryDelayMs: 0,
+      drive: { ...drive, files: { ...drive.files,
+        async create(params: Parameters<typeof drive.files.create>[0]) {
+          const result = await drive.files.create(params)
+          return { data: { ...result.data, parents } }
+        },
+      } },
+    })
+    await assert.rejects(
+      () => provider.upload({ ...input, external_parent_id: 'custom-folder' }),
+      (error: unknown) => error instanceof GoogleDriveError && error.code === 'GOOGLE_DRIVE_UPLOAD_FAILED',
+    )
+    assert.equal(driveState.uploadCalls, 1)
+    assert.equal(driveState.trashed, undefined, 'do not delete a file whose destination was not verified')
+  }
+})
+
 test('exact external parent uploads directly and never materializes logical_path', async () => {
   const driveState = state()
   driveState.customFolder = {
@@ -407,7 +475,7 @@ test('folder resolution is deterministic and idempotent under the configured roo
   await provider.upload(input)
   assert.equal(createsAfterFirstUpload, 5)
   assert.equal(driveState.folderCreates, createsAfterFirstUpload)
-  assert.equal(driveState.listCalls, lookupsAfterFirstUpload, 'verified folder cache hits do not repeat Drive lookups')
+  assert.equal(driveState.listCalls, lookupsAfterFirstUpload + 5, 'each path segment rechecks uniqueness against the current provider state')
   assert.equal(driveState.uploadCalls, 2)
 })
 
@@ -443,7 +511,7 @@ test('ensureFolder reuses one active exact-name child folder', async () => {
   assert.equal(driveState.folderCreates, 0)
 })
 
-test('a fresh ambiguity lookup evicts an earlier unique folder cache entry', async () => {
+test('a later ambiguity lookup rejects a previously unique folder', async () => {
   const driveState = state()
   const provider = createGoogleDriveFileProvider({ env, drive: fakeDrive(driveState), retryDelayMs: 0 })
   await provider.upload(input)
@@ -454,14 +522,10 @@ test('a fresh ambiguity lookup evicts an earlier unique folder cache entry', asy
   ])
 
   await assert.rejects(
-    () => provider.ensureFolder('root-folder', 'LiveStreamOps'),
-    (error: unknown) => error instanceof GoogleDriveError && error.code === 'GOOGLE_DRIVE_FOLDER_AMBIGUOUS',
-  )
-  await assert.rejects(
     () => provider.upload(input),
     (error: unknown) => error instanceof GoogleDriveError && error.code === 'GOOGLE_DRIVE_FOLDER_AMBIGUOUS',
   )
-  assert.equal(driveState.listCalls, firstUploadLookups + 2)
+  assert.equal(driveState.listCalls, firstUploadLookups + 1)
   assert.equal(driveState.uploadCalls, 1)
 })
 
@@ -593,6 +657,16 @@ test('view and download URLs remain private provider-authenticated links', async
   assert.equal(await provider.getDownloadUrl('drive-file-1'), 'https://www.googleapis.com/drive/v3/files/drive-file-1?alt=media')
 })
 
+test('metadata preserves unknown Drive trash state rather than asserting active', async () => {
+  const driveState = state()
+  const provider = createGoogleDriveFileProvider({ env, drive: fakeDrive(driveState), retryDelayMs: 0 })
+  assert.equal((await provider.getMetadata('drive-file-1')).trashed, undefined)
+  for (const trashed of [false, true]) {
+    driveState.customFolder = { mimeType: 'application/vnd.google-apps.folder', trashed }
+    assert.equal((await provider.getMetadata('custom-folder')).trashed, trashed)
+  }
+})
+
 test('delete moves a Drive file to trash and does not permanently destroy it', async () => {
   const driveState = state()
   const provider = createGoogleDriveFileProvider({ env, drive: fakeDrive(driveState), retryDelayMs: 0 })
@@ -674,4 +748,122 @@ test('gateway resolves FILE_PROVIDER=google_drive without exposing a browser pro
 test('configured OneDrive selects the supported provider path', () => {
   const gateway = createFileStorageService({ env: { NODE_ENV: 'production', FILE_PROVIDER: 'onedrive', ONEDRIVE_CLIENT_ID: 'client-id', ONEDRIVE_CLIENT_SECRET: 'client-secret', ONEDRIVE_REFRESH_TOKEN: 'refresh-token' } })
   assert.equal(gateway.providerName, 'onedrive')
+})
+
+test('synthetic Google Drive rootUrl fails closed in production', () => {
+  assert.throws(
+    () => createGoogleDriveFileProvider({
+      env: { ...env, NODE_ENV: 'production', GOOGLE_DRIVE_ROOT_URL: 'http://127.0.0.1:18890/' },
+    }),
+    (error: unknown) => error instanceof GoogleDriveError && error.code === 'GOOGLE_DRIVE_CONFIGURATION_ERROR',
+  )
+})
+
+test('synthetic Google Drive rootUrl rejects non-loopback external hosts', () => {
+  assert.throws(
+    () => createGoogleDriveFileProvider({
+      env: { ...env, NODE_ENV: 'test', GOOGLE_DRIVE_ROOT_URL: 'https://evil-storage.com/' },
+    }),
+    (error: unknown) => error instanceof GoogleDriveError && error.code === 'GOOGLE_DRIVE_CONFIGURATION_ERROR',
+  )
+})
+
+test('synthetic access token fails closed in production', () => {
+  assert.throws(
+    () => createGoogleDriveAuth({
+      ...env,
+      NODE_ENV: 'production',
+      GOOGLE_DRIVE_ACCESS_TOKEN: 'synthetic-token',
+    }),
+    (error: unknown) => error instanceof GoogleDriveError && error.code === 'GOOGLE_DRIVE_AUTH_FAILED',
+  )
+})
+
+test('synthetic Google Drive rootUrl and token succeed in test environment on loopback', () => {
+  const auth = createGoogleDriveAuth({
+    ...env,
+    NODE_ENV: 'test',
+    GOOGLE_DRIVE_ACCESS_TOKEN: 'synthetic-token',
+  })
+  assert.ok(auth.auth)
+
+  const provider = createGoogleDriveFileProvider({
+    env: { ...env, NODE_ENV: 'test', GOOGLE_DRIVE_ROOT_URL: 'http://127.0.0.1:18890/' },
+  })
+  assert.ok(provider)
+})
+
+
+test('exact-name folder lookup rejects duplicates across provider pages and incomplete search', async () => {
+  const folder = (id: string) => ({ id, name: 'Reports', mimeType: 'application/vnd.google-apps.folder', parents: ['parent'], trashed: false })
+  for (const scenario of ['duplicate', 'incomplete', 'repeated-token', 'wrong-parent'] as const) {
+    const driveState = state()
+    const drive = fakeDrive(driveState)
+    const seen: Array<string | undefined> = []
+    const paged = {
+      ...drive,
+      files: {
+        ...drive.files,
+        async list(params: { q: string; pageToken?: string; fields: string }) {
+          seen.push(params.pageToken)
+          assert.match(params.fields, /nextPageToken,incompleteSearch/)
+          if (scenario === 'incomplete') return { data: { files: [folder('a')], incompleteSearch: true } }
+          if (scenario === 'wrong-parent') return { data: { files: [{ ...folder('a'), parents: ['foreign'] }] } }
+          if (!params.pageToken) return { data: { files: [folder('a')], nextPageToken: 'page-2' } }
+          if (scenario === 'repeated-token') return { data: { files: [], nextPageToken: 'page-2' } }
+          return { data: { files: [folder('b')] } }
+        },
+      },
+    }
+    const provider = createGoogleDriveFileProvider({ env, drive: paged, retryDelayMs: 0 })
+    await assert.rejects(() => provider.ensureFolder('parent', 'Reports'),
+      (error: unknown) => error instanceof GoogleDriveError && error.code ===
+        (scenario === 'duplicate' ? 'GOOGLE_DRIVE_FOLDER_AMBIGUOUS' : 'GOOGLE_DRIVE_RESPONSE_INVALID'))
+    assert.equal(driveState.folderCreateAttempts, 0)
+    assert.equal(driveState.uploadCalls, 0)
+    assert.deepEqual(seen, scenario === 'duplicate' || scenario === 'repeated-token' ? [undefined, 'page-2'] : [undefined])
+  }
+})
+
+test('successful folder create must prove unique provider readback before uploading', async () => {
+  const driveState = state()
+  driveState.folderLookupSequences.set('root-folder/LiveStreamOps', [
+    [],
+    [
+      { id: 'folder-1', name: 'LiveStreamOps', mimeType: 'application/vnd.google-apps.folder', parents: ['root-folder'] },
+      { id: 'other-folder', name: 'LiveStreamOps', mimeType: 'application/vnd.google-apps.folder', parents: ['root-folder'] },
+    ],
+  ])
+  const provider = createGoogleDriveFileProvider({ env, drive: fakeDrive(driveState), retryDelayMs: 0 })
+  await assert.rejects(() => provider.upload(input),
+    (error: unknown) => error instanceof GoogleDriveError && error.code === 'GOOGLE_DRIVE_FOLDER_AMBIGUOUS')
+  assert.equal(driveState.folderCreateAttempts, 1)
+  assert.equal(driveState.uploadCalls, 0)
+})
+
+test('ambiguous folder create response is reconciled without repeating the write', async () => {
+  for (const committed of [false, true]) {
+    const driveState = state()
+    const drive = fakeDrive(driveState)
+    const provider = createGoogleDriveFileProvider({
+      env, retryDelayMs: 0,
+      drive: {
+        ...drive, files: {
+          ...drive.files,
+          async create(params: Parameters<typeof drive.files.create>[0]) {
+            if (committed) await drive.files.create(params)
+            else driveState.folderCreateAttempts += 1
+            throw Object.assign(new Error('upstream response lost'), { response: { status: 503 } })
+          },
+        },
+      },
+    })
+    if (committed) {
+      assert.equal((await provider.ensureFolder('parent', 'Reports')).id, 'folder-1')
+    } else {
+      await assert.rejects(() => provider.ensureFolder('parent', 'Reports'),
+        (error: unknown) => error instanceof GoogleDriveError && error.code === 'GOOGLE_DRIVE_PROVIDER_UNAVAILABLE')
+    }
+    assert.equal(driveState.folderCreateAttempts, 1)
+  }
 })
