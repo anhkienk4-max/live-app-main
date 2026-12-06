@@ -22,6 +22,8 @@ jobs:
       application_sha: ${{ steps.reviewed.outputs.application_sha }}
       browser_grep: ${{ steps.reviewed.outputs.browser_grep }}
       wan_disabled_uat: ${{ steps.reviewed.outputs.wan_disabled_uat }}
+      targeted_batch: ${{ steps.reviewed.outputs.targeted_batch }}
+      run_browser_uat: ${{ steps.reviewed.outputs.run_browser_uat }}
     steps:
       - name: Checkout caller commit without credentials
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -33,7 +35,7 @@ jobs:
       - name: Verify release-ready marker against pinned source refs
         id: reviewed
         env:
-          REVIEWED_HARNESS_SHA: 11c0652b3930be347abc63d58d9d3c755ba435b0
+          REVIEWED_HARNESS_SHA: 9cc3c9af936ed2f18c17d83685e66b78f61530f0
         run: |
           set -euo pipefail
           marker=.github/rc19-w4-acceptance-ready.json
@@ -72,6 +74,17 @@ jobs:
           elif [[ "$browser_grep" == 'WAN_DISABLED_ONLY' ]]; then
             echo "::error::WAN-only selector requires reviewed WAN mode"; exit 1
           fi
+          targeted_batch="$(jq -er '.targeted_batch // "" | strings' "$marker")"
+          run_browser_uat=true
+          case "$targeted_batch" in
+            '') ;;
+            D03_CLASSIFICATION_ONLY)
+              [[ -z "$browser_grep" && "$wan_disabled_uat" == false ]] || exit 1
+              run_browser_uat=false ;;
+            *) echo "::error::Unreviewed backend selector"; exit 1 ;;
+          esac
+          echo "targeted_batch=$targeted_batch" >> "$GITHUB_OUTPUT"
+          echo "run_browser_uat=$run_browser_uat" >> "$GITHUB_OUTPUT"
           echo "wan_disabled_uat=$wan_disabled_uat" >> "$GITHUB_OUTPUT"
           echo "application_sha=$application_sha" >> "$GITHUB_OUTPUT"
           echo "browser_grep=$browser_grep" >> "$GITHUB_OUTPUT"
@@ -80,13 +93,14 @@ jobs:
     name: Call pinned disposable hosted acceptance harness
     needs: verify-reviewed-candidate-marker
     if: github.ref == 'refs/heads/integration/rc19-w4-codex02'
-    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@11c0652b3930be347abc63d58d9d3c755ba435b0
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@9cc3c9af936ed2f18c17d83685e66b78f61530f0
     with:
-      harness_sha: 11c0652b3930be347abc63d58d9d3c755ba435b0
+      harness_sha: 9cc3c9af936ed2f18c17d83685e66b78f61530f0
       application_sha: ${{ needs.verify-reviewed-candidate-marker.outputs.application_sha }}
-      run_browser_uat: true
+      run_browser_uat: ${{ fromJSON(needs.verify-reviewed-candidate-marker.outputs.run_browser_uat) }}
       diagnostic_only: true
-      diagnostic_browser_uat: true
+      diagnostic_browser_uat: ${{ fromJSON(needs.verify-reviewed-candidate-marker.outputs.run_browser_uat) }}
+      targeted_batch: ${{ needs.verify-reviewed-candidate-marker.outputs.targeted_batch }}
       diagnostic_realtime: false
       browser_grep: ${{ needs.verify-reviewed-candidate-marker.outputs.browser_grep }}
       wan_disabled_uat: ${{ fromJSON(needs.verify-reviewed-candidate-marker.outputs.wan_disabled_uat) }}
