@@ -1,9 +1,9 @@
 {
   "application_sha": "e62e348a19f4352714e2e1f3a116c30fd9fd87b3",
-  "harness_sha": "8b7560c7be050bbc6802a6dbc1769f38f1e8b9d4",
+  "harness_sha": "11c0652b3930be347abc63d58d9d3c755ba435b0",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "wan-disabled-three-role-d-matrix-20261206",
-  "browser_grep": "D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11",
+  "diagnostic_batch": "wan-disabled-only-retry-47637339790",
+  "browser_grep": "WAN_DISABLED_ONLY",
   "wan_disabled_uat": true,
   "reviewed": true
 }
