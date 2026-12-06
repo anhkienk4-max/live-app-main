@@ -60,17 +60,15 @@ async function runReportNoteBrowserExport({ f, reportId, noteId, noteTextA, note
       return {context,page}
     }
     const {page}=await login(f.creator)
-    stage='open_exact_report'
-    await page.goto(new URL('/reports',origin).href,{waitUntil:'domcontentloaded'})
-    await page.getByRole('button',{name:/Chế độ bảng|Table view/i}).click({timeout:20000})
-    await expect(page).toHaveURL(/(?:\?|&)reports_view=table(?:&|$)/u)
-    await page.getByTestId('reports-search-filter').fill(reportId)
-    await page.getByTestId('reports-apply-filters').click()
-    const menu=page.locator('[data-testid="report-action-menu-'+reportId+'"]:visible')
-    await expect(menu).toHaveCount(1,{timeout:20000})
-    await menu.click()
-    await page.getByRole('menuitem',{name:/Xem bản đầy đủ|View full/i}).click({timeout:15000})
+    // Prior matrix already proves list navigation. This supplement uses the actual
+    // supported report deep-link and verifies authenticated exact report readback.
+    stage='open_report_deep_link'
+    await page.goto(new URL('/reports?reports_view=table&reports_report_id='+encodeURIComponent(reportId),origin).href,{waitUntil:'domcontentloaded'})
+    await expect(page).toHaveURL(url=>url.pathname==='/reports'&&url.searchParams.get('reports_report_id')===reportId,{timeout:20000})
+    stage='wait_exact_report_dialog'
     const dialog=page.getByRole('dialog')
+    await expect(dialog).toBeVisible({timeout:25000})
+    stage='open_exact_report_insights'
     await dialog.getByRole('tab',{name:/Insights|Phân tích/i}).click({timeout:15000})
     await expect(dialog.getByTestId('preview-audience-internal-btn')).toBeVisible({timeout:15000})
     const note=dialog.getByTestId('report-note-item-'+noteId)

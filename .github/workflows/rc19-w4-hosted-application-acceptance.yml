@@ -96,7 +96,7 @@ jobs:
           fi
           printf 'RC19_W4_ACCEPTANCE_JOB_STARTED_AT_MS=%s\n' "$(date +%s%3N)" >> "$GITHUB_ENV"
           case "$TARGETED_BATCH" in
-            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|NOTE_REVIEW_REASONS_ONLY|REMAINING_CONTRACTS_ONLY|REPORT_NOTE_SNAPSHOTS_ONLY|REPORT_NOTE_BROWSER_EXPORT_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY|SWAP_EXPIRY_CRON_ONLY|D03_CLASSIFICATION_ONLY) ;;
+            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|NOTE_REVIEW_REASONS_ONLY|REMAINING_CONTRACTS_ONLY|REPORT_NOTE_SNAPSHOTS_ONLY|REPORT_NOTE_BROWSER_EXPORT_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY|SWAP_EXPIRY_CRON_ONLY|D03_CLASSIFICATION_ONLY|D08_VERIFIED_ARRIVAL_ONLY) ;;
             *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
           esac
           [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
@@ -986,6 +986,15 @@ jobs:
           [[ "$database_marker" == "$RC19_W4_RUNTIME_DATABASE_MARKER" ]] || {
             echo "::error::Next.js database binding marker does not match the disposable runtime"; exit 1;
           }
+          if [[ "$TARGETED_BATCH" == "D08_VERIFIED_ARRIVAL_ONLY" ]]; then
+            [[ "$DIAGNOSTIC_ONLY" == true && "$RUN_BROWSER_UAT" == false && "$DIAGNOSTIC_BROWSER_UAT" == false && -z "$REQUESTED_BROWSER_GREP" ]] || exit 1
+            [[ "$RC19_W4_RUNTIME_DATABASE_CONTAINER" =~ ^supabase_db_rc19-w4-[0-9]+-[0-9]+$ && "$RC19_W4_RUNTIME_DATABASE_MARKER" =~ ^RC19_W4_APPLICATION_[0-9]+_[0-9]+$ ]] || exit 1
+            proposal=supabase/proposals/rc19-w4-d08-lateness/verified-arrival.sql
+            docker exec -i "$RC19_W4_RUNTIME_DATABASE_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$proposal" > "$RUNNER_TEMP/rc19-w4-d08-proposal.log" 2>&1 || { echo "::error::D08 disposable proposal SQL failed"; exit 1; }
+            docker exec "$RC19_W4_RUNTIME_DATABASE_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "NOTIFY pgrst, 'reload schema';" >/dev/null
+            jq --arg sha "$(sha256sum "$proposal" | cut -d' ' -f1)" '.steps.d08_proposal={status:"applied_to_disposable_only",sha256:$sha,canonical_migration:false}' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d08-proposal.json"
+            mv "$RUNNER_TEMP/rc19-w4-app-artifact/d08-proposal.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+          fi
           pnpm run build > "$RUNNER_TEMP/rc19-w4-next-build.log" 2>&1 || {
             echo "::error::Next.js production build failed; raw build output is withheld."; exit 1;
           }
@@ -2088,7 +2097,7 @@ jobs:
           elif [[ "$DIAGNOSTIC_ONLY" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" ]]; then
             export RC19_W4_BROWSER_GREP="${RC19_W4_BROWSER_GREP:-BROWSER-AUTH-01|CALENDAR-DETAIL-01|CALENDAR-STAFFING-01|REPORT-WORKSPACE-01|D07 & D09|SWAP-01|SWAP-03|SWAP-04|D01|D02|D03|D04|D05|D06|D08|D10|D11|PAY-01}"
           fi
-          if [[ "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" || "$TARGETED_BATCH" == "D03_CLASSIFICATION_ONLY" ]]; then
+          if [[ "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" || "$TARGETED_BATCH" == "D03_CLASSIFICATION_ONLY" || "$TARGETED_BATCH" == "D08_VERIFIED_ARRIVAL_ONLY" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "false" && "$DIAGNOSTIC_BROWSER_UAT" == "false" && -z "$REQUESTED_BROWSER_GREP" ]] || exit 1
           elif [[ -n "$TARGETED_BATCH" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" ]] || {
@@ -2161,6 +2170,22 @@ jobs:
               if [[ -n "$TARGETED_BATCH" || -n "$REQUESTED_BROWSER_GREP" ]]; then exit 1; fi
               exit 0
             }
+            if [[ "$TARGETED_BATCH" == "D08_VERIFIED_ARRIVAL_ONLY" ]]; then
+              arrival_status="FAIL"
+              if jq -e '
+                .browser_uat.ran==false and ([.cases[]|select(.case_id=="delta-d08-verified-arrival" and .status=="PASS" and .database_readback.matches_expected==true and .negative_authorization.passed==true and .actual.rpc_code=="D08_VERIFIED_ARRIVAL_OK" and
+                  .actual.diagnostics.proposal_only==true and .actual.diagnostics.full_D08==false and (.actual.diagnostics.roles|map(.role))==["host","support","technical"] and
+                  (.actual.diagnostics.roles|map(.offset_minutes))==[15,30,30] and (.actual.diagnostics.roles|map(.actual_minutes))==[7,11,7] and
+                  all(.actual.diagnostics.roles[];.expected_minutes==.actual_minutes and .segment_not_parent==true and .other_source_not_selected==true and .history_unique==true and .operational_unchanged==true and .replay_unchanged==true))]|length)==1
+              ' "$report" >/dev/null; then arrival_status="SCOPED_PASS"; fi
+              jq --arg status "$arrival_status" --slurpfile report "$report" '
+                .scope="d08-proposal-disposable-verification" | .strict_acceptance=false | .browser_uat_requested=false |
+                .steps.d08_verified_arrival={status:$status,full_D08:false,full_06_03:false,cases:[$report[0].cases[]|select(.case_id=="delta-d08-verified-arrival")]}
+              ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d08-arrival.json"
+              mv "$RUNNER_TEMP/rc19-w4-app-artifact/d08-arrival.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+              [[ "$arrival_status" == "SCOPED_PASS" ]] || exit 1
+              exit 0
+            fi
             if [[ "$TARGETED_BATCH" == "D03_CLASSIFICATION_ONLY" ]]; then
               classification_status="FAIL"
               if jq -e '
