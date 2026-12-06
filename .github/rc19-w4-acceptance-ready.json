@@ -1,8 +1,8 @@
 {
-  "application_sha": "fea827a3dc9c7ee289a9f8b1254c726f25c41d9e",
-  "harness_sha": "51989924484f373c7148afa450c6cb59e7bb0f32",
+  "application_sha": "391ff5e732bd7772e8559df45fac766b59f5b8ed",
+  "harness_sha": "2a7be3a8feb5eb086b9a825e8c7eb3c35ddc7d1c",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "d09-post-verified-arrival-privacy-20261206",
+  "diagnostic_batch": "d08-canonical-and-d09-post-verification-privacy-20261206",
   "browser_grep": "",
   "wan_disabled_uat": false,
   "reviewed": true,
