@@ -82,6 +82,8 @@ Owner decision 06 Dec ICT ([#80](https://github.com/anhkienk4-max/live-app-main/
 | G. Post-deploy G11 and UAT | Exact deployment ID/SHA and DB binding confirmed through authenticated runtime | Execute single approved time-bounded G11 canary, independent provider and audit readback, then approved role/business smoke and Production UAT |
 | H. Monitoring | UAT PASS | Monitor error rates, Auth, DB locks and critical workflows during reviewed window. Record stop/recovery decision, not a silent release promotion |
 
+**Git auto-deploy guard:** the reviewed candidate explicitly sets `git.deploymentEnabled.main=false` and keeps the integration branch disabled. This is a source-level safeguard, not confirmation of the live project's Git connection or deployment settings. Before merge, independently confirm the live project cannot auto-promote a Git deployment (including existing hooks or queued jobs); perform only the separately authorized manual deployment after migration. If that evidence is missing, stop before merge. Do not alter the Production project settings solely to collect evidence.
+
 Any unexpected ledger, identity, data, permission or release-source change is a hard stop. At partial migration failure, preserve actual ledger and diagnose against reviewed recovery; never blindly re-run the whole set or switch the old deployment. No automatic reverse migration or restore of retired RPC EXECUTE privileges.
 
 ## 4. Recovery target decision

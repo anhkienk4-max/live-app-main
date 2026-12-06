@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import type { AuthenticatedServerUser } from '@/lib/server/authGuards'
 import { createReleaseProvenanceHandler } from '@/lib/server/releaseProvenanceHandler'
 
@@ -85,4 +86,12 @@ test('valid provider SHA alone with deployment ID remains supported',async()=>{
   const body=await response.json()
   assert.equal(body.provenance_status,'complete')
   assert.equal(body.build_commit_sha,'b'.repeat(40))
+})
+
+test('RC19 manual production cutover: main and integration must not trigger Git auto-deployment', () => {
+  const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
+  const policy = config.git?.deploymentEnabled
+  assert.equal(policy?.main, false, 'main must not deploy before the approved migration')
+  assert.equal(policy?.['integration/rc19-w4-codex02'], false, 'integration must not create Preview deployments')
+  assert.ok(Object.values(policy).every(value => value === false), 'no conflicting enabled branch rule')
 })
