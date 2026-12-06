@@ -2963,7 +2963,52 @@ async function main() {
         const summary=await requireNoError(await manager.client.rpc('rc19_workforce_incident_monthly_v2',{...workforceArgs(agencyIds.inScope,brandIds[0],actor.id,100,0),p_month:date.slice(0,7)+'-01'}),'D08_ARRIVAL_MONTHLY_READ_FAILED')
         const item=summary.staff?.find(row=>row.staff_id===actor.id)?.items?.filter(x=>x.incidentId===created.incident.id)
         if(item?.length!==1||item[0].verifiedLateMinutes!==expected||item[0].role!==role||item[0].reviewState!=='confirmed')stop('D08_ARRIVAL_SUMMARY_MISMATCH')
-        results.push({role,source,expected_minutes:expected,actual_minutes:pg.minutes,offset_minutes:offset,segment_not_parent:true,other_source_not_selected:true,history_unique:true,operational_unchanged:true,replay_unchanged:true,negative_denials:index===0?10:11})
+        // D09: read the newly persisted verification through each actual actor,
+        // then inspect the separate public projections and private catalog ACL.
+        const managerRead=await requireNoError(await manager.client.rpc('get_staff_incident_arrival_sources_v1',sourceArgs),'D09_ARRIVAL_MANAGER_READ_FAILED')
+        if(managerRead.incident_id!==created.incident.id||managerRead.version!==3||!isDeepStrictEqual(managerRead.verification,pg.verification))stop('D09_MANAGER_POST_VERIFY_READBACK_MISMATCH')
+        const privateKeys=new Set(['arrival_verification','verification','ops_event_id','evidence_ref','evidence_reference_id','reviewer_id','reviewed_at','arrival_at','deadline_at','offset_minutes','segment_start_at','policy_version','payload','snapshot'])
+        const privateValues=[body.p_reason,body.p_evidence_ref,eventId].filter(Boolean)
+        const privateLeak=value=>{
+          if(Array.isArray(value))return value.some(privateLeak)
+          if(value&&typeof value==='object')return Object.entries(value).some(([k,v])=>privateKeys.has(k)||privateLeak(v))
+          return typeof value==='string'&&privateValues.some(secret=>value.includes(secret))
+        }
+        const historyArgs={p_staff_id:actor.id,p_limit:100,p_before_date:null,p_before_id:null}
+        const privacyChecks=[]
+        for(const viewer of [admin,leader,actor]){
+          const history=await requireNoError(await viewer.client.rpc('rc19_staff_incident_history_v1',historyArgs),'D09_HISTORY_READ_FAILED')
+          const found=history.items?.filter(x=>x.id===created.incident.id)
+          if(found?.length!==1||found[0].verified_late_minutes!==pg.minutes||found[0].original_staff_id!==actor.id||privateLeak(history))stop('D09_HISTORY_PRIVATE_PROJECTION_MISMATCH')
+          privacyChecks.push('authorized_history_redacted')
+        }
+        if(privateLeak(summary))stop('D09_MONTHLY_PRIVATE_PROJECTION_MISMATCH')
+        const managerList=await requireNoError(await manager.client.rpc('list_shift_standalone_incidents_v1',{p_shift_id:shiftId}),'D09_MANAGER_LIST_FAILED')
+        if(!managerList.some(x=>x.incident.id===created.incident.id&&x.incident.verified_late_minutes===pg.minutes)||privateLeak(managerList))stop('D09_MANAGER_LIST_PRIVATE_PROJECTION_MISMATCH')
+        for(const viewer of [actor,memberUnassigned,leaderOtherBrand,leaderRevoked]){
+          const denied=await viewer.client.rpc('get_staff_incident_arrival_sources_v1',sourceArgs)
+          if(denied.error?.code!=='42501'||denied.data!=null)stop('D09_POST_VERIFY_SOURCE_SCOPE_DENIAL_MISMATCH')
+          privacyChecks.push('source_scope_denied')
+        }
+        const anonSource=await anonymous.rpc('get_staff_incident_arrival_sources_v1',sourceArgs)
+        if(!anonSource.error||anonSource.data!=null)stop('D09_ANONYMOUS_SOURCE_EXPOSED')
+        privacyChecks.push('anonymous_source_denied')
+        const wrongMember=await memberUnassigned.client.rpc('rc19_staff_incident_history_v1',historyArgs)
+        if(wrongMember.error?.code!=='42501'||wrongMember.data!=null)stop('D09_CROSS_MEMBER_HISTORY_EXPOSED')
+        privacyChecks.push('cross_member_history_denied')
+        for(const viewer of [leaderOtherBrand,leaderRevoked]){
+          const history=await requireNoError(await viewer.client.rpc('rc19_staff_incident_history_v1',historyArgs),'D09_FOREIGN_HISTORY_READ_FAILED')
+          if(history.items?.some(x=>x.id===created.incident.id)||privateLeak(history))stop('D09_FOREIGN_HISTORY_EXPOSED')
+          privacyChecks.push('foreign_history_redacted')
+        }
+        const note=JSON.parse(readDatabase(databaseContainer,`SELECT jsonb_build_object('count',count(*),'neutral_count',count(*) FILTER(WHERE n.note='Staff event recorded for authorized review.'))::text FROM public.shift_operational_notes n JOIN private.rc19_standalone_incident_notes link ON link.note_id=n.id WHERE link.incident_id=${sqlLiteral(created.incident.id)}::uuid AND n.shift_id=${sqlLiteral(shiftId)}`))
+        if(note.count!==1||note.neutral_count!==1)stop('D09_SHARED_NOTE_PRIVATE_DETAIL_EXPOSED')
+        const acl=JSON.parse(readDatabase(databaseContainer,`SELECT jsonb_build_object('tables',count(*),'protected',count(*) FILTER(WHERE c.relrowsecurity AND NOT has_table_privilege('anon',c.oid,'SELECT') AND NOT has_table_privilege('authenticated',c.oid,'SELECT') AND NOT has_table_privilege('service_role',c.oid,'SELECT')))::text FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='private' AND c.relname IN ('rc19_standalone_incident_notes','rc19_standalone_incident_revisions','rc19_standalone_incident_requests')`))
+        if(acl.tables!==3||acl.protected!==3)stop('D09_PRIVATE_AUDIT_ACL_MISMATCH')
+        const unchanged=readDatabase(databaseContainer,`SELECT jsonb_build_object('version',i.version,'revision_count',(SELECT count(*) FROM private.rc19_standalone_incident_revisions x WHERE x.incident_id=i.id),'verification',(SELECT snapshot->'arrival_verification' FROM private.rc19_standalone_incident_revisions WHERE incident_id=i.id AND version=i.version))::text FROM private.rc19_staff_incidents i WHERE i.id=${sqlLiteral(created.incident.id)}::uuid`)
+        const finalPg=JSON.parse(unchanged)
+        if(finalPg.version!==pg.version||finalPg.revision_count!==pg.revision_count||!isDeepStrictEqual(finalPg.verification,pg.verification)||snapshot()!==pre)stop('D09_PRIVACY_PROBES_CHANGED_HISTORY')
+        results.push({role,source,expected_minutes:expected,actual_minutes:pg.minutes,offset_minutes:offset,segment_not_parent:true,other_source_not_selected:true,history_unique:true,operational_unchanged:true,replay_unchanged:true,negative_denials:index===0?10:11,privacy_checks:privacyChecks,private_acl_tables:acl.protected,neutral_note_count:note.neutral_count,post_verify_manager_readback:true,public_projections_redacted:true,history_unchanged_after_privacy:true})
       }
       return {actual:{rpc_code:'D08_VERIFIED_ARRIVAL_OK',diagnostics:{roles:results,leader_global_workforce_read:false,leader_assign_staff:true,scoped_leader_existing_list:true,revoked_and_foreign_scope_denied:true,source_fixture:'synthetic marked exact-assignment attendance records; actual authenticated verification RPC',full_D08:false,proposal_only:true}},database_readback:{status:'passed',matches_expected:true},negative_authorization:{tested:true,passed:true}}
     })
