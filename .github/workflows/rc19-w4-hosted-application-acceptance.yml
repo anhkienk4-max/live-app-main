@@ -96,7 +96,7 @@ jobs:
           fi
           printf 'RC19_W4_ACCEPTANCE_JOB_STARTED_AT_MS=%s\n' "$(date +%s%3N)" >> "$GITHUB_ENV"
           case "$TARGETED_BATCH" in
-            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|NOTE_REVIEW_REASONS_ONLY|REMAINING_CONTRACTS_ONLY|REPORT_NOTE_SNAPSHOTS_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY|SWAP_EXPIRY_CRON_ONLY) ;;
+            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|NOTE_REVIEW_REASONS_ONLY|REMAINING_CONTRACTS_ONLY|REPORT_NOTE_SNAPSHOTS_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY|SWAP_EXPIRY_CRON_ONLY|D03_CLASSIFICATION_ONLY) ;;
             *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
           esac
           [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
@@ -2081,7 +2081,7 @@ jobs:
           elif [[ "$DIAGNOSTIC_ONLY" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" ]]; then
             export RC19_W4_BROWSER_GREP="${RC19_W4_BROWSER_GREP:-BROWSER-AUTH-01|CALENDAR-DETAIL-01|CALENDAR-STAFFING-01|REPORT-WORKSPACE-01|D07 & D09|SWAP-01|SWAP-03|SWAP-04|D01|D02|D03|D04|D05|D06|D08|D10|D11|PAY-01}"
           fi
-          if [[ "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
+          if [[ "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" || "$TARGETED_BATCH" == "D03_CLASSIFICATION_ONLY" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "false" && "$DIAGNOSTIC_BROWSER_UAT" == "false" && -z "$REQUESTED_BROWSER_GREP" ]] || exit 1
           elif [[ -n "$TARGETED_BATCH" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == "true" && "$RUN_BROWSER_UAT" == "true" && "$DIAGNOSTIC_BROWSER_UAT" == "true" ]] || {
@@ -2154,6 +2154,25 @@ jobs:
               if [[ -n "$TARGETED_BATCH" || -n "$REQUESTED_BROWSER_GREP" ]]; then exit 1; fi
               exit 0
             }
+            if [[ "$TARGETED_BATCH" == "D03_CLASSIFICATION_ONLY" ]]; then
+              classification_status="FAIL"
+              if jq -e '
+                .browser_uat.ran==false and
+                ([.cases[]|select(.case_id=="delta-d03-classification-confirmed-nonpunitive" and .status=="PASS" and .database_readback.matches_expected==true and .negative_authorization.passed==true and
+                  .actual.rpc_code=="D03_CLASSIFICATION_OK" and .actual.diagnostics.unique_history==true and .actual.diagnostics.member_summary_matches==true and
+                  .actual.diagnostics.no_photo_no_incident==true and (.actual.diagnostics.fixtures|length)==7 and
+                  all(.actual.diagnostics.fixtures[];.postgres_unchanged==true and .photo_count==0) and
+                  .actual.diagnostics.delta=={"pendingCount":1,"confirmedCount":4,"rejectedCount":1,"confirmedSkipCount":1,"confirmedAbsentCount":1,"confirmedAuthorizedAbsenceCount":1,"confirmedLateCount":1,"unknownLateMinutesCount":1,"verifiedLateMinutesTotal":0,"approvedPassCount":0,"approvedSwapCount":0,"confirmedPlannedReassignmentCount":0})]|length)==1 and
+                ([.cases[]|select(.case_id=="delta-d03-d08-pass-swap-no-automatic-penalty" and .status=="PASS" and .database_readback.matches_expected==true and .actual.diagnostics.completed_requests==2 and .actual.diagnostics.before==.actual.diagnostics.after)]|length)==1
+              ' "$report" >/dev/null; then classification_status="SCOPED_PASS"; fi
+              jq --arg status "$classification_status" --slurpfile report "$report" '
+                .scope="d03-classification-bounded-backend" | .strict_acceptance=false | .browser_uat_requested=false |
+                .steps.d03_classification={status:$status,full_06_03:false,cases:[$report[0].cases[]|select(.case_id=="delta-d03-classification-confirmed-nonpunitive" or .case_id=="delta-d03-d08-pass-swap-no-automatic-penalty")]}
+              ' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-app-artifact/d03-classification.json"
+              mv "$RUNNER_TEMP/rc19-w4-app-artifact/d03-classification.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+              [[ "$classification_status" == "SCOPED_PASS" ]] || exit 1
+              exit 0
+            fi
             if [[ "$TARGETED_BATCH" == "SWAP_LIFECYCLE_TEMPORAL_A1_A3" ]]; then
               lifecycle_status="FAIL"
               if jq -e '

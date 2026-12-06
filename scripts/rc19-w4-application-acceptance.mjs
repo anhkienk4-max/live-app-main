@@ -1406,8 +1406,9 @@ async function main() {
   const targetedBatch = process.env.RC19_W4_TARGETED_BATCH?.trim() ?? ''
   const targetSwapPayrollBatch = ['SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3', 'SWAP_BROWSER_ONLY'].includes(targetedBatch)
   const targetLifecycle = targetedBatch === 'SWAP_LIFECYCLE_TEMPORAL_A1_A3'
-  if (targetedBatch && !targetSwapPayrollBatch && !targetLifecycle) stop('TARGETED_ACCEPTANCE_BATCH_INVALID')
-  if (targetLifecycle && (process.env.RC19_W4_DIAGNOSTIC_ONLY !== 'true'
+  const targetD03 = targetedBatch === 'D03_CLASSIFICATION_ONLY'
+  if (targetedBatch && !targetSwapPayrollBatch && !targetLifecycle && !targetD03) stop('TARGETED_ACCEPTANCE_BATCH_INVALID')
+  if ((targetLifecycle || targetD03) && (process.env.RC19_W4_DIAGNOSTIC_ONLY !== 'true'
     || process.env.RC19_W4_RUN_BROWSER_UAT?.trim().toLowerCase() !== 'false')) {
     stop('LIFECYCLE_BATCH_REQUIRES_BOUNDED_NON_BROWSER_DIAGNOSTIC')
   }
@@ -2878,6 +2879,73 @@ async function main() {
         unknown_late_minutes:true,roster_actual_payroll_unchanged:before===after,overnight_business_date:clock.date}},
         database_readback:{status:'passed',matches_expected:true},negative_authorization:{tested:true,passed:true}}
     })
+  if (targetD03) await executeCase('delta-d03-classification-confirmed-nonpunitive', 'Authenticated Admin and scoped Leader/Member',
+    'Distinguish confirmed skip/no-show/authorized absence/late, rejected and pending incidents, and missing photo without incident. No attendance or compensation mutation.', async () => {
+      const date = readDatabase(databaseContainer, "SELECT ((clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-1)::text")
+      const month = date.slice(0,7) + '-01'
+      const args = {...workforceArgs(agencyIds.inScope,brandIds[0],d04Host.id,100,0),p_month:month}
+      const monthly = async actor => requireNoError(await actor.client.rpc('rc19_workforce_incident_monthly_v2',args),'D03_CLASSIFICATION_MONTHLY_READ_FAILED')
+      const before = await monthly(leader)
+      const fixtureRows = []
+      const cases = [
+        ['skip','confirm'],['absent','confirm'],['authorized_absence','confirm'],
+        ['late','confirm'],['skip','reject'],['skip',null],[null,null],
+      ]
+      for (const [index,[type,review]] of cases.entries()) {
+        const hour=String(index+3).padStart(2,'0'), start=hour+':00', end=hour+':30'
+        const shiftId=await createShift(admin.client,service,brandIds[0],platformId,
+          'RC19 acceptance '+suffix+' D03 classification '+index,date,[segment(1,start,end,'host')],null,null,
+          {startTime:start,endTime:end,requiredHostCount:1,requiredSupportCount:0,requiredTechnicalCount:0,manualFixture})
+        const bound=readDatabase(databaseContainer,`WITH bound AS (UPDATE public.shifts SET authoritative_agency_id=${sqlLiteral(agencyIds.inScope)}
+          WHERE id=${sqlLiteral(shiftId)} AND status='scheduled' AND status_mode='manual' RETURNING id) SELECT count(*) FROM bound`)
+        if(bound!=='1')stop('D03_CLASSIFICATION_AGENCY_BIND_FAILED')
+        const [seg]=await requireNoError(await service.from('shift_staffing_segments').select('id,start_at,end_at').eq('shift_id',shiftId),'D03_CLASSIFICATION_SEGMENT_FAILED')
+        const row=await requireNoError(await service.from('shifts').select('version').eq('id',shiftId).single(),'D03_CLASSIFICATION_SHIFT_VERSION_FAILED')
+        const registration=await requireNoError(await admin.client.rpc('manual_assign_shift_staff_to_segment',{
+          p_shift_id:shiftId,p_staffing_segment_id:seg.id,p_user_id:d04Host.id,p_role:'host',
+          p_expected_version:row.version,p_notes:'Disposable D03 classification assignment'}).single(),'D03_CLASSIFICATION_ASSIGN_FAILED')
+        if(registration.user_id!==d04Host.id||registration.staffing_segment_id!==seg.id)stop('D03_CLASSIFICATION_ASSIGN_MISMATCH')
+        const snapshot=()=>readDatabase(databaseContainer,`SELECT jsonb_build_object(
+          'shift',(SELECT to_jsonb(s) FROM public.shifts s WHERE id=${sqlLiteral(shiftId)}),
+          'roster',(SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY id),'[]') FROM public.shift_registrations r WHERE shift_id=${sqlLiteral(shiftId)}),
+          'actual',(SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY id),'[]') FROM public.workforce_actual_segments a WHERE shift_id=${sqlLiteral(shiftId)}),
+          'payroll',(SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY p.id),'[]') FROM public.workforce_payroll_lines p JOIN public.workforce_actual_segments a ON a.id=p.segment_id WHERE a.shift_id=${sqlLiteral(shiftId)}),
+          'photos',(SELECT count(*) FROM public.self_attendance_photo_evidence WHERE shift_id=${sqlLiteral(shiftId)}))::text`)
+        const pre=snapshot()
+        let incidentId=null, expectedState=null
+        if(type){
+          const payload={p_action:'record',p_shift_id:shiftId,p_registration_id:registration.id,p_incident_id:null,p_expected_version:null,
+            p_incident_type:type,p_reason:'Synthetic classification observation, not inferred from missing photo',
+            p_effective_at:seg.start_at,p_idempotency_key:randomUUID()}
+          const unauthorized=await d04Host.client.rpc('mutate_staff_incident_v1',payload)
+          if(unauthorized.error?.code!=='42501')stop('D03_CLASSIFICATION_SELF_CONFIRM_NOT_DENIED')
+          const created=await requireNoError(await admin.client.rpc('mutate_staff_incident_v1',payload),'D03_CLASSIFICATION_RECORD_FAILED')
+          incidentId=created.incident.id;expectedState='pending'
+          if(created.incident.review_state!==expectedState||created.incident.incident_type!==type)stop('D03_CLASSIFICATION_RECORD_MISMATCH')
+          if(review){
+            const reviewed=await requireNoError(await admin.client.rpc('mutate_staff_incident_v1',{
+              ...payload,p_action:review,p_incident_id:incidentId,p_expected_version:1,p_incident_type:null,
+              p_effective_at:null,p_reason:'Synthetic explicit manager decision',p_idempotency_key:randomUUID()}),'D03_CLASSIFICATION_REVIEW_FAILED')
+            expectedState=review==='confirm'?'confirmed':'rejected'
+            if(reviewed.incident.review_state!==expectedState||reviewed.incident.version!==2)stop('D03_CLASSIFICATION_REVIEW_MISMATCH')
+          }
+        }
+        const pg=JSON.parse(readDatabase(databaseContainer,`SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'type',incident_type,'state',review_state,'staff',original_staff_id,'assignment',original_registration_id,'segment',staffing_segment_id,'late',verified_late_minutes) ORDER BY id),'[]')::text FROM private.rc19_staff_incidents WHERE shift_id=${sqlLiteral(shiftId)}`))
+        if(type ? pg.length!==1||pg[0].id!==incidentId||pg[0].type!==type||pg[0].state!==expectedState||pg[0].staff!==d04Host.id||pg[0].assignment!==registration.id||pg[0].segment!==seg.id||pg[0].late!==null : pg.length!==0)stop('D03_CLASSIFICATION_POSTGRES_MISMATCH')
+        if(pre!==snapshot()||JSON.parse(pre).photos!==0)stop('D03_CLASSIFICATION_OPERATIONAL_STATE_MUTATED')
+        fixtureRows.push({shift_id:shiftId,assignment_id:registration.id,incident_id:incidentId,type,state:expectedState,photo_count:0,postgres_unchanged:true})
+      }
+      const after=await monthly(leader), own=await monthly(d04Host)
+      const delta = Object.fromEntries(['pendingCount','confirmedCount','rejectedCount','confirmedSkipCount','confirmedAbsentCount','confirmedAuthorizedAbsenceCount','confirmedLateCount','unknownLateMinutesCount','verifiedLateMinutesTotal','approvedPassCount','approvedSwapCount','confirmedPlannedReassignmentCount'].map(key=>[key,after.summary[key]-before.summary[key]]))
+      const expected={pendingCount:1,confirmedCount:4,rejectedCount:1,confirmedSkipCount:1,confirmedAbsentCount:1,confirmedAuthorizedAbsenceCount:1,confirmedLateCount:1,unknownLateMinutesCount:1,verifiedLateMinutesTotal:0,approvedPassCount:0,approvedSwapCount:0,confirmedPlannedReassignmentCount:0}
+      if(!isDeepStrictEqual(delta,expected)||after.totalIncidents-before.totalIncidents!==6||after.totalDistinctShifts-before.totalDistinctShifts!==6||!isDeepStrictEqual(after.summary,own.summary))stop('D03_CLASSIFICATION_SUMMARY_MISMATCH')
+      const items=after.staff?.find(row=>row.staff_id===d04Host.id)?.items??[]
+      if(fixtureRows.filter(row=>row.incident_id).some(row=>items.filter(item=>item.incidentId===row.incident_id&&item.reviewState===row.state).length!==1))stop('D03_CLASSIFICATION_UNIQUE_HISTORY_MISMATCH')
+      const denial=await memberUnassigned.client.rpc('rc19_workforce_incident_monthly_v2',args)
+      if(denial.error?.code!=='42501')stop('D03_CLASSIFICATION_CROSS_STAFF_NOT_DENIED')
+      return {actual:{rpc_code:'D03_CLASSIFICATION_OK',diagnostics:{month,delta,fixtures:fixtureRows,unique_history:true,member_summary_matches:true,no_photo_no_incident:true}},
+        database_readback:{status:'passed',matches_expected:true},negative_authorization:{tested:true,passed:true}}
+    })
   await executeCase('delta-d05-incident-replacement-concurrent-reconciliation', 'Authenticated Admin, Leader and Member',
     'Reconcile an already confirmed standalone incident with a concurrent emergency replacement; reject conflicting classification, wrong segment, unauthorized actor, stale and reused keys without partial persistence.', async () => {
       const shiftId=await createShift(admin.client,service,brandIds[0],platformId,
@@ -3867,7 +3935,7 @@ async function main() {
       case_id: item.case_id,
       area: item.case_id.startsWith('delta-d01-') ? 'atomic_staffing_replacement'
         : item.case_id.startsWith('agency-') ? 'brand_agency_authorization_boundaries'
-        : (item.case_id.startsWith('workforce-') || item.case_id === 'delta-d03-d08-pass-swap-no-automatic-penalty') ? 'workforce_reporting'
+        : (item.case_id.startsWith('workforce-') || item.case_id === 'delta-d03-d08-pass-swap-no-automatic-penalty' || item.case_id === 'delta-d03-classification-confirmed-nonpunitive') ? 'workforce_reporting'
           : item.case_id.startsWith('external-summary-') ? 'external_summary'
             : item.case_id.startsWith('operational-note-') ? 'operational_notes_lifecycle' : 'pass_swap_lifecycle',
       source_case_ids: item.case_id === 'delta-d01-atomic-skip-replacement' ? ['D01']
