@@ -11,9 +11,9 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 161,
+    "canonical_migration_count": 162,
     "duplicate_versions": 0,
-    "delta_migration_count": 12,
+    "delta_migration_count": 13,
     "delta_migrations": [
       {
         "version": "20261129074442",
@@ -183,6 +183,20 @@
         "transactional": true,
         "historical_file_modified": false,
         "acceptance": "Owner-approved segment expiry guard and scheduler; actual PG17/Auth acceptance pending."
+      },
+      {
+        "version": "20261206131000",
+        "file": "supabase/migrations/20261206131000_rc19_w4_verified_arrival.sql",
+        "git_blob": "0d792d528785a0bbae1f2f4b59995fce693105ef",
+        "size_bytes": 12692,
+        "sha256": "3aa8c7159eeca5446fa6cb1f4d9de5df812b0e5e5eae5910bf94575dbc2a81f7",
+        "dependencies_before": [
+          "20261130110000_rc19_w4_standalone_incident_workflow",
+          "20261130120000_rc19_w4_incident_replacement_dedup"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Owner-reported exact proposal historical DDL rollback/retry and prior authenticated disposable PASS; canonical CLI receipt and latest exact application acceptance pending."
       }
     ]
   },
