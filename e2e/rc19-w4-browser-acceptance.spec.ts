@@ -88,7 +88,7 @@ export interface SharedFixtures {
     missingAssignmentRejected: boolean
   }
   d08Detail?: { original: { id: string; name: string }; replacement: { id: string; name: string }; support: { id: string; name: string }; originalIds: string[]; supportIds: string[] }
-  d08ArrivalUi?: { eventId:string; opsArrival:string; zaloArrival:string; zaloLocal:string; evidenceRef:string }
+  d08ArrivalUi?: { shiftId:string; businessDate:string; assignmentId:string; staffId:string; segmentId:string; observedLocal:string; eventId:string; opsArrival:string; zaloArrival:string; zaloLocal:string; evidenceRef:string }
   d04Manager?: { shiftId: string; businessDate: string; assignmentId: string; staffId: string; segmentId: string; observedLocal: string }
   d04Overnight?: {
     shiftId: string
@@ -2655,7 +2655,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
   test('D08-ARRIVAL-UI: manager chooses OPS then Zalo evidence and persists exact verified minutes', async ({ browser }) => {
     test.setTimeout(240_000)
     await withAuthenticatedRole(browser, 'admin', async (page, context) => {
-      const f=SYNTHETIC_FIXTURES.d04Manager!, a=SYNTHETIC_FIXTURES.d08ArrivalUi!
+      const a=SYNTHETIC_FIXTURES.d08ArrivalUi!, f=a
       expect(f&&a,'D08 exact isolated browser fixture required').toBeTruthy()
       const open=async (p:Page)=>{
         await p.goto(`/calendar?tab=calendar&calendar_view=month&calendar_date=${f.businessDate}`,{waitUntil:'domcontentloaded'})

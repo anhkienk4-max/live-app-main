@@ -719,7 +719,7 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
           }
         }
         if(titleCaseId==='D08-ARRIVAL-UI'){
-          const f=options.browserFixtures?.d04Manager,a=options.browserFixtures?.d08ArrivalUi
+          const a=options.browserFixtures?.d08ArrivalUi,f=a
           const identity=observation?.fixture_identity
           if(uiStatus==='PASS'&&f&&a&&options.databaseContainer&&/^[a-f0-9-]{36}$/u.test(identity?.incident_id??'')){
             const q=sqlLiteral(f.shiftId),id=sqlLiteral(identity.incident_id)
@@ -730,12 +730,13 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
               'verification_receipts',(SELECT count(*) FROM private.rc19_standalone_incident_requests WHERE payload->>'action'='verify_lateness' AND payload->>'incident'=${id}),
               'neutral_notes',(SELECT count(*) FROM public.shift_operational_notes WHERE canonical_incident_id=${id}::uuid AND shift_id=${q} AND note='Staff event recorded for authorized review.'),
               'ops_event',(SELECT id FROM public.self_attendance_events WHERE id=${sqlLiteral(a.eventId)}::uuid AND shift_id=${q} AND assignment_id=${sqlLiteral(f.assignmentId)} AND event_kind='check_in'),
-              'deadline',(SELECT start_at-interval '15 minutes' FROM public.shift_staffing_segments WHERE id=${sqlLiteral(f.segmentId)} AND shift_id=${q}))::text`))
+              'deadline',(SELECT start_at-interval '15 minutes' FROM public.shift_staffing_segments WHERE id=${sqlLiteral(f.segmentId)} AND shift_id=${q}),
+              'segment_not_parent',(SELECT s.start_at<g.start_at FROM public.shifts s JOIN public.shift_staffing_segments g ON g.shift_id=s.id WHERE s.id=${q} AND g.id=${sqlLiteral(f.segmentId)}))::text`))
             const i=db.incident,r=db.revisions,ops=r[2]?.verification,zalo=r[3]?.verification,adminId=options.browserFixtures.actors.admin.businessUserId
             const expected={shift_id:f.shiftId,assignment_id:f.assignmentId,incident_id:i?.id,ops_event_id:db.ops_event,ops_minutes:ops?.verified_late_minutes,zalo_minutes:zalo?.verified_late_minutes,version:i?.version,source:zalo?.source}
             const ok=i?.id===identity.incident_id&&i.original_registration_id===f.assignmentId&&i.original_staff_id===f.staffId&&i.staffing_segment_id===f.segmentId&&i.version===4&&i.review_state==='confirmed'&&i.verified_late_minutes===7&&db.incident_count===1&&db.neutral_notes===1&&db.verification_receipts===2
               &&isDeepStrictEqual(r.map(x=>[x.action,x.version,x.actor]),[['record',1,adminId],['confirm',2,adminId],['verify_lateness',3,adminId],['verify_lateness',4,adminId]])
-              &&db.ops_event===a.eventId&&ops?.source==='ops_check_in'&&ops.ops_event_id===a.eventId&&ops.evidence_ref===null&&ops.verified_late_minutes===11&&Date.parse(ops.arrival_at)===Date.parse(a.opsArrival)
+              &&db.segment_not_parent===true&&db.ops_event===a.eventId&&ops?.source==='ops_check_in'&&ops.ops_event_id===a.eventId&&ops.evidence_ref===null&&ops.verified_late_minutes===11&&Date.parse(ops.arrival_at)===Date.parse(a.opsArrival)
               &&zalo?.source==='zalo_evidence'&&zalo.ops_event_id===null&&zalo.evidence_ref===a.evidenceRef&&zalo.verified_late_minutes===7&&Date.parse(zalo.arrival_at)===Date.parse(a.zaloArrival)
               &&[ops,zalo].every(v=>v.offset_minutes===15&&Date.parse(v.deadline_at)===Date.parse(db.deadline))
               &&managerIncidentNeutralSnapshot(options.databaseContainer,f.shiftId)===f.neutralSnapshot
@@ -3511,15 +3512,26 @@ async function main() {
       }).single(),'D04_MANAGER_ASSIGN')
       if(managerAssignment.user_id!==d04Host.id||managerAssignment.staffing_segment_id!==managerSegment.id)stop('D04_MANAGER_ASSIGN_MISMATCH')
       let d08ArrivalUi
-      if(process.env.RC19_W4_BROWSER_GREP==='D08-ARRIVAL-UI'){
+      const requestedArrivalUiGrep=process.env.RC19_W4_BROWSER_GREP?.trim()??''
+      if(!requestedArrivalUiGrep||new RegExp(resolveBrowserAcceptanceGrep(requestedArrivalUiGrep),'u').test('D08-ARRIVAL-UI: manager chooses OPS then Zalo evidence and persists exact verified minutes')){
         const {seedTemporalAttendanceFixture}=await import('../tests/rc19-w4-temporal-agency-fixture.mjs')
-        const opsArrival=new Date(d04ManagerDate+'T11:56:00+07:00').toISOString()
-        const zaloLocal=d04ManagerDate+'T11:52'
+        const businessDate=readDatabase(databaseContainer,"SELECT ((statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-2)::text")
+        const shiftId=await createShift(admin.client,service,brandIds[0],platformId,`RC19 acceptance ${suffix} D08 source UI`,businessDate,[segment(1,'15:00','16:00','host')],null,null,{startTime:'14:00',endTime:'16:00',requiredHostCount:1,requiredSupportCount:0,requiredTechnicalCount:0,manualFixture})
+        bindShiftAgency(shiftId,true)
+        const segs=await requireNoError(await service.from('shift_staffing_segments').select('id,start_at,end_at').eq('shift_id',shiftId),'D08_UI_SEGMENTS')
+        if(segs.length!==1)stop('D08_UI_SEGMENT_CARDINALITY')
+        const seg=segs[0]
+        const shift=await requireNoError(await service.from('shifts').select('version,start_at').eq('id',shiftId).single(),'D08_UI_SHIFT')
+        if(Date.parse(shift.start_at)>=Date.parse(seg.start_at))stop('D08_UI_PARENT_SEGMENT_NOT_DISTINCT')
+        const reg=await requireNoError(await admin.client.rpc('manual_assign_shift_staff_to_segment',{p_shift_id:shiftId,p_user_id:d04Host.id,p_role:'host',p_notes:'Isolated D08 source UI fixture',p_expected_version:shift.version,p_staffing_segment_id:seg.id}).single(),'D08_UI_ASSIGN')
+        if(reg.user_id!==d04Host.id||reg.staffing_segment_id!==seg.id)stop('D08_UI_ASSIGN_MISMATCH')
+        const opsArrival=new Date(businessDate+'T14:56:00+07:00').toISOString()
+        const zaloLocal=businessDate+'T14:52'
         const zaloArrival=new Date(zaloLocal+'+07:00').toISOString()
-        const seeded=await seedTemporalAttendanceFixture({service,databaseContainer,marker,shiftId:d04ManagerShift,staffId:d04Host.id,assignmentId:managerAssignment.id,start:opsArrival,end:new Date(Date.parse(managerSegment.end_at)).toISOString(),role:'host'})
-        const eventId=readDatabase(databaseContainer,`SELECT id FROM public.self_attendance_events WHERE request_id=${sqlLiteral(seeded.events[0].request_id)}::uuid AND assignment_id=${sqlLiteral(managerAssignment.id)}`)
-        if(!/^[a-f0-9-]{36}$/u.test(eventId))stop('D08_UI_OPS_FIXTURE_MISSING')
-        d08ArrivalUi={eventId,opsArrival,zaloArrival,zaloLocal,evidenceRef:'synthetic-d08-ui-'+marker,attendanceSnapshot:arrivalUiAttendanceSnapshot(databaseContainer,d04ManagerShift)}
+        const seeded=await seedTemporalAttendanceFixture({service,databaseContainer,marker,shiftId,staffId:d04Host.id,assignmentId:reg.id,start:opsArrival,end:new Date(Date.parse(seg.end_at)).toISOString(),role:'host'})
+        const eventId=readDatabase(databaseContainer,`SELECT id FROM public.self_attendance_events WHERE request_id=${sqlLiteral(seeded.events[0].request_id)}::uuid AND assignment_id=${sqlLiteral(reg.id)}`)
+        if(!/^[a-f0-9-]{36}$/u.test(eventId)||readDatabase(databaseContainer,`SELECT count(*) FROM private.rc19_staff_incidents WHERE shift_id=${sqlLiteral(shiftId)}`)!=='0')stop('D08_UI_FIXTURE_MISMATCH')
+        d08ArrivalUi={shiftId,businessDate,assignmentId:reg.id,staffId:d04Host.id,segmentId:seg.id,observedLocal:businessDate+'T15:05',eventId,opsArrival,zaloArrival,zaloLocal,evidenceRef:'synthetic-d08-ui-'+marker,attendanceSnapshot:arrivalUiAttendanceSnapshot(databaseContainer,shiftId),neutralSnapshot:managerIncidentNeutralSnapshot(databaseContainer,shiftId)}
       }
       const managerSnapshot=managerIncidentNeutralSnapshot(databaseContainer,d04ManagerShift)
       const managerEmpty=readDatabase(databaseContainer,`SELECT count(*) FROM private.rc19_staff_incidents WHERE shift_id=${sqlLiteral(d04ManagerShift)}`)
