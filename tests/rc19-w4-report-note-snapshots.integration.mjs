@@ -150,6 +150,7 @@ async function runReportNoteBrowserExport({ f, reportId, noteId, noteTextA, note
   }catch(error){
     evidence.failure_stage=stage
     evidence.failure_kind=error?.name==='TimeoutError'?'TIMEOUT':error?.name==='AssertionError'?'ASSERTION':'OTHER'
+    evidence.failure_code=/^D07_[A-Z0-9_]{1,100}$/u.test(error?.message??'')?error.message:null
   }finally{await browser?.close()}
   return evidence
 }
