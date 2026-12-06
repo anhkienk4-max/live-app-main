@@ -1,10 +1,10 @@
 {
-  "application_sha": "391ff5e732bd7772e8559df45fac766b59f5b8ed",
-  "harness_sha": "2a7be3a8feb5eb086b9a825e8c7eb3c35ddc7d1c",
+  "application_sha": "d58fa4505a1e2cb1c155f1ad8349f8a3a9009a69",
+  "harness_sha": "8dfb1058617502db3ca7b27b46ed4ca3a31c6136",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "canonical-d08-d09-d11-browser-convergence-wan-disabled-20261206",
-  "browser_grep": "D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11",
-  "wan_disabled_uat": true,
+  "diagnostic_batch": "d08-actual-ops-zalo-browser-20261206",
+  "browser_grep": "D08-ARRIVAL-UI",
+  "wan_disabled_uat": false,
   "reviewed": true,
   "targeted_batch": ""
 }

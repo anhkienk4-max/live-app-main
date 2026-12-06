@@ -35,7 +35,7 @@ jobs:
       - name: Verify release-ready marker against pinned source refs
         id: reviewed
         env:
-          REVIEWED_HARNESS_SHA: 2a7be3a8feb5eb086b9a825e8c7eb3c35ddc7d1c
+          REVIEWED_HARNESS_SHA: 8dfb1058617502db3ca7b27b46ed4ca3a31c6136
         run: |
           set -euo pipefail
           marker=.github/rc19-w4-acceptance-ready.json
@@ -64,7 +64,7 @@ jobs:
             }
           browser_grep="$(jq -er '.browser_grep // "" | strings' "$marker")"
           case "$browser_grep" in
-            ''|'D01|D02'|'D03|D08'|'D06'|'D08'|'D04'|'D04|D05'|'D04-MANAGER'|'D08-DETAIL'|'D07-D09-PRIVACY'|'D04-MANAGER|D07-D09-PRIVACY'|'D07 & D09|D07-D09-PRIVACY'|'D11'|'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11'|'WAN_DISABLED_ONLY') ;;
+            ''|'D01|D02'|'D03|D08'|'D06'|'D08'|'D04'|'D04|D05'|'D04-MANAGER'|'D08-DETAIL'|'D08-ARRIVAL-UI'|'D07-D09-PRIVACY'|'D04-MANAGER|D07-D09-PRIVACY'|'D07 & D09|D07-D09-PRIVACY'|'D11'|'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11'|'WAN_DISABLED_ONLY') ;;
             *) echo "::error::Unreviewed browser selector"; exit 1 ;;
           esac
           jq -e '(.wan_disabled_uat // false) | type == "boolean"' "$marker" > /dev/null
@@ -93,9 +93,9 @@ jobs:
     name: Call pinned disposable hosted acceptance harness
     needs: verify-reviewed-candidate-marker
     if: github.ref == 'refs/heads/integration/rc19-w4-codex02'
-    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@2a7be3a8feb5eb086b9a825e8c7eb3c35ddc7d1c
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@8dfb1058617502db3ca7b27b46ed4ca3a31c6136
     with:
-      harness_sha: 2a7be3a8feb5eb086b9a825e8c7eb3c35ddc7d1c
+      harness_sha: 8dfb1058617502db3ca7b27b46ed4ca3a31c6136
       application_sha: ${{ needs.verify-reviewed-candidate-marker.outputs.application_sha }}
       run_browser_uat: ${{ fromJSON(needs.verify-reviewed-candidate-marker.outputs.run_browser_uat) }}
       diagnostic_only: true
