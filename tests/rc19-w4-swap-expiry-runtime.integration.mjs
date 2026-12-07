@@ -198,6 +198,9 @@ async function armExpiryRace(item, action) {
   let pending, committed = false
   try {
     const pid = lock.pid
+    // Acquire fixture locks first, but start real actor RPCs only near the
+    // boundary so production role statement timeouts are never extended.
+    await sleep(Math.max(0, item.deadline - 2500 - await clock(pool)))
     const started = await clock(pool)
     assert.ok(started < item.deadline, 'EXPIRY_RACE_STARTED_TOO_LATE')
     pending = operation(actor, action, item.request.id, { expected_version: item.before.request.version, notes: 'Real authorization race across segment deadline' })
@@ -211,7 +214,7 @@ async function armExpiryRace(item, action) {
     assert.ok(blocked, 'EXPIRY_RACE_DATABASE_WAIT_NOT_OBSERVED')
     const completion = (async () => {
       try {
-        await sleep(Math.max(0, item.deadline + 1000 - await clock(pool)))
+        await sleep(Math.max(0, item.deadline + 200 - await clock(pool)))
         await lock.end(true); committed = true
         const response = await pending
         assert.ok(response.result.error, 'EXPIRY_RACE_LATE_OPERATION_SUCCEEDED')
@@ -274,6 +277,7 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
     const schedulerAcl = (await pool.query("select has_function_privilege('anon','private.rc19_expire_unapproved_swaps()','EXECUTE') as anon,has_function_privilege('authenticated','private.rc19_expire_unapproved_swaps()','EXECUTE') as authenticated,has_function_privilege('service_role','private.rc19_expire_unapproved_swaps()','EXECUTE') as service_role")).rows[0]
     assert.deepEqual(schedulerAcl, { anon: false, authenticated: false, service_role: false }, 'EXPIRY_SCHEDULER_ACL')
     report.scheduler_acl = schedulerAcl
+    report.runtime_role_limits = (await pool.query("select rolname,array(select setting from unnest(coalesce(rolconfig,array[]::text[])) setting where split_part(setting,'=',1) in ('statement_timeout','lock_timeout','idle_in_transaction_session_timeout') and split_part(setting,'=',2) ~ '^[0-9]+(ms|s|min)?$') as transaction_limits from pg_roles where rolname in ('authenticated','authenticator','anon') order by rolname")).rows
     stage = 'create_real_requests'
     const start = Math.ceil((await clock(pool) + (exchangeOnly ? 5 : 135) * 60000) / 60000) * 60000
     const items = [await prepare(exchangeFixture, 'exchange', start)]
@@ -329,6 +333,7 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
       assert.ok(await clock(pool) < limit, 'EXPIRY_BOUNDARY_TIMEOUT')
     }
     const result = []
+    report.cases = result
     for (const item of items) {
       stage = 'before_' + item.mode
       const beforeTarget = item.deadline - 20000
@@ -341,7 +346,8 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
       assert.deepEqual(immediatelyBefore.request, item.before.request)
       if (item.mode === 'exchange') {
         stage = 'concurrent_accept_approve_expiry'
-        for (const race of raceItems) raceCompletions.push((await armExpiryRace(race.item, race.action)).completion)
+        const armed = await Promise.all(raceItems.map(race => armExpiryRace(race.item, race.action)))
+        raceCompletions.push(...armed.map(race => race.completion))
       }
       stage = 'cron_' + item.mode
       let expired
@@ -383,7 +389,7 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
       assert.equal(memberRead.status, 'cancelled')
       assert.equal(memberRead.version, expired.request.version)
       assert.deepEqual(memberRead.approval_history, expired.request.approval_history)
-      result.push({ mode: item.mode, request_id: item.request.id, source_registration_id: item.source.id,
+      result.push({ status: 'SCOPED_PASS', mode: item.mode, request_id: item.request.id, source_registration_id: item.source.id,
         counterpart_registration_id: item.counterpart?.id ?? null, deadline_at: event.deadline_at, expired_at: event.at,
         before_status: item.before.request.status, before_version: item.before.request.version,
         before_observed_at: immediatelyBefore.observed_at, after_status: 'cancelled', after_version: expired.request.version,
@@ -439,6 +445,14 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
         try { report.rollback_scheduler_diagnostic = rollbackExpiryDiagnostic(historical) } catch { report.rollback_scheduler_diagnostic = { status: 'ROLLBACK_PROBE_FAILED' } }
       }
     }
+    if (error?.operator && typeof error.actual === 'string' && /^[A-Z0-9_]{1,100}$/u.test(error.actual) && typeof error.expected === 'string' && /^[A-Z0-9_]{1,100}$/u.test(error.expected)) {
+      report.assertion_diagnostic = { actual: error.actual, expected: error.expected, operator: error.operator }
+    }
+    report.race_outcomes = await Promise.all(raceCompletions.map(async promise => {
+      try { return { status: 'PASS', ...(await promise) } }
+      catch (failure) { return { status: 'FAIL', sqlstate: typeof failure.actual === 'string' && /^[A-Z0-9]{5}$/u.test(failure.actual) ? failure.actual : null,
+        safe_error_code: failure.message?.match(/^EXPIRY_[A-Z0-9_]+/u)?.[0] ?? null } }
+    }))
     report.failure_stage = stage
     report.safe_error_code = String(error?.message ?? '').match(/EXPIRY_[A-Z0-9_]{3,100}(?::[A-Z0-9_]{3,20})?/u)?.[0] ?? 'EXPIRY_ASSERTION_FAILED'
     throw error
