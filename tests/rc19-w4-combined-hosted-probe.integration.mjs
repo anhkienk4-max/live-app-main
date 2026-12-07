@@ -431,6 +431,8 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
   let executionStage = 'verify_runtime_identity'
   let assignmentSubstage = 'NOT_STARTED'
   let strictTemporalPassSwapEvidence = null
+  let expiryBrowser = null
+  let expiryBrowserEvidence = null
   let shiftStatusBoundaryEvidence = { observations: [] }
   let actorIdentities = {}
 
@@ -862,6 +864,9 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
       })
       assignment = result.assignment
       strictTemporalPassSwapEvidence = result.evidence
+      executionStage = 'strict_temporal_expiry_browser_prepare'
+      const { prepareCombinedExpiryBrowser } = await import('./rc19-w4-combined-expiry-browser.mjs')
+      expiryBrowser = await prepareCombinedExpiryBrowser({ appOrigin:required('RC19_W4_NEXT_BASE_URL'), applicationSha:actualApplicationSha, marker, pool })
       k02AssignmentPg = await pool.query(`select r.id,r.shift_id,r.user_id,r.operational_role,
         r.staffing_segment_id,r.status,r.version,s.segment_index from public.shift_registrations r
         join public.shift_staffing_segments s on s.id=r.staffing_segment_id and s.shift_id=r.shift_id
@@ -1996,6 +2001,12 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         nonempty_history_counts:Object.fromEntries(['segments','registrations','attendance','photos','actual','payroll','reports','revisions','notes','report_sources'].map(k=>[k,historyBefore[k].length])),
         replays,credentials_included:false,production_authorized:false}
     }
+    if (strictTemporalRequested) {
+      executionStage = 'strict_temporal_expiry_browser_finish'
+      assert.ok(expiryBrowser, 'COMBINED_EXPIRY_BROWSER_REQUIRED')
+      expiryBrowserEvidence = await expiryBrowser.finish()
+      assert.equal(expiryBrowserEvidence.status,'SCOPED_PASS')
+    }
     mkdirSync(evidenceDir, { recursive: true })
     const evidence = { schema: strictTemporalRequested ? 'rc19-w4-combined-lifecycle/v3' : 'rc19-w4-combined-lifecycle/v2', status: 'SCOPED_PASS',
       scope: 'One marked disposable fixture linked across import, Calendar, staffing, assignment, attendance, actual work, approval, Payroll, Reporting and Live Monitoring.',
@@ -2041,6 +2052,7 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
         shift:{id:shift.id,start_at:staffingSegment.start_at,end_at:scheduledEnd.toISOString(),segment_postgres_readback:segmentPgReadback.rows},
         status_boundary:shiftStatusBoundaryEvidence,
         pass_swap:strictTemporalPassSwapEvidence,
+        expiry_browser:expiryBrowserEvidence,
         post_lock_recovery:postLockRecovery,
         post_replacement_assignment_postgres_readback:postReplacementAssignmentReadback?.rows??[],
         replacement_transition:replacementLifecycleEvidence?{
@@ -2103,6 +2115,6 @@ test('RC19 W4 combined: authenticated import through approved actual work on the
     }
     throw error
   } finally {
-    await pool.end()
+    try { await expiryBrowser?.close() } finally { await pool.end() }
   }
 })

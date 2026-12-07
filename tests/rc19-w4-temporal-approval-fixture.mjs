@@ -87,7 +87,7 @@ export async function responseBody(response, operation, status = 200) {
   return body
 }
 
-async function seedActor(service, runtimeUrl, anonKey, name, permission, operationalRoles = []) {
+async function seedActor(service, runtimeUrl, anonKey, name, permission, operationalRoles = [], captureBrowserCredential) {
   const authUserId = randomUUID()
   const businessUserId = `tpay_${randomUUID().replaceAll('-', '').slice(0, 24)}`
   const email = `${businessUserId}@example.test`
@@ -134,10 +134,13 @@ async function seedActor(service, runtimeUrl, anonKey, name, permission, operati
   assert.equal(identity.system_permission, permission)
   assert.ok(isAuthBusinessIdentityConsistent(identity, inserted.data))
   assert.ok(mapAuthIdentityToBusinessUser(identity, [inserted.data]))
+  // Optional in-process credential handoff only for marked browser fixtures.
+  captureBrowserCredential?.(authUserId, password)
   return { authUserId, businessUserId, email, permission, client: sessionClient, token }
 }
 
-export async function createTemporalApprovalFixture({ scenario = 'approved_actual' } = {}) {
+export async function createTemporalApprovalFixture({ scenario = 'approved_actual', captureBrowserCredential } = {}) {
+  assert.ok(captureBrowserCredential === undefined || (scenario === 'recovery_swap' && typeof captureBrowserCredential === 'function'), 'TEMPORAL_BROWSER_CREDENTIAL_HANDOFF_SCOPE')
   assert.ok(['approved_actual', 'cancelled_actual', 'recovery_swap'].includes(scenario), 'TEMPORAL_FIXTURE_SCENARIO_INVALID')
   const actualApplicationSha = execFileSync('git', ['rev-parse', 'HEAD'], {
     cwd: process.cwd(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
@@ -177,11 +180,11 @@ export async function createTemporalApprovalFixture({ scenario = 'approved_actua
     assert.equal(postgrestMarker.length, 1, 'POSTGREST_DATABASE_IDENTITY_MISMATCH')
 
     const [creator, administrator, leader, member, other] = await Promise.all([
-      seedActor(service, runtimeUrl, anonKey, 'FixtureAdmin', 'admin'),
-      seedActor(service, runtimeUrl, anonKey, 'PayrollAdmin', 'admin'),
-      seedActor(service, runtimeUrl, anonKey, 'PayrollLeader', 'leader'),
-      seedActor(service, runtimeUrl, anonKey, 'Worker', 'member', ['technical']),
-      seedActor(service, runtimeUrl, anonKey, 'OtherWorker', 'member', ['technical']),
+      seedActor(service, runtimeUrl, anonKey, 'FixtureAdmin', 'admin', [], captureBrowserCredential),
+      seedActor(service, runtimeUrl, anonKey, 'PayrollAdmin', 'admin', [], captureBrowserCredential),
+      seedActor(service, runtimeUrl, anonKey, 'PayrollLeader', 'leader', [], captureBrowserCredential),
+      seedActor(service, runtimeUrl, anonKey, 'Worker', 'member', ['technical'], captureBrowserCredential),
+      seedActor(service, runtimeUrl, anonKey, 'OtherWorker', 'member', ['technical'], captureBrowserCredential),
     ])
     actorIdentities = {
       fixture_admin: creator.businessUserId, approving_admin: administrator.businessUserId,

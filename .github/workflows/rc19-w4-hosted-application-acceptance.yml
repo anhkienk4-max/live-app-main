@@ -225,6 +225,7 @@ jobs:
               install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
               install -D tests/rc19-w4-pass-swap-overnight.integration.mjs "$app_dir/tests/rc19-w4-pass-swap-overnight.integration.mjs"
               install -D tests/rc19-w4-combined-strict-temporal-pass-swap.mjs "$app_dir/tests/rc19-w4-combined-strict-temporal-pass-swap.mjs"
+              install -D tests/rc19-w4-combined-expiry-browser.mjs "$app_dir/tests/rc19-w4-combined-expiry-browser.mjs"
             fi
             if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
               install -D tests/rc19-w4-combined-payroll-browser.mjs "$app_dir/tests/rc19-w4-combined-payroll-browser.mjs"
@@ -1617,7 +1618,7 @@ jobs:
             fi
             export RC19_W4_TEMPORAL_APPLICATION_SHA="$EXPECTED_APPLICATION_SHA"
             if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
-              for checked_module in tests/rc19-w4-combined-session.mjs tests/rc19-w4-combined-hosted-probe.integration.mjs tests/rc19-w4-combined-shift-boundary.mjs tests/rc19-w4-combined-payroll-browser.mjs tests/rc19-w4-combined-temporal-closure.mjs tests/rc19-w4-pass-swap-overnight.integration.mjs tests/rc19-w4-combined-strict-temporal-pass-swap.mjs; do
+              for checked_module in tests/rc19-w4-combined-session.mjs tests/rc19-w4-combined-hosted-probe.integration.mjs tests/rc19-w4-combined-shift-boundary.mjs tests/rc19-w4-combined-payroll-browser.mjs tests/rc19-w4-combined-temporal-closure.mjs tests/rc19-w4-pass-swap-overnight.integration.mjs tests/rc19-w4-combined-strict-temporal-pass-swap.mjs tests/rc19-w4-combined-expiry-browser.mjs; do
                 node --check "$checked_module"
               done
               node --test tests/rc19-w4-combined-shift-boundary.test.mjs tests/rc19-w4-combined-session.test.mjs
@@ -1715,7 +1716,7 @@ jobs:
             evidence="$(find "$RC19_W4_TEMPORAL_EVIDENCE_DIR" -maxdepth 1 -type f -name 'rc19-w4-combined-lifecycle-*.json' -print -quit)"
             if [[ "$probe_exit" -eq 0 && -n "$evidence" ]] && {
               if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" ]]; then
-                jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg hsha "$STRICT_TEMPORAL_HARNESS_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" '
+                jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg hsha "$STRICT_TEMPORAL_HARNESS_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$module_hash" --arg expiry_hash "$(sha256sum tests/rc19-w4-combined-expiry-browser.mjs | cut -d' ' -f1)" '
                   .schema=="rc19-w4-combined-lifecycle/v3" and .status=="SCOPED_PASS" and .credentials_included==false and .full_06_05==false and
                   .application_sha==$sha and .harness_sha==$hsha and .module_sha256==$digest and .runtime_marker==$marker and
                   .strict_temporal.status=="PASS" and .strict_temporal.harness_sha==$hsha and .strict_temporal.job_budget_minutes==330 and
@@ -1723,6 +1724,14 @@ jobs:
                   .strict_temporal.shift.id==.fixture.shift_id and (.strict_temporal.shift.segment_postgres_readback|length)==3 and
                   (.steps.daily_pass=="PASS" and .steps.segment_swap=="PASS" and .steps.prospective_temporal=="PASS") and
                   .strict_temporal.pass_swap.status=="PASS" and (.strict_temporal.pass_swap.segment_ids|sort)==(.fixture.segment_ids|sort) and
+                  (.strict_temporal.expiry_browser as $e | $e.schema=="rc19-w4-combined-expiry-browser/v1" and $e.status=="SCOPED_PASS" and
+                    $e.application_sha==$sha and $e.runtime_marker==$marker and $e.module_sha256==$expiry_hash and $e.credentials_included==false and $e.production_authorized==false and $e.full_06_04==false and
+                    ($e.cases|length)==2 and ($e.cases|map(.mode)|sort)==["exchange","replacement"] and
+                    all($e.cases[]; .after_status=="cancelled" and .after_version==(.before_version+1) and .expired_at>=.deadline_at and
+                      .pre_expiry_action_visible==true and .terminal_actions_absent==true and .system_history_visible==true and .notifications_unchanged==true and
+                      (.browser_roles|sort)==["admin","leader","member_recipient","member_requester"] and .stale_browser_rpc.status=="DENIED" and
+                      .stale_browser_rpc.sqlstate=="P0001" and .stale_browser_rpc.fresh_session_distinct==true and .stale_browser_rpc.reload_verified==true and
+                      .roster_receipts_before_sha256==.roster_receipts_after_sha256)) and
                   (. as $root | .strict_temporal.post_lock_recovery as $r |
                     $r.status=="PASS" and $r.shift_id==$root.fixture.shift_id and $r.period_id==$root.strict_temporal.payroll_reconciliation.period.id and
                     $r.actor_id==$root.actor_business_user_ids.leader and $r.fresh_session_distinct==true and $r.postgres_sessions_verified==2 and
