@@ -82,11 +82,27 @@ test('manual cancellation, missing history and nonterminal history do not displa
 })
 
 test('refresh only on authoritative expiry, assignment and stale mutation errors', () => {
-  for (const code of ['SWAP_REQUEST_EXPIRED', 'STALE_WRITE', 'SWAP_EXPIRY_ASSIGNMENT_UNRESOLVED'] as const) {
+  for (const code of ['SWAP_REQUEST_EXPIRED', 'STALE_WRITE', 'SWAP_EXPIRY_ASSIGNMENT_UNRESOLVED', 'SHIFT_NOT_SCHEDULED'] as const) {
     assert.equal(getSwapMutationRefreshCode(new Error(code)), code)
     assert.equal(getSwapMutationRefreshCode(Object.assign(new Error('RPC failed'), { code })), code)
   }
   assert.equal(getSwapMutationRefreshCode(new Error('other SWAP_REQUEST_EXPIRED text')), null)
   assert.equal(getSwapMutationRefreshCode(new Error('NETWORK_ERROR')), null)
   assert.equal(getSwapMutationRefreshCode(null), null)
+})
+
+
+test('expired PASS and Exchange have no action for any actor and require persisted system history', () => {
+  const leader: User = { ...member, id: 'leader-1', system_permission: 'leader' }
+  const requester: User = { ...member, id: 'requester-1' }
+  for (const mode of ['replacement', 'exchange'] as const) {
+    for (const actor of [requester, member, leader, admin, null]) {
+      const expired: SwapRequest = { ...baseSwap('cancelled'), mode, counterpart_id: member.id, approval_history: [expiryEvent] }
+      assert.deepEqual(actionNames(getSwapUiActions(expired, actor)), [])
+      assert.equal(getSwapStatusPresentation(expired.status, expired.approval_history).label, 'swapExpired')
+    }
+  }
+  assert.equal(getSwapMutationRefreshCode(new Error('SHIFT_NOT_SCHEDULED')), 'SHIFT_NOT_SCHEDULED')
+  assert.equal(getSwapStatusPresentation('accepted').label, 'accepted')
+  assert.equal(getSwapStatusPresentation('cancelled').label, 'cancelled')
 })

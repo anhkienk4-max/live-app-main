@@ -47,10 +47,10 @@ export function isSwapExpiryEvent(event: SwapHistoryEvent): boolean {
     && event.reason === 'SWAP_REQUEST_EXPIRED' && event.to_status === 'cancelled'
 }
 
-export function getSwapMutationRefreshCode(error: unknown): 'SWAP_REQUEST_EXPIRED' | 'STALE_WRITE' | 'SWAP_EXPIRY_ASSIGNMENT_UNRESOLVED' | null {
+export function getSwapMutationRefreshCode(error: unknown): 'SWAP_REQUEST_EXPIRED' | 'STALE_WRITE' | 'SWAP_EXPIRY_ASSIGNMENT_UNRESOLVED' | 'SHIFT_NOT_SCHEDULED' | null {
   if (!(error instanceof Error)) return null
   const code = 'code' in error ? error.code : undefined
-  for (const known of ['SWAP_REQUEST_EXPIRED', 'STALE_WRITE', 'SWAP_EXPIRY_ASSIGNMENT_UNRESOLVED'] as const) {
+  for (const known of ['SWAP_REQUEST_EXPIRED', 'STALE_WRITE', 'SWAP_EXPIRY_ASSIGNMENT_UNRESOLVED', 'SHIFT_NOT_SCHEDULED'] as const) {
     if (code === known || error.message === known) return known
   }
   return null
