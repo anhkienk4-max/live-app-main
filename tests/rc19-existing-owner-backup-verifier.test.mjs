@@ -304,3 +304,26 @@ test('canonical D08 forward proof is a distinct pinned 43-file mode, not a propo
   assert.equal(summarizeForwardProcess({stdout:JSON.stringify(result),stderr:''},0,43).post_receipts,160)
   assert.throws(()=>summarizeForwardProcess({stdout:JSON.stringify(result),stderr:''},0),/FORWARD_RESULT_CONTRACT_FAILED/)
 })
+
+
+test('canonical 160 combined recovery requires explicit Auth asset and preserves both ledger guards',async()=>{
+  const {parseForwardArgs,assertPostForwardAuthState}=await import('../scripts/rc19-recovery/run-owner-forward-ram.mjs')
+  scratch(dir=>{
+    const args=['--repo-dir='+dir,'--archive-dir='+dir,'--receipt-out='+path.join(dir,'combined160.json'),'--cli='+path.join(dir,'cli')]
+    const asset='--auth-asset='+path.join(dir,'official.tar.xz')
+    const flags=['--combined-recovery','--d08-canonical-rehearsal']
+    const parsed=parseForwardArgs([...args,...flags,asset,'--check-only'])
+    assert.equal(parsed.combined,true)
+    assert.equal(parsed.d08Canonical,true)
+    assert.equal(parsed.authAsset,path.join(dir,'official.tar.xz'))
+    assert.throws(()=>parseForwardArgs([...args,...flags]),/COMBINED_AUTH_ASSET_REQUIRED/)
+    assert.throws(()=>parseForwardArgs([...args,...flags,asset,'--db-url=remote']),/FORWARD_EXPLICIT_ARGUMENTS_REQUIRED/)
+    assert.throws(()=>parseForwardArgs([...args,...flags,asset,'--d08-proposal-rehearsal']),/D08_STANDALONE_REHEARSAL_REQUIRED/)
+    assert.throws(()=>parseForwardArgs([...args,...flags,asset,'--d08-canonical-rehearsal']),/FORWARD_EXPLICIT_ARGUMENTS_REQUIRED/)
+  })
+  const a={receipts:117,latest:'20261111200000',full_row_json_sha256:'a'.repeat(64),full_row_dims_sha256:'b'.repeat(64),auth_versions_count:85,auth_versions_sha256:'c'.repeat(64),auth_column_count:275,auth_columns_sha256:'d'.repeat(64)}
+  const b={...a,receipts:160,latest:'20261206131000',full_row_json_sha256:'e'.repeat(64),full_row_dims_sha256:'f'.repeat(64)}
+  assert.doesNotThrow(()=>assertPostForwardAuthState(a,b,b,true))
+  for(const bad of [{...b,receipts:159,latest:'20261202073805'},{...b,auth_column_count:276},{...b,full_row_json_sha256:'0'.repeat(64)}])assert.throws(()=>assertPostForwardAuthState(a,b,bad,true),/COMBINED_AUTH_LEDGER_CATALOG_MISMATCH/)
+  assert.throws(()=>assertPostForwardAuthState(a,b,b,false),/COMBINED_AUTH_LEDGER_CATALOG_MISMATCH/)
+})

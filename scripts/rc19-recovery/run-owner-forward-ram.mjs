@@ -449,7 +449,7 @@ export function parseForwardArgs(args) {
   const d08=args.includes('--d08-proposal-rehearsal')
   const d08Canonical=args.includes('--d08-canonical-rehearsal')
   const authArgs=args.filter(a=>a.startsWith('--auth-asset='))
-  if((d08||d08Canonical)&&(combined||authArgs.length||(d08&&d08Canonical)))throw new RunnerGuardError('D08_STANDALONE_REHEARSAL_REQUIRED')
+  if((d08&&(combined||authArgs.length||d08Canonical))||(d08Canonical&&!combined&&authArgs.length))throw new RunnerGuardError('D08_STANDALONE_REHEARSAL_REQUIRED')
   if(combined&&authArgs.length!==1)throw new RunnerGuardError('COMBINED_AUTH_ASSET_REQUIRED')
   if(authArgs.length>1||authArgs.some(a=>a==='--auth-asset='))throw new RunnerGuardError('AUTH_ASSET_EXPLICIT_PATH_REQUIRED')
   const values = args.filter(a => a !== '--check-only' && a !== '--combined-recovery' && a !== '--d08-proposal-rehearsal' && a !== '--d08-canonical-rehearsal' && !a.startsWith('--auth-asset='))
@@ -884,7 +884,7 @@ async function forwardMain() {
       ramRoot=mkdtempSync('/dev/shm/rc19-owner-forward-preflight-');chmodSync(ramRoot,0o700)
       stageSource(opts,ramRoot,ready.gitDir)
       if(opts.authAsset)stageAuthBinary(opts,ramRoot)
-      console.log(JSON.stringify({status:opts.d08Canonical?'D08_CANONICAL_PREFLIGHT_PASS':opts.d08?'D08_PREFLIGHT_PASS':opts.combined?'COMBINED_PREFLIGHT_PASS':opts.authAsset?'AUTH_PREFLIGHT_PASS':'FORWARD_PREFLIGHT_PASS',source_sha:opts.d08Canonical?D08_CANONICAL_SOURCE_SHA:SOURCE_SHA,cli_version:ready.cliVersion,archive_count:4,restore_executed:false,production_connected:false}))
+      console.log(JSON.stringify({status:opts.d08Canonical&&opts.combined?'COMBINED_D08_CANONICAL_PREFLIGHT_PASS':opts.d08Canonical?'D08_CANONICAL_PREFLIGHT_PASS':opts.d08?'D08_PREFLIGHT_PASS':opts.combined?'COMBINED_PREFLIGHT_PASS':opts.authAsset?'AUTH_PREFLIGHT_PASS':'FORWARD_PREFLIGHT_PASS',source_sha:opts.d08Canonical?D08_CANONICAL_SOURCE_SHA:SOURCE_SHA,cli_version:ready.cliVersion,archive_count:4,restore_executed:false,production_connected:false}))
       return
     }
     passphrase=process.env.BACKUP_ENC_PASSPHRASE ?? ''
@@ -946,18 +946,27 @@ async function forwardMain() {
     if(opts.combined){
       stage='combined_post_forward_business_snapshot'
       const exactAfter=await exactRecoveryState(staged,pg)
-      assertPostForwardAuthState(exactBefore,exactAfter)
+      assertPostForwardAuthState(exactBefore,exactAfter,exactAfter,opts.d08Canonical)
       if(coreSnapshot(pg)!==authBefore)throw new RunnerGuardError('COMBINED_MIGRATION_CHANGED_HISTORICAL_AUTH_ROWS')
       summary.forward_auth_core_rows_unchanged=true
       summary.business_forward=compareRecoverySnapshots(businessBefore,snapshotRecoveryTables(pg,RECOVERY_BASE_TABLES,businessBefore))
-      const afterMigration=snapshotRecoveryTables(pg,RECOVERY_POST_TABLES)
+      const postTables=opts.d08Canonical?[...new Set([...RECOVERY_POST_TABLES,...D08_PRIVATE_TABLES])]:RECOVERY_POST_TABLES
+      if(opts.d08Canonical){
+        assertD08FinalCatalog(d08Catalog(pg))
+        if(summary.forward.exact_forward_statement_receipts_verified!==true||summary.business_forward.nonempty_tables<1)throw new RunnerGuardError('D08_CANONICAL_FORWARD_PARITY_MISMATCH')
+        summary.d08_canonical={status:'SCOPED_CANONICAL_CLI_PASS',version:D08_CANONICAL_VERSION,sha256:D08_PROPOSAL_SHA256,
+          historical_receipts:160,exact_statement_receipt_verified:true,rpc_acl_verified:true,auth_core_rows_unchanged:true,
+          business_forward:summary.business_forward,full_D08:false,full_06_03:false,production_authorized:false}
+      }
+      const afterMigration=snapshotRecoveryTables(pg,postTables)
       stage='combined_post_forward_auth_runtime'
-      const verify=async()=>assertPostForwardAuthState(exactBefore,exactAfter,await exactRecoveryState(staged,pg))
+      const verify=async()=>assertPostForwardAuthState(exactBefore,exactAfter,await exactRecoveryState(staged,pg),opts.d08Canonical)
       await runAuthRehearsal(staged,pg,ramRoot,summary,authBinary,verify)
       if(interrupted)throw new RunnerGuardError('VERIFICATION_INTERRUPTED')
       summary.post_forward_auth_runtime_pass=true
       stage='combined_post_auth_business_snapshot'
-      summary.business_after_auth=compareRecoverySnapshots(afterMigration,snapshotRecoveryTables(pg,RECOVERY_POST_TABLES))
+      summary.business_after_auth=compareRecoverySnapshots(afterMigration,snapshotRecoveryTables(pg,postTables))
+      if(opts.d08Canonical)assertD08FinalCatalog(d08Catalog(pg))
       readPausedCron(pg)
       if(runPsqlScalar(pg.psql,pg.env,CRON_JOB_SQL)!=='1')throw new RunnerGuardError('LOCAL_CRON_EXPIRY_JOB_READBACK_FAILED')
       if(!summary.business_forward.all_match||!summary.business_after_auth.all_match)throw new RunnerGuardError('COMBINED_BUSINESS_PRESERVATION_MISMATCH')
@@ -1001,8 +1010,8 @@ async function forwardMain() {
     const stopped=pg?pg.stop():!keepRam
     if(ramRoot&&stopped)rmSync(ramRoot,{recursive:true,force:true})
     if(receipt){
-      Object.assign(receipt,{schema:opts?.d08Canonical?'rc19-owner-d08-historical-canonical-rehearsal/v1':opts?.d08?'rc19-owner-d08-historical-proposal-rehearsal/v1':opts?.combined?'rc19-owner-combined-recovery-rehearsal/v1':opts?.authAsset?'rc19-owner-archive-auth-rehearsal/v1':'rc19-owner-archive-forward-rehearsal/v1',source_sha:opts?.d08Canonical?D08_CANONICAL_SOURCE_SHA:SOURCE_SHA,generated_at_utc:new Date().toISOString(),
-        target:opts?.d08Canonical?'LOCAL_RAM_PG17_D08_CANONICAL':opts?.d08?'LOCAL_RAM_PG17_D08_PROPOSAL':opts?.combined?'LOCAL_RAM_PG17_COMBINED_RECOVERY':opts?.authAsset?'LOCAL_RAM_PG17_AUTH_ONLY':'LOCAL_RAM_PG17_FORWARD_ONLY',ram_drill_cleaned:Boolean(stopped&&(!ramRoot||!existsSync(ramRoot))),
+      Object.assign(receipt,{schema:opts?.d08Canonical&&opts?.combined?'rc19-owner-combined-d08-canonical-recovery-rehearsal/v1':opts?.d08Canonical?'rc19-owner-d08-historical-canonical-rehearsal/v1':opts?.d08?'rc19-owner-d08-historical-proposal-rehearsal/v1':opts?.combined?'rc19-owner-combined-recovery-rehearsal/v1':opts?.authAsset?'rc19-owner-archive-auth-rehearsal/v1':'rc19-owner-archive-forward-rehearsal/v1',source_sha:opts?.d08Canonical?D08_CANONICAL_SOURCE_SHA:SOURCE_SHA,generated_at_utc:new Date().toISOString(),
+        target:opts?.d08Canonical&&opts?.combined?'LOCAL_RAM_PG17_COMBINED_D08_CANONICAL':opts?.d08Canonical?'LOCAL_RAM_PG17_D08_CANONICAL':opts?.d08?'LOCAL_RAM_PG17_D08_PROPOSAL':opts?.combined?'LOCAL_RAM_PG17_COMBINED_RECOVERY':opts?.authAsset?'LOCAL_RAM_PG17_AUTH_ONLY':'LOCAL_RAM_PG17_FORWARD_ONLY',ram_drill_cleaned:Boolean(stopped&&(!ramRoot||!existsSync(ramRoot))),
         backup_executed:false,production_connected:false,storage_restore_repeated:false,credentials_included:false,
         managed_auth_runtime_compatibility:receipt.status==='SCOPED_COMBINED_POST_FORWARD_AUTH_PASS'&&stopped?'SCOPED_POST_FORWARD_AUTH_PASS':receipt.status==='SCOPED_HISTORICAL_AUTH_PASS'&&stopped?'SCOPED_HISTORICAL_BASELINE_AUTH_PASS':'NOT_VERIFIED',...(opts?.authAsset?{application_forward_repeated:opts.combined&&receipt.forward?.mode==='execute',post_forward_auth_verified:opts.combined&&receipt.post_forward_auth_runtime_pass===true&&stopped,full_business_recovery_verified:false,application_rollback_runtime_verified:false}:{}),full_recovery_gate_pass:false,full_05_20:false,full_rollback_pass:false})
       if(!receipt.ram_drill_cleaned){receipt.status='FAIL';receipt.diagnostic_code='LOCAL_POSTGRES_STOP_FAILED_RAM_RETAINED';receipt.managed_auth_runtime_compatibility='NOT_VERIFIED';if(opts?.authAsset)receipt.post_forward_auth_verified=false}
