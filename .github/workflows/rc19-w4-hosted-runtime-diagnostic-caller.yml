@@ -37,7 +37,7 @@ jobs:
       - name: Verify exact application and reusable harness pins
         id: reviewed
         env:
-          PINNED_HARNESS_SHA: 27be6224aeada09dd71b3fcb96ac550fe7b56ac7
+          PINNED_HARNESS_SHA: fe759e00c23c8d307e98cc81caf4f99fc0c2c634
         run: |
           set -euo pipefail
           marker=.github/rc19-w4-runtime-diagnostic.json
@@ -57,6 +57,9 @@ jobs:
           [[ "$(tr -d '[:space:]' < .github/rc19-w4-reviewed-application.sha)" == "$application_sha" ]]
           git cat-file -e "${application_sha}^{commit}"
           git cat-file -e "${harness_sha}:.github/workflows/rc19-w4-hosted-application-acceptance.yml"
+          harness_approved_sha="$(git show "${harness_sha}:.github/rc19-w4-reviewed-application.sha" | tr -d '[:space:]')"
+          valid_sha "$harness_approved_sha"
+          [[ "$harness_approved_sha" == "$application_sha" ]] || { echo "::error::Pinned harness approves a different application"; exit 1; }
           git show "${harness_sha}:.github/workflows/rc19-w4-hosted-application-acceptance.yml" \
             | grep 'diagnostic_only:' > /dev/null || { echo "::error::Pinned harness lacks bounded diagnostic mode"; exit 1; }
           if [[ "$strict_temporal" == true ]]; then
@@ -91,9 +94,9 @@ jobs:
     name: Call exact-SHA disposable runtime acceptance
     needs: verify-diagnostic-pins
     if: github.ref == 'refs/heads/integration/rc19-w4-codex02' && needs.verify-diagnostic-pins.outputs.inspect_only != 'true'
-    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@27be6224aeada09dd71b3fcb96ac550fe7b56ac7
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@fe759e00c23c8d307e98cc81caf4f99fc0c2c634
     with:
-      harness_sha: 27be6224aeada09dd71b3fcb96ac550fe7b56ac7
+      harness_sha: fe759e00c23c8d307e98cc81caf4f99fc0c2c634
       application_sha: ${{ needs.verify-diagnostic-pins.outputs.application_sha }}
       run_browser_uat: ${{ fromJSON(needs.verify-diagnostic-pins.outputs.browser_uat) }}
       diagnostic_only: ${{ needs.verify-diagnostic-pins.outputs.strict_temporal != 'true' }}

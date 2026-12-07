@@ -3,7 +3,7 @@
   "strict_temporal_acceptance": false,
   "reviewed": true,
   "application_sha": "27be6224aeada09dd71b3fcb96ac550fe7b56ac7",
-  "harness_sha": "27be6224aeada09dd71b3fcb96ac550fe7b56ac7",
+  "harness_sha": "fe759e00c23c8d307e98cc81caf4f99fc0c2c634",
   "browser_uat_requested": false,
   "targeted_batch": "SWAP_EXPIRY_EXCHANGE_DIAGNOSTIC_ONLY",
   "browser_grep": "",
