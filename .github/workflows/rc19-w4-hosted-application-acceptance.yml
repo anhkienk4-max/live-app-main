@@ -61,7 +61,7 @@ jobs:
   hosted-application-acceptance:
     name: Reviewed candidate on fresh job-local Supabase runtime
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.strict_temporal_acceptance && 330 || 60 }}
+    timeout-minutes: ${{ inputs.strict_temporal_acceptance && 330 || inputs.targeted_batch == 'SWAP_EXPIRY_RUNTIME_ONLY' && 200 || 60 }}
     steps:
       - name: Checkout exact harness commit
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -96,11 +96,11 @@ jobs:
           fi
           printf 'RC19_W4_ACCEPTANCE_JOB_STARTED_AT_MS=%s\n' "$(date +%s%3N)" >> "$GITHUB_ENV"
           case "$TARGETED_BATCH" in
-            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|NOTE_REVIEW_REASONS_ONLY|REMAINING_CONTRACTS_ONLY|REPORT_NOTE_SNAPSHOTS_ONLY|REPORT_NOTE_BROWSER_EXPORT_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY|SWAP_EXPIRY_CRON_ONLY|D03_CLASSIFICATION_ONLY|D08_VERIFIED_ARRIVAL_ONLY) ;;
+            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|NOTE_REVIEW_REASONS_ONLY|REMAINING_CONTRACTS_ONLY|REPORT_NOTE_SNAPSHOTS_ONLY|REPORT_NOTE_BROWSER_EXPORT_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY|SWAP_EXPIRY_CRON_ONLY|SWAP_EXPIRY_RUNTIME_ONLY|D03_CLASSIFICATION_ONLY|D08_VERIFIED_ARRIVAL_ONLY) ;;
             *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
           esac
           [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
-          if [[ "$TARGETED_BATCH" == SWAP_EXPIRY_CRON_ONLY ]]; then
+          if [[ "$TARGETED_BATCH" == SWAP_EXPIRY_CRON_ONLY || "$TARGETED_BATCH" == SWAP_EXPIRY_RUNTIME_ONLY ]]; then
             [[ "$RUN_BROWSER_UAT" == false && "$DIAGNOSTIC_BROWSER_UAT" == false && -z "$REQUESTED_BROWSER_GREP" && "$STRICT_TEMPORAL_ACCEPTANCE" == false ]] || { echo "::error::Cron delivery diagnostic forbids unrelated acceptance modes"; exit 1; }
           fi
           if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == true ]]; then
@@ -192,6 +192,10 @@ jobs:
           if [[ "$TARGETED_BATCH" == "NOTE_REVIEW_REASONS_ONLY" || "$TARGETED_BATCH" == "REMAINING_CONTRACTS_ONLY" ]]; then
             install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
             install -D tests/rc19-w4-note-review-reasons.integration.mjs "$app_dir/tests/rc19-w4-note-review-reasons.integration.mjs"
+          fi
+          if [[ "$TARGETED_BATCH" == "SWAP_EXPIRY_RUNTIME_ONLY" ]]; then
+            install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
+            install -D tests/rc19-w4-swap-expiry-runtime.integration.mjs "$app_dir/tests/rc19-w4-swap-expiry-runtime.integration.mjs"
           fi
           if [[ "$TARGETED_BATCH" == "SWAP_DISTINCT_KEYS_ONLY" ]]; then
             install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
@@ -860,8 +864,38 @@ jobs:
           [[ "$probe_exit" == 0 ]]
           jq -e --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" '.status=="SCOPED_CRON_DELIVERY_PASS" and .runtime_marker==$marker and .new_run_observed==true and .scheduler_privileges_denied==true and .postgres_major==17' "$RUNNER_TEMP/rc19-w4-expiry-cron.json" >/dev/null
 
+      - name: Verify actual authenticated PASS and Exchange expiry through real scheduler
+        if: inputs.targeted_batch == 'SWAP_EXPIRY_RUNTIME_ONLY'
+        timeout-minutes: 190
+        working-directory: rc19-w4-application
+        env:
+          RC19_W4_TEMPORAL_APPLICATION_SHA: ${{ inputs.application_sha }}
+        run: |
+          set -euo pipefail
+          export RC19_W4_TEMPORAL_EVIDENCE_DIR="$RUNNER_TEMP/rc19-w4-expiry-runtime"
+          mkdir -p "$RC19_W4_TEMPORAL_EVIDENCE_DIR"
+          module="$PWD/tests/rc19-w4-swap-expiry-runtime.integration.mjs"
+          node --check "$module"
+          pnpm exec eslint "$module" --no-warn-ignored --max-warnings=0
+          code=0
+          pnpm exec node --import "$PWD/tests/typescript-alias-loader.mjs" --test --test-isolation=none "$module" > "$RUNNER_TEMP/rc19-w4-expiry-runtime.tap" 2>&1 || code=$?
+          evidence="$RC19_W4_TEMPORAL_EVIDENCE_DIR/expiry-runtime.json"
+          if [[ ! -f "$evidence" ]]; then
+            printf '{"status":"FAIL","safe_error_code":"EXPIRY_MISSING_EVIDENCE","full_06_04":false,"production_authorized":false}\n' > "$evidence"
+          fi
+          jq --slurpfile e "$evidence" '.steps.expiry_runtime=$e[0]' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-expiry-runtime-manifest.json"
+          mv "$RUNNER_TEMP/rc19-w4-expiry-runtime-manifest.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+          [[ "$code" == 0 ]]
+          jq -e --arg sha "$RC19_W4_TEMPORAL_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg module "$(sha256sum "$module" | cut -d' ' -f1)" --arg fixture "$(sha256sum tests/rc19-w4-temporal-approval-fixture.mjs | cut -d' ' -f1)" '
+            .schema=="rc19-w4-expiry-runtime/v1" and .application_sha==$sha and .runtime_marker==$marker and .module_sha256==$module and .fixture_sha256==$fixture and
+            .status=="SCOPED_PASS" and .credentials_included==false and .production_authorized==false and .full_06_04==false and
+            (.cases|length)==2 and (.cases|map(.mode)|sort)==["exchange","replacement"] and
+            all(.cases[]; .after_status=="cancelled" and .after_version==(.before_version+1) and .system_event_count==1 and .member_readback_match==true and .roster_receipts_before_sha256==.roster_receipts_after_sha256) and
+            .subsequent_cron_idempotence==true and .cron_runs_succeeded>1 and .locked_payroll_lines>0 and .attendance_events>0 and .report_count>0 and .history_before_sha256==.history_after_sha256 and .browser_ui_verified==false
+          ' "$evidence" >/dev/null
+
       - name: Verify disposable Storage upload, readback, and anonymous denial
-        if: inputs.diagnostic_only && inputs.targeted_batch != 'SWAP_EXPIRY_CRON_ONLY'
+        if: inputs.diagnostic_only && inputs.targeted_batch != 'SWAP_EXPIRY_CRON_ONLY' && inputs.targeted_batch != 'SWAP_EXPIRY_RUNTIME_ONLY'
         run: |
           set -euo pipefail
           STORAGE_URL="$RC19_W4_RUNTIME_URL"
@@ -952,7 +986,7 @@ jobs:
           PY
 
       - name: Build and start Next.js against the marked disposable runtime
-        if: inputs.targeted_batch != 'SEGMENT_STAFFING_SCOPED_ONLY' && inputs.targeted_batch != 'SEGMENT_STAFFING_FAILED_FOUR_ONLY' && inputs.targeted_batch != 'SWAP_EXPIRY_CRON_ONLY'
+        if: inputs.targeted_batch != 'SEGMENT_STAFFING_SCOPED_ONLY' && inputs.targeted_batch != 'SEGMENT_STAFFING_FAILED_FOUR_ONLY' && inputs.targeted_batch != 'SWAP_EXPIRY_CRON_ONLY' && inputs.targeted_batch != 'SWAP_EXPIRY_RUNTIME_ONLY'
         working-directory: rc19-w4-application
         env:
           # Workforce D-cases must exercise the real feature-gated UI on the
