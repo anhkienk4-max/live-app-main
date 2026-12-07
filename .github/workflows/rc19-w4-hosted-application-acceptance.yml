@@ -892,6 +892,9 @@ jobs:
             .status=="SCOPED_PASS" and .credentials_included==false and .production_authorized==false and .full_06_04==false and
             (if $exchange=="true" then .scope=="exchange-only-diagnostic" and (.cases|length)==1 and (.cases|map(.mode))==["exchange"] else .scope=="pass-and-exchange" and (.cases|length)==2 and (.cases|map(.mode)|sort)==["exchange","replacement"] end) and
             all(.cases[]; .after_status=="cancelled" and .after_version==(.before_version+1) and .system_event_count==1 and .member_readback_match==true and .roster_receipts_before_sha256==.roster_receipts_after_sha256) and
+            all(.cases[]; .notifications_unchanged==true and .system_audit.source=="system" and .system_audit.actor_auth_user_id==null and .system_audit.actor_business_user_id==null) and
+            (.concurrent_races|length)==2 and (.concurrent_races|map(.action)|sort)==["accept","approve"] and
+            all(.concurrent_races[]; .database_lock_wait_observed==true and .sqlstate=="P0001" and .after_status=="cancelled" and .roster_receipts_before_sha256==.roster_receipts_after_sha256) and
             .subsequent_cron_idempotence==true and .cron_runs_succeeded>1 and .locked_payroll_lines>0 and .attendance_events>0 and .report_count>0 and .history_before_sha256==.history_after_sha256 and .browser_ui_verified==false
           ' "$evidence" >/dev/null
 

@@ -11,9 +11,9 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 162,
+    "canonical_migration_count": 163,
     "duplicate_versions": 0,
-    "delta_migration_count": 13,
+    "delta_migration_count": 14,
     "delta_migrations": [
       {
         "version": "20261129074442",
@@ -197,6 +197,20 @@
         "transactional": true,
         "historical_file_modified": false,
         "acceptance": "Owner-reported exact proposal historical DDL rollback/retry and prior authenticated disposable PASS; canonical CLI receipt and latest exact application acceptance pending."
+      },
+      {
+        "version": "20261207081441",
+        "file": "supabase/migrations/20261207081441_rc19_w4_scheduler_expiry_notification.sql",
+        "git_blob": "4513e531c4d1b2235cd3f9fe66957c056c720b7e",
+        "sha256": "a3a8599db3b5b5dabb58ed4c61c519e78e38b881b26cc3a355ad1ac1bd6b5141",
+        "size_bytes": 4742,
+        "dependencies_before": [
+          "20260827110001_notifications_persistent_realtime",
+          "20261202073805_rc19_w4_swap_segment_expiry"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Focused SQL regression and bounded real-clock GoTrue/pg_cron acceptance required; no Production execution."
       }
     ]
   },

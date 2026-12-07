@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -79,7 +79,7 @@ function rollbackExpiryDiagnostic(fixture) {
     changed_inside_rolled_back_subtransaction: Number.isInteger(row.changed) ? row.changed : null }
 }
 
-async function prepare(fixture, mode, start) {
+async function prepare(fixture, mode, start, acceptCandidate = true) {
   const { pool, service, creator, leader, member, other, marker, brandId, platformId, databaseContainer } = fixture
   const date = ict(start).slice(0, 10)
   const brand = ok(await service.from('brands').select('name').eq('id', brandId).single(), 'EXPIRY_BRAND')
@@ -124,7 +124,7 @@ async function prepare(fixture, mode, start) {
   const request = ok(created.result, 'EXPIRY_CREATE')
   assert.equal(request.status, 'pending')
   let accepted = null
-  if (mode === 'exchange') accepted = ok((await operation(other, 'accept', request.id,
+  if (mode === 'exchange' && acceptCandidate) accepted = ok((await operation(other, 'accept', request.id,
     { expected_version: request.version, notes: 'Accept but leave unapproved' })).result, 'EXPIRY_ACCEPT')
   const read = async () => (await pool.query('select to_jsonb(r) as request,private.rc19_swap_expiry_deadline(r) as deadline,clock_timestamp() as observed_at from public.swap_requests r where id=$1', [request.id])).rows[0]
   const invariant = async () => (await pool.query(`select
@@ -133,19 +133,110 @@ async function prepare(fixture, mode, start) {
     (select count(*)::integer from public.self_attendance_events e where e.shift_id=$1) as attendance_count,
     (select count(*)::integer from public.workforce_actual_segments a where a.shift_id=$1) as actual_count,
     (select count(*)::integer from public.workforce_payroll_lines l join public.workforce_actual_segments a on a.id=l.segment_id where a.shift_id=$1) as payroll_count`, [shift.id])).rows[0]
+  const notifications = async () => (await pool.query("select to_jsonb(n) as value from public.notifications n where related_entity_type='swap_request' and related_entity_id=$1 order by id", [request.id])).rows
+  const beforeNotifications = await notifications()
   const before = await read()
   const deadline = mode === 'exchange' ? start : middle
   assert.equal(Date.parse(before.deadline), deadline, 'EXPIRY_CANONICAL_DEADLINE')
   assert.equal(before.request.status, accepted ? 'accepted' : 'pending')
   const snapshot = await invariant()
-  assert.equal(snapshot.roster.length, accepted ? 2 : 1)
+  assert.equal(snapshot.roster.length, counterpart ? 2 : 1)
   assert.equal(snapshot.receipts.length, accepted ? 2 : 1)
-  return { fixture, mode, deadline, before, snapshot, read, invariant, request, accepted, source, counterpart }
+  return { fixture, mode, deadline, before, snapshot, read, invariant, request, accepted, source, counterpart, notifications, beforeNotifications }
+}
+
+// Fixture-scoped lock session; keep the independent readback helper read-only.
+// No pg dependency and no public/business mutation in this connection.
+async function lockRaceRequest(item) {
+  const { databaseContainer, marker } = item.fixture
+  assert.match(databaseContainer, /^supabase_db_rc19-w4-[0-9]+-[0-9]+$/u)
+  assert.match(marker, /^RC19_W4_APPLICATION_[0-9]+_[0-9]+$/u)
+  assert.match(item.request.id, /^[a-f0-9-]{36}$/u)
+  const child = spawn('docker', ['exec','-i',databaseContainer,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-Atq'], { stdio: ['pipe','pipe','pipe'] })
+  let ready, finished = false
+  const done = new Promise((resolve, reject) => {
+    child.once('error', () => reject(new Error('EXPIRY_RACE_LOCK_PROCESS_FAILED')))
+    child.once('close', code => { finished = true; if (code === 0) resolve(); else reject(new Error('EXPIRY_RACE_LOCK_SQL_FAILED')) })
+  })
+  done.catch(() => {})
+  let stdout = ''
+  child.stdout.on('data', chunk => {
+    stdout += chunk.toString('utf8')
+    ready = stdout.match(/(?:^|\n)RC19_EXPIRY_LOCK_READY:([0-9]+)(?:\n|$)/u)?.[1]
+  })
+  child.stderr.resume()
+  child.stdin.on('error', () => {})
+  child.stdin.write(`BEGIN;
+SET LOCAL idle_in_transaction_session_timeout='45s'; SET LOCAL lock_timeout='10s';
+DO $guard$ BEGIN
+ IF current_database()<>'postgres' OR current_user<>'postgres' OR current_setting('server_version_num')::int NOT BETWEEN 170000 AND 179999
+ OR NOT EXISTS(SELECT 1 FROM public.rc19_w4_application_runtime_probe WHERE marker='${marker}')
+ THEN RAISE EXCEPTION 'EXPIRY_RACE_RUNTIME_GUARD'; END IF;
+END $guard$;
+SELECT id FROM public.swap_requests WHERE id='${item.request.id}' FOR UPDATE;
+SELECT 'RC19_EXPIRY_LOCK_READY:'||pg_backend_pid();
+`)
+  const limit = Date.now() + 15000
+  while (!ready && !finished && Date.now() < limit) await sleep(50)
+  if (!ready || finished) {
+    child.kill('SIGKILL'); await done.catch(() => {})
+    throw new Error('EXPIRY_RACE_LOCK_NOT_READY')
+  }
+  return { pid: ready, async end(commit) {
+    if (!finished) child.stdin.end(commit ? 'COMMIT;\n' : 'ROLLBACK;\n')
+    await done
+  } }
+}
+
+// Only locks a marked fixture row; the business mutation uses the real actor RPC.
+// Holding the row across the deadline forces the caller to revalidate after its wait.
+async function armExpiryRace(item, action) {
+  const { pool } = item.fixture
+  const actor = action === 'approve' ? item.fixture.leader : item.fixture.other
+  await refresh(actor)
+  const lock = await lockRaceRequest(item)
+  let pending, committed = false
+  try {
+    const pid = lock.pid
+    const started = await clock(pool)
+    assert.ok(started < item.deadline, 'EXPIRY_RACE_STARTED_TOO_LATE')
+    pending = operation(actor, action, item.request.id, { expected_version: item.before.request.version, notes: 'Real authorization race across segment deadline' })
+    // Observe the API database session waiting on this exact lock owner.
+    let blocked = false
+    while (await clock(pool) < Math.min(started + 8000, item.deadline - 500)) {
+      blocked = Number((await pool.query('select count(*) as n from pg_stat_activity where $1=any(pg_blocking_pids(pid))', [pid])).rows[0].n) > 0
+      if (blocked) break
+      await sleep(100)
+    }
+    assert.ok(blocked, 'EXPIRY_RACE_DATABASE_WAIT_NOT_OBSERVED')
+    const completion = (async () => {
+      try {
+        await sleep(Math.max(0, item.deadline + 1000 - await clock(pool)))
+        await lock.end(true); committed = true
+        const response = await pending
+        assert.ok(response.result.error, 'EXPIRY_RACE_LATE_OPERATION_SUCCEEDED')
+        assert.equal(response.result.error.code, 'P0001', 'EXPIRY_RACE_UNEXPECTED_AUTHORIZATION_OR_SETUP_FAILURE')
+        assert.deepEqual(await item.invariant(), item.snapshot, 'EXPIRY_RACE_MUTATED_ROSTER_OR_RECEIPTS')
+        return { action, actor_id: actor.businessUserId, auth_user_id: actor.authUserId, request_id: item.request.id,
+          started_at: new Date(started).toISOString(), deadline_at: new Date(item.deadline).toISOString(),
+          database_lock_wait_observed: true, sqlstate: response.result.error.code,
+          safe_error_code: response.result.error.message?.match(/^[A-Z][A-Z0-9_]+$/u)?.[0] ?? null }
+      } finally { if (!committed) await lock.end(false).catch(() => {}) }
+    })()
+    // Keep a rejection handler attached while the normal real-clock probe proceeds.
+    completion.catch(() => {})
+    return { completion }
+  } catch (error) {
+    await lock.end(false).catch(() => {})
+    if (pending) await pending.catch(() => {})
+    throw error
+  }
 }
 
 test('Actual pending PASS and accepted Exchange expire through real pg_cron without roster or locked history mutation', async () => {
   let historical, exchangeFixture, cronDiagnostic, stage = 'fixture', report = { scope: exchangeOnly ? 'exchange-only-diagnostic' : 'pass-and-exchange', schema: 'rc19-w4-expiry-runtime/v1',
     status: 'FAIL', module_sha256: digest, credentials_included: false, production_authorized: false, full_06_04: false }
+  const raceFixtures = [], raceItems = [], raceCompletions = []
   try {
     historical = await createTemporalApprovalFixture()
     exchangeFixture = await createTemporalApprovalFixture({ scenario: 'recovery_swap' })
@@ -180,10 +271,18 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
     assert.equal(beforeHistory.actual.review_status, 'approved')
     assert.ok(beforeHistory.lines?.length > 0 && beforeHistory.attendance?.length > 0 &&
       beforeHistory.photos?.length > 0 && beforeHistory.reports?.length > 0, 'EXPIRY_HISTORY_EMPTY')
+    const schedulerAcl = (await pool.query("select has_function_privilege('anon','private.rc19_expire_unapproved_swaps()','EXECUTE') as anon,has_function_privilege('authenticated','private.rc19_expire_unapproved_swaps()','EXECUTE') as authenticated,has_function_privilege('service_role','private.rc19_expire_unapproved_swaps()','EXECUTE') as service_role")).rows[0]
+    assert.deepEqual(schedulerAcl, { anon: false, authenticated: false, service_role: false }, 'EXPIRY_SCHEDULER_ACL')
+    report.scheduler_acl = schedulerAcl
     stage = 'create_real_requests'
     const start = Math.ceil((await clock(pool) + (exchangeOnly ? 5 : 135) * 60000) / 60000) * 60000
     const items = [await prepare(exchangeFixture, 'exchange', start)]
     if (!exchangeOnly) items.push(await prepare(historical, 'replacement', start))
+    for (const action of ['accept','approve']) {
+      const fixture = await createTemporalApprovalFixture({ scenario: 'recovery_swap' })
+      raceFixtures.push(fixture)
+      raceItems.push({ action, item: await prepare(fixture, 'exchange', start, action === 'approve') })
+    }
     report.scheduled_deadlines = items.map(x => ({ mode: x.mode, deadline_at: new Date(x.deadline).toISOString(), request_id: x.request.id }))
     const job = (await pool.query("select jobid::text as id from cron.job where jobname='rc19-expire-unapproved-swaps' and active and schedule='* * * * *' and username='postgres'")).rows
     assert.equal(job.length, 1, 'EXPIRY_CRON_NOT_ACTIVE')
@@ -220,7 +319,7 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
       while (await clock(pool) < target) {
         const now = await clock(pool)
         if (now - refreshAt > 20 * 60000) {
-          for (const item of items) for (const actor of [item.fixture.member, item.fixture.other, item.fixture.leader]) await refresh(actor)
+          for (const item of [...items, ...raceItems.map(x => x.item)]) for (const actor of [item.fixture.member, item.fixture.other, item.fixture.leader]) await refresh(actor)
           refreshAt = now
         }
         await check()
@@ -232,7 +331,7 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
     const result = []
     for (const item of items) {
       stage = 'before_' + item.mode
-      const beforeTarget = item.deadline - 5000
+      const beforeTarget = item.deadline - 20000
       await observeUntil(beforeTarget, async () => {
         const current = await item.read()
         assert.equal(current.request.status, item.before.request.status, 'EXPIRY_PREMATURE_CANCELLATION')
@@ -240,6 +339,10 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
       const immediatelyBefore = await item.read()
       assert.ok(Date.parse(immediatelyBefore.observed_at) < item.deadline, 'EXPIRY_BEFORE_SAMPLE_MISSED')
       assert.deepEqual(immediatelyBefore.request, item.before.request)
+      if (item.mode === 'exchange') {
+        stage = 'concurrent_accept_approve_expiry'
+        for (const race of raceItems) raceCompletions.push((await armExpiryRace(race.item, race.action)).completion)
+      }
       stage = 'cron_' + item.mode
       let expired
       while (await clock(pool) < item.deadline + 150000) {
@@ -262,6 +365,14 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
       assert.equal(Date.parse(event.deadline_at), item.deadline)
       assert.ok(Date.parse(event.at) >= item.deadline, 'EXPIRY_EARLY_EVENT')
       assert.deepEqual(await item.invariant(), item.snapshot, 'EXPIRY_MUTATED_ROSTER_OR_RECEIPTS')
+      assert.deepEqual(await item.notifications(), item.beforeNotifications, 'EXPIRY_NOTIFICATION_BEHAVIOR_CHANGED')
+      const audit = (await pool.query(`select actor_auth_user_id,actor_business_user_id,source,
+        before_data->>'status' as old_status,after_data->>'status' as new_status,
+        after_data->>'version' as version from public.audit_logs
+        where module='swaps' and entity_id=$1 and after_data->>'status'='cancelled'`, [item.request.id])).rows
+      assert.equal(audit.length, 1, 'EXPIRY_AUDIT_COUNT')
+      assert.deepEqual(audit[0], { actor_auth_user_id: null, actor_business_user_id: null, source: 'system',
+        old_status: item.before.request.status, new_status: 'cancelled', version: String(expired.request.version) }, 'EXPIRY_SYSTEM_AUDIT')
       const actor = item.accepted ? item.fixture.leader : item.fixture.other
       await refresh(actor)
       const denied = await operation(actor, item.accepted ? 'approve' : 'accept', item.request.id,
@@ -276,8 +387,28 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
         counterpart_registration_id: item.counterpart?.id ?? null, deadline_at: event.deadline_at, expired_at: event.at,
         before_status: item.before.request.status, before_version: item.before.request.version,
         before_observed_at: immediatelyBefore.observed_at, after_status: 'cancelled', after_version: expired.request.version,
-        system_event_count: events.length, member_readback_match: true, denied_sqlstate: denied.result.error.code,
+        system_event_count: events.length, system_audit: audit[0], notifications_unchanged: true, member_readback_match: true, denied_sqlstate: denied.result.error.code,
         roster_receipts_before_sha256: hash(item.snapshot), roster_receipts_after_sha256: hash(await item.invariant()) })
+    }
+    stage = 'concurrent_expiry_readback'
+    report.concurrent_races = await Promise.all(raceCompletions)
+    for (const { action, item } of raceItems) {
+      let current
+      while (await clock(pool) < item.deadline + 150000) {
+        current = await item.read()
+        if (current.request.status === 'cancelled') break
+        await sleep(1000)
+      }
+      assert.equal(current?.request.status, 'cancelled', 'EXPIRY_RACE_NOT_EXPIRED')
+      assert.equal(current.request.version, item.before.request.version + 1, 'EXPIRY_RACE_VERSION')
+      assert.equal(current.request.approval_history.filter(e => e.reason === 'SWAP_REQUEST_EXPIRED').length, 1)
+      assert.deepEqual(await item.invariant(), item.snapshot)
+      assert.deepEqual(await item.notifications(), item.beforeNotifications)
+      const result = report.concurrent_races.find(row => row.action === action)
+      result.after_status = current.request.status
+      result.after_version = current.request.version
+      result.roster_receipts_before_sha256 = hash(item.snapshot)
+      result.roster_receipts_after_sha256 = hash(await item.invariant())
     }
     stage = 'next_cron_idempotence'
     const afterRuns = (await pool.query('select coalesce(max(runid),0)::text as id from cron.job_run_details where jobid=$1::bigint', [job[0].id])).rows[0].id
@@ -313,6 +444,8 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
     throw error
   } finally {
     writeFileSync(join(process.env.RC19_W4_TEMPORAL_EVIDENCE_DIR, 'expiry-runtime.json'), JSON.stringify(report, null, 2) + '\n', { flag: 'wx' })
+    await Promise.allSettled(raceCompletions)
+    for (const fixture of raceFixtures) await fixture.pool.end()
     await historical?.pool.end()
     await exchangeFixture?.pool.end()
   }
