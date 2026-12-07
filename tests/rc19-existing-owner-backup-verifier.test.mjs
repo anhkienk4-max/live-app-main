@@ -327,3 +327,33 @@ test('canonical 160 combined recovery requires explicit Auth asset and preserves
   for(const bad of [{...b,receipts:159,latest:'20261202073805'},{...b,auth_column_count:276},{...b,full_row_json_sha256:'0'.repeat(64)}])assert.throws(()=>assertPostForwardAuthState(a,b,bad,true),/COMBINED_AUTH_LEDGER_CATALOG_MISMATCH/)
   assert.throws(()=>assertPostForwardAuthState(a,b,b,false),/COMBINED_AUTH_LEDGER_CATALOG_MISMATCH/)
 })
+
+
+test('canonical161 mode is explicit, immutable, combined-only and refuses a 160 receipt',async()=>{
+  const {parseForwardArgs,assertPostForwardAuthState,summarizeForwardProcess,CANONICAL_161_SOURCE_SHA,D08_CANONICAL_SOURCE_SHA}=await import('../scripts/rc19-recovery/run-owner-forward-ram.mjs')
+  assert.equal(CANONICAL_161_SOURCE_SHA,'e4d07526113979d075621f5b67b5d3174ffc73f3')
+  assert.notEqual(CANONICAL_161_SOURCE_SHA,D08_CANONICAL_SOURCE_SHA)
+  scratch(dir=>{
+    const args=['--repo-dir='+dir,'--archive-dir='+dir,'--receipt-out='+path.join(dir,'combined161.json'),'--cli='+path.join(dir,'cli')]
+    const asset='--auth-asset='+path.join(dir,'official.tar.xz')
+    const flag='--canonical-161-rehearsal'
+    const opts=parseForwardArgs([...args,asset,'--combined-recovery',flag,'--check-only'])
+    assert.equal(opts.canonical161,true);assert.equal(opts.d08Canonical,true);assert.equal(opts.combined,true)
+    assert.throws(()=>parseForwardArgs([...args,flag,asset]),/CANONICAL_161_COMBINED_ONLY/)
+    assert.throws(()=>parseForwardArgs([...args,flag,'--combined-recovery']),/COMBINED_AUTH_ASSET_REQUIRED/)
+    assert.throws(()=>parseForwardArgs([...args,flag,asset,'--combined-recovery','--d08-canonical-rehearsal']),/CANONICAL_161_COMBINED_ONLY/)
+    assert.throws(()=>parseForwardArgs([...args,flag,asset,'--combined-recovery',flag]),/FORWARD_EXPLICIT_ARGUMENTS_REQUIRED/)
+    assert.throws(()=>parseForwardArgs([...args,flag,asset,'--combined-recovery','--db-url=remote']),/FORWARD_EXPLICIT_ARGUMENTS_REQUIRED/)
+    assert.equal(parseForwardArgs([...args,asset,'--combined-recovery','--d08-canonical-rehearsal']).canonical161,false)
+  })
+  const a={receipts:117,latest:'20261111200000',full_row_json_sha256:'a'.repeat(64),full_row_dims_sha256:'b'.repeat(64),auth_versions_count:85,auth_versions_sha256:'c'.repeat(64),auth_column_count:275,auth_columns_sha256:'d'.repeat(64)}
+  const b={...a,receipts:161,latest:'20261207081441',full_row_json_sha256:'e'.repeat(64),full_row_dims_sha256:'f'.repeat(64)}
+  assert.doesNotThrow(()=>assertPostForwardAuthState(a,b,b,true,true))
+  assert.throws(()=>assertPostForwardAuthState(a,b,b,true),/COMBINED_AUTH_LEDGER_CATALOG_MISMATCH/)
+  assert.throws(()=>assertPostForwardAuthState(a,{...b,receipts:160,latest:'20261206131000'},undefined,true,true),/COMBINED_AUTH_LEDGER_CATALOG_MISMATCH/)
+  assert.throws(()=>assertPostForwardAuthState(a,b,{...b,auth_versions_count:86},true,true),/COMBINED_AUTH_LEDGER_CATALOG_MISMATCH/)
+  const r={ok:true,target_mode:'local-disposable',cli_version:'3.2.0',mode:'execute',baseline_receipts_count:117,candidate_migrations_count:44,post_receipts_count:161,historical_receipts_modified:0,historical_exact_baseline:{full_row_and_array_bounds_match:true,auth_metadata_match:true,auth_metadata_layout:'VERIFIED_DUMP_RESTORE_COMPACT_LAYOUT',auth_physical_hash_match:false},production_authorized:false,full_05_20:false,applied_canonical_receipts:Array(44).fill({}),rls_verified_on_new_table:true}
+  assert.equal(summarizeForwardProcess({stdout:JSON.stringify(r),stderr:''},0,44).post_receipts,161)
+  assert.throws(()=>summarizeForwardProcess({stdout:JSON.stringify({...r,post_receipts_count:160}),stderr:''},0,44),/FORWARD_RESULT_CONTRACT_FAILED/)
+  assert.throws(()=>summarizeForwardProcess({stdout:JSON.stringify(r),stderr:''},0,43),/FORWARD_RESULT_CONTRACT_FAILED/)
+})
