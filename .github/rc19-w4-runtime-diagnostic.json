@@ -3,9 +3,9 @@
   "strict_temporal_acceptance": false,
   "reviewed": true,
   "application_sha": "2515360a23300f5e9f2edfaf1ad15a3c7c632111",
-  "harness_sha": "b3daddaa8f45be1a4f98cdd756efbc88ed875475",
+  "harness_sha": "1c0ee4d85f96173c8c1572a5ca7302162a051981",
   "browser_uat_requested": false,
-  "targeted_batch": "SWAP_EXPIRY_RUNTIME_ONLY",
+  "targeted_batch": "SWAP_EXPIRY_EXCHANGE_DIAGNOSTIC_ONLY",
   "browser_grep": "",
-  "acceptance_id": "RC19-W4-REAL-SWAP-EXPIRY-20261207"
+  "acceptance_id": "RC19-W4-EXCHANGE-CRON-ROOT-CAUSE-20261207"
 }
