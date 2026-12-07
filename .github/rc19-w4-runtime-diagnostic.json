@@ -1,11 +1,11 @@
 {
-  "mode": "strict-temporal-acceptance",
-  "strict_temporal_acceptance": true,
+  "mode": "bounded-runtime-diagnostic",
+  "strict_temporal_acceptance": false,
   "reviewed": true,
   "application_sha": "2515360a23300f5e9f2edfaf1ad15a3c7c632111",
-  "harness_sha": "264b9a921fcf3b5c3b086e8b1019f92be7f2447b",
+  "harness_sha": "b3daddaa8f45be1a4f98cdd756efbc88ed875475",
   "browser_uat_requested": false,
-  "targeted_batch": "",
+  "targeted_batch": "SWAP_EXPIRY_RUNTIME_ONLY",
   "browser_grep": "",
-  "acceptance_id": "RC19-W4-CANONICAL-POST-LOCK-RECOVERY-CONVERGENCE-20261206"
+  "acceptance_id": "RC19-W4-REAL-SWAP-EXPIRY-20261207"
 }
