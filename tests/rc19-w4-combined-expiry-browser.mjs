@@ -222,7 +222,7 @@ export async function prepareCombinedExpiryBrowser({ appOrigin, applicationSha, 
         assert.equal(Date.parse(event.deadline_at),item.deadline)
         const audit=(await item.fixture.pool.query(`select actor_auth_user_id,actor_business_user_id,source from public.audit_logs where module='swaps' and entity_id=$1 and after_data->>'status'='cancelled'`,[item.request.id])).rows
         assert.deepEqual(audit,[{actor_auth_user_id:null,actor_business_user_id:null,source:'system'}],'COMBINED_EXPIRY_SYSTEM_AUDIT')
-        const delivery=(await item.fixture.pool.query(`select count(*)::int as count from cron.job_run_details d join cron.job j on j.jobid=d.jobid where j.jobname='rc19-expire-unapproved-swaps' and d.status='succeeded' and d.start_time >= $1::timestamptz - interval '1 second' and d.start_time < $1::timestamptz + interval '150 seconds'`,[event.at])).rows[0].count
+        const delivery=(await item.fixture.pool.query(`select count(*)::int as count from cron.job_run_details d join cron.job j on j.jobid=d.jobid where j.jobname='rc19-expire-unapproved-swaps' and d.status='succeeded' and d.start_time <= $1::timestamptz and d.end_time >= $1::timestamptz`,[event.at])).rows[0].count
         assert.ok(delivery>0,'COMBINED_EXPIRY_REAL_CRON_DELIVERY_REQUIRED')
         assert.ok(Date.parse(event.at)>=item.deadline)
         assert.deepEqual(await item.invariant(),item.snapshot)
