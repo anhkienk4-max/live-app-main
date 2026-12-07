@@ -12,6 +12,7 @@ import { normalizeScheduleImportResult } from '../lib/utils/scheduleImportPrevie
 import { parseScheduleRows } from '../lib/utils/excelUtils.ts'
 
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
+const exchangeOnly = process.env.RC19_W4_EXPIRY_EXCHANGE_ONLY === 'true'
 const digest = createHash('sha256').update(readFileSync(new URL(import.meta.url))).digest('hex')
 const ok = (result, code) => {
   assert.ifError(result.error && new Error(code + ':' + result.error.code))
@@ -67,7 +68,7 @@ async function prepare(fixture, mode, start) {
     replacement_staff_id: counterpart ? null : other.businessUserId,
     counterpart_registration_id: counterpart?.id ?? null,
     reason: 'Unapproved real-clock expiry acceptance', notes: 'Synthetic disposable fixture' }
-  assert.ok(start - await clock(pool) > 120 * 60000, 'EXPIRY_CREATE_LEAD_TIME')
+  assert.ok(start - await clock(pool) > (mode === 'exchange' && exchangeOnly ? 60000 : 120 * 60000), 'EXPIRY_CREATE_LEAD_TIME')
   const preflight = ok(await member.client.rpc('check_shift_swap_conflict', {
     p_source_registration_id: source.id, p_mode: mode, p_replacement_staff_id: payload.replacement_staff_id,
     p_target_shift_id: payload.target_shift_id, p_counterpart_registration_id: payload.counterpart_registration_id,
@@ -97,7 +98,7 @@ async function prepare(fixture, mode, start) {
 }
 
 test('Actual pending PASS and accepted Exchange expire through real pg_cron without roster or locked history mutation', async () => {
-  let historical, exchangeFixture, stage = 'fixture', report = { schema: 'rc19-w4-expiry-runtime/v1',
+  let historical, exchangeFixture, cronDiagnostic, stage = 'fixture', report = { scope: exchangeOnly ? 'exchange-only-diagnostic' : 'pass-and-exchange', schema: 'rc19-w4-expiry-runtime/v1',
     status: 'FAIL', module_sha256: digest, credentials_included: false, production_authorized: false, full_06_04: false }
   try {
     historical = await createTemporalApprovalFixture()
@@ -134,12 +135,37 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
     assert.ok(beforeHistory.lines?.length > 0 && beforeHistory.attendance?.length > 0 &&
       beforeHistory.photos?.length > 0 && beforeHistory.reports?.length > 0, 'EXPIRY_HISTORY_EMPTY')
     stage = 'create_real_requests'
-    const start = Math.ceil((await clock(pool) + 135 * 60000) / 60000) * 60000
-    const items = [await prepare(exchangeFixture, 'exchange', start), await prepare(historical, 'replacement', start)]
+    const start = Math.ceil((await clock(pool) + (exchangeOnly ? 5 : 135) * 60000) / 60000) * 60000
+    const items = [await prepare(exchangeFixture, 'exchange', start)]
+    if (!exchangeOnly) items.push(await prepare(historical, 'replacement', start))
     report.scheduled_deadlines = items.map(x => ({ mode: x.mode, deadline_at: new Date(x.deadline).toISOString(), request_id: x.request.id }))
     const job = (await pool.query("select jobid::text as id from cron.job where jobname='rc19-expire-unapproved-swaps' and active and schedule='* * * * *' and username='postgres'")).rows
     assert.equal(job.length, 1, 'EXPIRY_CRON_NOT_ACTIVE')
     const baseline = (await pool.query('select coalesce(max(runid),0)::text as id from cron.job_run_details where jobid=$1::bigint', [job[0].id])).rows[0].id
+    // Retain only bounded, synthetic scheduler diagnostics; never emit raw SQL or auth data.
+    const readCron = async () => (await pool.query("select runid::text,status,start_time,end_time,return_message from cron.job_run_details where jobid=$1::bigint and runid>$2::bigint order by runid desc limit 12", [job[0].id, baseline])).rows.map(row => {
+      const message = String(row.return_message ?? '')
+      const patterns = [[/permission denied/i,'PERMISSION_DENIED'],[/deadlock detected/i,'DEADLOCK'],[/connection failed|could not connect/i,'CONNECTION_FAILED'],[/column reference.*ambiguous/i,'AMBIGUOUS_COLUMN'],[/violates.*constraint/i,'CONSTRAINT_VIOLATION'],[/record .* has no field/i,'MISSING_RECORD_FIELD'],[/function .* does not exist/i,'MISSING_FUNCTION'],[/column .* does not exist/i,'MISSING_COLUMN'],[/relation .* does not exist/i,'MISSING_RELATION'],[/canceling statement/i,'STATEMENT_CANCELLED']]
+      return { run_id: row.runid, status: row.status, started_at: row.start_time, ended_at: row.end_time,
+        message_sha256: hash(message), error_class: patterns.find(([pattern]) => pattern.test(message))?.[1] ?? (row.status === 'failed' ? 'UNCLASSIFIED_CRON_ERROR' : null),
+        safe_code: message.match(/\b(?:SWAP|RC19|AUDIT|EXPIRY)_[A-Z0-9_]{3,100}\b/u)?.[0] ?? null,
+        safe_identifier: message.match(/(?:column reference|column|relation|constraint|field|function|table)\s+"([a-z_][a-z0-9_.]{0,100})"/iu)?.[1] ?? null }
+    })
+    cronDiagnostic = async () => ({ runs: await readCron(), requests: await Promise.all(items.map(async item => {
+      const row = await item.read()
+      return { mode: item.mode, status: row.request.status, version: row.request.version, resolved_deadline: row.deadline, observed_at: row.observed_at, expected_deadline: new Date(item.deadline).toISOString() }
+    })) })
+    // Fail fast if a new real cron run fails, instead of waiting for a business deadline.
+    stage = 'cron_delivery_preflight'
+    const cronLimit = await clock(pool) + 90000
+    let delivered = false
+    while (await clock(pool) < cronLimit) {
+      const runs = await readCron()
+      assert.ok(!runs.some(row => row.status === 'failed'), 'EXPIRY_CRON_PREFLIGHT_FAILED')
+      if (runs.some(row => row.status === 'succeeded')) { delivered = true; break }
+      await sleep(1500)
+    }
+    assert.ok(delivered, 'EXPIRY_CRON_PREFLIGHT_NO_DELIVERY')
     let refreshAt = 0
     const observeUntil = async (target, check) => {
       const limit = target + 180000
@@ -150,6 +176,7 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
           refreshAt = now
         }
         await check()
+        assert.ok(!(await readCron()).some(row => row.status === 'failed'), 'EXPIRY_CRON_EXECUTION_FAILED')
         await sleep(Math.min(15000, Math.max(100, target - now)))
       }
       assert.ok(await clock(pool) < limit, 'EXPIRY_BOUNDARY_TIMEOUT')
@@ -170,6 +197,7 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
       while (await clock(pool) < item.deadline + 150000) {
         const row = await item.read()
         if (row.request.status === 'cancelled') { expired = row; break }
+        assert.ok(!(await readCron()).some(run => run.status === 'failed'), 'EXPIRY_CRON_EXECUTION_FAILED')
         await sleep(1500)
       }
       assert.ok(expired, 'EXPIRY_CRON_TRANSITION_TIMEOUT')
@@ -226,6 +254,9 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
       locked_payroll_lines: beforeHistory.lines.length, attendance_events: beforeHistory.attendance.length,
       report_count: beforeHistory.reports.length, browser_ui_verified: false, full_06_04: false }
   } catch (error) {
+    if (cronDiagnostic) {
+      try { report.cron_diagnostic = await cronDiagnostic() } catch { report.cron_diagnostic = { status: 'READBACK_FAILED' } }
+    }
     report.failure_stage = stage
     report.safe_error_code = String(error?.message ?? '').match(/EXPIRY_[A-Z0-9_]{3,100}(?::[A-Z0-9_]{3,20})?/u)?.[0] ?? 'EXPIRY_ASSERTION_FAILED'
     throw error
