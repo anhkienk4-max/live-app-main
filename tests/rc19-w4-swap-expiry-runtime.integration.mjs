@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { test } from 'node:test'
+import { readExpiredRace } from './rc19-w4-expiry-readback.mjs'
 import { createTemporalApprovalFixture, apiRequest, responseBody } from './rc19-w4-temporal-approval-fixture.mjs'
 import { seedTemporalAgencyFixture } from './rc19-w4-temporal-agency-fixture.mjs'
 import { createWorkforcePayrollHandler } from '../lib/server/workforcePayrollHandler.ts'
@@ -292,7 +293,7 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
     assert.equal(job.length, 1, 'EXPIRY_CRON_NOT_ACTIVE')
     const baseline = (await pool.query('select coalesce(max(runid),0)::text as id from cron.job_run_details where jobid=$1::bigint', [job[0].id])).rows[0].id
     // Retain only bounded, synthetic scheduler diagnostics; never emit raw SQL or auth data.
-    const readCron = async () => (await pool.query("select runid::text,status,start_time,end_time,return_message from cron.job_run_details where jobid=$1::bigint and runid>$2::bigint order by runid desc limit 12", [job[0].id, baseline])).rows.map(row => {
+    const readCron = async () => (await pool.query("select runid::text,status,start_time,end_time,return_message from cron.job_run_details where jobid=$1::bigint and runid>$2::bigint order by cron.job_run_details.runid desc limit 12", [job[0].id, baseline])).rows.map(row => {
       const message = String(row.return_message ?? '')
       const patterns = [[/permission denied/i,'PERMISSION_DENIED'],[/deadlock detected/i,'DEADLOCK'],[/connection failed|could not connect/i,'CONNECTION_FAILED'],[/column reference.*ambiguous/i,'AMBIGUOUS_COLUMN'],[/violates.*constraint/i,'CONSTRAINT_VIOLATION'],[/record .* has no field/i,'MISSING_RECORD_FIELD'],[/function .* does not exist/i,'MISSING_FUNCTION'],[/column .* does not exist/i,'MISSING_COLUMN'],[/relation .* does not exist/i,'MISSING_RELATION'],[/canceling statement/i,'STATEMENT_CANCELLED']]
       return { run_id: row.runid, status: row.status, started_at: row.start_time, ended_at: row.end_time,
@@ -399,15 +400,10 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
     stage = 'concurrent_expiry_readback'
     report.concurrent_races = await Promise.all(raceCompletions)
     for (const { action, item } of raceItems) {
-      let current
-      while (await clock(pool) < item.deadline + 150000) {
-        current = await item.read()
-        if (current.request.status === 'cancelled') break
-        await sleep(1000)
-      }
-      assert.equal(current?.request.status, 'cancelled', 'EXPIRY_RACE_NOT_EXPIRED')
-      assert.equal(current.request.version, item.before.request.version + 1, 'EXPIRY_RACE_VERSION')
-      assert.equal(current.request.approval_history.filter(e => e.reason === 'SWAP_REQUEST_EXPIRED').length, 1)
+      const current = await readExpiredRace({
+        read: item.read, now: () => clock(pool), wait: sleep,
+        deadline: item.deadline, beforeVersion: item.before.request.version,
+      })
       assert.deepEqual(await item.invariant(), item.snapshot)
       assert.deepEqual(await item.notifications(), item.beforeNotifications)
       const result = report.concurrent_races.find(row => row.action === action)
@@ -421,12 +417,12 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
     const limit = await clock(pool) + 150000
     let next = []
     while (await clock(pool) < limit) {
-      next = (await pool.query("select runid::text,status from cron.job_run_details where jobid=$1::bigint and runid>$2::bigint and end_time is not null order by runid", [job[0].id, afterRuns])).rows
+      next = (await pool.query("select runid::text,status from cron.job_run_details where jobid=$1::bigint and runid>$2::bigint and end_time is not null order by cron.job_run_details.runid", [job[0].id, afterRuns])).rows
       if (next.some(x => x.status === 'succeeded')) break
       await sleep(2000)
     }
     assert.ok(next.some(x => x.status === 'succeeded'), 'EXPIRY_NO_SUBSEQUENT_CRON')
-    const runs = (await pool.query('select runid::text,status from cron.job_run_details where jobid=$1::bigint and runid>$2::bigint and end_time is not null order by runid', [job[0].id, baseline])).rows
+    const runs = (await pool.query('select runid::text,status from cron.job_run_details where jobid=$1::bigint and runid>$2::bigint and end_time is not null order by cron.job_run_details.runid', [job[0].id, baseline])).rows
     assert.ok(runs.length > 1 && runs.every(x => x.status === 'succeeded'), 'EXPIRY_CRON_FAILURE')
     for (const item of items) {
       assert.deepEqual(await item.invariant(), item.snapshot)

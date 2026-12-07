@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+import { readExpiredRace } from './rc19-w4-expiry-readback.mjs'
 import { PGlite } from '@electric-sql/pglite'
 const sql = await readFile(new URL('../supabase/migrations/20261202073805_rc19_w4_swap_segment_expiry.sql', import.meta.url), 'utf8')
 const baseline = `
@@ -110,4 +111,20 @@ test('deadline comparison preserves overnight ICT instants and scheduler command
     assert.deepEqual(await rows(db,"SELECT jobname,username,command FROM cron.job"),[
       {jobname:'rc19-expire-unapproved-swaps',username:'postgres',command:'select private.rc19_expire_unapproved_swaps();'}])
   } finally { await db.close() }
+})
+
+
+test('expiry race readback survives a later PASS deadline without extending expiry tolerance', async () => {
+  const deadline = Date.parse('2026-12-07T11:17:00Z')
+  const expired = {request:{status:'cancelled',version:4,approval_history:[{reason:'SWAP_REQUEST_EXPIRED',actor_id:'system',to_status:'cancelled',deadline_at:new Date(deadline).toISOString(),at:new Date(deadline+15).toISOString()}]}}
+  let reads=0
+  const args={read:async()=>{reads++;return expired},now:async()=>deadline+15*60000,wait:async()=>assert.fail('late readback must not poll'),deadline,beforeVersion:3}
+  assert.deepEqual(await readExpiredRace(args),expired)
+  assert.equal(reads,1)
+  await assert.rejects(readExpiredRace({...args,read:async()=>({request:{...expired.request,status:'accepted'}})}),/EXPIRY_RACE_NOT_EXPIRED/)
+  await assert.rejects(readExpiredRace({...args,read:async()=>({request:{...expired.request,approval_history:[{...expired.request.approval_history[0],at:new Date(deadline+150001).toISOString()}]}})}),/EXPIRY_RACE_EVENT_OUTSIDE_WINDOW/)
+  await assert.rejects(readExpiredRace({...args,beforeVersion:2}),/EXPIRY_RACE_VERSION/)
+  let now=deadline, polled=0
+  assert.deepEqual(await readExpiredRace({...args,now:async()=>now,wait:async ms=>{now+=ms},read:async()=>++polled===1?{request:{...expired.request,status:'accepted'}}:expired}),expired)
+  assert.equal(polled,2)
 })

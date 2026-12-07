@@ -196,6 +196,7 @@ jobs:
           if [[ "$TARGETED_BATCH" == "SWAP_EXPIRY_RUNTIME_ONLY" || "$TARGETED_BATCH" == "SWAP_EXPIRY_EXCHANGE_DIAGNOSTIC_ONLY" ]]; then
             install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
             install -D tests/rc19-w4-swap-expiry-runtime.integration.mjs "$app_dir/tests/rc19-w4-swap-expiry-runtime.integration.mjs"
+            install -D tests/rc19-w4-expiry-readback.mjs "$app_dir/tests/rc19-w4-expiry-readback.mjs"
           fi
           if [[ "$TARGETED_BATCH" == "SWAP_DISTINCT_KEYS_ONLY" ]]; then
             install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
