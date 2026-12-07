@@ -220,6 +220,10 @@ export async function prepareCombinedExpiryBrowser({ appOrigin, applicationSha, 
         assert.equal(event.from_status,item.before.request.status)
         assert.equal(event.to_status,'cancelled')
         assert.equal(Date.parse(event.deadline_at),item.deadline)
+        const audit=(await item.fixture.pool.query(`select actor_auth_user_id,actor_business_user_id,source from public.audit_logs where module='swaps' and entity_id=$1 and after_data->>'status'='cancelled'`,[item.request.id])).rows
+        assert.deepEqual(audit,[{actor_auth_user_id:null,actor_business_user_id:null,source:'system'}],'COMBINED_EXPIRY_SYSTEM_AUDIT')
+        const delivery=(await item.fixture.pool.query(`select count(*)::int as count from cron.job_run_details d join cron.job j on j.jobid=d.jobid where j.jobname='rc19-expire-unapproved-swaps' and d.status='succeeded' and d.start_time >= $1::timestamptz - interval '1 second' and d.start_time < $1::timestamptz + interval '150 seconds'`,[event.at])).rows[0].count
+        assert.ok(delivery>0,'COMBINED_EXPIRY_REAL_CRON_DELIVERY_REQUIRED')
         assert.ok(Date.parse(event.at)>=item.deadline)
         assert.deepEqual(await item.invariant(),item.snapshot)
         assert.deepEqual(await item.notifications(),item.beforeNotifications)
@@ -239,16 +243,17 @@ export async function prepareCombinedExpiryBrowser({ appOrigin, applicationSha, 
           assert.ok(response.status()>=400&&response.status()<500,'COMBINED_EXPIRY_STALE_RPC_NOT_DENIED')
           const body=await response.json()
           assert.equal(body.code,'P0001','COMBINED_EXPIRY_STALE_RPC_SQLSTATE')
+          assert.ok(['STALE_WRITE','SWAP_NOT_ACCEPTED','SWAP_NOT_PENDING','SWAP_REQUEST_EXPIRED','SHIFT_NOT_SCHEDULED'].includes(body.message),'COMBINED_EXPIRY_STALE_RPC_REASON')
           await page.reload()
           await expect(page.getByLabel('Search swaps')).toBeVisible({timeout:20_000})
           await inspectTerminal(page,item)
-          return {status:'DENIED',sqlstate:body.code,http:response.status(),fresh_session_distinct:true,reload_verified:true}
+          return {status:'DENIED',sqlstate:body.code,reason:body.message,http:response.status(),fresh_session_distinct:true,reload_verified:true}
         })
         assert.deepEqual(await item.read().then(row=>row.request),terminal.request)
         assert.deepEqual(await item.invariant(),item.snapshot)
         assert.deepEqual(await item.notifications(),item.beforeNotifications)
         results.push({mode:item.mode,request_id:item.request.id,before_status:item.before.request.status,before_version:item.before.request.version,
-          before_observed_at:beforeObserved,deadline_at:event.deadline_at,expired_at:event.at,after_status:'cancelled',after_version:terminal.request.version,
+          before_observed_at:new Date(beforeObserved).toISOString(),deadline_at:new Date(event.deadline_at).toISOString(),expired_at:new Date(event.at).toISOString(),after_status:'cancelled',after_version:terminal.request.version,real_cron_delivery_verified:true,system_audit_verified:true,
           browser_roles:visibleRoles,pre_expiry_action_visible:true,terminal_actions_absent:true,system_history_visible:true,
           stale_browser_rpc:stale,notifications_unchanged:true,roster_receipts_before_sha256:hash(item.snapshot),roster_receipts_after_sha256:hash(await item.invariant())})
       }

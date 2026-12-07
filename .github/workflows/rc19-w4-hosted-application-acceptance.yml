@@ -1727,8 +1727,8 @@ jobs:
                   (.strict_temporal.expiry_browser as $e | $e.schema=="rc19-w4-combined-expiry-browser/v1" and $e.status=="SCOPED_PASS" and
                     $e.application_sha==$sha and $e.runtime_marker==$marker and $e.module_sha256==$expiry_hash and $e.credentials_included==false and $e.production_authorized==false and $e.full_06_04==false and
                     ($e.cases|length)==2 and ($e.cases|map(.mode)|sort)==["exchange","replacement"] and
-                    all($e.cases[]; .after_status=="cancelled" and .after_version==(.before_version+1) and .expired_at>=.deadline_at and
-                      .pre_expiry_action_visible==true and .terminal_actions_absent==true and .system_history_visible==true and .notifications_unchanged==true and
+                    all($e.cases[]; .after_status=="cancelled" and .after_version==(.before_version+1) and .before_observed_at<.deadline_at and .expired_at>=.deadline_at and
+                      .real_cron_delivery_verified==true and .system_audit_verified==true and .pre_expiry_action_visible==true and .terminal_actions_absent==true and .system_history_visible==true and .notifications_unchanged==true and
                       (.browser_roles|sort)==["admin","leader","member_recipient","member_requester"] and .stale_browser_rpc.status=="DENIED" and
                       .stale_browser_rpc.sqlstate=="P0001" and .stale_browser_rpc.fresh_session_distinct==true and .stale_browser_rpc.reload_verified==true and
                       .roster_receipts_before_sha256==.roster_receipts_after_sha256)) and
