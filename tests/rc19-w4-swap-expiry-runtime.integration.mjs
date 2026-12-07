@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -32,6 +33,51 @@ const operation = async (actor, action, requestId, payload, key = randomUUID()) 
     p_action: action, p_request_id: requestId, p_payload: payload, p_idempotency_key: key,
   }).single(),
 })
+
+
+// Read the exact active trigger chain and reproduce a failed scheduler invocation
+// in a rollback-only transaction, on the already verified disposable database.
+// Never print raw PostgreSQL messages, contexts, SQL text, or business rows.
+const safeContext = context => [...String(context ?? '').matchAll(/(?:PL\/pgSQL|SQL) function ((?:[a-z_][a-z0-9_]*\.)?[a-z_][a-z0-9_]*)\([^)\n]*\)(?: line ([0-9]+))?/giu)].slice(0,12).map(m => ({
+  function_name: m[1], line: m[2] ? Number(m[2]) : null,
+}))
+function rollbackExpiryDiagnostic(fixture) {
+  const { databaseContainer, marker } = fixture
+  assert.match(databaseContainer, /^supabase_db_rc19-w4-[0-9]+-[0-9]+$/u)
+  assert.match(marker, /^RC19_W4_APPLICATION_[0-9]+_[0-9]+$/u)
+  const sql = [
+    'BEGIN;',
+    "SET LOCAL statement_timeout='15s'; SET LOCAL lock_timeout='5s';",
+    'CREATE TEMP TABLE rc19_expiry_diagnostic(payload jsonb) ON COMMIT DROP;',
+    'DO $diagnostic$ DECLARE n integer; st text; msg text; ctx text; con text; tab text; col text;',
+    'BEGIN',
+    "IF current_database()<>'postgres' OR current_user<>'postgres' OR current_setting('server_version_num')::int NOT BETWEEN 170000 AND 179999",
+    "OR NOT EXISTS (SELECT 1 FROM public.rc19_w4_application_runtime_probe WHERE marker='" + marker + "')",
+    "OR NOT EXISTS (SELECT 1 FROM cron.job WHERE jobname='rc19-expire-unapproved-swaps' AND active AND username='postgres' AND database=current_database() AND command='select private.rc19_expire_unapproved_swaps();')",
+    "THEN RAISE EXCEPTION 'EXPIRY_DIAGNOSTIC_RUNTIME_GUARD'; END IF;",
+    'BEGIN',
+    'n:=private.rc19_expire_unapproved_swaps();',
+    "RAISE SQLSTATE 'ZX001' USING MESSAGE='RC19_DIAGNOSTIC_ROLLBACK_SUCCESS';",
+    'EXCEPTION WHEN OTHERS THEN',
+    'GET STACKED DIAGNOSTICS st=RETURNED_SQLSTATE,msg=MESSAGE_TEXT,ctx=PG_EXCEPTION_CONTEXT,con=CONSTRAINT_NAME,tab=TABLE_NAME,col=COLUMN_NAME;',
+    "INSERT INTO rc19_expiry_diagnostic VALUES(jsonb_build_object('sqlstate',st,'message',msg,'context',ctx,'constraint',con,'table',tab,'column',col,'changed',n));",
+    'END; END $diagnostic$;',
+    'SELECT payload::text FROM rc19_expiry_diagnostic;',
+    'ROLLBACK;',
+  ].join('\n')
+  const output = execFileSync('docker', ['exec','-i',databaseContainer,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-Atq'], {
+    input: sql, encoding: 'utf8', stdio: ['pipe','pipe','pipe'], timeout: 25000,
+  }).trim()
+  const row = JSON.parse(output)
+  const identifier = value => /^[a-z_][a-z0-9_]{0,100}$/iu.test(String(value ?? '')) ? value : null
+  return { sqlstate: /^[A-Z0-9]{5}$/u.test(row.sqlstate) ? row.sqlstate : null,
+    safe_message: /^[A-Z][A-Z0-9_]{3,100}$/u.test(row.message) ? row.message : null,
+    message_sha256: hash(row.message), context_sha256: hash(row.context),
+    context_functions: safeContext(row.context), constraint: identifier(row.constraint),
+    table: identifier(row.table), column: identifier(row.column),
+    rollback_only: true, scheduler_call_succeeded: row.sqlstate === 'ZX001' && row.message === 'RC19_DIAGNOSTIC_ROLLBACK_SUCCESS',
+    changed_inside_rolled_back_subtransaction: Number.isInteger(row.changed) ? row.changed : null }
+}
 
 async function prepare(fixture, mode, start) {
   const { pool, service, creator, leader, member, other, marker, brandId, platformId, databaseContainer } = fixture
@@ -149,9 +195,11 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
       return { run_id: row.runid, status: row.status, started_at: row.start_time, ended_at: row.end_time,
         message_sha256: hash(message), error_class: patterns.find(([pattern]) => pattern.test(message))?.[1] ?? (row.status === 'failed' ? 'UNCLASSIFIED_CRON_ERROR' : null),
         safe_code: message.match(/\b(?:SWAP|RC19|AUDIT|EXPIRY)_[A-Z0-9_]{3,100}\b/u)?.[0] ?? null,
+        primary_error_code: message.match(/^(?:ERROR:\s*)?([A-Z][A-Z0-9_]{3,100})(?:\r?\n|$)/u)?.[1] ?? null,
+        context_functions: safeContext(message),
         safe_identifier: message.match(/(?:column reference|column|relation|constraint|field|function|table)\s+"([a-z_][a-z0-9_.]{0,100})"/iu)?.[1] ?? null }
     })
-    cronDiagnostic = async () => ({ runs: await readCron(), requests: await Promise.all(items.map(async item => {
+    cronDiagnostic = async () => ({ runs: await readCron(), trigger_chain: (await pool.query("select t.tgname as name,t.tgenabled as enabled,t.tgtype::int as trigger_type,n.nspname as function_schema,p.proname as function_name,encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex') as definition_sha256 from pg_trigger t join pg_proc p on p.oid=t.tgfoid join pg_namespace n on n.oid=p.pronamespace where t.tgrelid='public.swap_requests'::regclass and not t.tgisinternal order by t.tgname")).rows, requests: await Promise.all(items.map(async item => {
       const row = await item.read()
       return { mode: item.mode, status: row.request.status, version: row.request.version, resolved_deadline: row.deadline, observed_at: row.observed_at, expected_deadline: new Date(item.deadline).toISOString() }
     })) })
@@ -256,6 +304,9 @@ test('Actual pending PASS and accepted Exchange expire through real pg_cron with
   } catch (error) {
     if (cronDiagnostic) {
       try { report.cron_diagnostic = await cronDiagnostic() } catch { report.cron_diagnostic = { status: 'READBACK_FAILED' } }
+      if (exchangeOnly && report.cron_diagnostic.runs?.some(row => row.status === 'failed') && report.cron_diagnostic.requests?.some(row => ['pending','accepted'].includes(row.status) && Date.parse(row.observed_at) >= Date.parse(row.resolved_deadline))) {
+        try { report.rollback_scheduler_diagnostic = rollbackExpiryDiagnostic(historical) } catch { report.rollback_scheduler_diagnostic = { status: 'ROLLBACK_PROBE_FAILED' } }
+      }
     }
     report.failure_stage = stage
     report.safe_error_code = String(error?.message ?? '').match(/EXPIRY_[A-Z0-9_]{3,100}(?::[A-Z0-9_]{3,20})?/u)?.[0] ?? 'EXPIRY_ASSERTION_FAILED'
