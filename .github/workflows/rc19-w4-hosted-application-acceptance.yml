@@ -45,6 +45,11 @@ on:
         description: Bounded diagnostic Playwright grep; approved SWAP, D01/D02, D03/D08, D06, D08, D04 or D04/D05 regression only
         required: false
         type: string
+      fast_scoped_parallel:
+        description: Explicitly isolated, short diagnostic lane (not strict acceptance)
+        required: false
+        default: false
+        type: boolean
       targeted_batch:
         description: Bounded diagnostic business batch; forbidden for strict acceptance
         required: false
@@ -54,7 +59,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: rc19-w4-app-acceptance-${{ inputs.application_sha }}
+  group: ${{ inputs.fast_scoped_parallel && format('rc19-w4-fast-{0}-{1}', inputs.application_sha, inputs.targeted_batch) || format('rc19-w4-app-acceptance-{0}', inputs.application_sha) }}
   cancel-in-progress: false
 
 jobs:
@@ -87,8 +92,16 @@ jobs:
           RUN_BROWSER_UAT: ${{ inputs.run_browser_uat }}
           DIAGNOSTIC_BROWSER_UAT: ${{ inputs.diagnostic_browser_uat }}
           WAN_DISABLED_UAT: ${{ inputs.wan_disabled_uat }}
+          FAST_SCOPED_PARALLEL: ${{ inputs.fast_scoped_parallel }}
         run: |
           set -euo pipefail
+          if [[ "$FAST_SCOPED_PARALLEL" == true ]]; then
+            [[ "$DIAGNOSTIC_ONLY" == true && "$STRICT_TEMPORAL_ACCEPTANCE" == false && "$WAN_DISABLED_UAT" == false ]] || exit 1
+            case "$TARGETED_BATCH" in
+              COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|SWAP_EXPIRY_EXCHANGE_DIAGNOSTIC_ONLY|SWAP_BROWSER_ONLY) ;;
+              *) echo "::error::Unreviewed fast parallel lane"; exit 1 ;;
+            esac
+          fi
           if [[ "$WAN_DISABLED_UAT" == true ]]; then
             [[ "$DIAGNOSTIC_ONLY" == true && "$RUN_BROWSER_UAT" == true && "$DIAGNOSTIC_BROWSER_UAT" == true && "$STRICT_TEMPORAL_ACCEPTANCE" == false && -z "$TARGETED_BATCH" && ( "$REQUESTED_BROWSER_GREP" == 'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11' || "$REQUESTED_BROWSER_GREP" == 'WAN_DISABLED_ONLY' ) ]] || { echo "::error::WAN-disabled UAT requires reviewed bounded selector"; exit 1; }
           elif [[ "$REQUESTED_BROWSER_GREP" == 'WAN_DISABLED_ONLY' ]]; then
@@ -3140,7 +3153,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: rc19-w4-application-acceptance-${{ github.run_id }}
+          name: ${{ inputs.fast_scoped_parallel && format('rc19-w4-fast-{0}-{1}', github.run_id, inputs.targeted_batch) || format('rc19-w4-application-acceptance-{0}', github.run_id) }}
           path: ${{ runner.temp }}/rc19-w4-app-artifact/acceptance.json
           retention-days: 14
           if-no-files-found: warn
