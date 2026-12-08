@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { readExpiredRace } from './rc19-w4-expiry-readback.mjs'
+import { readExpiredRace, encodeExpiryCronTimestamp, expiryCronDeliverySql } from './rc19-w4-expiry-readback.mjs'
 import { PGlite } from '@electric-sql/pglite'
 const sql = await readFile(new URL('../supabase/migrations/20261202073805_rc19_w4_swap_segment_expiry.sql', import.meta.url), 'utf8')
 const baseline = `
@@ -127,4 +127,28 @@ test('expiry race readback survives a later PASS deadline without extending expi
   let now=deadline, polled=0
   assert.deepEqual(await readExpiredRace({...args,now:async()=>now,wait:async ms=>{now+=ms},read:async()=>++polled===1?{request:{...expired.request,status:'accepted'}}:expired}),expired)
   assert.equal(polled,2)
+})
+
+
+test('strict browser cron readback preserves timestamp microseconds and the safe SQL parameter alphabet', async () => {
+  const event = '2026-12-08T01:02:03.123456+00:00'
+  const encoded = encodeExpiryCronTimestamp(event)
+  assert.match(encoded, /^[A-Za-z0-9_-]+$/u)
+  assert.equal(Buffer.from(encoded, 'hex').toString('utf8'), event)
+  assert.throws(() => encodeExpiryCronTimestamp(event + "'; select 1; --"), /EXPIRY_CRON_TIMESTAMP_FORMAT/)
+  assert.throws(() => encodeExpiryCronTimestamp('invalid'), /EXPIRY_CRON_TIMESTAMP_FORMAT/)
+  const db = new PGlite()
+  try {
+    await db.exec(`create schema cron;
+      create table cron.job(jobid int, jobname text);
+      create table cron.job_run_details(jobid int, status text, start_time timestamptz, end_time timestamptz);
+      insert into cron.job values (1,'rc19-expire-unapproved-swaps'),(2,'unrelated');
+      insert into cron.job_run_details values
+        (1,'succeeded','2026-12-08T01:02:03.123455Z','2026-12-08T01:02:03.123455Z'),
+        (1,'succeeded','2026-12-08T01:02:03.123456Z','2026-12-08T01:02:03.123456Z'),
+        (1,'failed','2026-12-08T01:02:03.123456Z','2026-12-08T01:02:03.123456Z'),
+        (2,'succeeded','2026-12-08T01:02:03.123456Z','2026-12-08T01:02:03.123456Z');`)
+    assert.deepEqual((await db.query(expiryCronDeliverySql,[encoded])).rows,[{count:1}])
+    assert.deepEqual((await db.query(expiryCronDeliverySql,[encodeExpiryCronTimestamp('2026-12-08T01:02:03.123457Z')])).rows,[{count:0}])
+  } finally { await db.close() }
 })

@@ -21,3 +21,19 @@ export async function readExpiredRace({ read, now, wait, deadline, beforeVersion
   assert.ok(expiredAt >= deadline && expiredAt < deadline + 150000, 'EXPIRY_RACE_EVENT_OUTSIDE_WINDOW')
   return current
 }
+
+// Readback permits only alphanumeric/underscore/hyphen parameters. Preserve the
+// full persisted PostgreSQL timestamp (including microseconds) as ASCII hex.
+// Decode only inside the read-only SQL query; never expand the SQL quote guard.
+export function encodeExpiryCronTimestamp(value) {
+  assert.equal(typeof value, 'string', 'EXPIRY_CRON_TIMESTAMP_TYPE')
+  assert.match(value, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/u, 'EXPIRY_CRON_TIMESTAMP_FORMAT')
+  assert.ok(Number.isFinite(Date.parse(value)), 'EXPIRY_CRON_TIMESTAMP_INVALID')
+  return Buffer.from(value, 'utf8').toString('hex')
+}
+
+export const expiryCronDeliverySql = `select count(*)::int as count from cron.job_run_details d
+  join cron.job j on j.jobid=d.jobid
+  where j.jobname='rc19-expire-unapproved-swaps' and d.status='succeeded'
+  and d.start_time <= convert_from(decode($1,'hex'),'UTF8')::timestamptz
+  and d.end_time >= convert_from(decode($1,'hex'),'UTF8')::timestamptz`
