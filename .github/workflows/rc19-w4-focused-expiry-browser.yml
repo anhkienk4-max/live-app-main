@@ -1,0 +1,28 @@
+name: RC19 W4 Focused Exchange Expiry Browser (No Deploy)
+
+on:
+  push:
+    branches:
+      - diagnostic/rc19-w4-expiry-browser-only
+    paths:
+      - .github/workflows/rc19-w4-focused-expiry-browser.yml
+
+permissions:
+  contents: read
+
+jobs:
+  expiry-browser:
+    if: github.ref == 'refs/heads/diagnostic/rc19-w4-expiry-browser-only'
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@3c3f5c4d1afa639c4b1f85fd5c7fd450afc009d5
+    with:
+      harness_sha: 3c3f5c4d1afa639c4b1f85fd5c7fd450afc009d5
+      application_sha: c16aeba59c50c03c42e7c02f5e4d0a554aab7bca
+      fast_scoped_parallel: true
+      diagnostic_only: true
+      strict_temporal_acceptance: false
+      run_browser_uat: true
+      diagnostic_browser_uat: true
+      diagnostic_realtime: false
+      wan_disabled_uat: false
+      targeted_batch: SWAP_EXPIRY_BROWSER_FOCUSED_ONLY
+      browser_grep: ''
