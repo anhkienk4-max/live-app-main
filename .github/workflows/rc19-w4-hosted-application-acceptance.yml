@@ -227,11 +227,16 @@ jobs:
               install -D tests/rc19-w4-pass-swap-overnight.integration.mjs "$app_dir/tests/rc19-w4-pass-swap-overnight.integration.mjs"
               install -D tests/rc19-w4-combined-strict-temporal-pass-swap.mjs "$app_dir/tests/rc19-w4-combined-strict-temporal-pass-swap.mjs"
               install -D tests/rc19-w4-combined-expiry-browser.mjs "$app_dir/tests/rc19-w4-combined-expiry-browser.mjs"
+              install -D tests/rc19-w4-expiry-readback.mjs "$app_dir/tests/rc19-w4-expiry-readback.mjs"
+              install -D tests/rc19-w4-swap-expiry-fixture.mjs "$app_dir/tests/rc19-w4-swap-expiry-fixture.mjs"
             fi
             if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" || "$TARGETED_BATCH" == "COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY" || "$TARGETED_BATCH" == "COMBINED_TEMPORAL_FOLLOWUP_ONLY" ]]; then
               install -D tests/rc19-w4-combined-payroll-browser.mjs "$app_dir/tests/rc19-w4-combined-payroll-browser.mjs"
               install -D tests/rc19-w4-combined-temporal-closure.mjs "$app_dir/tests/rc19-w4-combined-temporal-closure.mjs"
             fi
+          fi
+          if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == "true" ]]; then
+            (cd "$app_dir" && node --check tests/rc19-w4-combined-expiry-browser.mjs && node --check tests/rc19-w4-expiry-readback.mjs && node --test tests/rc19-w4-swap-expiry-fixture.mjs)
           fi
           [[ "$(git -C "$app_dir" rev-parse HEAD)" == "$EXPECTED_APPLICATION_SHA" ]]
 
