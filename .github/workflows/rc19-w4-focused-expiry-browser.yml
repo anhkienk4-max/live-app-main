@@ -13,9 +13,9 @@ permissions:
 jobs:
   expiry-browser:
     if: github.ref == 'refs/heads/diagnostic/rc19-w4-expiry-browser-only'
-    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@3c3f5c4d1afa639c4b1f85fd5c7fd450afc009d5
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@1703eefd625eec5ccc34ea3681ea934f8cc0ac27
     with:
-      harness_sha: 3c3f5c4d1afa639c4b1f85fd5c7fd450afc009d5
+      harness_sha: 1703eefd625eec5ccc34ea3681ea934f8cc0ac27
       application_sha: c16aeba59c50c03c42e7c02f5e4d0a554aab7bca
       fast_scoped_parallel: true
       diagnostic_only: true
