@@ -36,7 +36,8 @@
       "integration/rc19-w4-final-integration": false,
       "fix/rc19-w4-import-staffing": false,
       "feat/rc19-w4-antigravity-frontend": false,
-      "feat/rc19-w4-pass-swap-acceptance": false
+      "feat/rc19-w4-pass-swap-acceptance": false,
+      "diagnostic/rc19-w4-expiry-browser-only": false
     }
   }
 }

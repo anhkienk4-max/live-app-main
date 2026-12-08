@@ -101,7 +101,7 @@ jobs:
               [[ -z "$TARGETED_BATCH" && "$RUN_BROWSER_UAT" == true && "$DIAGNOSTIC_BROWSER_UAT" == true && "$REQUESTED_BROWSER_GREP" == 'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11' ]] || { echo "::error::Unreviewed isolated WAN matrix"; exit 1; }
             else
               case "$TARGETED_BATCH" in
-                COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|SWAP_EXPIRY_EXCHANGE_DIAGNOSTIC_ONLY|SWAP_BROWSER_ONLY) ;;
+                COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|SWAP_EXPIRY_EXCHANGE_DIAGNOSTIC_ONLY|SWAP_BROWSER_ONLY|SWAP_EXPIRY_BROWSER_FOCUSED_ONLY) ;;
                 *) echo "::error::Unreviewed fast parallel lane"; exit 1 ;;
               esac
             fi
@@ -113,12 +113,15 @@ jobs:
           fi
           printf 'RC19_W4_ACCEPTANCE_JOB_STARTED_AT_MS=%s\n' "$(date +%s%3N)" >> "$GITHUB_ENV"
           case "$TARGETED_BATCH" in
-            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|NOTE_REVIEW_REASONS_ONLY|REMAINING_CONTRACTS_ONLY|REPORT_NOTE_SNAPSHOTS_ONLY|REPORT_NOTE_BROWSER_EXPORT_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY|SWAP_EXPIRY_CRON_ONLY|SWAP_EXPIRY_RUNTIME_ONLY|SWAP_EXPIRY_EXCHANGE_DIAGNOSTIC_ONLY|D03_CLASSIFICATION_ONLY|D08_VERIFIED_ARRIVAL_ONLY) ;;
+            ""|TEMPORAL_PAYROLL_APPROVAL_SUPPLEMENTS_ONLY|TEMPORAL_PAYROLL_COMPENSATION_ONLY|TEMPORAL_PAYROLL_OVERTIME_ONLY|TEMPORAL_PAYROLL_PARTIAL_PROBES|TEMPORAL_PAYROLL_OVERNIGHT_C1_C2_ONLY|TEMPORAL_PAYROLL_COHOST_CHANGED_RATE_ONLY|TEMPORAL_PAYROLL_D05_LOCKED_HISTORY_ONLY|COMBINED_LIFECYCLE_SCOPED_ONLY|COMBINED_PAYSLIP_BROWSER_SCOPED_ONLY|COMBINED_TEMPORAL_CLOSURE_SCOPED_ONLY|COMBINED_TEMPORAL_FOLLOWUP_ONLY|SWAP_SCOPE_ROLLBACK_SUPPLEMENTS_ONLY|SWAP_DISTINCT_KEYS_ONLY|SWAP_ROLLBACK_COMPATIBILITY_ONLY|NOTE_REVIEW_REASONS_ONLY|REMAINING_CONTRACTS_ONLY|REPORT_NOTE_SNAPSHOTS_ONLY|REPORT_NOTE_BROWSER_EXPORT_ONLY|KAO_REPAIR_ROLLBACK_SCOPED_ONLY|TEMPORAL_PAYROLL_A1_A3_ONLY|TEMPORAL_PAYROLL_FRACTIONAL_ENDPOINTS_ONLY|TEMPORAL_PAYROLL_EXPORT_RECONCILIATION_ONLY|SWAP_LIFECYCLE_TEMPORAL_A1_A3|SWAP_BROWSER_TEMPORAL_PAYROLL_A1_A3|SWAP_BROWSER_ONLY|SEGMENT_STAFFING_SCOPED_ONLY|SEGMENT_STAFFING_FAILED_FOUR_ONLY|SWAP_EXPIRY_CRON_ONLY|SWAP_EXPIRY_RUNTIME_ONLY|SWAP_EXPIRY_EXCHANGE_DIAGNOSTIC_ONLY|SWAP_EXPIRY_BROWSER_FOCUSED_ONLY|D03_CLASSIFICATION_ONLY|D08_VERIFIED_ARRIVAL_ONLY) ;;
             *) echo "::error::Diagnostic batch is outside the reviewed allowlist"; exit 1 ;;
           esac
           [[ -z "$TARGETED_BATCH" || "$DIAGNOSTIC_ONLY" == true ]] || { echo "::error::Diagnostic selector is forbidden for strict acceptance"; exit 1; }
           if [[ "$TARGETED_BATCH" == SWAP_EXPIRY_CRON_ONLY || "$TARGETED_BATCH" == SWAP_EXPIRY_RUNTIME_ONLY || "$TARGETED_BATCH" == SWAP_EXPIRY_EXCHANGE_DIAGNOSTIC_ONLY ]]; then
             [[ "$RUN_BROWSER_UAT" == false && "$DIAGNOSTIC_BROWSER_UAT" == false && -z "$REQUESTED_BROWSER_GREP" && "$STRICT_TEMPORAL_ACCEPTANCE" == false ]] || { echo "::error::Cron delivery diagnostic forbids unrelated acceptance modes"; exit 1; }
+          fi
+          if [[ "$TARGETED_BATCH" == SWAP_EXPIRY_BROWSER_FOCUSED_ONLY ]]; then
+            [[ "$FAST_SCOPED_PARALLEL" == true && "$DIAGNOSTIC_ONLY" == true && "$STRICT_TEMPORAL_ACCEPTANCE" == false && "$WAN_DISABLED_UAT" == false && "$RUN_BROWSER_UAT" == true && "$DIAGNOSTIC_BROWSER_UAT" == true && -z "$REQUESTED_BROWSER_GREP" ]] || exit 1
           fi
           if [[ "$STRICT_TEMPORAL_ACCEPTANCE" == true ]]; then
             [[ "$DIAGNOSTIC_ONLY" == false && -z "$TARGETED_BATCH" && -z "$REQUESTED_BROWSER_GREP" &&
@@ -214,6 +217,12 @@ jobs:
             install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
             install -D tests/rc19-w4-swap-expiry-runtime.integration.mjs "$app_dir/tests/rc19-w4-swap-expiry-runtime.integration.mjs"
             install -D tests/rc19-w4-expiry-readback.mjs "$app_dir/tests/rc19-w4-expiry-readback.mjs"
+          fi
+          if [[ "$TARGETED_BATCH" == "SWAP_EXPIRY_BROWSER_FOCUSED_ONLY" ]]; then
+            for file in rc19-w4-temporal-approval-fixture.mjs rc19-w4-combined-expiry-browser.mjs rc19-w4-expiry-readback.mjs rc19-w4-focused-expiry-browser.mjs; do
+              install -D "tests/$file" "$app_dir/tests/$file"
+              node --check "$app_dir/tests/$file"
+            done
           fi
           if [[ "$TARGETED_BATCH" == "SWAP_DISTINCT_KEYS_ONLY" ]]; then
             install -D tests/rc19-w4-temporal-approval-fixture.mjs "$app_dir/tests/rc19-w4-temporal-approval-fixture.mjs"
@@ -1161,6 +1170,36 @@ jobs:
             "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" \
             > "$RUNNER_TEMP/rc19-w4-app-artifact/next.json"
           mv "$RUNNER_TEMP/rc19-w4-app-artifact/next.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+
+          if [[ "$TARGETED_BATCH" == "SWAP_EXPIRY_BROWSER_FOCUSED_ONLY" ]]; then
+            export RC19_W4_TEMPORAL_APPLICATION_SHA="$EXPECTED_APPLICATION_SHA"
+            export RC19_W4_TEMPORAL_EVIDENCE_DIR="$RUNNER_TEMP/rc19-w4-focused"
+            export RC19_W4_FOCUSED_EXPIRY_BROWSER=true
+            mkdir -p "$RC19_W4_TEMPORAL_EVIDENCE_DIR"
+            export RC19_W4_FOCUSED_EXPIRY_RECEIPT="$RC19_W4_TEMPORAL_EVIDENCE_DIR/receipt.json"
+            log="$RUNNER_TEMP/rc19-w4-focused.log"
+            result=0
+            timeout 15m pnpm exec node --import "$PWD/tests/typescript-alias-loader.mjs" tests/rc19-w4-focused-expiry-browser.mjs > "$log" 2>&1 || result=$?
+            grep -E '^RC19_FOCUSED_(BROWSER_ROLE_(BEGIN|PASS)=(member_requester|member_recipient|leader|admin)|BROWSER_STALE_BEGIN|EXPIRY_BROWSER_PASS|EXPIRY_FAILURE=[A-Z0-9_]{3,120})$' "$log" || true
+            evidence="$RC19_W4_FOCUSED_EXPIRY_RECEIPT"
+            complete=false
+            if [[ "$result" -eq 0 && -s "$evidence" ]] && jq -e --arg sha "$EXPECTED_APPLICATION_SHA" --arg marker "$RC19_W4_RUNTIME_DATABASE_MARKER" --arg digest "$(sha256sum tests/rc19-w4-combined-expiry-browser.mjs | cut -d' ' -f1)" '
+              .schema=="rc19-w4-combined-expiry-browser/v1" and .status=="SCOPED_PASS" and .application_sha==$sha and .runtime_marker==$marker and .module_sha256==$digest and .focused_exchange_only==true and .full_06_04==false and .production_authorized==false and .credentials_included==false and
+              (.cases|length)==1 and all(.cases[]; .mode=="exchange" and .after_status=="cancelled" and .after_version==(.before_version+1) and .before_observed_at<.deadline_at and .expired_at>=.deadline_at and
+                .real_cron_delivery_verified==true and .system_audit_verified==true and .pre_expiry_action_visible==true and .terminal_actions_absent==true and .system_history_visible==true and .notifications_unchanged==true and
+                (.browser_roles|sort)==["admin","leader","member_recipient","member_requester"] and .stale_browser_rpc.status=="DENIED" and .stale_browser_rpc.sqlstate=="P0001" and .stale_browser_rpc.fresh_session_distinct==true and .stale_browser_rpc.reload_verified==true and .roster_receipts_before_sha256==.roster_receipts_after_sha256)
+              ' "$evidence" >/dev/null; then complete=true; fi
+            if [[ "$complete" == true ]]; then
+              jq --slurpfile e "$evidence" '.scope="focused-exchange-expiry-browser" | .strict_acceptance=false | .steps.expiry_runtime={status:"SCOPED_PASS",evidence:$e[0]} | .steps.application={status:"not_run",reason:"FOCUSED_EXPIRY_BROWSER_ONLY"}' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-focused-final.json"
+            else
+              code="$(sed -nE 's/^RC19_FOCUSED_EXPIRY_FAILURE=([A-Z0-9_]{3,120})$/\1/p' "$log" | tail -1)"
+              role="$(sed -nE 's/^RC19_FOCUSED_BROWSER_ROLE_BEGIN=(member_requester|member_recipient|leader|admin)$/\1/p' "$log" | tail -1)"
+              jq --arg code "${code:-FOCUSED_EXPIRY_TIMEOUT_OR_INVALID_EVIDENCE}" --arg role "$role" --argjson exit "$result" '.scope="focused-exchange-expiry-browser" | .strict_acceptance=false | .steps.expiry_runtime={status:"FAIL",safe_error_code:$code,reason:$role,exit_code:$exit}' "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json" > "$RUNNER_TEMP/rc19-w4-focused-final.json"
+            fi
+            mv "$RUNNER_TEMP/rc19-w4-focused-final.json" "$RUNNER_TEMP/rc19-w4-app-artifact/acceptance.json"
+            [[ "$complete" == true ]] || exit 1
+            exit 0
+          fi
 
           if [[ "$TARGETED_BATCH" == "SWAP_ROLLBACK_COMPATIBILITY_ONLY" || "$TARGETED_BATCH" == "REMAINING_CONTRACTS_ONLY" ]]; then
             [[ "$DIAGNOSTIC_ONLY" == true && "$RUN_BROWSER_UAT" == false && "$DIAGNOSTIC_BROWSER_UAT" == false && -z "$REQUESTED_BROWSER_GREP" ]] || { echo "::error::Recovery contract requires bounded non-browser diagnostic"; exit 1; }
