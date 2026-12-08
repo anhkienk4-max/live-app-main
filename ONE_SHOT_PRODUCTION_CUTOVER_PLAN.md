@@ -14,6 +14,15 @@ This replaces the obsolete Batch01.3.1 seven-file command example. Master [#80](
 - Current authenticated app Drive OAuth refresh token, read/write capability and attendance preflight scoped PASS, [diagnostics](https://github.com/anhkienk4-max/live-app-main/issues/165#issuecomment-7455118550). No actual canary until approved cutover.
 - Production deployment `dpl_B2vKu9EzXWgxWhLQFV5m1oZtRmE9`, historical anchor `dpl_GHPSqMNBQ1yMVwGGGkZn1ygd8N3E`: exact legacy build SHA unknown; no rollback authorization. WAN owner HOLD remains. Owner manages direct link sharing; preserve all app authorization, ACL guards and existing folder structure.
 
+## 1.1. Current evidence reconciliation (08 Dec 2026 ICT; review only)
+
+Reviewed application `c16aeba59c50c03c42e7c02f5e4d0a554aab7bca`, Git tree `9d9535ee13b022f5753ef8354344a673b057460f`. Integration checkpoint `c66c89ee542f60d1f010d4a32c6a8123207ce0c6` differs only in CI markers/workflows and Project Memory; ten exact-checkpoint technical workflows succeeded (Unified [#388](https://github.com/anhkienk4-max/live-app-main/actions/runs/48014939755), [#389](https://github.com/anhkienk4-max/live-app-main/actions/runs/48014948346)). This is a pinned application source candidate, **not final release freeze**.
+
+- [Fast scoped parallel #1](https://github.com/anhkienk4-max/live-app-main/actions/runs/48012479163), harness `26097e62d4148391b439ad508738c8c12c122f69`: four independent jobs SUCCESS; combined/overnight scoped PASS, 17 lifecycle steps, 7200-second approved synthetic actual => 720000 VND, five locked payroll lines total 726200 VND, own payslip 726000 VND, six gallery cases, actual Exchange scheduler/concurrency and receipt-aware recovery scoped PASS, authenticated Swap browser job SUCCESS. Overall elapsed 13m25s. Artifacts 16147061426/16146257925/16146016975/16146351549; sanitized log and validator readback, raw ZIP not independently unpacked here.
+- [Isolated D matrix and WAN-disabled #1](https://github.com/anhkienk4-max/live-app-main/actions/runs/48014939906), harness `e5260ac042125cfffe0b5437a15670d03718286c`, artifact [16147850674](https://github.com/anhkienk4-max/live-app-main/actions/runs/48014939906/artifacts/16147850674), API digest `sha256:67f8b09a847a42c6a8312fcab62e862b95d7b78c986410869528b551f8ae0f9f` (metadata only). Job SUCCESS; source validator requires full 13-case D browser matrix, seven backend cases and WAN-disabled probe for Admin/Leader/Member, 4 remote HTTP503 responses each, zero browser media requests and sessions, anonymous401, official link and local capture/stop. D11 actual provider and real WAN still unaccepted. No duplicate WAN run needed; old queued #70 should be canceled by Owner, not #176.
+- [Owner-local canonical161 rehearsal](https://github.com/anhkienk4-max/live-app-main/issues/80#issuecomment-7489666939): reported actual 117+44=161, exact receipts, Auth cold start, seven nonempty business tables, scheduler catalog, RAM cleanup. Empty historical staffing/swap/payroll tables and paused cron limit scope; raw local receipt bytes not independently rehashed here. Do not repeat backup/restore.
+- Owner explicitly defers comparison to Strict #176 for now. Retain prior real scheduler #174 scoped PASS. No automatic waiver or promotion of full 06.04 or full 07.07. Original WAN exclusion decision and 66-item denominator remain unchanged.
+
 ## 2. Migration contract — review inventory only
 
 Source: [W4_HISTORICAL_UPGRADE_INVENTORY.json](docs/rc19/W4_HISTORICAL_UPGRADE_INVENTORY.json), validated by [historical plan helper](scripts/rc19-w4-historical-forward-plan.mjs). At the checkpoint above every one of the 44 inventory forward file Git blobs matches the exact tree. Original inventory status fields are historical offline evidence; do not relabel its receipt fields to imply Production execution.
@@ -88,11 +97,39 @@ Owner decision 06 Dec ICT ([#80](https://github.com/anhkienk4-max/live-app-main/
 
 Any unexpected ledger, identity, data, permission or release-source change is a hard stop. At partial migration failure, preserve actual ledger and diagnose against reviewed recovery; never blindly re-run the whole set or switch the old deployment. No automatic reverse migration or restore of retired RPC EXECUTE privileges.
 
-## 4. Recovery target decision
+## 4. Forward recovery source binding and stop procedure (review only)
 
-Receipt-aware canonical application `45284201f13cd13c1fa4e240df91c42a615d0580` passed [Swap Recovery 47667039051](https://github.com/anhkienk4-max/live-app-main/actions/runs/47667039051), artifact15995492686 (verified SHA256 12ec1f74464c287ac48ebbb1b6a48f44e71ae4af4acd58dba836468826c30443): 9 retired grants denied, 5 actual 42501 denials unchanged, 3 receipts, fresh GoTrue replay unchanged. Source candidate, not deployed recovery identity. The legacy deployment remains incompatible/unknown; never restore retired grants or blindly repoint alias. Prior strict same-fixture locked history 20-stage PASS remains scoped; new convergence must prove replay after lock on the same canonical160-compatible application. No repeat archive-only or old source recovery drills.
+Owner [decision 08 Dec](https://github.com/anhkienk4-max/live-app-main/issues/80#issuecomment-7505304475): prioritize receipt-aware forward recovery on schema161 rather than reconstructing the unknown legacy deployment source. Historical deployment provenance remains UNKNOWN; no blind rollback. The retained 160-era source `45284201f13cd13c1fa4e240df91c42a615d0580` remains historical evidence only.
 
-Before release, bind exact compatible recovery source/tree and immutable deployment identity to ledger state, prove Auth, receipt replay and nonempty staffing/attendance/reports/locked-payroll preservation; document operator and stop procedure. Historical deployment/source cannot be inferred from partial Vercel file lists or old CLI command logs. If exact historical source cannot be recovered, require Owner review of a separately verified forward-repair strategy; do not mark historical provenance PASS. Keep legacy deployment retained; never blind rollback after schema upgrade. See [Backup and G11 runbook](docs/releases/RC19_W4_PRODUCTION_BACKUP_AND_G11_RUNBOOK.md) for existing scope and canary window.
+### 4.1. Reviewed recovery candidate
+
+| Binding | Value / scope |
+| --- | --- |
+| Application source | `c16aeba59c50c03c42e7c02f5e4d0a554aab7bca` |
+| Git tree | `9d9535ee13b022f5753ef8354344a673b057460f` |
+| Forward ledger | 161 receipts, latest 20261207081441, subject to exact live 117 baseline verification |
+| Historical Auth/schema compatibility | Owner-local canonical161 scoped PASS (see §1.1) |
+| Receipt-aware authorization/replay | Fast #1 recovery scoped PASS, same application SHA; validator requires nine retired RPC denials, five authenticated SQLSTATE42501 denials, three receipts and distinct GoTrue replay unchanged |
+| Nonempty business and locked payroll | Fast #1 combined/overnight scoped PASS; separate fixtures, not proof of complete same-fixture strict recovery |
+| Recovery immutable deployment ID | NOT YET BOUND; no new deployment permitted before Owner GO |
+| Full 07.07 | PENDING remaining evidence and reviewed operational binding |
+
+This pins a candidate source/tree, not a deployment or a preapproved alternate binary. Do not use it as an automatic alias-switch target. If the release tree changes, re-evaluate compatibility and evidence scope; workflow-only changes may be reviewed by explicit Git tree diff, not assumed equivalent. Before release, Owner approves exact final source, recovery strategy, operator, stop conditions and the approved target; at authorized deployment bind immutable ID to actual source, ledger, provider and release provenance. A forward repair built after a failure requires its own reviewed compatible SHA, tests and explicit approval. Keep legacy deployments retained but do not restore retired EXECUTE grants or reverse migrations.
+
+### 4.2. Operator checklist and hard stops
+
+Owner designates the cutover/recovery operator and approval window before any write. No credentials or raw Production data in issues, chat or hosted test fixtures.
+
+| Trigger | Stop action | Evidence required before proceeding |
+| --- | --- | --- |
+| Baseline 117 differs, unknown receipt/hash, stale backup or unresolved data delta | Stop before merge/migration; preserve retained archives; read-only reconcile current state | Exact ledger + statement array parity, known October parent correction reconciliation, verified restore evidence and Owner-approved freshness |
+| Live Git deployment automation/hooks cannot be excluded | Stop before merge | Verify main project Git settings and hooks/queued builds; two unused projects to be disconnected only when authorized, retain project/deployment/domain/secret records |
+| Migration fails or only partially applies | Stop next migration and deployment; preserve actual ledger and logs; avoid replaying entire batch | Compare exact applied versions/statements and catalog, review bounded compatible forward repair and authorize it |
+| Deployment identity, DB target, Auth or WAN fail-closed differs | Do not promote candidate or reopen affected writes; maintain controlled maintenance state using approved operator procedure | Immutable build/deployment identity, actual target binding, role denials, flags and gateway/session checks |
+| Payroll, receipt/history, provider or scope regression | Stop affected operations and canary, preserve audit and readbacks; do not delete or alter historical records | Reconcile actual business state, reproduce on isolated candidate, prove repair on compatible schema, obtain Owner approval |
+| Recovery necessary after schema161 | Do not blindly switch alias to old deployment; do not restore retired grants or reverse migrations | Explicitly reviewed receipt-aware forward repair source/tree, fresh exact-CI and applicable runtime evidence, recovery deployment ID and verified ledger binding |
+
+Do not run the old backup example or create a duplicate archive. Actual preflight freshness, live automation guard, operator sign-off, remaining acceptance and explicit Owner GO are still pending. See [Backup and G11 runbook](docs/releases/RC19_W4_PRODUCTION_BACKUP_AND_G11_RUNBOOK.md) for the existing scope and canary window. No production mutation is authorized by this section.
 
 ## 5. Post-deploy evidence
 
