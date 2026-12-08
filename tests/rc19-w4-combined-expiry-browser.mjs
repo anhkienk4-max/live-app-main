@@ -164,7 +164,10 @@ async function inspectTerminal(page,item) {
   await safeBrowserCheck('DETAIL_EXPIRY_HISTORY', () => expect(modal.getByText(/(Expired|Hết hạn)\s*\/\s*(pending|accepted)\s*\/\s*cancelled/u)).toBeVisible())
   await safeBrowserCheck('DETAIL_SYSTEM_ACTOR', () => expect(modal.getByText(/\/ system$/u)).toBeVisible())
   await safeBrowserCheck('DETAIL_NO_ACTION', () => expect(modal.getByRole('button',{name:modalAction})).toHaveCount(0))
-  await safeBrowserCheck('DETAIL_CLOSE', () => modal.getByRole('button',{name:'Close',exact:true}).click())
+  const footerClose = modal.locator('[data-slot="dialog-footer"]').getByRole('button',{name:'Close',exact:true})
+  await safeBrowserCheck('DETAIL_CLOSE_UNIQUE', () => expect(footerClose).toHaveCount(1))
+  await safeBrowserCheck('DETAIL_CLOSE', () => footerClose.click())
+  await safeBrowserCheck('DETAIL_CLOSED', () => expect(modal).toBeHidden())
   return true
 }
 
