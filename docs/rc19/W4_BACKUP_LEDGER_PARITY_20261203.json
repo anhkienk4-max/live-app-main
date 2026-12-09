@@ -1,0 +1,51 @@
+{
+  "schema": "rc19-backup-current-source-ledger-parity/v1",
+  "recorded_at_utc": "2026-12-03T11:14:29.745151+00:00",
+  "status": "SCOPED_FULL_ROW_LEDGER_HASH_PARITY_PASS",
+  "project_ref": "egdjnpmoasarrttvhgds",
+  "production_observation": {
+    "database_name": "postgres",
+    "server_version_num": "170006",
+    "transaction_read_only": "on",
+    "receipts_count": 117,
+    "latest_receipt": "20261111200000",
+    "legacy_ledger_fingerprint": "dcd55f6c9c03f9154e97ca417e6ab2d6",
+    "full_row_json_sha256": "672a6123339ffca04f6c5c218b006cab4fedc8f94920e768988a5815cd479954"
+  },
+  "source_operation": "Supabase execute_sql; BEGIN READ ONLY; aggregate migration ledger count/max/legacy MD5/full-row JSON SHA256; COMMIT",
+  "receipt_path": "docs/rc19/W4_EXISTING_BACKUP_RESTORE_RECEIPT_20261203.json",
+  "receipt_sha256": "3e2b511616f9cf69e829719a84a3c5d8213a1866e5ea50ab10a5eb1512448c7e",
+  "receipt_bytes": 6687,
+  "restore_runtime_marker": "rc19-owner-archive-0NzAPN",
+  "restore_observed_at_utc": "2026-12-03T10:16:44.944Z",
+  "restore_drive_file_id": "1C9-DQFnh_aIHOOsl3GPpmMyoPxHVYaZ1",
+  "drive_parent_id": "168iIkmPqQOo3BHnWo7qUs6tBX9Zvo_gt",
+  "drive_receipt_readback": {
+    "bytes": 6687,
+    "sha256": "3e2b511616f9cf69e829719a84a3c5d8213a1866e5ea50ab10a5eb1512448c7e",
+    "parent_matches": true,
+    "shared": false,
+    "permission_roles": [
+      "user:owner"
+    ]
+  },
+  "comparison": {
+    "receipts_count_match": true,
+    "latest_receipt_match": true,
+    "legacy_fingerprint_match": true,
+    "full_row_json_sha256_match": true,
+    "hash_contract": "PostgreSQL jsonb_agg(to_jsonb(m) ORDER BY version)::text UTF8; null and statement array boundaries retained",
+    "full_row_ledger_hash_parity": true,
+    "raw_receipt_pair_exported": false
+  },
+  "limitations": [
+    "Current Production ledger is independently read-only observed; no historical 117-to-130 raw receipt pair was recovered",
+    "No comparison of historical business rows, original Storage object SHA256 or managed Auth runtime",
+    "No forward migrations, database rollback, retained deployment recovery or Production mutation executed"
+  ],
+  "full_05_20": false,
+  "full_07_07": false,
+  "full_recovery_gate_pass": false,
+  "credentials_included": false,
+  "production_mutation": false
+}

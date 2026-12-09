@@ -2,14 +2,13 @@
 
 <!-- GENERATED FILE. Do not edit. Source records are the JSON files in this directory. -->
 
-Generated at: 2026-10-20T16:56:31+00:00
+Generated at: 2026-12-08T08:10:18+00:00
 
 ## Repository
 
-- Branch: `fix/live-monitor-iframe-blocked-20261020`
-- HEAD: `3b75c03b77609307ad3eff4c58c642c22b46f0ef`
-- origin/main: `b96dcb6e1842e59f43170a1a8b15da712ee8a8e0`
-- Worktree: `C:/Users/KienNguyen/Downloads/KIEN ADA code/OPS LIVESTREAM PLATFORM/live-app-clean/.worktrees/rc17b-payroll`
+- Canonical source branch: `integration/rc19-w4-codex02`
+- Snapshot HEAD: `68f3db4b3b467c8ab4ac74815681189f89d8aced`
+- origin/main: `9b5f3889b243f9ee795e4466a18f24cd896c162f`
 - Base: `origin/main` at `73b1999ea07cbc227d1bd4052088cc6c6f4cc8e5`
 
 ## Hardening
@@ -21,10 +20,10 @@ Generated at: 2026-10-20T16:56:31+00:00
 
 ## Inventory
 
-- Routes: 56
-- Source files in tracked inventory roots: 742
-- Tests: 173
-- Migrations: 71
+- Routes: 96
+- Source files in tracked inventory roots: 1531
+- Tests: 360
+- Migrations: 163
 
 ## Modules
 
@@ -63,6 +62,7 @@ Generated at: 2026-10-20T16:56:31+00:00
 | BR-004 | different_filter_dimensions = AND |
 | BR-005 | confirmed_assignment > imported_staffing_label > unassigned |
 | BR-006 | frontend_hiding != authorization |
+| BR-008 | unapproved PASS deadline = source assignment segment start; Exchange deadline = earlier source/counterpart segment start; expiry never mutates roster; existing lead time and authorization guards remain mandatory |
 | BR-007 | backend_or_rpc_permission = authoritative |
 
 Update with `npm run memory:sync`; validate with `npm run memory:validate`.

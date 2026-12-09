@@ -1,3 +1,4 @@
+import { isAuthRetryableFetchError } from '@supabase/supabase-js'
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { requireSupabaseServerPublicConfig } from '@/lib/server/supabaseEnvironment'
@@ -100,13 +101,18 @@ export function createSessionUpdater(
       const client = createClient(request, response => {
         sessionResponse = withPrivateNoStore(response)
       })
-      const { data, error } = await client.auth.getClaims()
+      let claimsResult = await client.auth.getClaims()
+      if (claimsResult.error && isAuthRetryableFetchError(claimsResult.error)) {
+        claimsResult = await client.auth.getClaims()
+      }
+      const { data, error } = claimsResult
       const authenticated = !error
         && typeof data?.claims?.sub === 'string'
         && data.claims.sub.length > 0
 
       if (!authenticated) {
-        return createLoginRedirect(request, 'session_expired', sessionResponse)
+        const reason = error && isAuthRetryableFetchError(error) ? 'auth_unavailable' : 'session_expired'
+        return createLoginRedirect(request, reason, sessionResponse)
       }
 
       return sessionResponse

@@ -1,0 +1,33 @@
+name: RC19 W4 Isolated WAN-disabled D Matrix (No Deploy)
+
+on:
+  push:
+    branches:
+      - integration/rc19-w4-codex02
+    paths:
+      - .github/workflows/rc19-w4-wan-isolated.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rc19-w4-wan-isolated-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  wan:
+    name: Exact candidate D01-D11 and WAN-disabled
+    if: github.ref == 'refs/heads/integration/rc19-w4-codex02'
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@e5260ac042125cfffe0b5437a15670d03718286c
+    with:
+      harness_sha: e5260ac042125cfffe0b5437a15670d03718286c
+      application_sha: c16aeba59c50c03c42e7c02f5e4d0a554aab7bca
+      fast_scoped_parallel: true
+      diagnostic_only: true
+      strict_temporal_acceptance: false
+      run_browser_uat: true
+      diagnostic_browser_uat: true
+      diagnostic_realtime: false
+      wan_disabled_uat: true
+      targeted_batch: ''
+      browser_grep: 'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11'

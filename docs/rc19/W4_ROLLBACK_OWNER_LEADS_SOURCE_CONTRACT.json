@@ -1,0 +1,155 @@
+{
+  "schema": "rc19-rollback-client-source-contract/v1",
+  "retired_signatures": [
+    {
+      "name": "create_shift_swap_request",
+      "signature": "create_shift_swap_request(text,text,text,text,text,text,text)"
+    },
+    {
+      "name": "approve_shift_swap_request",
+      "signature": "approve_shift_swap_request(text,text)"
+    },
+    {
+      "name": "approve_shift_swap_request",
+      "signature": "approve_shift_swap_request(text,text,integer)"
+    },
+    {
+      "name": "respond_shift_swap_request",
+      "signature": "respond_shift_swap_request(text,text,text)"
+    },
+    {
+      "name": "respond_shift_swap_request",
+      "signature": "respond_shift_swap_request(text,text,text,integer)"
+    },
+    {
+      "name": "reject_shift_swap_request",
+      "signature": "reject_shift_swap_request(text,text)"
+    },
+    {
+      "name": "reject_shift_swap_request",
+      "signature": "reject_shift_swap_request(text,text,integer)"
+    },
+    {
+      "name": "cancel_own_shift_swap_request",
+      "signature": "cancel_own_shift_swap_request(text,text)"
+    },
+    {
+      "name": "cancel_own_shift_swap_request",
+      "signature": "cancel_own_shift_swap_request(text,text,integer)"
+    }
+  ],
+  "clients": [
+    {
+      "source_sha": "9b571c9869dfa453fb4a2d6de205ee492bdf0433",
+      "module_sha256": "130e3f46b9f125d9671b2e7d4794119b6b744663a1e29da3b21ff4533e7f4ac5",
+      "classification": "INCOMPATIBLE_RETIRED_MUTATIONS",
+      "rpc_calls": [
+        "approve_shift_swap_request",
+        "cancel_own_shift_swap_request",
+        "check_shift_swap_conflict",
+        "create_shift_swap_request",
+        "reject_shift_swap_request",
+        "respond_shift_swap_request"
+      ],
+      "retired_dependencies": [
+        "approve_shift_swap_request",
+        "cancel_own_shift_swap_request",
+        "create_shift_swap_request",
+        "reject_shift_swap_request",
+        "respond_shift_swap_request"
+      ],
+      "dynamic_rpc": false,
+      "scope": "static client module only; not deployed-tree identity or runtime compatibility",
+      "runtime_verified": false,
+      "exact_deployed_tree_verified": false
+    },
+    {
+      "source_sha": "fd87de94b2e1aaba52031efffaf0a177e58610e8",
+      "module_sha256": "130e3f46b9f125d9671b2e7d4794119b6b744663a1e29da3b21ff4533e7f4ac5",
+      "classification": "INCOMPATIBLE_RETIRED_MUTATIONS",
+      "rpc_calls": [
+        "approve_shift_swap_request",
+        "cancel_own_shift_swap_request",
+        "check_shift_swap_conflict",
+        "create_shift_swap_request",
+        "reject_shift_swap_request",
+        "respond_shift_swap_request"
+      ],
+      "retired_dependencies": [
+        "approve_shift_swap_request",
+        "cancel_own_shift_swap_request",
+        "create_shift_swap_request",
+        "reject_shift_swap_request",
+        "respond_shift_swap_request"
+      ],
+      "dynamic_rpc": false,
+      "scope": "static client module only; not deployed-tree identity or runtime compatibility",
+      "runtime_verified": false,
+      "exact_deployed_tree_verified": false
+    },
+    {
+      "source_sha": "72571ce5179d8e3977bccebd5669be97660ffcff",
+      "module_sha256": "130e3f46b9f125d9671b2e7d4794119b6b744663a1e29da3b21ff4533e7f4ac5",
+      "classification": "INCOMPATIBLE_RETIRED_MUTATIONS",
+      "rpc_calls": [
+        "approve_shift_swap_request",
+        "cancel_own_shift_swap_request",
+        "check_shift_swap_conflict",
+        "create_shift_swap_request",
+        "reject_shift_swap_request",
+        "respond_shift_swap_request"
+      ],
+      "retired_dependencies": [
+        "approve_shift_swap_request",
+        "cancel_own_shift_swap_request",
+        "create_shift_swap_request",
+        "reject_shift_swap_request",
+        "respond_shift_swap_request"
+      ],
+      "dynamic_rpc": false,
+      "scope": "static client module only; not deployed-tree identity or runtime compatibility",
+      "runtime_verified": false,
+      "exact_deployed_tree_verified": false
+    },
+    {
+      "source_sha": "e573b97b577d80dc9f9b9a801c851e5aa86cccbf",
+      "module_sha256": "130e3f46b9f125d9671b2e7d4794119b6b744663a1e29da3b21ff4533e7f4ac5",
+      "classification": "INCOMPATIBLE_RETIRED_MUTATIONS",
+      "rpc_calls": [
+        "approve_shift_swap_request",
+        "cancel_own_shift_swap_request",
+        "check_shift_swap_conflict",
+        "create_shift_swap_request",
+        "reject_shift_swap_request",
+        "respond_shift_swap_request"
+      ],
+      "retired_dependencies": [
+        "approve_shift_swap_request",
+        "cancel_own_shift_swap_request",
+        "create_shift_swap_request",
+        "reject_shift_swap_request",
+        "respond_shift_swap_request"
+      ],
+      "dynamic_rpc": false,
+      "scope": "static client module only; not deployed-tree identity or runtime compatibility",
+      "runtime_verified": false,
+      "exact_deployed_tree_verified": false
+    },
+    {
+      "source_sha": "9ddc4defcc137ecb327bdefe676263f49bfa9bd9",
+      "module_sha256": "fa05c0c8bfde6d8e4b8a2a6f8b55613eb5a1a09f43a776c05773b2da5d48c25b",
+      "classification": "RECEIPT_CLIENT_SOURCE_CANDIDATE",
+      "rpc_calls": [
+        "check_shift_swap_conflict",
+        "shift_swap_operation_v1"
+      ],
+      "retired_dependencies": [],
+      "dynamic_rpc": false,
+      "scope": "static client module only; not deployed-tree identity or runtime compatibility",
+      "runtime_verified": false,
+      "exact_deployed_tree_verified": false
+    }
+  ],
+  "full_07_07": false,
+  "permissions_changed": false
+}

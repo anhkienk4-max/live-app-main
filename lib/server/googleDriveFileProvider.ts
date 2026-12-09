@@ -1,11 +1,17 @@
 import 'server-only'
 
 import { Readable } from 'node:stream'
-import { google } from 'googleapis'
+import { google, type drive_v3 } from 'googleapis'
 
 import type { FileProviderMetadata, FileUploadInput, FileUploadResult } from '@/lib/files/fileProvider'
 import { sanitizeFileName } from '@/lib/files/fileValidation'
-import { createGoogleDriveAuth, GoogleDriveError, type GoogleDriveEnvironment, type GoogleDriveErrorCode } from '@/lib/server/googleDriveAuth'
+import {
+  createGoogleDriveAuth,
+  isSyntheticDriveAllowed,
+  GoogleDriveError,
+  type GoogleDriveEnvironment,
+  type GoogleDriveErrorCode,
+} from '@/lib/server/googleDriveAuth'
 import { DRIVE_FOLDER_MIME, normalizeGoogleDriveFileId, resolveGoogleDriveDestination, validateGoogleDriveFolder } from '@/lib/server/googleDriveDestination'
 import { CloudFolderRef } from '@/lib/storage/types'
 import { FolderCapableFileProvider } from '@/lib/storage/folderCapable'
@@ -33,7 +39,7 @@ type DriveFile = {
 }
 
 type DriveFilesResource = {
-  list(params: { q: string; spaces: string; fields: string; pageSize?: number; orderBy?: string; includeItemsFromAllDrives?: boolean; supportsAllDrives?: boolean }): Promise<{ data: { files?: DriveFile[] | null } }>
+  list(params: { q: string; spaces: string; fields: string; pageSize?: number; pageToken?: string; orderBy?: string; includeItemsFromAllDrives?: boolean; supportsAllDrives?: boolean }): Promise<{ data: { files?: DriveFile[] | null; nextPageToken?: string | null; incompleteSearch?: boolean | null } }>
   create(params: { requestBody: Record<string, unknown>; fields: string; media?: { mimeType: string; body: Readable }; supportsAllDrives?: boolean }): Promise<{ data: DriveFile }>
   get(params: { fileId: string; fields: string; supportsAllDrives?: boolean }): Promise<{ data: DriveFile }>
   get(params: { fileId: string; alt: 'media'; supportsAllDrives?: boolean }, options: { responseType: 'arraybuffer' }): Promise<{ data: ArrayBuffer }>
@@ -127,6 +133,9 @@ function toMetadata(file: DriveFile): FileProviderMetadata {
     size_bytes: toSize(file.size),
     parent_ids: file.parents ?? [],
     kind: file.mimeType === DRIVE_FOLDER_MIME ? 'folder' : 'file',
+    // Unknown provider metadata is not evidence that the file is active.
+    trashed: typeof file.trashed === 'boolean' ? file.trashed : undefined,
+    capabilities: file.capabilities ?? undefined,
     provider_metadata: {
       drive_file_id: id,
       parent_ids: file.parents ?? [],
@@ -137,16 +146,35 @@ function toMetadata(file: DriveFile): FileProviderMetadata {
   }
 }
 
+function validateSyntheticRootUrl(urlStr: string, env: GoogleDriveEnvironment): void {
+  if (!isSyntheticDriveAllowed(env)) {
+    throw new GoogleDriveError('GOOGLE_DRIVE_CONFIGURATION_ERROR', 'Synthetic Google Drive rootUrl is prohibited in production environments.')
+  }
+  let parsed: URL
+  try {
+    parsed = new URL(urlStr)
+  } catch {
+    throw new GoogleDriveError('GOOGLE_DRIVE_CONFIGURATION_ERROR', 'Invalid Google Drive rootUrl format.')
+  }
+  if (!['127.0.0.1', 'localhost'].includes(parsed.hostname)) {
+    throw new GoogleDriveError('GOOGLE_DRIVE_CONFIGURATION_ERROR', 'Synthetic Google Drive rootUrl is only permitted on loopback (127.0.0.1 or localhost).')
+  }
+}
+
 export function createGoogleDriveFileProvider(options: GoogleDriveOptions = {}): FolderCapableFileProvider {
   const env = options.env ?? process.env
   const rootFolderId = requiredRootFolderId(env)
+  if (env.GOOGLE_DRIVE_ROOT_URL) {
+    validateSyntheticRootUrl(env.GOOGLE_DRIVE_ROOT_URL, env)
+    google.options({ rootUrl: env.GOOGLE_DRIVE_ROOT_URL })
+  }
   const { auth, mode: authMode } = createGoogleDriveAuth(env)
   const retryDelayMs = options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS
   const drive = options.drive ?? (google.drive({
     version: 'v3',
     auth: auth as Parameters<typeof google.drive>[0]['auth'],
+    ...(env.GOOGLE_DRIVE_ROOT_URL ? { rootUrl: env.GOOGLE_DRIVE_ROOT_URL } : {}),
   }) as unknown as GoogleDriveClient)
-  const folderCache = new Map<string, string>()
 
   async function request<T>(operation: () => Promise<T>, fallback: GoogleDriveErrorCode): Promise<T> {
     let attempt = 0
@@ -162,25 +190,79 @@ export function createGoogleDriveFileProvider(options: GoogleDriveOptions = {}):
   }
 
   async function findChildFolder(parentId: string, name: string): Promise<string | undefined> {
-    const response = await request(
-      () => drive.files.list({
-        q: `'${queryName(parentId)}' in parents and name = '${queryName(name)}' and mimeType = '${DRIVE_FOLDER_MIME}' and trashed = false`,
-        spaces: 'drive',
-        fields: 'files(id,name,mimeType,parents,trashed)',
-        pageSize: 100,
-        orderBy: 'name,createdTime',
-        includeItemsFromAllDrives: true,
-        supportsAllDrives: true,
-      }),
-      'GOOGLE_DRIVE_UPLOAD_FAILED',
-    )
-    const matches = (response.data.files ?? [])
-      .filter(file => file.id && file.name === name && file.mimeType === DRIVE_FOLDER_MIME && file.trashed !== true)
-    if (matches.length > 1) {
-      folderCache.delete(`${parentId}\u0000${name}`)
-      throw new GoogleDriveError('GOOGLE_DRIVE_FOLDER_AMBIGUOUS')
+    const matches = new Set<string>()
+    const visitedTokens = new Set<string>()
+    let pageToken: string | undefined
+    // Drive can return partial/empty pages before the final page. A unique
+    // first-page match is not proof of uniqueness across the result set.
+    for (let page = 0; page < 100; page += 1) {
+      const response = await request(
+        () => drive.files.list({
+          q: `'${queryName(parentId)}' in parents and name = '${queryName(name)}' and mimeType = '${DRIVE_FOLDER_MIME}' and trashed = false`,
+          spaces: 'drive',
+          fields: 'nextPageToken,incompleteSearch,files(id,name,mimeType,parents,trashed)',
+          pageSize: 100,
+          ...(pageToken ? { pageToken } : {}),
+          orderBy: 'name,createdTime',
+          includeItemsFromAllDrives: true,
+          supportsAllDrives: true,
+        }),
+        'GOOGLE_DRIVE_UPLOAD_FAILED',
+      )
+      if (response.data.incompleteSearch === true) throw new GoogleDriveError('GOOGLE_DRIVE_RESPONSE_INVALID')
+      for (const file of response.data.files ?? []) {
+        if (file.name !== name || file.mimeType !== DRIVE_FOLDER_MIME || file.trashed === true) continue
+        if (!file.id || file.parents?.length !== 1 || file.parents[0] !== parentId) {
+          throw new GoogleDriveError('GOOGLE_DRIVE_RESPONSE_INVALID')
+        }
+        matches.add(file.id)
+        if (matches.size > 1) throw new GoogleDriveError('GOOGLE_DRIVE_FOLDER_AMBIGUOUS')
+      }
+      const next = response.data.nextPageToken
+      if (!next) return matches.values().next().value
+      if (visitedTokens.has(next)) throw new GoogleDriveError('GOOGLE_DRIVE_RESPONSE_INVALID')
+      visitedTokens.add(next)
+      pageToken = next
     }
-    return matches[0]?.id ?? undefined
+    throw new GoogleDriveError('GOOGLE_DRIVE_RESPONSE_INVALID')
+  }
+
+  async function resolveOrCreateUniqueFolder(parentId: string, name: string): Promise<string> {
+    const existing = await findChildFolder(parentId, name)
+    if (existing) {
+      await assertUnderRoot(existing)
+      return existing
+    }
+    let created: { data: DriveFile }
+    try {
+      // Folder create is not idempotent: a transient response can follow a
+      // committed write. Never blindly retry the same create.
+      created = await drive.files.create({
+        requestBody: { name, mimeType: DRIVE_FOLDER_MIME, parents: [parentId] },
+        fields: 'id,name,mimeType,parents,trashed',
+        supportsAllDrives: true,
+      })
+    } catch (error) {
+      const status = statusOf(error)
+      if (status !== 409 && !isTransient(error) && !isNetworkFailure(error)) {
+        throw toDriveError(error, 'GOOGLE_DRIVE_UPLOAD_FAILED')
+      }
+      const raced = await findChildFolder(parentId, name)
+      if (!raced) throw toDriveError(error, 'GOOGLE_DRIVE_UPLOAD_FAILED')
+      await assertUnderRoot(raced)
+      return raced
+    }
+    const createdId = fileId(created.data, 'GOOGLE_DRIVE_UPLOAD_FAILED')
+    if (created.data.name !== name || created.data.mimeType !== DRIVE_FOLDER_MIME
+      || created.data.trashed === true || created.data.parents?.length !== 1 || created.data.parents[0] !== parentId) {
+      throw new GoogleDriveError('GOOGLE_DRIVE_RESPONSE_INVALID')
+    }
+    // Even a successful create can race another successful create. Fail
+    // closed rather than select a winner or delete another user's folder.
+    const observed = await findChildFolder(parentId, name)
+    if (observed !== createdId) throw new GoogleDriveError('GOOGLE_DRIVE_RESPONSE_INVALID')
+    await assertUnderRoot(createdId)
+    return createdId
   }
 
   async function resolveFolderPath(logicalPath: string): Promise<string> {
@@ -188,38 +270,10 @@ export function createGoogleDriveFileProvider(options: GoogleDriveOptions = {}):
     if (segments.length === 0) throw new GoogleDriveError('GOOGLE_DRIVE_UPLOAD_FAILED')
     let parentId = rootFolderId
     for (const segment of segments) {
-      const cacheKey = `${parentId}\u0000${segment}`
-      // Cache only folders already proved unique by lookup or created by this provider.
-      // A lookup that later finds duplicates evicts the cached choice before failing.
-      const cached = folderCache.get(cacheKey)
-      if (cached) {
-        parentId = cached
-        continue
-      }
-      const existing = await findChildFolder(parentId, segment)
-      if (existing) {
-        folderCache.set(cacheKey, existing)
-        parentId = existing
-        continue
-      }
-      try {
-        const created = await request(
-          () => drive.files.create({
-            requestBody: { name: segment, mimeType: DRIVE_FOLDER_MIME, parents: [parentId] },
-            fields: 'id,name,mimeType,parents',
-            supportsAllDrives: true,
-          }),
-          'GOOGLE_DRIVE_UPLOAD_FAILED',
-        )
-        const createdId = fileId(created.data, 'GOOGLE_DRIVE_UPLOAD_FAILED')
-        folderCache.set(cacheKey, createdId)
-        parentId = createdId
-      } catch (error) {
-        const raced = await findChildFolder(parentId, segment)
-        if (!raced) throw toDriveError(error, 'GOOGLE_DRIVE_UPLOAD_FAILED')
-        folderCache.set(cacheKey, raced)
-        parentId = raced
-      }
+      await request(() => validateGoogleDriveFolder(drive, parentId), 'GOOGLE_DRIVE_FOLDER_NOT_FOUND')
+      // The shared Drive tree is mutable outside this process. Recheck
+      // uniqueness every time rather than trust a stale in-memory cache.
+      parentId = await resolveOrCreateUniqueFolder(parentId, segment)
     }
     return parentId
   }
@@ -231,6 +285,23 @@ export function createGoogleDriveFileProvider(options: GoogleDriveOptions = {}):
       'GOOGLE_DRIVE_FILE_NOT_FOUND',
     )
     return response.data
+  }
+
+  async function assertUnderRoot(folderId: string): Promise<void> {
+    let currentId = normalizeGoogleDriveFileId(folderId)
+    const visited = new Set<string>()
+    for (let depth = 0; depth < 32; depth += 1) {
+      if (currentId === rootFolderId) return
+      if (visited.has(currentId)) break
+      visited.add(currentId)
+      const folder = await driveFile(currentId, 'id,mimeType,trashed,parents')
+      if (folder.id !== currentId || folder.mimeType !== DRIVE_FOLDER_MIME || folder.trashed === true) {
+        throw new GoogleDriveError('GOOGLE_DRIVE_FOLDER_INVALID')
+      }
+      if (!folder.parents || folder.parents.length !== 1) break
+      currentId = normalizeGoogleDriveFileId(folder.parents[0])
+    }
+    throw new GoogleDriveError('GOOGLE_DRIVE_FOLDER_OUTSIDE_ROOT')
   }
 
   async function contentBuffer(content: FileUploadInput['content']): Promise<Buffer> {
@@ -255,30 +326,41 @@ export function createGoogleDriveFileProvider(options: GoogleDriveOptions = {}):
           throw new GoogleDriveError('GOOGLE_DRIVE_FOLDER_URL_INVALID')
         }
         await request(() => validateGoogleDriveFolder(drive, normalizedParentId), 'GOOGLE_DRIVE_FOLDER_NOT_FOUND')
+        await assertUnderRoot(normalizedParentId)
         parentId = normalizedParentId
       } else if (destination.custom) {
         await request(() => validateGoogleDriveFolder(drive, destination.folderId), 'GOOGLE_DRIVE_FOLDER_NOT_FOUND')
+        await assertUnderRoot(destination.folderId)
         parentId = destination.folderId
       } else {
         parentId = await resolveFolderPath(input.logical_path)
       }
+      const createOptions = env.GOOGLE_DRIVE_ROOT_URL ? { rootUrl: env.GOOGLE_DRIVE_ROOT_URL } : undefined
       const response = await request(
-        () => drive.files.create({
+        () => (drive.files.create as unknown as (
+          params: drive_v3.Params$Resource$Files$Create,
+          options?: unknown
+        ) => Promise<{ data: drive_v3.Schema$File }>)({
           requestBody: { name: sanitizeFileName(input.name), parents: [parentId] },
           media: { mimeType: input.mime_type, body: Readable.from([content]) },
           fields: 'id,name,mimeType,size,md5Checksum,parents,createdTime,modifiedTime,webViewLink,webContentLink',
           supportsAllDrives: true,
-        }),
+        }, createOptions),
         'GOOGLE_DRIVE_UPLOAD_FAILED',
       )
       const file = response.data
       const id = fileId(file, 'GOOGLE_DRIVE_UPLOAD_FAILED')
+      // A receipt with more than one parent does not establish the requested destination.
+      // Never persist a provider file under an unverified or ambiguous folder identity.
+      if (file.parents?.length !== 1 || file.parents[0] !== parentId) {
+        throw new GoogleDriveError('GOOGLE_DRIVE_UPLOAD_FAILED')
+      }
       return {
         asset: {
           id,
           provider: 'google_drive',
           external_file_id: id,
-          external_parent_id: file.parents?.[0] ?? parentId,
+          external_parent_id: parentId,
           name: file.name ?? sanitizeFileName(input.name),
           mime_type: file.mimeType ?? input.mime_type,
           size_bytes: toSize(file.size) ?? input.size_bytes,
@@ -304,7 +386,7 @@ export function createGoogleDriveFileProvider(options: GoogleDriveOptions = {}):
         () => drive.files.list({
           q: `'${id}' in parents and trashed = false`,
           spaces: 'drive',
-          fields: 'files(id,name,mimeType,size,md5Checksum,parents,createdTime,modifiedTime)',
+          fields: 'files(id,name,mimeType,size,md5Checksum,parents,createdTime,modifiedTime,trashed)',
           pageSize: 1000,
           orderBy: 'name,createdTime',
           includeItemsFromAllDrives: true,
@@ -315,7 +397,7 @@ export function createGoogleDriveFileProvider(options: GoogleDriveOptions = {}):
       return (response.data.files ?? []).map(file => toMetadata(file))
     },
     async getMetadata(externalFileId) {
-      return toMetadata(await driveFile(externalFileId, 'id,name,mimeType,size,md5Checksum,parents,createdTime,modifiedTime'))
+      return toMetadata(await driveFile(externalFileId, 'id,name,mimeType,size,md5Checksum,parents,createdTime,modifiedTime,trashed,capabilities(canAddChildren,canEdit)'))
     },
     async read(externalFileId) {
       const id = normalizeGoogleDriveFileId(externalFileId)
@@ -382,26 +464,10 @@ export function createGoogleDriveFileProvider(options: GoogleDriveOptions = {}):
     },
     async ensureFolder(parentId: string, name: string): Promise<CloudFolderRef> {
       const id = normalizeGoogleDriveFileId(parentId)
-      const existingId = await findChildFolder(id, name)
-      if (existingId) {
-        return { provider: 'google_drive', id: existingId, name, parentId: id }
-      }
-      try {
-        const created = await request(
-          () => drive.files.create({
-            requestBody: { name, mimeType: DRIVE_FOLDER_MIME, parents: [id] },
-            fields: 'id,name,mimeType,parents',
-            supportsAllDrives: true,
-          }),
-          'GOOGLE_DRIVE_UPLOAD_FAILED',
-        )
-        const createdId = fileId(created.data, 'GOOGLE_DRIVE_UPLOAD_FAILED')
-        return { provider: 'google_drive', id: createdId, name, parentId: id }
-      } catch (error) {
-        const after = await findChildFolder(id, name)
-        if (after) return { provider: 'google_drive', id: after, name, parentId: id }
-        throw toDriveError(error, 'GOOGLE_DRIVE_UPLOAD_FAILED')
-      }
+      await request(() => validateGoogleDriveFolder(drive, id), 'GOOGLE_DRIVE_FOLDER_NOT_FOUND')
+      await assertUnderRoot(id)
+      const folderId = await resolveOrCreateUniqueFolder(id, name)
+      return { provider: 'google_drive', id: folderId, name, parentId: id }
     },
   }
   return provider

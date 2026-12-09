@@ -1,0 +1,11 @@
+{
+  "mode": "strict-temporal-acceptance",
+  "strict_temporal_acceptance": true,
+  "reviewed": true,
+  "application_sha": "c16aeba59c50c03c42e7c02f5e4d0a554aab7bca",
+  "harness_sha": "02f34a52b3cb9f2f8cce7bbfb741f0621e1d9ff1",
+  "browser_uat_requested": false,
+  "targeted_batch": "",
+  "browser_grep": "",
+  "acceptance_id": "RC19-W4-STRICT-TEMPORAL-CRON-TIMESTAMP-RETRY-20261208"
+}

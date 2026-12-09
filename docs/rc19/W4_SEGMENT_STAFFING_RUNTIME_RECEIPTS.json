@@ -1,0 +1,457 @@
+{
+  "schema": "rc19-w4-segment-staffing-runtime-receipts/v1",
+  "scope": "Scoped GoTrue/PostgREST/PG17 RPC and independent persisted readback",
+  "full_checklist_closure": false,
+  "single_runtime_14_case_pass": false,
+  "credentials_included": false,
+  "business_backend_unchanged_between_runs": true,
+  "migration_sha256": {
+    "supabase/migrations/20261129140000_rc19_w4_segment_assignment_conflict.sql": "677dc55e104629d5f794f5c29949da90f1b81489dbc6bbe9717ec5dc4ecc71c9",
+    "supabase/migrations/20261129160000_rc19_w4_segment_staffing_lifecycle.sql": "823dafaccefe9f7c339155ff7bb2df6bece45ec0a9299e3802af8439abd3e813"
+  },
+  "runs": [
+    {
+      "run_id": 46279904083,
+      "artifact_id": 15318355116,
+      "evidence_url": "https://github.com/anhkienk4-max/live-app-main/actions/runs/46279904083/artifacts/15318355116",
+      "application_sha": "a77021531d78a6c48fc8ab895773259b711bd4c8",
+      "harness_sha": "87bf546b4c857f1bd3a4a5ceb69539c8fa3a6908",
+      "runtime_marker": "RC19_W4_APPLICATION_46279904083_1",
+      "postgres_identity": {
+        "db": "postgres",
+        "version": 170012
+      },
+      "module_sha256": "0a616c08d05b74028f74f59957ce19beebf15a01ac6ead41441f78383ff2450b",
+      "fixture": {
+        "shiftId": "352ae075-6586-45b2-9339-cca399b8b778",
+        "k01": "c078a190-57da-4643-a3f2-a4acd2218559",
+        "k02": "589d5d61-7c41-42f0-85a9-da2a30822a56",
+        "k03": "b56fd1b5-4c2b-4821-982f-3ef504950b09",
+        "overlapParentShiftId": "a6a6e2b1-b2d6-4a37-beee-2fb2d7a03880",
+        "overlapParentSegmentId": "b0d9bfab-8cc5-44da-84cc-53aa48628ce2"
+      },
+      "actors": {
+        "admin": {
+          "authUserId": "f5b29de9-946a-4761-8210-f80c532c594c",
+          "businessUserId": "tpay_c9825037568a4ad29c06083c"
+        },
+        "member": {
+          "authUserId": "1d388208-2380-4cb3-adfb-d84cad3d229c",
+          "businessUserId": "tpay_6bf2a032038d4283a38e8a22"
+        },
+        "second": {
+          "authUserId": "089cb489-ea70-407b-a3cb-d051d5442f10",
+          "businessUserId": "tpay_48555517e28445b6986529aa"
+        },
+        "third": {
+          "authUserId": "a222b14f-88fc-4a8a-b277-f39c747c983b",
+          "businessUserId": "tpay_52057bc5af3b4061942b1624"
+        },
+        "support": {
+          "authUserId": "b85dbc91-f2c3-4537-96df-408df5c16deb",
+          "businessUserId": "tpay_a413f3cec3644be18ca62262"
+        },
+        "wrongAgency": {
+          "authUserId": "70c35ce3-c9a6-42e8-878f-6ae43400dcd1",
+          "businessUserId": "tpay_355ba95122db4c918e2adc06"
+        },
+        "wrongBrandLeader": {
+          "authUserId": "d9365309-7bdb-4555-9ac9-4688e6931c6e",
+          "businessUserId": "tpay_d82cf0d891d243458b6da4d3"
+        }
+      },
+      "cases": [
+        {
+          "id": "SEG-01",
+          "status": "PASS",
+          "evidence": [
+            {
+              "id": "687f116b-bf5e-4b3b-9334-c8094db22526",
+              "shift_id": "352ae075-6586-45b2-9339-cca399b8b778",
+              "staffing_segment_id": "b56fd1b5-4c2b-4821-982f-3ef504950b09",
+              "user_id": "tpay_6bf2a032038d4283a38e8a22",
+              "operational_role": "host",
+              "status": "pending",
+              "version": 1
+            },
+            {
+              "id": "9a6f8caf-7f83-4736-a3e4-8db315916385",
+              "shift_id": "352ae075-6586-45b2-9339-cca399b8b778",
+              "staffing_segment_id": "c078a190-57da-4643-a3f2-a4acd2218559",
+              "user_id": "tpay_6bf2a032038d4283a38e8a22",
+              "operational_role": "host",
+              "status": "pending",
+              "version": 1
+            }
+          ]
+        },
+        {
+          "id": "SEG-02",
+          "status": "PASS",
+          "evidence": {
+            "code": "23505",
+            "message": "ALREADY_REGISTERED"
+          }
+        },
+        {
+          "id": "SEG-03",
+          "status": "FAIL",
+          "error": "ASSERTION_FAILED",
+          "diagnostic": {
+            "kind": "AssertionError",
+            "expected": null,
+            "actual": null,
+            "operator": "strictEqual",
+            "module_line": 118
+          }
+        },
+        {
+          "id": "SEG-APPROVE",
+          "status": "PASS",
+          "evidence": [
+            {
+              "id": "687f116b-bf5e-4b3b-9334-c8094db22526",
+              "shift_id": "352ae075-6586-45b2-9339-cca399b8b778",
+              "staffing_segment_id": "b56fd1b5-4c2b-4821-982f-3ef504950b09",
+              "user_id": "tpay_6bf2a032038d4283a38e8a22",
+              "operational_role": "host",
+              "status": "approved",
+              "version": 2
+            },
+            {
+              "id": "9a6f8caf-7f83-4736-a3e4-8db315916385",
+              "shift_id": "352ae075-6586-45b2-9339-cca399b8b778",
+              "staffing_segment_id": "c078a190-57da-4643-a3f2-a4acd2218559",
+              "user_id": "tpay_6bf2a032038d4283a38e8a22",
+              "operational_role": "host",
+              "status": "approved",
+              "version": 2
+            }
+          ]
+        },
+        {
+          "id": "SEG-04",
+          "status": "PASS",
+          "evidence": {
+            "code": "P0001"
+          }
+        },
+        {
+          "id": "SEG-05-AGENCY",
+          "status": "PASS",
+          "evidence": {
+            "code": "42501"
+          }
+        },
+        {
+          "id": "SEG-05-BRAND",
+          "status": "PASS",
+          "evidence": {
+            "code": "42501"
+          }
+        },
+        {
+          "id": "SEG-06",
+          "status": "PASS",
+          "evidence": {
+            "responses": [
+              {
+                "code": "OK"
+              },
+              {
+                "code": "P0001"
+              }
+            ],
+            "persisted": [
+              {
+                "id": "5e5d1cf7-8e4c-456c-848a-74e6df241610",
+                "shift_id": "352ae075-6586-45b2-9339-cca399b8b778",
+                "staffing_segment_id": "589d5d61-7c41-42f0-85a9-da2a30822a56",
+                "user_id": "tpay_48555517e28445b6986529aa",
+                "operational_role": "host",
+                "status": "manually_assigned",
+                "version": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "SEG-07",
+          "status": "PASS",
+          "evidence": {
+            "code": "P0001"
+          }
+        },
+        {
+          "id": "SEG-08",
+          "status": "FAIL",
+          "error": "RPC_FAILED:P0001",
+          "diagnostic": {
+            "kind": "Error",
+            "expected": null,
+            "actual": null,
+            "operator": null,
+            "module_line": 58
+          }
+        },
+        {
+          "id": "SEG-REASSIGN",
+          "status": "FAIL",
+          "error": "ASSERTION_FAILED",
+          "diagnostic": {
+            "kind": "AssertionError",
+            "expected": 1,
+            "actual": 2,
+            "operator": "strictEqual",
+            "module_line": 165
+          }
+        },
+        {
+          "id": "SEG-09",
+          "status": "PASS",
+          "evidence": {
+            "fingerprint": "ac37f658b6013bbecea4948181431f35e8d5122c95bd8bc232ea4ce57de0e0f0"
+          }
+        },
+        {
+          "id": "SEG-CANDIDATE",
+          "status": "FAIL",
+          "error": "ASSERTION_FAILED",
+          "diagnostic": {
+            "kind": "AssertionError",
+            "expected": "available",
+            "actual": null,
+            "operator": "strictEqual",
+            "module_line": 177
+          }
+        },
+        {
+          "id": "SEG-10",
+          "status": "PASS",
+          "evidence": {
+            "persisted": {
+              "id": "80ff3df0-745b-422e-a412-bb5952865d9f",
+              "user_id": "tpay_52057bc5af3b4061942b1624",
+              "staffing_segment_id": null,
+              "status": "pending"
+            },
+            "denial": {
+              "code": "23505",
+              "message": "ALREADY_REGISTERED"
+            }
+          }
+        }
+      ],
+      "fixture_prerequisites": []
+    },
+    {
+      "run_id": 46280587442,
+      "artifact_id": 15318291083,
+      "evidence_url": "https://github.com/anhkienk4-max/live-app-main/actions/runs/46280587442/artifacts/15318291083",
+      "application_sha": "77f05a1e0d6a5ee2e010ac070d3e6d538e8adcdb",
+      "harness_sha": "dd971e0e1a98b6982f5a08b870293050342bebc1",
+      "runtime_marker": "RC19_W4_APPLICATION_46280587442_1",
+      "postgres_identity": {
+        "db": "postgres",
+        "version": 170012
+      },
+      "module_sha256": "d64dea5b955e41cc5f4d1af2ff190ce3aab256bef329a17fee07201c2cbd8ac7",
+      "fixture": {
+        "shiftId": "1e9002fa-8208-42f1-97bf-929d768259a5",
+        "k01": "c89468d6-dc43-4adb-a4c1-78d3df6d6085",
+        "k02": "9491a5a3-6b41-4f58-baaf-5081345018cb",
+        "k03": "e3740bcb-17e4-4b11-9fcc-58e2d44b9fd5",
+        "overlapParentShiftId": "3d84ed87-8694-462f-845c-de0b25d720b4",
+        "overlapParentSegmentId": "d11a7339-368a-4d62-971c-7aac1bf52678"
+      },
+      "actors": {
+        "admin": {
+          "authUserId": "8e9829ac-158f-459f-a883-a49d1ac25d38",
+          "businessUserId": "tpay_ecae160490d0478ba7cd3b14"
+        },
+        "member": {
+          "authUserId": "02746a75-7696-4486-9dd2-bd72e19b6ad4",
+          "businessUserId": "tpay_2c0a97f507f545fcbb447396"
+        },
+        "second": {
+          "authUserId": "d51e6f93-c7a4-4b81-b00b-d62da71562ac",
+          "businessUserId": "tpay_5ee2f882d33c4bd3a2002a41"
+        },
+        "third": {
+          "authUserId": "33525e7f-dba6-42a4-b82a-4857039b89b4",
+          "businessUserId": "tpay_80eddadce9de461e9f88adde"
+        },
+        "support": {
+          "authUserId": "abea1dd1-4e38-4159-bf45-85a6e1a1bfb5",
+          "businessUserId": "tpay_c2499e61573946f882cb6b7b"
+        },
+        "wrongAgency": {
+          "authUserId": "9c9978de-601f-47c8-aa69-fe7d8ad8db62",
+          "businessUserId": "tpay_f72f50df0299470d8df0fcb6"
+        },
+        "wrongBrandLeader": {
+          "authUserId": "13408a68-9f5a-4549-9c69-bd22be45f607",
+          "businessUserId": "tpay_992f535698c84f9486e7f4e7"
+        }
+      },
+      "cases": [
+        {
+          "id": "SEG-03",
+          "status": "PASS",
+          "evidence": {
+            "invalidSegmentCreation": {
+              "code": "23P01",
+              "message": "STAFFING_SEGMENTS_OVERLAP"
+            },
+            "crossParentDenial": {
+              "code": "P0001",
+              "message": "SHIFT_CONFLICT"
+            }
+          }
+        },
+        {
+          "id": "SEG-08",
+          "status": "PASS",
+          "evidence": {
+            "lockedDenial": {
+              "code": "P0001",
+              "message": "CANCELLATION_CLOSED"
+            },
+            "managerRemovedSupportId": "596fa829-ffdf-4523-9e81-f0cf1951be56",
+            "after": [
+              {
+                "id": "07e0fa47-ba56-4eb8-9641-8a43f5c9454c",
+                "shift_id": "1e9002fa-8208-42f1-97bf-929d768259a5",
+                "staffing_segment_id": "c89468d6-dc43-4adb-a4c1-78d3df6d6085",
+                "user_id": "tpay_2c0a97f507f545fcbb447396",
+                "operational_role": "host",
+                "status": "cancelled",
+                "version": 3
+              },
+              {
+                "id": "0b5f5403-95b3-4184-96b4-16bdae00e924",
+                "shift_id": "1e9002fa-8208-42f1-97bf-929d768259a5",
+                "staffing_segment_id": "9491a5a3-6b41-4f58-baaf-5081345018cb",
+                "user_id": "tpay_c2499e61573946f882cb6b7b",
+                "operational_role": "support",
+                "status": "manually_assigned",
+                "version": 1
+              },
+              {
+                "id": "596fa829-ffdf-4523-9e81-f0cf1951be56",
+                "shift_id": "1e9002fa-8208-42f1-97bf-929d768259a5",
+                "staffing_segment_id": "c89468d6-dc43-4adb-a4c1-78d3df6d6085",
+                "user_id": "tpay_c2499e61573946f882cb6b7b",
+                "operational_role": "support",
+                "status": "removed",
+                "version": 2
+              },
+              {
+                "id": "5b59feb9-d7a1-4b60-9320-b21b8ef724d3",
+                "shift_id": "7a7ccf86-2f47-4c78-9928-7cabf09193f0",
+                "staffing_segment_id": "30c72acd-0e21-4d85-b6c6-cf0026ecfc13",
+                "user_id": "tpay_2c0a97f507f545fcbb447396",
+                "operational_role": "host",
+                "status": "manually_assigned",
+                "version": 1
+              },
+              {
+                "id": "6aee4a6a-131d-4970-adb9-d78c48964953",
+                "shift_id": "1e9002fa-8208-42f1-97bf-929d768259a5",
+                "staffing_segment_id": "e3740bcb-17e4-4b11-9fcc-58e2d44b9fd5",
+                "user_id": "tpay_c2499e61573946f882cb6b7b",
+                "operational_role": "support",
+                "status": "manually_assigned",
+                "version": 1
+              },
+              {
+                "id": "6f6737f6-f18a-4b17-a4e7-020becbf9d54",
+                "shift_id": "1e9002fa-8208-42f1-97bf-929d768259a5",
+                "staffing_segment_id": "e3740bcb-17e4-4b11-9fcc-58e2d44b9fd5",
+                "user_id": "tpay_2c0a97f507f545fcbb447396",
+                "operational_role": "host",
+                "status": "approved",
+                "version": 2
+              },
+              {
+                "id": "fd037622-d46b-4214-bae6-a1f7be4ebe32",
+                "shift_id": "1e9002fa-8208-42f1-97bf-929d768259a5",
+                "staffing_segment_id": "9491a5a3-6b41-4f58-baaf-5081345018cb",
+                "user_id": "tpay_5ee2f882d33c4bd3a2002a41",
+                "operational_role": "host",
+                "status": "manually_assigned",
+                "version": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "SEG-REASSIGN",
+          "status": "PASS",
+          "evidence": {
+            "replacementId": "075036f1-2946-4a24-b08e-22c9f11edf36",
+            "old": "fd037622-d46b-4214-bae6-a1f7be4ebe32",
+            "active": [
+              {
+                "id": "75938129-60fa-4e97-b1ff-c954929bab83",
+                "shift_id": "1e9002fa-8208-42f1-97bf-929d768259a5",
+                "staffing_segment_id": "9491a5a3-6b41-4f58-baaf-5081345018cb",
+                "user_id": "tpay_2c0a97f507f545fcbb447396",
+                "operational_role": "host",
+                "status": "manually_assigned",
+                "version": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "SEG-CANDIDATE",
+          "status": "PASS",
+          "evidence": {
+            "item": {
+              "user_id": "tpay_2c0a97f507f545fcbb447396",
+              "availability": "available"
+            },
+            "total": 1
+          }
+        }
+      ],
+      "fixture_prerequisites": [
+        {
+          "id": "SEG-01",
+          "status": "PASS"
+        },
+        {
+          "id": "SEG-APPROVE",
+          "status": "PASS"
+        },
+        {
+          "id": "SEG-06",
+          "status": "PASS"
+        }
+      ]
+    }
+  ],
+  "passing_case_evidence": {
+    "SEG-01": 46279904083,
+    "SEG-02": 46279904083,
+    "SEG-APPROVE": 46279904083,
+    "SEG-04": 46279904083,
+    "SEG-05-AGENCY": 46279904083,
+    "SEG-05-BRAND": 46279904083,
+    "SEG-06": 46279904083,
+    "SEG-07": 46279904083,
+    "SEG-09": 46279904083,
+    "SEG-10": 46279904083,
+    "SEG-03": 46280587442,
+    "SEG-08": 46280587442,
+    "SEG-REASSIGN": 46280587442,
+    "SEG-CANDIDATE": 46280587442
+  },
+  "limitations": [
+    "The initial run has four preserved failures; its ten passing cases are not recast as a green run.",
+    "The retry executes only four failed criteria; registration/approval/concurrency are required isolated fixture prerequisites.",
+    "Historical control uses explicitly synthetic attendance/photo receipts; no normal provider-capture or Google Drive G11 claim.",
+    "No Production, final release gate or Master checklist promotion is implied."
+  ]
+}

@@ -19,8 +19,13 @@ const configuredEnv = {
   ONEDRIVE_TENANT_ID: 'tenant-secret',
 }
 
-const admin = { id: 'admin-auth', systemPermission: 'admin' as const }
+const admin = { id: 'admin-auth', systemPermission: 'admin' as const, businessUserId: 'business-admin' }
+const adminRow = {
+  id: admin.businessUserId, auth_user_id: admin.id, system_permission: 'admin',
+  status: 'active', account_status: 'active', archived_at: null, deleted_at: null,
+}
 const leader = { id: 'leader-auth', systemPermission: 'leader' as const, businessUserId: 'business-2' }
+const member = { id: 'member-auth', systemPermission: 'member' as const, businessUserId: 'business-3' }
 
 function request() {
   return new Request('https://preview.example.test/api/internal/file-provider-diagnostics')
@@ -31,7 +36,9 @@ function handlerFor(
   resolveUser: Parameters<typeof createFileProviderDiagnosticsGetHandler>[0]['resolveUser'] = async () => admin,
   googleDriveHealthCheck: Parameters<typeof createFileProviderDiagnosticsGetHandler>[0]['googleDriveHealthCheck'] = async () => ({ root_readable: true, root_can_add_children: true }),
 ) {
-  return createFileProviderDiagnosticsGetHandler({ env, resolveUser, googleDriveHealthCheck })
+  return createFileProviderDiagnosticsGetHandler({ env, resolveUser, googleDriveHealthCheck,
+    readServerBusinessUser: async id => id === admin.businessUserId ? adminRow : null,
+  })
 }
 
 test('diagnostics require authentication and admin permission', async () => {
@@ -45,15 +52,17 @@ test('diagnostics require authentication and admin permission', async () => {
     business_user_mapped: false,
   })
 
-  const unauthorized = await handlerFor(configuredEnv, async () => leader)(request())
-  assert.equal(unauthorized.status, 403)
-  assert.deepEqual(await unauthorized.json(), {
-    supabase_url_present: false,
-    supabase_anon_key_present: false,
-    auth_cookie_present: false,
-    authenticated_user_resolved: true,
-    business_user_mapped: true,
-  })
+  for (const actor of [leader, member]) {
+    const unauthorized = await handlerFor(configuredEnv, async () => actor)(request())
+    assert.equal(unauthorized.status, 403)
+    assert.deepEqual(await unauthorized.json(), {
+      supabase_url_present: false,
+      supabase_anon_key_present: false,
+      auth_cookie_present: false,
+      authenticated_user_resolved: true,
+      business_user_mapped: true,
+    })
+  }
   assert.equal((await handlerFor()(request())).status, 200)
 })
 
@@ -94,6 +103,126 @@ test('diagnostics expose only safe provider presence booleans and no-store respo
     tenant_id_present: true,
     configured: true,
   })
+  assert.deepEqual(body.supabase, {
+    public_project_ref: null,
+    server_project_ref: null,
+    targets_match: false,
+    production_uat_ready: false,
+    staging_preview_ready: false,
+    production_target_detected: false,
+    anon_key_present: false,
+    server_secret_present: false,
+    validation_error: 'ENV_SUPABASE_CONFIG_REQUIRED',
+    deployment_commit_sha: null,
+    server_binding_readback: 'not_run',
+  })
+})
+
+test('admin diagnostics prove a staging Preview target without exposing URLs or credentials', async () => {
+  const env = {
+    ...configuredEnv,
+    NODE_ENV: 'production',
+    VERCEL: '1',
+    VERCEL_ENV: 'preview',
+    VERCEL_TARGET_ENV: 'preview',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://amagnzebmmuqiptmrjmc.supabase.co',
+    SUPABASE_URL: 'https://amagnzebmmuqiptmrjmc.supabase.co',
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: 'staging-anon-secret',
+    SUPABASE_SECRET_KEY: 'staging-service-secret',
+  }
+  const body = await (await handlerFor(env)(request())).json() as { supabase: Record<string, unknown> }
+  const serialized = JSON.stringify(body)
+
+  assert.deepEqual(body.supabase, {
+    public_project_ref: 'amagnzebmmuqiptmrjmc',
+    server_project_ref: 'amagnzebmmuqiptmrjmc',
+    targets_match: true,
+    production_uat_ready: false,
+    staging_preview_ready: true,
+    production_target_detected: false,
+    anon_key_present: true,
+    server_secret_present: true,
+    validation_error: null,
+    deployment_commit_sha: null,
+    server_binding_readback: 'verified',
+  })
+  for (const secret of [env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, env.SUPABASE_SECRET_KEY]) {
+    assert.equal(serialized.includes(secret), false)
+  }
+})
+
+test('admin diagnostics attest only the matching Production target and sanitized deployed SHA', async () => {
+  const env = {
+    ...configuredEnv,
+    NODE_ENV: 'production',
+    VERCEL: '1',
+    VERCEL_ENV: 'production',
+    VERCEL_TARGET_ENV: 'production',
+    VERCEL_GIT_COMMIT_SHA: 'a'.repeat(40),
+    NEXT_PUBLIC_SUPABASE_URL: 'https://egdjnpmoasarrttvhgds.supabase.co',
+    SUPABASE_URL: 'https://egdjnpmoasarrttvhgds.supabase.co',
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: 'production-anon-secret',
+    SUPABASE_SECRET_KEY: 'production-server-secret',
+  }
+  const body = await (await handlerFor(env)(request())).json() as { supabase: Record<string, unknown> }
+  const serialized = JSON.stringify(body)
+
+  assert.deepEqual(body.supabase, {
+    public_project_ref: 'egdjnpmoasarrttvhgds',
+    server_project_ref: 'egdjnpmoasarrttvhgds',
+    targets_match: true,
+    production_uat_ready: true,
+    staging_preview_ready: false,
+    production_target_detected: true,
+    anon_key_present: true,
+    server_secret_present: true,
+    validation_error: null,
+    deployment_commit_sha: 'a'.repeat(40),
+    server_binding_readback: 'verified',
+  })
+  assert.equal(serialized.includes(env.NEXT_PUBLIC_SUPABASE_URL), false)
+  assert.equal(serialized.includes(env.NEXT_PUBLIC_SUPABASE_ANON_KEY), false)
+  assert.equal(serialized.includes(env.SUPABASE_SECRET_KEY), false)
+})
+
+test('admin diagnostics fail closed when Preview server target is Production', async () => {
+  const env = {
+    ...configuredEnv,
+    NODE_ENV: 'production',
+    VERCEL: '1',
+    VERCEL_ENV: 'preview',
+    VERCEL_TARGET_ENV: 'preview',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://amagnzebmmuqiptmrjmc.supabase.co',
+    SUPABASE_URL: 'https://egdjnpmoasarrttvhgds.supabase.co',
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: 'staging-anon-secret',
+    SUPABASE_SECRET_KEY: 'production-secret',
+  }
+  const body = await (await handlerFor(env)(request())).json() as { supabase: Record<string, unknown> }
+
+  assert.equal(body.supabase.targets_match, false)
+  assert.equal(body.supabase.staging_preview_ready, false)
+  assert.equal(body.supabase.production_target_detected, true)
+  assert.equal(body.supabase.validation_error, 'ENV_PRODUCTION_TARGET_FORBIDDEN')
+})
+
+test('admin diagnostics preserve invalid whitespace server overrides instead of reporting a matching target', async () => {
+  const env = {
+    ...configuredEnv,
+    NODE_ENV: 'production',
+    VERCEL: '1',
+    VERCEL_ENV: 'preview',
+    VERCEL_TARGET_ENV: 'preview',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://amagnzebmmuqiptmrjmc.supabase.co',
+    SUPABASE_URL: '   ',
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: 'staging-anon-secret',
+    SUPABASE_SECRET_KEY: 'staging-service-secret',
+  }
+  const body = await (await handlerFor(env)(request())).json() as { supabase: Record<string, unknown> }
+
+  assert.equal(body.supabase.server_project_ref, null)
+  assert.equal(body.supabase.targets_match, false)
+  assert.equal(body.supabase.staging_preview_ready, false)
+  assert.equal(body.supabase.validation_error, 'ENV_SUPABASE_URL_INVALID')
 })
 
 test('auth diagnostics expose only booleans and never cookie or Supabase values', async () => {
@@ -161,4 +290,55 @@ test('registry diagnostics match the existing provider registry availability', a
   assert.equal(body.registry.default_provider, registry.defaultProviderName)
   assert.equal(body.registry.google_drive_available, availability.google_drive)
   assert.equal(body.registry.onedrive_available, availability.onedrive)
+})
+
+test('configured Production is not ready without exact server database readback', async () => {
+  const env = {
+    ...configuredEnv, VERCEL: '1', VERCEL_ENV: 'production', VERCEL_TARGET_ENV: 'production',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://egdjnpmoasarrttvhgds.supabase.co',
+    SUPABASE_URL: 'https://egdjnpmoasarrttvhgds.supabase.co',
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon-fixture', SUPABASE_SECRET_KEY: 'secret-fixture',
+  }
+  for (const row of [null, { ...adminRow, auth_user_id: 'foreign-auth' },
+    { ...adminRow, id: 'foreign-business' }, { ...adminRow, system_permission: 'leader' },
+    { ...adminRow, status: 'inactive' }, { ...adminRow, account_status: 'disabled' },
+    { ...adminRow, archived_at: '2026-11-01' }, { ...adminRow, deleted_at: '2026-11-01' }]) {
+    const response = await createFileProviderDiagnosticsGetHandler({
+      env, resolveUser: async () => admin,
+      googleDriveHealthCheck: async () => ({}),
+      readServerBusinessUser: async id => { assert.equal(id, admin.businessUserId); return row },
+    })(request())
+    const body = await response.json()
+    assert.equal(body.supabase.targets_match, true)
+    assert.equal(body.supabase.production_uat_ready, false)
+    assert.equal(body.supabase.server_binding_readback, 'mismatch')
+    assert.equal(response.headers.get('Cache-Control'), 'no-store')
+    assert.equal(JSON.stringify(body).includes(admin.businessUserId), false)
+    assert.equal(JSON.stringify(body).includes(admin.id), false)
+  }
+  const response = await createFileProviderDiagnosticsGetHandler({
+    env, resolveUser: async () => admin,
+    googleDriveHealthCheck: async () => ({}),
+    readServerBusinessUser: async () => { throw new Error('private-provider-secret') },
+  })(request())
+  const body = await response.json()
+  assert.equal(body.supabase.production_uat_ready, false)
+  assert.equal(body.supabase.server_binding_readback, 'unavailable')
+  assert.equal(JSON.stringify(body).includes('private-provider-secret'), false)
+})
+
+test('server binding probe does not run for denied actors or invalid configuration', async () => {
+  let reads = 0
+  const readServerBusinessUser = async () => { reads++; return adminRow }
+  const unauthorized = await createFileProviderDiagnosticsGetHandler({
+    env: configuredEnv, resolveUser: async () => member, readServerBusinessUser,
+  })(request())
+  assert.equal(unauthorized.status, 403)
+  const unconfigured = await createFileProviderDiagnosticsGetHandler({
+    env: configuredEnv, resolveUser: async () => admin, readServerBusinessUser,
+    googleDriveHealthCheck: async () => ({}),
+  })(request())
+  const body = await unconfigured.json()
+  assert.equal(body.supabase.server_binding_readback, 'not_run')
+  assert.equal(reads, 0)
 })

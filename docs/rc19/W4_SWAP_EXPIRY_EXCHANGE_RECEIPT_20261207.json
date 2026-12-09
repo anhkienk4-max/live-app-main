@@ -1,0 +1,126 @@
+{
+  "scope": "exchange-only-diagnostic",
+  "schema": "rc19-w4-expiry-runtime/v1",
+  "status": "SCOPED_PASS",
+  "module_sha256": "2d8014277f9d8437d025d0b3233d991956f65a4b419a10b5f31b7516ed734e3e",
+  "credentials_included": false,
+  "production_authorized": false,
+  "full_06_04": false,
+  "application_sha": "462fc5bfecef51efd86e9ce56eb638251a0441e8",
+  "runtime_marker": "RC19_W4_APPLICATION_47783480641_1",
+  "fixture_sha256": "e031c9aff2d2653c1257f6756040a9a9d0534284da3c37fae62137d46f557559",
+  "scheduler_acl": {
+    "anon": false,
+    "authenticated": false,
+    "service_role": false
+  },
+  "runtime_role_limits": [
+    {
+      "rolname": "anon",
+      "transaction_limits": [
+        "statement_timeout=3s"
+      ]
+    },
+    {
+      "rolname": "authenticated",
+      "transaction_limits": [
+        "statement_timeout=8s"
+      ]
+    },
+    {
+      "rolname": "authenticator",
+      "transaction_limits": [
+        "statement_timeout=8s",
+        "lock_timeout=8s"
+      ]
+    }
+  ],
+  "scheduled_deadlines": [
+    {
+      "mode": "exchange",
+      "deadline_at": "2026-12-07T08:55:00.000Z",
+      "request_id": "6e81be22-8e27-434c-ae26-f18ce67a2bdd"
+    }
+  ],
+  "cases": [
+    {
+      "status": "SCOPED_PASS",
+      "mode": "exchange",
+      "request_id": "6e81be22-8e27-434c-ae26-f18ce67a2bdd",
+      "source_registration_id": "08a9fe90-593d-4bcb-8a13-a6e33979c09b",
+      "counterpart_registration_id": "d658453d-b867-456d-ab48-80fbf7abb27e",
+      "deadline_at": "2026-12-07T08:55:00+00:00",
+      "expired_at": "2026-12-07T08:55:00.022411+00:00",
+      "before_status": "accepted",
+      "before_version": 3,
+      "before_observed_at": "2026-12-07T08:54:40.344876+00:00",
+      "after_status": "cancelled",
+      "after_version": 4,
+      "system_event_count": 1,
+      "system_audit": {
+        "actor_auth_user_id": null,
+        "actor_business_user_id": null,
+        "source": "system",
+        "old_status": "accepted",
+        "new_status": "cancelled",
+        "version": "4"
+      },
+      "notifications_unchanged": true,
+      "member_readback_match": true,
+      "denied_sqlstate": "P0001",
+      "roster_receipts_before_sha256": "48ee3380c2fa2c094e58e9132269dae48dd8471cb5bbc033ab93b4e8a0eb810a",
+      "roster_receipts_after_sha256": "48ee3380c2fa2c094e58e9132269dae48dd8471cb5bbc033ab93b4e8a0eb810a"
+    }
+  ],
+  "concurrent_races": [
+    {
+      "action": "accept",
+      "actor_id": "tpay_4ca6b42cc32f411288db766e",
+      "auth_user_id": "c2b4fc24-a2fa-4248-b882-03a986fb979b",
+      "request_id": "5e1d162b-b92a-4c06-b4e2-16ac60228fa1",
+      "started_at": "2026-12-07T08:54:57.577Z",
+      "deadline_at": "2026-12-07T08:55:00.000Z",
+      "database_lock_wait_observed": true,
+      "sqlstate": "P0001",
+      "safe_error_code": "SWAP_REQUEST_EXPIRED",
+      "after_status": "cancelled",
+      "after_version": 3,
+      "roster_receipts_before_sha256": "5595083adb57057c80295e37b17e4747d7eb8c577ce5e757661491de24b6db9c",
+      "roster_receipts_after_sha256": "5595083adb57057c80295e37b17e4747d7eb8c577ce5e757661491de24b6db9c"
+    },
+    {
+      "action": "approve",
+      "actor_id": "tpay_9bab98599eeb41719f1d2daa",
+      "auth_user_id": "556a67f6-7d90-4bc8-878b-09e1d7d1f0c8",
+      "request_id": "6e52d499-7270-44d0-b46e-cab5dabe96e8",
+      "started_at": "2026-12-07T08:54:57.773Z",
+      "deadline_at": "2026-12-07T08:55:00.000Z",
+      "database_lock_wait_observed": true,
+      "sqlstate": "P0001",
+      "safe_error_code": "SHIFT_NOT_SCHEDULED",
+      "after_status": "cancelled",
+      "after_version": 4,
+      "roster_receipts_before_sha256": "78163351212831d40dec06d2f7334e184293002d89c3d3ab039b4d83110089fb",
+      "roster_receipts_after_sha256": "78163351212831d40dec06d2f7334e184293002d89c3d3ab039b4d83110089fb"
+    }
+  ],
+  "cron_runs_succeeded": 8,
+  "subsequent_cron_idempotence": true,
+  "history_before_sha256": "574f92c796f55ab5ca476a9eb9bf496e0dca26018c6573b23ec652bca5de1efe",
+  "history_after_sha256": "574f92c796f55ab5ca476a9eb9bf496e0dca26018c6573b23ec652bca5de1efe",
+  "locked_payroll_lines": 1,
+  "attendance_events": 2,
+  "report_count": 1,
+  "browser_ui_verified": false,
+  "source_evidence": {
+    "run_id": 47783480641,
+    "artifact_id": 16044591561,
+    "artifact_sha256": "3150c4423758c5e897f84e86766f440aa75fd6342441becbb03750b7bf1f0e8d",
+    "application_sha": "462fc5bfecef51efd86e9ce56eb638251a0441e8",
+    "harness_sha": "b0b6550c2ee09d013fb256f8b8384eb330bf1159",
+    "caller_sha": "94a1f2bdc0f8bf003d17b17335cfefbcf31d70a9",
+    "fresh_migrations_count": 166,
+    "fresh_latest_migration": "20261207081441",
+    "historical_upgrade_proven": false
+  }
+}

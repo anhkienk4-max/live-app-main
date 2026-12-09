@@ -1,0 +1,35 @@
+{
+  "schema": "rc19-w4-browser-guard-receipt/v1",
+  "run_id": 46285853577,
+  "artifact_id": 15319498684,
+  "artifact_sha256": "eb92ed01bb6a94561a32904fb54bada83fca3757ea29b084853c6c329879fbf4",
+  "acceptance_json_sha256": "c4c3b6555c050059fb2b9750f09fd3566863cd47bf5d3b163f042762ecd84f4a",
+  "application_sha": "3b833d4c1259f4fa707eb95daa3612deb775a42c",
+  "harness_sha": "d82a4c9bd878a50fd7a669d9ce072bcbc8c6f2b0",
+  "caller_sha": "9b7c4b7d97723e7c7cb6b001f1ff7a9b4937f4a4",
+  "scope": "Authenticated Browser D01/D02 and D01 backend regression after fresh scheduled fixture guard; 04.05 actual browser checkpoint, not full Delta D or final release acceptance.",
+  "status": "SCOPED_PASS",
+  "browser_cases": [
+    {
+      "id": "D01",
+      "status": "PASS",
+      "interactions": 2,
+      "postgres_readback": true
+    },
+    {
+      "id": "D02",
+      "status": "PASS",
+      "interactions": 2,
+      "postgres_readback": true
+    }
+  ],
+  "backend_d01": {
+    "status": "PASS",
+    "postgres_readback": true
+  },
+  "failed": 0,
+  "skipped": 0,
+  "flaky": 0,
+  "full_06_03": false,
+  "credentials_included": false
+}

@@ -1,0 +1,145 @@
+{
+  "schema": "rc19-existing-owner-backup-verification/v1",
+  "generated_at_utc": "2026-12-03T10:16:44.944Z",
+  "target": "LOCAL_RAM_PG17_ARCHIVE_RESTORE",
+  "project_ref": "egdjnpmoasarrttvhgds",
+  "runtime_marker": "rc19-owner-archive-0NzAPN",
+  "owner_pipeline_source_sha256": "f1ef4bb9dde38ea4a9c5b0f0aa010f9863336a67ac8354ef22e9cbacfc8d3609",
+  "verifier_sha256": "152adb403399dfccbe6dae2ce7e9f889fc71164bef2972706e83e8e33f797ab6",
+  "archives": [
+    {
+      "name": "01-roles-extensions-pre.sql.gz.gpg",
+      "bytes": 1454,
+      "sha256": "c196a818dd7809fe583236c9f18ad235a42e8c4d49b518f6569d9a598d1e24a1"
+    },
+    {
+      "name": "02-full-database-117.sql.gz.gpg",
+      "bytes": 9432805,
+      "sha256": "e88fceb635ce57c48ab8b1f48a3d612937b4257eb08750cc6d82306dd46591b0"
+    },
+    {
+      "name": "03-default-acl-and-event-triggers-post.sql.gz.gpg",
+      "bytes": 3708,
+      "sha256": "0515e19757605af732d7039293ffe4259fe54a5d512a18c22d13838fd93da2a4"
+    },
+    {
+      "name": "04-supabase-storage-objects.tar.gz.gpg",
+      "bytes": 5587637,
+      "sha256": "704215e75c15a924c63210ed2126eea10ae0d1f0d25e28fc58f76ced8a490d23"
+    }
+  ],
+  "status": "SCOPED_ARCHIVE_RESTORE_PASS",
+  "source_snapshot_parity": "NOT_PROVEN_ORIGINAL_SOURCE_INVENTORY_NOT_RETAINED",
+  "full_recovery_gate_pass": false,
+  "full_historical_upgrade_pass": false,
+  "full_rollback_pass": false,
+  "restored_receipts": {
+    "count": 117,
+    "latest": "20261111200000",
+    "legacy_ledger_fingerprint": "dcd55f6c9c03f9154e97ca417e6ab2d6",
+    "full_row_json_sha256": "672a6123339ffca04f6c5c218b006cab4fedc8f94920e768988a5815cd479954",
+    "full_row_json_contract": "PostgreSQL jsonb_agg(to_jsonb(m) ORDER BY version)::text UTF8; null and statement array boundaries retained",
+    "fingerprint_contract": "legacy delimiter-concatenated version/name/statement MD5; NOT full-row JSON/statement-array parity"
+  },
+  "restored_catalog": {
+    "tables": 115,
+    "indexes": 401,
+    "schemas": 5,
+    "policies": 92,
+    "triggers": 108,
+    "functions": 326,
+    "constraints": 874,
+    "default_acl": 15,
+    "event_triggers": 1,
+    "role_memberships": 23,
+    "roles_non_system": 17,
+    "unvalidated_constraints": 3
+  },
+  "tables_read_back": 115,
+  "metadata_classification": {
+    "ok": true,
+    "application_restorable_parity": true,
+    "default_acl_summary": {
+      "expected_total_groups": 27,
+      "restored_local_groups": 15,
+      "application_restorable_groups_restored": [
+        "postgres | public | FUNCTIONS",
+        "postgres | public | SEQUENCES",
+        "postgres | public | TABLES",
+        "postgres | storage | FUNCTIONS",
+        "postgres | storage | SEQUENCES",
+        "postgres | storage | TABLES",
+        "supabase_admin | extensions | FUNCTIONS",
+        "supabase_admin | extensions | SEQUENCES",
+        "supabase_admin | extensions | TABLES",
+        "supabase_admin | public | FUNCTIONS",
+        "supabase_admin | public | SEQUENCES",
+        "supabase_admin | public | TABLES",
+        "supabase_auth_admin | auth | FUNCTIONS",
+        "supabase_auth_admin | auth | SEQUENCES",
+        "supabase_auth_admin | auth | TABLES"
+      ],
+      "classified_supabase_managed_omitted_count": 12,
+      "classified_supabase_managed_omitted_groups": [
+        "supabase_admin | cron | FUNCTIONS",
+        "supabase_admin | cron | SEQUENCES",
+        "supabase_admin | cron | TABLES",
+        "supabase_admin | graphql | FUNCTIONS",
+        "supabase_admin | graphql | SEQUENCES",
+        "supabase_admin | graphql | TABLES",
+        "supabase_admin | graphql_public | FUNCTIONS",
+        "supabase_admin | graphql_public | SEQUENCES",
+        "supabase_admin | graphql_public | TABLES",
+        "supabase_admin | realtime | FUNCTIONS",
+        "supabase_admin | realtime | SEQUENCES",
+        "supabase_admin | realtime | TABLES"
+      ],
+      "unclassified_missing_groups": []
+    },
+    "event_trigger_summary": {
+      "expected_total_triggers": 7,
+      "restored_local_triggers": [
+        {
+          "name": "ensure_rls",
+          "event": "ddl_command_end",
+          "owner": "postgres",
+          "enabled": "O",
+          "func_name": "rls_auto_enable",
+          "func_schema": "public"
+        }
+      ],
+      "ensure_rls_verified": true,
+      "classified_supabase_managed_omitted_count": 6,
+      "classified_supabase_managed_omitted_triggers": [
+        "issue_graphql_placeholder",
+        "issue_pg_cron_access",
+        "issue_pg_graphql_access",
+        "issue_pg_net_access",
+        "pgrst_ddl_watch",
+        "pgrst_drop_watch"
+      ],
+      "unclassified_missing_triggers": []
+    },
+    "local_restore_scope_limitation": "Vanilla PostgreSQL 17.11 restores all 15 application-restorable default ACL groups (postgres/supabase_admin/supabase_auth_admin across public, private, storage, auth, extensions) and application event trigger ensure_rls (public.rls_auto_enable). The 12 Supabase-managed default ACL groups (cron, graphql, graphql_public, realtime) and 6 Supabase-managed event triggers (graphql, pg_cron, pg_net, pgrst_*_watch) require Supabase-managed infrastructure and are NEVER fabricated into local PG.",
+    "compatible_supabase_restore_procedure": [
+      "1. Provision or select a compatible Supabase PostgreSQL 17.6 project (where pg_cron, supabase_vault, graphql, graphql_public, realtime, and PostgREST event-trigger handlers are provider-managed).",
+      "2. Stream-decrypt `01-roles-extensions-pre.sql.gz.gpg` -> `psql -X -v ON_ERROR_STOP=1` to restore non-system cluster roles, role memberships, and extensions.",
+      "3. Stream-decrypt `02-full-database-117.sql.gz.gpg` through the COPY-safe schema-idempotency filter -> `psql -X -v ON_ERROR_STOP=1` to restore all 115 tables, data rows, auth.users/auth.identities, 117 migration receipts, constraints, indexes, RLS policies, functions, and triggers.",
+      "4. Stream-decrypt `03-default-acl-and-event-triggers-post.sql.gz.gpg` -> `psql -X -v ON_ERROR_STOP=1` so BOTH the 15 application-restorable default ACLs + `ensure_rls` AND the 12 Supabase-managed default ACLs + 6 managed event triggers attach natively where provider schemas/handlers exist, then upload the 3 decrypted objects from `04-supabase-storage-objects.tar.gz.gpg` to Storage buckets."
+    ]
+  },
+  "storage": {
+    "objects": 3,
+    "bytes": 5592302,
+    "path_and_size_match": true,
+    "archive_gpg_verified": true,
+    "source_object_sha256_parity": null
+  },
+  "managed_auth_runtime_compatibility": "NOT_RUN",
+  "source_row_parity": null,
+  "backup_executed": false,
+  "production_connected": false,
+  "upload_executed": false,
+  "credentials_included": false,
+  "ram_drill_cleaned": true
+}

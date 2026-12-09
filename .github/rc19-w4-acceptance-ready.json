@@ -1,0 +1,10 @@
+{
+  "application_sha": "c16aeba59c50c03c42e7c02f5e4d0a554aab7bca",
+  "harness_sha": "02f34a52b3cb9f2f8cce7bbfb741f0621e1d9ff1",
+  "acceptance_contract": "rc19-w4-application-acceptance/v2",
+  "diagnostic_batch": "rc19-w4-exact-candidate-d-matrix-wan-disabled-20261208",
+  "browser_grep": "D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11",
+  "wan_disabled_uat": true,
+  "reviewed": true,
+  "targeted_batch": ""
+}

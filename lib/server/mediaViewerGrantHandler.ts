@@ -49,9 +49,13 @@ export function createMediaViewerGrantHandler(options:Dependencies={}){
       if(r.error)return response('MEDIA_ACL_UNAVAILABLE',503)
       if(r.data?.length!==1)return response('MEDIA_ROUTE_NOT_CONFIGURED',403)
       const route=r.data[0] as MediaRoute
-      if(!mayReadMediaShift({viewerId:user.id,shift,grant,route,now}))
+      // Re-evaluate the time window after the asynchronous database reads.
+      const signingNow=(options.now??Date.now)()
+      if(shift.id!==shiftId||!mayReadMediaShift({viewerId:user.id,shift,grant,route,now:signingNow}))
         return response('MEDIA_PERMISSION_DENIED',403)
-      const credential=signMediaViewerGrant({settings,path:route.media_path,now})
+      const validUntil=Math.min(Date.parse(grant.valid_until),Date.parse(shift.end_at)+15*60*1000)
+      if(Math.floor(validUntil/1000)*1000<=signingNow)return response('MEDIA_PERMISSION_DENIED',403)
+      const credential=signMediaViewerGrant({settings,path:route.media_path,now:signingNow,validUntil})
       return Response.json({ok:true,shiftId,mediaUrl:credential.url,
         token:credential.token,expiresAt:credential.expiresAt},
         {headers})

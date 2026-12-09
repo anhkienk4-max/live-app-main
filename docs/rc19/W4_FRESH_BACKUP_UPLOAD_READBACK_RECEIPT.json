@@ -1,0 +1,138 @@
+{
+  "schema": "rc19-fresh-backup-upload-readback/v1",
+  "observed_at_utc": "2026-12-03T09:02:13Z",
+  "project_ref": "egdjnpmoasarrttvhgds",
+  "folder_id": "168iIkmPqQOo3BHnWo7qUs6tBX9Zvo_gt",
+  "status": "SCOPED_CIPHERTEXT_DRIVE_READBACK_PASS",
+  "scope": "encrypted archive upload, parent/permissions metadata and independent ciphertext download hashes; not a recovery manifest",
+  "archives": [
+    {
+      "name": "01-roles-extensions-pre.sql.gz.gpg",
+      "drive_file_id": "1IhVg9ykllYQyAvpREAKjTkI-RzCb1nC_",
+      "bytes": 1454,
+      "sha256": "c196a818dd7809fe583236c9f18ad235a42e8c4d49b518f6569d9a598d1e24a1",
+      "md5": "55edd8d1d3db819c185011b229137f2f",
+      "parent_ids": [
+        "168iIkmPqQOo3BHnWo7qUs6tBX9Zvo_gt"
+      ],
+      "shared": false,
+      "permission_roles": [
+        "user:owner"
+      ],
+      "download_sha256_matches_provider": true,
+      "local_source_sha256_matches": true,
+      "download_sha256": "c196a818dd7809fe583236c9f18ad235a42e8c4d49b518f6569d9a598d1e24a1",
+      "parent_matches": true,
+      "permission_metadata_owner_only": true,
+      "owner_uploaded_source_sha256": "c196a818dd7809fe583236c9f18ad235a42e8c4d49b518f6569d9a598d1e24a1"
+    },
+    {
+      "name": "02-full-database-117.sql.gz.gpg",
+      "drive_file_id": "14GXIlBrRUoBySeTOgO1ipL7qEWQoYd3T",
+      "bytes": 9432805,
+      "sha256": "e88fceb635ce57c48ab8b1f48a3d612937b4257eb08750cc6d82306dd46591b0",
+      "md5": "db939c22f3538a8025724ba3e61fd580",
+      "parent_ids": [
+        "168iIkmPqQOo3BHnWo7qUs6tBX9Zvo_gt"
+      ],
+      "shared": false,
+      "permission_roles": [
+        "user:owner"
+      ],
+      "download_sha256_matches_provider": true,
+      "local_source_sha256_matches": true,
+      "download_sha256": "e88fceb635ce57c48ab8b1f48a3d612937b4257eb08750cc6d82306dd46591b0",
+      "parent_matches": true,
+      "permission_metadata_owner_only": true,
+      "owner_uploaded_source_sha256": "e88fceb635ce57c48ab8b1f48a3d612937b4257eb08750cc6d82306dd46591b0"
+    },
+    {
+      "name": "03-default-acl-and-event-triggers-post.sql.gz.gpg",
+      "drive_file_id": "1rJHwJxHr9JSPPtHUoTOQA0Xbod55OW84",
+      "bytes": 3708,
+      "sha256": "0515e19757605af732d7039293ffe4259fe54a5d512a18c22d13838fd93da2a4",
+      "md5": "8d1e2fd23019f78056816f009c01d4db",
+      "parent_ids": [
+        "168iIkmPqQOo3BHnWo7qUs6tBX9Zvo_gt"
+      ],
+      "shared": false,
+      "permission_roles": [
+        "user:owner"
+      ],
+      "download_sha256_matches_provider": true,
+      "local_source_sha256_matches": true,
+      "download_sha256": "0515e19757605af732d7039293ffe4259fe54a5d512a18c22d13838fd93da2a4",
+      "parent_matches": true,
+      "permission_metadata_owner_only": true,
+      "owner_uploaded_source_sha256": "0515e19757605af732d7039293ffe4259fe54a5d512a18c22d13838fd93da2a4"
+    },
+    {
+      "name": "04-supabase-storage-objects.tar.gz.gpg",
+      "drive_file_id": "1nmGu5zC8h3dhCD2DIqQAgGD8p9Y7wSSp",
+      "bytes": 5587637,
+      "sha256": "704215e75c15a924c63210ed2126eea10ae0d1f0d25e28fc58f76ced8a490d23",
+      "md5": "9339b61fa4669ff4b8829549e4d16f66",
+      "parent_ids": [
+        "168iIkmPqQOo3BHnWo7qUs6tBX9Zvo_gt"
+      ],
+      "shared": false,
+      "permission_roles": [
+        "user:owner"
+      ],
+      "download_sha256_matches_provider": true,
+      "local_source_sha256_matches": true,
+      "download_sha256": "704215e75c15a924c63210ed2126eea10ae0d1f0d25e28fc58f76ced8a490d23",
+      "parent_matches": true,
+      "permission_metadata_owner_only": true,
+      "owner_uploaded_source_sha256": "704215e75c15a924c63210ed2126eea10ae0d1f0d25e28fc58f76ced8a490d23"
+    }
+  ],
+  "backup_source_pipeline_sha256": "e6dffdcc265b28f5bb78f1ecd5bf39ba0fd4606f1a40678e7f51526e34399a24",
+  "local_source_hashes_received": true,
+  "original_recovery_manifest_received": false,
+  "escrow_status": "OWNER_CONFIRMED_SEPARATE_NOT_ACCESSED",
+  "decryption_executed": true,
+  "restore_verified": true,
+  "full_01_03": false,
+  "full_07_06": false,
+  "full_05_20": false,
+  "full_07_07": false,
+  "full_G11": false,
+  "production_mutation": false,
+  "credentials_included": false,
+  "total_ciphertext_bytes": 15025604,
+  "local_source_hash_evidence": "Owner PowerShell SHA256 screenshot and independently hashed Owner-uploaded encrypted archives; all four equal existing Drive download hashes",
+  "backup_source_pipeline_received": true,
+  "backup_source_pipeline_sha256_verified": true,
+  "backup_source_pipeline_review": {
+    "wrapper_only": true,
+    "node_dependency": "create-verified-prod-117-encrypted-backup.mjs",
+    "node_dependency_received": true,
+    "reuse_requires_original_recovery_manifest": true,
+    "reuse_requires_distinct_output_directory": true,
+    "restore_sequence_verified": true,
+    "node_dependency_sha256": "f1ef4bb9dde38ea4a9c5b0f0aa010f9863336a67ac8354ef22e9cbacfc8d3609",
+    "source_execution_order": [
+      "archive_creation",
+      "local_ram_restore_and_readback",
+      "ram_cleanup",
+      "drive_upload",
+      "manifest_write"
+    ],
+    "manifest_loss_root_cause": "finalizeManifest awaits upload before writing local manifest; rejected OAuth request loses in-memory restore result",
+    "restore_sequence_scope": "source order only; not actual prior restore parity PASS",
+    "verify_only_module": "scripts/rc19-recovery/verify-existing-owner-backup.mjs",
+    "verify_only_runtime_status": "OWNER_LOCAL_SCOPED_ARCHIVE_RESTORE_PASS"
+  },
+  "decryption_environment": "OWNER_LOCAL_RAM_PG17",
+  "cloud_decryption_executed": false,
+  "restore_verification_scope": "ARCHIVE_ONLY; NOT FULL SOURCE DATA PARITY OR HISTORICAL UPGRADE",
+  "archive_only_restore_receipt": {
+    "path": "docs/rc19/W4_EXISTING_BACKUP_RESTORE_RECEIPT_20261203.json",
+    "sha256": "3e2b511616f9cf69e829719a84a3c5d8213a1866e5ea50ab10a5eb1512448c7e",
+    "drive_file_id": "1C9-DQFnh_aIHOOsl3GPpmMyoPxHVYaZ1",
+    "runtime_marker": "rc19-owner-archive-0NzAPN"
+  },
+  "current_source_full_row_ledger_hash_parity": true,
+  "ledger_comparison_receipt": "docs/rc19/W4_BACKUP_LEDGER_PARITY_20261203.json"
+}

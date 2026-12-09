@@ -1,0 +1,47 @@
+# Proposed HOST nginx vhost for Delta C WAN WebRTC WHIP/WHEP (NOT DEPLOYED).
+# Required topology: public HTTPS 443 -> this reverse proxy -> MediaMTX loopback 127.0.0.1:8889.
+# Public firewall must also allow MediaMTX ICE media ports UDP/TCP 8189 and coturn TURN/TURNS (3478 UDP/TCP, 5349 TCP/TLS).
+# MediaMTX still verifies the ES256 JWT (`aud=ada-media-monitor`, exact `mediamtx_permissions` path+action) via authJWTJWKS.
+server {
+    listen 443 ssl;
+    server_name media.ops5729.top;
+    ssl_certificate /etc/letsencrypt/live/media.ops5729.top/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/media.ops5729.top/privkey.pem;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Cache-Control "private, no-store" always;
+
+    # CORS headers must allow only the single trusted ADA web origin (never wildcard *).
+    proxy_hide_header Access-Control-Allow-Origin;
+    proxy_hide_header Access-Control-Allow-Headers;
+    proxy_hide_header Access-Control-Allow-Methods;
+    proxy_hide_header Access-Control-Expose-Headers;
+    add_header Access-Control-Allow-Origin "https://ops5729.top" always;
+    add_header Access-Control-Allow-Methods "POST, PATCH, DELETE, OPTIONS" always;
+    add_header Access-Control-Allow-Headers "Authorization, Content-Type, If-Match" always;
+    add_header Access-Control-Expose-Headers "Location, ETag, Link" always;
+    add_header Vary Origin always;
+
+    location ~ ^/shift_[a-z0-9_]+/(?:whip|whep)(?:/[A-Za-z0-9_.-]+)?$ {
+        if ($request_method = OPTIONS) { return 204; }
+        limit_except POST PATCH DELETE OPTIONS { deny all; }
+
+        proxy_pass http://127.0.0.1:8889;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Origin $http_origin;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 35s;
+    }
+
+    # Fail closed on all playback/control/non-shift routes.
+    location / {
+        return 404;
+    }
+}
