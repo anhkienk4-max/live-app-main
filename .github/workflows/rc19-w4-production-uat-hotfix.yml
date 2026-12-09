@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - fix/rc19-w4-production-uat-empty-payslip-calendar
+      - fix/rc19-w4-calendar-grouped-week
 permissions:
   contents: read
 jobs:
@@ -25,7 +26,7 @@ jobs:
       - name: TypeScript and changed-file lint
         run: |
           pnpm exec tsc --noEmit --incremental false
-          pnpm exec eslint lib/server/myPayslipHandler.ts tests/rc19-my-payslip.test.ts components/ui/operational-status.tsx components/features/shifts/ShiftCard.tsx e2e/rc19-calendar-density.spec.ts e2e/rc19-calendar-date-sync.spec.ts e2e/rc19-w4-uat-hotfix.spec.ts playwright.rc19-calendar.config.ts
+          pnpm exec eslint lib/utils/timeGrid.ts components/features/calendar/WeekView.tsx tests/rc19-g2-calendar-overlap.test.ts lib/server/myPayslipHandler.ts tests/rc19-my-payslip.test.ts components/ui/operational-status.tsx components/features/shifts/ShiftCard.tsx e2e/rc19-calendar-density.spec.ts e2e/rc19-calendar-date-sync.spec.ts e2e/rc19-w4-uat-hotfix.spec.ts playwright.rc19-calendar.config.ts
       - name: Payroll and calendar contract regression
         run: node --import ./tests/typescript-alias-loader.mjs --test tests/rc19-my-payslip.test.ts tests/rc19-compensation-only-payslip.test.ts tests/calendar-business-month-contract.test.ts tests/rc19-g2-calendar-overlap.test.ts tests/rc19-g4-calendar-staffing-swap.test.ts
       - name: Owner workflow regression (isolated source contracts)
