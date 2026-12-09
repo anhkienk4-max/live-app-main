@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { format } from 'date-fns'
 
 // Responsive visual behavior only. Uses local seeded mock shifts, no Production API
 // and no credentials. Authenticated Production Calendar UAT is separate.
@@ -9,18 +10,19 @@ for (const width of [375, 390, 430, 768, 1440]) {
       localStorage.setItem('livestream-ops-current-user', '1')
       localStorage.setItem('livestream-ops-language', 'vi')
     })
-    await page.goto('/calendar?calendar_view=month&calendar_date=2026-11-15')
+    // Mock shifts are generated around the server/browser's current date.
+    await page.goto('/calendar?calendar_view=month&calendar_date=' + format(new Date(), 'yyyy-MM-dd'))
 
     const fullMonth = page.getByTestId('calendar-full-month-view')
     await expect(fullMonth).toBeVisible({ timeout: 30_000 })
     await expect(page.getByTestId('calendar-compact-month-view')).toBeHidden()
-    expect(await page.locator('[data-testid^="calendar-day-2026-"]:visible').count()).toBeGreaterThanOrEqual(28)
+    expect(await page.locator('[data-testid^="calendar-day-"]:visible').count()).toBeGreaterThanOrEqual(28)
 
     const monthEvent = page.locator('[data-testid^="calendar-event-"]:visible').first()
     await expect(monthEvent).toBeVisible({ timeout: 30_000 })
     await expect(monthEvent).not.toHaveClass(/h-7/)
     await expect(monthEvent).toHaveAttribute('title', /.+/)
-    expect(await monthEvent.evaluate(element => Boolean(element.closest('[data-testid^="calendar-day-2026-"]')))).toBe(true)
+    expect(await monthEvent.evaluate(element => Boolean(element.closest('[data-testid^="calendar-day-"]')))).toBe(true)
     await fullMonth.evaluate(scroller => {
       const card = scroller.querySelector<HTMLElement>('[data-testid^="calendar-event-"]')!
       const scrollerRect = scroller.getBoundingClientRect()
@@ -87,7 +89,7 @@ for (const width of [375, 390, 430, 768, 1440]) {
     await page.keyboard.press('Escape')
 
     if (width < 768) {
-      const lastDay = page.locator('[data-testid^="calendar-day-2026-"]').last()
+      const lastDay = page.locator('[data-testid^="calendar-day-"]').last()
       const bottomNav = page.getByTestId('production-bottom-nav')
       await lastDay.scrollIntoViewIfNeeded()
       const [dayBounds, navBounds] = await Promise.all([
