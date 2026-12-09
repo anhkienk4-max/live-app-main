@@ -16,6 +16,7 @@ import {
   TIME_COLUMN_WIDTH,
   shiftsForGridDate,
   computeDayTimelineLayout,
+  computeGroupedDayTimelineLayout,
   type TimelineOverflowBadge,
 } from "@/lib/utils/timeGrid";
 import { formatShiftTimeRange } from "@/lib/utils/shiftUtils";
@@ -64,6 +65,9 @@ export function WeekView({
   const weekStart = startOfWeek(currentDate);
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const today = new Date();
+
+  // Compact grouping is the default; detailed lanes remain available.
+  const [groupedWeek, setGroupedWeek] = useState(true);
 
   // Active overflow badge for modal
   const [activeOverflowBadge, setActiveOverflowBadge] = useState<TimelineOverflowBadge<unknown> | null>(null);
@@ -115,6 +119,15 @@ export function WeekView({
             </Button>
           );
         })}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1 border-b px-2 py-1.5" role="group" aria-label={language === "vi" ? "Cách hiển thị lịch tuần" : "Week display"}>
+        <Button size="sm" variant={groupedWeek ? "default" : "outline"} aria-pressed={groupedWeek} data-testid="calendar-week-grouped" onClick={() => setGroupedWeek(true)}>
+          {language === "vi" ? "Gộp ca" : "Group shifts"}
+        </Button>
+        <Button size="sm" variant={!groupedWeek ? "default" : "outline"} aria-pressed={!groupedWeek} data-testid="calendar-week-lanes" onClick={() => setGroupedWeek(false)}>
+          {language === "vi" ? "Tách ca" : "Separate shifts"}
+        </Button>
       </div>
 
       {/* DESKTOP: Horizontally & vertically scrollable 24-hour true-time grid */}
@@ -214,12 +227,9 @@ export function WeekView({
                 const dayDateStr = format(day, "yyyy-MM-dd");
                 const dayGridShifts = shiftsForGridDate(shifts, dayDateStr);
 
-                // Compute layout with maximum 3 lanes and overflow badges
-                const { renderedShifts, overflowBadges } = computeDayTimelineLayout(dayGridShifts, {
-                  hourHeight,
-                  minimumMinutes: 30,
-                  maxLanes: 3,
-                });
+                const { renderedShifts, overflowBadges } = groupedWeek
+                  ? computeGroupedDayTimelineLayout(dayGridShifts, { hourHeight, minimumMinutes: 30 })
+                  : computeDayTimelineLayout(dayGridShifts, { hourHeight, minimumMinutes: 30, maxLanes: 3 });
 
                 // Current time position in px
                 const currentMinutes = today.getHours() * 60 + today.getMinutes();
@@ -299,13 +309,14 @@ export function WeekView({
                         <button
                           type="button"
                           data-testid={`week-overlap-${dayDateStr}-${badge.id}`}
-                          aria-label={`${badge.timeLabel} · ${badge.count} ${language === "vi" ? "ca livestream khác" : "more shifts"} · ${t("viewDetails")}`}
+                          aria-label={`${badge.timeLabel} · ${badge.count} ${groupedWeek ? (language === "vi" ? "ca livestream" : "livestreams") : (language === "vi" ? "ca livestream khác" : "more shifts")} · ${t("viewDetails")}`}
+                          title={badge.timeLabel + " · " + badge.count + (language === "vi" ? " ca" : " shifts")}
                           onClick={() => setActiveOverflowBadge(badge)}
                           className="h-full w-full rounded-md border border-amber-300 bg-amber-50/95 p-1 text-left text-xs text-amber-900 shadow-2xs hover:bg-amber-100 hover:border-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 transition-all flex flex-col justify-between overflow-hidden cursor-pointer"
                         >
                           <div className="flex items-center gap-1 font-bold text-amber-800 leading-tight">
                             <span className="rounded bg-amber-200/90 px-1 py-0.2 text-[10px] font-extrabold text-amber-950 shrink-0">
-                              +{badge.count}
+                              {groupedWeek ? (badge.count + (language === "vi" ? " ca" : " shifts")) : ("+" + badge.count)}
                             </span>
                             <span className="text-[10px] truncate leading-none">{badge.timeLabel}</span>
                           </div>
