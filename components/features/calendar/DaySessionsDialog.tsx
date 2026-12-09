@@ -1,5 +1,6 @@
 'use client'
 
+import { ShiftBrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { addDays, format } from 'date-fns'
@@ -222,12 +223,12 @@ export function DaySessionsDialog({
                     : t('registrationClosed')
 
             return (
-              <Card className="overflow-hidden" key={shift.id}>
+              <Card className="overflow-hidden" key={shift.id} style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id}>
                 <CardContent className="space-y-4 pt-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0">
-                      <h3 className="truncate text-base font-semibold" title={shift.title}>
-                        {shift.title || `${entityName(brands, shift.brand_id)} live`}
+                      <h3 className="flex min-w-0 items-center gap-2 text-base font-semibold" title={shift.title}>
+                        <ShiftBrandLogo brandId={shift.brand_id} brand={brands.find(b => b.id === shift.brand_id)} size={24} /><span className="min-w-0 truncate">{shift.title || `${entityName(brands, shift.brand_id)} live`}</span>
                       </h3>
                       <p className="mt-1 text-sm text-muted-foreground">
                         {shift.date} · {formatShiftTimeRange(shift)}

@@ -1,5 +1,6 @@
 'use client'
 
+import { shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import * as React from 'react'
 import { Shift, Brand, Platform, User, ShiftRegistration, OperationalRole } from '@/lib/types/database.types'
 import { ShiftCard } from '@/components/features/shifts/ShiftCard'
@@ -75,6 +76,7 @@ export function ListView({
         return (
           <div
             key={shift.id}
+            style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id}
             className={`w-full min-w-0 flex-wrap rounded-lg border p-2 text-left transition-all flex items-center gap-2 bg-background border-l-4 focus-within:ring-2 focus-within:ring-ring ${
               isSelected ? 'bg-primary/5 border-primary/20' : ''
             }`}

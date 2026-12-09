@@ -1,5 +1,6 @@
 'use client'
 
+import { ShiftBrandLogo } from '@/components/features/brands/BrandLogo'
 import { useSearchParams } from 'next/navigation'
 import * as React from 'react'
 import { format, isValid, parseISO } from 'date-fns'
@@ -1145,7 +1146,7 @@ export function ShiftDetailModal({
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
                   <span className="flex items-center gap-1.5 font-medium text-foreground">
-                    {brand?.color ? <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: brand.color }} /> : null}
+                    <ShiftBrandLogo brandId={shift.brand_id} brand={brand} size={28} />
                     {brand?.name || fallback}
                   </span>
                   <span className="flex items-center gap-1.5">
