@@ -12,6 +12,7 @@ const manualLoginTimeoutMs = 90_000
 const outputDir = resolve(process.cwd(), 'test-results/production-auth-uat')
 const productionOrigin = RC19_PRODUCTION_ORIGIN
 const expectedDeploymentSha = process.env.PRODUCTION_UAT_EXPECTED_SHA!.toLowerCase()
+const expectedDeploymentId = process.env.PRODUCTION_UAT_EXPECTED_DEPLOYMENT_ID!
 const safeAuthCodes = new Set([
   'invalid_credentials', 'email_not_confirmed', 'email_provider_disabled',
   'provider_disabled', 'over_request_rate_limit', 'user_banned',
@@ -114,41 +115,62 @@ async function verifyReportsReadOnly(page: Page, role: Role, trace: Array<{ at: 
 }
 
 async function verifyProductionDiagnosticsAuthorization(page: Page, role: Role, trace: Array<{ at: string; action: string; role?: Role; detail?: string }>) {
-  const result = await page.evaluate(async (expectedSha) => {
-    const response = await fetch('/api/internal/file-provider-diagnostics', {
-      credentials: 'same-origin',
-      cache: 'no-store',
-    })
-    if (response.status !== 200 && response.status !== 403) {
-      return { status: response.status, productionReady: false, deployedShaMatches: false, noStore: response.headers.get('cache-control') === 'no-store' }
-    }
-    const body = await response.json() as {
-      supabase?: {
-        public_project_ref?: string
-        server_project_ref?: string
-        production_uat_ready?: boolean
-        deployment_commit_sha?: string | null
-      }
-    }
+  const result = await page.evaluate(async ({ expectedSha, expectedId, projectRef }) => {
+    const options = { credentials: 'same-origin', cache: 'no-store' } as const
+    const [provider, provenance] = await Promise.all([
+      fetch('/api/internal/file-provider-diagnostics', options),
+      fetch('/api/internal/release-provenance', options),
+    ])
+    const providerBody = provider.ok ? await provider.json() : null
+    const releaseBody = provenance.ok ? await provenance.json() : null
+    const isNoStore = (response: Response) => /(?:^|,\s*)no-store(?:,|$)/i.test(response.headers.get('cache-control') ?? '')
     return {
-      status: response.status,
-      productionReady: body.supabase?.production_uat_ready === true
-        && body.supabase.public_project_ref === 'egdjnpmoasarrttvhgds'
-        && body.supabase.server_project_ref === 'egdjnpmoasarrttvhgds',
-      deployedShaMatches: body.supabase?.deployment_commit_sha === expectedSha,
-      noStore: response.headers.get('cache-control') === 'no-store',
+      status: provider.status,
+      provenanceStatus: provenance.status,
+      noStore: isNoStore(provider) && isNoStore(provenance),
+      productionReady: providerBody?.supabase?.production_uat_ready === true
+        && providerBody.supabase.public_project_ref === projectRef
+        && providerBody.supabase.server_project_ref === projectRef
+        && providerBody.supabase.server_binding_readback === 'verified',
+      deployedShaMatches: releaseBody?.ok === true && releaseBody.provenance_status === 'complete'
+        && releaseBody.build_commit_sha === expectedSha && releaseBody.deployment_id === expectedId
+        && releaseBody.vercel_environment === 'production',
     }
-  }, expectedDeploymentSha)
+  }, { expectedSha: expectedDeploymentSha, expectedId: expectedDeploymentId, projectRef: RC19_PRODUCTION_SUPABASE_REF })
 
   if (!result.noStore) throw new Error('PRODUCTION_DIAGNOSTICS_CACHE_POLICY_INVALID')
   if (role === 'admin') {
     if (result.status !== 200 || !result.productionReady) throw new Error('PRODUCTION_ADMIN_SUPABASE_TARGET_NOT_VERIFIED')
-    if (!result.deployedShaMatches) throw new Error('PRODUCTION_DEPLOYED_SHA_MISMATCH')
+    if (result.provenanceStatus !== 200 || !result.deployedShaMatches) throw new Error('PRODUCTION_DEPLOYED_SHA_MISMATCH')
     trace.push({ at: new Date().toISOString(), action: 'admin_production_target_and_deployed_sha_verified', role, detail: expectedDeploymentSha })
   } else {
-    if (result.status !== 403) throw new Error('PRODUCTION_DIAGNOSTICS_ADMIN_AUTHORIZATION_FAILED')
+    if (result.status !== 403 || result.provenanceStatus !== 403) throw new Error('PRODUCTION_DIAGNOSTICS_ADMIN_AUTHORIZATION_FAILED')
     trace.push({ at: new Date().toISOString(), action: 'non_admin_provider_diagnostics_denied', role })
   }
+}
+
+async function verifyOwnPayslipReadOnly(page: Page, role: Role, trace: Array<{ at: string; action: string; role?: Role; detail?: string }>) {
+  const start = Date.now()
+  await page.goto('/payroll?tab=personal', { waitUntil: 'domcontentloaded' })
+  const panel = page.getByRole('region', { name: 'Phiếu lương của tôi' })
+  await expect(panel).toBeVisible({ timeout: 60_000 })
+  const result = await page.evaluate(async () => {
+    const response = await fetch('/api/workforce/my-payslip?year=' + new Date().getFullYear(), { credentials: 'same-origin', cache: 'no-store' })
+    const body = await response.json()
+    return { status: response.status, valid: body?.ok === true && body.scope === 'own_locked_only' &&
+      body.limited_to === 12 && typeof body.compensation_available === 'boolean' && Array.isArray(body.statements),
+      empty: Array.isArray(body.statements) && body.statements.length === 0 }
+  })
+  if (result.status !== 200 || !result.valid) throw new Error('PRODUCTION_PAYSLIP_ENVELOPE_INVALID')
+  if (result.empty) await expect(panel.getByText('Chưa có phiếu lương được phát hành', { exact: false })).toBeVisible()
+  await expect(panel.getByText('PAYSLIP_RESPONSE_INVALID', { exact: false })).toHaveCount(0)
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(panel).toBeVisible()
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw new Error('PRODUCTION_PAYSLIP_HORIZONTAL_OVERFLOW_' + width)
+  }
+  trace.push({ at: new Date().toISOString(), action: 'own_payslip_envelope_and_responsive_pass', role, detail: 'elapsed_ms=' + (Date.now() - start) })
+  await page.setViewportSize({ width: 1440, height: 1024 })
 }
 
 
@@ -295,7 +317,7 @@ test('manual authenticated Production smoke for Admin, Leader, and Member', asyn
         continue
       }
 
-      const roleText = await page.locator('[data-testid="production-sidebar-profile"] > div > div:nth-child(2)').innerText().catch(() => '')
+      const roleText = await page.getByTestId('sidebar-account-trigger').locator('span.min-w-0 > span').last().innerText().catch(() => '')
       if (roleText.trim().toLowerCase() !== role) {
         results.push({ role, status: 'FAIL', reason: `Authenticated profile role did not match requested ${role}.` })
         trace.push({ at: new Date().toISOString(), action: 'role_mismatch', role })
@@ -304,6 +326,7 @@ test('manual authenticated Production smoke for Admin, Leader, and Member', asyn
         try {
           await verifyProductionDiagnosticsAuthorization(page, role, trace)
           await verifyReportsReadOnly(page, role, trace)
+          await verifyOwnPayslipReadOnly(page, role, trace)
           results.push({ role, status: 'PASS' })
         } catch (error) {
           results.push({ role, status: 'FAIL', reason: 'Reports authenticated UAT: ' + safeText(error instanceof Error ? error.message : String(error)) })
@@ -332,7 +355,8 @@ test('manual authenticated Production smoke for Admin, Leader, and Member', asyn
       target: 'production',
       origin: safeLocation(page).origin,
       expectedSha: expectedDeploymentSha,
-      coverage: 'AUTH_SESSION_ROLE_DIAGNOSTICS_AND_READ_ONLY_REPORT_FILTER_ONLY',
+      expectedDeploymentId,
+      coverage: 'AUTH_ROLE_PROVENANCE_REPORT_FILTER_OWN_PAYSLIP_READ_ONLY',
       generatedAt: new Date().toISOString(),
       events: trace,
       browserEvents: events,
@@ -345,9 +369,10 @@ test('manual authenticated Production smoke for Admin, Leader, and Member', asyn
     await writeFile(resolve(outputDir, 'redacted-trace.json'), JSON.stringify(redactedTrace, null, 2), 'utf8')
     await writeFile(resolve(outputDir, 'report.json'), JSON.stringify({
       overall,
-      coverage: 'AUTH_SESSION_ROLE_DIAGNOSTICS_AND_READ_ONLY_REPORT_FILTER_ONLY',
+      coverage: 'AUTH_ROLE_PROVENANCE_REPORT_FILTER_OWN_PAYSLIP_READ_ONLY',
       results,
       expectedSha: expectedDeploymentSha,
+      expectedDeploymentId,
       generatedAt: new Date().toISOString(),
     }, null, 2), 'utf8')
     testInfo.annotations.push({ type: 'authenticated-uat', description: overall })
