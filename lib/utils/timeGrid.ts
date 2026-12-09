@@ -632,3 +632,41 @@ export function computeDayTimelineLayout<T extends { id: string; start_time: str
 
   return { renderedShifts, overflowBadges, clusterCount: clusters.length }
 }
+
+
+/** Full-width compact summaries for the Week grouping display. */
+export function computeGroupedDayTimelineLayout<T extends { id: string; start_time: string; end_time: string; shift?: Shift; continuation?: boolean; crosses_midnight?: boolean }>(
+  items: T[],
+  options: Pick<DayTimelineOptions, 'hourHeight' | 'minimumMinutes'> = {},
+): DayTimelineLayoutResult<T> {
+  const { hourHeight = 44, minimumMinutes = 30 } = options
+  const groups = groupTimeGridShifts(items, 0)
+  const renderedShifts: RenderedTimelineShift<T>[] = []
+  const overflowBadges: TimelineOverflowBadge<T>[] = []
+  const endOf = (item: T) => {
+    const start = timeToMinutes(item.start_time)
+    const end = timeToMinutes(item.end_time)
+    return item.crosses_midnight || end <= start ? 1440 : end
+  }
+  const label = (mins: number) => String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0')
+  groups.forEach((group, index) => {
+    const first = group[0]
+    const start = timeToMinutes(first.start_time)
+    const end = Math.min(1440, Math.max(...group.map(endOf)))
+    const nextStart = groups[index + 1] ? timeToMinutes(groups[index + 1][0].start_time) : 1440
+    const topPx = start / 60 * hourHeight
+    const naturalHeight = (end - start) / 60 * hourHeight
+    // A multi-shift card is a summary, not a new shift or a giant day block.
+    const requestedHeight = group.length > 1
+      ? Math.max(26, Math.min(hourHeight, naturalHeight))
+      : Math.max(26, minimumMinutes / 60 * hourHeight, naturalHeight)
+    const heightPx = Math.min(requestedHeight, (nextStart - start) / 60 * hourHeight, (1440 - start) / 60 * hourHeight)
+    const placement = { lane: 0, totalLanes: 1, leftPercent: 0, widthPercent: 100, topPx, heightPx }
+    if (group.length === 1) {
+      renderedShifts.push({ ...placement, item: first, shift: first.shift || first as unknown as Shift, id: first.id, start_time: first.start_time, end_time: first.end_time, continuation: Boolean(first.continuation) })
+    } else {
+      overflowBadges.push({ ...placement, id: 'group-' + first.id, count: group.length, timeLabel: label(start) + ' – ' + label(end), allClusterShifts: group, overflowShifts: group, startMins: start, endMins: end })
+    }
+  })
+  return { renderedShifts, overflowBadges, clusterCount: groups.length }
+}

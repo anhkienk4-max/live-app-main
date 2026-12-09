@@ -9,6 +9,12 @@ test('weekly embedded staffing attention remains one line in narrow lanes', asyn
   })
   // Mock s3 is tomorrow and has a staffing gap. Set the week explicitly.
   await page.goto('/calendar?calendar_view=week&calendar_date=' + format(addDays(new Date(), 1), 'yyyy-MM-dd'))
+  await expect(page.getByTestId('calendar-week-grouped')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByTestId('calendar-week-lanes').click()
+  await expect(page.getByTestId('calendar-week-lanes')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByTestId('calendar-week-grouped').click()
+  await expect(page.getByTestId('calendar-week-grouped')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByTestId('calendar-week-lanes').click()
   const scroller = page.getByTestId('calendar-week-scroller')
   const card = scroller.getByRole('button', { name: /Beauty flash sale/ })
   await expect(card).toBeVisible()
