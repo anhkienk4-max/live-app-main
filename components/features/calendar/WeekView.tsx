@@ -312,17 +312,17 @@ export function WeekView({
                           aria-label={`${badge.timeLabel} · ${badge.count} ${groupedWeek ? (language === "vi" ? "ca livestream" : "livestreams") : (language === "vi" ? "ca livestream khác" : "more shifts")} · ${t("viewDetails")}`}
                           title={badge.timeLabel + " · " + badge.count + (language === "vi" ? " ca" : " shifts")}
                           onClick={() => setActiveOverflowBadge(badge)}
-                          className="h-full w-full rounded-md border border-amber-300 bg-amber-50/95 p-1 text-left text-xs text-amber-900 shadow-2xs hover:bg-amber-100 hover:border-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 transition-all flex flex-col justify-between overflow-hidden cursor-pointer"
+                          className={groupedWeek
+                            ? "h-full w-full flex flex-col items-center justify-center gap-0 rounded-sm border bg-background text-center text-xs leading-tight text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring overflow-hidden cursor-pointer px-1"
+                            : "h-full w-full rounded-md border border-amber-300 bg-amber-50/95 p-1 text-left text-xs text-amber-900 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 flex flex-col justify-between overflow-hidden cursor-pointer"}
                         >
-                          <div className="flex items-center gap-1 font-bold text-amber-800 leading-tight">
-                            <span className="rounded bg-amber-200/90 px-1 py-0.2 text-[10px] font-extrabold text-amber-950 shrink-0">
-                              {groupedWeek ? (badge.count + (language === "vi" ? " ca" : " shifts")) : ("+" + badge.count)}
-                            </span>
-                            <span className="text-[10px] truncate leading-none">{badge.timeLabel}</span>
-                          </div>
-                          <span className="text-[9px] text-amber-700 font-medium truncate mt-0.5">
-                            {language === "vi" ? "Xem tất cả →" : "View all →"}
-                          </span>
+                          {groupedWeek ? <>
+                            <span className="font-medium tabular-nums">{badge.timeLabel.split(' – ')[0]} · {badge.count} {language === "vi" ? "ca" : "shifts"}</span>
+                            <span>{t("viewDetails")}</span>
+                          </> : <>
+                            <span className="font-semibold">+{badge.count} · {badge.timeLabel}</span>
+                            <span>{t("viewDetails")}</span>
+                          </>}
                         </button>
                       </div>
                     ))}

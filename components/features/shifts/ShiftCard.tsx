@@ -9,6 +9,7 @@ import { ShiftStatusBadge } from '@/components/domain/ShiftStatusBadge'
 import { OperationalStatusStrip } from '@/components/ui/operational-status'
 import { OperationalAttention, deriveShiftAttention } from '@/lib/ui/operational-attention'
 import { cn } from '@/lib/utils'
+import { ShiftBrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import { useTranslation } from '@/lib/i18n'
 import { CalendarFilterContext } from '@/lib/utils/calendarFilters'
 
@@ -33,7 +34,9 @@ export const ShiftCard = React.forwardRef<HTMLButtonElement, ShiftCardProps>(
     const platforms = context?.platforms ?? []
     const registrations = context?.registrations ?? []
 
-    const brandName = brands.find(b => b.id === shift.brand_id)?.name ?? ''
+    const brand = brands.find(b => b.id === shift.brand_id)
+    const brandName = brand?.name ?? ''
+    const identityStyle = { ...shiftBrandStyle(shift.brand_id, brand), ...props.style }
     const platformName = platforms.find(p => p.id === shift.platform_id)?.name ?? ''
     const displayTitle = shift.title || (brandName + ' · ' + platformName)
 
@@ -51,12 +54,14 @@ export const ShiftCard = React.forwardRef<HTMLButtonElement, ShiftCardProps>(
             className,
           )}
           {...props}
+          style={identityStyle}
+          data-shift-brand={shift.brand_id}
         >
           <span data-calendar-field="time" className="block w-full font-semibold tabular-nums text-foreground">
             {formatShiftTimeRange(shift)}
           </span>
           {shift.title && <span data-calendar-field="title" className="block w-full break-words font-medium text-foreground">{shift.title}</span>}
-          {brandName && <span data-calendar-field="brand" className="block w-full break-words text-foreground">{brandName}</span>}
+          {brandName && <span data-calendar-field="brand" className="flex w-full min-w-0 items-center gap-1 break-words text-foreground"><ShiftBrandLogo brandId={shift.brand_id} brand={brand} size={16} /><span className="min-w-0 [overflow-wrap:anywhere]">{brandName}</span></span>}
           {platformName && <span data-calendar-field="platform" className="block w-full break-words text-muted-foreground">{platformName}</span>}
           {shift.studio && <span data-calendar-field="studio" className="block w-full break-words text-muted-foreground">{shift.studio}</span>}
           <span className="flex w-full flex-wrap items-center gap-1">
@@ -81,10 +86,13 @@ export const ShiftCard = React.forwardRef<HTMLButtonElement, ShiftCardProps>(
             className
           )}
           {...props}
+          style={identityStyle}
+          data-shift-brand={shift.brand_id}
         >
           <span className='shrink-0 font-semibold'>
             {shift.start_time}{crossesMidnight ? ' +1' : ''}
           </span>
+          <ShiftBrandLogo brandId={shift.brand_id} brand={brand} size={16} />
           <span className='min-w-0 flex-1 truncate whitespace-nowrap text-foreground'>
             {displayTitle}
           </span>
@@ -136,6 +144,8 @@ export const ShiftCard = React.forwardRef<HTMLButtonElement, ShiftCardProps>(
             className
           )}
           {...props}
+          style={identityStyle}
+          data-shift-brand={shift.brand_id}
         >
           {shift.title && <p className="mb-3 text-sm font-semibold">{shift.title}</p>}
           <div className='flex flex-wrap items-start justify-between gap-3 mb-2'>
@@ -148,7 +158,7 @@ export const ShiftCard = React.forwardRef<HTMLButtonElement, ShiftCardProps>(
               <div className='min-w-[150px] text-sm font-semibold tracking-tight'>
                 {formatShiftTimeRange(shift)}
               </div>
-              <div className='text-sm font-semibold text-foreground'>{brandName}</div>
+              <div className='flex items-center gap-2 text-sm font-semibold text-foreground'><ShiftBrandLogo brandId={shift.brand_id} brand={brand} size={28} />{brandName}</div>
               <div className='text-sm text-muted-foreground'>{platformName}</div>
               <div className='text-sm text-muted-foreground'>
                 <span className='font-medium mr-1'>{t('studio')}:</span> {shift.studio || t('notUpdated')}
@@ -192,6 +202,8 @@ export const ShiftCard = React.forwardRef<HTMLButtonElement, ShiftCardProps>(
             className
           )}
           {...props}
+          style={identityStyle}
+          data-shift-brand={shift.brand_id}
         >
           <div className='flex items-start justify-between w-full gap-1 mb-0.5'>
             <span className='font-semibold text-mini leading-none text-foreground tracking-tight whitespace-nowrap overflow-hidden text-ellipsis'>
@@ -201,8 +213,9 @@ export const ShiftCard = React.forwardRef<HTMLButtonElement, ShiftCardProps>(
               <ShiftStatusBadge status={shift.status} className='text-micro h-3.5 px-1 py-0 rounded-sm border-border/50 scale-90 origin-top-right' />
             </span>
           </div>
-          <div className='font-semibold text-foreground truncate leading-tight mt-0.5'>
-            {brandName} {platformName ? `· ${platformName}` : ''}
+          <div className='flex min-w-0 items-center gap-1 font-semibold text-foreground leading-tight mt-0.5'>
+            <ShiftBrandLogo brandId={shift.brand_id} brand={brand} size={16} />
+            <span className="min-w-0 truncate">{brandName} {platformName ? `· ${platformName}` : ''}</span>
           </div>
           {attention.length > 0 && (
             <div className='mt-1 min-w-0 w-full overflow-hidden shrink-0'>
@@ -223,6 +236,8 @@ export const ShiftCard = React.forwardRef<HTMLButtonElement, ShiftCardProps>(
           className
         )}
         {...props}
+          style={identityStyle}
+          data-shift-brand={shift.brand_id}
       >
         <div className='flex items-start justify-between w-full gap-1 mb-1'>
           <span className='font-semibold text-mini leading-none text-foreground tracking-tight whitespace-nowrap'>
@@ -232,8 +247,8 @@ export const ShiftCard = React.forwardRef<HTMLButtonElement, ShiftCardProps>(
             <ShiftStatusBadge status={shift.status} className='text-micro h-3.5 px-1 py-0 rounded-sm border-border/50' />
           </span>
         </div>
-        <div className='text-mini font-semibold text-foreground truncate leading-tight'>
-          {brandName}
+        <div className='flex min-w-0 items-center gap-1.5 text-mini font-semibold text-foreground leading-tight'>
+          <ShiftBrandLogo brandId={shift.brand_id} brand={brand} size={20} /><span className="min-w-0 truncate">{brandName}</span>
         </div>
         <div className='text-micro text-muted-foreground truncate leading-tight mt-0.5'>
           {platformName} {shift.studio ? (' · ' + shift.studio) : ''}

@@ -727,7 +727,7 @@ test('Grouped Week: overlapping shifts share one compact full-width summary, tou
   assert.equal(badge.widthPercent, 100)
   assert.equal(badge.timeLabel, '09:00 – 14:00')
   assert.deepEqual(badge.allClusterShifts.map(s => s.id), ['a', 'b'])
-  assert.ok(badge.heightPx <= 44)
+  assert.equal(badge.heightPx, 4 * 44)
   assert.ok(badge.topPx + badge.heightPx <= result.renderedShifts[0].topPx)
   assert.ok(result.renderedShifts.every(s => s.widthPercent === 100))
   assert.equal(computeDayTimelineLayout(shifts).renderedShifts.length, 4)
@@ -746,13 +746,14 @@ test('Grouped Week: overnight coverage preserves each original shift identity an
   assert.deepEqual(result.renderedShifts.map(s => s.id), ['later'])
 })
 
-test('Grouped Week: dense connected overlaps do not become giant visual blocks or lose IDs', () => {
+test('Grouped Week: dense connected overlaps retain first real shift height, never cover independent shifts or lose IDs', () => {
   const shifts = [mockShift({ id: 'long', start_time: '07:00', end_time: '19:00' }),
     ...Array.from({ length: 36 }, (_, i) => mockShift({ id: 's' + i, start_time: '09:00', end_time: '10:00' })),
     mockShift({ id: 'evening', start_time: '19:00', end_time: '21:00' })]
   const result = computeGroupedDayTimelineLayout(shifts)
   assert.equal(result.overflowBadges[0].count, 37)
   assert.equal(new Set(result.overflowBadges[0].allClusterShifts.map(s => s.id)).size, 37)
-  assert.ok(result.overflowBadges[0].heightPx <= 44)
+  assert.equal(result.overflowBadges[0].heightPx, 12 * 44)
+  assert.ok(result.overflowBadges[0].topPx + result.overflowBadges[0].heightPx <= result.renderedShifts[0].topPx)
   assert.deepEqual(result.renderedShifts.map(s => s.id), ['evening'])
 })
