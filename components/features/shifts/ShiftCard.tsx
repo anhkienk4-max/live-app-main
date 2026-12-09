@@ -205,8 +205,8 @@ export const ShiftCard = React.forwardRef<HTMLButtonElement, ShiftCardProps>(
             {brandName} {platformName ? `· ${platformName}` : ''}
           </div>
           {attention.length > 0 && (
-            <div className='mt-1 overflow-hidden shrink-0'>
-               <OperationalStatusStrip items={attention} compact />
+            <div className='mt-1 min-w-0 w-full overflow-hidden shrink-0'>
+               <OperationalStatusStrip items={attention} dense className='gap-0.5' />
             </div>
           )}
         </button>

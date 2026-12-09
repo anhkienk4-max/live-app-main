@@ -127,6 +127,20 @@ test('unlocked periods are never shown; invalid query parameters are rejected',a
   assert.equal((await handler.GET(request('?year=bad'))).status,400)
 })
 
+test('no locked periods returns the complete empty payslip response contract without reading any payroll lines',async()=>{
+  for(const periods of [[],[{...locked,status:'draft'}],[{...locked,period_start:'2025-10-01',period_end:'2025-10-31'}]]) {
+    for(const role of ['admin','leader','member'] as const) {
+      const db=fakeDb({periods})
+      const handler=createMyPayslipHandler({createClient:db.client as never,resolveUser:async()=>({id:'auth-staff-one',businessUserId:'staff-one',systemPermission:role}),isEnabled:()=>true})
+      const response=await handler.GET(request('?year=2026'))
+      assert.equal(response.status,200)
+      assert.equal(response.headers.get('cache-control'),'private, no-store')
+      assert.deepEqual(await response.json(),{ok:true,statements:[],scope:'own_locked_only',limited_to:12,compensation_available:true})
+      assert.ok(db.calls.every(c=>c.table==='workforce_payroll_periods'))
+    }
+  }
+})
+
 test('voided lines, other actors, and other years never become a statement',async()=>{
   for (const options of [
     {lines:[{...line,voided_at:'2026-11-01T00:00:00Z'}]},

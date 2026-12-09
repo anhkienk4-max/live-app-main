@@ -222,6 +222,8 @@ interface OperationalStatusStripProps {
   className?: string
   /** If true, renders only banners (compact). Default: false (items) */
   compact?: boolean
+  /** Single-line status for narrow calendar lanes, without nested actions. */
+  dense?: boolean
 }
 
 export function OperationalStatusStrip({
@@ -229,6 +231,7 @@ export function OperationalStatusStrip({
   maxVisible,
   className,
   compact = false,
+  dense = false,
 }: OperationalStatusStripProps) {
   const { t } = useTranslation()
   const visible = maxVisible !== undefined ? items.slice(0, maxVisible) : items
@@ -238,7 +241,20 @@ export function OperationalStatusStrip({
   return (
     <div className={cn('flex flex-col gap-2', className)} aria-label={t('operationalStatusAriaLabel')}>
       {visible.map(item =>
-        compact ? (
+        dense ? (() => {
+          const config = getSeverityConfig(item.severity)
+          const translateParams = (params?: Record<string, string | number | string[]>) =>
+            params ? Object.fromEntries(Object.entries(params).map(([key, value]) =>
+              [key, Array.isArray(value) ? value.map(v => t(v as TranslationKey)).join(', ') : value])) : undefined
+          const label = t(item.label as TranslationKey, translateParams(item.labelParams))
+          const description = item.description ? t(item.description as TranslationKey, translateParams(item.descriptionParams)) : ''
+          const summary = [label, item.count !== undefined ? String(item.count) : '', description].filter(Boolean).join(' · ')
+          return <span key={item.key} title={summary} aria-label={summary}
+            className={cn('flex min-w-0 max-w-full items-center gap-0.5 overflow-hidden rounded border p-0.5', config.containerClass, config.labelClass)}>
+            <span className="shrink-0 [&>svg]:size-3" aria-hidden="true">{config.icon}</span>
+            <span className="min-w-0 flex-1 truncate whitespace-nowrap text-[10px] leading-tight">{label}{item.count !== undefined ? ' (' + item.count + ')' : ''}</span>
+          </span>
+        })() : compact ? (
           <AttentionBanner key={item.key} item={item} actionLabel={item.actionLabel} />
         ) : (
           <AttentionItem key={item.key} item={item} />

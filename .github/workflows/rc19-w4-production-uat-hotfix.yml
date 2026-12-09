@@ -1,0 +1,32 @@
+name: RC19 W4 Production UAT Hotfix (no deployment)
+on:
+  push:
+    branches:
+      - fix/rc19-w4-production-uat-empty-payslip-calendar
+permissions:
+  contents: read
+jobs:
+  source-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.18.0'
+      - run: |
+          corepack enable
+          corepack prepare pnpm@10.26.0 --activate
+          pnpm install --frozen-lockfile
+      - name: TypeScript and changed-file lint
+        run: |
+          pnpm exec tsc --noEmit --incremental false
+          pnpm exec eslint lib/server/myPayslipHandler.ts tests/rc19-my-payslip.test.ts components/ui/operational-status.tsx components/features/shifts/ShiftCard.tsx
+      - name: Payroll and calendar contract regression
+        run: node --import ./tests/typescript-alias-loader.mjs --test tests/rc19-my-payslip.test.ts tests/rc19-compensation-only-payslip.test.ts tests/calendar-business-month-contract.test.ts tests/rc19-g2-calendar-overlap.test.ts tests/rc19-g4-calendar-staffing-swap.test.ts
+      - name: Chromium mock-only calendar regression
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm exec playwright test --config playwright.rc19-calendar.config.ts --reporter=line

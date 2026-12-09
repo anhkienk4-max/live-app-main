@@ -45,7 +45,7 @@ export function createMyPayslipHandler(deps: Dependencies = {}) {
         if(periods.length>12)return failed('MY_PAYSLIP_PERIOD_LIMIT',409)
         if(periods.some(p=>!idValue(p.id)||p.status!=='locked'||!p.locked_at||!p.period_start||!p.period_end))
           return failed('MY_PAYSLIP_PERIOD_INTEGRITY',409)
-        if(!periods.length)return Response.json({ok:true,statements:[],scope:'own_locked_only',limited_to:12},{headers:noStore})
+        if(!periods.length)return Response.json({ok:true,statements:[],scope:'own_locked_only',limited_to:12,compensation_available:true},{headers:noStore})
         const periodIds=periods.map(p=>p.id)
         const linesRes=await client.from('workforce_payroll_lines')
           .select('id,period_id,segment_id,staff_id,operational_role,actual_minutes,payable_minutes,overtime_minutes,actual_seconds,payable_seconds,overtime_seconds,overtime_request_id,overtime_day_class,overtime_time_class,rate_vnd_per_hour,overtime_multiplier_basis_points,gross_vnd,adjustment_vnd,net_vnd,adjustment_reason,voided_at')
