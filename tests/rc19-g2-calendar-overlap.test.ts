@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   computeDayTimelineLayout,
+  computeGroupedDayTimelineLayout,
   groupTimeGridShifts,
   shiftsForGridDate,
 } from '@/lib/utils/timeGrid'
@@ -707,4 +708,51 @@ test('G2-DENSITY-03 — Comprehensive Property-based Test: 50 randomized shift s
       }
     }
   }
+})
+
+
+test('Grouped Week: overlapping shifts share one compact full-width summary, touching and later shifts stay independent', () => {
+  const shifts = [
+    mockShift({ id: 'a', start_time: '09:00', end_time: '13:00' }),
+    mockShift({ id: 'b', start_time: '10:00', end_time: '14:00', platform_id: 'plat-2' }),
+    mockShift({ id: 'c', start_time: '14:00', end_time: '16:00' }),
+    mockShift({ id: 'd', start_time: '19:00', end_time: '21:00' }),
+  ]
+  const result = computeGroupedDayTimelineLayout(shifts)
+  assert.equal(result.clusterCount, 3)
+  assert.deepEqual(result.renderedShifts.map(s => s.id), ['c', 'd'])
+  assert.equal(result.overflowBadges.length, 1)
+  const badge = result.overflowBadges[0]
+  assert.equal(badge.count, 2)
+  assert.equal(badge.widthPercent, 100)
+  assert.equal(badge.timeLabel, '09:00 – 14:00')
+  assert.deepEqual(badge.allClusterShifts.map(s => s.id), ['a', 'b'])
+  assert.ok(badge.heightPx <= 44)
+  assert.ok(badge.topPx + badge.heightPx <= result.renderedShifts[0].topPx)
+  assert.ok(result.renderedShifts.every(s => s.widthPercent === 100))
+  assert.equal(computeDayTimelineLayout(shifts).renderedShifts.length, 4)
+})
+
+test('Grouped Week: overnight coverage preserves each original shift identity and later independent shift', () => {
+  const shifts = [
+    mockShift({ id: 'overnight', date: '2026-11-10', start_time: '22:00', end_time: '02:00', crosses_midnight: true }),
+    mockShift({ id: 'early', start_time: '01:00', end_time: '03:00' }),
+    mockShift({ id: 'later', start_time: '03:00', end_time: '04:00' }),
+  ]
+  const result = computeGroupedDayTimelineLayout(shiftsForGridDate(shifts, '2026-11-11'))
+  assert.equal(result.overflowBadges[0].timeLabel, '00:00 – 03:00')
+  assert.deepEqual(result.overflowBadges[0].allClusterShifts.map(s => s.shift.id), ['overnight', 'early'])
+  assert.equal(result.overflowBadges[0].allClusterShifts[0].continuation, true)
+  assert.deepEqual(result.renderedShifts.map(s => s.id), ['later'])
+})
+
+test('Grouped Week: dense connected overlaps do not become giant visual blocks or lose IDs', () => {
+  const shifts = [mockShift({ id: 'long', start_time: '07:00', end_time: '19:00' }),
+    ...Array.from({ length: 36 }, (_, i) => mockShift({ id: 's' + i, start_time: '09:00', end_time: '10:00' })),
+    mockShift({ id: 'evening', start_time: '19:00', end_time: '21:00' })]
+  const result = computeGroupedDayTimelineLayout(shifts)
+  assert.equal(result.overflowBadges[0].count, 37)
+  assert.equal(new Set(result.overflowBadges[0].allClusterShifts.map(s => s.id)).size, 37)
+  assert.ok(result.overflowBadges[0].heightPx <= 44)
+  assert.deepEqual(result.renderedShifts.map(s => s.id), ['evening'])
 })
