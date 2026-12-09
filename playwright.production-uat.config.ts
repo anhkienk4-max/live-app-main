@@ -18,6 +18,10 @@ if (!/^[a-f0-9]{40}$/.test(process.env.PRODUCTION_UAT_EXPECTED_SHA ?? '')) {
   throw new Error('Production UAT requires the exact deployed 40-character Git SHA.')
 }
 
+if (!/^dpl_[A-Za-z0-9_-]{1,120}$/.test(process.env.PRODUCTION_UAT_EXPECTED_DEPLOYMENT_ID ?? '')) {
+  throw new Error('Production UAT requires the exact promoted deployment ID.')
+}
+
 export default defineConfig({
   testDir: './e2e',
   testMatch: 'production-authenticated-uat.spec.ts',

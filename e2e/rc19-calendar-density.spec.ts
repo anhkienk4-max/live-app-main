@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { format } from 'date-fns'
 
 // Responsive visual behavior only. Uses local seeded mock shifts, no Production API
 // and no credentials. Authenticated Production Calendar UAT is separate.
@@ -9,18 +10,20 @@ for (const width of [375, 390, 430, 768, 1440]) {
       localStorage.setItem('livestream-ops-current-user', '1')
       localStorage.setItem('livestream-ops-language', 'vi')
     })
-    await page.goto('/calendar?calendar_view=month&calendar_date=2026-11-15')
+    // Mock shifts are generated around the server/browser's current date.
+    await page.goto('/calendar?calendar_view=month&calendar_date=' + format(new Date(), 'yyyy-MM-dd'))
 
     const fullMonth = page.getByTestId('calendar-full-month-view')
     await expect(fullMonth).toBeVisible({ timeout: 30_000 })
     await expect(page.getByTestId('calendar-compact-month-view')).toBeHidden()
-    expect(await page.locator('[data-testid^="calendar-day-2026-"]:visible').count()).toBeGreaterThanOrEqual(28)
+    const dayCells = fullMonth.getByTestId(/^calendar-day-\d{4}-\d{2}-\d{2}$/)
+    expect(await dayCells.count()).toBeGreaterThanOrEqual(28)
 
     const monthEvent = page.locator('[data-testid^="calendar-event-"]:visible').first()
     await expect(monthEvent).toBeVisible({ timeout: 30_000 })
     await expect(monthEvent).not.toHaveClass(/h-7/)
     await expect(monthEvent).toHaveAttribute('title', /.+/)
-    expect(await monthEvent.evaluate(element => Boolean(element.closest('[data-testid^="calendar-day-2026-"]')))).toBe(true)
+    expect(await monthEvent.evaluate(element => Boolean(element.closest('[data-testid^="calendar-day-"]')))).toBe(true)
     await fullMonth.evaluate(scroller => {
       const card = scroller.querySelector<HTMLElement>('[data-testid^="calendar-event-"]')!
       const scrollerRect = scroller.getBoundingClientRect()
@@ -85,18 +88,23 @@ for (const width of [375, 390, 430, 768, 1440]) {
     await monthEvent.click()
     await expect(page.getByRole('dialog')).toBeVisible()
     await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
 
     if (width < 768) {
-      const lastDay = page.locator('[data-testid^="calendar-day-2026-"]').last()
+      // Match actual day cells, not their calendar-day-open-* child buttons.
+      const lastDay = dayCells.last()
       const bottomNav = page.getByTestId('production-bottom-nav')
       await lastDay.scrollIntoViewIfNeeded()
-      const [dayBounds, navBounds] = await Promise.all([
-        lastDay.boundingBox(),
-        bottomNav.boundingBox(),
-      ])
-      expect(dayBounds).not.toBeNull()
-      expect(navBounds).not.toBeNull()
-      expect(dayBounds!.y + dayBounds!.height).toBeLessThanOrEqual(navBounds!.y + 1)
+      // scrollIntoView only considers the layout viewport, not the fixed bottom nav.
+      // Exercise the user's ability to scroll to the end of the real main scroller.
+      await page.getByTestId('production-main-content').evaluate(main => { main.scrollTop = main.scrollHeight })
+      await expect.poll(async () => {
+        const [dayBounds, navBounds] = await Promise.all([lastDay.boundingBox(), bottomNav.boundingBox()])
+        return !!dayBounds && !!navBounds && dayBounds.y >= 0 && dayBounds.y + dayBounds.height <= navBounds.y + 1
+      }).toBe(true)
+      const dayButton = lastDay.getByTestId(/^calendar-day-open-/)
+      await expect(dayButton).toBeVisible()
+      await dayButton.click({ trial: true })
     }
 
     await expect.poll(() => page.evaluate(() =>

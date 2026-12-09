@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { format } from 'date-fns'
 
 test.describe('RC19 Gemini G2 — Calendar Date Filter & Viewport Synchronization', () => {
   test('Direct deep-link with conflicting date reconciles to custom range', async ({ page }) => {
@@ -110,8 +111,8 @@ test.describe('RC19 Gemini G2 — Calendar Date Filter & Viewport Synchronizatio
       localStorage.setItem('livestream-ops-language', 'vi')
     })
 
-    // 1. Filtered empty scenario: in November 2026 where mock shifts exist, but brand filter has no matches
-    const filteredEmptyUrl = '/calendar?calendar_view=month&calendar_date=2026-11-15&calendar_filters=%7B%22brandIds%22%3A%5B%22non-existent-brand-id%22%5D%7D'
+    // 1. Use the current month containing dynamically generated mock shifts.
+    const filteredEmptyUrl = '/calendar?calendar_view=month&calendar_date=' + format(new Date(), 'yyyy-MM-dd') + '&calendar_filters=%7B%22brandIds%22%3A%5B%22non-existent-brand-id%22%5D%7D'
     await page.goto(filteredEmptyUrl)
 
     const emptyNotice = page.getByTestId('calendar-filtered-empty-notice')
