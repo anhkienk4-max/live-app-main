@@ -5,7 +5,7 @@ import {
   Clock, CheckCircle, Eye, TrendingUp, TrendingDown, ArrowUpRight,
 } from 'lucide-react'
 import type { DashboardRecentItem } from '@/lib/ui/dashboard-recent-items'
-import { BrandLogo } from '@/components/features/brands/BrandLogo'
+import { BrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import type { Shift } from '@/lib/types/database.types'
 
@@ -18,6 +18,7 @@ export interface LiveShiftItem {
   brand: string
   brandId: string
   brandLogoUrl?: string
+  brandColor?: string
   platform: string
   duration: string | null
   viewers: string | null
@@ -28,6 +29,7 @@ export interface OperationRowItem {
   brand: string
   brandId: string
   brandLogoUrl?: string
+  brandColor?: string
   shiftTime: string
   platform: string
   status: string
@@ -60,6 +62,7 @@ export interface DashboardLinkedItem {
   href: string
   brandId?: string
   brandLogoUrl?: string
+  brandColor?: string
 }
 
 export interface UpcomingShiftItem extends DashboardLinkedItem {
@@ -186,8 +189,8 @@ function AttentionRow({ severity, title, context, time, action, href }: Attentio
   )
 }
 
-interface LiveItemProps { brand: string; brandId: string; brandLogoUrl?: string; platform: string; duration: string | null; viewers: string | null; health: LiveHealthStatus }
-function LiveItem({ brand, brandId, brandLogoUrl, platform, duration, viewers, health }: LiveItemProps) {
+interface LiveItemProps { brand: string; brandId: string; brandLogoUrl?: string; brandColor?: string; platform: string; duration: string | null; viewers: string | null; health: LiveHealthStatus }
+function LiveItem({ brand, brandId, brandLogoUrl, brandColor, platform, duration, viewers, health }: LiveItemProps) {
   const dot: Record<LiveHealthStatus, string> = {
     good:    'bg-emerald-500 border-emerald-600',
     warning: 'bg-amber-500 border-amber-600',
@@ -195,7 +198,7 @@ function LiveItem({ brand, brandId, brandLogoUrl, platform, duration, viewers, h
     unknown: 'bg-slate-400 border-slate-500',
   }
   return (
-    <div className="flex items-center justify-between p-3.5 border border-slate-200 rounded-lg bg-white shadow-sm hover:border-slate-300 hover:shadow-md transition-all">
+    <div className="flex items-center justify-between p-3.5 border border-slate-200 rounded-lg bg-white shadow-sm hover:border-slate-300 hover:shadow-md transition-all" style={shiftBrandStyle(brandId, { color: brandColor })} data-shift-brand={brandId}>
       <div className="flex items-center gap-4">
         <BrandLogo brandId={brandId} brandName={brand} logoUrl={brandLogoUrl} size={48} className="shadow-inner" />
         <div className="flex flex-col gap-1">
@@ -216,8 +219,8 @@ function LiveItem({ brand, brandId, brandLogoUrl, platform, duration, viewers, h
   )
 }
 
-interface OperationRowProps { brand: string; brandId: string; brandLogoUrl?: string; shiftTime: string; platform: string; status: string; statusColor: StatusColor; metrics: string; manager: string }
-function OperationRowItem({ brand, brandId, brandLogoUrl, shiftTime, platform, status, statusColor, metrics, manager }: OperationRowProps) {
+interface OperationRowProps { brand: string; brandId: string; brandLogoUrl?: string; brandColor?: string; shiftTime: string; platform: string; status: string; statusColor: StatusColor; metrics: string; manager: string }
+function OperationRowItem({ brand, brandId, brandLogoUrl, brandColor, shiftTime, platform, status, statusColor, metrics, manager }: OperationRowProps) {
   const pill: Record<StatusColor, string> = {
     green:  'bg-emerald-50 text-emerald-700 border-emerald-200',
     red:    'bg-red-50 text-red-700 border-red-200',
@@ -225,7 +228,7 @@ function OperationRowItem({ brand, brandId, brandLogoUrl, shiftTime, platform, s
     slate:  'bg-slate-50 text-slate-700 border-slate-200',
   }
   return (
-    <tr className="hover:bg-slate-50 transition-colors">
+    <tr className="hover:bg-slate-50 transition-colors" style={shiftBrandStyle(brandId, { color: brandColor })} data-shift-brand={brandId}>
       <td className="px-5 py-3.5 text-[13px] font-bold text-slate-900 whitespace-nowrap"><span className="inline-flex items-center gap-2"><BrandLogo brandId={brandId} brandName={brand} logoUrl={brandLogoUrl} size={24} className="rounded" />{brand}</span></td>
       <td className="px-5 py-3.5 text-[13px] font-medium text-slate-700 whitespace-nowrap">{shiftTime}</td>
       <td className="px-5 py-3.5 text-[13px] text-slate-600 whitespace-nowrap">{platform}</td>
@@ -362,6 +365,8 @@ function UpcomingShiftsSection({
                 role="button"
                 tabIndex={0}
                 onClick={handleClick}
+                style={shiftBrandStyle(brandId, { color: shiftItem.brandColor })}
+                data-shift-brand={brandId}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault()
@@ -513,7 +518,7 @@ export function AdminDashboardView({
         ...(showLatestReports ? [{ key: 'reports', title: t('latestReports'), href: '/reports', items: latestReports, empty: t('noLatestReports'), unavailable: latestReportsUnavailable ? t('dashboardDataUnavailable') : null }] : []),
         ...(showLatestBrands ? [{ key: 'brands', title: t('latestBrands'), href: '/brands', items: latestBrands, empty: t('noLatestBrands'), unavailable: latestBrandsUnavailable ? t('dashboardDataUnavailable') : null }] : []),
       ]}
-      shift={currentShift ? { key: currentShift.brand + currentShift.shiftTime, brand: currentShift.brand, platform: currentShift.platform, time: currentShift.shiftTime, status: currentShift.status } : null}
+      shift={currentShift ? { key: currentShift.brand + currentShift.shiftTime, brand: currentShift.brand, brandId: currentShift.brandId, brandLogoUrl: currentShift.brandLogoUrl, brandColor: currentShift.brandColor, platform: currentShift.platform, time: currentShift.shiftTime, status: currentShift.status } : null}
     />
     <div className="hidden min-w-0 flex-col gap-6 p-4 md:flex sm:p-8">
       <div className="flex flex-col gap-1 mb-1">
@@ -571,7 +576,7 @@ export function AdminDashboardView({
           <h2 className="text-[16px] font-bold text-slate-900 mb-3">{t('liveNow')}</h2>
           <div className="flex flex-col gap-3 flex-1">
             {liveShifts.length > 0 ? liveShifts.slice(0, 6).map((item, i) => (
-              <LiveItem key={i} brand={item.brand} brandId={item.brandId} brandLogoUrl={item.brandLogoUrl} platform={item.platform} duration={item.duration} viewers={item.viewers} health={item.health} />
+              <LiveItem key={i} brand={item.brand} brandId={item.brandId} brandLogoUrl={item.brandLogoUrl} brandColor={item.brandColor} platform={item.platform} duration={item.duration} viewers={item.viewers} health={item.health} />
             )) : (
               <div className="bg-white rounded-[12px] border border-slate-200 shadow-sm p-4 text-center text-sm text-slate-500 flex-1 flex items-center justify-center">Không có ca đang live</div>
             )}
@@ -630,7 +635,7 @@ export function AdminDashboardView({
               </thead>
               <tbody className="divide-y divide-slate-50">
                 {todaysOperations.slice(0, 6).map((op, i) => (
-                  <OperationRowItem key={i} brand={op.brand} brandId={op.brandId} brandLogoUrl={op.brandLogoUrl} shiftTime={op.shiftTime} platform={op.platform} status={op.status} statusColor={op.statusColor} metrics={op.metrics} manager={op.manager} />
+                  <OperationRowItem key={i} brand={op.brand} brandId={op.brandId} brandLogoUrl={op.brandLogoUrl} brandColor={op.brandColor} shiftTime={op.shiftTime} platform={op.platform} status={op.status} statusColor={op.statusColor} metrics={op.metrics} manager={op.manager} />
                 ))}
               </tbody>
             </table>

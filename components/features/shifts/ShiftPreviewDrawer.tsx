@@ -1,3 +1,4 @@
+import { ShiftBrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import * as React from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Shift, Brand, Platform, ShiftRegistration, User } from '@/lib/types/database.types'
@@ -67,8 +68,9 @@ export function ShiftPreviewDrawer({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex flex-col gap-0 p-0 pt-4 fixed top-0 right-0 left-auto bottom-0 translate-x-0 translate-y-0 h-full max-h-screen sm:max-h-screen sm:h-full w-full sm:w-[420px] sm:max-w-[420px] rounded-none sm:rounded-none border-r-0 border-y-0 border-l shadow-xl overflow-y-auto duration-200 data-open:animate-in data-open:slide-in-from-right data-open:zoom-in-100 data-closed:animate-out data-closed:slide-out-to-right data-closed:zoom-out-100">
-        <DialogHeader className="min-w-0 shrink-0 text-left p-4 pr-10">
-          <div className="flex items-start justify-between gap-4">
+        <DialogHeader className="min-w-0 shrink-0 text-left p-4 pr-10" style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id}>
+          <div className="flex items-start gap-3">
+            <ShiftBrandLogo brandId={shift.brand_id} brand={brands.find(b => b.id === shift.brand_id)} size={36} />
             <div className="flex min-w-0 flex-col gap-1.5">
               <ShiftStatusBadge status={shift.status} className="w-fit" />
               <DialogTitle className="text-base font-bold tracking-tight [overflow-wrap:anywhere]">

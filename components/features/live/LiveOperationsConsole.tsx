@@ -1,5 +1,6 @@
 'use client'
 
+import { ShiftBrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import { useState, type ReactNode } from 'react'
 import { RefreshCw, Radio, Clock, ImageIcon, Users } from 'lucide-react'
 import type { Shift, DashboardUpdate, Report, Brand, Platform, Campaign, User, ShiftRegistration, OperationalRole } from '@/lib/types/database.types'
@@ -44,11 +45,12 @@ export function LiveOperationsConsole({ shift, updates, snapshotSummary, report,
 
   return (
     <div className="min-w-0 text-slate-900">
-      <header className="border-b border-slate-200 bg-white p-3 sm:p-4">
+      <header className="border-b border-slate-200 bg-white p-3 sm:p-4" style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="flex flex-wrap items-center gap-2 text-sm sm:text-base font-semibold">
               <Radio className={`h-5 w-5 ${isLive ? 'text-red-600 animate-pulse' : 'text-slate-400'}`} />
+              <ShiftBrandLogo brandId={shift.brand_id} brand={brands.find(b => b.id === shift.brand_id)} size={28} />
               <span>{shift.title || name(brands, shift.brand_id)}</span>
               <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusCfg.badgeClass}`}>
                 {isLive && <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />}

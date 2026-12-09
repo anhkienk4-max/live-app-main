@@ -656,10 +656,11 @@ export function computeGroupedDayTimelineLayout<T extends { id: string; start_ti
     const nextStart = groups[index + 1] ? timeToMinutes(groups[index + 1][0].start_time) : 1440
     const topPx = start / 60 * hourHeight
     const naturalHeight = (end - start) / 60 * hourHeight
-    // A multi-shift card is a summary, not a new shift or a giant day block.
-    const requestedHeight = group.length > 1
-      ? Math.max(26, Math.min(hourHeight, naturalHeight))
-      : Math.max(26, minimumMinutes / 60 * hourHeight, naturalHeight)
+    // Reference Week view: a group occupies the first real shift's duration,
+    // not the union of every connected shift. Preserve full union in timeLabel.
+    const firstDuration = (endOf(first) - start) / 60 * hourHeight
+    const requestedHeight = Math.max(26, minimumMinutes / 60 * hourHeight,
+      group.length > 1 ? firstDuration : naturalHeight)
     const heightPx = Math.min(requestedHeight, (nextStart - start) / 60 * hourHeight, (1440 - start) / 60 * hourHeight)
     const placement = { lane: 0, totalLanes: 1, leftPercent: 0, widthPercent: 100, topPx, heightPx }
     if (group.length === 1) {

@@ -1,5 +1,6 @@
 'use client'
 
+import { ShiftBrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
 import { addMonths, endOfMonth, format, startOfMonth, subMonths } from 'date-fns'
@@ -635,11 +636,11 @@ export function ShiftRegistrationBoard({
             const visibleCapacities = getVisibleRoleCapacities(capacities[shift.id] || [], filters.roles)
             const fullyStaffed = visibleCapacities.every(capacity => capacity.approved >= capacity.required)
             return (
-              <Card key={shift.id} className="shadow-sm border-border overflow-hidden">
+              <Card key={shift.id} style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id} className="shadow-sm border-border overflow-hidden">
                 <CardHeader className="p-4 pb-2 bg-muted/10 border-b">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <CardTitle className="text-lg">{shift.title || `${brandName(brands, shift.brand_id)} live`}</CardTitle>
+                      <CardTitle className="flex min-w-0 items-center gap-2 text-lg"><ShiftBrandLogo brandId={shift.brand_id} brand={brands.find(b => b.id === shift.brand_id)} size={24} /><span className="min-w-0 break-words">{shift.title || `${brandName(brands, shift.brand_id)} live`}</span></CardTitle>
                       <p className="mt-1 text-sm text-muted-foreground">{format(new Date(`${shift.date}T00:00:00`), 'dd/MM/yyyy')} · {formatShiftTimeRange(shift)}</p>
                       {formatShiftEndDate(shift) && <p className="mt-1 text-xs text-indigo-700">{t('endsNextDay')}: {displayDate(formatShiftEndDate(shift)!)}</p>}
                     </div>
@@ -774,9 +775,9 @@ function MyShiftCards({ entries, brands, platforms, campaigns, onManage }: MyShi
         ['host', 'support', 'technical'].includes(r.operational_role)
       )
       return (
-        <Card key={shift.id} data-testid={`my-shift-card-${shift.id}`}>
+        <Card key={shift.id} style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id} data-testid={`my-shift-card-${shift.id}`}>
           <CardHeader className="pb-3"><div className="flex items-start justify-between gap-3"><div>
-            <CardTitle className="text-lg">{shift.title || `${brandName(brands, shift.brand_id)} live`}</CardTitle>
+            <CardTitle className="flex min-w-0 items-center gap-2 text-lg"><ShiftBrandLogo brandId={shift.brand_id} brand={brands.find(b => b.id === shift.brand_id)} size={24} /><span className="min-w-0 break-words">{shift.title || `${brandName(brands, shift.brand_id)} live`}</span></CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">{format(new Date(`${shift.date}T00:00:00`), 'dd/MM/yyyy')} · {formatShiftTimeRange(shift)}</p>
           </div><div className="flex flex-wrap gap-1">{registrations.map(registration => <Badge key={registration.id} variant="secondary">{t(registration.operational_role)}</Badge>)}</div></div></CardHeader>
           <CardContent className="space-y-3"><div className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
@@ -820,8 +821,8 @@ function MyShiftCompactList({ entries, brands, platforms, campaigns, onManage }:
       ['host', 'support', 'technical'].includes(r.operational_role)
     )
     return (
-      <Card key={shift.id} data-testid={`my-shift-compact-${shift.id}`}><CardContent className="grid gap-3 pt-5 md:grid-cols-[minmax(220px,1.5fr)_minmax(100px,.7fr)_minmax(120px,.8fr)_auto] md:items-center">
-        <div className="min-w-0"><p className="truncate font-semibold">{shift.title || `${brandName(brands, shift.brand_id)} live`}</p><p className="text-sm text-muted-foreground">{shift.date} · {formatShiftTimeRange(shift)} · {platformName(platforms, shift.platform_id)}</p><p className="truncate text-xs text-muted-foreground">{campaignName(campaigns, shift.campaign_id)}</p></div>
+      <Card key={shift.id} style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id} data-testid={`my-shift-compact-${shift.id}`}><CardContent className="grid gap-3 pt-5 md:grid-cols-[minmax(220px,1.5fr)_minmax(100px,.7fr)_minmax(120px,.8fr)_auto] md:items-center">
+        <div className="min-w-0"><p className="flex min-w-0 items-center gap-2 font-semibold"><ShiftBrandLogo brandId={shift.brand_id} brand={brands.find(b => b.id === shift.brand_id)} size={24} /><span className="min-w-0 truncate">{shift.title || `${brandName(brands, shift.brand_id)} live`}</span></p><p className="text-sm text-muted-foreground">{shift.date} · {formatShiftTimeRange(shift)} · {platformName(platforms, shift.platform_id)}</p><p className="truncate text-xs text-muted-foreground">{campaignName(campaigns, shift.campaign_id)}</p></div>
         <Info label={t('role')} value={registrations.map(registration => t(registration.operational_role)).join(', ')} /><Info label={t('status')} value={registrations.map(registration => registrationLabel(registration, t)).join(', ')} />
         <div className="flex items-center gap-2 md:justify-end">
           {isStaffed && (
@@ -963,12 +964,12 @@ function CompactShiftList({
         const canManageAssignments = hasPermission(currentUser, 'shifts.approve_registration')
 
         return (
-          <Card key={shift.id} className="overflow-hidden max-w-full border border-slate-200 bg-white shadow-xs transition-colors hover:border-slate-300" data-testid={`open-shift-card-${shift.id}`}>
+          <Card key={shift.id} style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id} className="overflow-hidden max-w-full border border-slate-200 bg-white shadow-xs transition-colors hover:border-slate-300" data-testid={`open-shift-card-${shift.id}`}>
             <CardContent className="p-3.5 space-y-2.5 max-w-full">
               {/* Header: Title, Brand, Platform, Studio, Date, Time & Status */}
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="flex items-center gap-1.5 flex-wrap"><ShiftBrandLogo brandId={shift.brand_id} brand={brands.find(b => b.id === shift.brand_id)} size={24} />
                     <span className="font-semibold text-sm text-foreground break-words">
                       {shift.title || `${brandName(brands, shift.brand_id)} live`}
                     </span>

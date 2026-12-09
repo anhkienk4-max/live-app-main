@@ -1,5 +1,6 @@
 'use client'
 
+import { ShiftBrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import * as React from 'react'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { useShiftChangeRefresh } from '@/lib/hooks/useShiftChangeRefresh'
@@ -520,6 +521,8 @@ export function LiveMonitoringDashboard() {
                       key={shift.id}
                       type="button"
                       onClick={() => setSelectedShift(shift)}
+                      style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))}
+                      data-shift-brand={shift.brand_id}
                       data-testid={`open-live-session-${shift.id}`}
                       className={`group relative flex flex-col justify-between rounded-lg border p-3 text-left transition-all ${
                         isSelected
@@ -529,8 +532,9 @@ export function LiveMonitoringDashboard() {
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
-                          <span className="font-semibold text-xs text-slate-900 group-hover:text-blue-600 line-clamp-1">
-                            {shift.title || nameFor(brands, shift.brand_id)}
+                          <span className="flex min-w-0 items-center gap-2 font-semibold text-xs text-slate-900 group-hover:text-blue-600">
+                            <ShiftBrandLogo brandId={shift.brand_id} brand={brands.find(b => b.id === shift.brand_id)} size={24} />
+                            <span className="min-w-0 line-clamp-1">{shift.title || nameFor(brands, shift.brand_id)}</span>
                           </span>
                           <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wide ${statusCfg.badgeClass}`}>
                             {shift.status === 'live' && <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />}

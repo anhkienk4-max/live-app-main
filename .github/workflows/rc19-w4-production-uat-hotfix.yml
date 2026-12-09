@@ -4,6 +4,7 @@ on:
     branches:
       - fix/rc19-w4-production-uat-empty-payslip-calendar
       - fix/rc19-w4-calendar-grouped-week
+      - fix/rc19-w4-reference-calendar-brand-cards
 permissions:
   contents: read
 jobs:
@@ -26,7 +27,7 @@ jobs:
       - name: TypeScript and changed-file lint
         run: |
           pnpm exec tsc --noEmit --incremental false
-          pnpm exec eslint lib/utils/timeGrid.ts components/features/calendar/WeekView.tsx tests/rc19-g2-calendar-overlap.test.ts lib/server/myPayslipHandler.ts tests/rc19-my-payslip.test.ts components/ui/operational-status.tsx components/features/shifts/ShiftCard.tsx e2e/rc19-calendar-density.spec.ts e2e/rc19-calendar-date-sync.spec.ts e2e/rc19-w4-uat-hotfix.spec.ts playwright.rc19-calendar.config.ts
+          pnpm exec eslint components/features/dashboard/presentation/member/MemberDashboardView.tsx components/features/dashboard/presentation/leader/LeaderDashboardView.tsx components/features/dashboard/presentation/OpsMobileHome.tsx components/features/swaps/SwapDetailModal.tsx components/features/swaps/SwapRequestList.tsx components/features/registration/RegistrationRequestDetailPanel.tsx components/features/live/LiveMonitoringDashboard.tsx components/features/live/LiveOperationsConsole.tsx components/features/dashboard/DashboardOverview.tsx components/features/dashboard/presentation/admin/AdminDashboardView.tsx components/features/brands/BrandLogo.tsx components/features/calendar/CalendarOverflowDialog.tsx components/features/calendar/DaySessionsDialog.tsx components/features/calendar/ShiftRegistrationBoard.tsx components/features/calendar/StaffingWorkspace.tsx components/features/calendar/ListView.tsx components/features/shifts/ShiftList.tsx components/features/shifts/ShiftPreviewDrawer.tsx components/features/shifts/ShiftDetailModal.tsx lib/utils/timeGrid.ts components/features/calendar/WeekView.tsx tests/rc19-g2-calendar-overlap.test.ts lib/server/myPayslipHandler.ts tests/rc19-my-payslip.test.ts components/ui/operational-status.tsx components/features/shifts/ShiftCard.tsx e2e/rc19-calendar-density.spec.ts e2e/rc19-calendar-date-sync.spec.ts e2e/rc19-w4-uat-hotfix.spec.ts playwright.rc19-calendar.config.ts
       - name: Payroll and calendar contract regression
         run: node --import ./tests/typescript-alias-loader.mjs --test tests/rc19-my-payslip.test.ts tests/rc19-compensation-only-payslip.test.ts tests/calendar-business-month-contract.test.ts tests/rc19-g2-calendar-overlap.test.ts tests/rc19-g4-calendar-staffing-swap.test.ts
       - name: Owner workflow regression (isolated source contracts)
@@ -35,3 +36,19 @@ jobs:
         run: |
           pnpm exec playwright install --with-deps chromium
           pnpm exec playwright test --config playwright.rc19-calendar.config.ts --reporter=line
+      - name: Reference geometry and brand popup Chromium (isolated mock fixture)
+        if: github.ref_name == 'fix/rc19-w4-reference-calendar-brand-cards'
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('lib/services/mockData.ts')
+          s = p.read_text()
+          old = "id: 's2',\n    date: format(today, 'yyyy-MM-dd'),\n    start_time: '14:00',"
+          assert s.count(old) == 1
+          p.write_text(s.replace(old, old.replace("'14:00'", "'11:00'")))
+          PY
+          RC19_BRAND_GROUP_FIXTURE=true pnpm exec playwright test --config playwright.rc19-calendar.config.ts --grep 'reference grouped card and brand identities' --reporter=line
+      - name: Restore disposable mock fixture
+        if: always() && github.ref_name == 'fix/rc19-w4-reference-calendar-brand-cards'
+        run: git restore -- lib/services/mockData.ts

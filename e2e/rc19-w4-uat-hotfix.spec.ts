@@ -62,3 +62,87 @@ for (const { actor, id, width } of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
   })
 }
+
+
+test('reference grouped card and brand identities render in real Chromium', async ({ page }, info) => {
+  test.skip(process.env.RC19_BRAND_GROUP_FIXTURE !== 'true', 'requires isolated synthetic overlap')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.addInitScript(() => {
+    localStorage.setItem('livestream-ops-current-user', '1')
+    localStorage.setItem('livestream-ops-language', 'vi')
+  })
+  // Block external logo fetches to verify the deterministic initials fallback.
+  await page.route('https://api.dicebear.com/**', route => route.abort())
+  const date = format(new Date(), 'yyyy-MM-dd')
+  await page.goto('/calendar?calendar_view=week&calendar_date=' + date)
+  const group = page.getByTestId('week-overlap-' + date + '-group-s1')
+  await expect(group).toBeVisible()
+  await expect(group).toContainText('09:00 · 2 ca')
+  await expect(group).toContainText('Xem chi tiết')
+  await expect(group).toHaveAttribute('title', '09:00 – 18:00 · 2 ca')
+  await expect(group).toHaveCSS('justify-content', 'center')
+  const rect = await group.boundingBox()
+  expect(rect?.height).toBeCloseTo(4 * 44, 0)
+  await group.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByTestId(/^overflow-shift-item-/)).toHaveCount(2)
+  const first = dialog.getByTestId('overflow-shift-item-s1')
+  const second = dialog.getByTestId('overflow-shift-item-s2')
+  await expect(first).toHaveCSS('border-inline-start-color', 'rgb(37, 99, 235)')
+  await expect(second).toHaveCSS('border-inline-start-color', 'rgb(236, 72, 153)')
+  await expect(first.getByRole('img', { name: 'TechGear Pro logo' })).toBeVisible()
+  await expect(second.getByRole('img', { name: 'Fashion Nova logo' })).toBeVisible()
+  await expect(first).toContainText('TechGear Pro')
+  await expect(second).toContainText('Fashion Nova')
+  await page.screenshot({ path: info.outputPath('reference-grouped-brand-popup.png') })
+  await second.getByRole('button', { name: 'Xem chi tiết', exact: true }).click()
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Fashion launch live', exact: true })).toBeVisible()
+})
+
+
+for (const { role, id } of [
+  { role: 'admin', id: '1' },
+  { role: 'leader', id: '2' },
+  { role: 'member', id: '3' },
+]) {
+  test(role + ' dashboard uses configured brand logo and accent on mobile and desktop', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    // Keep the browser's Vietnam business date aligned with today's UTC mock date.
+    await page.clock.setFixedTime(new Date(format(new Date(), 'yyyy-MM-dd') + 'T12:00:00Z'))
+    await page.addInitScript(userId => {
+      localStorage.setItem('livestream-ops-current-user', userId)
+      localStorage.setItem('livestream-ops-language', 'vi')
+    }, id)
+    await page.route('https://api.dicebear.com/**', route => route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#ffffff"/></svg>',
+    }))
+    await page.goto('/')
+    const mobile = page.getByTestId('ada-reference-mobile-home')
+    await expect(mobile).toHaveAttribute('data-role', role)
+    const card = mobile.getByTestId('ada-mobile-home-shift')
+    await expect(card).toBeVisible({ timeout: 60000 })
+    const fixtures: Record<string, { name: string; color: string }> = {
+      b1: { name: 'TechGear Pro', color: 'rgb(37, 99, 235)' },
+      b2: { name: 'Fashion Nova', color: 'rgb(236, 72, 153)' },
+      b3: { name: 'Beauty Essentials', color: 'rgb(139, 92, 246)' },
+      b4: { name: 'Home Living', color: 'rgb(16, 185, 129)' },
+    }
+    const brandId = await card.getAttribute('data-shift-brand')
+    expect(brandId).toBeTruthy()
+    const fixture = fixtures[brandId || '']
+    expect(fixture).toBeTruthy()
+    await expect(card).toHaveCSS('border-inline-start-color', fixture.color)
+    const logo = card.locator('img[data-brand-id]')
+    await expect(logo).toHaveAttribute('alt', fixture.name + ' logo')
+    await expect.poll(() => logo.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(mobile).toBeHidden()
+    const desktop = page.locator('[data-shift-brand="' + brandId + '"]:visible').first()
+    await expect(desktop).toBeVisible()
+    await expect(desktop).toHaveCSS('border-inline-start-color', fixture.color)
+    await expect(desktop.getByRole('img', { name: fixture.name + ' logo', exact: true }).first()).toBeVisible()
+  })
+}

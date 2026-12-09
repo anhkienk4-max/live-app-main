@@ -1,5 +1,6 @@
 'use client'
 
+import { ShiftBrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 
 import * as React from 'react'
@@ -637,12 +638,13 @@ export function ShiftList() {
                 <div
                   key={shift.id}
                   className="rounded-lg border border-slate-200 bg-white p-3 shadow-xs space-y-2.5 transition-colors hover:border-slate-300"
+                  style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id}
                   data-testid={`shift-mobile-card-${shift.id}`}
                 >
                   {/* Top Line: Brand, Platform, Studio & Status Badge */}
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap"><ShiftBrandLogo brandId={shift.brand_id} brand={brands.find(b => b.id === shift.brand_id)} size={24} />
                         <span className="font-semibold text-sm text-slate-900 truncate">
                           {brand}
                         </span>

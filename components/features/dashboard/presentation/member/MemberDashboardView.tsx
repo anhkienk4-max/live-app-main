@@ -1,3 +1,4 @@
+import { BrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import React from 'react'
 import { useTranslation } from '@/lib/i18n'
 import { OpsMobileHome } from '../OpsMobileHome'
@@ -13,6 +14,9 @@ export interface NextShiftData {
   /** null = cannot compute countdown reliably */
   startsIn: string | null
   brand: string
+  brandId?: string
+  brandLogoUrl?: string
+  brandColor?: string
   platform: string
   /** Formatted date+time string */
   time: string
@@ -26,6 +30,9 @@ export interface ScheduleEntry {
   onView?: () => void
   time: string
   brand: string
+  brandId?: string
+  brandLogoUrl?: string
+  brandColor?: string
   platform: string
   role: string
 }
@@ -39,6 +46,9 @@ export interface ActionEntry {
 
 export interface OpenShiftEntry {
   brand: string
+  brandId?: string
+  brandLogoUrl?: string
+  brandColor?: string
   time: string
   platform: string
   role: string
@@ -74,14 +84,11 @@ export interface MemberDashboardViewModel {
 
 // Sub-components
 
-interface ScheduleItemProps { onView?: () => void; date: string; time: string; brand: string; platform: string; role: string }
-function ScheduleItem({ date, time, brand, platform, role, onView }: ScheduleItemProps) {
+function ScheduleItem({ date, time, brand, brandId, brandLogoUrl, brandColor, platform, role, onView }: ScheduleEntry) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-slate-100 hover:border-slate-200 transition-colors bg-slate-50/50">
+    <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-slate-100 hover:border-slate-200 transition-colors bg-slate-50/50" style={shiftBrandStyle(brandId ?? brand, { color: brandColor })} data-shift-brand={brandId}>
       <div className="flex items-center gap-4">
-        <div className="w-10 h-10 rounded-lg bg-white border border-slate-200 shadow-sm flex items-center justify-center font-bold text-[13px] text-slate-700">
-          {brand.substring(0, 2).toUpperCase()}
-        </div>
+        <BrandLogo brandId={brandId ?? brand} brandName={brand} logoUrl={brandLogoUrl} size={40} />
         <div className="flex flex-col">
           <span className="font-bold text-[14px] text-slate-900">{brand}</span>
           <span className="text-[12px] text-slate-500">{date} · {time} · {platform}</span>
@@ -113,14 +120,11 @@ function ActionCard({ type, title, time, description }: ActionCardProps) {
   )
 }
 
-interface OpenShiftItemProps { brand: string; time: string; platform: string; role: string }
-function OpenShiftItem({ brand, time, platform, role }: OpenShiftItemProps) {
+function OpenShiftItem({ brand, brandId, brandLogoUrl, brandColor, time, platform, role }: OpenShiftEntry) {
   return (
-    <div className="flex items-center justify-between p-3 rounded-lg border border-slate-100 hover:border-indigo-100 hover:bg-indigo-50/30 transition-colors group cursor-pointer">
+    <div className="flex items-center justify-between p-3 rounded-lg border border-slate-100 hover:border-indigo-100 hover:bg-indigo-50/30 transition-colors group cursor-pointer" style={shiftBrandStyle(brandId ?? brand, { color: brandColor })} data-shift-brand={brandId}>
       <div className="flex items-center gap-3">
-        <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500">
-          <Calendar className="w-4 h-4" />
-        </div>
+        <BrandLogo brandId={brandId ?? brand} brandName={brand} logoUrl={brandLogoUrl} size={32} />
         <div className="flex flex-col">
           <span className="font-bold text-[13px] text-slate-900 group-hover:text-indigo-700 transition-colors">{brand}</span>
           <span className="text-[11px] text-slate-500">{time} · {platform}</span>
@@ -180,7 +184,7 @@ export function MemberDashboardView({
     <OpsMobileHome
       role="member" userName={userName} shiftCount={todayShiftCount} shiftLabel={t('assignedShiftsToday')}
       liveCount={null} pendingCount={myRequests === null ? null : myRequests.filter(item => item.status === 'pending').length}
-      attention={attention} shift={nextShift ? { key: nextShift.brand + nextShift.time, brand: nextShift.brand, platform: nextShift.platform, time: nextShift.time, status: nextShift.role, onView: onOpenNextShift } : null}
+      attention={attention} shift={nextShift ? { key: nextShift.brand + nextShift.time, brand: nextShift.brand, brandId: nextShift.brandId, brandLogoUrl: nextShift.brandLogoUrl, brandColor: nextShift.brandColor, platform: nextShift.platform, time: nextShift.time, status: nextShift.role, onView: onOpenNextShift } : null}
     />
     <div className="hidden min-w-0 flex-col gap-6 p-4 md:flex sm:p-8">
       <div className="flex flex-col gap-1 mb-1">
@@ -190,8 +194,7 @@ export function MemberDashboardView({
       {dashboardFeatureLinks}
 
       {/* NEXT SHIFT — 12/12 */}
-      <div className="w-full bg-white rounded-[16px] border border-slate-200 shadow-sm p-4 sm:p-6 flex flex-col gap-4 lg:flex-row lg:gap-0 items-stretch min-h-[170px] relative overflow-hidden">
-        <div className="absolute top-0 left-0 w-1.5 h-full bg-indigo-600"></div>
+      <div className="w-full bg-white rounded-[16px] border border-slate-200 shadow-sm p-4 sm:p-6 flex flex-col gap-4 lg:flex-row lg:gap-0 items-stretch min-h-[170px] relative overflow-hidden" style={nextShift ? shiftBrandStyle(nextShift.brandId ?? nextShift.brand, { color: nextShift.brandColor }) : undefined} data-shift-brand={nextShift?.brandId}>
         {nextShift ? (
           <>
             <div className="min-w-0 flex-1 flex flex-col justify-center">
@@ -204,9 +207,7 @@ export function MemberDashboardView({
                 )}
               </div>
               <div className="flex min-w-0 items-center gap-3 sm:gap-5">
-                <div className="w-12 h-12 shrink-0 sm:w-[72px] sm:h-[72px] rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-[22px] font-bold text-slate-700 shadow-sm">
-                  {nextShift.brand.substring(0, 2).toUpperCase()}
-                </div>
+                <BrandLogo brandId={nextShift.brandId ?? nextShift.brand} brandName={nextShift.brand} logoUrl={nextShift.brandLogoUrl} size={56} className="text-lg" />
                 <div className="flex min-w-0 flex-col gap-1.5">
                   <div className="flex items-center gap-3">
                     <h2 className="break-words text-xl sm:text-[24px] font-bold text-slate-900 leading-snug [overflow-wrap:anywhere]">{nextShift.brand}</h2>
@@ -240,7 +241,7 @@ export function MemberDashboardView({
           <div className="bg-white rounded-[12px] border border-slate-200 shadow-sm p-4 flex flex-col flex-1">
             <div className="space-y-3">
               {mySchedule.length > 0 ? mySchedule.slice(0, 6).map((s, i) => (
-                <ScheduleItem key={i} date={s.date} time={s.time} brand={s.brand} platform={s.platform} role={s.role} onView={s.onView} />
+                <ScheduleItem key={i} {...s} />
               )) : (
                 <div className="text-center text-sm text-slate-500 py-4">{t('noMemberSchedule')}</div>
               )}
@@ -274,7 +275,7 @@ export function MemberDashboardView({
             {openShifts === null ? (
               <div className="text-center text-sm text-slate-500 py-4">Dữ liệu chưa khả dụng</div>
             ) : openShifts.length > 0 ? openShifts.slice(0, 6).map((s, i) => (
-              <OpenShiftItem key={i} brand={s.brand} time={s.time} platform={s.platform} role={s.role} />
+              <OpenShiftItem key={i} {...s} />
             )) : (
               <div className="text-center text-sm text-slate-500 py-4">{t('noOpenShifts')}</div>
             )}

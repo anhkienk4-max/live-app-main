@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { BrandLogo } from '@/components/features/brands/BrandLogo'
+import { BrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import { hasPermission } from '@/lib/permissions'
 import { formatShiftTimeRange } from '@/lib/utils/shiftUtils'
 import { useTranslation } from '@/lib/i18n'
@@ -127,13 +127,13 @@ function CalendarOverflowDialogBody({
       </DialogHeader>
 
       {/* Scrollable Shift List */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 divide-y divide-slate-100">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
         {filteredShifts.length === 0 ? (
           <div className="text-center py-8 text-xs text-muted-foreground">
             {search ? 'Không tìm thấy ca nào khớp với từ khóa tìm kiếm.' : 'Không có ca nào trong khung giờ này.'}
           </div>
         ) : (
-          filteredShifts.map((shift, idx) => {
+          filteredShifts.map((shift) => {
             const brand = getBrand(shift.brand_id)
             const platform = getPlatform(shift.platform_id)
             const host = getUser(shift.host_id)
@@ -162,9 +162,9 @@ function CalendarOverflowDialogBody({
             return (
               <div
                 key={shift.id}
-                className={`pt-3 first:pt-0 rounded-lg p-3 transition-colors hover:bg-slate-50/80 border border-transparent hover:border-slate-200 ${
-                  idx > 0 ? 'mt-2' : ''
-                }`}
+                className="rounded-lg border bg-card p-3 transition-colors hover:bg-muted/30"
+                style={shiftBrandStyle(shift.brand_id, brand)}
+                data-shift-brand={shift.brand_id}
                 data-testid={`overflow-shift-item-${shift.id}`}
               >
                 {/* Top Row: Brand + Platform + Status */}
@@ -181,7 +181,8 @@ function CalendarOverflowDialogBody({
                       <h4 className="truncate text-sm font-bold text-slate-900">
                         {shift.title || brand?.name || 'Livestream Shift'}
                       </h4>
-                      <div className="flex items-center gap-1.5 mt-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                        <span className="text-xs font-medium text-foreground">{brand?.name || '—'}</span>
                         <span className={`inline-block rounded px-1.5 py-0.2 text-[10px] font-bold uppercase tracking-wider border ${platformBadgeClass}`}>
                           {platformName}
                         </span>

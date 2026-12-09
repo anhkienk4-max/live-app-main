@@ -1,5 +1,6 @@
 'use client'
 
+import { ShiftBrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import { useRouter } from 'next/navigation'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRequestSequence } from '@/lib/hooks/useRequestSequence'
@@ -788,6 +789,7 @@ export function StaffingWorkspace() {
                 return (
                   <div
                     key={shift.id}
+                    style={shiftBrandStyle(shift.brand_id, data.brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id}
                     className={
                       'relative rounded-lg border p-3 transition-colors ' +
                       (selected?.id === shift.id ? 'border-blue-400 bg-blue-50/40 ring-1 ring-blue-300' : 'bg-card hover:border-slate-300')
@@ -814,9 +816,10 @@ export function StaffingWorkspace() {
                     <button
                       type="button"
                       onClick={() => setSelectedId(shift.id)}
-                      className="mt-2 block text-left text-xs font-medium text-blue-700 hover:underline"
+                      className="mt-2 flex min-w-0 items-center gap-2 text-left text-xs font-medium text-blue-700 hover:underline"
                     >
-                      {shift.title || shift.id}
+                      <ShiftBrandLogo brandId={shift.brand_id} brand={data.brands.find(b => b.id === shift.brand_id)} size={24} />
+                      <span className="min-w-0 break-words">{shift.title || shift.id}</span>
                     </button>
 
                     <p className="mt-1 text-[11px] text-muted-foreground">

@@ -1,5 +1,6 @@
 'use client'
 
+import { ShiftBrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import * as React from 'react'
 import {
   CheckCircle2, AlertTriangle, XCircle, Clock, Calendar, MapPin,
@@ -207,14 +208,14 @@ export function RegistrationRequestDetailPanel({
       </div>
 
       {/* 2. SHIFT CONTEXT PANEL */}
-      <div className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2">
+      <div className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2" style={shift ? shiftBrandStyle(shift.brand_id, brand) : undefined} data-shift-brand={shift?.brand_id}>
         <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
           <span>BỐI CẢNH CA PHÁT SÓNG</span>
           <span className="font-mono text-blue-600 font-semibold">{shift ? `#${shift.id}` : registration.shift_id}</span>
         </div>
         {shift ? (
           <div className="space-y-1.5 text-[11px]">
-            <div className="font-semibold text-slate-900">{shift.title}</div>
+            <div className="flex min-w-0 items-center gap-2 font-semibold text-slate-900"><ShiftBrandLogo brandId={shift.brand_id} brand={brand} size={28} /><span className="min-w-0 break-words">{shift.title}</span></div>
             <div className="text-slate-600 flex flex-wrap items-center gap-2 text-[10px]">
               <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {shift.date}</span>
               <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {shift.start_time} – {shift.end_time}</span>
