@@ -171,7 +171,9 @@ async function inspectTerminal(page,item) {
   return true
 }
 
-export async function prepareCombinedExpiryBrowser({ appOrigin, applicationSha, marker, pool, focusedExchange = false }) {
+export async function prepareCombinedExpiryBrowser({ appOrigin, applicationSha, marker, pool, focusedExchange = false, focusedReplacement = false }) {
+  assert.ok(!(focusedExchange && focusedReplacement), 'COMBINED_EXPIRY_FOCUSED_MODE_CONFLICT')
+  const focused = focusedExchange || focusedReplacement
   const origin = new URL(appOrigin)
   const runtime = new URL(process.env.RC19_W4_RUNTIME_URL ?? '')
   const local = url => url.protocol === 'http:' && ['127.0.0.1','localhost','[::1]'].includes(url.hostname)
@@ -179,7 +181,7 @@ export async function prepareCombinedExpiryBrowser({ appOrigin, applicationSha, 
   assert.match(marker,/^RC19_W4_APPLICATION_[0-9]+_[0-9]+$/u)
   assert.match(applicationSha,/^[a-f0-9]{40}$/u)
   assert.equal(applicationSha,process.env.RC19_W4_EXPECTED_APPLICATION_SHA)
-  if (focusedExchange) assert.equal(process.env.RC19_W4_FOCUSED_EXPIRY_BROWSER,'true','COMBINED_EXPIRY_FOCUSED_GUARD')
+  if (focused) assert.equal(process.env.RC19_W4_FOCUSED_EXPIRY_BROWSER,'true','COMBINED_EXPIRY_FOCUSED_GUARD')
   else assert.equal((await pool.query('select marker from public.rc19_w4_application_runtime_probe where marker=$1',[marker])).rows.length,1)
   const anonKey = process.env.RC19_W4_RUNTIME_ANON_KEY
   assert.ok(anonKey)
@@ -193,11 +195,11 @@ export async function prepareCombinedExpiryBrowser({ appOrigin, applicationSha, 
   try {
     // Separate brands and actors avoid changing the primary Combined fixture.
     // Both deadlines are >2h away and occur during the already-required strict run.
-    for (const mode of (focusedExchange ? ['exchange'] : ['replacement','exchange'])) {
+    for (const mode of (focusedExchange ? ['exchange'] : focusedReplacement ? ['replacement'] : ['replacement','exchange'])) {
       const fixture=await createTemporalApprovalFixture({scenario:'recovery_swap',captureBrowserCredential})
       fixtures.push(fixture)
       assert.equal(fixture.marker,marker)
-      const start=Math.ceil((await clock(pool ?? fixture.pool)+(focusedExchange ? 6 : 135)*60000)/60000)*60000
+      const start=Math.ceil((await clock(pool ?? fixture.pool)+(focusedExchange ? 6 : focusedReplacement ? 125 : 135)*60000)/60000)*60000
       const item=await prepare(fixture,mode,start,true,focusedExchange)
       assert.equal(typeof item.shiftTitle,'string')
       const actor=item.accepted?fixture.leader:fixture.other
@@ -215,11 +217,12 @@ export async function prepareCombinedExpiryBrowser({ appOrigin, applicationSha, 
       assert.equal(early.request.version,item.before.request.version)
       assert.ok(Date.parse(early.observed_at)<item.deadline)
       items.push({item,actor,action,sessionId,beforeObserved:early.observed_at})
+      if (focused) console.log('RC19_FOCUSED_FIXTURE_READY='+mode)
     }
     return { close, async finish() {
       const results=[]
       for(const {item,actor,action,sessionId,beforeObserved} of items){
-        if (focusedExchange) {
+        if (focused) {
           const cutoff=item.deadline+150000
           while (await clock(item.fixture.pool)<cutoff) {
             if ((await item.read()).request.status==='cancelled') break
@@ -245,12 +248,12 @@ export async function prepareCombinedExpiryBrowser({ appOrigin, applicationSha, 
         assert.deepEqual(await item.notifications(),item.beforeNotifications)
         const visibleRoles=[]
         for(const [role,viewer] of [['member_requester',item.fixture.member],['member_recipient',item.fixture.other],['leader',item.fixture.leader],['admin',item.fixture.administrator]]){
-          if (focusedExchange) console.log('RC19_FOCUSED_BROWSER_ROLE_BEGIN='+role)
+          if (focused) console.log('RC19_FOCUSED_BROWSER_ROLE_BEGIN='+role)
           await actorBrowser(viewer,async ({page})=>{await inspectTerminal(page,item)})
           visibleRoles.push(role)
-          if (focusedExchange) console.log('RC19_FOCUSED_BROWSER_ROLE_PASS='+role)
+          if (focused) console.log('RC19_FOCUSED_BROWSER_ROLE_PASS='+role)
         }
-        if (focusedExchange) console.log('RC19_FOCUSED_BROWSER_STALE_BEGIN')
+        if (focused) console.log('RC19_FOCUSED_BROWSER_STALE_BEGIN')
         const stale=await actorBrowser(actor,async ({page,context,token,sessionId:fresh})=>{
           assert.notEqual(fresh,sessionId,'COMBINED_EXPIRY_FRESH_SESSION_REQUIRED')
           // Replay the exact earlier actionable version from a real fresh browser
@@ -277,7 +280,7 @@ export async function prepareCombinedExpiryBrowser({ appOrigin, applicationSha, 
           stale_browser_rpc:stale,notifications_unchanged:true,roster_receipts_before_sha256:hash(item.snapshot),roster_receipts_after_sha256:hash(await item.invariant())})
       }
       return {schema:'rc19-w4-combined-expiry-browser/v1',status:'SCOPED_PASS',application_sha:applicationSha,runtime_marker:marker,module_sha256:digest,
-        cases:results,focused_exchange_only:focusedExchange,credentials_included:false,production_authorized:false,full_06_04:false}
+        cases:results,focused_exchange_only:focusedExchange,focused_replacement_only:focusedReplacement,credentials_included:false,production_authorized:false,full_06_04:false}
     }}
   } catch(error){await close();throw error}
 }

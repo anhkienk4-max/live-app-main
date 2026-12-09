@@ -2,7 +2,9 @@ import { writeFileSync } from 'node:fs'
 import { prepareCombinedExpiryBrowser } from './rc19-w4-combined-expiry-browser.mjs'
 let probe
 try {
-  probe=await prepareCombinedExpiryBrowser({appOrigin:process.env.RC19_W4_NEXT_BASE_URL,applicationSha:process.env.RC19_W4_EXPECTED_APPLICATION_SHA,marker:process.env.RC19_W4_RUNTIME_DATABASE_MARKER,focusedExchange:true})
+  const mode=process.env.RC19_W4_FOCUSED_EXPIRY_MODE ?? 'exchange'
+  if (!['exchange','replacement'].includes(mode)) throw new Error('EXPIRY_FOCUSED_MODE_INVALID')
+  probe=await prepareCombinedExpiryBrowser({appOrigin:process.env.RC19_W4_NEXT_BASE_URL,applicationSha:process.env.RC19_W4_EXPECTED_APPLICATION_SHA,marker:process.env.RC19_W4_RUNTIME_DATABASE_MARKER,focusedExchange:mode==='exchange',focusedReplacement:mode==='replacement'})
   const result=await probe.finish()
   writeFileSync(process.env.RC19_W4_FOCUSED_EXPIRY_RECEIPT,JSON.stringify(result))
   console.log('RC19_FOCUSED_EXPIRY_BROWSER_PASS')
