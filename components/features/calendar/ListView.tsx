@@ -52,7 +52,7 @@ export function ListView({
   const rows = React.useMemo(() => sortedShifts.map(shift => {
     return {
       shift,
-      brandColor: brandsById.get(shift.brand_id)?.color || '#2563EB',
+      brand: brandsById.get(shift.brand_id),
       staffing: (['host', 'support', 'technical'] as const).map(role => ({ role,
         names: resolveStaffingLabelsForRole(shift, registrations.filter(row => row.shift_id === shift.id), users, role, t, usersById)
           .filter(label => !label.isUnassigned).map(label => label.name).join(', '),
@@ -71,17 +71,16 @@ export function ListView({
 
   return (
     <div className="space-y-2">
-      {rows.map(({ brandColor, shift, staffing }) => {
+      {rows.map(({ brand, shift, staffing }) => {
         const isSelected = selectedShiftIds?.has(shift.id) ?? false
         return (
           <div
             key={shift.id}
-            style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id}
+            style={shiftBrandStyle(shift.brand_id, brand)} data-shift-brand={shift.brand_id}
             className={`w-full min-w-0 flex-wrap rounded-lg border p-2 text-left transition-all flex items-center gap-2 bg-background border-l-4 focus-within:ring-2 focus-within:ring-ring ${
               isSelected ? 'bg-primary/5 border-primary/20' : ''
             }`}
             data-testid={`list-shift-${shift.id}`}
-            style={{ borderLeftColor: brandColor }}
           >
             {onToggleSelectShift && (
               <Checkbox
