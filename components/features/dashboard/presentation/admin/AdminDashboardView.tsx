@@ -518,7 +518,7 @@ export function AdminDashboardView({
         ...(showLatestReports ? [{ key: 'reports', title: t('latestReports'), href: '/reports', items: latestReports, empty: t('noLatestReports'), unavailable: latestReportsUnavailable ? t('dashboardDataUnavailable') : null }] : []),
         ...(showLatestBrands ? [{ key: 'brands', title: t('latestBrands'), href: '/brands', items: latestBrands, empty: t('noLatestBrands'), unavailable: latestBrandsUnavailable ? t('dashboardDataUnavailable') : null }] : []),
       ]}
-      shift={currentShift ? { key: currentShift.brand + currentShift.shiftTime, brand: currentShift.brand, platform: currentShift.platform, time: currentShift.shiftTime, status: currentShift.status } : null}
+      shift={currentShift ? { key: currentShift.brand + currentShift.shiftTime, brand: currentShift.brand, brandId: currentShift.brandId, brandLogoUrl: currentShift.brandLogoUrl, brandColor: currentShift.brandColor, platform: currentShift.platform, time: currentShift.shiftTime, status: currentShift.status } : null}
     />
     <div className="hidden min-w-0 flex-col gap-6 p-4 md:flex sm:p-8">
       <div className="flex flex-col gap-1 mb-1">

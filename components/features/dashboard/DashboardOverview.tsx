@@ -903,6 +903,9 @@ function LeaderDashboard(props: CommonProps) {
     onView: () => props.setSelectedShift(s),
     time: `${s.start_time} - ${s.end_time}`,
     brand: nameFor(brands, s.brand_id),
+    brandId: s.brand_id,
+    brandLogoUrl: brands.find(brand => brand.id === s.brand_id)?.logo_url,
+    brandColor: brands.find(brand => brand.id === s.brand_id)?.color,
     platform: nameFor(platforms, s.platform_id),
     status: shiftStatusLabel(s.status),
     statusColor: (s.status === 'live' ? 'red' : s.status === 'completed' ? 'green' : 'slate') as 'blue' | 'green' | 'orange' | 'red' | 'slate',
@@ -916,6 +919,9 @@ function LeaderDashboard(props: CommonProps) {
     const campaignName = nextUp.campaign_id ? nameFor(campaigns, nextUp.campaign_id) : null
     upcomingLive = {
       brand: nameFor(brands, nextUp.brand_id),
+      brandId: nextUp.brand_id,
+      brandLogoUrl: brands.find(brand => brand.id === nextUp.brand_id)?.logo_url,
+      brandColor: brands.find(brand => brand.id === nextUp.brand_id)?.color,
       campaign: campaignName !== '?' ? campaignName : null,
       title: `${nameFor(brands, nextUp.brand_id)} | ${nameFor(platforms, nextUp.platform_id)}`,
       timing: `Bắt đầu lúc ${nextUp.start_time}`,
@@ -976,6 +982,9 @@ function MemberDashboard(props: CommonProps) {
     nextShift = {
       startsIn: null,
       brand: nameFor(brands, nextUp.brand_id),
+      brandId: nextUp.brand_id,
+      brandLogoUrl: brands.find(brand => brand.id === nextUp.brand_id)?.logo_url,
+      brandColor: brands.find(brand => brand.id === nextUp.brand_id)?.color,
       platform: nameFor(platforms, nextUp.platform_id),
       time: `${nextUp.date} ${nextUp.start_time} – ${nextUp.end_time}`,
       role: memberRole,
@@ -988,6 +997,9 @@ function MemberDashboard(props: CommonProps) {
     date: s.date,
     time: `${s.start_time} – ${s.end_time}`,
     brand: nameFor(brands, s.brand_id),
+    brandId: s.brand_id,
+    brandLogoUrl: brands.find(brand => brand.id === s.brand_id)?.logo_url,
+    brandColor: brands.find(brand => brand.id === s.brand_id)?.color,
     platform: nameFor(platforms, s.platform_id),
     role: s.host_id === currentUser.id ? 'Host' : s.support_id === currentUser.id ? 'Support' : 'Technical',
   }))

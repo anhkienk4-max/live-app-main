@@ -1,4 +1,5 @@
-﻿import React from 'react'
+﻿import { BrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
+import React from 'react'
 import { OpsMobileHome } from '../OpsMobileHome'
 import { useTranslation } from '@/lib/i18n'
 import {
@@ -13,6 +14,9 @@ export type ScheduleStatusColor = 'blue' | 'green' | 'orange' | 'red' | 'slate'
 export interface ScheduleItem {
   time: string
   brand: string
+  brandId?: string
+  brandLogoUrl?: string
+  brandColor?: string
   platform: string
   status: string
   statusColor: ScheduleStatusColor
@@ -33,6 +37,9 @@ export interface DecisionItem {
 
 export interface UpcomingLiveItem {
   brand: string
+  brandId?: string
+  brandLogoUrl?: string
+  brandColor?: string
   /** null = campaign data unavailable */
   campaign: string | null
   title: string
@@ -103,8 +110,7 @@ function KpiCard({ icon, iconBg, title, value, subtitle, href }: KpiCardProps) {
   return card
 }
 
-interface ScheduleRowProps { time: string; brand: string; platform: string; status: string; statusColor: ScheduleStatusColor; staffing: string | null; onView?: () => void }
-function ScheduleRow({ time, brand, platform, status, statusColor, staffing, onView }: ScheduleRowProps) {
+function ScheduleRow({ time, brand, brandId, brandLogoUrl, brandColor, platform, status, statusColor, staffing, onView }: ScheduleItem) {
   const pill: Record<ScheduleStatusColor, string> = {
     blue:   'bg-blue-50 text-blue-700 border-blue-200',
     green:  'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -113,9 +119,9 @@ function ScheduleRow({ time, brand, platform, status, statusColor, staffing, onV
     slate:  'bg-slate-50 text-slate-700 border-slate-200',
   }
   return (
-    <tr className="hover:bg-slate-50 transition-colors">
+    <tr className="hover:bg-slate-50 transition-colors" style={shiftBrandStyle(brandId ?? brand, { color: brandColor })} data-shift-brand={brandId}>
       <td className="px-5 py-3 text-[13px] font-medium text-slate-900 whitespace-nowrap">{time}</td>
-      <td className="px-5 py-3 text-[13px] text-slate-600 whitespace-nowrap">{brand}</td>
+      <td className="px-5 py-3 text-[13px] text-slate-600 whitespace-nowrap"><span className="inline-flex items-center gap-2"><BrandLogo brandId={brandId ?? brand} brandName={brand} logoUrl={brandLogoUrl} size={24} />{brand}</span></td>
       <td className="px-5 py-3 text-[13px] text-slate-600 whitespace-nowrap">{platform}</td>
       <td className="px-5 py-3 whitespace-nowrap">
         <span className={`inline-block px-2.5 py-0.5 text-[11px] font-bold rounded-md border ${pill[statusColor]}`}>{status}</span>
@@ -172,7 +178,7 @@ export function LeaderDashboardView({
       role="leader" userName={userName} shiftCount={todaysShiftsCount}
       liveCount={todaysSchedule.filter(item => item.statusColor === 'red').length}
       pendingCount={pendingCount} attention={mobileAttention}
-      shift={nextMobileShift ? { key: nextMobileShift.brand + nextMobileShift.time, brand: nextMobileShift.brand, platform: nextMobileShift.platform, time: nextMobileShift.time, status: nextMobileShift.status, onView: nextMobileShift.onView } : null}
+      shift={nextMobileShift ? { key: nextMobileShift.brand + nextMobileShift.time, brand: nextMobileShift.brand, brandId: nextMobileShift.brandId, brandLogoUrl: nextMobileShift.brandLogoUrl, brandColor: nextMobileShift.brandColor, platform: nextMobileShift.platform, time: nextMobileShift.time, status: nextMobileShift.status, onView: nextMobileShift.onView } : null}
     />
     <div className="hidden min-w-0 flex-col gap-6 p-4 md:flex sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-1">
@@ -219,7 +225,7 @@ export function LeaderDashboardView({
                 </thead>
                 <tbody className="divide-y divide-slate-50">
                   {todaysSchedule.slice(0, 6).map((s, i) => (
-                    <ScheduleRow key={i} time={s.time} brand={s.brand} platform={s.platform} status={translate(s.status)} statusColor={s.statusColor} staffing={s.staffing ? translate(s.staffing) : null} onView={s.onView} />
+                    <ScheduleRow key={i} {...s} status={translate(s.status)} staffing={s.staffing ? translate(s.staffing) : null} />
                   ))}
                 </tbody>
               </table>
@@ -251,7 +257,7 @@ export function LeaderDashboardView({
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:gap-6">
         <div className="min-w-0 xl:col-span-7 flex flex-col">
           <h2 className="text-[16px] font-bold text-slate-900 mb-3">{t('upcomingLiveTitle')}</h2>
-          <div className="bg-white rounded-[12px] border border-slate-200 shadow-sm p-5 flex-1">
+          <div className="bg-white rounded-[12px] border border-slate-200 shadow-sm p-5 flex-1" style={upcomingLive ? shiftBrandStyle(upcomingLive.brandId ?? upcomingLive.brand, { color: upcomingLive.brandColor }) : undefined} data-shift-brand={upcomingLive?.brandId}>
             {upcomingLive ? (
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-3">
@@ -260,7 +266,7 @@ export function LeaderDashboardView({
                   </span>
                 </div>
                 <div>
-                  <h3 className="text-[20px] font-bold text-slate-900">{upcomingLive.title}</h3>
+                  <h3 className="flex min-w-0 items-center gap-2 text-[20px] font-bold text-slate-900"><BrandLogo brandId={upcomingLive.brandId ?? upcomingLive.brand} brandName={upcomingLive.brand} logoUrl={upcomingLive.brandLogoUrl} size={40} /><span className="min-w-0 break-words">{upcomingLive.title}</span></h3>
                   <div className="flex items-center gap-2 mt-1">
                     <Clock className="w-4 h-4 text-slate-400" />
                     <span className="text-[13px] text-slate-600">{upcomingLive.timing}</span>

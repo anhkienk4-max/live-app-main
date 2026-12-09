@@ -1,12 +1,13 @@
 'use client'
 
+import { ShiftBrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import * as React from 'react'
 import { SwapRequest, Shift, User, UserDirectoryEntry, Brand, Platform } from '@/lib/types/database.types'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { format } from 'date-fns'
-import { CheckCircle, XCircle, Clock, User as UserIcon, Calendar, Briefcase } from 'lucide-react'
+import { CheckCircle, XCircle, Clock, User as UserIcon, Briefcase } from 'lucide-react'
 
 import { formatShiftTimeRange } from '@/lib/utils/shiftUtils'
 import { useTranslation } from '@/lib/i18n'
@@ -49,7 +50,6 @@ export function SwapDetailModal({
   const { t } = useTranslation()
   const statusPresentation = getSwapStatusPresentation(swap.status, swap.approval_history)
   const getBrandName = (id: string) => brands.find(b => b.id === id)?.name || 'Unknown'
-  const getBrandColor = (id: string) => brands.find(b => b.id === id)?.color || '#2563EB'
   const getPlatformName = (id: string) => platforms.find(p => p.id === id)?.name || 'Unknown'
 
   const getStatusColor = () => {
@@ -111,11 +111,10 @@ export function SwapDetailModal({
 
         <div className="space-y-4 text-sm">
           {/* Shift Information */}
-          <div className="rounded-md border p-4 space-y-3 relative overflow-hidden shadow-none">
-            <div className="absolute left-0 top-0 bottom-0 w-1" style={{ backgroundColor: getBrandColor(shift.brand_id) }} />
+          <div className="rounded-md border p-4 space-y-3 relative overflow-hidden shadow-none" style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id}>
 
             <div className="flex items-center gap-2 font-semibold">
-              <Calendar className="h-4 w-4 text-muted-foreground" />
+              <ShiftBrandLogo brandId={shift.brand_id} brand={brands.find(b => b.id === shift.brand_id)} size={28} />
               <span>{shift.title || getBrandName(shift.brand_id)} · {getPlatformName(shift.platform_id)}</span>
             </div>
 

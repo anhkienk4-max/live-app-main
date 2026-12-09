@@ -1,5 +1,6 @@
 'use client'
 
+import { BrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import Link from 'next/link'
 import { ArrowRight, Bell, CalendarDays, ClipboardList, Clock3, FileText, Radio, UserRound, UsersRound, Wallet, CheckCircle2, AlertCircle } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n'
@@ -14,6 +15,9 @@ export type OpsMobileAttention = {
 export type OpsMobileShift = {
   key: string
   brand: string
+  brandId?: string
+  brandLogoUrl?: string
+  brandColor?: string
   platform: string
   time: string
   status?: string
@@ -33,7 +37,7 @@ export type OpsMobileHomeProps = {
     subtitle: string
     metrics: { key: string; label: string; value: number | null; href: string }[]
   }
-  summaries?: Array<{ key: string; title: string; href: string; items: Array<{ id: string; title: string; description: string; href: string }>; empty: string; unavailable?: string | null }>
+  summaries?: Array<{ key: string; title: string; href: string; items: Array<{ id: string; title: string; description: string; href: string; brandId?: string; brandName?: string; brandLogoUrl?: string; brandColor?: string }>; empty: string; unavailable?: string | null }>
 }
 
 /** Mobile-only presentation for real, role-scoped RC19 dashboard view-models.
@@ -85,9 +89,9 @@ export function OpsMobileHome({
           </div>
           <div className="relative my-3 h-px bg-[#EDF1F8]" />
           {shift ? (
-            <div data-testid="ada-mobile-home-shift" className="relative space-y-1">
+            <div data-testid="ada-mobile-home-shift" className="relative space-y-1 pl-2" style={shiftBrandStyle(shift.brandId ?? shift.brand, { color: shift.brandColor })} data-shift-brand={shift.brandId}>
               {role === 'member' && <p className="text-[10px] font-semibold text-[#577092]">{t('upcoming')}</p>}
-              <p className="break-words text-[12px] font-bold leading-snug text-[#102753]">{shift.brand} · {shift.platform}</p>
+              <p className="flex min-w-0 items-center gap-2 text-[12px] font-bold leading-snug text-[#102753]"><BrandLogo brandId={shift.brandId ?? shift.brand} brandName={shift.brand} logoUrl={shift.brandLogoUrl} size={32} /><span className="min-w-0 break-words">{shift.brand} · {shift.platform}</span></p>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#577092]">
                 <span className="flex items-center gap-1"><Clock3 className="size-3.5" aria-hidden="true" />{shift.time}</span>
                 {shift.status && <span className="rounded-md bg-[#EEF3FF] px-2 py-0.5 font-medium text-[#235CE7]">{shift.status}</span>}
@@ -137,8 +141,8 @@ export function OpsMobileHome({
           </header>
           {group.unavailable ? <p className="p-4 text-[11px] text-amber-700">{group.unavailable}</p> : group.items.length ? <ul className="divide-y divide-[#EEF2FA]">
             {group.items.slice(0, 5).map(item => <li key={item.id}>
-              <Link href={item.href} className="block min-h-14 px-4 py-3 hover:bg-[#F8FAFF]">
-                <span className="block truncate text-[12px] font-semibold text-[#102753]">{item.title}</span>
+              <Link href={item.href} className="block min-h-14 px-4 py-3 hover:bg-[#F8FAFF]" style={group.key === 'upcoming' && item.brandId ? shiftBrandStyle(item.brandId, { color: item.brandColor }) : undefined} data-shift-brand={group.key === 'upcoming' ? item.brandId : undefined}>
+                <span className="flex min-w-0 items-center gap-2 text-[12px] font-semibold text-[#102753]">{group.key === 'upcoming' && item.brandId && <BrandLogo brandId={item.brandId} brandName={item.brandName ?? item.title} logoUrl={item.brandLogoUrl} size={24} />}<span className="min-w-0 truncate">{item.title}</span></span>
                 <span className="mt-1 block truncate text-[11px] text-[#65789C]">{item.description}</span>
               </Link>
             </li>)}
