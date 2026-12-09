@@ -5,6 +5,7 @@
       "main": false,
       "fix/rc19-w4-production-uat-empty-payslip-calendar": false,
       "fix/rc19-w4-calendar-grouped-week": false,
+      "fix/rc19-w4-reference-calendar-brand-cards": false,
       "feat/rc16-payroll-workforce-backend": false,
       "integration/rc14-rc15-rc16-prod": false,
       "feat/rc16k-ui-consistency-pagination": false,
