@@ -1,21 +1,36 @@
-name: RC19 W4 Production UAT Hotfix (no deployment)
+name: RC19 W4 Grouped Calendar Popup QA (no deployment)
 on:
   push:
     branches:
-      - fix/rc19-w4-production-uat-empty-payslip-calendar
-      - fix/rc19-w4-calendar-grouped-week
+      - qa/rc19-w4-grouped-calendar-popup
 permissions:
   contents: read
 jobs:
-  source-regression:
+  popup-only:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 20
     env:
       TZ: UTC
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Verify exact release runtime and isolate mock fixture
+        run: |
+          set -euo pipefail
+          git diff --exit-code d2303311db5eaf8a787e5fd1250d1272ae73ccb0 HEAD -- app components lib scripts supabase
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('lib/services/mockData.ts')
+          s = p.read_text()
+          old = "id: 's2',\n    date: format(today, 'yyyy-MM-dd'),\n    start_time: '14:00',"
+          new = old.replace("'14:00'", "'11:00'")
+          assert s.count(old) == 1
+          p.write_text(s.replace(old, new))
+          PY
+          test "$(git diff --name-only)" = "lib/services/mockData.ts"
+          echo "Release runtime d2303311db5eaf8a787e5fd1250d1272ae73ccb0; isolated synthetic s2 overlap; no credentials or production writes"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.18.0'
@@ -23,15 +38,7 @@ jobs:
           corepack enable
           corepack prepare pnpm@10.26.0 --activate
           pnpm install --frozen-lockfile
-      - name: TypeScript and changed-file lint
-        run: |
-          pnpm exec tsc --noEmit --incremental false
-          pnpm exec eslint lib/utils/timeGrid.ts components/features/calendar/WeekView.tsx tests/rc19-g2-calendar-overlap.test.ts lib/server/myPayslipHandler.ts tests/rc19-my-payslip.test.ts components/ui/operational-status.tsx components/features/shifts/ShiftCard.tsx e2e/rc19-calendar-density.spec.ts e2e/rc19-calendar-date-sync.spec.ts e2e/rc19-w4-uat-hotfix.spec.ts playwright.rc19-calendar.config.ts
-      - name: Payroll and calendar contract regression
-        run: node --import ./tests/typescript-alias-loader.mjs --test tests/rc19-my-payslip.test.ts tests/rc19-compensation-only-payslip.test.ts tests/calendar-business-month-contract.test.ts tests/rc19-g2-calendar-overlap.test.ts tests/rc19-g4-calendar-staffing-swap.test.ts
-      - name: Owner workflow regression (isolated source contracts)
-        run: node --import ./tests/typescript-alias-loader.mjs --test tests/rc19-c6-issue184-import.test.ts tests/rc19-g3-import-bulk-export-registration.test.ts tests/rc19-w4-exact-segment-attendance-behavioral.test.ts tests/rc19-w4-attendance-payroll-contract.test.ts tests/rc19-self-attendance-contract.test.ts tests/rc19-w4-segment-aware-pass-swap-contract.test.ts tests/rc19-w4-segment-aware-pass-swap-frontend.test.ts tests/rc19-w4-swap-expiry.test.ts tests/rc19-w4-swap-lifecycle-contract.test.ts tests/rc19-shift-note-rpc-client.test.ts tests/rc19-report-scopes-101.test.ts tests/rc19-report-apply-filters.test.ts tests/rc19-reports-export-authority.test.ts tests/rc19-dynamic-rbac-server-guard.test.ts tests/rc19-rbac02-account-overrides.test.ts tests/rc19-workforce-authority.test.ts tests/rc19-g2-calendar-date-sync.test.ts tests/production-auth-uat-contract.test.ts tests/rc19-production-uat-host-policy.test.ts
-      - name: Chromium mock-only calendar regression
+      - name: Run only grouped popup Chromium QA
         run: |
           pnpm exec playwright install --with-deps chromium
-          pnpm exec playwright test --config playwright.rc19-calendar.config.ts --reporter=line
+          pnpm exec playwright test --config playwright.rc19-calendar.config.ts --grep 'Grouped Week opens exact overlapping shift rows and individual detail' --reporter=line

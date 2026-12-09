@@ -62,3 +62,47 @@ for (const { actor, id, width } of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
   })
 }
+
+
+test('Grouped Week opens exact overlapping shift rows and individual detail', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.addInitScript(() => {
+    localStorage.setItem('livestream-ops-current-user', '1')
+    localStorage.setItem('livestream-ops-language', 'vi')
+  })
+  const date = format(new Date(), 'yyyy-MM-dd')
+  await page.goto('/calendar?calendar_view=week&calendar_date=' + date)
+  await expect(page.getByTestId('calendar-week-grouped')).toHaveAttribute('aria-pressed', 'true')
+  const grid = page.getByTestId('calendar-week-scroller')
+  const group = grid.getByTestId('week-overlap-' + date + '-group-s1')
+  await expect(group).toBeVisible()
+  await expect(group).toContainText('2 ca')
+  await expect(group).toContainText('09:00 – 18:00')
+  await expect(group.locator('..')).toHaveCSS('width', /.+px/)
+  const geometry = await group.evaluate(el => {
+    const wrapper = el.parentElement!
+    const column = wrapper.parentElement!
+    return { widthRatio: wrapper.getBoundingClientRect().width / column.getBoundingClientRect().width, height: wrapper.getBoundingClientRect().height }
+  })
+  expect(geometry.widthRatio).toBeGreaterThan(0.95)
+  expect(geometry.height).toBeLessThanOrEqual(44)
+  await group.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByTestId(/^overflow-shift-item-/)).toHaveCount(2)
+  const first = dialog.getByTestId('overflow-shift-item-s1')
+  const second = dialog.getByTestId('overflow-shift-item-s2')
+  await expect(first).toContainText('TechGear morning live')
+  await expect(second).toContainText('Fashion launch live')
+  await expect(first).toContainText('09:00')
+  await expect(second).toContainText('11:00')
+  await page.screenshot({ path: info.outputPath('grouped-popup.png') })
+  await second.getByRole('button', { name: 'Xem chi tiết', exact: true }).click()
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Fashion launch live', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await page.getByTestId('calendar-week-lanes').click()
+  await expect(group).toHaveCount(0)
+  await expect(grid.getByRole('button', { name: /TechGear morning live/ })).toBeVisible()
+  await expect(grid.getByRole('button', { name: /Fashion launch live/ })).toBeVisible()
+})
