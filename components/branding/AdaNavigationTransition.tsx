@@ -72,7 +72,6 @@ export function AdaNavigationTransition({ children }: { children: ReactNode }): 
   const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const timeoutTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const previousFocus = useRef<HTMLElement | null>(null)
-  const retryButton = useRef<HTMLButtonElement>(null)
 
   const finishTransition = useCallback(() => {
     if (timeoutTimer.current) clearTimeout(timeoutTimer.current)
@@ -114,6 +113,12 @@ export function AdaNavigationTransition({ children }: { children: ReactNode }): 
     requestAnimationFrame(() => requestAnimationFrame(finishTransition))
   }, [finishTransition])
 
+  const releaseOnTimeout = useCallback(() => {
+    // Reveal the route's own state so navigation remains available.
+    finishTransition()
+    setTimedOut(true)
+  }, [finishTransition])
+
   const beginTransition = useCallback((destinationKey: string) => {
     if (exitTimer.current) clearTimeout(exitTimer.current)
     if (timeoutTimer.current) clearTimeout(timeoutTimer.current)
@@ -122,7 +127,7 @@ export function AdaNavigationTransition({ children }: { children: ReactNode }): 
     setTimedOut(false)
     originRouteKey.current = destinationKey !== currentRouteKey() ? currentRouteKey() : null
     pendingRouteKey.current = destinationKey
-    timeoutTimer.current = setTimeout(() => setTimedOut(true), ROUTE_READINESS_TIMEOUT_MS)
+    timeoutTimer.current = setTimeout(releaseOnTimeout, ROUTE_READINESS_TIMEOUT_MS)
 
     if (!initialBootDone.current) {
       visibleRef.current = true
@@ -131,11 +136,11 @@ export function AdaNavigationTransition({ children }: { children: ReactNode }): 
     } else {
       setIsNavigating(true)
     }
-  }, [])
+  }, [releaseOnTimeout])
 
   useEffect(() => {
     pendingRouteKey.current = currentRouteKey()
-    timeoutTimer.current = setTimeout(() => setTimedOut(true), ROUTE_READINESS_TIMEOUT_MS)
+    timeoutTimer.current = setTimeout(releaseOnTimeout, ROUTE_READINESS_TIMEOUT_MS)
     const contentObserver = new MutationObserver(scheduleReadyCheck)
     const appContent = document.querySelector('.ada-navigation-content')
     if (appContent) contentObserver.observe(appContent, {
@@ -171,7 +176,7 @@ export function AdaNavigationTransition({ children }: { children: ReactNode }): 
       document.removeEventListener('click', onClick, true)
       window.removeEventListener('popstate', onPopState)
     }
-  }, [beginTransition, scheduleReadyCheck])
+  }, [beginTransition, releaseOnTimeout, scheduleReadyCheck])
 
   useEffect(() => {
     const routeKey = currentRouteKey()
@@ -184,11 +189,10 @@ export function AdaNavigationTransition({ children }: { children: ReactNode }): 
   }, [beginTransition, pathname, scheduleReadyCheck])
 
   useEffect(() => {
-    if (timedOut) retryButton.current?.focus()
     if (!visible && !isNavigating) return
     const poll = setInterval(scheduleReadyCheck, 100)
     return () => clearInterval(poll)
-  }, [isNavigating, scheduleReadyCheck, timedOut, visible])
+  }, [isNavigating, scheduleReadyCheck, visible])
 
   useEffect(() => () => {
     if (exitTimer.current) clearTimeout(exitTimer.current)
@@ -210,18 +214,13 @@ export function AdaNavigationTransition({ children }: { children: ReactNode }): 
       {visible && (
         <div className={`ada-navigation-transition${exiting ? ' ada-navigation-transition--exiting' : ''}`}>
           <AdaLoadingScreen overlay />
-          {timedOut && <div role="alertdialog" aria-modal="true" aria-labelledby="ada-route-timeout-title" className="absolute inset-x-4 bottom-6 z-[10001] mx-auto max-w-md rounded-xl border border-amber-200 bg-white p-5 text-center shadow-xl">
-            <h2 id="ada-route-timeout-title" className="font-semibold text-slate-900">Trang đang tải lâu hơn dự kiến</h2>
-            <p className="mt-2 text-sm text-slate-600">Chưa xác nhận được dữ liệu. Hãy thử tải lại trang.</p>
-            <button ref={retryButton} type="button" onClick={() => window.location.reload()} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-slate-900 px-4 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">Thử tải lại</button>
-          </div>}
         </div>
       )}
       {!visible && timedOut && (
-        <div role="alertdialog" aria-modal="true" aria-labelledby="ada-route-timeout-title" className="fixed inset-x-4 bottom-6 z-[10001] mx-auto max-w-md rounded-xl border border-amber-200 bg-white p-5 text-center shadow-xl">
+        <div role="alert" aria-labelledby="ada-route-timeout-title" className="fixed inset-x-4 bottom-6 z-[10001] mx-auto max-w-md rounded-xl border border-amber-200 bg-white p-5 text-center shadow-xl">
           <h2 id="ada-route-timeout-title" className="font-semibold text-slate-900">Trang đang tải lâu hơn dự kiến</h2>
           <p className="mt-2 text-sm text-slate-600">Chưa xác nhận được dữ liệu. Hãy thử tải lại trang.</p>
-          <button ref={retryButton} type="button" onClick={() => window.location.reload()} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-slate-900 px-4 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">Thử tải lại</button>
+          <button type="button" onClick={() => window.location.reload()} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-slate-900 px-4 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">Thử tải lại</button>
         </div>
       )}
     </>

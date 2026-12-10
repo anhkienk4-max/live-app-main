@@ -1,8 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["sin1"],
   "git": {
     "deploymentEnabled": {
       "main": false,
+      "codex/rc19-singapore-migration": false,
       "fix/rc19-w4-production-uat-empty-payslip-calendar": false,
       "fix/rc19-w4-calendar-grouped-week": false,
       "fix/rc19-w4-reference-calendar-brand-cards": false,

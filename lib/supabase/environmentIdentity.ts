@@ -1,4 +1,9 @@
-export const PRODUCTION_SUPABASE_REF = 'egdjnpmoasarrttvhgds'
+export const LEGACY_PRODUCTION_SUPABASE_REF = 'egdjnpmoasarrttvhgds'
+export const PRODUCTION_SUPABASE_REF = 'eabriaizfbxilgtmtrca'
+
+export function isProductionSupabaseRef(ref?: string | null): boolean {
+  return ref === PRODUCTION_SUPABASE_REF || ref === LEGACY_PRODUCTION_SUPABASE_REF
+}
 export const STAGING_SUPABASE_REF = 'amagnzebmmuqiptmrjmc'
 
 export interface SupabaseEnvironment {
@@ -44,7 +49,7 @@ export function resolveSupabaseTarget(raw: string) {
   if (url.protocol !== 'https:' || url.port) return fail('ENV_SUPABASE_URL_INVALID')
   const projectRef = /^([a-z0-9]{20})\.supabase\.co$/.exec(url.hostname)?.[1]
     ?? verifiedCustomDomains[url.hostname]
-  if (projectRef !== PRODUCTION_SUPABASE_REF && projectRef !== STAGING_SUPABASE_REF) {
+  if (!isProductionSupabaseRef(projectRef) && projectRef !== STAGING_SUPABASE_REF) {
     return fail('ENV_SUPABASE_PROJECT_UNRECOGNIZED')
   }
   return { url: url.origin, projectRef, local: false }
@@ -76,7 +81,7 @@ export function validateSupabaseEnvironment(
   const serverUrl = env.SUPABASE_URL || publicUrl
   const publicTarget = publicUrl ? resolveSupabaseTarget(publicUrl) : null
   const serverTarget = serverUrl ? resolveSupabaseTarget(serverUrl) : null
-  if (mode !== 'production' && [publicTarget, serverTarget].some(t => t?.projectRef === PRODUCTION_SUPABASE_REF)) {
+  if (mode !== 'production' && [publicTarget, serverTarget].some(t => isProductionSupabaseRef(t?.projectRef))) {
     fail('ENV_PRODUCTION_TARGET_FORBIDDEN')
   }
   if (publicTarget && serverTarget && publicTarget.projectRef !== serverTarget.projectRef) {

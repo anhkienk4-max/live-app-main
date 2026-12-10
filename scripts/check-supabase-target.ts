@@ -8,14 +8,14 @@
  * - Prints the linked project ref/name.
  * - If EXPECT_TARGET is set, fails when it does not match (prevents pushing the
  *   wrong project).
- * - Refuses to continue when the linked project is the production ref unless
+ * - Refuses to continue for either protected Production project unless EXPECT_TARGET matches and
  *   ALLOW_PRODUCTION=1 is set (double gate for db push).
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PRODUCTION_REF = "egdjnpmoasarrttvhgds";
+import { isProductionSupabaseRef } from "../lib/supabase/environmentIdentity.ts";
 
 const tempDir = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -54,10 +54,10 @@ async function main(): Promise<void> {
     );
   }
 
-  if (ref === PRODUCTION_REF && !allowProduction) {
+  if (isProductionSupabaseRef(ref) && (!allowProduction || expected !== ref)) {
     fail(
-      `Linked project is PRODUCTION (${PRODUCTION_REF}). ` +
-        "Set ALLOW_PRODUCTION=1 only when you explicitly intend a production push.",
+      `Linked project is PRODUCTION (${ref}). ` +
+        "An exact EXPECT_TARGET and ALLOW_PRODUCTION=1 are required.",
     );
   }
 

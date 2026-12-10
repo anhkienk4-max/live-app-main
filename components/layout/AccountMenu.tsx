@@ -73,6 +73,8 @@ export function AccountMenu({ placement, user }: { placement: 'header' | 'sideba
     }
   }
 
+  const systemPermission = currentUser ? resolveSystemPermission(currentUser) : null
+
   const avatar = (size: 'small' | 'large') => (
     <Avatar className={size === 'small' ? 'h-7 w-7 shrink-0' : 'h-9 w-9 shrink-0'}>
       {avatarUrl && <AvatarImage src={avatarUrl} alt={name} />}
@@ -88,7 +90,7 @@ export function AccountMenu({ placement, user }: { placement: 'header' | 'sideba
         {avatar('small')}
         <span className="hidden min-w-0 text-left md:block">
           <span className="block truncate text-xs font-semibold">{name}</span>
-          <span className="block text-[11px] capitalize text-slate-500">{resolveSystemPermission(currentUser)}</span>
+          <span className="block text-[11px] capitalize text-slate-500">{systemPermission}</span>
         </span>
       </DropdownMenuTrigger>
     ) : (
@@ -96,7 +98,7 @@ export function AccountMenu({ placement, user }: { placement: 'header' | 'sideba
         {avatar('large')}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-semibold text-white">{name}</span>
-          <span className="block truncate text-[11px] capitalize text-slate-400">{resolveSystemPermission(currentUser)}</span>
+          <span data-testid="sidebar-system-permission" className="block truncate text-[11px] capitalize text-slate-400">{systemPermission}</span>
         </span>
         <MoreHorizontal className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
       </DropdownMenuTrigger>

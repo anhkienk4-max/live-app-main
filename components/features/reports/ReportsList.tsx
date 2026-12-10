@@ -272,7 +272,7 @@ export function ReportsList() {
         const [reportPageResult, loadedCandidates, refs, loadedReportShifts] = await Promise.all([
           pagePromise,
           getReportObligationPage({ page: queuePage, pageSize: queuePageSize, filters: JSON.parse(encodedQueueFilters) }),
-          pagePromise.then(() => getOperationalReferences(currentUser)),
+          getOperationalReferences(currentUser),
           pageShifts,
         ])
         const candidateIds = loadedCandidates.items.map(entry => entry.shift.id)
@@ -612,66 +612,10 @@ export function ReportsList() {
     await runReportExport('images', complete.map(report => report.id))
   }
 
-  if (loadError && !loading && !userLoading) return <div data-route-readiness="error"><PageLoadError error={loadError} onRetry={() => { setLoading(true); void loadData() }} /></div>; if (userLoading || !currentUser) return <div className="space-y-3 py-3" data-testid="reports-progressive-shell" data-route-readiness="pending"><div role="status" className="py-8 text-center">{t('loading')}</div></div>; if (loading || identity!==loadedIdentity) return <div className="space-y-3 py-3" data-testid="reports-progressive-shell" data-route-readiness={firstRows?.key===pageKey ? 'ready' : 'pending'}>{firstRows?.key===pageKey && <section className="rounded-lg border bg-card p-4" data-testid="reports-visible-first"><h2 className="text-sm font-semibold">Báo cáo gần đây</h2><p className="my-2 text-xs text-muted-foreground">Đang tải hàng đợi và chi tiết. Thao tác chỉnh sửa chỉ khả dụng sau khi đồng bộ đầy đủ.</p><ul className="divide-y text-sm">{firstRows.rows.slice(0,10).map(report=>{const shift=firstRows.shifts.find(item=>item.id===report.shift_id);return <li key={report.id} className="flex justify-between gap-3 py-2"><span>{shift?.title || 'Báo cáo livestream'}</span><span className="text-muted-foreground">{shift?.date || '—'}</span></li>})}</ul></section>}<div role="status" className="py-8 text-center">{t('loading')}</div></div>
-  if (loadError) return <div data-route-readiness="error"><PageLoadError error={loadError} onRetry={() => { setLoading(true); void loadData() }} /></div>
+  const reportsPending = loading || identity !== loadedIdentity
 
-  return (
-    <div className="space-y-6" data-route-readiness="ready">
-      {/* Scope-Aware UI Banners */}
-      {currentUser && hasPermission(currentUser, 'brands.manage') ? (
-        <div data-testid="reports-admin-scope-banner" className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800">
-          <Shield className="h-4 w-4 text-slate-600 shrink-0" />
-          <span>{t('admin')}: Chế độ quản trị hệ thống — Toàn quyền xem và xét duyệt báo cáo trên tất cả Brand & Agency.</span>
-        </div>
-      ) : currentUser && hasPermission(currentUser, 'reports.review') ? (
-        <div data-testid="reports-leader-scope-banner" className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-900">
-          <Shield className="h-4 w-4 text-emerald-600 shrink-0" />
-          <span>Chế độ quản lý đội ngũ (Leader Scope) — Báo cáo trong phạm vi Brand và Agency được phân công.</span>
-        </div>
-      ) : currentUser ? (
-        <div data-testid="reports-member-scope-banner" className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50/60 px-3 py-2 text-xs text-blue-900">
-          <Shield className="h-4 w-4 text-blue-600 shrink-0" />
-          <span>Chế độ xem cá nhân (Member Scope) — Báo cáo thuộc ca trực được phân công của bạn.</span>
-        </div>
-      ) : null}
-
-      {currentUser && hasPermission(currentUser, 'reports.submit') && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
-          <div><p className="font-semibold">{t('finalReportWorkflow')}</p><p className="text-sm text-muted-foreground">{completedShifts.length ? `${completedShifts.length} ca đang hiển thị trong trang hàng đợi, không phải tổng ca có thể tạo Draft` : t('noReportDraftReady')}</p>{completedShifts.length > 0 && <p className="text-xs text-muted-foreground">{t('reportDraftPolicy')}</p>}</div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => document.getElementById('reports-queue-breakdown')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} data-testid="reports-show-queue">Ca chờ báo cáo ({loading ? '—' : queueTotal})</Button>
-            <Button onClick={() => setShowForm(true)} disabled={!completedShifts.length} data-testid="open-final-report-modal"><Plus className="mr-2 h-4 w-4" />{t('createFinalReport')}</Button>
-          </div>
-        </div>
-      )}
-      <p className="text-xs text-muted-foreground">KPI tài chính và báo cáo chưa xác nhận: trang Báo cáo hiện tại ({filteredReports.length} báo cáo, {reportsConfirmedPageCount} đã xác nhận) · {queueScope}. Tổng báo cáo sau bộ lọc: {reportTotal} · Tổng ca chờ xử lý mọi trang: {queueTotal}.</p>
-      <div data-testid="reports-mobile-metrics" className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
-        <Metric title="Tổng báo cáo theo bộ lọc" value={reportTotal.toLocaleString()} icon={<FileText className="h-5 w-5 text-blue-600" />} />
-        <Metric title="Doanh thu đã xác nhận · trang này" value={confirmed.length ? formatCurrency(totalRevenue) : '—'} icon={<DollarSign className="h-5 w-5 text-green-600" />} />
-        <Metric title="Giá trị đơn trung bình · trang này" value={averageOrderValue === null ? '—' : formatCurrency(averageOrderValue)} icon={<TrendingUp className="h-5 w-5 text-purple-600" />} />
-        <Metric title="Báo cáo chưa xác nhận · trang này" value={reportsUnconfirmedPageCount.toLocaleString()} icon={<FileText className="h-5 w-5 text-amber-600" />} />
-      </div>
-
-      <div id="reports-queue-breakdown" className="scroll-mt-4 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 text-xs" data-testid="reports-queue-breakdown">
-        <span className="font-semibold text-muted-foreground">Trạng thái hàng đợi ({pagedQueue.length} ca trên trang này):</span>
-        <Badge variant="outline" className="border-slate-300 bg-slate-50 text-slate-800 font-medium">
-          Chưa có report: {loading ? '—' : queueNotStartedCount}
-        </Badge>
-        <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 font-medium">
-          Đang draft: {loading ? '—' : queueDraftCount}
-        </Badge>
-        <Badge variant="outline" className="border-blue-300 bg-blue-50 text-blue-800 font-medium">
-          Cần review: {loading ? '—' : queueNeedsReviewCount}
-        </Badge>
-        <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-800 font-medium">
-          Đã hoàn tất: {loading ? '—' : queueConfirmedCount}
-        </Badge>
-        <span className="text-[11px] text-muted-foreground ml-auto">
-          Tổng ca chờ xử lý mọi trang: {loading ? '—' : queueTotal}
-        </span>
-      </div>
-
-      <CommandToolbar label={t('filters')} className="flex flex-col gap-3 rounded-lg border bg-card p-3 shadow-none">
+  const reportToolbar = (
+      <CommandToolbar label={t('filters')} loading={reportsPending} className="flex flex-col gap-3 rounded-lg border bg-card p-3 shadow-none">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex min-w-0 flex-1 flex-col gap-2 min-[420px]:flex-row min-[420px]:items-center">
             <div className="relative w-full min-w-0 flex-1 md:max-w-sm">
@@ -686,7 +630,7 @@ export function ReportsList() {
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="default" size="sm" onClick={applyFilters} disabled={!hasUnappliedChanges || invalidDraftDates} data-testid="reports-apply-filters">Áp dụng</Button>
             <Button variant="outline" size="icon" onClick={resetFilters} title={t('resetFilters')} aria-label={t('resetFilters')}><RotateCcw className="h-4 w-4" /></Button>
-            {canExportReports(currentUser) && (
+            {!reportsPending && currentUser && canExportReports(currentUser) && (
               <>
                 <div className="hidden md:block">
                   <DropdownMenu>
@@ -746,6 +690,68 @@ export function ReportsList() {
           </div>
         )}
       </CommandToolbar>
+  )
+
+  if (loadError && !loading && !userLoading) return <div data-route-readiness="error"><PageLoadError error={loadError} onRetry={() => { setLoading(true); void loadData() }} /></div>; if (userLoading || !currentUser) return <div className="space-y-3 py-3" data-testid="reports-progressive-shell" data-route-readiness="pending"><div role="status" className="py-8 text-center">{t('loading')}</div></div>; if (reportsPending) return <div className="space-y-3 py-3" data-testid="reports-progressive-shell" data-route-readiness={firstRows?.key===pageKey ? 'ready' : 'pending'}>{reportToolbar}{firstRows?.key===pageKey && <section className="rounded-lg border bg-card p-4" data-testid="reports-visible-first"><h2 className="text-sm font-semibold">Báo cáo gần đây</h2><p className="my-2 text-xs text-muted-foreground">Đang tải hàng đợi và chi tiết. Thao tác chỉnh sửa chỉ khả dụng sau khi đồng bộ đầy đủ.</p><ul className="divide-y text-sm">{firstRows.rows.slice(0,10).map(report=>{const shift=firstRows.shifts.find(item=>item.id===report.shift_id);return <li key={report.id} className="flex justify-between gap-3 py-2"><span>{shift?.title || 'Báo cáo livestream'}</span><span className="text-muted-foreground">{shift?.date || '—'}</span></li>})}</ul></section>}<div role="status" className="py-8 text-center">{t('loading')}</div></div>
+  if (loadError) return <div data-route-readiness="error"><PageLoadError error={loadError} onRetry={() => { setLoading(true); void loadData() }} /></div>
+
+  return (
+    <div className="space-y-6" data-route-readiness="ready">
+      {/* Scope-Aware UI Banners */}
+      {currentUser && hasPermission(currentUser, 'brands.manage') ? (
+        <div data-testid="reports-admin-scope-banner" className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800">
+          <Shield className="h-4 w-4 text-slate-600 shrink-0" />
+          <span>{t('admin')}: Chế độ quản trị hệ thống — Toàn quyền xem và xét duyệt báo cáo trên tất cả Brand & Agency.</span>
+        </div>
+      ) : currentUser && hasPermission(currentUser, 'reports.review') ? (
+        <div data-testid="reports-leader-scope-banner" className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-900">
+          <Shield className="h-4 w-4 text-emerald-600 shrink-0" />
+          <span>Chế độ quản lý đội ngũ (Leader Scope) — Báo cáo trong phạm vi Brand và Agency được phân công.</span>
+        </div>
+      ) : currentUser ? (
+        <div data-testid="reports-member-scope-banner" className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50/60 px-3 py-2 text-xs text-blue-900">
+          <Shield className="h-4 w-4 text-blue-600 shrink-0" />
+          <span>Chế độ xem cá nhân (Member Scope) — Báo cáo thuộc ca trực được phân công của bạn.</span>
+        </div>
+      ) : null}
+
+      {currentUser && hasPermission(currentUser, 'reports.submit') && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
+          <div><p className="font-semibold">{t('finalReportWorkflow')}</p><p className="text-sm text-muted-foreground">{completedShifts.length ? `${completedShifts.length} ca đang hiển thị trong trang hàng đợi, không phải tổng ca có thể tạo Draft` : t('noReportDraftReady')}</p>{completedShifts.length > 0 && <p className="text-xs text-muted-foreground">{t('reportDraftPolicy')}</p>}</div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" onClick={() => document.getElementById('reports-queue-breakdown')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} data-testid="reports-show-queue">Ca chờ báo cáo ({loading ? '—' : queueTotal})</Button>
+            <Button onClick={() => setShowForm(true)} disabled={!completedShifts.length} data-testid="open-final-report-modal"><Plus className="mr-2 h-4 w-4" />{t('createFinalReport')}</Button>
+          </div>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">KPI tài chính và báo cáo chưa xác nhận: trang Báo cáo hiện tại ({filteredReports.length} báo cáo, {reportsConfirmedPageCount} đã xác nhận) · {queueScope}. Tổng báo cáo sau bộ lọc: {reportTotal} · Tổng ca chờ xử lý mọi trang: {queueTotal}.</p>
+      <div data-testid="reports-mobile-metrics" className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
+        <Metric title="Tổng báo cáo theo bộ lọc" value={reportTotal.toLocaleString()} icon={<FileText className="h-5 w-5 text-blue-600" />} />
+        <Metric title="Doanh thu đã xác nhận · trang này" value={confirmed.length ? formatCurrency(totalRevenue) : '—'} icon={<DollarSign className="h-5 w-5 text-green-600" />} />
+        <Metric title="Giá trị đơn trung bình · trang này" value={averageOrderValue === null ? '—' : formatCurrency(averageOrderValue)} icon={<TrendingUp className="h-5 w-5 text-purple-600" />} />
+        <Metric title="Báo cáo chưa xác nhận · trang này" value={reportsUnconfirmedPageCount.toLocaleString()} icon={<FileText className="h-5 w-5 text-amber-600" />} />
+      </div>
+
+      <div id="reports-queue-breakdown" className="scroll-mt-4 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 text-xs" data-testid="reports-queue-breakdown">
+        <span className="font-semibold text-muted-foreground">Trạng thái hàng đợi ({pagedQueue.length} ca trên trang này):</span>
+        <Badge variant="outline" className="border-slate-300 bg-slate-50 text-slate-800 font-medium">
+          Chưa có report: {loading ? '—' : queueNotStartedCount}
+        </Badge>
+        <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 font-medium">
+          Đang draft: {loading ? '—' : queueDraftCount}
+        </Badge>
+        <Badge variant="outline" className="border-blue-300 bg-blue-50 text-blue-800 font-medium">
+          Cần review: {loading ? '—' : queueNeedsReviewCount}
+        </Badge>
+        <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-800 font-medium">
+          Đã hoàn tất: {loading ? '—' : queueConfirmedCount}
+        </Badge>
+        <span className="text-[11px] text-muted-foreground ml-auto">
+          Tổng ca chờ xử lý mọi trang: {loading ? '—' : queueTotal}
+        </span>
+      </div>
+
+      {reportToolbar}
 
       <section aria-labelledby="needs-report-heading" className="space-y-3">
         <div className="flex items-center justify-between gap-3">

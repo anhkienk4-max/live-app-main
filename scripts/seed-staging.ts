@@ -10,7 +10,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 
-const PRODUCTION_URL = "egdjnpmoasarrttvhgds"; // project ref substring guard
+import { resolveSupabaseTarget, STAGING_SUPABASE_REF } from "../lib/supabase/environmentIdentity.ts";
 
 function fail(message: string): never {
   throw new Error(message);
@@ -23,9 +23,9 @@ function requiredEnv(name: string): string {
 }
 
 function assertStagingTarget(url: string): void {
-  if (url.includes(PRODUCTION_URL)) {
+  if (resolveSupabaseTarget(url).projectRef !== STAGING_SUPABASE_REF) {
     fail(
-      "Refusing to seed: SUPABASE_URL points at the production project. " +
+      "Refusing to seed: SUPABASE_URL is not the verified staging project. " +
         "seed-staging is staging-only.",
     );
   }

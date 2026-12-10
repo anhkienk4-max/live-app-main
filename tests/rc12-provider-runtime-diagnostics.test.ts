@@ -159,8 +159,8 @@ test('admin diagnostics attest only the matching Production target and sanitized
     VERCEL_ENV: 'production',
     VERCEL_TARGET_ENV: 'production',
     VERCEL_GIT_COMMIT_SHA: 'a'.repeat(40),
-    NEXT_PUBLIC_SUPABASE_URL: 'https://egdjnpmoasarrttvhgds.supabase.co',
-    SUPABASE_URL: 'https://egdjnpmoasarrttvhgds.supabase.co',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://eabriaizfbxilgtmtrca.supabase.co',
+    SUPABASE_URL: 'https://eabriaizfbxilgtmtrca.supabase.co',
     NEXT_PUBLIC_SUPABASE_ANON_KEY: 'production-anon-secret',
     SUPABASE_SECRET_KEY: 'production-server-secret',
   }
@@ -168,8 +168,8 @@ test('admin diagnostics attest only the matching Production target and sanitized
   const serialized = JSON.stringify(body)
 
   assert.deepEqual(body.supabase, {
-    public_project_ref: 'egdjnpmoasarrttvhgds',
-    server_project_ref: 'egdjnpmoasarrttvhgds',
+    public_project_ref: 'eabriaizfbxilgtmtrca',
+    server_project_ref: 'eabriaizfbxilgtmtrca',
     targets_match: true,
     production_uat_ready: true,
     staging_preview_ready: false,
@@ -295,8 +295,8 @@ test('registry diagnostics match the existing provider registry availability', a
 test('configured Production is not ready without exact server database readback', async () => {
   const env = {
     ...configuredEnv, VERCEL: '1', VERCEL_ENV: 'production', VERCEL_TARGET_ENV: 'production',
-    NEXT_PUBLIC_SUPABASE_URL: 'https://egdjnpmoasarrttvhgds.supabase.co',
-    SUPABASE_URL: 'https://egdjnpmoasarrttvhgds.supabase.co',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://eabriaizfbxilgtmtrca.supabase.co',
+    SUPABASE_URL: 'https://eabriaizfbxilgtmtrca.supabase.co',
     NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon-fixture', SUPABASE_SECRET_KEY: 'secret-fixture',
   }
   for (const row of [null, { ...adminRow, auth_user_id: 'foreign-auth' },

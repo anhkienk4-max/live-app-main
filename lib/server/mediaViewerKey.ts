@@ -1,7 +1,7 @@
 import 'server-only'
 import {createHash,createHmac,createPrivateKey,createPublicKey,generateKeyPairSync,sign, type KeyObject} from 'node:crypto'
 import {isMediaPath} from '@/lib/media/mediaViewerPolicy'
-import {PRODUCTION_SUPABASE_REF,resolveSupabaseTarget,STAGING_SUPABASE_REF} from '@/lib/supabase/environmentIdentity'
+import {isProductionSupabaseRef,resolveSupabaseTarget,STAGING_SUPABASE_REF} from '@/lib/supabase/environmentIdentity'
 
 type MediaKeySettings={
   appOrigin:string;issuer:string;mediaOrigin:string;audience:'ada-media-monitor';
@@ -125,7 +125,7 @@ export function loadLiveSessionMediaSettings(env:NodeJS.ProcessEnv=process.env):
   }
   for(const urlKey of ['NEXT_PUBLIC_SUPABASE_URL','SUPABASE_URL'] as const){
     const rawUrl=env[urlKey]
-    if(rawUrl&&resolveSupabaseTarget(rawUrl).projectRef===PRODUCTION_SUPABASE_REF){
+    if(rawUrl&&isProductionSupabaseRef(resolveSupabaseTarget(rawUrl).projectRef)){
       throw new Error('MEDIA_DEV_PROD_TARGET_FORBIDDEN')
     }
   }

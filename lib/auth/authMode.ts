@@ -1,4 +1,4 @@
-import { PRODUCTION_SUPABASE_REF, resolveSupabaseTarget, SupabaseEnvironmentError } from '@/lib/supabase/environmentIdentity'
+import { isProductionSupabaseRef, resolveSupabaseTarget, SupabaseEnvironmentError } from '@/lib/supabase/environmentIdentity'
 
 export type AuthMode = 'mock' | 'supabase'
 
@@ -52,7 +52,7 @@ export function requireSupabasePublicConfig(): SupabasePublicConfig {
     throw new Error('Supabase authentication is not configured.')
   }
   const target = resolveSupabaseTarget(config.url)
-  if (process.env.NODE_ENV === 'development' && target.projectRef === PRODUCTION_SUPABASE_REF) {
+  if (process.env.NODE_ENV === 'development' && isProductionSupabaseRef(target.projectRef)) {
     throw new SupabaseEnvironmentError('ENV_PRODUCTION_TARGET_FORBIDDEN')
   }
   return { ...config, url: target.url }

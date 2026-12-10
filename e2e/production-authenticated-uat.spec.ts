@@ -77,7 +77,7 @@ async function verifyReportsReadOnly(page: Page, role: Role, trace: Array<{ at: 
   trace.push({ at: new Date().toISOString(), action: 'reports_authenticated_loaded', role })
 
   const searchNeedle = '__RC19_AUTH_UAT_NO_MATCH_20261023__'
-  const search = toolbar.locator('input').first()
+  const search = toolbar.getByTestId('reports-search-filter')
   await search.fill(searchNeedle)
   const applyButton = page.getByTestId('reports-apply-filters')
   await expect(applyButton).toBeEnabled()
@@ -227,9 +227,12 @@ test('manual authenticated Production smoke for Admin, Leader, and Member', asyn
       || url.pathname === '/auth/v1/logout'
     )
     // Read-only RPC contract: get_report_revisions performs actor check and
-    // SELECT only. Its Supabase JS invocation is POST despite having no mutations.
+    // SELECT only. The staffing summary also uses STABLE, actor-scoped reads.
     const readOnlyReportRevisionRpc = productionSupabaseHost && method === 'POST'
-      && url.pathname === '/rest/v1/rpc/get_report_revisions'
+      && (
+        url.pathname === '/rest/v1/rpc/get_report_revisions'
+        || url.pathname === '/rest/v1/rpc/get_shift_staffing_summary'
+      )
     if (['GET', 'HEAD', 'OPTIONS'].includes(method) || authPath || readOnlyReportRevisionRpc) {
       await route.continue()
       return
@@ -317,7 +320,9 @@ test('manual authenticated Production smoke for Admin, Leader, and Member', asyn
         continue
       }
 
-      const roleText = await page.getByTestId('sidebar-account-trigger').locator('span.min-w-0 > span').last().innerText().catch(() => '')
+      const systemPermission = page.getByTestId('sidebar-system-permission')
+      await expect(systemPermission).toHaveText(/^(admin|leader|member)$/, { timeout: 25_000 })
+      const roleText = await systemPermission.innerText()
       if (roleText.trim().toLowerCase() !== role) {
         results.push({ role, status: 'FAIL', reason: `Authenticated profile role did not match requested ${role}.` })
         trace.push({ at: new Date().toISOString(), action: 'role_mismatch', role })

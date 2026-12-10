@@ -105,7 +105,7 @@ for (const { role, id } of [
   { role: 'leader', id: '2' },
   { role: 'member', id: '3' },
 ]) {
-  test(role + ' dashboard uses configured brand logo and accent on mobile and desktop', async ({ page }) => {
+  test(role + ' dashboard uses the brand fallback and accent on mobile and desktop', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     // Keep the browser's Vietnam business date aligned with today's UTC mock date.
     await page.clock.setFixedTime(new Date(format(new Date(), 'yyyy-MM-dd') + 'T12:00:00Z'))
@@ -133,9 +133,9 @@ for (const { role, id } of [
     const fixture = fixtures[brandId || '']
     expect(fixture).toBeTruthy()
     await expect(card).toHaveCSS('border-inline-start-color', fixture.color)
-    const logo = card.locator('img[data-brand-id]')
-    await expect(logo).toHaveAttribute('alt', fixture.name + ' logo')
-    await expect.poll(() => logo.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+    const logo = card.getByRole('img', { name: fixture.name + ' logo', exact: true })
+    await expect(logo).toBeVisible()
+    await expect(card.locator('img[data-brand-id]')).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
 
     await page.setViewportSize({ width: 1440, height: 900 })

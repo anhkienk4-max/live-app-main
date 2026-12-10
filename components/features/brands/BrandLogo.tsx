@@ -5,13 +5,7 @@ import Image from 'next/image'
 import type { Brand } from '@/lib/types/database.types'
 
 function safeLogoUrl(value?: string): value is string {
-  if (!value) return false
-  try {
-    const url = new URL(value)
-    return url.protocol === 'https:' || url.protocol === 'http:'
-  } catch {
-    return false
-  }
+  return /^\/brand-assets\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(?:png|webp|jpg|jpeg|svg)$/i.test(value ?? '')
 }
 
 export function BrandLogo({ brandId, brandName, logoUrl, size = 40, className = '' }: {
