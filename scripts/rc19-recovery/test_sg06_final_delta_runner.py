@@ -148,6 +148,28 @@ class FinalDeltaPlannerTests(unittest.TestCase):
         plan = build_final_delta_plan(src, dst)
         self.assertIn("APPEND_ONLY_AUDIT_MUTATION_REQUIRES_OWNER_REVIEW", plan["blockers"])
 
+    def test_exact_target_audit_row_exception_is_preserved_and_hash_bound(self):
+        source = manifest("egdjnpmoasarrttvhgds", {"public.audit_logs": table([])})
+        target = manifest("eabriaizfbxilgtmtrca", {
+            "public.audit_logs": table([("audit-id", "approved-target-only-row")])
+        })
+        exception = {"table": "public.audit_logs", "pk_sha256": h("audit-id"),
+                     "target_row_sha256": h("approved-target-only-row"),
+                     "reason": "approved_singapore_append_only_audit_preservation"}
+        source["target_only_exceptions"] = [dict(exception)]
+        target["target_only_exceptions"] = [dict(exception)]
+        plan = build_final_delta_plan(source, target)
+        self.assertEqual(plan["row_operations"]["delete"], 0)
+        self.assertEqual(plan["preserved_target_changes"], [{
+            "table": "public.audit_logs", "pk_sha256": h("audit-id"),
+            "reason": "approved_singapore_append_only_audit_preservation",
+            "target_row_sha256": h("approved-target-only-row"),
+        }])
+
+        target["target_only_exceptions"][0]["target_row_sha256"] = h("different-row")
+        with self.assertRaisesRegex(DeltaPlanError, "TARGET_ONLY_EXCEPTION_ROW_HASH_MISMATCH"):
+            build_final_delta_plan(source, target)
+
     def test_auth_core_and_mutable_runtime_reconcile_separately(self):
         core = {"user_count": 11, "identity_count": 11, "users_sha256": h("u"),
                 "identities_sha256": h("i")}

@@ -8,6 +8,7 @@ not execute SQL or apply Storage/Auth changes.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import heapq
 import json
 import os
@@ -103,6 +104,22 @@ def _validate_manifest(value: dict[str, Any], expected_ref: str) -> None:
     required_overlay_tables = set(_TARGET_OVERLAY_COLUMNS) & set(tables)
     if overlay_tables != required_overlay_tables:
         raise DeltaPlanError("TARGET_REGION_URL_PRESERVATION_RECEIPT_REQUIRED")
+
+    exceptions = value.get("target_only_exceptions", [])
+    if not isinstance(exceptions, list):
+        raise DeltaPlanError("TARGET_ONLY_EXCEPTION_MANIFEST_INVALID")
+    seen_exceptions: set[tuple[str, str]] = set()
+    for exception in exceptions:
+        if not isinstance(exception, dict) or exception.get("table") != "public.audit_logs":
+            raise DeltaPlanError("TARGET_ONLY_EXCEPTION_NOT_ALLOWED")
+        if exception.get("reason") != "approved_singapore_append_only_audit_preservation":
+            raise DeltaPlanError("TARGET_ONLY_EXCEPTION_REASON_INVALID")
+        key = _sha(exception.get("pk_sha256"), "target_only_exception.pk_sha256")
+        row_sha = _sha(exception.get("target_row_sha256"), "target_only_exception.target_row_sha256")
+        identity = (exception["table"], key)
+        if identity in seen_exceptions:
+            raise DeltaPlanError("DUPLICATE_TARGET_ONLY_EXCEPTION")
+        seen_exceptions.add(identity)
 
     foreign_keys = value.get("foreign_keys", [])
     if not isinstance(foreign_keys, list):
@@ -389,6 +406,18 @@ def build_final_delta_plan(source: dict[str, Any], target: dict[str, Any]) -> di
     target_overlays = {row["table"]: row for row in target.get("target_preserved_rows", [])}
     if source_overlays != target_overlays:
         raise DeltaPlanError("TARGET_PRESERVATION_RECEIPT_MISMATCH")
+    source_only_exceptions = {(row["table"], row["pk_sha256"]): row
+                              for row in source.get("target_only_exceptions", [])}
+    target_only_exceptions = {(row["table"], row["pk_sha256"]): row
+                              for row in target.get("target_only_exceptions", [])}
+    if set(source_only_exceptions) != set(target_only_exceptions):
+        raise DeltaPlanError("TARGET_ONLY_EXCEPTION_RECEIPT_MISMATCH")
+    for identity, source_exception in source_only_exceptions.items():
+        target_exception = target_only_exceptions[identity]
+        if source_exception["reason"] != target_exception["reason"]:
+            raise DeltaPlanError("TARGET_ONLY_EXCEPTION_RECEIPT_MISMATCH")
+        if source_exception["target_row_sha256"] != target_exception["target_row_sha256"]:
+            raise DeltaPlanError("TARGET_ONLY_EXCEPTION_ROW_HASH_MISMATCH")
     if set(source["tables"]) != set(target["tables"]):
         raise DeltaPlanError("TABLE_SET_MISMATCH")
 
@@ -398,6 +427,7 @@ def build_final_delta_plan(source: dict[str, Any], target: dict[str, Any]) -> di
         (row["table"], row["pk_sha256"]): row for row in source_overlays.values()
     }
     applied_overlays: set[tuple[str, str]] = set()
+    applied_only_exceptions: set[tuple[str, str]] = set()
     for table in sorted(source["tables"]):
         src, dst = source["tables"][table], target["tables"][table]
         if src["pk_columns"] != dst["pk_columns"]:
@@ -405,6 +435,7 @@ def build_final_delta_plan(source: dict[str, Any], target: dict[str, Any]) -> di
         srows, trows = _row_map(src), _row_map(dst)
         for key in sorted(set(srows) - set(trows)):
             operations.append({"operation": "INSERT", "table": table, "pk_sha256": key,
+                               "pk_columns": src["pk_columns"],
                                "before_row_sha256": None, "after_row_sha256": srows[key]})
         for key in sorted(set(srows) & set(trows)):
             if srows[key] != trows[key]:
@@ -416,17 +447,31 @@ def build_final_delta_plan(source: dict[str, Any], target: dict[str, Any]) -> di
                     applied_overlays.add((table, key))
                     preserved_target_changes.append({
                         "table": table, "pk_sha256": key, "column": overlay["column"],
-                        "reason": overlay["reason"],
+                        "reason": overlay["reason"], "target_row_sha256": overlay["target_row_sha256"],
                     })
                     continue
                 operations.append({"operation": "UPDATE", "table": table, "pk_sha256": key,
+                                   "pk_columns": src["pk_columns"],
                                    "before_row_sha256": trows[key], "after_row_sha256": srows[key]})
         for key in sorted(set(trows) - set(srows)):
+            exception = target_only_exceptions.get((table, key))
+            if exception:
+                if table != "public.audit_logs" or trows[key] != exception["target_row_sha256"]:
+                    raise DeltaPlanError("TARGET_ONLY_EXCEPTION_ROW_HASH_MISMATCH")
+                applied_only_exceptions.add((table, key))
+                preserved_target_changes.append({
+                    "table": table, "pk_sha256": key, "reason": exception["reason"],
+                    "target_row_sha256": exception["target_row_sha256"],
+                })
+                continue
             operations.append({"operation": "DELETE", "table": table, "pk_sha256": key,
+                               "pk_columns": src["pk_columns"],
                                "before_row_sha256": trows[key], "after_row_sha256": None})
 
     if applied_overlays != set(overlays_by_key):
         raise DeltaPlanError("TARGET_PRESERVATION_ROW_NOT_FOUND")
+    if applied_only_exceptions != set(target_only_exceptions):
+        raise DeltaPlanError("TARGET_ONLY_EXCEPTION_ROW_NOT_FOUND")
 
     changed_tables = {row["table"] for row in operations}
     table_order, deferred_constraints = _dependency_order(changed_tables, source.get("foreign_keys", []))
@@ -460,8 +505,6 @@ def build_final_delta_plan(source: dict[str, Any], target: dict[str, Any]) -> di
         blockers.append("STORAGE_API_DELTA_TRANSFER_REQUIRED")
     cron = _cron_plan(source.get("cron", {}), target.get("cron", {}))
     sequence_adjustments = _sequence_plan(source, target)
-    if sequence_adjustments:
-        blockers.append("SEQUENCE_SETVAL_REQUIRED_AFTER_DATA_COMMIT")
 
     counts = {name.lower(): sum(row["operation"] == name for row in operations)
               for name in ("INSERT", "UPDATE", "DELETE")}
@@ -472,6 +515,17 @@ def build_final_delta_plan(source: dict[str, Any], target: dict[str, Any]) -> di
         "apply_reason": "This artifact contains fingerprints only and has no write path.",
         "source_ref": SOURCE_REF, "target_ref": TARGET_REF,
         "snapshot_manifest_sha256": source["snapshot_manifest_sha256"],
+        "hash_algorithms": {
+            "row": {"source": source.get("row_hash_algorithm"), "target": target.get("row_hash_algorithm")},
+            "primary_key": {"source": source.get("primary_key_hash_algorithm"),
+                            "target": target.get("primary_key_hash_algorithm")},
+        },
+        "source_manifest_sha256": hashlib.sha256(json.dumps(
+            source, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")).hexdigest(),
+        "target_manifest_sha256": hashlib.sha256(json.dumps(
+            target, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")).hexdigest(),
         "source_captured_at_utc": source["captured_at_utc"],
         "target_captured_at_utc": target["captured_at_utc"],
         "table_count": len(source["tables"]),
