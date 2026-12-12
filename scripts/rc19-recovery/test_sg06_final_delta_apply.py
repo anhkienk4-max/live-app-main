@@ -10,12 +10,14 @@ import time
 import unittest
 import uuid
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from sg06_final_delta_apply import (  # noqa: E402
     ApplyError,
     BUNDLE_VERSION,
+    _sqlstate_suffix,
     apply_bundle,
     validate_bundle,
 )
@@ -27,9 +29,14 @@ def h(value: str) -> str:
 
 
 class FinalDeltaApplyContractTests(unittest.TestCase):
+    def test_psql_verbose_sqlstate_formats_are_preserved(self):
+        self.assertEqual(_sqlstate_suffix("ERROR:  23503: fk failed\\nSQL state: 23503"), ":SQLSTATE=23503")
+        self.assertEqual(_sqlstate_suffix("ERROR:  42501: denied"), ":SQLSTATE=42501")
+
     def test_refuses_changed_or_unreviewed_hashes_and_unresolved_plan(self):
         plan = {"source_ref": "egdjnpmoasarrttvhgds", "target_ref": "eabriaizfbxilgtmtrca",
-                "status": "DRY_RUN_COMPLETE", "blockers": [], "auth": {"runtime_status": "MATCH"},
+                "status": "DRY_RUN_COMPLETE", "capture_mode": "local_fixture", "blockers": [],
+                "auth": {"runtime_status": "FRESH_LOGIN_ACCEPTED_NO_SESSION_COPY"},
                 "hash_algorithms": {"row": {"source": "pg_jsonb_text_sha256/v1", "target": "pg_jsonb_text_sha256/v1"},
                                     "primary_key": {"source": "pg_jsonb_pk_object_text_sha256/v1",
                                                     "target": "pg_jsonb_pk_object_text_sha256/v1"}},
@@ -50,11 +57,13 @@ class FinalDeltaApplyContractTests(unittest.TestCase):
         plan["blockers"] = ["TRIGGER_SIDE_EFFECT_RECONCILIATION_REQUIRED"]
         with self.assertRaisesRegex(ApplyError, "PLAN_HAS_UNRESOLVED_BLOCKERS"):
             validate_bundle(plan, bundle, plan_digest=digest, approved_plan_digest=digest,
-                            bundle_digest=bundle_digest, approved_bundle_digest=bundle_digest)
+                            bundle_digest=bundle_digest, approved_bundle_digest=bundle_digest,
+                            allow_local_fixture=True)
 
     def test_rejects_managed_schemas_and_unscoped_sequences(self):
         plan = {"source_ref": "egdjnpmoasarrttvhgds", "target_ref": "eabriaizfbxilgtmtrca",
-                "status": "DRY_RUN_COMPLETE", "blockers": [], "auth": {"runtime_status": "MATCH"},
+                "status": "DRY_RUN_COMPLETE", "capture_mode": "local_fixture", "blockers": [],
+                "auth": {"runtime_status": "FRESH_LOGIN_ACCEPTED_NO_SESSION_COPY"},
                 "hash_algorithms": {"row": {"source": "pg_jsonb_text_sha256/v1", "target": "pg_jsonb_text_sha256/v1"},
                                     "primary_key": {"source": "pg_jsonb_pk_object_text_sha256/v1",
                                                     "target": "pg_jsonb_pk_object_text_sha256/v1"}},
@@ -78,7 +87,39 @@ class FinalDeltaApplyContractTests(unittest.TestCase):
                                  "after_row": None}]
         with self.assertRaisesRegex(ApplyError, "TABLE_SCHEMA_NOT_ALLOWED"):
             validate_bundle(plan, bundle, plan_digest=digest, approved_plan_digest=digest,
-                            bundle_digest=bundle_digest, approved_bundle_digest=bundle_digest)
+                            bundle_digest=bundle_digest, approved_bundle_digest=bundle_digest,
+                            allow_local_fixture=True)
+
+    def test_append_only_audit_update_and_delete_are_never_authorized(self):
+        for operation, after_hash in (("UPDATE", h("after")), ("DELETE", None)):
+            with self.subTest(operation=operation):
+                digest = h("approved-plan")
+                bundle_digest = h("approved-bundle")
+                pk_hash, before_hash = h("audit-pk"), h("before")
+                plan = {"source_ref": "egdjnpmoasarrttvhgds", "target_ref": "eabriaizfbxilgtmtrca",
+                        "status": "DRY_RUN_COMPLETE", "capture_mode": "local_fixture", "blockers": [],
+                        "auth": {"runtime_status": "FRESH_LOGIN_ACCEPTED_NO_SESSION_COPY"},
+                        "hash_algorithms": {"row": {"source": "pg_jsonb_text_sha256/v1",
+                                                         "target": "pg_jsonb_text_sha256/v1"},
+                                            "primary_key": {"source": "pg_jsonb_pk_object_text_sha256/v1",
+                                                             "target": "pg_jsonb_pk_object_text_sha256/v1"}},
+                        "storage": {"operation_count": 0}, "preserved_target_changes": [],
+                        "sequence_adjustments": [], "apply_order": [{
+                            "operation": operation, "table": "public.audit_logs", "pk_sha256": pk_hash,
+                            "pk_columns": ["id"], "before_row_sha256": before_hash,
+                            "after_row_sha256": after_hash}]}
+                row = {"operation": operation, "table": "public.audit_logs", "pk_sha256": pk_hash,
+                       "pk_columns": ["id"], "pk_values": {"id": "audit-id"},
+                       "before_row_sha256": before_hash, "after_row_sha256": after_hash,
+                       "after_row": ({"id": "audit-id", "message": "changed"}
+                                     if operation == "UPDATE" else None)}
+                bundle = {"artifact_version": BUNDLE_VERSION,
+                          "source_ref": "egdjnpmoasarrttvhgds", "target_ref": "eabriaizfbxilgtmtrca",
+                          "plan_sha256": digest, "operations": [row], "preserved_rows": [], "sequences": []}
+                with self.assertRaisesRegex(ApplyError, "APPEND_ONLY_AUDIT_MUTATION_PROHIBITED"):
+                    validate_bundle(plan, bundle, plan_digest=digest, approved_plan_digest=digest,
+                                    bundle_digest=bundle_digest, approved_bundle_digest=bundle_digest,
+                                    allow_local_fixture=True)
 
 
 @unittest.skipUnless(os.environ.get("RC19_SG06_APPLY_TEST") == "1",
@@ -118,7 +159,7 @@ INSERT INTO public.child VALUES(10,1,'old'),(12,3,'delete-child');
 """)
         proposal = (HERE.parent.parent / "supabase/proposals/rc19-singapore-cutover/maintenance-write-freeze.pg.sql")
         self.psql(proposal.read_text(encoding="utf-8"))
-        self.psql("SELECT * FROM private.set_rc19_cutover_write_freeze(true)")
+        self.enable_freeze()
 
     def tearDown(self):
         subprocess.run(["dropdb", "--if-exists", self.database], env=self.base_env, check=True,
@@ -131,6 +172,10 @@ INSERT INTO public.child VALUES(10,1,'old'),(12,3,'delete-child');
             self.fail("local PG17 SQL failed: " + " ".join(line for line in result.stderr.splitlines()
                                                               if "SQL state:" in line or "ERROR:" in line))
         return result
+
+    def enable_freeze(self) -> None:
+        self.psql("SELECT pg_catalog.set_config('app.rc19_freeze_epoch','dd6acb31-1838-4b6d-9798-dd38d77c22a9',false); "
+                  "SELECT * FROM private.set_rc19_cutover_write_freeze(true)")
 
     def rows(self, table: str) -> list[dict]:
         result = self.psql(f"SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]'::jsonb)::text FROM public.{table} t")
@@ -147,27 +192,53 @@ SELECT coalesce(jsonb_agg(jsonb_build_object(
 
     def manifest(self, project: str, tables: dict, *, source: bool, sequence_last: int,
                  jobs: list[dict]) -> dict:
+        names = sorted(tables)
+        fk = {"name": "child_parent", "child": "public.child", "parent": "public.parent",
+              "deferrable": False, "initially_deferred": False, "on_delete": "a"}
+        fk["definition_sha256"] = h(json.dumps(fk, sort_keys=True))
         return {
             "artifact_version": ARTIFACT_VERSION,
+            "capture_mode": "local_fixture",
             "project_ref": project,
             "snapshot_manifest_sha256": h("snapshot"),
             "schema_sha256": h("schema"),
             "captured_at_utc": "2026-12-13T00:00:00Z",
+            "inventory": {
+                "table_names": names, "included_table_count": len(names),
+                "accepted_snapshot_table_count": len(names),
+                "table_names_sha256": h(json.dumps(names, separators=(",", ":"))),
+                "pk_contracts_sha256": h(json.dumps(
+                    {name: tables[name]["pk_columns"] for name in names}, sort_keys=True, separators=(",", ":"))),
+                "snapshot_receipt_sha256": h("snapshot"), "catalog_sha256": h("schema"),
+                "managed_schema_exclusions": {
+                    "auth": "provider_managed_schema_and_auth_contract_separate",
+                    "storage": "provider_managed_schema_and_storage_api_contract_separate",
+                },
+            },
             "row_hash_algorithm": "pg_jsonb_text_sha256/v1",
             "primary_key_hash_algorithm": "pg_jsonb_pk_object_text_sha256/v1",
             "tables": tables,
-            "foreign_keys": [{"name": "child_parent", "child": "public.child", "parent": "public.parent",
-                              "deferrable": False, "initially_deferred": False, "on_delete": "a"}],
+            "foreign_keys": [fk],
             "triggers": [],
             "auth": {"core": {"user_count": 0, "identity_count": 0, "users_sha256": h("u"),
-                               "identities_sha256": h("i")},
-                     "runtime": {"sessions": 0, "refresh_tokens": 0, "mfa_claims": 0}},
+                               "identities_sha256": h("i"), "identity_contract": "rc19-auth-core-identity/v1"},
+                     "runtime": {"sessions": 0, "refresh_tokens": 0, "mfa_claims": 0,
+                         "session_policy": "fresh_login_required_no_session_copy",
+                         "acceptance": {"target_password_login_pass": True,
+                             "old_source_session_denied": True,
+                             "fresh_login_test_sha256": h("login"),
+                             "old_source_session_fingerprint_sha256": h("source-session")}}},
             "storage": {"bucket_settings_sha256": h("b"), "policies_sha256": h("p"),
-                        "objects": [], "owner_exception_key_sha256": None},
-            "cron": {"jobs": jobs},
+                        "objects": [], "owner_exception_key_sha256": None,
+                        "owner_exception_source_fingerprint_sha256": None},
+            "cron": {"jobs": jobs, "running_jobs": 0,
+                     "drain_evidence_sha256": h("source-cron-drained" if source else "target-cron-empty")},
             "sequences": [{"name": "public.parent_id_seq", "last_value": sequence_last,
                            "table_max_value": 2 if source else 3,
-                           "increment_by": 1, "cycle": False}],
+                           "increment_by": 1, "cycle": False, "is_called": True,
+                           "min_value": 1, "max_value": 9223372036854775807,
+                           "data_type": "bigint", "owned_table": "public.parent",
+                           "owned_column": "id"}],
         }
 
     def make_package(self):
@@ -190,8 +261,10 @@ SELECT coalesce(jsonb_agg(jsonb_build_object(
         source_tables = {"public." + k: v for k, v in source_tables.items()}
         target_tables = {"public." + k: v for k, v in target_tables.items()}
         src_jobs = [
-            {"name": "rc19-expire-unapproved-swaps", "schedule": "* * * * *", "active": True, "command_sha256": h("1")},
-            {"name": "refresh-automatic-shift-statuses", "schedule": "* * * * *", "active": True, "command_sha256": h("2")},
+            {"name": "rc19-expire-unapproved-swaps", "schedule": "* * * * *", "active": False,
+             "command_sha256": h("1"), "definition_sha256": h("job-1")},
+            {"name": "refresh-automatic-shift-statuses", "schedule": "* * * * *", "active": False,
+             "command_sha256": h("2"), "definition_sha256": h("job-2")},
         ]
         source = self.manifest("egdjnpmoasarrttvhgds", source_tables, source=True, sequence_last=8, jobs=src_jobs)
         target = self.manifest("eabriaizfbxilgtmtrca", target_tables, source=False, sequence_last=2, jobs=[])
@@ -232,7 +305,8 @@ SELECT coalesce(jsonb_agg(jsonb_build_object(
             "operations": bundles, "preserved_rows": [],
             "sequences": [{"name": "public.parent_id_seq", "set_value": 8,
                            "owned_table": "public.parent", "owned_column": "id",
-                           "increment_by": 1, "cycle": False}],
+                           "is_called": True, "increment_by": 1, "min_value": 1,
+                           "max_value": 9223372036854775807, "data_type": "bigint", "cycle": False}],
         }
         plan_path = HERE / (".local-apply-test-plan-" + self.database + ".json")
         plan_path.write_bytes(raw_plan)
@@ -248,13 +322,42 @@ SELECT coalesce(jsonb_agg(jsonb_build_object(
         bundle_raw = json.dumps(bundle, sort_keys=True, separators=(",", ":")).encode()
         validate_bundle(plan, bundle, plan_digest=digest, approved_plan_digest=digest,
                         bundle_digest=hashlib.sha256(bundle_raw).hexdigest(),
-                        approved_bundle_digest=hashlib.sha256(bundle_raw).hexdigest())
+                        approved_bundle_digest=hashlib.sha256(bundle_raw).hexdigest(),
+                        allow_local_fixture=True)
         result = apply_bundle(plan, bundle, env=self.env, local_test=True)
         self.assertEqual(result["status"], "DATA_TRANSACTION_COMMITTED")
         self.assertEqual(self.rows("parent"), [{"id": 1, "label": "keep"}, {"id": 2, "label": "new"}])
         self.assertEqual(self.rows("child"), [{"id": 10, "parent_id": 1, "value": "updated"},
                                                 {"id": 11, "parent_id": 2, "value": "new-child"}])
         self.assertEqual(self.psql("SELECT last_value FROM public.parent_id_seq").stdout.strip(), "8")
+        retry = apply_bundle(plan, bundle, env=self.env, local_test=True)
+        self.assertEqual(retry["status"], "DATA_TRANSACTION_COMMITTED")
+        self.assertEqual(self.psql("SELECT count(*) FROM public.child WHERE id=11").stdout.strip(), "1")
+        self.assertEqual(self.psql("SELECT last_value FROM public.parent_id_seq").stdout.strip(), "8")
+
+    def test_sequence_failure_after_commit_resumes_without_replaying_rows(self):
+        plan, bundle, _ = self.make_package()
+        original_run = subprocess.run
+        failed_once = False
+
+        def fail_sequence_adjustment_once(command, *args, **kwargs):
+            nonlocal failed_once
+            if not failed_once and "-c" in command:
+                sql = command[command.index("-c") + 1]
+                if "setval(" in sql:
+                    failed_once = True
+                    return subprocess.CompletedProcess(command, 1, "", "ERROR: injected local test failure\\nSQL state: XX000")
+            return original_run(command, *args, **kwargs)
+
+        with patch("sg06_final_delta_apply.subprocess.run", side_effect=fail_sequence_adjustment_once):
+            with self.assertRaisesRegex(ApplyError, "DATA_COMMITTED_SEQUENCE_ADJUSTMENT_FAILED:SQLSTATE=XX000"):
+                apply_bundle(plan, bundle, env=self.env, local_test=True)
+        self.assertTrue(failed_once)
+        self.assertEqual(self.rows("parent"), [{"id": 1, "label": "keep"}, {"id": 2, "label": "new"}])
+        self.assertEqual(self.rows("child"), [{"id": 10, "parent_id": 1, "value": "updated"},
+                                                {"id": 11, "parent_id": 2, "value": "new-child"}])
+        self.assertEqual(self.psql("SELECT last_value FROM public.parent_id_seq").stdout.strip(), "2")
+
         retry = apply_bundle(plan, bundle, env=self.env, local_test=True)
         self.assertEqual(retry["status"], "DATA_TRANSACTION_COMMITTED")
         self.assertEqual(self.psql("SELECT count(*) FROM public.child WHERE id=11").stdout.strip(), "1")
@@ -268,7 +371,8 @@ SELECT coalesce(jsonb_agg(jsonb_build_object(
         raw = json.dumps(bundle, sort_keys=True, separators=(",", ":")).encode()
         validate_bundle(plan, bundle, plan_digest=digest, approved_plan_digest=digest,
                         bundle_digest=hashlib.sha256(raw).hexdigest(),
-                        approved_bundle_digest=hashlib.sha256(raw).hexdigest())
+                        approved_bundle_digest=hashlib.sha256(raw).hexdigest(),
+                        allow_local_fixture=True)
         with self.assertRaisesRegex(ApplyError, "DELTA_TRANSACTION_FAILED:SQLSTATE=23503"):
             apply_bundle(plan, bundle, env=self.env, local_test=True)
         self.assertEqual(self.psql("SELECT string_agg(id::text,',' ORDER BY id) FROM public.parent").stdout.strip(), "1,3")

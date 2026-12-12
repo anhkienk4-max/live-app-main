@@ -14,6 +14,7 @@ import os
 import re
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,7 @@ SOURCE_REF = "egdjnpmoasarrttvhgds"
 TARGET_REF = "eabriaizfbxilgtmtrca"
 TARGET_HOST = "aws-1-ap-southeast-1.pooler.supabase.com"
 TARGET_USER = f"postgres.{TARGET_REF}"
-BUNDLE_VERSION = "rc19-sg06-final-delta-apply-bundle/v1"
+BUNDLE_VERSION = "rc19-sg06-final-delta-apply-bundle/v2"
 ROW_HASH_ALGORITHM = "pg_jsonb_text_sha256/v1"
 PRIMARY_KEY_HASH_ALGORITHM = "pg_jsonb_pk_object_text_sha256/v1"
 IDENTIFIER = re.compile(r"^[a-z_][a-z0-9_]*$")
@@ -71,7 +72,8 @@ def plan_sha256(plan_raw: bytes) -> str:
 
 def validate_bundle(plan: dict[str, Any], bundle: dict[str, Any], *,
                     plan_digest: str, approved_plan_digest: str,
-                    bundle_digest: str, approved_bundle_digest: str) -> None:
+                    bundle_digest: str, approved_bundle_digest: str,
+                    allow_local_fixture: bool = False) -> None:
     if not SHA256.fullmatch(plan_digest) or plan_digest != approved_plan_digest:
         raise ApplyError("APPROVED_PLAN_SHA256_MISMATCH")
     if not SHA256.fullmatch(bundle_digest) or bundle_digest != approved_bundle_digest:
@@ -80,12 +82,20 @@ def validate_bundle(plan: dict[str, Any], bundle: dict[str, Any], *,
         raise ApplyError("PLAN_PROJECT_IDENTITY_MISMATCH")
     if plan.get("status") != "DRY_RUN_COMPLETE" or plan.get("blockers"):
         raise ApplyError("PLAN_HAS_UNRESOLVED_BLOCKERS")
+    capture_mode = plan.get("capture_mode")
+    if capture_mode == "local_fixture":
+        if not allow_local_fixture:
+            raise ApplyError("LOCAL_FIXTURE_CANNOT_AUTHORIZE_TARGET_APPLY")
+    elif capture_mode != "final_frozen":
+        raise ApplyError("FINAL_FROZEN_MANIFEST_REQUIRED")
+    elif not isinstance(plan.get("inventory"), dict) or plan["inventory"].get("included_table_count") != 97:
+        raise ApplyError("ACCEPTED_FULL_TABLE_INVENTORY_REQUIRED")
     algorithms = plan.get("hash_algorithms", {})
     if (algorithms.get("row") != {"source": ROW_HASH_ALGORITHM, "target": ROW_HASH_ALGORITHM}
             or algorithms.get("primary_key") != {"source": PRIMARY_KEY_HASH_ALGORITHM,
                                                   "target": PRIMARY_KEY_HASH_ALGORITHM}):
         raise ApplyError("PLAN_HASH_ALGORITHM_UNSUPPORTED")
-    if plan.get("auth", {}).get("runtime_status") != "MATCH":
+    if plan.get("auth", {}).get("runtime_status") != "FRESH_LOGIN_ACCEPTED_NO_SESSION_COPY":
         raise ApplyError("AUTH_RUNTIME_POLICY_NOT_CLOSED")
     if plan.get("storage", {}).get("operation_count") != 0:
         raise ApplyError("STORAGE_DELTA_REQUIRES_SEPARATE_API_TRANSFER")
@@ -97,16 +107,20 @@ def validate_bundle(plan: dict[str, Any], bundle: dict[str, Any], *,
 
     source_freeze = bundle.get("source_freeze")
     target_freeze = bundle.get("target_freeze")
-    if (not isinstance(source_freeze, dict) or source_freeze.get("enabled") is not True
-            or source_freeze.get("manifest_sha256") != plan.get("source_manifest_sha256")
-            or source_freeze.get("auth_storage_integrations_drained") is not True
-            or source_freeze.get("sequence_calls_blocked") is not True):
-        raise ApplyError("SOURCE_FREEZE_RECEIPT_INCOMPLETE")
-    if (not isinstance(target_freeze, dict) or target_freeze.get("enabled") is not True
-            or target_freeze.get("manifest_sha256") != plan.get("target_manifest_sha256")
-            or target_freeze.get("auth_storage_integrations_drained") is not True
-            or target_freeze.get("sequence_calls_blocked") is not True):
-        raise ApplyError("TARGET_FREEZE_RECEIPT_INCOMPLETE")
+    if capture_mode == "final_frozen":
+        for label, actual, expected_key, manifest_key in (
+            ("SOURCE", source_freeze, "source", "source_manifest_sha256"),
+            ("TARGET", target_freeze, "target", "target_manifest_sha256"),
+        ):
+            expected = plan.get("freeze_receipts", {}).get(expected_key)
+            if not isinstance(expected, dict) or not isinstance(actual, dict):
+                raise ApplyError(f"{label}_FREEZE_RECEIPT_INCOMPLETE")
+            expected = {**expected, "manifest_sha256": plan.get(manifest_key)}
+            if actual != expected:
+                raise ApplyError(f"{label}_FREEZE_RECEIPT_PLAN_MISMATCH")
+            controls = actual.get("external_writer_controls")
+            if not isinstance(controls, dict) or not controls or any(value is not True for value in controls.values()):
+                raise ApplyError(f"{label}_EXTERNAL_WRITER_CONTROL_RECEIPT_INCOMPLETE")
 
     expected = plan.get("apply_order")
     supplied = bundle.get("operations")
@@ -120,6 +134,8 @@ def validate_bundle(plan: dict[str, Any], bundle: dict[str, Any], *,
                 raise ApplyError(f"APPLY_OPERATION_PLAN_MISMATCH:{index}:{key}")
         schema, table, _ = _qualified(operation.get("table"))
         _ = schema, table
+        if operation.get("table") == "public.audit_logs" and operation.get("operation") in {"UPDATE", "DELETE"}:
+            raise ApplyError("APPEND_ONLY_AUDIT_MUTATION_PROHIBITED")
         pk_columns = operation.get("pk_columns")
         if not isinstance(pk_columns, list) or not pk_columns:
             raise ApplyError("PLAN_PRIMARY_KEY_CONTRACT_MISSING")
@@ -159,7 +175,8 @@ def validate_bundle(plan: dict[str, Any], bundle: dict[str, Any], *,
         if not isinstance(actual_row, dict):
             raise ApplyError("PRESERVED_ROW_CONTRACT_INVALID")
         if any(actual_row.get(key) != expected_row.get(key)
-               for key in ("table", "pk_sha256", "column", "reason", "target_row_sha256")):
+               for key in ("table", "pk_sha256", "column", "reason", "target_row_sha256",
+                           "source_url_sha256", "target_url_sha256", "non_url_columns_sha256")):
             raise ApplyError("PRESERVED_ROW_PLAN_MISMATCH")
         _qualified(actual_row.get("table"))
         if not isinstance(actual_row.get("pk_columns"), list) or not isinstance(actual_row.get("pk_values"), dict):
@@ -177,20 +194,24 @@ def validate_bundle(plan: dict[str, Any], bundle: dict[str, Any], *,
     if len(planned_sequences) != len(supplied_sequences):
         raise ApplyError("SEQUENCE_SET_MISMATCH")
     for planned, actual in zip(planned_sequences, supplied_sequences, strict=True):
-        if (not isinstance(actual, dict) or actual.get("name") != planned.get("name")
-                or actual.get("set_value") != planned.get("set_value")):
+        sequence_fields = ("name", "set_value", "is_called", "increment_by", "min_value", "max_value",
+                           "data_type", "owned_table", "owned_column")
+        if not isinstance(actual, dict) or any(actual.get(field) != planned.get(field) for field in sequence_fields):
             raise ApplyError("SEQUENCE_PLAN_MISMATCH")
-        if not isinstance(actual.get("owned_table"), str) or not isinstance(actual.get("owned_column"), str):
-            raise ApplyError("SEQUENCE_OWNER_MAPPING_REQUIRED")
         _qualified(actual["name"])
         _qualified(actual["owned_table"])
         _ident(actual["owned_column"], "sequence.owned_column")
-        if isinstance(actual["set_value"], bool) or not isinstance(actual["set_value"], int) or actual["set_value"] < 0:
+        if isinstance(actual["set_value"], bool) or not isinstance(actual["set_value"], int):
             raise ApplyError("SEQUENCE_HIGH_WATER_INVALID")
-        if isinstance(actual.get("increment_by"), bool) or actual.get("increment_by") != 1:
-            raise ApplyError("ONLY_POSITIVE_UNIT_SEQUENCE_SUPPORTED")
+        if (isinstance(actual.get("increment_by"), bool) or not isinstance(actual.get("increment_by"), int)
+                or actual.get("increment_by") <= 0):
+            raise ApplyError("ONLY_POSITIVE_SEQUENCE_SUPPORTED")
         if actual.get("cycle") is not False:
             raise ApplyError("CYCLING_SEQUENCE_NOT_SUPPORTED")
+        if actual.get("is_called") is not True:
+            raise ApplyError("SEQUENCE_HIGH_WATER_MUST_BE_CALLED")
+        if actual["set_value"] < actual["min_value"] or actual["set_value"] > actual["max_value"]:
+            raise ApplyError("SEQUENCE_HIGH_WATER_OUT_OF_BOUNDS")
 
 
 def _row_hash_sql(qualified_table: str, pk_columns: list[str], pk_values: dict[str, Any], digest: str) -> str:
@@ -238,12 +259,66 @@ WHERE n.nspname={_literal(schema)} AND c.relname={_literal(table)}
     return columns
 
 
+def _verify_sequence_catalog(env: dict[str, str], psql: str, sequence: dict[str, Any]) -> None:
+    _, _, qualified_sequence = _qualified(sequence["name"])
+    _, _, owned_table = _qualified(sequence["owned_table"])
+    owned_table_text = sequence["owned_table"].replace('"', '')
+    query = f"""
+SELECT jsonb_build_object(
+  'increment_by', seq.seqincrement,
+  'min_value', seq.seqmin,
+  'max_value', seq.seqmax,
+  'cycle', seq.seqcycle,
+  'data_type', seq.seqtypid::pg_catalog.regtype::text,
+  'owned_sequence', pg_catalog.pg_get_serial_sequence({_literal(owned_table_text)}, {_literal(sequence['owned_column'])})::pg_catalog.regclass=seq.seqrelid
+)::text
+FROM pg_catalog.pg_sequence AS seq
+WHERE seq.seqrelid={_literal(sequence['name'])}::pg_catalog.regclass
+"""
+    result = subprocess.run([psql, "-X", "-qAt", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=verbose", "-c", query],
+                            env=env, text=True, capture_output=True, check=False)
+    if result.returncode != 0:
+        raise ApplyError("TARGET_SEQUENCE_CATALOG_QUERY_FAILED" + _sqlstate_suffix(result.stderr))
+    try:
+        actual = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise ApplyError("TARGET_SEQUENCE_CATALOG_INVALID") from exc
+    expected = {
+        "increment_by": sequence["increment_by"],
+        "min_value": sequence["min_value"],
+        "max_value": sequence["max_value"],
+        "cycle": sequence.get("cycle", False),
+        "data_type": sequence["data_type"],
+        "owned_sequence": True,
+    }
+    if actual != expected:
+        raise ApplyError("TARGET_SEQUENCE_DEFINITION_OR_OWNERSHIP_MISMATCH")
+    state = subprocess.run([psql, "-X", "-qAt", "-F", "|", "-v", "ON_ERROR_STOP=1", "-c",
+                            f"SELECT last_value,is_called FROM {qualified_sequence}"],
+                           env=env, text=True, capture_output=True, check=False)
+    if state.returncode != 0 or len(state.stdout.strip().split("|")) != 2:
+        raise ApplyError("TARGET_SEQUENCE_STATE_UNAVAILABLE" + _sqlstate_suffix(state.stderr))
+    value_text, called_text = state.stdout.strip().split("|", 1)
+    try:
+        live_value = int(value_text)
+    except ValueError as exc:
+        raise ApplyError("TARGET_SEQUENCE_STATE_INVALID") from exc
+    if live_value < sequence["min_value"] or live_value > sequence["max_value"] or called_text not in {"t", "f"}:
+        raise ApplyError("TARGET_SEQUENCE_STATE_OUT_OF_BOUNDS")
+
+
 def _sqlstate_suffix(stderr: str) -> str:
-    match = re.search(r"(?:SQLSTATE|ERROR):?\s*([0-9A-Z]{5})", stderr)
-    return f":SQLSTATE={match.group(1)}" if match else ""
+    match = re.search(
+        r"(?:SQLSTATE|SQL\s+state)\s*:\s*([0-9A-Z]{5})|ERROR:\s*([0-9A-Z]{5})(?:\s|:)",
+        stderr, re.IGNORECASE,
+    )
+    if not match:
+        return ""
+    return f":SQLSTATE={match.group(1) or match.group(2)}"
 
 
-def _target_preflight(env: dict[str, str], psql: str, *, local_test: bool) -> str:
+def _target_preflight(env: dict[str, str], psql: str, *, local_test: bool,
+                      expected_freeze: dict[str, Any] | None = None) -> str:
     if local_test:
         host = env.get("PGHOST", "")
         db = env.get("PGDATABASE", "")
@@ -268,6 +343,17 @@ SELECT jsonb_build_object(
   'freeze_enabled', coalesce((
     SELECT enabled FROM private.rc19_cutover_write_freeze_state WHERE singleton
   ), false),
+  'freeze_epoch_id', (
+    SELECT freeze_epoch::text FROM private.rc19_cutover_write_freeze_state WHERE singleton
+  ),
+  'freeze_changed_at', (
+    SELECT changed_at::text FROM private.rc19_cutover_write_freeze_state WHERE singleton
+  ),
+  'freeze_event_id', (
+    SELECT max(event_id) FROM private.rc19_cutover_write_freeze_events
+     WHERE enabled AND freeze_epoch=(SELECT freeze_epoch FROM private.rc19_cutover_write_freeze_state WHERE singleton)
+  ),
+  'current_wal_lsn', pg_catalog.pg_current_wal_lsn()::text,
   'active_jobs', CASE WHEN pg_catalog.to_regclass('cron.job') IS NULL THEN 0
     ELSE (SELECT count(*) FROM cron.job WHERE active) END,
   'running_jobs', CASE WHEN pg_catalog.to_regclass('cron.job_run_details') IS NULL THEN 0
@@ -297,10 +383,30 @@ SELECT jsonb_build_object(
         raise ApplyError("TARGET_RESTORE_MARKER_OR_FREEZE_MISSING")
     if identity.get("active_jobs") != 0 or identity.get("running_jobs") != 0:
         raise ApplyError("TARGET_CRON_NOT_QUIESCED")
+    if expected_freeze is not None:
+        if (identity.get("freeze_epoch_id") != expected_freeze.get("epoch_id")
+                or identity.get("freeze_event_id") != expected_freeze.get("event_id")):
+            raise ApplyError("TARGET_FREEZE_EPOCH_IDENTITY_MISMATCH")
+        try:
+            actual_changed_at = datetime.fromisoformat(str(identity.get("freeze_changed_at")).replace("Z", "+00:00"))
+            expected_changed_at = datetime.fromisoformat(str(expected_freeze.get("changed_at_utc")).replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ApplyError("TARGET_FREEZE_TIMESTAMP_INVALID") from exc
+        if actual_changed_at != expected_changed_at:
+            raise ApplyError("TARGET_FREEZE_TIMESTAMP_MISMATCH")
+        if _lsn_value(identity.get("current_wal_lsn")) < _lsn_value(expected_freeze.get("watermark")):
+            raise ApplyError("TARGET_WAL_WATERMARK_REGRESSION")
     digest_schema = identity.get("digest_schema")
     if not isinstance(digest_schema, str) or not IDENTIFIER.fullmatch(digest_schema):
         raise ApplyError("PGCRYPTO_DIGEST_REQUIRED")
     return f'{_ident(digest_schema, "digest_schema")}.digest'
+
+
+def _lsn_value(value: Any) -> int:
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9A-F]+/[0-9A-F]+", value):
+        raise ApplyError("FREEZE_WAL_WATERMARK_INVALID")
+    high, low = value.split("/", 1)
+    return (int(high, 16) << 32) + int(low, 16)
 
 
 def _operation_sql(operation: dict[str, Any], columns: list[dict[str, str]], digest: str) -> tuple[str, str, str]:
@@ -326,6 +432,8 @@ def _operation_sql(operation: dict[str, Any], columns: list[dict[str, str]], dig
     precheck = _row_hash_sql(qualified, pk_columns, pk_values, digest)
     after = precheck
     op = operation["operation"]
+    if schema == "public" and table == "audit_logs" and op in {"UPDATE", "DELETE"}:
+        raise ApplyError("APPEND_ONLY_AUDIT_MUTATION_PROHIBITED")
     if op == "INSERT":
         if not writable:
             raise ApplyError("INSERT_HAS_NO_WRITABLE_COLUMNS")
@@ -363,6 +471,20 @@ def build_transaction(plan: dict[str, Any], bundle: dict[str, Any], *, digest: s
         _, _, qualified = _qualified(row["table"])
         preserved_snippets.append((row, _row_hash_sql(qualified, row["pk_columns"], row["pk_values"], digest)))
 
+    freeze_guard = ""
+    if plan.get("capture_mode") == "final_frozen":
+        target_freeze = plan["freeze_receipts"]["target"]
+        epoch = _literal(target_freeze["epoch_id"])
+        event_id = int(target_freeze["event_id"])
+        watermark = _literal(target_freeze["watermark"])
+        freeze_guard = (
+            f"IF NOT EXISTS (SELECT 1 FROM private.rc19_cutover_write_freeze_state state "
+            f"WHERE state.singleton AND state.enabled AND state.freeze_epoch={epoch} "
+            f"AND (SELECT max(event_id) FROM private.rc19_cutover_write_freeze_events "
+            f"WHERE enabled AND freeze_epoch={epoch})={event_id}) "
+            f"OR pg_catalog.pg_current_wal_lsn() < {watermark}::pg_lsn THEN "
+            "RAISE EXCEPTION USING ERRCODE='40001', MESSAGE='RC19_TARGET_FREEZE_EPOCH_CHANGED'; END IF;"
+        )
     lines = [
         "BEGIN;",
         "SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;",
@@ -371,6 +493,7 @@ def build_transaction(plan: dict[str, Any], bundle: dict[str, Any], *, digest: s
         "SELECT enabled INTO freeze_enabled FROM private.rc19_cutover_write_freeze_state WHERE singleton FOR SHARE; "
         "IF freeze_enabled IS DISTINCT FROM true THEN RAISE EXCEPTION USING ERRCODE='55000', MESSAGE='RC19_FREEZE_NOT_ACTIVE'; END IF; "
         "IF NOT EXISTS (SELECT 1 FROM rc19_sg06_restore.restore_state WHERE source_ref='egdjnpmoasarrttvhgds' AND target_ref='eabriaizfbxilgtmtrca') THEN RAISE EXCEPTION USING ERRCODE='55000', MESSAGE='RC19_TARGET_MARKER_CHANGED'; END IF; "
+        + freeze_guard + " "
         "IF pg_catalog.to_regclass('cron.job') IS NOT NULL AND EXISTS (SELECT 1 FROM cron.job WHERE active) THEN RAISE EXCEPTION USING ERRCODE='55000', MESSAGE='RC19_TARGET_CRON_ACTIVE'; END IF; "
         "IF pg_catalog.to_regclass('cron.job_run_details') IS NOT NULL AND EXISTS (SELECT 1 FROM cron.job_run_details WHERE status='running') THEN RAISE EXCEPTION USING ERRCODE='55000', MESSAGE='RC19_TARGET_CRON_RUNNING'; END IF; END $rc19_freeze$;",
         lock_sql,
@@ -409,14 +532,33 @@ def build_transaction(plan: dict[str, Any], bundle: dict[str, Any], *, digest: s
 
 def apply_bundle(plan: dict[str, Any], bundle: dict[str, Any], *, env: dict[str, str],
                  psql: str = "psql", local_test: bool = False,
-                 cutover_go_ref: str | None = None) -> dict[str, Any]:
+                 cutover_go_ref: str | None = None,
+                 plan_digest: str | None = None, approved_plan_digest: str | None = None,
+                 bundle_digest: str | None = None, approved_bundle_digest: str | None = None) -> dict[str, Any]:
     if not local_test and (not isinstance(cutover_go_ref, str) or not cutover_go_ref.strip()):
         raise ApplyError("OWNER_CUTOVER_GO_REQUIRED")
-    digest = _target_preflight(env, psql, local_test=local_test)
+    if local_test:
+        plan_digest = plan_digest or hashlib.sha256(json.dumps(plan, indent=2, sort_keys=True).encode("utf-8")).hexdigest()
+        bundle_digest = bundle_digest or hashlib.sha256(json.dumps(
+            bundle, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        ).encode("utf-8")).hexdigest()
+        approved_plan_digest = approved_plan_digest or plan_digest
+        approved_bundle_digest = approved_bundle_digest or bundle_digest
+    if not all(isinstance(value, str) for value in
+               (plan_digest, approved_plan_digest, bundle_digest, approved_bundle_digest)):
+        raise ApplyError("APPROVED_PLAN_AND_BUNDLE_DIGESTS_REQUIRED")
+    validate_bundle(plan, bundle, plan_digest=plan_digest, approved_plan_digest=approved_plan_digest,
+                    bundle_digest=bundle_digest, approved_bundle_digest=approved_bundle_digest,
+                    allow_local_fixture=local_test)
+    expected_freeze = (plan.get("freeze_receipts", {}).get("target")
+                       if plan.get("capture_mode") == "final_frozen" else None)
+    digest = _target_preflight(env, psql, local_test=local_test, expected_freeze=expected_freeze)
     catalog: dict[str, list[dict[str, str]]] = {}
     for table in sorted({op["table"] for op in bundle["operations"]} |
                         {row["table"] for row in bundle["preserved_rows"]}):
         catalog[table] = _catalog_columns(env, psql, table)
+    for sequence in bundle["sequences"]:
+        _verify_sequence_catalog(env, psql, sequence)
     sql = build_transaction(plan, bundle, digest=digest, catalog=catalog)
     result = subprocess.run([psql, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=verbose", "-f", "-"],
                             env=env, input=sql, text=True, capture_output=True, check=False)
@@ -440,7 +582,8 @@ def apply_bundle(plan: dict[str, Any], bundle: dict[str, Any], *, env: dict[str,
         sequence_sql = (
             f"SELECT pg_catalog.setval({_literal(sequence['name'])}::regclass, "
             f"GREATEST((SELECT last_value FROM {qualified_sequence}), {sequence['set_value']}, "
-            f"COALESCE((SELECT max({owned_column})::bigint FROM {owned_table}), 0)), true)"
+            f"COALESCE((SELECT max({owned_column})::bigint FROM {owned_table}), {sequence['min_value']})), "
+            f"{str(sequence['is_called']).lower()})"
         )
         sequence_result = subprocess.run(
             [psql, "-X", "-qAt", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=verbose", "-c", sequence_sql],
@@ -470,7 +613,8 @@ def main(argv: list[str] | None = None) -> int:
         bundle_digest = hashlib.sha256(bundle_raw).hexdigest()
         validate_bundle(plan, bundle, plan_digest=plan_digest,
                         approved_plan_digest=args.approved_plan_sha256,
-                        bundle_digest=bundle_digest, approved_bundle_digest=args.approved_bundle_sha256)
+                        bundle_digest=bundle_digest, approved_bundle_digest=args.approved_bundle_sha256,
+                        allow_local_fixture=args.local_pg17_test)
         if not args.execute:
             print(json.dumps({"status": "PACKAGE_VALIDATED_NO_DATABASE_ACCESS",
                               "plan_sha256": plan_digest,
@@ -479,7 +623,9 @@ def main(argv: list[str] | None = None) -> int:
         if not args.local_pg17_test and (not args.owner_go_ref or not args.owner_go_ref.strip()):
             raise ApplyError("OWNER_CUTOVER_GO_REQUIRED")
         result = apply_bundle(plan, bundle, env=dict(os.environ), local_test=args.local_pg17_test,
-                              cutover_go_ref=args.owner_go_ref)
+                              cutover_go_ref=args.owner_go_ref,
+                              plan_digest=plan_digest, approved_plan_digest=args.approved_plan_sha256,
+                              bundle_digest=bundle_digest, approved_bundle_digest=args.approved_bundle_sha256)
         print(json.dumps(result, separators=(",", ":")))
         return 0
     except (OSError, json.JSONDecodeError, ApplyError) as exc:

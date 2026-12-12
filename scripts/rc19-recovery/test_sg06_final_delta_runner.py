@@ -27,6 +27,11 @@ def h(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+def reseal(value: dict) -> None:
+    value.pop("manifest_sha256", None)
+    value["manifest_sha256"] = h(json.dumps(value, sort_keys=True, separators=(",", ":")))
+
+
 def table(rows: list[tuple[str, str]], pk=("id",)) -> dict:
     return {"pk_columns": list(pk), "rows": [
         {"pk_sha256": h(key), "row_sha256": h(value)} for key, value in rows
@@ -35,37 +40,144 @@ def table(rows: list[tuple[str, str]], pk=("id",)) -> dict:
 
 def manifest(project_ref: str, tables: dict, *, foreign_keys=None, triggers=None,
              auth=None, storage=None, cron=None, sequences=None) -> dict:
+    foreign_keys = [
+        {**fk, "definition_sha256": fk.get("definition_sha256") or h(json.dumps(fk, sort_keys=True))}
+        for fk in (foreign_keys or [])
+    ]
+    triggers = [
+        {**trigger, "definition_sha256": trigger.get("definition_sha256") or h(json.dumps(trigger, sort_keys=True)),
+         "function_definition_sha256": trigger.get("function_definition_sha256") or h("function:" + trigger.get("function", ""))}
+        for trigger in (triggers or [])
+    ]
+    names = sorted(tables)
+    inventory = {
+        "table_names": names,
+        "included_table_count": len(names),
+        "accepted_snapshot_table_count": len(names),
+        "table_names_sha256": h(json.dumps(names, separators=(",", ":"))),
+        "pk_contracts_sha256": h(json.dumps({name: tables[name]["pk_columns"] for name in names},
+                                             sort_keys=True, separators=(",", ":"))),
+        "snapshot_receipt_sha256": SNAPSHOT,
+        "catalog_sha256": SCHEMA,
+        "managed_schema_exclusions": {
+            "auth": "provider_managed_schema_and_auth_contract_separate",
+            "storage": "provider_managed_schema_and_storage_api_contract_separate",
+        },
+    }
     return {
         "artifact_version": ARTIFACT_VERSION,
+        "capture_mode": "local_fixture",
         "project_ref": project_ref,
         "snapshot_manifest_sha256": SNAPSHOT,
         "schema_sha256": SCHEMA,
         "captured_at_utc": "2026-12-12T00:00:00Z",
+        "inventory": inventory,
         "tables": tables,
-        "foreign_keys": foreign_keys or [],
-        "triggers": triggers or [],
+        "foreign_keys": foreign_keys,
+        "triggers": triggers,
         "auth": auth or {
             "core": {"user_count": 11, "identity_count": 11, "users_sha256": h("users"),
-                     "identities_sha256": h("identities")},
-            "runtime": {"sessions": 2, "refresh_tokens": 3, "mfa_claims": 2},
+                     "identities_sha256": h("identities"),
+                     "identity_contract": "rc19-auth-core-identity/v1"},
+            "runtime": {"sessions": 2, "refresh_tokens": 3, "mfa_claims": 2,
+                         "session_policy": "fresh_login_required_no_session_copy",
+                         "acceptance": {"target_password_login_pass": True,
+                             "old_source_session_denied": True,
+                             "fresh_login_test_sha256": h("login-test"),
+                             "old_source_session_fingerprint_sha256": h("old-session")}},
         },
         "storage": storage or {
             "bucket_settings_sha256": h("buckets"), "policies_sha256": h("policies"),
             "objects": [], "owner_exception_key_sha256": None,
+            "owner_exception_source_fingerprint_sha256": None,
         },
         "cron": cron if cron is not None else ({
             "jobs": [
                 {"name": "rc19-expire-unapproved-swaps", "schedule": "* * * * *",
-                 "active": True, "command_sha256": h("cmd1")},
+                 "active": False, "command_sha256": h("cmd1"), "definition_sha256": h("job1")},
                 {"name": "refresh-automatic-shift-statuses", "schedule": "* * * * *",
-                 "active": True, "command_sha256": h("cmd2")},
+                 "active": False, "command_sha256": h("cmd2"), "definition_sha256": h("job2")},
             ],
-        } if project_ref == "egdjnpmoasarrttvhgds" else {"jobs": []}),
+            "running_jobs": 0, "drain_evidence_sha256": h("source-cron-drained"),
+        } if project_ref == "egdjnpmoasarrttvhgds" else {
+            "jobs": [], "running_jobs": 0, "drain_evidence_sha256": h("target-cron-empty")}),
         "sequences": sequences or [],
     }
 
 
+def frozen_manifest(project_ref: str, *, event_id: int, watermark: str = "0/10") -> dict:
+    tables = {f"public.accepted_table_{index:03d}": {"pk_columns": ["id"], "rows": []}
+              for index in range(97)}
+    value = manifest(project_ref, tables)
+    value["capture_mode"] = "final_frozen"
+    value["captured_at_utc"] = "2026-12-13T01:02:00Z"
+    value["snapshot_watermark"] = watermark
+    value["inventory"]["accepted_snapshot_table_count"] = 97
+    value["freeze"] = {
+        "enabled": True,
+        "epoch_id": "dd6acb31-1838-4b6d-9798-dd38d77c22a9",
+        "event_id": event_id,
+        "changed_at_utc": "2026-12-13T01:00:00Z",
+        "watermark": watermark,
+        "external_writer_controls": {
+            "application_routes": True,
+            "browser_and_server_supabase_clients": True,
+            "data_api_and_rpc": True,
+            "auth_api": True,
+            "storage_api": True,
+            "integrations_and_queues": True,
+            "source_and_target_cron": True,
+            "direct_database_roles": True,
+            "sequence_calls": True,
+            "ddl_and_event_triggers": True,
+        },
+        "evidence_sha256": h(f"freeze-{project_ref}"),
+    }
+    reseal(value)
+    return value
+
+
 class FinalDeltaPlannerTests(unittest.TestCase):
+    def test_final_manifest_binds_full_inventory_catalog_and_freeze_epoch(self):
+        source = frozen_manifest("egdjnpmoasarrttvhgds", event_id=7, watermark="0/10")
+        target = frozen_manifest("eabriaizfbxilgtmtrca", event_id=9, watermark="0/20")
+        target["captured_at_utc"] = "2026-12-13T01:03:00Z"
+        reseal(target)
+        plan = build_final_delta_plan(source, target)
+        self.assertEqual(plan["capture_mode"], "final_frozen")
+        self.assertEqual(plan["table_count"], 97)
+        self.assertEqual(plan["freeze_receipts"]["source"]["event_id"], 7)
+        self.assertEqual(plan["freeze_receipts"]["target"]["event_id"], 9)
+        self.assertEqual(plan["status"], "DRY_RUN_COMPLETE")
+
+        target["freeze"]["external_writer_controls"]["auth_api"] = False
+        reseal(target)
+        with self.assertRaisesRegex(DeltaPlanError, "EXTERNAL_WRITER_CONTROLS_INCOMPLETE"):
+            build_final_delta_plan(source, target)
+
+    def test_final_manifest_rejects_arbitrary_capture_time_and_partial_inventory(self):
+        source = frozen_manifest("egdjnpmoasarrttvhgds", event_id=7)
+        target = frozen_manifest("eabriaizfbxilgtmtrca", event_id=9, watermark="0/20")
+        source["captured_at_utc"] = "yesterday"
+        reseal(source)
+        with self.assertRaisesRegex(DeltaPlanError, "CAPTURE_TIME_INVALID"):
+            build_final_delta_plan(source, target)
+
+        source = frozen_manifest("egdjnpmoasarrttvhgds", event_id=7)
+        target = frozen_manifest("eabriaizfbxilgtmtrca", event_id=9, watermark="0/20")
+        target["tables"].pop(sorted(target["tables"])[-1])
+        target["inventory"]["table_names"] = sorted(target["tables"])
+        target["inventory"]["included_table_count"] = len(target["tables"])
+        target["inventory"]["table_names_sha256"] = h(json.dumps(
+            target["inventory"]["table_names"], separators=(",", ":")))
+        target["inventory"]["pk_contracts_sha256"] = h(json.dumps(
+            {name: target["tables"][name]["pk_columns"] for name in sorted(target["tables"])},
+            sort_keys=True, separators=(",", ":")))
+        target["inventory"]["accepted_snapshot_table_count"] = 96
+        reseal(target)
+        with self.assertRaisesRegex(DeltaPlanError, "ACCEPTED_SNAPSHOT_TABLE_COUNT_MISMATCH|FINAL_TABLE_INVENTORY_INCOMPLETE"):
+            build_final_delta_plan(source, target)
+
     def test_primary_key_hash_diff_includes_insert_update_delete(self):
         src = manifest("egdjnpmoasarrttvhgds", {"public.items": table([("1", "same"), ("2", "new"), ("3", "after")])})
         dst = manifest("eabriaizfbxilgtmtrca", {"public.items": table([("1", "same"), ("3", "before"), ("4", "removed")])})
@@ -84,6 +196,7 @@ class FinalDeltaPlannerTests(unittest.TestCase):
         src = manifest("egdjnpmoasarrttvhgds", {"public.items": table([])})
         dst = manifest("eabriaizfbxilgtmtrca", {"public.items": table([])})
         dst["schema_sha256"] = h("different")
+        dst["inventory"]["catalog_sha256"] = h("different")
         with self.assertRaisesRegex(DeltaPlanError, "SCHEMA_CONTRACT_MISMATCH"):
             build_final_delta_plan(src, dst)
 
@@ -132,21 +245,24 @@ class FinalDeltaPlannerTests(unittest.TestCase):
         self.assertEqual(order, ["public.a", "public.b", "public.c"])
         self.assertEqual(deferred, ["fk_a_b", "fk_b_a"])
 
-    def test_enabled_business_triggers_are_reported_and_block_apply(self):
+    def test_enabled_business_triggers_include_full_definition_and_block_apply(self):
         trigger = {"table": "public.items", "name": "audit_items_change", "enabled": "O",
                    "function": "capture_audit"}
         src = manifest("egdjnpmoasarrttvhgds", {"public.items": table([("1", "new")])}, triggers=[trigger])
         dst = manifest("eabriaizfbxilgtmtrca", {"public.items": table([])}, triggers=[trigger])
         plan = build_final_delta_plan(src, dst)
         self.assertIn("TRIGGER_SIDE_EFFECT_RECONCILIATION_REQUIRED", plan["blockers"])
-        self.assertEqual(plan["trigger_review"], {"public.items": ["audit_items_change"]})
+        self.assertEqual(plan["trigger_review"]["public.items"]["side_effects_reconciled"], False)
+        self.assertEqual(plan["trigger_review"]["public.items"]["definitions"][0]["name"], "audit_items_change")
         self.assertFalse(plan["apply_allowed"])
 
     def test_audit_log_update_or_delete_requires_review(self):
         src = manifest("egdjnpmoasarrttvhgds", {"public.audit_logs": table([])})
         dst = manifest("eabriaizfbxilgtmtrca", {"public.audit_logs": table([("1", "old")])})
         plan = build_final_delta_plan(src, dst)
-        self.assertIn("APPEND_ONLY_AUDIT_MUTATION_REQUIRES_OWNER_REVIEW", plan["blockers"])
+        self.assertIn("APPEND_ONLY_AUDIT_DELETE_PROHIBITED", plan["blockers"])
+        self.assertFalse(any(row["table"] == "public.audit_logs" and row["operation"] == "DELETE"
+                             for row in plan["apply_order"]))
 
     def test_exact_target_audit_row_exception_is_preserved_and_hash_bound(self):
         source = manifest("egdjnpmoasarrttvhgds", {"public.audit_logs": table([])})
@@ -170,33 +286,68 @@ class FinalDeltaPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(DeltaPlanError, "TARGET_ONLY_EXCEPTION_ROW_HASH_MISMATCH"):
             build_final_delta_plan(source, target)
 
-    def test_auth_core_and_mutable_runtime_reconcile_separately(self):
+    def test_auth_counts_do_not_substitute_for_fresh_login_and_old_session_denial(self):
         core = {"user_count": 11, "identity_count": 11, "users_sha256": h("u"),
-                "identities_sha256": h("i")}
-        src_auth = {"core": core, "runtime": {"sessions": 306, "refresh_tokens": 613, "mfa_claims": 306}}
-        dst_auth = {"core": dict(core), "runtime": {"sessions": 255, "refresh_tokens": 300, "mfa_claims": 255}}
+                "identities_sha256": h("i"), "identity_contract": "rc19-auth-core-identity/v1"}
+        src_auth = {"core": core, "runtime": {"sessions": 306, "refresh_tokens": 613, "mfa_claims": 306,
+                                                  "session_policy": "fresh_login_required_no_session_copy"}}
+        dst_auth = {"core": dict(core), "runtime": {"sessions": 255, "refresh_tokens": 300, "mfa_claims": 255,
+            "session_policy": "fresh_login_required_no_session_copy",
+            "acceptance": {"target_password_login_pass": False, "old_source_session_denied": False,
+                "fresh_login_test_sha256": h("login-test"),
+                "old_source_session_fingerprint_sha256": h("old-session")}}}
         src = manifest("egdjnpmoasarrttvhgds", {"public.items": table([])}, auth=src_auth)
         dst = manifest("eabriaizfbxilgtmtrca", {"public.items": table([])}, auth=dst_auth)
         plan = build_final_delta_plan(src, dst)
         self.assertEqual(plan["auth"]["core_status"], "MATCH")
-        self.assertEqual(plan["auth"]["runtime_status"], "OWNER_DECISION_REQUIRED_NO_AUTOMATIC_TOKEN_COPY")
-        self.assertIn("AUTH_RUNTIME_OWNER_DECISION_REQUIRED", plan["blockers"])
+        self.assertEqual(plan["auth"]["runtime_status"], "FRESH_LOGIN_AND_OLD_SESSION_NEGATIVE_TEST_REQUIRED")
+        self.assertIn("AUTH_FRESH_LOGIN_ACCEPTANCE_REQUIRED", plan["blockers"])
         self.assertFalse(plan["auth"]["tokens_or_user_data_included"])
 
     def test_storage_owner_exception_is_exact_and_requires_byte_match(self):
         key, settings, policies = h("bucket/path"), h("settings"), h("policies")
         s_storage = {"bucket_settings_sha256": settings, "policies_sha256": policies,
                      "owner_exception_key_sha256": key,
-                     "objects": [{"key_sha256": key, "sha256": h("bytes"), "size_bytes": 42, "owner_state": "ORPHAN"}]}
+                     "owner_exception_source_fingerprint_sha256": h("legacy-owner"),
+                     "objects": [{"key_sha256": key, "sha256": h("bytes"), "size_bytes": 42, "owner_state": "ORPHAN",
+                                  "owner_fingerprint_sha256": h("legacy-owner"), "acl_sha256": h("acl"),
+                                  "metadata_sha256": h("metadata"), "content_type_sha256": h("image/png")} ]}
         t_storage = {"bucket_settings_sha256": settings, "policies_sha256": policies,
                      "owner_exception_key_sha256": key,
-                     "objects": [{"key_sha256": key, "sha256": h("bytes"), "size_bytes": 42, "owner_state": "NULL"}]}
+                     "owner_exception_source_fingerprint_sha256": h("legacy-owner"),
+                     "objects": [{"key_sha256": key, "sha256": h("bytes"), "size_bytes": 42, "owner_state": "NULL",
+                                  "owner_fingerprint_sha256": None, "acl_sha256": h("acl"),
+                                  "metadata_sha256": h("metadata"), "content_type_sha256": h("image/png")} ]}
         src = manifest("egdjnpmoasarrttvhgds", {"public.items": table([])}, storage=s_storage)
         dst = manifest("eabriaizfbxilgtmtrca", {"public.items": table([])}, storage=t_storage)
         self.assertEqual(build_final_delta_plan(src, dst)["storage"]["owner_exception"], "VERIFIED_SCOPED")
         t_storage["objects"][0]["sha256"] = h("other")
         with self.assertRaisesRegex(DeltaPlanError, "STORAGE_OWNER_EXCEPTION_OBJECT_MISMATCH"):
             build_final_delta_plan(src, manifest("eabriaizfbxilgtmtrca", {"public.items": table([])}, storage=t_storage))
+
+    def test_storage_owner_uuid_and_acl_are_part_of_object_parity(self):
+        key = h("profile-avatars/user/avatar.png")
+        common = {"key_sha256": key, "sha256": h("avatar-bytes"), "size_bytes": 123,
+                  "owner_state": "AUTH_USER", "owner_fingerprint_sha256": h("auth-user-uuid"),
+                  "acl_sha256": h("acl-v1"), "metadata_sha256": h("metadata"),
+                  "content_type_sha256": h("image/png")}
+        settings, policies = h("buckets"), h("policies")
+        source_storage = {"bucket_settings_sha256": settings, "policies_sha256": policies,
+                          "objects": [dict(common)], "owner_exception_key_sha256": None,
+                          "owner_exception_source_fingerprint_sha256": None}
+        target_storage = {**source_storage, "objects": [dict(common)]}
+        target_storage["objects"][0]["owner_fingerprint_sha256"] = h("different-auth-user-uuid")
+        source = manifest("egdjnpmoasarrttvhgds", {"public.items": table([])}, storage=source_storage)
+        target = manifest("eabriaizfbxilgtmtrca", {"public.items": table([])}, storage=target_storage)
+        with self.assertRaisesRegex(DeltaPlanError, "STORAGE_OWNER_METADATA_MISMATCH"):
+            build_final_delta_plan(source, target)
+
+        target_storage["objects"][0]["owner_fingerprint_sha256"] = h("auth-user-uuid")
+        target_storage["objects"][0]["acl_sha256"] = h("acl-v2")
+        target = manifest("eabriaizfbxilgtmtrca", {"public.items": table([])}, storage=target_storage)
+        plan = build_final_delta_plan(source, target)
+        self.assertEqual(plan["storage"]["operation_count"], 1)
+        self.assertFalse(plan["storage"]["automatic_storage_deletes"])
 
     def test_manifest_auth_cron_sequence_and_storage_metadata_fail_closed(self):
         src = manifest("egdjnpmoasarrttvhgds", {"public.items": table([])})
@@ -210,10 +361,11 @@ class FinalDeltaPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(DeltaPlanError, "INVALID_SHA256:cron.command_sha256"):
             build_final_delta_plan(src, dst)
 
-        src = manifest("egdjnpmoasarrttvhgds", {"public.items": table([])},
-                       sequences=[{"name": "public.items_id_seq", "last_value": True,
-                                   "table_max_value": 10, "increment_by": 1, "cycle": False}])
-        with self.assertRaisesRegex(DeltaPlanError, "INVALID_NONNEGATIVE_INTEGER:sequence"):
+        sequence = {"name": "public.items_id_seq", "last_value": True, "table_max_value": 10,
+                    "increment_by": 1, "cycle": False, "is_called": True, "min_value": 1, "max_value": 100,
+                    "data_type": "integer", "owned_table": "public.items", "owned_column": "id"}
+        src = manifest("egdjnpmoasarrttvhgds", {"public.items": table([])}, sequences=[sequence])
+        with self.assertRaisesRegex(DeltaPlanError, "INVALID_INTEGER:sequence"):
             build_final_delta_plan(src, dst)
 
         src = manifest("egdjnpmoasarrttvhgds", {"public.items": table([])})
@@ -229,16 +381,36 @@ class FinalDeltaPlannerTests(unittest.TestCase):
         overlays = [
             {"table": "public.business_users", "pk_sha256": h("business-user-id"),
              "source_row_sha256": h("source-avatar-url"), "target_row_sha256": h("singapore-avatar-url"),
+             "source_url_sha256": h("source-avatar-url-value"), "target_url_sha256": h("singapore-avatar-url-value"),
+             "non_url_columns_sha256": h("business-user-non-url-fields"),
+             "source_project_ref": "egdjnpmoasarrttvhgds", "target_project_ref": "eabriaizfbxilgtmtrca",
+             "transform": "supabase_storage_project_ref_rebind",
              "column": "avatar_url", "reason": "approved_singapore_storage_url_rebind"},
             {"table": "public.dashboard_updates", "pk_sha256": h("dashboard-update-id"),
              "source_row_sha256": h("source-screenshot-url"), "target_row_sha256": h("singapore-screenshot-url"),
+             "source_url_sha256": h("source-screenshot-url-value"), "target_url_sha256": h("singapore-screenshot-url-value"),
+             "non_url_columns_sha256": h("dashboard-non-url-fields"),
+             "source_project_ref": "egdjnpmoasarrttvhgds", "target_project_ref": "eabriaizfbxilgtmtrca",
+             "transform": "supabase_storage_project_ref_rebind",
              "column": "screenshot_url", "reason": "approved_singapore_storage_url_rebind"},
         ]
+        tables["public.business_users"]["rows"][0].update({
+            "column_excluded_sha256": h("business-user-non-url-fields"), "url_value_sha256": h("source-avatar-url-value")})
+        tables["public.dashboard_updates"]["rows"][0].update({
+            "column_excluded_sha256": h("dashboard-non-url-fields"), "url_value_sha256": h("source-screenshot-url-value")})
         src = manifest("egdjnpmoasarrttvhgds", tables)
         dst = manifest("eabriaizfbxilgtmtrca", {
             "public.business_users": table([("business-user-id", "singapore-avatar-url")]),
             "public.dashboard_updates": table([("dashboard-update-id", "singapore-screenshot-url")]),
         })
+        dst["tables"]["public.business_users"]["rows"][0].update({
+            "column_excluded_sha256": h("business-user-non-url-fields"), "url_value_sha256": h("singapore-avatar-url-value")})
+        dst["tables"]["public.dashboard_updates"]["rows"][0].update({
+            "column_excluded_sha256": h("dashboard-non-url-fields"), "url_value_sha256": h("singapore-screenshot-url-value")})
+        for value in (src, dst):
+            value["inventory"]["pk_contracts_sha256"] = h(json.dumps(
+                {name: value["tables"][name]["pk_columns"] for name in sorted(value["tables"])},
+                sort_keys=True, separators=(",", ":")))
         src["target_preserved_rows"] = overlays
         dst["target_preserved_rows"] = [dict(row) for row in overlays]
         plan = build_final_delta_plan(src, dst)
@@ -252,21 +424,33 @@ class FinalDeltaPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(DeltaPlanError, "TARGET_PRESERVATION_ROW_HASH_MISMATCH"):
             build_final_delta_plan(src, dst)
 
+        src["tables"]["public.business_users"]["rows"][0]["row_sha256"] = h("source-avatar-url")
+        src["tables"]["public.business_users"]["rows"][0]["column_excluded_sha256"] = h("changed-other-column")
+        with self.assertRaisesRegex(DeltaPlanError, "TARGET_PRESERVATION_NON_URL_COLUMNS_MISMATCH"):
+            build_final_delta_plan(src, dst)
+
     def test_sequence_adjustment_is_after_commit_and_idempotent(self):
-        source_seq = [{"name": "public.items_id_seq", "last_value": 55, "table_max_value": 55,
-                       "increment_by": 1, "cycle": False}]
-        target_seq = [{"name": "public.items_id_seq", "last_value": 40, "table_max_value": 41,
-                       "increment_by": 1, "cycle": False}]
+        base_sequence = {"increment_by": 1, "cycle": False, "is_called": True, "min_value": 1,
+                         "max_value": 1000, "data_type": "integer", "owned_table": "public.items",
+                         "owned_column": "id"}
+        source_seq = [{**base_sequence, "name": "public.items_id_seq", "last_value": 55, "table_max_value": 55}]
+        target_seq = [{**base_sequence, "name": "public.items_id_seq", "last_value": 40, "table_max_value": 41}]
         src = manifest("egdjnpmoasarrttvhgds", {"public.items": table([])}, sequences=source_seq)
         dst = manifest("eabriaizfbxilgtmtrca", {"public.items": table([])}, sequences=target_seq)
         plan = build_final_delta_plan(src, dst)
         self.assertEqual(plan["sequence_adjustments"], [{
-            "name": "public.items_id_seq", "set_value": 55,
+            "name": "public.items_id_seq", "set_value": 55, "is_called": True,
+            "increment_by": 1, "min_value": 1, "max_value": 1000, "data_type": "integer",
+            "owned_table": "public.items", "owned_column": "id",
             "timing": "AFTER_DATA_COMMIT", "transactional": False,
+            "retry": "MONOTONIC_SETVAL_FROM_LIVE_SEQUENCE_AND_TABLE_MAX",
         }])
-        dst["sequences"] = [{"name": "public.items_id_seq", "last_value": 55, "table_max_value": 55,
-                             "increment_by": 1, "cycle": False}]
+        dst["sequences"] = [{**base_sequence, "name": "public.items_id_seq", "last_value": 55,
+                             "table_max_value": 55}]
         self.assertEqual(build_final_delta_plan(src, dst)["sequence_adjustments"], [])
+
+        dst["sequences"][0].update({"last_value": 40, "table_max_value": 200})
+        self.assertEqual(build_final_delta_plan(src, dst)["sequence_adjustments"][0]["set_value"], 200)
 
     @unittest.skipUnless((PG_BIN / "initdb").is_file(), "PostgreSQL 17 binaries unavailable")
     def test_pg17_dependency_fk_trigger_rollback_sequence_and_retry_idempotency(self):
