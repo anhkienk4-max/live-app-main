@@ -181,6 +181,8 @@ test('Calendar child dialogs retain parent date, group, preview and list state',
   assert.match(week, /onShiftClick=\{onShiftClick\}/)
   assert.match(overflow, /CalendarOverflowDialogState key=\{props.badge.id\}/)
   assert.match(overflow, /scrollTop = listScroll.current/)
+  assert.match(overflow, /ref=\{restoreListScroll\} onScroll=\{onListScroll\}/)
+  assert.doesNotMatch(overflow, /listScroll: React.RefObject/)
   assert.doesNotMatch(overflow, /onOpenChange\(false\)/)
 })
 
@@ -193,4 +195,17 @@ test('Overflow and preview use canonical role capacity and separate imported lab
     assert.match(source, /capacity.pending/)
     assert.match(source, /capacity.remaining/)
   }
+})
+
+
+test('Shared dialog and button motion uses bounded transitions without fetch delays', () => {
+  const dialog = readFileSync(join(process.cwd(), 'components/ui/dialog.tsx'), 'utf8')
+  const button = readFileSync(join(process.cwd(), 'components/ui/button.tsx'), 'utf8')
+  const preview = readFileSync(join(process.cwd(), 'components/features/shifts/ShiftPreviewDrawer.tsx'), 'utf8')
+  assert.ok(dialog.includes('data-open:duration-[240ms] data-closed:duration-[180ms]'))
+  assert.ok(dialog.includes('motion-reduce:animate-none'))
+  assert.ok(button.includes('motion-reduce:transition-none'))
+  assert.doesNotMatch(button, /transition-all/)
+  assert.ok(preview.includes('data-open:duration-[280ms] data-closed:duration-[200ms]'))
+  assert.doesNotMatch(dialog, /setTimeout|onAnimationEnd/)
 })

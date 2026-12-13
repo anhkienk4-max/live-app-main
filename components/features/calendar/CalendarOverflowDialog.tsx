@@ -40,7 +40,8 @@ interface CalendarOverflowDialogBodyProps {
   onEditShift?: (shift: Shift) => void
   search: string
   setSearch: (search: string) => void
-  listScroll: React.RefObject<number>
+  restoreListScroll: (node: HTMLDivElement | null) => void
+  onListScroll: (event: React.UIEvent<HTMLDivElement>) => void
 }
 
 function CalendarOverflowDialogBody({
@@ -54,7 +55,8 @@ function CalendarOverflowDialogBody({
   onEditShift,
   search,
   setSearch,
-  listScroll,
+  restoreListScroll,
+  onListScroll,
 }: CalendarOverflowDialogBodyProps) {
   const { language, t } = useTranslation()
 
@@ -137,7 +139,7 @@ function CalendarOverflowDialogBody({
       </DialogHeader>
 
       {/* Scrollable Shift List */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3" ref={node => { if (node) node.scrollTop = listScroll.current }} onScroll={event => { listScroll.current = event.currentTarget.scrollTop }}>
+      <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3" ref={restoreListScroll} onScroll={onListScroll}>
         {filteredShifts.length === 0 ? (
           <div className="text-center py-8 text-xs text-muted-foreground">
             {search ? 'Không tìm thấy ca nào khớp với từ khóa tìm kiếm.' : 'Không có ca nào trong khung giờ này.'}
@@ -268,6 +270,12 @@ function CalendarOverflowDialogState({
 }: CalendarOverflowDialogProps & { badge: TimelineOverflowBadge<unknown> }) {
   const [search, setSearch] = React.useState('')
   const listScroll = React.useRef(0)
+  const restoreListScroll = React.useCallback((node: HTMLDivElement | null) => {
+    if (node) node.scrollTop = listScroll.current
+  }, [])
+  const onListScroll = React.useCallback((event: React.UIEvent<HTMLDivElement>) => {
+    listScroll.current = event.currentTarget.scrollTop
+  }, [])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -284,7 +292,8 @@ function CalendarOverflowDialogState({
           onEditShift={onEditShift}
           search={search}
           setSearch={setSearch}
-          listScroll={listScroll}
+          restoreListScroll={restoreListScroll}
+          onListScroll={onListScroll}
         />
       </DialogContent>
     </Dialog>
