@@ -4,6 +4,8 @@ import { ShiftBrandLogo, shiftBrandStyle } from '@/components/features/brands/Br
 import { useRouter } from 'next/navigation'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRequestSequence } from '@/lib/hooks/useRequestSequence'
+import { withReadDeadline } from '@/lib/services/boundedReadQueue'
+import { operationalReferenceIdentity } from '@/lib/services/operationalReferences'
 import { useListPagination } from '@/lib/hooks/useListPagination'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { useShiftChangeRefresh } from '@/lib/hooks/useShiftChangeRefresh'
@@ -57,7 +59,9 @@ export function StaffingWorkspace() {
     campaigns: Campaign[]
   }>({ shifts: [], registrations: [], users: [], brands: [], platforms: [], campaigns: [] })
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<unknown>(null)
+  const [pageError, setPageError] = useState<unknown>(null)
+  const [referenceError, setReferenceError] = useState<unknown>(null)
+  const error = referenceError || pageError
   const [query, setQuery] = useState('')
   const [date, setDate] = useState('')
   const [timelineScope, setTimelineScope] = useState<TimelineScope>('upcoming')
@@ -163,8 +167,9 @@ export function StaffingWorkspace() {
 
   const [total, setTotal] = useState(0)
   const { next, isCurrent, invalidate } = useRequestSequence()
-  const identity = currentUser ? currentUser.id + ':' + (currentUser.system_permission ?? currentUser.role) : ''
+  const identity = currentUser ? operationalReferenceIdentity(currentUser) : ''
   const [loadedIdentity, setLoadedIdentity] = useState('')
+  const [loadedQueryKey, setLoadedQueryKey] = useState('')
   const [referenceIdentity, setReferenceIdentity] = useState('')
   const [referenceReload, setReferenceReload] = useState(0)
 
@@ -234,21 +239,25 @@ export function StaffingWorkspace() {
     staffingStates: gapsOnly ? ['missing_staff'] : [],
   })
 
-  const loadReferences = useCallback(async () => {
-    const [users, brands, platforms, campaigns] = await Promise.all([
+  const queryKey = JSON.stringify([identity, page, pageSize, encodedFilters])
+
+  const loadReferences = useCallback(async (signal: AbortSignal) => {
+    const [users, brands, platforms, campaigns] = await withReadDeadline(() => Promise.all([
       userService.getAll(),
       brandService.getAll(),
       platformService.getAll(),
       campaignService.getAll(),
-    ])
+    ]), 30_000, signal)
     return { users, brands, platforms, campaigns }
   }, [])
 
   useEffect(() => {
+    const controller = new AbortController()
     let active = true
     const frame = requestAnimationFrame(() => {
-      if (identity)
-        void loadReferences()
+      if (identity) {
+        setReferenceError(null)
+        void loadReferences(controller.signal)
           .then(reference => {
             if (active) {
               setData(prev => ({ ...prev, ...reference }))
@@ -258,41 +267,49 @@ export function StaffingWorkspace() {
           .catch(err => {
             if (active) {
               setReferenceIdentity(identity)
-              setError(err)
+              setReferenceError(err)
             }
           })
+      }
     })
     return () => {
       active = false
+      controller.abort()
       cancelAnimationFrame(frame)
     }
   }, [identity, loadReferences, referenceReload])
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
+    if (!identity || signal?.aborted) return
     const request = next()
-    setError(null)
+    setLoading(true)
+    setPageError(null)
     try {
-      const result = await shiftService.getCalendarPage({ page, pageSize, filters: JSON.parse(encodedFilters) })
-      if (!isCurrent(request)) return
+      const result = await shiftService.getCalendarPage({ page, pageSize, filters: JSON.parse(encodedFilters) }, signal)
+      if (!isCurrent(request) || signal?.aborted) return
       setLoadedIdentity(identity)
+      setLoadedQueryKey(queryKey)
       setData(prev => ({ ...prev, shifts: result.items, registrations: result.registrations }))
       setTotal(result.total)
       if (result.page !== page) navigate({ staffing_page: String(result.page) }, true)
     } catch (failure) {
-      if (isCurrent(request)) {
+      if (isCurrent(request) && !signal?.aborted) {
         setLoadedIdentity(identity)
-        setError(failure)
+        setLoadedQueryKey(queryKey)
+        setPageError(failure)
       }
     } finally {
       if (isCurrent(request)) setLoading(false)
     }
-  }, [encodedFilters, navigate, page, pageSize, identity, next, isCurrent, setLoadedIdentity])
+  }, [encodedFilters, navigate, page, pageSize, identity, next, isCurrent, queryKey])
 
   useShiftChangeRefresh(load)
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => void load())
+    const controller = new AbortController()
+    const frame = requestAnimationFrame(() => void load(controller.signal))
     return () => {
+      controller.abort()
       cancelAnimationFrame(frame)
       invalidate()
     }
@@ -338,13 +355,14 @@ export function StaffingWorkspace() {
     navigate({ staffing_page: null }, true)
   }
 
-  if (error && identity === loadedIdentity && identity === referenceIdentity)
+  if (error && identity === loadedIdentity && loadedQueryKey === queryKey && identity === referenceIdentity)
     return (
       <div data-route-readiness="error">
         <PageLoadError
           error={error}
           onRetry={() => {
-            setError(null)
+            setPageError(null)
+            setReferenceError(null)
             setLoading(true)
             setLoadedIdentity('')
             setReferenceIdentity('')
@@ -355,7 +373,7 @@ export function StaffingWorkspace() {
       </div>
     )
 
-  if (loading || identity !== loadedIdentity || identity !== referenceIdentity)
+  if (loading || !identity || identity !== loadedIdentity || loadedQueryKey !== queryKey || identity !== referenceIdentity)
     return (
       <p className="p-8 text-center" data-route-readiness="pending">
         {t('loading')}

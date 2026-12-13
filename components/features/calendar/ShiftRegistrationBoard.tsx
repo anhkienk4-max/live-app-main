@@ -30,6 +30,8 @@ import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { useShiftChangeRefresh } from '@/lib/hooks/useShiftChangeRefresh'
 import { useTranslation } from '@/lib/i18n'
 import { useListPagination } from '@/lib/hooks/useListPagination'
+import { withReadDeadline } from '@/lib/services/boundedReadQueue'
+import { operationalReferenceIdentity } from '@/lib/services/operationalReferences'
 import { HistoryPagination } from '@/components/ui/history-pagination'
 import { readPage } from '@/lib/utils/pagination'
 import type { ListFilters } from '@/lib/services/operationsPageService'
@@ -128,6 +130,7 @@ export function ShiftRegistrationBoard({
   defaultDetailTab?: string
 }) {
   const attendanceOnly = defaultDetailTab === 'attendance'
+  const scope = attendanceOnly ? 'attendance' : defaultDetailTab === 'notes' ? 'notes' : mode
   const router = useRouter()
   const { currentUser, loading: userLoading } = useCurrentUser()
   const { language, t } = useTranslation()
@@ -140,10 +143,10 @@ export function ShiftRegistrationBoard({
   const [campaigns, setCampaigns] = React.useState<Campaign[]>([])
   const [users, setUsers] = React.useState<User[]>([])
   const [manualSelections, setManualSelections] = React.useState<Record<string, string>>({})
-  const pagination = useListPagination(mode, 10)
+  const pagination = useListPagination(scope, 10)
   const { params, navigate, page, pageSize } = pagination
-  const rawFilters = params.get(mode + '_filters') ?? ''
-  const calendarMonthValue = params.get(mode + '_calendar_month')
+  const rawFilters = params.get(scope + '_filters') ?? ''
+  const calendarMonthValue = params.get(scope + '_calendar_month')
   const filters = React.useMemo((): Filters => {
     try {
       const parsed = JSON.parse(rawFilters)
@@ -155,9 +158,9 @@ export function ShiftRegistrationBoard({
   }, [rawFilters])
   const setFilters = (value: Filters | ((current: Filters) => Filters)) => {
     const next = typeof value === 'function' ? value(filters) : value
-    navigate({ [mode + '_filters']: JSON.stringify(next), [mode + '_page']: null, [mode + '_pending']: null })
+    navigate({ [scope + '_filters']: JSON.stringify(next), [scope + '_page']: null, [scope + '_pending']: null })
   }
-  const pendingPage = readPage(params.get(mode + '_pending'))
+  const pendingPage = readPage(params.get(scope + '_pending'))
   const [total, setTotal] = React.useState(0)
   const [pendingTotal, setPendingTotal] = React.useState(0)
   const [pendingIds, setPendingIds] = React.useState<string[]>([])
@@ -169,8 +172,8 @@ export function ShiftRegistrationBoard({
     campaignIds: filters.campaignIds, studios: filters.studios, roles: filters.roles,
     registrationStatuses: attendanceOnly ? ['approved', 'manually_assigned'] : filters.registrationStatuses, from: timeScope.from, to: timeScope.to,
   } satisfies ListFilters)
-  const identity = currentUser ? currentUser.id + ':' + (currentUser.system_permission ?? currentUser.role) : ''
-  const requestKey = identity + ':' + mode + ':' + page + ':' + pageSize + ':' + pendingPage + ':' + queryFilters
+  const identity = currentUser ? operationalReferenceIdentity(currentUser) : ''
+  const requestKey = identity + ':' + scope + ':' + page + ':' + pageSize + ':' + pendingPage + ':' + queryFilters
   const [loadedKey, setLoadedKey] = React.useState('')
   const [referenceIdentity, setReferenceIdentity] = React.useState('')
   const boardRoot = React.useRef<HTMLDivElement>(null)
@@ -187,10 +190,12 @@ export function ShiftRegistrationBoard({
   }, [requestKey])
 
   const [loading, setLoading] = React.useState(true)
-  const [loadError, setLoadError] = React.useState<unknown>(null)
+  const [operationalError, setOperationalError] = React.useState<unknown>(null)
+  const [referenceError, setReferenceError] = React.useState<unknown>(null)
+  const loadError = referenceError || operationalError
   const [busyId, setBusyId] = React.useState<string | null>(null)
   const [removalTarget, setRemovalTarget] = React.useState<{ registration: ShiftRegistration; kind: 'cancel' | 'unassign' } | null>(null)
-  const viewValue = params.get(mode + '_view')
+  const viewValue = params.get(scope + '_view')
   const viewMode: ViewMode = attendanceOnly ? 'compact' : viewValue === 'table' || viewValue === 'card' || viewValue === 'calendar' ? viewValue : 'compact'
   const calendarMonth = React.useMemo(() => {
     const match = calendarMonthValue?.match(/^(\d{4})-(0[1-9]|1[0-2])$/)
@@ -206,7 +211,7 @@ export function ShiftRegistrationBoard({
   }, [calendarMonth, timeScope.from, timeScope.to])
   const calendarFilters = React.useMemo(() => ({ ...JSON.parse(queryFilters) as ListFilters, ...calendarRange }), [calendarRange, queryFilters])
   const [calendarRetry, setCalendarRetry] = React.useState(0)
-  const calendarRequestKey = identity + ':' + mode + ':' + JSON.stringify(calendarFilters) + ':' + calendarRetry
+  const calendarRequestKey = identity + ':' + scope + ':' + JSON.stringify(calendarFilters) + ':' + calendarRetry
   const [calendarResult, setCalendarResult] = React.useState<
     { key: string; data: OperationalLoadResult } | { key: string; error: unknown } | null
   >(null)
@@ -244,24 +249,27 @@ export function ShiftRegistrationBoard({
   }, [calendarFilters, calendarRangeInvalid, calendarRequestKey, mode, viewMode])
 
   const referenceVersion = React.useRef(0)
-  const loadReferenceData = React.useCallback(async () => {
+  const loadReferenceData = React.useCallback(async (signal?: AbortSignal) => {
     const version = ++referenceVersion.current
+    if (!currentUser || signal?.aborted) return
+    setReferenceError(null)
     try {
-      if (!currentUser) return
-      const { brands: loadedBrands, platforms: loadedPlatforms, campaigns: loadedCampaigns, users: loadedUsers } = await getCalendarReferences(currentUser)
-      if (!isActive() || version !== referenceVersion.current) return
+      const { brands: loadedBrands, platforms: loadedPlatforms, campaigns: loadedCampaigns, users: loadedUsers } = await withReadDeadline(() => getCalendarReferences(currentUser), 30_000, signal)
+      if (signal?.aborted || !isActive() || version !== referenceVersion.current) return
       setBrands(loadedBrands)
       setPlatforms(loadedPlatforms)
       setCampaigns(loadedCampaigns)
       setUsers(loadedUsers)
       setReferenceIdentity(identity)
     } catch (error) {
-      if (isActive() && version === referenceVersion.current) setLoadError(error)
+      if (!signal?.aborted && isActive() && version === referenceVersion.current) setReferenceError(error)
     }
   }, [currentUser, identity, isActive])
 
   const loadRegistrationOperationalData = React.useCallback((signal?: AbortSignal) => {
     const loadVersion = nextVersion()
+    setOperationalError(null)
+    setLoading(true)
     const request = (async () => {
       try {
         if (!identity) return null
@@ -272,7 +280,7 @@ export function ShiftRegistrationBoard({
           return getLatest()
         }
         if (result.page !== page || result.pendingPage !== pendingPage) {
-          navigate({ [mode + '_page']: String(result.page), [mode + '_pending']: String(result.pendingPage) }, true)
+          navigate({ [scope + '_page']: String(result.page), [scope + '_pending']: String(result.pendingPage) }, true)
         }
         setTotal(result.total)
         setPendingTotal(result.pendingTotal)
@@ -287,7 +295,7 @@ export function ShiftRegistrationBoard({
         ])))
         return { shifts: loadedShifts, registrations: loadedRegistrations }
       } catch (error) {
-        if (isCurrent(loadVersion) && !(error instanceof Error && error.name === 'AbortError')) setLoadError(error)
+        if (isCurrent(loadVersion) && !(error instanceof Error && error.name === 'AbortError')) setOperationalError(error)
         return null
       } finally {
         if (isCurrent(loadVersion)) setLoading(false)
@@ -295,12 +303,12 @@ export function ShiftRegistrationBoard({
     })()
     setLatest(request)
     return request
-  }, [getLatest, identity, isCurrent, mode, navigate, nextVersion, page, pageSize, pendingPage, queryFilters, requestKey, setLatest])
+  }, [getLatest, identity, isCurrent, mode, navigate, nextVersion, page, pageSize, pendingPage, queryFilters, requestKey, scope, setLatest])
 
   const loadData = React.useCallback(async (signal?: AbortSignal) => {
-    setLoadError(null)
+    setOperationalError(null)
     setLoading(true)
-    await Promise.all([loadReferenceData(), loadRegistrationOperationalData(signal)])
+    await Promise.all([loadReferenceData(signal), loadRegistrationOperationalData(signal)])
   }, [loadReferenceData, loadRegistrationOperationalData])
   useShiftChangeRefresh(() => loadData())
 
@@ -308,26 +316,27 @@ export function ShiftRegistrationBoard({
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       if (!identity) return
-      setLoadError(null)
+      setOperationalError(null)
       setLoading(true)
       void loadRegistrationOperationalData(controller.signal)
     }, 150)
     return () => { window.clearTimeout(timer); controller.abort(); nextVersion() }
   }, [identity, loadRegistrationOperationalData, nextVersion, requestKey])
   React.useEffect(() => {
-    const timer = window.setTimeout(() => { if (identity) void loadReferenceData() }, 0)
-    return () => { window.clearTimeout(timer) }
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => { if (identity) void loadReferenceData(controller.signal) }, 0)
+    return () => { window.clearTimeout(timer); controller.abort(); referenceVersion.current++ }
   }, [identity, loadReferenceData])
 
   React.useEffect(()=>{
-    if(viewValue)return
-    const stored=window.localStorage.getItem('livestream-ops-'+mode+'-shift-view')??window.localStorage.getItem('livestream-ops-open-shift-view')
-    if(stored==='table'||stored==='compact'||stored==='card')navigate({[mode+'_view']:stored,...(!params.get(mode+'_size')?{[mode+'_size']:stored==='table'?'20':'10'}:{})},true)
-  },[mode,navigate,params,viewValue])
+    if(attendanceOnly || viewValue)return
+    const stored=window.localStorage.getItem('livestream-ops-'+scope+'-shift-view')??window.localStorage.getItem('livestream-ops-open-shift-view')
+    if(stored==='table'||stored==='compact'||stored==='card')navigate({[scope+'_view']:stored,...(!params.get(scope+'_size')?{[scope+'_size']:stored==='table'?'20':'10'}:{})},true)
+  },[attendanceOnly,scope,navigate,params,viewValue])
 
   const changeViewMode = (next: ViewMode) => {
-    window.localStorage.setItem('livestream-ops-'+mode+'-shift-view',next)
-    navigate({ [mode + '_view']: next, [mode + '_page']: null, [mode + '_size']: next === 'table' ? '20' : '10', [mode + '_pending']: null })
+    window.localStorage.setItem('livestream-ops-'+scope+'-shift-view',next)
+    navigate({ [scope + '_view']: next, [scope + '_page']: null, [scope + '_size']: next === 'table' ? '20' : '10', [scope + '_pending']: null })
   }
 
   const runAction = async (id: string, action: () => Promise<unknown>, success: string, openShiftId?: string, throwAfterToast = false) => {
@@ -574,7 +583,7 @@ export function ShiftRegistrationBoard({
               )
             })}
           </CardContent>
-          <HistoryPagination page={pendingPage} pageSize={20} total={pendingTotal} onPageChange={value => navigate({ [mode + '_pending']: String(value) })} />
+          <HistoryPagination page={pendingPage} pageSize={20} total={pendingTotal} onPageChange={value => navigate({ [scope + '_pending']: String(value) })} />
         </Card>
       )}
 
@@ -583,9 +592,9 @@ export function ShiftRegistrationBoard({
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 px-4 py-3">
             <CardTitle className="text-base">{format(calendarMonth, 'MMMM yyyy', { locale: language === 'vi' ? vi : enUS })}</CardTitle>
             <div className="flex items-center gap-1">
-              <Button aria-label={t('previousPage')} onClick={() => navigate({ [mode + '_calendar_month']: format(subMonths(calendarMonth, 1), 'yyyy-MM') })} size="sm" variant="outline"><ChevronLeft className="h-4 w-4" /></Button>
-              <Button onClick={() => navigate({ [mode + '_calendar_month']: format(startOfMonth(new Date()), 'yyyy-MM') })} size="sm" variant="outline">{t('today')}</Button>
-              <Button aria-label={t('nextPage')} onClick={() => navigate({ [mode + '_calendar_month']: format(addMonths(calendarMonth, 1), 'yyyy-MM') })} size="sm" variant="outline"><ChevronRight className="h-4 w-4" /></Button>
+              <Button aria-label={t('previousPage')} onClick={() => navigate({ [scope + '_calendar_month']: format(subMonths(calendarMonth, 1), 'yyyy-MM') })} size="sm" variant="outline"><ChevronLeft className="h-4 w-4" /></Button>
+              <Button onClick={() => navigate({ [scope + '_calendar_month']: format(startOfMonth(new Date()), 'yyyy-MM') })} size="sm" variant="outline">{t('today')}</Button>
+              <Button aria-label={t('nextPage')} onClick={() => navigate({ [scope + '_calendar_month']: format(addMonths(calendarMonth, 1), 'yyyy-MM') })} size="sm" variant="outline"><ChevronRight className="h-4 w-4" /></Button>
             </div>
           </CardHeader>
           <CardContent className="space-y-3 px-3 pb-3 sm:px-4">

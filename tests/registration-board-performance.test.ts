@@ -9,7 +9,7 @@ const workspace = readFileSync('components/features/calendar/CalendarWorkspace.t
 test('registration mutations refresh operational data without reloading master data', () => {
   assert.match(board, /const loadReferenceData = React\.useCallback/)
   assert.match(board, /const loadRegistrationOperationalData = React\.useCallback/)
-  assert.match(board, /Promise\.all\(\[loadReferenceData\(\), loadRegistrationOperationalData\(signal\)\]\)/)
+  assert.match(board, /Promise\.all\(\[loadReferenceData\(signal\), loadRegistrationOperationalData\(signal\)\]\)/)
   assert.match(board, /void loadRegistrationOperationalData\(\)/)
   assert.doesNotMatch(board.slice(board.indexOf('const runAction'), board.indexOf('const removalImpact')), /loadReferenceData/)
   assert.doesNotMatch(board.slice(board.indexOf('const runAction'), board.indexOf('const removalImpact')), /brandService\.getAll|platformService\.getAll|campaignService\.getAll|userService\.getAll/)
@@ -52,4 +52,11 @@ test('registration tabs mount lazily and stop fetching when inactive', () => {
   assert.doesNotMatch(workspace, /keepMounted value="mine"/)
   assert.match(workspace, /visitedTabs\.has\("open"\)/)
   assert.match(workspace, /visitedTabs\.has\("mine"\)/)
+})
+
+test('reference failure cannot be cleared by an unrelated operational refresh', () => {
+  assert.match(board, /const loadError = referenceError \|\| operationalError/)
+  assert.match(board, /setReferenceError\(error\)/)
+  assert.match(board, /setOperationalError\(error\)/)
+  assert.match(board, /withReadDeadline\(\(\) => getCalendarReferences\(currentUser\), 30_000, signal\)/)
 })
