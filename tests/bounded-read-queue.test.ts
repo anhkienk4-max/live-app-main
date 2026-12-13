@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createBoundedReadQueue, ReadDeadlineError } from '../lib/services/boundedReadQueue.ts'
+import { createBoundedReadQueue, ReadDeadlineError, withReadDeadline } from '../lib/services/boundedReadQueue.ts'
 
 function deferred() {
   let resolve!: () => void
@@ -90,4 +90,37 @@ test('a rejected read does not block the next request', async () => {
   const second = run(async () => 'ok')
   await rejected
   assert.equal(await second, 'ok')
+})
+
+test('end-to-end deadline rejects even when a dependency ignores abort', async () => {
+  let finish!: (value: string) => void
+  let observed: AbortSignal | undefined
+  const task = withReadDeadline(signal => {
+    observed = signal
+    return new Promise<string>(resolve => { finish = resolve })
+  }, 25)
+  await assert.rejects(task, ReadDeadlineError)
+  assert.equal(observed?.aborted, true)
+  finish('late identity')
+  assert.equal(await withReadDeadline(async () => 'retry', 1000), 'retry')
+})
+
+test('caller cancellation keeps its original reason and ignores a late rejection', async () => {
+  const caller = new AbortController()
+  const reason = new Error('navigation')
+  let fail!: (error: Error) => void
+  const task = withReadDeadline(() => new Promise<never>((_, reject) => { fail = reject }), 1000, caller.signal)
+  await Promise.resolve()
+  caller.abort(reason)
+  await assert.rejects(task, error => error === reason)
+  fail(new Error('late transport rejection'))
+  await new Promise(resolve => setImmediate(resolve))
+})
+
+test('already canceled callers never start the dependency', async () => {
+  const caller = new AbortController()
+  caller.abort()
+  let started = false
+  await assert.rejects(withReadDeadline(async () => { started = true }, 1000, caller.signal), { name: 'AbortError' })
+  assert.equal(started, false)
 })

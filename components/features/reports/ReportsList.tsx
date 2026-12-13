@@ -7,6 +7,7 @@ import { PAGE_SIZES, type PageSize } from '@/lib/utils/pagination'
 import { getAuthMode } from '@/lib/auth/authMode'
 import { getOperationalReferences, operationalReferenceIdentity } from '@/lib/services/operationalReferences'
 import { readTransientData } from '@/lib/services/transientDataCache'
+import { withReadDeadline } from '@/lib/services/boundedReadQueue'
 import { invalidatePageCache } from '@/lib/services/operationsPageCache'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { DollarSign, Download, FileImage, FileSpreadsheet, FileText, Filter, Plus, RotateCcw, Search, Shield, TrendingUp, Trash2, LayoutGrid, Table as TableIcon, List as ListIcon, CalendarDays, MoreHorizontal } from 'lucide-react'
@@ -263,29 +264,34 @@ export function ReportsList() {
     setLoading(true)
     setLoadError(null)
     try {
-      const runLoad = () => readTransientData(operationalReferenceIdentity(currentUser), 'reports:' + pageKey, async () => {
-        const pagePromise = reportService.getFilteredPage({ page: reportPage, pageSize: reportPageSize, filters: JSON.parse(encodedFilters) })
-        const pageShifts = pagePromise.then(page => shiftService.getByIds(page.items.map(report => report.shift_id)))
+      const runLoad = () => withReadDeadline(signal => readTransientData(operationalReferenceIdentity(currentUser), 'reports:' + pageKey, async () => {
+        signal.throwIfAborted()
+        const pagePromise = reportService.getFilteredPage({ page: reportPage, pageSize: reportPageSize, filters: JSON.parse(encodedFilters) }, signal)
+        const pageShifts = pagePromise.then(page => { signal.throwIfAborted(); return shiftService.getByIds(page.items.map(report => report.shift_id)) })
         void Promise.all([pagePromise, pageShifts]).then(([page, related]) => {
-          if (version === requestVersion.current) setFirstRows({key:pageKey,rows:page.items,shifts:related,total:page.total})
+          if (!signal.aborted && version === requestVersion.current) setFirstRows({key:pageKey,rows:page.items,shifts:related,total:page.total})
         }).catch(() => { /* The complete loader reports failures. */ })
         const [reportPageResult, loadedCandidates, refs, loadedReportShifts] = await Promise.all([
           pagePromise,
-          getReportObligationPage({ page: queuePage, pageSize: queuePageSize, filters: JSON.parse(encodedQueueFilters) }),
+          getReportObligationPage({ page: queuePage, pageSize: queuePageSize, filters: JSON.parse(encodedQueueFilters) }, signal),
           getOperationalReferences(currentUser),
           pageShifts,
         ])
+        signal.throwIfAborted()
         const candidateIds = loadedCandidates.items.map(entry => entry.shift.id)
         const loadedCandidateReports = loadedCandidates.items.flatMap(entry => entry.report ? [entry.report] : [])
         const loadedCandidateShifts = loadedCandidates.items.map(entry => entry.shift)
         const allLoadedShifts = [...loadedCandidateShifts, ...loadedReportShifts.filter(shift => !candidateIds.includes(shift.id))]
         const loadedRegistrations = await shiftRegistrationService.getForShifts(allLoadedShifts.map(shift => shift.id))
+        signal.throwIfAborted()
         return {reportPageResult, loadedCandidates, loadedCandidateShifts, refs, loadedCandidateReports, allLoadedShifts, loadedRegistrations}
       }, async () => {
+        signal.throwIfAborted()
         if (getAuthMode() !== 'supabase') return true
         const actor = await currentUserService.getCurrent()
+        signal.throwIfAborted()
         return !!actor && operationalReferenceIdentity(actor)===operationalReferenceIdentity(currentUser)
-      })
+      }), 30_000)
       let result: Awaited<ReturnType<typeof runLoad>>; try { result = await runLoad() } catch (err) { if (!(err instanceof Error && err.message === 'CACHE_INVALIDATED' && version === requestVersion.current)) throw err; result = await runLoad() }; if (version !== requestVersion.current) return
       const {reportPageResult,loadedCandidates,loadedCandidateShifts,refs,loadedCandidateReports,allLoadedShifts,loadedRegistrations} = result
       setHistoricalContexts(reportPageResult.historicalShiftContexts??{})

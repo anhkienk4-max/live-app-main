@@ -4,6 +4,37 @@ export class ReadDeadlineError extends Error {
   constructor() { super('LIST_READ_TIMEOUT'); this.name = 'ReadDeadlineError' }
 }
 
+/** Bound the caller's wait even for a dependency that cannot cancel its transport.
+ * The task receives an abort signal; its late result is never returned. This does
+ * not release a transport queue slot: the queue still owns that lifecycle. */
+export async function withReadDeadline<T>(task: (signal: AbortSignal) => Promise<T>, timeoutMs: number, caller?: AbortSignal): Promise<T> {
+  caller?.throwIfAborted()
+  const controller = new AbortController()
+  const onCallerAbort = () => controller.abort(caller?.reason)
+  caller?.addEventListener('abort', onCallerAbort, { once: true })
+  if (caller?.aborted) onCallerAbort()
+  const timer = setTimeout(() => controller.abort(new ReadDeadlineError()), timeoutMs)
+  let onAbort: (() => void) | undefined
+  const aborted = new Promise<never>((_, reject) => {
+    onAbort = () => reject(controller.signal.reason)
+    controller.signal.addEventListener('abort', onAbort, { once: true })
+    if (controller.signal.aborted) onAbort()
+  })
+  try {
+    const work = Promise.resolve().then(() => {
+      controller.signal.throwIfAborted()
+      return task(controller.signal)
+    })
+    const value = await Promise.race([work, aborted])
+    controller.signal.throwIfAborted()
+    return value
+  } finally {
+    clearTimeout(timer)
+    caller?.removeEventListener('abort', onCallerAbort)
+    if (onAbort) controller.signal.removeEventListener('abort', onAbort)
+  }
+}
+
 export function createBoundedReadQueue(limit: number, timeoutMs: number) {
   if (!Number.isSafeInteger(limit) || limit < 1 || !Number.isFinite(timeoutMs) || timeoutMs <= 0) {
     throw new Error('INVALID_READ_QUEUE_CONFIGURATION')

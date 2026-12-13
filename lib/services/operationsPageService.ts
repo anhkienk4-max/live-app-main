@@ -1,7 +1,7 @@
 import type { Shift, ShiftRegistration } from '@/lib/types/database.types'
 import { pageRange, type PageSize } from '@/lib/utils/pagination'
 import { getAuthMode } from '@/lib/auth/authMode'
-import { createBoundedReadQueue, ReadDeadlineError } from './boundedReadQueue'
+import { createBoundedReadQueue, ReadDeadlineError, withReadDeadline } from './boundedReadQueue'
 
 export type OperationsList = 'shifts' | 'open_shifts' | 'my_shifts' | 'brands' | 'platforms' | 'campaigns' | 'staff' | 'notifications' | 'reports' | 'report_queue' | 'registration_reviews' | 'import_batches' | 'schedule_changes' | 'swaps' | 'quality' | 'live_shifts' | 'analytics_reports' | 'live_updates' | 'archives' | 'account_requests'
 export interface ListFilters {
@@ -77,8 +77,21 @@ async function browserOwner():Promise<string|undefined> {
 const runBrowserRead = createBoundedReadQueue(2, 30_000)
 
 export async function getCollectionPage<T>(entity: OperationsList, query: ListQuery, signal?: AbortSignal): Promise<ListPage<T>> {
+  if (typeof window !== 'undefined' && getAuthMode() === 'supabase') {
+    try {
+      return await withReadDeadline(requestSignal => readCollectionPage<T>(entity, query, requestSignal), 30_000, signal)
+    } catch (error) {
+      if (error instanceof ReadDeadlineError) throw new OperationsListError('LIST_READ_TIMEOUT', 504)
+      throw error
+    }
+  }
+  return readCollectionPage<T>(entity, query, signal)
+}
+
+async function readCollectionPage<T>(entity: OperationsList, query: ListQuery, signal?: AbortSignal): Promise<ListPage<T>> {
   const params = new URLSearchParams({ entity, page: String(query.page), pageSize: String(query.pageSize), filters: JSON.stringify(query.filters ?? {}), pendingPage: String(query.pendingPage ?? 1) })
   const owner=await browserOwner()
+  signal?.throwIfAborted()
   const read = async (requestSignal?: AbortSignal) => {
     const response = await fetch('/api/operations/collection?' + params, {
       credentials: 'same-origin', cache: 'no-store', signal: requestSignal,
@@ -96,6 +109,7 @@ export async function getCollectionPage<T>(entity: OperationsList, query: ListQu
   })
   signal?.throwIfAborted()
   const ownerAfterResponse = await browserOwner()
+  signal?.throwIfAborted()
   if (owner !== ownerAfterResponse) {
     // Diagnostics intentionally exclude actor IDs, ownerKeys, tokens, response
     // payloads and query parameters. Never weaken the fail-closed boundary.
