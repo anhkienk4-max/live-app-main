@@ -139,12 +139,14 @@ function CalendarIdentityWorkspace() {
     next.set("tab", value);
     const qs = next.toString();
     window.history.pushState(null, "", qs ? `${pathname}?${qs}` : pathname);
+    window.dispatchEvent(new Event("ada-calendar-tab-change"));
   };
 
   return (
     <Tabs
       ref={workspace}
       value={tab}
+      data-calendar-active-tab={tab}
       onValueChange={handleTabChange}
       className="min-w-0 w-full space-y-3"
     >

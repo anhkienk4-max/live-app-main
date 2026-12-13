@@ -11,6 +11,7 @@ import { useTranslation, type TranslationKey } from '@/lib/i18n'
 import { getCurrentBusinessDate } from '@/lib/utils/shiftUtils'
 import { getOperationalReferences, operationalReferenceIdentity } from '@/lib/services/operationalReferences'
 import { readTransientData } from '@/lib/services/transientDataCache'
+import { withReadDeadline } from '@/lib/services/boundedReadQueue'
 import { invalidatePageCache } from '@/lib/services/operationsPageCache'
 import { ContentSkeleton } from '@/components/ui/content-skeleton'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -221,7 +222,8 @@ export function DashboardOverview() {
     setLoadError(null)
 
     try {
-      const readDashboard = () => readTransientData(identity, 'dashboard:' + filterKey, async () => {
+      const readDashboard = () => withReadDeadline(signal => readTransientData(identity, 'dashboard:' + filterKey, async () => {
+        signal.throwIfAborted()
         const today = getCurrentBusinessDate()
         const from = filters.start < today ? filters.start : today
         const to = filters.end > today ? filters.end : today
@@ -230,7 +232,7 @@ export function DashboardOverview() {
           : shiftService.getCalendarPage({page:1,pageSize:10,filters:{from:today,statuses:['scheduled','preparing','live','paused']}})
 
         void upcoming.then(visible => {
-          if (request === sequence.current) setEarly({key:viewKey, items:visible.items})
+          if (!signal.aborted && request === sequence.current) setEarly({key:viewKey, items:visible.items})
         }).catch(() => { /* The full read handles errors authoritatively. */ })
 
         let reportsError = false
@@ -246,7 +248,7 @@ export function DashboardOverview() {
         ])
 
         // Immediately populate critical data so Overview renders its header, shortcuts, and cards
-        if (request === sequence.current && !data) {
+        if (!signal.aborted && request === sequence.current && !data) {
           setData({
             shifts: future.items,
             reports: null,
@@ -257,7 +259,6 @@ export function DashboardOverview() {
             swapRequests: null,
             widgetErrors: { reports: false, swaps: false, registrations: false },
           })
-          setLoading(false)
         }
 
         // 2. Background Pass: 30-day reports, historical swaps, full range shifts, registrations
@@ -299,6 +300,7 @@ export function DashboardOverview() {
           ...new Map([...(scopeSwapsResult ?? []), ...(swapPageResult?.items ?? [])].map(swap=>[swap.id,swap])).values()
         ]
 
+        signal.throwIfAborted()
         return {
           shifts,
           reports: reportsError ? null : reportsResult,
@@ -314,10 +316,12 @@ export function DashboardOverview() {
           },
         } satisfies DashboardDataset
       }, async () => {
+        signal.throwIfAborted()
         if (getAuthMode() !== 'supabase') return true
         const actor=await currentUserService.getCurrent()
+        signal.throwIfAborted()
         return !!actor && operationalReferenceIdentity(actor)===identity
-      })
+      }), 30_000)
 
       let result: DashboardDataset
       try {
@@ -375,10 +379,10 @@ export function DashboardOverview() {
   },[currentUser,loadData])
 
   if (capabilitiesError) return <div data-route-readiness="error"><PageLoadError error={capabilitiesError} onRetry={reloadCapabilities} /></div>
-  if (loadError && !data) return <div data-route-readiness="error"><PageLoadError error={loadError} onRetry={()=>void loadData()} /></div>
+  if (loadError && lastLoadedKey.current !== viewKey) return <div data-route-readiness="error"><PageLoadError error={loadError} onRetry={()=>void loadData()} /></div>
 
   if ((loading && !data) || !data || !currentUser) {
-    if (!currentUser) return <div className="space-y-3" data-testid="dashboard-progressive-shell" data-route-readiness="pending"><DashboardRoleSkeleton role="admin" /></div>; return <div className="space-y-3" data-testid="dashboard-progressive-shell" data-route-readiness={early?.key===viewKey ? 'ready' : 'pending'}>
+    if (!currentUser) return <div className="space-y-3" data-testid="dashboard-progressive-shell" data-route-readiness="pending"><DashboardRoleSkeleton role="admin" /></div>; return <div className="space-y-3" data-testid="dashboard-progressive-shell" data-route-readiness="pending">
       {early?.key===viewKey && <section className="rounded-lg border bg-card p-4" data-testid="dashboard-visible-first">
         <h2 className="text-sm font-semibold">Ca livestream sắp tới</h2>
         <p className="mt-1 text-xs text-muted-foreground">Đang tải số liệu tổng hợp. Danh sách ca được xác nhận từ server.</p>
@@ -391,7 +395,7 @@ export function DashboardOverview() {
   }
 
   return (
-    <div className="relative min-w-0" data-route-readiness={capabilitiesLoading ? 'pending' : 'ready'}>
+    <div className="relative min-w-0" data-route-readiness={capabilitiesLoading || lastLoadedKey.current !== viewKey ? 'pending' : 'ready'}>
       {isRefreshing && (
         <div className="sticky top-0 z-20 w-full bg-blue-500/10 backdrop-blur-sm border-b border-blue-200/50 px-4 py-1.5 text-xs text-blue-700 font-medium flex items-center justify-between transition-all">
           <span className="flex items-center gap-2">
