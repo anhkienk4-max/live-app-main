@@ -1,6 +1,7 @@
 import type { Shift, ShiftRegistration } from '@/lib/types/database.types'
 import { pageRange, type PageSize } from '@/lib/utils/pagination'
 import { getAuthMode } from '@/lib/auth/authMode'
+import { createBoundedReadQueue, ReadDeadlineError } from './boundedReadQueue'
 
 export type OperationsList = 'shifts' | 'open_shifts' | 'my_shifts' | 'brands' | 'platforms' | 'campaigns' | 'staff' | 'notifications' | 'reports' | 'report_queue' | 'registration_reviews' | 'import_batches' | 'schedule_changes' | 'swaps' | 'quality' | 'live_shifts' | 'analytics_reports' | 'live_updates' | 'archives' | 'account_requests'
 export interface ListFilters {
@@ -72,34 +73,28 @@ async function browserOwner():Promise<string|undefined> {
   if(!user)throw new OperationsListError('AUTHENTICATION_REQUIRED',401)
   return user.id+':'+(user.system_permission??user.role)
 }
-const browserFetchLimit = 2
-let activeBrowserFetches = 0
-const browserFetchQueue: Array<() => void> = []
-
-async function runWithBrowserConcurrency<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-  signal?.throwIfAborted()
-  if (typeof window === 'undefined' || getAuthMode() !== 'supabase') return fn()
-  if (activeBrowserFetches < browserFetchLimit) {
-    activeBrowserFetches++
-  } else {
-    await new Promise<void>(resolve => browserFetchQueue.push(resolve))
-  }
-  try {
-    signal?.throwIfAborted()
-    return await fn()
-  } finally {
-    // Transfer the occupied slot directly so new calls cannot jump the queue.
-    const next = browserFetchQueue.shift()
-    if (next) next()
-    else activeBrowserFetches--
-  }
-}
+// Deadline includes queue wait, fetch and response body consumption.
+const runBrowserRead = createBoundedReadQueue(2, 30_000)
 
 export async function getCollectionPage<T>(entity: OperationsList, query: ListQuery, signal?: AbortSignal): Promise<ListPage<T>> {
   const params = new URLSearchParams({ entity, page: String(query.page), pageSize: String(query.pageSize), filters: JSON.stringify(query.filters ?? {}), pendingPage: String(query.pendingPage ?? 1) })
   const owner=await browserOwner()
-  const response = await runWithBrowserConcurrency(() => fetch('/api/operations/collection?' + params, { credentials: 'same-origin', cache: 'no-store', signal }), signal)
-  const body = await response.json()
+  const read = async (requestSignal?: AbortSignal) => {
+    const response = await fetch('/api/operations/collection?' + params, {
+      credentials: 'same-origin', cache: 'no-store', signal: requestSignal,
+    })
+    const body = await response.json()
+    return { response, body }
+  }
+  const { response, body } = await (
+    typeof window !== 'undefined' && getAuthMode() === 'supabase'
+      ? runBrowserRead(read, signal)
+      : read(signal)
+  ).catch((error: unknown) => {
+    if (error instanceof ReadDeadlineError) throw new OperationsListError('LIST_READ_TIMEOUT', 504)
+    throw error
+  })
+  signal?.throwIfAborted()
   const ownerAfterResponse = await browserOwner()
   if (owner !== ownerAfterResponse) {
     // Diagnostics intentionally exclude actor IDs, ownerKeys, tokens, response
