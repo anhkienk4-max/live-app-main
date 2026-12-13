@@ -101,7 +101,7 @@ export function PlatformList() {
       else await platformService.create(data)
       toast({ title: t('success'), description: t('save'), variant: 'success' })
       setFormOpen(false)
-      await loadData()
+      await Promise.all([loadData(), list.reload()])
     } catch {
       toast({ title: t('error'), description: t('validationError'), variant: 'destructive' })
     } finally {
@@ -112,7 +112,7 @@ export function PlatformList() {
     if (!canManage || !statusTarget) return
     await platformService.update(statusTarget.id, { status: statusTarget.status === 'inactive' ? 'active' : 'inactive' })
     setStatusTarget(null)
-    await loadData()
+    await Promise.all([loadData(), list.reload()])
   }
   const columns: Column<Platform>[] = [
     { header: t('platform'), accessor: row => <div><p className="font-medium">{row.name}</p><p className="text-xs text-muted-foreground">{row.platform_type || '—'}</p></div> },
@@ -121,7 +121,6 @@ export function PlatformList() {
     { header: t('actions'), accessor: row => <Actions platform={row} canManage={canManage} onView={() => setDetail(row)} onEdit={() => openForm(row)} onToggle={() => setStatusTarget(row)} /> },
   ]
 
-  if (loading) return <div className="py-12 text-center">{t('loading')}</div>
   if (loadError || list.error) return <PageLoadError error={loadError || list.error} onRetry={() => { void loadData(); void list.reload() }} />
   if (loading) return <ContentSkeleton />
   return <>

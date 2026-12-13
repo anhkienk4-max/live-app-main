@@ -35,6 +35,8 @@ import { useShiftChangeRefresh } from '@/lib/hooks/useShiftChangeRefresh'
 import { hasPermission } from '@/lib/permissions'
 import { useTranslation } from '@/lib/i18n'
 import { PageLoadError } from '@/components/ui/page-load-error'
+import { ContentSkeleton } from '@/components/ui/content-skeleton'
+import { withReadDeadline } from '@/lib/services/boundedReadQueue'
 import { resolveStaffingLabelsForRole } from '@/lib/utils/staffingResolver'
 import { invalidShiftListEntityFilters, readShiftListUrlState, shiftListUrlValues, type ShiftListUrlState } from '@/lib/utils/shiftListUrlState'
 import type { ListQuery } from '@/lib/services/operationsPageService'
@@ -111,7 +113,8 @@ export function ShiftList() {
   const [pendingBulkStatus, setPendingBulkStatus] = React.useState<'scheduled' | 'completed' | null>(null)
   const [isBulkUpdating, setIsBulkUpdating] = React.useState(false)
   const [loadError, setLoadError] = React.useState<unknown>(null)
-  const [registrations, setRegistrations] = React.useState<ShiftRegistration[]>([])
+  const [registrationResult, setRegistrationResult] = React.useState<{ key: string; rows: ShiftRegistration[]; error?: unknown } | null>(null)
+  const [referenceRevision, retryReferences] = React.useReducer((value: number) => value + 1, 0)
   
   const [editingShift, setEditingShift] = React.useState<Shift | null>(null)
   const [detailShift, setDetailShift] = React.useState<Shift | null>(null)
@@ -164,6 +167,11 @@ export function ShiftList() {
   }
   useShiftChangeRefresh(list.reload)
   const { items: shifts, loading } = list
+  const pageIds = shifts.map(shift => shift.id).join(',')
+  const registrationKey = JSON.stringify([selectionScope, pageIds, referenceRevision])
+  const currentRegistrations = registrationResult?.key === registrationKey ? registrationResult : null
+  const registrations = pageIds ? currentRegistrations?.rows ?? [] : []
+  const registrationError = currentRegistrations?.error
   const sortedShifts = shifts
 
   const getBrandName = React.useCallback((id: string) => brands.find(b => b.id === id)?.name || 'Unknown', [brands])
@@ -187,12 +195,12 @@ export function ShiftList() {
   const mobileStartIndex = list.total === 0 ? 0 : (safeMobilePage - 1) * list.pageSize + 1
   const mobileEndIndex = Math.min(safeMobilePage * list.pageSize, list.total)
 
-  const loadReferences = React.useCallback(async () => {
+  const loadReferences = React.useCallback(async (signal?: AbortSignal) => {
     if (!currentUser) return
     setLoadError(null)
     try {
-      const [refs, templatesData] = await Promise.all([getOperationalReferences(currentUser), templateService.getAll()])
-      if (currentReferenceKey.current !== operationalReferenceIdentity(currentUser)) return
+      const [refs, templatesData] = await withReadDeadline(() => Promise.all([getOperationalReferences(currentUser), templateService.getAll()]), 30_000, signal)
+      if (signal?.aborted || currentReferenceKey.current !== operationalReferenceIdentity(currentUser)) return
       const { brands: brandsData, platforms: platformsData, campaigns: campaignsData, users: usersData } = refs
       setBrands(brandsData)
       setPlatforms(platformsData)
@@ -200,22 +208,27 @@ export function ShiftList() {
       setUsers(usersData)
       setTemplates(templatesData)
       setLoadedReferenceKey(operationalReferenceIdentity(currentUser))
-    } catch (error) { if (currentReferenceKey.current === operationalReferenceIdentity(currentUser)) setLoadError(error) }
+    } catch (error) { if (!signal?.aborted && currentReferenceKey.current === operationalReferenceIdentity(currentUser)) setLoadError(error) }
   }, [currentUser])
 
   React.useEffect(() => {
-    const frame = window.requestAnimationFrame(() => { void loadReferences() })
-    return () => window.cancelAnimationFrame(frame)
-  }, [loadReferences])
+    const controller = new AbortController()
+    const frame = window.requestAnimationFrame(() => { void loadReferences(controller.signal) })
+    return () => { window.cancelAnimationFrame(frame); controller.abort() }
+  }, [loadReferences, referenceRevision])
 
-  const loadData = async () => { await list.reload() }
-  const pageIds = shifts.map(shift => shift.id).join(',')
+  const loadData = async () => {
+    retryReferences()
+    await list.reload()
+  }
   React.useEffect(() => {
-    let active = true
-    if (!pageIds) return
-    void shiftRegistrationService.getForShifts(pageIds.split(',')).then(rows => { if (active) setRegistrations(rows) }).catch(error => { if (active) setLoadError(error) })
-    return () => { active = false }
-  }, [pageIds])
+    if (!pageIds || !referenceKey || !list.result) return
+    const controller = new AbortController()
+    void withReadDeadline(() => shiftRegistrationService.getForShifts(pageIds.split(',')), 30_000, controller.signal)
+      .then(rows => { if (!controller.signal.aborted) setRegistrationResult({ key: registrationKey, rows }) })
+      .catch(error => { if (!controller.signal.aborted) setRegistrationResult({ key: registrationKey, rows: [], error }) })
+    return () => controller.abort()
+  }, [pageIds, referenceKey, registrationKey, list.result])
   const clearSelection = () => { setSelectedIds(new Set()); setShowBulkActions(false) }
   const updateFilters = (next: typeof urlState, replace = false) => {
     list.navigate(shiftListUrlValues(next), replace)
@@ -457,7 +470,8 @@ export function ShiftList() {
       {language === 'vi' ? 'Xóa bộ lọc không hợp lệ' : 'Clear invalid filters'}
     </Button>
   </div>
-  if (loadError || list.error) return <PageLoadError error={loadError || list.error} onRetry={() => { setLoadError(null); void loadData() }} />
+  if (loadError || list.error || registrationError) return <PageLoadError error={loadError || list.error || registrationError} onRetry={() => { setLoadError(null); void loadData() }} />
+  if (!referenceKey || loading || list.refreshing || loadedReferenceKey !== referenceKey || (pageIds && !currentRegistrations)) return <ContentSkeleton />
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">

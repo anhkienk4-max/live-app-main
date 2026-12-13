@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AdaLoadingScreen } from '@/components/branding/AdaLoadingScreen'
 
 const EXIT_TRANSITION_MS = 200
-const ROUTE_READINESS_TIMEOUT_MS = 45_000
+const ROUTE_READINESS_TIMEOUT_MS = 20_000
 const EXPLICIT_READINESS_PATHS = new Set(['/','/calendar','/registration','/staffing','/reports','/workforce'])
 
 function routeHasTerminalState(): boolean {
