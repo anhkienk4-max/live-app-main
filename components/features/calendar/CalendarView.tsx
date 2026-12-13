@@ -450,13 +450,12 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
     return undefined
   }, [createRequest])
 
-  const registerForShift = React.useCallback(async (shiftId: string, role: OperationalRole) => {
-    if (!currentUser) return
+  const registerForShift = React.useCallback(async (shiftId: string, role: OperationalRole, segmentId?: string) => {
+    if (!currentUser) throw new Error('AUTH_REQUIRED')
     try {
-      await shiftRegistrationService.register(shiftId, currentUser.id, role)
+      if (segmentId) await shiftRegistrationService.registerForSegment(segmentId, currentUser.id, role)
+      else await shiftRegistrationService.register(shiftId, currentUser.id, role)
       await loadData()
-      const refreshedShift = await shiftService.getById(shiftId)
-      if (refreshedShift) setSelectedShift(refreshedShift)
       toast({ title: t('success'), description: t('registrationPending'), variant: 'success' })
     } catch (error) {
       toast({ title: t('error'), description: error instanceof Error ? error.message : t('validationError'), variant: 'destructive' })

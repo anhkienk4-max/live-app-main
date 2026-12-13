@@ -1107,10 +1107,10 @@ export function ShiftDetailModal({
     )
   }
 
-  const registerForRole = async (role: OperationalRole) => {
-    if (!currentUser) return
+  const registerForRole = async (role: OperationalRole, segmentId?: string) => {
+    if (!currentUser) throw new Error(t('permissionDenied'))
     await runStaffingAction(
-      () => shiftRegistrationService.register(shift.id, currentUser.id, role),
+      () => segmentId ? shiftRegistrationService.registerForSegment(segmentId, currentUser.id, role) : shiftRegistrationService.register(shift.id, currentUser.id, role),
       t('registrationPending'),
       true,
     )

@@ -619,7 +619,7 @@ export function ShiftRegistrationBoard({
         <ShiftSummaryTable
           allShifts={shifts}
           currentUser={currentUser}
-          onRegister={(shiftId, role) => runAction(`${shiftId}-${role}`, () => shiftRegistrationService.register(shiftId, currentUser.id, role), t('registrationPending'), shiftId, true)}
+          onRegister={(shiftId, role, segmentId) => runAction(`${shiftId}-${role}-${segmentId ?? 'parent'}`, () => segmentId ? shiftRegistrationService.registerForSegment(segmentId, currentUser.id, role) : shiftRegistrationService.register(shiftId, currentUser.id, role), t('registrationPending'), undefined, true)}
           onCancelRegistration={reg => setRemovalTarget({ registration: reg, kind: 'cancel' })}
           shifts={visibleShifts}
           registrations={registrations}
@@ -636,7 +636,7 @@ export function ShiftRegistrationBoard({
           capacities={capacities}
           currentUser={currentUser}
           onManage={setDetailShift}
-          onRegister={(shiftId, role) => runAction(`${shiftId}-${role}`, () => shiftRegistrationService.register(shiftId, currentUser.id, role), t('registrationPending'), shiftId, true)}
+          onRegister={(shiftId, role, segmentId) => runAction(`${shiftId}-${role}-${segmentId ?? 'parent'}`, () => segmentId ? shiftRegistrationService.registerForSegment(segmentId, currentUser.id, role) : shiftRegistrationService.register(shiftId, currentUser.id, role), t('registrationPending'), undefined, true)}
           platforms={platforms}
           registrations={registrations}
           roleFilter={filters.roles}
@@ -694,7 +694,7 @@ export function ShiftRegistrationBoard({
                       platformName={platformName(platforms, shift.platform_id)}
                       compact
                       currentUser={currentUser}
-                      onRegister={role => runAction(`${shift.id}-${role}`, () => shiftRegistrationService.register(shift.id, currentUser.id, role), t('registrationPending'), shift.id, true)}
+                      onRegister={(role, segmentId) => runAction(`${shift.id}-${role}-${segmentId ?? 'parent'}`, () => segmentId ? shiftRegistrationService.registerForSegment(segmentId, currentUser.id, role) : shiftRegistrationService.register(shift.id, currentUser.id, role), t('registrationPending'), undefined, true)}
                       onCancel={cancelRegistration}
                       registrations={registrations}
                       shift={shift}
@@ -957,7 +957,7 @@ function CompactShiftList({
   campaigns: Campaign[]
   users?: User[]
   currentUser: User
-  onRegister: (shiftId: string, role: OperationalRole) => Promise<void>
+  onRegister: (shiftId: string, role: OperationalRole, segmentId?: string) => Promise<void>
   onManage: (shift: Shift) => void
   busyId?: string | null
   onCancelRegistration?: (registration: ShiftRegistration) => void
@@ -1101,7 +1101,7 @@ function CompactShiftList({
                     platformName={platformName(platforms, shift.platform_id)}
                     compact
                     currentUser={currentUser}
-                    onRegister={role => onRegister(shift.id, role)}
+                    onRegister={(role, segmentId) => onRegister(shift.id, role, segmentId)}
                     onCancel={onCancelRegistration ? async regId => {
                       const reg = registrations.find(r => r.id === regId)
                       if (reg) onCancelRegistration(reg)
@@ -1225,7 +1225,7 @@ function ShiftSummaryTable({
 }: {
   allShifts: Shift[]
   currentUser: User
-  onRegister: (shiftId: string, role: OperationalRole) => Promise<void>
+  onRegister: (shiftId: string, role: OperationalRole, segmentId?: string) => Promise<void>
   onCancelRegistration?: (registration: ShiftRegistration) => void
   shifts: Shift[]
   registrations: ShiftRegistration[]
@@ -1246,7 +1246,7 @@ function ShiftSummaryTable({
         <td className="p-2">{platformName(platforms, shift.platform_id)}</td>
         <td className="p-2">{visibleCapacities.map(capacity => t(capacity.role)).join(', ')}</td>
         <td className="p-2">{visibleCapacities.map(capacity => `${t(capacity.role)} ${capacity.approved}/${capacity.required}`).join(' · ')}</td>
-        <td className="p-2"><div className="flex items-center gap-2"><ShiftRegistrationActions allShifts={allShifts} brandName={brandName(brands, shift.brand_id)} platformName={platformName(platforms, shift.platform_id)} compact currentUser={currentUser} onRegister={role => onRegister(shift.id, role)} onCancel={onCancelRegistration ? async regId => {
+        <td className="p-2"><div className="flex items-center gap-2"><ShiftRegistrationActions allShifts={allShifts} brandName={brandName(brands, shift.brand_id)} platformName={platformName(platforms, shift.platform_id)} compact currentUser={currentUser} onRegister={(role, segmentId) => onRegister(shift.id, role, segmentId)} onCancel={onCancelRegistration ? async regId => {
           const reg = registrations.find(r => r.id === regId)
           if (reg) onCancelRegistration(reg)
         } : undefined} registrations={registrations} shift={shift} /><Button data-testid={`open-shift-detail-table-${shift.id}`} size="sm" variant="outline" onClick={() => onManage(shift)}>{t('viewDetails')}</Button></div></td>

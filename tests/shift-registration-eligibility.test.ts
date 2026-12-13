@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Shift, ShiftRegistration, User } from '@/lib/types/database.types'
-import { resolveRegistrationCta, runEligibleRegistration, type RegistrationCtaState } from '@/lib/utils/shiftRegistration'
+import { resolveRegistrationCta, runEligibleRegistration, resolveSegmentRegistrationCta, type RegistrationSegment, type RegistrationCtaState } from '@/lib/utils/shiftRegistration'
 
 const user: User = {
   id: 'member-1',
@@ -133,4 +133,31 @@ test('calendar day, list and detail surfaces use the shared registration actions
   assert.match(day, /ShiftRegistrationActions/)
   assert.match(list, /ShiftRegistrationActions/)
   assert.match(detail, /ShiftRegistrationActions/)
+})
+
+
+test('segment registration permits distinct adjacent slots and blocks duplicates, overlap, zero demand and locks', () => {
+  const k1: RegistrationSegment = { id:'k1', segment_index:1, start_at:'2026-08-28T03:00:00Z', end_at:'2026-08-28T04:00:00Z', required_host_count:1, required_support_count:0, required_technical_count:0 }
+  const k2 = { ...k1, id:'k2', segment_index:2, start_at:'2026-08-28T04:00:00Z', end_at:'2026-08-28T05:00:00Z' }
+  const k3 = { ...k1, id:'k3', segment_index:3, start_at:'2026-08-28T03:30:00Z', end_at:'2026-08-28T04:30:00Z' }
+  const rows = [registration({ staffing_segment_id:'k1' })]
+  const resolveState = (segment: RegistrationSegment, role: 'host'|'support' = 'host', target = shift(), registrations = rows) => resolveSegmentRegistrationCta({shift:target, segment, segments:[k1,k2,k3], registrations, user, now:new Date('2026-08-27T12:00:00Z')}).find(row=>row.role===role)?.state
+  assert.equal(resolveState(k1), 'pending')
+  assert.equal(resolveState(k2), 'eligible')
+  assert.equal(resolveState(k3), 'conflict')
+  assert.equal(resolveState(k2,'support'), 'full')
+  assert.equal(resolveState(k2,'host',shift({registration_locked:true})), 'closed')
+  assert.equal(resolveState(k2,'host',shift(),[registration({staffing_segment_id:undefined})]), 'conflict')
+  assert.equal(resolveState(k2,'host',shift(),[registration({staffing_segment_id:'k2',user_id:'other',status:'approved'})]), 'full')
+})
+
+test('all shared registration entry points carry the exact persisted segment and gate unknown reads', () => {
+  const read = (p:string) => readFileSync(resolve(process.cwd(),p),'utf8')
+  const actions = read('components/features/calendar/ShiftRegistrationActions.tsx')
+  assert.match(actions,/shiftRegistrationService.getSegmentsForShift\(shift.id\)/)
+  assert.match(actions,/!segmentReadReady/)
+  assert.match(actions,/snapshot.segments.length > 0/)
+  assert.match(actions,/onRegister\(selectedRole, state.segment\?\.id\)/)
+  for (const path of ['components/features/calendar/DayView.tsx','components/features/calendar/ListView.tsx','components/features/calendar/ShiftRegistrationBoard.tsx']) assert.match(read(path),/onRegister\(shift.id, role, segmentId\)/)
+  for (const path of ['components/features/calendar/CalendarView.tsx','components/features/calendar/ShiftRegistrationBoard.tsx','components/features/shifts/ShiftDetailModal.tsx']) assert.match(read(path),/shiftRegistrationService.registerForSegment\(segmentId, currentUser.id, role\)/)
 })

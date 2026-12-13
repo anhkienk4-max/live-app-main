@@ -4,9 +4,12 @@ import * as React from 'react'
 import type { OperationalRole, Shift, ShiftRegistration, User } from '@/lib/types/database.types'
 import { hasPermission } from '@/lib/permissions'
 import { useTranslation } from '@/lib/i18n'
-import { getShiftRoleCapacities, brandService, platformService } from '@/lib/services/dataService'
-import { resolveRegistrationCta, runEligibleRegistration, canSelfCancelRegistration, type RegistrationCtaResult } from '@/lib/utils/shiftRegistration'
+import { getShiftRoleCapacities, brandService, platformService, shiftRegistrationService } from '@/lib/services/dataService'
+import { resolveRegistrationCta, runEligibleRegistration, canSelfCancelRegistration, resolveSegmentRegistrationCta, type RegistrationSegment, type RegistrationCtaResult } from '@/lib/utils/shiftRegistration'
 import { Button } from '@/components/ui/button'
+import { withReadDeadline } from '@/lib/services/boundedReadQueue'
+import { formatWallTimeInTimezone } from '@/lib/utils/staffingSemantics'
+import { businessLocalDate } from '@/lib/utils/shiftUtils'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 
 interface ShiftRegistrationActionsProps {
@@ -14,7 +17,7 @@ interface ShiftRegistrationActionsProps {
   compact?: boolean
   currentUser: User | null
   disabled?: boolean
-  onRegister: (role: OperationalRole) => Promise<void>
+  onRegister: (role: OperationalRole, segmentId?: string) => Promise<void>
   onCancel?: (registrationId: string) => Promise<void>
   registrations: ShiftRegistration[]
   role?: OperationalRole
@@ -39,7 +42,34 @@ export function ShiftRegistrationActions({
   const { language, t } = useTranslation()
   const enrichedShift = shift as Shift & { brand_name?: string; platform_name?: string }
   const [busyRole, setBusyRole] = React.useState<OperationalRole | null>(null)
-  const [confirmRole, setConfirmRole] = React.useState<RegistrationCtaResult | null>(null)
+  const [confirmRole, setConfirmRole] = React.useState<(RegistrationCtaResult & { segment?: RegistrationSegment }) | null>(null)
+  const [roleDialogOpen, setRoleDialogOpen] = React.useState(false)
+  const [revision, setRevision] = React.useState(0)
+  const readKey = [currentUser?.id, shift.id, revision].join(':')
+  const [segmentRead, setSegmentRead] = React.useState<{ key: string; segments: RegistrationSegment[]; registrations: ShiftRegistration[]; failed: boolean } | null>(null)
+  const snapshot = segmentRead?.key === readKey ? segmentRead : null
+  const segmentHints = Boolean(shift.staffing_segments?.length || shift.persisted_staffing_segments?.length || registrations.some(r => r.shift_id === shift.id && r.staffing_segment_id))
+  const segmentReadFailed = Boolean(snapshot && (snapshot.failed || (segmentHints && !snapshot.segments.length)))
+  const segmentReadReady = Boolean(snapshot && !segmentReadFailed)
+  React.useEffect(() => {
+    if (!roleDialogOpen || !currentUser?.id) return
+    const controller = new AbortController()
+    void withReadDeadline(() => Promise.all([
+      shiftRegistrationService.getSegmentsForShift(shift.id),
+      shiftRegistrationService.getForShift(shift.id),
+    ]), 30_000, controller.signal).then(([segments, rows]) => {
+      if (!controller.signal.aborted) setSegmentRead({ key: readKey, segments, registrations: rows, failed: false })
+    }).catch(() => {
+      if (!controller.signal.aborted) setSegmentRead({ key: readKey, segments: [], registrations: [], failed: true })
+    })
+    return () => controller.abort()
+  }, [roleDialogOpen, currentUser?.id, readKey, shift.id])
+  const segmentLabel = (segment: RegistrationSegment) => {
+    const start = new Date(segment.start_at)
+    const end = new Date(segment.end_at)
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) return 'K' + segment.segment_index
+    return `K${String(segment.segment_index).padStart(2, '0')} · ${businessLocalDate(start, shift.timezone)} ${formatWallTimeInTimezone(start, shift.timezone)} – ${businessLocalDate(end, shift.timezone)} ${formatWallTimeInTimezone(end, shift.timezone)}`
+  }
   const [loadedBrand, setLoadedBrand] = React.useState<{ id: string; name: string } | null>(null)
   const [loadedPlatform, setLoadedPlatform] = React.useState<{ id: string; name: string } | null>(null)
   const [brandFetchDone, setBrandFetchDone] = React.useState(false)
@@ -95,12 +125,16 @@ export function ShiftRegistrationActions({
   const visibleStates = states.filter(state => !role || state.role === role)
   if (visibleStates.length === 0) return null
 
-  const runRegister = async (state: RegistrationCtaResult) => {
-    if (busyRole || disabled || state.state !== 'eligible') return
+  const runRegister = async (state: RegistrationCtaResult & { segment?: RegistrationSegment }) => {
+    if (busyRole || disabled || state.state !== 'eligible' || !segmentReadReady || !snapshot) return
+    if (state.segment ? !snapshot.segments.some(s => s.id === state.segment?.id) : snapshot.segments.length > 0) return
     setBusyRole(state.role)
     try {
-      const registered = await runEligibleRegistration(state, onRegister)
-      if (registered) setConfirmRole(null)
+      const registered = await runEligibleRegistration(state, selectedRole => onRegister(selectedRole, state.segment?.id))
+      if (registered) {
+        setConfirmRole(null)
+        setRevision(value => value + 1)
+      }
     } catch {
       // The parent already displays the registration error; keep this dialog open without an unhandled rejection.
     } finally {
@@ -110,7 +144,10 @@ export function ShiftRegistrationActions({
 
   return (
     <>
-    <Dialog>
+    <Dialog open={roleDialogOpen && confirmRole === null} onOpenChange={open => {
+      if (open) { setRevision(value => value + 1); setRoleDialogOpen(true) }
+      else if (!confirmRole && !busyRole) setRoleDialogOpen(false)
+    }}>
       <DialogTrigger
         render={
           <Button
@@ -130,7 +167,39 @@ export function ShiftRegistrationActions({
           <DialogDescription>{t('registrationStatus')}</DialogDescription>
         </DialogHeader>
         <div className="space-y-2" data-testid={`registration-role-options-${shift.id}`}>
-          {visibleStates.map(state => {
+          {!snapshot ? <p role="status" className="text-sm text-muted-foreground">{language === 'vi' ? 'Đang xác minh khung giờ…' : 'Checking shift segments…'}</p> : segmentReadFailed ? (
+            <div role="alert" className="space-y-2 text-sm">
+              <p>{language === 'vi' ? 'Không xác minh được khung ca. Chưa thể gửi đăng ký.' : 'Unable to verify shift segments. Registration is unavailable.'}</p>
+              <Button variant="outline" onClick={() => setRevision(value => value + 1)}>{language === 'vi' ? 'Thử lại' : 'Retry'}</Button>
+            </div>
+          ) : snapshot.segments.length > 0 ? (
+            <div className="max-h-[55dvh] space-y-3 overflow-y-auto" data-testid={`registration-segment-options-${shift.id}`}>
+              <p className="text-xs text-muted-foreground">{language === 'vi' ? 'Chọn vai trò trong từng khung. Có thể gửi tiếp khung khác sau khi nhận kết quả. Hệ thống xác minh vị trí còn trống và trùng lịch khi gửi.' : 'Choose a role in each segment. Submit additional segments after receiving a result. Availability and conflicts are checked by the server.'}</p>
+              {snapshot.segments.map(segment => {
+                const rows = [...registrations.filter(r => r.shift_id !== shift.id), ...snapshot.registrations]
+                const options = resolveSegmentRegistrationCta({ shift, segment, segments: snapshot.segments, registrations: rows, allShifts, user: currentUser }).filter(state => !role || state.role === role)
+                return <section key={segment.id} className="space-y-2 rounded-lg border p-3" data-testid={`registration-segment-${segment.id}`}>
+                  <h3 className="break-words text-sm font-medium">{segmentLabel(segment)}</h3>
+                  {options.map(state => {
+                    const required = state.role === 'host' ? segment.required_host_count : state.role === 'support' ? segment.required_support_count : segment.required_technical_count
+                    const label = state.state === 'eligible' ? t('register') : state.state === 'pending' ? t('pending') : state.state === 'approved' ? t('approved') : state.state === 'full' ? t('full') : state.state === 'closed' ? t('registrationClosed') : state.state === 'conflict' ? t('scheduleConflict') : t('roleNotEligible')
+                    return <div key={state.role} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm">
+                      <span>{t(state.role)} · {t('required')}: {required}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button size="sm" className="min-h-11" disabled={disabled || busyRole !== null || state.state !== 'eligible'} data-testid={`register-segment-${segment.id}-${state.role}`} onClick={() => setConfirmRole({ ...state, segment })}>{label}</Button>
+                        {state.registration && onCancel && canSelfCancelRegistration(state.registration, shift) && <Button size="sm" variant="outline" disabled={disabled || busyRole !== null} onClick={async () => {
+                          if (!window.confirm(language === 'vi' ? 'Hủy đăng ký khung này?' : 'Cancel this segment registration?')) return
+                          setBusyRole(state.role)
+                          try { await onCancel(state.registration!.id) } catch { /* Parent reports mutation errors. */ }
+                          finally { setBusyRole(null); setRevision(value => value + 1) }
+                        }}>{t('cancelRegistration')}</Button>}
+                      </div>
+                    </div>
+                  })}
+                </section>
+              })}
+            </div>
+          ) : visibleStates.map(state => {
             const capacity = capacities.find(item => item.role === state.role)
             const stateLabel = state.state === 'eligible' ? t('register')
               : state.state === 'pending' ? t('pending')
@@ -219,7 +288,7 @@ export function ShiftRegistrationActions({
           <dt className="text-muted-foreground">Ngày</dt>
           <dd>{shift.date}</dd>
           <dt className="text-muted-foreground">Giờ</dt>
-          <dd>{shift.start_time} – {shift.end_time}{shift.crosses_midnight ? ' (qua ngày)' : ''}</dd>
+          <dd>{confirmRole?.segment ? segmentLabel(confirmRole.segment) : <>{shift.start_time} – {shift.end_time}{shift.crosses_midnight ? ' (qua ngày)' : ''}</>}</dd>
           <dt className="text-muted-foreground">Role</dt>
           <dd>{confirmRole ? t(confirmRole.role) : ''}</dd>
         </dl>
@@ -238,7 +307,7 @@ export function ShiftRegistrationActions({
           </Button>
           <Button
             data-testid={`registration-confirm-submit-${shift.id}`}
-            disabled={busyRole !== null || confirmRole?.state !== 'eligible'}
+            disabled={busyRole !== null || !segmentReadReady || confirmRole?.state !== 'eligible'}
             onClick={() => { if (confirmRole) void runRegister(confirmRole) }}
             type="button"
           >
