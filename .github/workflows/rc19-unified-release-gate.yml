@@ -11,6 +11,7 @@ on:
       - chore/rc19-w4-release-readiness
       - codex/rc19-batch05a43-ci-hardening
       - codex/rc19-c3-db-enforcement
+      - codex/rc19-singapore-migration
   pull_request:
     branches:
       - main
