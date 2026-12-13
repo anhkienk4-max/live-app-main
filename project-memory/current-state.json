@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "4221440699a0c783fc5005248540038613ca57de",
+    "head": "f49bdff13e9d1146405a409ccbfb662840a48aad",
     "origin_main": "7421b944f98ecf0add9cce8b46c6b44c866c1065"
   },
   "hardening": {
@@ -130,12 +130,12 @@
       "roots": {
         "app": 104,
         "components": 202,
-        "lib": 318,
+        "lib": 319,
         "scripts": 216,
-        "supabase": 196,
-        "tests": 496
+        "supabase": 197,
+        "tests": 498
       },
-      "total": 1532
+      "total": 1536
     },
     "tests": {
       "files": [
@@ -159,6 +159,7 @@
         "tests/auth-identity-bridge.test.tsx",
         "tests/auth-session-foundation.test.ts",
         "tests/bi01-catalog.test.ts",
+        "tests/bounded-read-queue.test.ts",
         "tests/brand-catalog-media-kpi.test.ts",
         "tests/brand-catalog-schema-pending-ui.test.ts",
         "tests/brand-profile-import.test.ts",
@@ -500,7 +501,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 360
+      "count": 361
     },
     "migrations": {
       "files": [
@@ -682,5 +683,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-13T02:54:16+07:00"
+  "synced_at": "2026-12-13T22:53:31+07:00"
 }
