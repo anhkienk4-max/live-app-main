@@ -209,3 +209,26 @@ test('Shared dialog and button motion uses bounded transitions without fetch del
   assert.ok(preview.includes('data-open:duration-[280ms] data-closed:duration-[200ms]'))
   assert.doesNotMatch(dialog, /setTimeout|onAnimationEnd/)
 })
+
+
+test('Tabs, menus, selects and brand accents share restrained motion and styling', () => {
+  const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
+  const tabs = read('components/ui/tabs.tsx')
+  const menu = read('components/ui/dropdown-menu.tsx')
+  const select = read('components/ui/select.tsx')
+  const badge = read('components/ui/badge.tsx')
+  const brand = read('components/features/brands/BrandLogo.tsx')
+  const css = read('app/globals.css')
+  assert.ok(tabs.includes('ada-tab-panel-motion'))
+  assert.doesNotMatch(tabs, /transition-all/)
+  assert.ok(css.includes('.ada-tab-panel-motion:not([hidden]):not([data-hidden])'))
+  assert.ok(css.includes('animation: ada-tab-reveal 160ms ease-out'))
+  for (const source of [menu, select]) {
+    assert.ok(source.includes('data-open:duration-[180ms] data-closed:duration-[140ms]'))
+    assert.ok(source.includes('motion-reduce:animate-none'))
+  }
+  assert.ok(select.includes('data-[align-trigger=true]:animate-none'))
+  assert.doesNotMatch(badge, /transition-all/)
+  assert.ok(brand.includes('42%, var(--border))'))
+  assert.ok(brand.includes('safeLogoUrl'))
+})

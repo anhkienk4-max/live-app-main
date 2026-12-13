@@ -54,7 +54,7 @@ export function brandAccent(brandId: string, brand?: Pick<Brand, 'color'>): stri
 }
 
 export function shiftBrandStyle(brandId: string, brand?: Pick<Brand, 'color'>): CSSProperties {
-  return { borderInlineStart: '3px solid ' + brandAccent(brandId, brand) }
+  return { borderInlineStart: `3px solid color-mix(in srgb, ${brandAccent(brandId, brand)} 42%, var(--border))` }
 }
 
 export function ShiftBrandLogo({ brandId, brand, size = 24 }: { brandId: string; brand?: Brand; size?: number }) {
