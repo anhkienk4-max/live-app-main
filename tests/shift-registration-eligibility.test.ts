@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Shift, ShiftRegistration, User } from '@/lib/types/database.types'
+import { reviewAssignmentLabel, reviewAssignmentTime, reviewSegmentCapacity } from '@/lib/utils/registrationReview'
 import { resolveRegistrationCta, runEligibleRegistration, resolveSegmentRegistrationCta, type RegistrationSegment, type RegistrationCtaState } from '@/lib/utils/shiftRegistration'
 
 const user: User = {
@@ -160,4 +161,18 @@ test('all shared registration entry points carry the exact persisted segment and
   assert.match(actions,/onRegister\(selectedRole, state.segment\?\.id\)/)
   for (const path of ['components/features/calendar/DayView.tsx','components/features/calendar/ListView.tsx','components/features/calendar/ShiftRegistrationBoard.tsx']) assert.match(read(path),/onRegister\(shift.id, role, segmentId\)/)
   for (const path of ['components/features/calendar/CalendarView.tsx','components/features/calendar/ShiftRegistrationBoard.tsx','components/features/shifts/ShiftDetailModal.tsx']) assert.match(read(path),/shiftRegistrationService.registerForSegment\(segmentId, currentUser.id, role\)/)
+})
+
+
+test('review resolves exact segment timing and occupancy without parent or other-segment substitution', () => {
+  const base = { id:'k1', shift_id:'shift-1', segment_index:1, start_at:'2026-08-28T03:00:00Z', end_at:'2026-08-28T04:00:00Z', required_host_count:2, required_support_count:0, required_technical_count:0, planned_host_names:[], planned_support_names:[], planned_technical_names:[] }
+  const target = shift({ persisted_staffing_segments:[base, {...base,id:'k2',segment_index:2,start_at:'2026-08-28T04:00:00Z',end_at:'2026-08-28T05:00:00Z'}] })
+  const reg = registration({staffing_segment_id:'k1'})
+  const rows = [reg, registration({id:'a',staffing_segment_id:'k1',status:'approved'}), registration({id:'b',staffing_segment_id:'k2',status:'approved'}), registration({id:'c',status:'approved'})]
+  assert.match(reviewAssignmentLabel(target,reg), /K01.*10:00.*11:00/)
+  assert.deepEqual(reviewSegmentCapacity(target,reg,rows), {role:'host',required:2,approved:1,pending:1,remaining:1})
+  assert.equal(reviewAssignmentTime(target,reg)?.endAt.getTime(),Date.parse(base.end_at))
+  assert.equal(reviewAssignmentTime(shift(),reg),undefined)
+  assert.equal(reviewSegmentCapacity(target,registration({staffing_segment_id:'missing'}),rows),undefined)
+  assert.equal(reviewAssignmentLabel(target,registration({staffing_segment_id:'missing'})),'Khung ca chưa xác minh')
 })

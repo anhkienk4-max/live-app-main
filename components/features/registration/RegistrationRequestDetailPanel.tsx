@@ -9,6 +9,7 @@ import {
 import type { Brand, Platform, Shift, ShiftRegistration, User } from '@/lib/types/database.types'
 import { isStaffedRegistration, type ShiftRoleCapacity } from '@/lib/services/dataService'
 import { resolveShiftDateTime } from '@/lib/utils/shiftUtils'
+import { reviewAssignmentLabel, reviewAssignmentTime } from '@/lib/utils/registrationReview'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 
@@ -66,11 +67,12 @@ export function RegistrationRequestDetailPanel({
     return getMonday(targetDate) === getMonday(otherDate)
   })
   const weeklyShiftsCount = userShifts.length
+  const weeklyHoursVerified = userShifts.every(r => Boolean(reviewAssignmentTime(r.shift_id === shift?.id ? shift : allShifts.find(s => s.id === r.shift_id), r)))
   const weeklyHours = userShifts.reduce((total, r) => {
     const thisShift = allShifts.find(s => s.id === r.shift_id)
     if (!thisShift) return total
-    const time = resolveShiftDateTime(thisShift.date, thisShift.start_time, thisShift.end_time, thisShift.timezone)
-    if (time?.valid) {
+    const time = reviewAssignmentTime(r.shift_id === shift?.id ? shift : thisShift, r)
+    if (time) {
       return total + (time.endAt.getTime() - time.startAt.getTime()) / (1000 * 60 * 60)
     }
     return total
@@ -85,7 +87,7 @@ export function RegistrationRequestDetailPanel({
     for (const userReg of userShifts) {
       if (userReg.shift_id === shift.id) continue
       const otherShift = allShifts.find(s => s.id === userReg.shift_id)
-      if (!otherShift || otherShift.date !== shift.date) continue
+      if (!otherShift) continue
       const otherTime = resolveShiftDateTime(otherShift.date, otherShift.start_time, otherShift.end_time, otherShift.timezone)
       if (otherTime?.valid && targetTime.startAt < otherTime.endAt && otherTime.startAt < targetTime.endAt) {
         return {
@@ -113,8 +115,8 @@ export function RegistrationRequestDetailPanel({
   })()
 
   // Role qualification
-  const hasRoleQualification = !applicant?.operational_roles || applicant.operational_roles.includes(registration.operational_role)
-  const isAccountActive = !applicant || (applicant.status === 'active' && (!applicant.account_status || applicant.account_status === 'active'))
+  const hasRoleQualification = Boolean(applicant?.operational_roles?.includes(registration.operational_role))
+  const isAccountActive = Boolean(applicant && applicant.status === 'active' && (!applicant.account_status || applicant.account_status === 'active'))
   const isCapacityFull = capacity ? capacity.approved >= capacity.required : false
 
   // Overall eligibility synthesis
@@ -138,7 +140,7 @@ export function RegistrationRequestDetailPanel({
     {
       title: 'Không trùng lịch với ca phát sóng nào khác',
       status: overlapConflict ? 'fail' : 'pass',
-      note: overlapConflict ? overlapConflict.details : 'Không phát hiện xung đột lịch trực',
+      note: overlapConflict ? overlapConflict.details : 'Chưa phát hiện trong dữ liệu được tải; máy chủ kiểm tra khi duyệt',
     },
     {
       title: `Chỉ tiêu ${registration.operational_role.toUpperCase()} ca trực`,
@@ -196,7 +198,7 @@ export function RegistrationRequestDetailPanel({
         <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-[11px]">
           <div>
             <span className="text-slate-400 block text-[10px]">Tải ca cùng tuần</span>
-            <span className="font-semibold text-slate-800">{weeklyShiftsCount} ca · ~{weeklyHours.toFixed(1)}h</span>
+            <span className="font-semibold text-slate-800">{weeklyShiftsCount} phân công · {weeklyHoursVerified ? `${weeklyHours.toFixed(1)}h dự kiến` : 'Chưa đủ dữ liệu giờ khung'}</span>
           </div>
           <div>
             <span className="text-slate-400 block text-[10px]">Thời điểm gửi</span>
@@ -218,7 +220,7 @@ export function RegistrationRequestDetailPanel({
             <div className="flex min-w-0 items-center gap-2 font-semibold text-slate-900"><ShiftBrandLogo brandId={shift.brand_id} brand={brand} size={28} /><span className="min-w-0 break-words">{shift.title}</span></div>
             <div className="text-slate-600 flex flex-wrap items-center gap-2 text-[10px]">
               <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {shift.date}</span>
-              <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {shift.start_time} – {shift.end_time}</span>
+              <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {reviewAssignmentLabel(shift, registration)}</span>
               {shift.studio && <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {shift.studio}</span>}
             </div>
             {(brand || platform) && (
@@ -244,7 +246,7 @@ export function RegistrationRequestDetailPanel({
         <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
           <span>KẾT QUẢ THẨM ĐỊNH ĐIỀU KIỆN</span>
           {eligibilityStatus === 'pass' ? (
-            <span className="text-[10px] font-bold text-emerald-600">100% ĐẠT</span>
+            <span className="text-[10px] font-bold text-emerald-600">KIỂM TRA SƠ BỘ</span>
           ) : eligibilityStatus === 'warning' ? (
             <span className="text-[10px] font-bold text-amber-600">CẢNH BÁO</span>
           ) : (
@@ -329,7 +331,7 @@ export function RegistrationRequestDetailPanel({
             <Button
               type="button"
               className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs"
-              disabled={!canReview}
+              disabled={!canReview || isCapacityFull}
               onClick={onOpenApprove}
             >
               ✓ Phê duyệt đơn

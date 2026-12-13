@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/components/ui/toast'
+import { reviewAssignmentLabel, reviewAssignmentTime } from '@/lib/utils/registrationReview'
 
 interface RegistrationRejectDialogProps {
   open: boolean
@@ -53,6 +54,7 @@ export function RegistrationRejectDialog({
   }, [open])
 
   if (!registration) return null
+  const targetVerified = Boolean(reviewAssignmentTime(shift, registration)) && registration.status === 'pending'
 
   const applicantName = applicant?.full_name || registration.imported_name || registration.user_id
 
@@ -63,7 +65,7 @@ export function RegistrationRejectDialog({
       return
     }
     setValidationError(null)
-    if (submitting) return
+    if (submitting || !targetVerified) return
     setSubmitting(true)
     setError(null)
 
@@ -125,7 +127,7 @@ export function RegistrationRejectDialog({
               <div className="font-semibold text-slate-900">{shift.title}</div>
               <div className="text-[11px] text-slate-500 flex flex-wrap gap-2">
                 <span>Ngày: {shift.date}</span>
-                <span>Giờ: {shift.start_time} – {shift.end_time}</span>
+                <span>{reviewAssignmentLabel(shift, registration)}</span>
                 {shift.studio && <span>Studio: {shift.studio}</span>}
               </div>
             </div>
@@ -179,7 +181,7 @@ export function RegistrationRejectDialog({
               type="button"
               size="sm"
               onClick={handleReject}
-              disabled={submitting}
+              disabled={submitting || !targetVerified}
               className="bg-rose-600 hover:bg-rose-700 text-white font-semibold"
             >
               {submitting ? (
