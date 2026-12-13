@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "f49bdff13e9d1146405a409ccbfb662840a48aad",
+    "head": "a05b42d005f72f5984e9258abae65ea46a8e2407",
     "origin_main": "7421b944f98ecf0add9cce8b46c6b44c866c1065"
   },
   "hardening": {
@@ -130,12 +130,12 @@
       "roots": {
         "app": 104,
         "components": 202,
-        "lib": 319,
+        "lib": 320,
         "scripts": 216,
-        "supabase": 197,
+        "supabase": 198,
         "tests": 498
       },
-      "total": 1536
+      "total": 1538
     },
     "tests": {
       "files": [
@@ -667,9 +667,10 @@
         "supabase/migrations/20261201120000_rc19_w4_pass_swap_preparing_eligibility.sql",
         "supabase/migrations/20261202073805_rc19_w4_swap_segment_expiry.sql",
         "supabase/migrations/20261206131000_rc19_w4_verified_arrival.sql",
-        "supabase/migrations/20261207081441_rc19_w4_scheduler_expiry_notification.sql"
+        "supabase/migrations/20261207081441_rc19_w4_scheduler_expiry_notification.sql",
+        "supabase/migrations/20261213172533_rc19_singapore_member_read_performance.sql"
       ],
-      "count": 163
+      "count": 164
     }
   },
   "verification": {
@@ -683,5 +684,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-13T22:53:31+07:00"
+  "synced_at": "2026-12-14T01:11:21+07:00"
 }
