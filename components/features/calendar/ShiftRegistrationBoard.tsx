@@ -127,6 +127,7 @@ export function ShiftRegistrationBoard({
   mode: Mode
   defaultDetailTab?: string
 }) {
+  const attendanceOnly = defaultDetailTab === 'attendance'
   const router = useRouter()
   const { currentUser, loading: userLoading } = useCurrentUser()
   const { language, t } = useTranslation()
@@ -166,11 +167,12 @@ export function ShiftRegistrationBoard({
   const queryFilters = JSON.stringify({
     search: filters.search, brandIds: filters.brandIds, platformIds: filters.platformIds,
     campaignIds: filters.campaignIds, studios: filters.studios, roles: filters.roles,
-    registrationStatuses: filters.registrationStatuses, from: timeScope.from, to: timeScope.to,
+    registrationStatuses: attendanceOnly ? ['approved', 'manually_assigned'] : filters.registrationStatuses, from: timeScope.from, to: timeScope.to,
   } satisfies ListFilters)
   const identity = currentUser ? currentUser.id + ':' + (currentUser.system_permission ?? currentUser.role) : ''
   const requestKey = identity + ':' + mode + ':' + page + ':' + pageSize + ':' + pendingPage + ':' + queryFilters
   const [loadedKey, setLoadedKey] = React.useState('')
+  const [referenceIdentity, setReferenceIdentity] = React.useState('')
   const boardRoot = React.useRef<HTMLDivElement>(null)
   const previousRequestKey = React.useRef(requestKey)
   React.useEffect(() => {
@@ -189,7 +191,7 @@ export function ShiftRegistrationBoard({
   const [busyId, setBusyId] = React.useState<string | null>(null)
   const [removalTarget, setRemovalTarget] = React.useState<{ registration: ShiftRegistration; kind: 'cancel' | 'unassign' } | null>(null)
   const viewValue = params.get(mode + '_view')
-  const viewMode: ViewMode = viewValue === 'table' || viewValue === 'card' || viewValue === 'calendar' ? viewValue : 'compact'
+  const viewMode: ViewMode = attendanceOnly ? 'compact' : viewValue === 'table' || viewValue === 'card' || viewValue === 'calendar' ? viewValue : 'compact'
   const calendarMonth = React.useMemo(() => {
     const match = calendarMonthValue?.match(/^(\d{4})-(0[1-9]|1[0-2])$/)
     return match ? new Date(Number(match[1]), Number(match[2]) - 1, 1) : startOfMonth(new Date(currentTime))
@@ -252,10 +254,11 @@ export function ShiftRegistrationBoard({
       setPlatforms(loadedPlatforms)
       setCampaigns(loadedCampaigns)
       setUsers(loadedUsers)
+      setReferenceIdentity(identity)
     } catch (error) {
       if (isActive() && version === referenceVersion.current) setLoadError(error)
     }
-  }, [currentUser, isActive])
+  }, [currentUser, identity, isActive])
 
   const loadRegistrationOperationalData = React.useCallback((signal?: AbortSignal) => {
     const loadVersion = nextVersion()
@@ -403,8 +406,8 @@ export function ShiftRegistrationBoard({
   const visibleShifts = shifts
   const visibleMyEntries = React.useMemo(() => selectMyShiftEntries({
     shifts, registrations, userId: currentUser?.id || '',
-    filters: { date: '', brand: [], platform: [], campaign: [], role: filters.roles, registrationStatus: filters.registrationStatuses },
-  }), [currentUser?.id, filters.registrationStatuses, filters.roles, registrations, shifts])
+    filters: { date: '', brand: [], platform: [], campaign: [], role: filters.roles, registrationStatus: attendanceOnly ? ['approved', 'manually_assigned'] : filters.registrationStatuses },
+  }), [attendanceOnly, currentUser?.id, filters.registrationStatuses, filters.roles, registrations, shifts])
 
   const activeFilterCount = [
     filters.brandIds,
@@ -425,9 +428,27 @@ export function ShiftRegistrationBoard({
   if (userLoading || !currentUser) return <div data-route-readiness="pending"><ContentSkeleton /></div>
 
   return (
-    <div ref={boardRoot} className="space-y-4" data-route-readiness={loadError ? 'error' : loadedKey !== requestKey ? 'pending' : 'ready'}>
+    <div ref={boardRoot} className="space-y-4" data-route-readiness={loadError || (viewMode === 'calendar' && calendarError) ? 'error' : loading || referenceIdentity !== identity || loadedKey !== requestKey || (viewMode === 'calendar' && calendarLoading) ? 'pending' : 'ready'}>
       <CalendarExportDialog open={exportOpen} onOpenChange={setExportOpen} shiftId={exportShiftId ?? undefined} selectedIds={exportShiftId ? [exportShiftId] : []} filters={JSON.parse(queryFilters)} listScope={mode} />
       {!!loadError && <PageLoadError error={loadError} onRetry={() => { setLoading(true); void loadData() }} />}
+      {attendanceOnly ? (
+        <div className="space-y-3" data-testid="attendance-workspace">
+          <div className="flex items-center gap-2">
+            <Input aria-label={t('searchShifts')} placeholder={t('searchShifts')} value={filters.search} onChange={event => setFilters(value => ({ ...value, search: event.target.value }))} />
+            <Button variant="outline" onClick={() => setFilters(initialFilters)}>{t('resetFilters')}</Button>
+          </div>
+          {!loadError && (loadedKey !== requestKey || referenceIdentity !== identity || loading ? <ContentSkeleton /> : <>
+            {visibleMyEntries.length === 0 ? <Card><CardContent className="py-8 text-center text-muted-foreground">{language === 'en' ? 'No assigned shifts to check attendance for.' : 'Không có ca đã phân công để chấm công.'}</CardContent></Card> :
+              <div className="space-y-2">{visibleMyEntries.map(({ shift, registrations: assignments }) => (
+                <Card key={shift.id} data-testid={`attendance-shift-${shift.id}`}><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+                  <div className="min-w-0"><p className="font-semibold">{shift.title || brandName(brands, shift.brand_id)}</p><p className="text-sm text-muted-foreground">{shift.date} · {formatShiftTimeRange(shift)} · {platformName(platforms, shift.platform_id)}</p><p className="text-xs text-muted-foreground">{[...new Set(assignments.map(item => t(item.operational_role)))].join(', ')}</p></div>
+                  <Button onClick={() => handleOpenDetail(shift, 'attendance')}><Camera className="mr-2 h-4 w-4" />{language === 'en' ? 'Check in / out' : 'Check-in / Check-out'}</Button>
+                </CardContent></Card>
+              ))}</div>}
+            <HistoryPagination page={page} pageSize={pageSize} total={total} onPageChange={pagination.setPage} onPageSizeChange={pagination.setPageSize} />
+          </>)}
+        </div>
+      ) : <>
       <Card className="border-none bg-background p-2 shadow-sm sm:p-3">
         <CardContent className="space-y-4 p-0">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -705,6 +726,7 @@ export function ShiftRegistrationBoard({
         </div>
       )}
       {viewMode !== 'calendar' && <HistoryPagination page={page} pageSize={pageSize} total={total} onPageChange={pagination.setPage} onPageSizeChange={pagination.setPageSize} />}
+      </>}
       </>}
       {detailShift && loadedKey === requestKey && (
         <ShiftDetailModal

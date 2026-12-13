@@ -97,10 +97,27 @@ test('Open and My Shifts share shift filters but keep mode-specific status rules
   const source = readFileSync(resolve(process.cwd(), 'components/features/calendar/ShiftRegistrationBoard.tsx'), 'utf8')
   assert.match(source, /shiftService\.getRegistrationPage\(mode, \{ page, pageSize, pendingPage, filters: JSON\.parse\(queryFilters\) \}/)
   assert.doesNotMatch(source, /shiftService\.getAll\(\)|shiftRegistrationService\.getAll\(\)/)
-  assert.match(source, /selectMyShiftEntries\([\s\S]{0,400}registrationStatus: filters\.registrationStatuses/)
+  assert.match(source, /selectMyShiftEntries\([\s\S]{0,400}registrationStatus: attendanceOnly \? \['approved', 'manually_assigned'\] : filters\.registrationStatuses/)
   assert.match(source, /mode === 'mine' && \([\s\S]{0,800}testId="registration-status-filter"/)
   assert.doesNotMatch(source, /testId="registration-shift-status-filter"/)
   for (const testId of ['registration-brand-filter', 'registration-platform-filter', 'registration-campaign-filter', 'registration-time-filter', 'registration-studio-filter', 'registration-role-filter']) {
     assert.match(source, new RegExp(`(?:testId|data-testid)="${testId}"`))
   }
+})
+
+test('repeated registration IDs render once without merging distinct assignments', () => {
+  const shift = makeShift('shift', '2026-08-29', '11:00')
+  const first = makeRegistration('reg-a', shift.id, 'host', 'approved')
+  const second = makeRegistration('reg-b', shift.id, 'host', 'approved')
+  const entries = selectMyShiftEntries({ shifts: [shift, shift], registrations: [first, first, second], userId: 'member', filters })
+  assert.equal(entries.length, 1)
+  assert.deepEqual(entries[0].registrations.map(item => item.id), ['reg-a', 'reg-b'])
+})
+
+test('Attendance presents approved assignments as a check-in workspace, not the My Shifts management list', () => {
+  const source = fromSource('components/features/calendar/ShiftRegistrationBoard.tsx')
+  assert.match(source, /const attendanceOnly = defaultDetailTab === 'attendance'/)
+  assert.match(source, /registrationStatuses: attendanceOnly \? \['approved', 'manually_assigned'\]/)
+  assert.match(source, /data-testid="attendance-workspace"/)
+  assert.match(source, /handleOpenDetail\(shift, 'attendance'\)/)
 })
