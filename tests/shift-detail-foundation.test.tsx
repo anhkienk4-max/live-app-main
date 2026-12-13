@@ -166,3 +166,31 @@ test('Calendar, Day Sessions, Shift List, compact and table surfaces share the c
   assert.match(registrationBoard, /open-shift-detail-table-/)
   assert.doesNotMatch(registrationBoard, /onManage=\{\(\) => changeViewMode\('card'\)\}/)
 })
+
+
+test('Calendar child dialogs retain parent date, group, preview and list state', () => {
+  const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
+  const calendar = read('components/features/calendar/CalendarView.tsx')
+  const week = read('components/features/calendar/WeekView.tsx')
+  const overflow = read('components/features/calendar/CalendarOverflowDialog.tsx')
+  assert.match(calendar, /open=\{!!selectedDay && !shiftChildOpen\}/)
+  assert.match(calendar, /open=\{!!previewShift && !selectedShift && !editingShift\}/)
+  assert.match(calendar, /onViewShift=\{setPreviewShift\}/)
+  assert.match(week, /open=\{!!activeOverflowBadge && !childOpen\}/)
+  assert.match(week, /open=\{!!detailDay && !childOpen\}/)
+  assert.match(week, /onShiftClick=\{onShiftClick\}/)
+  assert.match(overflow, /CalendarOverflowDialogState key=\{props.badge.id\}/)
+  assert.match(overflow, /scrollTop = listScroll.current/)
+  assert.doesNotMatch(overflow, /onOpenChange\(false\)/)
+})
+
+test('Overflow and preview use canonical role capacity and separate imported labels', () => {
+  for (const path of ['components/features/calendar/CalendarOverflowDialog.tsx', 'components/features/shifts/ShiftPreviewDrawer.tsx']) {
+    const source = readFileSync(join(process.cwd(), path), 'utf8')
+    assert.match(source, /getShiftRoleCapacities\(shift, shiftRegistrations\)/)
+    assert.match(source, /resolveStaffingLabelsForRole\(shift, shiftRegistrations, users, capacity.role, t\)/)
+    assert.match(source, /label.isImportedOnly/)
+    assert.match(source, /capacity.pending/)
+    assert.match(source, /capacity.remaining/)
+  }
+})

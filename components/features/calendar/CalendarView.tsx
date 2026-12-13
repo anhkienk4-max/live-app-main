@@ -279,6 +279,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
   const [previewShift, setPreviewShift] = React.useState<Shift | null>(null)
   const [selectedDay, setSelectedDay] = React.useState<Date | null>(null)
   const [editingShift, setEditingShift] = React.useState<Shift | null>(null)
+  const shiftChildOpen = Boolean(previewShift || selectedShift || editingShift)
   const [showFilters, setShowFilters] = React.useState(false)
   const [draftFilters, setDraftFilters] = React.useState<CalendarFilterState>(DEFAULT_CALENDAR_FILTERS)
   const [draftTime, setDraftTime] = React.useState<CalendarFilterState['time']>('all')
@@ -979,7 +980,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
             <MonthView compact complete={windowComplete} currentDate={currentDate} shifts={filteredShifts} brands={brands} platforms={platforms} registrations={registrations} onDayClick={setSelectedDay} />
           </section>
         </>}
-        {view === 'week' && <div className="w-full"><WeekView fullOnMobile={mobileFullCalendar} currentDate={currentDate} shifts={filteredShifts} brands={brands} platforms={platforms} users={users} registrations={registrations} onShiftClick={setPreviewShift} onEditShift={setEditingShift} hasActiveFilters={hasActiveFilters} currentUser={currentUser} onClearFilters={clearFilters} onCreateShift={() => setShowForm(true)} /></div>}
+        {view === 'week' && <div className="w-full"><WeekView childOpen={shiftChildOpen} fullOnMobile={mobileFullCalendar} currentDate={currentDate} shifts={filteredShifts} brands={brands} platforms={platforms} users={users} registrations={registrations} onShiftClick={setPreviewShift} onEditShift={setEditingShift} hasActiveFilters={hasActiveFilters} currentUser={currentUser} onClearFilters={clearFilters} onCreateShift={() => setShowForm(true)} /></div>}
         {view === 'day' && <DayView currentDate={currentDate} shifts={filteredShifts} allShifts={shifts} onRegister={registerForShift} registrations={registrations} currentUser={currentUser} brands={brands} platforms={platforms} users={users} onShiftClick={setPreviewShift} hasActiveFilters={hasActiveFilters} onClearFilters={clearFilters} onCreateShift={() => setShowForm(true)} />}
         {view === 'list' && (
           <ListView
@@ -1033,14 +1034,17 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
           onSuccess={async (updatedShift) => {
             await loadData()
             setEditingShift(null)
-            if (updatedShift) setSelectedShift({ ...updatedShift })
+            if (updatedShift) {
+              setSelectedShift({ ...updatedShift })
+              setPreviewShift(current => current?.id === updatedShift.id ? updatedShift : current)
+            }
           }}
         />
       )}
 
       <DaySessionsDialog
         key={selectedDay ? format(selectedDay, 'yyyy-MM-dd') : 'closed'}
-        open={!!selectedDay}
+        open={!!selectedDay && !shiftChildOpen}
         date={selectedDay}
         shifts={filteredShifts}
         allShifts={shifts}
@@ -1053,14 +1057,8 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
         reportsReady={reportsReady}
         currentUser={currentUser}
         onOpenChange={(open) => !open && setSelectedDay(null)}
-        onViewShift={(shift) => {
-          setSelectedDay(null)
-          setPreviewShift(shift)
-        }}
-        onEditShift={(shift) => {
-          setSelectedDay(null)
-          setEditingShift(shift)
-        }}
+        onViewShift={setPreviewShift}
+        onEditShift={setEditingShift}
         onChanged={loadData}
       />
 
@@ -1114,7 +1112,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
 
       {previewShift && (
         <ShiftPreviewDrawer
-          open={!!previewShift}
+          open={!!previewShift && !selectedShift && !editingShift}
           onOpenChange={(open) => !open && setPreviewShift(null)}
           shift={previewShift}
           brands={brands}
@@ -1122,7 +1120,6 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
           registrations={registrations}
           users={users}
           onViewFullShift={(shift) => {
-            setPreviewShift(null)
             handleSelectShift(shift)
           }}
           onPrimaryAction={undefined}
@@ -1131,7 +1128,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
 
       {selectedShift && (
         <ShiftDetailModal
-          open={!!selectedShift}
+          open={!!selectedShift && !editingShift}
           initialTab={params.get('shift_tab') || undefined}
           onOpenChange={(open) => !open && handleSelectShift(null)}
           shift={selectedShift}
@@ -1145,21 +1142,25 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
           onUpdate={(updatedShift?: Shift) => {
             void (async () => {
               if (updatedShift) {
-                setSelectedShift(updatedShift)
+                setSelectedShift(current => current?.id === updatedShift.id ? updatedShift : current)
+                setPreviewShift(current => current?.id === updatedShift.id ? updatedShift : current)
                 await loadData()
               } else {
                 await loadData()
                 const refreshedShift = await shiftService.getById(selectedShift.id)
-                if (refreshedShift) setSelectedShift({ ...refreshedShift })
+                if (refreshedShift) {
+                  setSelectedShift(current => current?.id === refreshedShift.id ? { ...refreshedShift } : current)
+                  setPreviewShift(current => current?.id === refreshedShift.id ? refreshedShift : current)
+                }
               }
             })()
           }}
           onEdit={() => {
             setEditingShift(selectedShift)
-            handleSelectShift(null)
           }}
           onDelete={() => {
             loadData()
+            setPreviewShift(null)
             handleSelectShift(null)
           }}
         />
