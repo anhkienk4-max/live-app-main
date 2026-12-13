@@ -301,7 +301,7 @@ export function StaffingWorkspace() {
     } finally {
       if (isCurrent(request)) setLoading(false)
     }
-  }, [encodedFilters, navigate, page, pageSize, identity, next, isCurrent, queryKey])
+  }, [encodedFilters, navigate, page, pageSize, identity, next, isCurrent, queryKey, setLoadedIdentity, setLoadedQueryKey])
 
   useShiftChangeRefresh(load)
 

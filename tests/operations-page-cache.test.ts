@@ -174,7 +174,7 @@ test('RC19 #71 every usePagedList render goes through verified actor cache reads
   // passing the stillSameActor guard. Only readCachedListPage may return them.
   assert.doesNotMatch(hook, /\breadPageCache\b/)
   assert.doesNotMatch(hook, /\bpageCacheKey\b/)
-  assert.match(hook, /readCachedListPage\(service, identity, prefix, currentQuery, controller\.signal, stillSameActor\)/)
+  assert.match(hook, /withReadDeadline\(signal => readCachedListPage\(service, identity, prefix, currentQuery, signal, stillSameActor\), 30_000, controller\.signal\)/)
   assert.match(hook, /const result = active \? state\.result : undefined/)
   assert.match(hook, /if \(request !== version\.current \|\| controller\.signal\.aborted\) return/)
 })
