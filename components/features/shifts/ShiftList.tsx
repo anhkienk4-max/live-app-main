@@ -39,7 +39,7 @@ import { ContentSkeleton } from '@/components/ui/content-skeleton'
 import { withReadDeadline } from '@/lib/services/boundedReadQueue'
 import { resolveStaffingLabelsForRole } from '@/lib/utils/staffingResolver'
 import { invalidShiftListEntityFilters, readShiftListUrlState, shiftListUrlValues, type ShiftListUrlState } from '@/lib/utils/shiftListUrlState'
-import type { ListQuery } from '@/lib/services/operationsPageService'
+import type { ListPage, ListQuery } from '@/lib/services/operationsPageService'
 import type { ShiftDateWindow } from '@/lib/utils/shiftDateWindow'
 
 const statusVariants: Record<string, 'default' | 'secondary' | 'destructive'> = {
@@ -113,7 +113,7 @@ export function ShiftList() {
   const [pendingBulkStatus, setPendingBulkStatus] = React.useState<'scheduled' | 'completed' | null>(null)
   const [isBulkUpdating, setIsBulkUpdating] = React.useState(false)
   const [loadError, setLoadError] = React.useState<unknown>(null)
-  const [registrationResult, setRegistrationResult] = React.useState<{ key: string; rows: ShiftRegistration[]; error?: unknown } | null>(null)
+  const [registrationResult, setRegistrationResult] = React.useState<{ key: string; page: ListPage<Shift>; rows: ShiftRegistration[]; error?: unknown } | null>(null)
   const [referenceRevision, retryReferences] = React.useReducer((value: number) => value + 1, 0)
   
   const [editingShift, setEditingShift] = React.useState<Shift | null>(null)
@@ -169,7 +169,7 @@ export function ShiftList() {
   const { items: shifts, loading } = list
   const pageIds = shifts.map(shift => shift.id).join(',')
   const registrationKey = JSON.stringify([selectionScope, pageIds, referenceRevision])
-  const currentRegistrations = registrationResult?.key === registrationKey ? registrationResult : null
+  const currentRegistrations = registrationResult?.key === registrationKey && registrationResult.page === list.result ? registrationResult : null
   const registrations = pageIds ? currentRegistrations?.rows ?? [] : []
   const registrationError = currentRegistrations?.error
   const sortedShifts = shifts
@@ -223,10 +223,11 @@ export function ShiftList() {
   }
   React.useEffect(() => {
     if (!pageIds || !referenceKey || !list.result) return
+    const pageResult = list.result
     const controller = new AbortController()
     void withReadDeadline(() => shiftRegistrationService.getForShifts(pageIds.split(',')), 30_000, controller.signal)
-      .then(rows => { if (!controller.signal.aborted) setRegistrationResult({ key: registrationKey, rows }) })
-      .catch(error => { if (!controller.signal.aborted) setRegistrationResult({ key: registrationKey, rows: [], error }) })
+      .then(rows => { if (!controller.signal.aborted) setRegistrationResult({ key: registrationKey, page: pageResult, rows }) })
+      .catch(error => { if (!controller.signal.aborted) setRegistrationResult({ key: registrationKey, page: pageResult, rows: [], error }) })
     return () => controller.abort()
   }, [pageIds, referenceKey, registrationKey, list.result])
   const clearSelection = () => { setSelectedIds(new Set()); setShowBulkActions(false) }

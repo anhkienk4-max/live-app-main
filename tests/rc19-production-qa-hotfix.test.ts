@@ -147,3 +147,19 @@ test('Platform mutations refresh the paged platform list as well as related data
   const source = fromSource('components/features/platforms/PlatformList.tsx')
   assert.equal((source.match(/await Promise\.all\(\[loadData\(\), list\.reload\(\)\]\)/g) ?? []).length, 2)
 })
+
+test('directory pages do not reveal incomplete reference data', () => {
+  for (const file of ['brands/BrandList', 'campaigns/CampaignList', 'platforms/PlatformList']) {
+    const source = fromSource('components/features/' + file + '.tsx')
+    assert.match(source, /loadedReferenceKey !== referenceKey\) return <ContentSkeleton/)
+    assert.match(source, /request !== referenceVersion\.current/)
+    assert.match(source, /withReadDeadline\(\(\) => Promise\.all/)
+  }
+  const catalog = fromSource('components/features/brand-catalog/BrandCatalogWorkspace.tsx')
+  assert.match(catalog, /if \(!catalog\) return <ContentSkeleton/)
+  assert.match(catalog, /request === catalogReadVersion\.current/)
+})
+test('cached paged reads are bounded through the actor verification and shift registrations match the exact page result', () => {
+  assert.match(fromSource('lib/hooks/usePagedList.ts'), /withReadDeadline\(signal => readCachedListPage/)
+  assert.match(fromSource('components/features/shifts/ShiftList.tsx'), /registrationResult\.page === list\.result/)
+})

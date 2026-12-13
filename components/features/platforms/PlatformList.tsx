@@ -21,6 +21,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
 import { PageLoadError } from '@/components/ui/page-load-error'
+import { withReadDeadline } from '@/lib/services/boundedReadQueue'
+import { operationalReferenceIdentity } from '@/lib/services/operationalReferences'
 import { ScopedResourceLinks } from '@/components/features/storage/ScopedResourceLinks'
 
 const list = (value?: string[]) => value?.join('\n') || ''
@@ -43,6 +45,9 @@ const formFor = (platform?: Platform | null) => ({
 
 export function PlatformList() {
   const { currentUser } = useCurrentUser()
+  const referenceKey = currentUser ? operationalReferenceIdentity(currentUser) : ''
+  const [loadedReferenceKey, setLoadedReferenceKey] = React.useState('')
+  const referenceVersion = React.useRef(0)
   const { t } = useTranslation()
   const { toast } = useToast()
   const [search, setSearch] = React.useState('')
@@ -59,18 +64,24 @@ export function PlatformList() {
   const [loadError, setLoadError] = React.useState<unknown>(null)
   const [saving, setSaving] = React.useState(false)
 
-  const loadData = React.useCallback(async () => {
+  const loadData = React.useCallback(async (signal?: AbortSignal) => {
+    if (!referenceKey || signal?.aborted) return
+    const request = ++referenceVersion.current
+    setLoadedReferenceKey('')
     setLoadError(null)
     try {
-      const [loadedCampaigns, loadedBrands, loadedUsers] = await Promise.all([campaignService.getAll(), brandService.getAll(), userService.getAll()])
+      const [loadedCampaigns, loadedBrands, loadedUsers] = await withReadDeadline(() => Promise.all([campaignService.getAll(), brandService.getAll(), userService.getAll()]), 30_000, signal)
+      if (signal?.aborted || request !== referenceVersion.current) return
       setCampaigns(loadedCampaigns); setBrands(loadedBrands); setUsers(loadedUsers)
+      setLoadedReferenceKey(referenceKey)
     } catch (error) {
-      setLoadError(error)
+      if (!signal?.aborted && request === referenceVersion.current) setLoadError(error)
     }
-  }, [])
+  }, [referenceKey])
   React.useEffect(() => {
-    const frame = requestAnimationFrame(() => { void loadData() })
-    return () => cancelAnimationFrame(frame)
+    const controller = new AbortController()
+    const frame = requestAnimationFrame(() => { void loadData(controller.signal) })
+    return () => { cancelAnimationFrame(frame); controller.abort(); referenceVersion.current++ }
   }, [loadData])
   const canManage = Boolean(currentUser && hasPermission(currentUser, 'platforms.manage'))
   const openForm = (platform?: Platform | null) => { setSelected(platform || null); setForm(formFor(platform)); setFormOpen(true) }
@@ -122,7 +133,7 @@ export function PlatformList() {
   ]
 
   if (loadError || list.error) return <PageLoadError error={loadError || list.error} onRetry={() => { void loadData(); void list.reload() }} />
-  if (loading) return <ContentSkeleton />
+  if (loading || !referenceKey || loadedReferenceKey !== referenceKey) return <ContentSkeleton />
   return <>
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-xl font-semibold">{t('platformKnowledge')}</h1><p className="mt-1 text-muted-foreground">{t('credentialsSafe')}</p></div>{canManage && <Button onClick={() => openForm()}><Plus className="mr-2 h-4 w-4" />{t('create')} {t('platform')}</Button>}</div>
     <DataTable data={platforms} columns={columns} pagination={{ loading: list.refreshing, page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: list.setPage, onPageSizeChange: list.setPageSize }} search={search} onSearch={value => { setSearch(value); list.reset() }} searchPlaceholder={`${t('search')} ${t('platforms')}`} />

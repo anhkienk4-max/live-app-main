@@ -30,6 +30,8 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { PageLoadError } from '@/components/ui/page-load-error'
+import { ContentSkeleton } from '@/components/ui/content-skeleton'
+import { withReadDeadline } from '@/lib/services/boundedReadQueue'
 import { BrandKnowledgeProvenanceCard } from '@/components/features/brand-catalog/BrandKnowledgeProvenanceCard'
 import { BrandLogo } from '@/components/features/brands/BrandLogo'
 import type {
@@ -256,6 +258,7 @@ export function BrandCatalogWorkspace() {
   const isAdmin = !!currentUser && resolveSystemPermission(currentUser) === 'admin'
 
   const [catalog, setCatalog] = React.useState<Catalog | null>(null)
+  const catalogReadVersion = React.useRef(0)
   const [brandId, setBrandId] = React.useState(() => searchParams.get('brand_id') ?? '')
   const [query, setQuery] = React.useState(() => searchParams.get('q') ?? '')
   const [categoryFilter, setCategoryFilter] = React.useState('')
@@ -322,24 +325,30 @@ export function BrandCatalogWorkspace() {
     return () => window.removeEventListener('popstate', syncHistory)
   }, [])
 
-  const load = React.useCallback(async () => {
+  const load = React.useCallback(async (caller?: AbortSignal) => {
+    if (caller?.aborted) return
+    const request = ++catalogReadVersion.current
     setError('')
     try {
       const params = new URLSearchParams()
       if (brandId) params.set('brand_id', brandId)
       if (query) params.set('q', query)
-      const response = await fetch('/api/brand-catalog?' + params.toString(), { cache: 'no-store' })
-      const result = await response.json()
-      if (!response.ok || result.ok !== true) throw new Error(result.error ?? 'Unable to load catalog')
-      setCatalog(result as Catalog)
+      const result = await withReadDeadline(async signal => {
+        const response = await fetch('/api/brand-catalog?' + params.toString(), { cache: 'no-store', signal })
+        const body = await response.json()
+        if (!response.ok || body.ok !== true) throw new Error(body.error ?? 'Unable to load catalog')
+        return body as Catalog
+      }, 30_000, caller)
+      if (!caller?.aborted && request === catalogReadVersion.current) setCatalog(result)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to load catalog')
+      if (!caller?.aborted && request === catalogReadVersion.current) setError(e instanceof Error ? e.message : 'Unable to load catalog')
     }
   }, [brandId, query])
 
   React.useEffect(() => {
-    const frame = requestAnimationFrame(() => { void load() })
-    return () => cancelAnimationFrame(frame)
+    const controller = new AbortController()
+    const frame = requestAnimationFrame(() => { void load(controller.signal) })
+    return () => { cancelAnimationFrame(frame); controller.abort(); catalogReadVersion.current++ }
   }, [load])
 
   async function mutate(body: Record<string, unknown>) {
@@ -386,6 +395,8 @@ export function BrandCatalogWorkspace() {
     }
     return <PageLoadError error={error} onRetry={() => void load()} />
   }
+
+  if (!catalog) return <ContentSkeleton />
 
   const brands = catalog?.brands ?? []
   const campaigns = catalog?.campaigns ?? []

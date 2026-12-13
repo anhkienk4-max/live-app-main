@@ -24,6 +24,8 @@ import { useToast } from '@/components/ui/toast'
 import { ContentSkeleton } from '@/components/ui/content-skeleton'
 import { usePagedList } from '@/lib/hooks/usePagedList'
 import { PageLoadError } from '@/components/ui/page-load-error'
+import { withReadDeadline } from '@/lib/services/boundedReadQueue'
+import { operationalReferenceIdentity } from '@/lib/services/operationalReferences'
 import { ScopedResourceLinks } from '@/components/features/storage/ScopedResourceLinks'
 
 type CampaignForm = { name: string; brand_id: string; start_date: string; end_date: string; type: string; notes: string; campaign_url: string; website_title: string; website_preview_image: string; website_embed_enabled: boolean; platform_source: string; status: CampaignStatus; owner_id: string }
@@ -35,6 +37,9 @@ const formFor = (campaign?: Campaign | null): CampaignForm => campaign ? {
 
 export function CampaignList() {
   const { currentUser } = useCurrentUser()
+  const referenceKey = currentUser ? operationalReferenceIdentity(currentUser) : ''
+  const [loadedReferenceKey, setLoadedReferenceKey] = React.useState('')
+  const referenceVersion = React.useRef(0)
   const { t } = useTranslation()
   const { toast } = useToast()
   const fileRef = React.useRef<HTMLInputElement>(null)
@@ -58,20 +63,26 @@ export function CampaignList() {
   const [loadError, setLoadError] = React.useState<unknown>(null)
   const [saving, setSaving] = React.useState(false)
 
-  const loadData = React.useCallback(async () => {
+  const loadData = React.useCallback(async (signal?: AbortSignal) => {
+    if (!referenceKey || signal?.aborted) return
+    const request = ++referenceVersion.current
+    setLoadedReferenceKey('')
     setLoadError(null)
     try {
-      const [loadedBrands, loadedPlatforms, loadedUsers] = await Promise.all([
+      const [loadedBrands, loadedPlatforms, loadedUsers] = await withReadDeadline(() => Promise.all([
         brandService.getAll(), platformService.getAll(), userService.getAll(),
-      ])
+      ]), 30_000, signal)
+      if (signal?.aborted || request !== referenceVersion.current) return
       setBrands(loadedBrands); setPlatforms(loadedPlatforms); setUsers(loadedUsers)
+      setLoadedReferenceKey(referenceKey)
     } catch (error) {
-      setLoadError(error)
+      if (!signal?.aborted && request === referenceVersion.current) setLoadError(error)
     }
-  }, [])
+  }, [referenceKey])
   React.useEffect(() => {
-    const frame = window.requestAnimationFrame(() => { void loadData() })
-    return () => window.cancelAnimationFrame(frame)
+    const controller = new AbortController()
+    const frame = requestAnimationFrame(() => { void loadData(controller.signal) })
+    return () => { cancelAnimationFrame(frame); controller.abort(); referenceVersion.current++ }
   }, [loadData])
   const refreshCampaigns = list.reload
   const canManage = Boolean(currentUser && hasPermission(currentUser, 'campaigns.manage'))
@@ -214,7 +225,7 @@ export function CampaignList() {
   ]
 
   if (loadError || list.error) return <PageLoadError error={loadError || list.error} onRetry={() => { void loadData(); void list.reload() }} />
-  if (loading) return <ContentSkeleton />
+  if (loading || !referenceKey || loadedReferenceKey !== referenceKey) return <ContentSkeleton />
   return <>
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-xl font-semibold">{t('campaigns')}</h1><p className="mt-1 text-muted-foreground">{t('campaignPreviewHelp')}</p></div>{canManage && <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => fileRef.current?.click()}><FileSpreadsheet className="mr-2 h-4 w-4" />{t('importExcel')}</Button><input ref={fileRef} className="sr-only" type="file" accept=".xlsx,.xls" onChange={parseImport} /><Button onClick={() => openForm()}><Plus className="mr-2 h-4 w-4" />{t('create')} {t('campaign')}</Button></div>}</div>
     <DataTable data={campaigns} columns={columns} pagination={{ loading: list.refreshing, page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: list.setPage, onPageSizeChange: list.setPageSize }} search={search} onSearch={value => { setSearch(value); list.reset() }} searchPlaceholder={`${t('search')} ${t('campaigns')}`} />
