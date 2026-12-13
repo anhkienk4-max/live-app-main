@@ -40,10 +40,17 @@ test('operational refreshes ignore stale responses and unmounted boards', () => 
   assert.match(board, /const loadState = state\.current[\s\S]*loadState\.active = true[\s\S]*loadState\.active = false/)
 })
 
-test('role dialog opening is local and registration has no network side effect until submit', () => {
-  assert.doesNotMatch(actions, /shiftRegistrationService\./)
+test('role dialog opens immediately, reads only selected shift context and never mutates before confirmation', () => {
   assert.match(actions, /<DialogTrigger/)
-  assert.match(actions, /await runEligibleRegistration\(state, onRegister\)/)
+  assert.match(actions, /if \(!roleDialogOpen \|\| !currentUser\?\.id/)
+  assert.match(actions, /withReadDeadline\(\(\) => Promise\.all\(\[/)
+  const serviceCalls = [...actions.matchAll(/shiftRegistrationService\.(\w+)\(/g)].map(match => match[1])
+  assert.deepEqual(serviceCalls, ['getSegmentsForShift', 'getForShift'])
+  assert.match(actions, /return \(\) => controller.abort\(\)/)
+  assert.match(actions, /await runEligibleRegistration\(state, selectedRole => onRegister\(selectedRole, state.segment\?\.id\)\)/)
+  assert.match(actions, /if \(busyRole \|\| disabled \|\| state.state !== 'eligible' \|\| !segmentReadReady/)
+  assert.match(actions, /onClick=\{\(\) => \{ if \(confirmRole\) void runRegister\(confirmRole\) \}\}/)
+  assert.doesNotMatch(actions, /onAnimationEnd|onTransitionEnd/)
 })
 
 test('registration tabs mount lazily and stop fetching when inactive', () => {
