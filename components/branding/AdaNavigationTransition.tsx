@@ -18,7 +18,6 @@ function routeHasTerminalState(): boolean {
     '[data-testid="page-load-error"]',
     '[data-testid*="alert" i]',
     '.ada-page-load-error',
-    '[data-testid="admin-workspace-gate"]',
   ].join(', ')
   return Boolean(content.querySelector(terminalSelector))
 }
@@ -35,9 +34,15 @@ function routeContentIsLoading(): boolean {
     '[data-testid="notifications-loading-shell"]',
     '[data-testid="profile-loading-shell"]',
     '[data-testid="settings-loading-shell"]',
+    '[data-testid="analytics-loading-shell"]',
+    '[data-testid="swaps-loading-shell"]',
+    '[data-testid="staff-initial-loading"]',
+    '[data-testid="operational-file-workspace-loading"]',
+    '[data-testid="storage-setup-loading"]',
     '#route-loading-indicator',
   ].join(', ')
-  return main.matches(fullRouteLoadingSelector) || Boolean(main.querySelector(fullRouteLoadingSelector))
+  const active = (element: Element) => !element.closest('[hidden], [data-slot="tabs-content"][data-hidden]')
+  return (main.matches(fullRouteLoadingSelector) && active(main)) || [...main.querySelectorAll(fullRouteLoadingSelector)].some(active)
 }
 
 function routeIsReady(pathname: string): boolean {
@@ -53,9 +58,9 @@ function routeIsReady(pathname: string): boolean {
     .map(element => element.dataset.routeReadiness)
   if (states.includes('error')) return true
   if (states.includes('pending')) return false
+  if (routeContentIsLoading()) return false
   if (states.includes('ready')) return true
   if (routeHasTerminalState()) return true
-  if (routeContentIsLoading()) return false
   return !EXPLICIT_READINESS_PATHS.has(pathname)
 }
 
@@ -147,7 +152,7 @@ export function AdaNavigationTransition({ children }: { children: ReactNode }): 
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['aria-busy', 'class', 'data-route-readiness', 'data-testid', 'role'],
+      attributeFilter: ['aria-busy', 'class', 'data-route-readiness', 'data-route-loading', 'data-calendar-active-tab', 'hidden', 'data-hidden', 'data-testid', 'role'],
     })
     const readyFrame = requestAnimationFrame(scheduleReadyCheck)
 

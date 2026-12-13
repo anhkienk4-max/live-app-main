@@ -192,6 +192,7 @@ export function DashboardOverview() {
   const [filters,setFilters]=React.useState<Filters|null>(()=>initialFilters())
   const sequence=React.useRef(0)
   const lastLoadedKey = React.useRef<string | null>(null)
+  const [completedViewKey, setCompletedViewKey] = React.useState<string | null>(null)
   const lastLoadedFilters = React.useRef<Filters | null>(null)
 
   const identity = currentUser ? operationalReferenceIdentity(currentUser) : ''
@@ -211,7 +212,7 @@ export function DashboardOverview() {
       lastLoadedFilters.current.end === filters.end &&
       lastLoadedFilters.current.preset === filters.preset
 
-    if (isSameActor && isSameFilter && data) {
+    if (isSameActor && isSameFilter) {
       setIsRefreshing(true)
     } else {
       // Date range or actor changed: MUST clear stale data so old range is not shown as new range!
@@ -248,7 +249,7 @@ export function DashboardOverview() {
         ])
 
         // Immediately populate critical data so Overview renders its header, shortcuts, and cards
-        if (!signal.aborted && request === sequence.current && !data) {
+        if (!signal.aborted && request === sequence.current && !(isSameActor && isSameFilter)) {
           setData({
             shifts: future.items,
             reports: null,
@@ -333,6 +334,7 @@ export function DashboardOverview() {
       if (request !== sequence.current) return
       setData(result)
       lastLoadedKey.current = viewKey
+      setCompletedViewKey(viewKey)
       lastLoadedFilters.current = filters
     } catch(error) {
       if (request === sequence.current) setLoadError(error)
@@ -342,7 +344,7 @@ export function DashboardOverview() {
         setIsRefreshing(false)
       }
     }
-  },[currentUser,filters,identity,filterKey,viewKey,data])
+  },[currentUser,filters,identity,filterKey,viewKey])
 
   // Widget retry handler: retry individual failed queries without reloading the whole dashboard
   const retryWidget = React.useCallback(async (widget: 'reports' | 'swaps' | 'registrations') => {
@@ -379,7 +381,7 @@ export function DashboardOverview() {
   },[currentUser,loadData])
 
   if (capabilitiesError) return <div data-route-readiness="error"><PageLoadError error={capabilitiesError} onRetry={reloadCapabilities} /></div>
-  if (loadError && lastLoadedKey.current !== viewKey) return <div data-route-readiness="error"><PageLoadError error={loadError} onRetry={()=>void loadData()} /></div>
+  if (loadError && completedViewKey !== viewKey) return <div data-route-readiness="error"><PageLoadError error={loadError} onRetry={()=>void loadData()} /></div>
 
   if ((loading && !data) || !data || !currentUser) {
     if (!currentUser) return <div className="space-y-3" data-testid="dashboard-progressive-shell" data-route-readiness="pending"><DashboardRoleSkeleton role="admin" /></div>; return <div className="space-y-3" data-testid="dashboard-progressive-shell" data-route-readiness="pending">
@@ -395,7 +397,7 @@ export function DashboardOverview() {
   }
 
   return (
-    <div className="relative min-w-0" data-route-readiness={capabilitiesLoading || lastLoadedKey.current !== viewKey ? 'pending' : 'ready'}>
+    <div className="relative min-w-0" data-route-readiness={capabilitiesLoading || completedViewKey !== viewKey ? 'pending' : 'ready'}>
       {isRefreshing && (
         <div className="sticky top-0 z-20 w-full bg-blue-500/10 backdrop-blur-sm border-b border-blue-200/50 px-4 py-1.5 text-xs text-blue-700 font-medium flex items-center justify-between transition-all">
           <span className="flex items-center gap-2">

@@ -43,7 +43,7 @@ test('initial dashboard, Calendar and Reports do not declare partial loads ready
   const calendar = readFileSync('components/features/calendar/CalendarView.tsx', 'utf8')
   const reports = readFileSync('components/features/reports/ReportsList.tsx', 'utf8')
   const transition = readFileSync('components/branding/AdaNavigationTransition.tsx', 'utf8')
-  assert.match(dashboard, /lastLoadedKey\.current !== viewKey \? 'pending' : 'ready'/)
+  assert.match(dashboard, /completedViewKey !== viewKey \? 'pending' : 'ready'/)
   assert.match(calendar, /loading \|\| loadingMore \|\| loadedKey !== requestKey \? 'pending' : 'ready'/)
   assert.match(reports, /data-testid="reports-progressive-shell" data-route-readiness="pending"/)
   assert.match(transition, /visibleRef\.current = true\s+setVisible\(true\)/)

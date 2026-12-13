@@ -100,7 +100,7 @@ export function AdminWorkspace() {
     : 'checking'
   if (authorizationState !== 'allowed') {
     const denied = authorizationState === 'denied'
-    return <section className="mx-auto max-w-6xl space-y-4 p-4 md:p-6" data-testid="admin-workspace-gate" aria-label={t('adminWorkspaceTitle')}>
+    return <section className="mx-auto max-w-6xl space-y-4 p-4 md:p-6" data-testid="admin-workspace-gate" data-route-readiness={authorizationState === 'checking' ? 'pending' : 'error'} aria-label={t('adminWorkspaceTitle')}>
       <h1 className="text-2xl font-semibold">{t('adminWorkspaceTitle')}</h1>
       {authorizationState === 'checking' ? <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">{t('adminCheckingAccess')}</p>
         : denied ? (
@@ -116,7 +116,7 @@ export function AdminWorkspace() {
     </section>
   }
 
-  return <section className="mx-auto max-w-6xl space-y-5 p-4 md:p-6" data-testid="admin-workspace" aria-label={t('adminWorkspaceTitle')}>
+  return <section className="mx-auto max-w-6xl space-y-5 p-4 md:p-6" data-testid="admin-workspace" data-route-readiness="ready" aria-label={t('adminWorkspaceTitle')}>
     <header className="space-y-2">
       <p className="text-sm font-medium text-blue-700">{t('adminWorkspaceEyebrow')}</p>
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t('adminWorkspaceTitle')}</h1>
