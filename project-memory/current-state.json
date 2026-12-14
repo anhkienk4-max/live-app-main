@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "6f8b0dfc0b8a3b7305cb60dccc8fe83a374d90d1",
+    "head": "dddfbb07a32199abd8e13df5895530b9a1fa15a5",
     "origin_main": "7421b944f98ecf0add9cce8b46c6b44c866c1065"
   },
   "hardening": {
@@ -130,12 +130,12 @@
       "roots": {
         "app": 104,
         "components": 202,
-        "lib": 320,
+        "lib": 322,
         "scripts": 216,
         "supabase": 198,
-        "tests": 498
+        "tests": 501
       },
-      "total": 1538
+      "total": 1543
     },
     "tests": {
       "files": [
@@ -173,6 +173,8 @@
         "tests/calendar-filters.test.ts",
         "tests/calendar-range-fetching.test.ts",
         "tests/calendar-role-filter.test.ts",
+        "tests/calendar-sticky-layering.test.ts",
+        "tests/calendar-window-complete.test.ts",
         "tests/canonical-agency-membership-pglite.test.ts",
         "tests/cloud-file-ingestion.test.ts",
         "tests/cloud-source-integration.test.ts",
@@ -435,6 +437,7 @@
         "tests/rc19-w4-workforce-summary-adapter.test.ts",
         "tests/rc19-wave3-verification.test.ts",
         "tests/rc19-workforce-authority.test.ts",
+        "tests/rc19-workforce-performance-scope.test.ts",
         "tests/real-dashboard-ocr-smoke.test.ts",
         "tests/registration-board-performance.test.ts",
         "tests/release-provenance.test.ts",
@@ -501,7 +504,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 361
+      "count": 364
     },
     "migrations": {
       "files": [
@@ -684,5 +687,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-14T01:28:03+07:00"
+  "synced_at": "2026-12-15T06:03:47+07:00"
 }
