@@ -34,6 +34,8 @@
     "tests/calendar-filters.test.ts",
     "tests/calendar-range-fetching.test.ts",
     "tests/calendar-role-filter.test.ts",
+    "tests/calendar-sticky-layering.test.ts",
+    "tests/calendar-window-complete.test.ts",
     "tests/canonical-agency-membership-pglite.test.ts",
     "tests/cloud-file-ingestion.test.ts",
     "tests/cloud-source-integration.test.ts",

@@ -181,7 +181,7 @@ export function WeekView({
               <div
                 key={`header-${day.toString()}`}
                 className={`sticky top-0 z-30 bg-background flex flex-col items-center justify-center py-2 px-1 border-b border-r last:border-r-0 h-14 ${
-                  isToday ? "border-primary/40 bg-primary/[0.04]" : "border-border"
+                  isToday ? "border-primary/40" : "border-border"
                 }`}
               >
                 <span className={`text-[10px] uppercase tracking-wider font-semibold ${isToday ? "text-primary" : "text-muted-foreground"}`}>

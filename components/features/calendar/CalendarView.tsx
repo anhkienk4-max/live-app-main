@@ -768,7 +768,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
   return (
     <div ref={calendarRoot} className="min-w-0 space-y-0">
       {/* Unified Command Toolbar */}
-      <div className={view === 'month' && mobileFullCalendar ? "static flex flex-col bg-background pb-2 md:sticky md:top-0 md:z-30" : "sticky top-0 z-30 flex flex-col bg-background pb-2"}>
+      <div className={view === 'month' && mobileFullCalendar ? "static flex flex-col bg-background pb-2 md:sticky md:top-0 md:z-40" : "sticky top-0 z-40 flex flex-col bg-background pb-2"}>
           <ActiveFilterChips filters={{ ...filters, time: view === 'list' ? listTimeFilter : filters.time }} setFilters={value => {
             if (view === 'list') listNavigate({ calendar_filters: JSON.stringify({ ...value, time: value.time }), calendar_time: value.time === 'all' ? null : value.time, calendar_list_page: null })
             else setFilters(value)
@@ -934,7 +934,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
 
       {!!loadError && <PageLoadError error={loadError} onRetry={() => { void loadData(); void loadReferenceData().catch(setLoadError) }} />}
       {/* Calendar Views */}
-      <Card className="min-w-0 overflow-hidden gap-0 py-0" aria-busy={loading || loadingMore || loadedKey !== requestKey} data-route-readiness={loadError ? 'error' : loading || loadingMore || loadedKey !== requestKey ? 'pending' : 'ready'}>
+      <Card className="min-w-0 isolate overflow-hidden gap-0 py-0" aria-busy={loading || loadingMore || loadedKey !== requestKey} data-route-readiness={loadError ? 'error' : loading || loadingMore || loadedKey !== requestKey ? 'pending' : 'ready'}>
         {loadedKey !== requestKey && <ContentSkeleton />}
         {loading && loadedKey === requestKey && <div role="status" className="px-3 py-1 text-xs text-muted-foreground">{t('loading')}</div>}
          {loadingMore && loadedKey === requestKey && <div role="status" data-testid="calendar-progressive-loading" className="px-3 py-1 text-xs text-muted-foreground">{language === 'vi' ? `Đang tải ca trong kỳ: ${shifts.length}/${listTotal}. Dữ liệu chưa đầy đủ.` : `Loading shifts in range: ${shifts.length}/${listTotal}. Data is incomplete.`}</div>}
@@ -1156,6 +1156,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
           }}
           onEdit={() => {
             setEditingShift(selectedShift)
+            handleSelectShift(null)
           }}
           onDelete={() => {
             loadData()
