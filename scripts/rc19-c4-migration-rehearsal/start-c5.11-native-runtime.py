@@ -38,7 +38,7 @@ def psql(database: str, sql: str) -> str:
 
 def verify_cluster() -> None:
     identity = psql("postgres", "select current_setting('server_version_num')||'|'||current_setting('data_directory')||'|'||current_setting('listen_addresses')||'|'||current_setting('port')")
-    if identity != f"170011|{ROOT}/pgdata|127.0.0.1|{PGPORT}":
+    if identity != f"170012|{ROOT}/pgdata|127.0.0.1|{PGPORT}":
         raise RuntimeError("REFUSED_NATIVE_PG_IDENTITY:" + identity)
 
 
@@ -235,7 +235,7 @@ def main() -> None:
         "service_role_key":sign(jwt_secret,{"iss":"supabase","aud":"authenticated","iat":now,"exp":now+3600,"role":"service_role"}),
         "test_password":secrets.token_urlsafe(24),"ports_loopback_only":True,"auth_users":0,"storage_objects":0,
         "auth_pid":auth.pid,"rest_pid":rest.pid,"pg_data_directory":str(ROOT/"pgdata"),"pg_port":int(PGPORT),
-        "runtime_marker":MARKER,"component_versions":{"gotrue":"v2.197.0","postgrest":"v16.5","postgres":"17.11"},
+        "runtime_marker":MARKER,"component_versions":{"gotrue":"v2.197.0","postgrest":"v16.5","postgres":"17.12"},
     }
     CONFIG.write_text(json.dumps(config),encoding="utf-8")
     CONFIG.chmod(0o600)
