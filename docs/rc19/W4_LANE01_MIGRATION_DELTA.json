@@ -11,9 +11,9 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 164,
+    "canonical_migration_count": 165,
     "duplicate_versions": 0,
-    "delta_migration_count": 15,
+    "delta_migration_count": 16,
     "delta_migrations": [
       {
         "version": "20261129074442",
@@ -229,6 +229,23 @@
         "transaction_mode": "single_statement_atomic_ddl",
         "historical_file_modified": false,
         "acceptance": "Scoped rollback-only local PG17.12 Member read rehearsal PASS: 26,224 authorization comparisons and 3,363 ms to 152 ms median. Snapshot has 2,384/2,414 shifts; no historical upgrade or Production acceptance claimed."
+      },
+      {
+        "version": "20261215083813",
+        "file": "supabase/migrations/20261215083813_rc19_storage_agency_authorization_defect03.sql",
+        "git_blob": "acfa614ae71578fd1ff13a9d9a242e27d76d8c9a",
+        "sha256": "08086d64acbe978e310973ca1a68671909ea06341e577752d94d28a6d31591d7",
+        "size_bytes": 34553,
+        "dependencies_before": [
+          "20260823000000_p3_report_persistence",
+          "20260905191836_live_dashboard_update_persistence",
+          "20261104120000_rc19_c3_leader_brand_scope_reports",
+          "20261104174527_rc19_c3_report_artifact_deletion",
+          "20261126130000_rc19_w4_canonical_agency_membership"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Rollback-only local PG17.12 RLS rehearsal passed. The actual 27-case Supabase Storage API matrix and private bucket runtime acceptance remain NOT RUN; no historical upgrade or Production acceptance claimed."
       }
     ]
   },
