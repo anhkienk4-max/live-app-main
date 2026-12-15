@@ -22,6 +22,7 @@ from sg06_final_delta_apply import (  # noqa: E402
     validate_bundle,
 )
 from sg06_final_delta_runner import ARTIFACT_VERSION, build_final_delta_plan  # noqa: E402
+from test_sg06_final_delta_runner import frozen_manifest, reseal  # noqa: E402
 
 
 def h(value: str) -> str:
@@ -120,6 +121,59 @@ class FinalDeltaApplyContractTests(unittest.TestCase):
                     validate_bundle(plan, bundle, plan_digest=digest, approved_plan_digest=digest,
                                     bundle_digest=bundle_digest, approved_bundle_digest=bundle_digest,
                                     allow_local_fixture=True)
+
+    def test_final_frozen_inventory_counts_application_dml_separately_from_read_only_ledger(self):
+        source = frozen_manifest("egdjnpmoasarrttvhgds", event_id=17)
+        target = frozen_manifest("eabriaizfbxilgtmtrca", event_id=19)
+        for manifest_value in (source, target):
+            manifest_value["row_hash_algorithm"] = "pg_jsonb_text_sha256/v1"
+            manifest_value["primary_key_hash_algorithm"] = "pg_jsonb_pk_object_text_sha256/v1"
+            reseal(manifest_value)
+        plan = build_final_delta_plan(source, target)
+        self.assertEqual(plan["application_table_count"], 96)
+        self.assertEqual(plan["accepted_snapshot_relation_count"], 97)
+        self.assertEqual(plan["inventory"]["included_table_count"], 96)
+        self.assertEqual(plan["inventory"]["accepted_snapshot_table_count"], 97)
+        self.assertFalse(plan["inventory"]["accepted_snapshot_relations"]["migration_ledger"]["dml_included"])
+
+        def bundle_for(candidate: dict) -> tuple[dict, str]:
+            digest = h(json.dumps(candidate, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
+            bundle_digest = h("reviewed-final-frozen-bundle")
+            bundle = {
+                "artifact_version": BUNDLE_VERSION,
+                "source_ref": "egdjnpmoasarrttvhgds",
+                "target_ref": "eabriaizfbxilgtmtrca",
+                "plan_sha256": digest,
+                "source_freeze": {
+                    **candidate["freeze_receipts"]["source"],
+                    "manifest_sha256": candidate["source_manifest_sha256"],
+                },
+                "target_freeze": {
+                    **candidate["freeze_receipts"]["target"],
+                    "manifest_sha256": candidate["target_manifest_sha256"],
+                },
+                "operations": candidate["apply_order"],
+                "preserved_rows": candidate["preserved_target_changes"],
+                "sequences": candidate["sequence_adjustments"],
+            }
+            validate_bundle(
+                candidate, bundle, plan_digest=digest, approved_plan_digest=digest,
+                bundle_digest=bundle_digest, approved_bundle_digest=bundle_digest,
+            )
+            return bundle, digest
+
+        bundle_for(plan)
+
+        for field, mutate in (
+            ("application table count", lambda value: value["inventory"].update({"included_table_count": 97})),
+            ("ledger DML scope", lambda value: value["inventory"]["accepted_snapshot_relations"]["migration_ledger"].update({"dml_included": True})),
+            ("ledger primary key", lambda value: value["inventory"]["accepted_snapshot_relations"]["migration_ledger"].update({"primary_key": ["id"]})),
+        ):
+            with self.subTest(field=field):
+                invalid = json.loads(json.dumps(plan))
+                mutate(invalid)
+                with self.assertRaisesRegex(ApplyError, "ACCEPTED_FULL_TABLE_INVENTORY_REQUIRED"):
+                    bundle_for(invalid)
 
 
 @unittest.skipUnless(os.environ.get("RC19_SG06_APPLY_TEST") == "1",
