@@ -11,7 +11,7 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 165,
+    "canonical_migration_count": 166,
     "duplicate_versions": 0,
     "delta_migration_count": 16,
     "delta_migrations": [
@@ -246,6 +246,21 @@
         "transactional": true,
         "historical_file_modified": false,
         "acceptance": "Rollback-only local PG17.12 RLS rehearsal passed. The actual 27-case Supabase Storage API matrix and private bucket runtime acceptance remain NOT RUN; no historical upgrade or Production acceptance claimed."
+      }
+    ],
+    "codex_followup_migration_count": 1,
+    "codex_followup_migrations": [
+      {
+        "version": "20261215110948",
+        "file": "supabase/migrations/20261215110948_rc19_w4_storage_delete_denial_mapping.sql",
+        "git_blob": "b6aa582e118083e18466f4dd1aa801de896a7e73",
+        "size_bytes": 3167,
+        "sha256": "71cb880fc5c6f95ff8bb42f3611d6eabeb4f98661a1403fc578aacc714318bc3",
+        "dependencies_before": [
+          "20261215083813_rc19_storage_agency_authorization_defect03"
+        ],
+        "owner": "Codex 02",
+        "reason": "STG-09 expected Storage authorization denials map to false while unknown SQL errors propagate"
       }
     ]
   },

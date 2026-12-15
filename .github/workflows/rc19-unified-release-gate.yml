@@ -102,9 +102,18 @@ jobs:
           psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE rc19_rbac_enforcement_disposable IS 'RC19_RBAC_ENFORCEMENT_DISPOSABLE_TEST_DATABASE'"
           psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rc19_restore_disposable TEMPLATE template0'
           psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE rc19_restore_disposable IS 'RC19_RESTORE_DISPOSABLE_TEST_DATABASE'"
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rc19_stg09_disposable'
+          psql -h localhost -U rc19_ci -d postgres -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE rc19_stg09_disposable IS 'RC19_STG09_DISPOSABLE_TEST_DATABASE'"
           marker="$(psql -h localhost -U rc19_ci -d postgres -Atqc "SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = 'rc19_concurrency_disposable'")"
           test "$marker" = 'RC19_CONCURRENCY_DISPOSABLE_TEST_DATABASE'
 
+      - name: Run RC19 STG-09 PostgreSQL 17 denial mapping regression
+        env:
+          PGPASSWORD: rc19-ci-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          marker="$(psql -h localhost -U rc19_ci -d rc19_stg09_disposable -Atqc "SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database()")"
+          test "$marker" = 'RC19_STG09_DISPOSABLE_TEST_DATABASE'
+          psql -X -h localhost -U rc19_ci -d rc19_stg09_disposable -v ON_ERROR_STOP=1 -f tests/rc19-w4-storage-delete-denial-mapping.pg.sql
       - name: Set up Node.js 24 (matches Vercel Production runtime)
         id: node_setup
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -142,6 +151,7 @@ jobs:
           node scripts/verify-rc19-w4-historical-upgrade-inventory.mjs
           node scripts/rc19-w4-verify-incremental-migration-inventory.mjs --with-lane-delta
           node --test tests/rc19-w4-historical-migration-delta.test.mjs
+          node --test tests/rc19-w4-incremental-migration-inventory.test.mjs
 
       - name: RBAC API negative authorization and resolver tests
         run: |

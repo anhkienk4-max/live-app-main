@@ -18,10 +18,13 @@ if(delta){
  const canonicalManifestBytes=execFileSync('git',['cat-file','blob',baseBlob],{cwd:root,encoding:null})
  assert.equal(createHash('sha256').update(canonicalManifestBytes).digest('hex'),delta.base_inventory.sha256,'DELTA_BASE_INVENTORY_HASH_MISMATCH')
  assert.equal(delta.base_inventory.canonical_migration_count,manifest.canonical_count)
- assert.equal(delta.current_lane_source.delta_migrations.length,delta.current_lane_source.delta_migration_count)
- reviewedRows=[...reviewedRows,...delta.current_lane_source.delta_migrations]
+ const laneRows=delta.current_lane_source.delta_migrations
+ const codexRows=delta.current_lane_source.codex_followup_migrations??[]
+ assert.equal(laneRows.length,delta.current_lane_source.delta_migration_count)
+ assert.equal(codexRows.length,delta.current_lane_source.codex_followup_migration_count??0)
+ reviewedRows=[...reviewedRows,...laneRows,...codexRows]
  assert.equal(new Set(reviewedRows.map(r=>r.version)).size,reviewedRows.length,'DELTA_DUPLICATE_VERSION')
- for(const row of delta.current_lane_source.delta_migrations)for(const dep of row.dependencies_before){
+ for(const row of [...laneRows,...codexRows])for(const dep of row.dependencies_before??[]){
   assert.ok(dep.slice(0,14)<row.version,'DELTA_DEPENDENCY_ORDER_INVALID')
   assert.ok(readdirSync(resolve(root,'supabase/migrations')).some(f=>f.startsWith(dep+'.')),'DELTA_DEPENDENCY_MISSING')
  }

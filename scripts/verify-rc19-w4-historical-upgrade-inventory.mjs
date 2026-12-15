@@ -58,15 +58,19 @@ if(!historicalLatest)throw Error('HISTORICAL_INVENTORY_EMPTY')
 const actual=allActual.filter(row=>row.version<=historicalLatest)
 const laneDelta=json('docs/rc19/W4_LANE01_MIGRATION_DELTA.json')
 const candidateOnly=allActual.filter(row=>row.version>historicalLatest)
-const declaredCandidate=laneDelta.current_lane_source.delta_migrations
- .filter(row=>row.version>historicalLatest)
+const codexFollowups=laneDelta.current_lane_source.codex_followup_migrations??[]
+const declaredCandidate=[
+ ...laneDelta.current_lane_source.delta_migrations,
+ ...codexFollowups,
+].filter(row=>row.version>historicalLatest)
  .map(row=>({version:row.version,file:row.file,git_blob:row.git_blob}))
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 if(laneDelta.current_lane_source.canonical_migration_count!==allActual.length
  ||laneDelta.current_lane_source.duplicate_versions!==0
  ||laneDelta.current_lane_source.delta_migration_count!==laneDelta.current_lane_source.delta_migrations.length
+ ||(laneDelta.current_lane_source.codex_followup_migration_count??0)!==codexFollowups.length
  ||!same(candidateOnly,declaredCandidate))throw Error('UNDECLARED_CANDIDATE_MIGRATION_DRIFT')
-for(const row of laneDelta.current_lane_source.delta_migrations.filter(item=>item.version>historicalLatest)){
+for(const row of [...laneDelta.current_lane_source.delta_migrations,...codexFollowups].filter(item=>item.version>historicalLatest)){
  const sha256=createHash('sha256').update(gitBlobBytes(row.file)).digest('hex')
  if(sha256!==row.sha256)throw Error('CANDIDATE_MIGRATION_SHA256_DRIFT:'+row.version)
 }

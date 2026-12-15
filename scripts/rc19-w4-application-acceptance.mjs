@@ -3367,6 +3367,128 @@ async function main() {
         }
       }
 
+      await executeCase('storage-stg09-confirmed-report-delete-denial',
+        'Synthetic Member owner; Admin positive control',
+        'Admin can delete an unconfirmed report image; after report confirmation the owning Member receives an HTTP denial and independent API/database readback proves the object bytes and row remain unchanged.', async () => {
+          const shiftId = await createShift(
+            admin.client, service, brandIds[0], platformId,
+            `RC19 acceptance ${suffix} STG09 confirmed-image denial`, '2099-12-06',
+            [segment(1, '10:00', '11:00', 'host')], null, null,
+            { startTime: '10:00', endTime: '11:00', requiredHostCount: 1,
+              requiredSupportCount: 0, requiredTechnicalCount: 0 },
+          )
+          bindShiftAgency(shiftId)
+          const segmentResult = await service.from('shift_staffing_segments')
+            .select('id').eq('shift_id', shiftId).order('segment_index').limit(1).single()
+          const assignedSegment = await requireNoError(segmentResult, 'STG09_SEGMENT_READBACK_FAILED')
+          const versionResult = await service.from('shifts').select('version').eq('id', shiftId).single()
+          const shiftVersion = await requireNoError(versionResult, 'STG09_SHIFT_VERSION_READ_FAILED')
+          const assigned = await admin.client.rpc('manual_assign_shift_staff_to_segment', {
+            p_shift_id: shiftId, p_staffing_segment_id: assignedSegment.id,
+            p_user_id: memberSupport.id, p_role: 'host', p_expected_version: shiftVersion.version,
+            p_notes: 'Disposable STG-09 authorization fixture',
+          }).single()
+          const assignment = await requireNoError(assigned, 'STG09_MEMBER_ASSIGNMENT_FAILED')
+          if (assignment.user_id !== memberSupport.id || assignment.staffing_segment_id !== assignedSegment.id) {
+            stop('STG09_MEMBER_ASSIGNMENT_MISMATCH')
+          }
+          const completed = await service.from('shifts').update({ status: 'completed' })
+            .eq('id', shiftId).select('id').single()
+          const completedShift = await requireNoError(completed, 'STG09_SHIFT_COMPLETION_FAILED')
+          if (completedShift.id !== shiftId) stop('STG09_SHIFT_COMPLETION_MISMATCH')
+
+          const reportResult = await memberSupport.client.rpc('create_report', { p_data: {
+            shift_id: shiftId, revenue: 17, orders: 1, dashboard_platform: 'other',
+            insights_good: 'Synthetic Storage authorization fixture',
+          } }).single()
+          const report = await requireNoError(reportResult, 'STG09_REPORT_CREATE_FAILED')
+          if (!report?.id) stop('STG09_REPORT_CREATE_FAILED')
+
+          const payload = Buffer.from(`${marker}:stg09:${suffix}`, 'utf8')
+          const expectedHash = createHash('sha256').update(payload).digest('hex')
+          const objectPaths = {
+            admin_control: `reports/${report.id}/${randomUUID()}.png`,
+            confirmed_denial: `reports/${report.id}/${randomUUID()}.png`,
+          }
+          const uploadFixture = async (path, label) => {
+            const metadata = await memberSupport.client.rpc('upload_report_image', {
+              p_report_id: report.id, p_storage_path: path, p_image_url: path,
+              p_original_name: `${label}.png`, p_mime_type: 'image/png',
+              p_size_bytes: payload.byteLength, p_image_type: 'other',
+            }).single()
+            await requireNoError(metadata, `STG09_${label.toUpperCase()}_METADATA_FAILED`)
+            const uploaded = await memberSupport.client.storage.from('report-images')
+              .upload(path, payload, { contentType: 'image/png', upsert: false })
+            await requireNoError(uploaded, `STG09_${label.toUpperCase()}_UPLOAD_FAILED`)
+          }
+          await uploadFixture(objectPaths.admin_control, 'admin_control')
+          await uploadFixture(objectPaths.confirmed_denial, 'confirmed_denial')
+
+          const actorToken = async actor => {
+            const sessionResult = await actor.client.auth.getSession()
+            const session = await requireNoError(sessionResult, 'STG09_ACTOR_SESSION_READ_FAILED')
+            if (!session?.session?.access_token) stop('STG09_ACTOR_SESSION_MISSING')
+            return session.session.access_token
+          }
+          const deleteThroughStorageApi = async (actor, path) => fetch(`${url}/storage/v1/object/report-images`, {
+            method: 'DELETE',
+            headers: {
+              apikey: anonKey,
+              Authorization: `Bearer ${await actorToken(actor)}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ prefixes: [path] }),
+          })
+          const serviceObjectReadback = async path => {
+            const encodedPath = path.split('/').map(encodeURIComponent).join('/')
+            return fetch(`${url}/storage/v1/object/report-images/${encodedPath}`, {
+              headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+            })
+          }
+          const storageRowCount = path => readDatabase(databaseContainer,
+            `SELECT count(*) FROM storage.objects WHERE bucket_id='report-images' AND name=${sqlLiteral(path)}`)
+
+          const positiveDelete = await deleteThroughStorageApi(admin, objectPaths.admin_control)
+          const positiveDeleteRows = storageRowCount(objectPaths.admin_control)
+          if (positiveDelete.status !== 200 || positiveDeleteRows !== '0') {
+            stop('STG09_ADMIN_POSITIVE_DELETE_CONTROL_FAILED')
+          }
+
+          const confirmationResult = await admin.client.rpc('update_report', {
+            p_report_id: report.id,
+            p_patch: { status: 'confirmed', metrics_confirmed: true,
+              confirmed_at: new Date().toISOString(), confirmed_by: admin.id },
+            p_reason: 'Synthetic STG-09 denial fixture', p_event: 'confirm',
+          }).single()
+          const confirmedReport = await requireNoError(confirmationResult, 'STG09_REPORT_CONFIRM_FAILED')
+          if (confirmedReport.status !== 'confirmed' || confirmedReport.metrics_confirmed !== true) {
+            stop('STG09_REPORT_CONFIRM_READBACK_MISMATCH')
+          }
+
+          const deniedDelete = await deleteThroughStorageApi(memberSupport, objectPaths.confirmed_denial)
+          if (![400, 403, 404].includes(deniedDelete.status)) stop('STG09_CONFIRMED_DELETE_HTTP_DENIAL_MISMATCH')
+          const persistedObject = await serviceObjectReadback(objectPaths.confirmed_denial)
+          const persistedBytes = Buffer.from(await persistedObject.arrayBuffer())
+          const persistedHash = createHash('sha256').update(persistedBytes).digest('hex')
+          const persistedRows = storageRowCount(objectPaths.confirmed_denial)
+          const reportState = readDatabase(databaseContainer,
+            `SELECT status || '|' || metrics_confirmed::text FROM public.reports WHERE id=${sqlLiteral(report.id)}`)
+          if (persistedObject.status !== 200 || persistedHash !== expectedHash
+            || persistedRows !== '1' || reportState !== 'confirmed|true') {
+            stop('STG09_DENIED_DELETE_PERSISTED_READBACK_MISMATCH')
+          }
+          return {
+            actual: { admin_positive_http_status: positiveDelete.status,
+              confirmed_member_denial_http_status: deniedDelete.status,
+              unknown_error_body_logged: false },
+            database_readback: { status: 'passed', matches_expected: true,
+              admin_deleted_object_row_count: Number(positiveDeleteRows),
+              denied_object_row_count: Number(persistedRows), report_remains_confirmed: true,
+              object_sha256_matches_upload: persistedHash === expectedHash },
+            negative_authorization: { tested: true, passed: true },
+          }
+        })
+
       // --- D01 browser shift fixture: isolated yesterday shift for authenticated browser POST /api/staffing/replacements/incident-v1 ---
       const d01BrowserShiftId = await createShift(
         admin.client, service, brandIds[0], platformId,
