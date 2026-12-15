@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 # Standalone WSL launcher. Does not invoke the original backup pipeline.
 # No Production credentials, network connection, dump, upload or archive rewrite.
 $verifier = Join-Path $PSScriptRoot 'verify-existing-owner-backup.mjs'
-$expectedVerifierHash = '152adb403399dfccbe6dae2ce7e9f889fc71164bef2972706e83e8e33f797ab6'
+$expectedVerifierHash = 'c774c4c55ab98800b13ecff087927408962c820f5c04119c0cead34b700732d1'
 if (-not (Test-Path -LiteralPath $verifier -PathType Leaf)) { throw 'VERIFIER_FILE_MISSING' }
 if ((Get-FileHash -LiteralPath $verifier -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expectedVerifierHash) { throw 'VERIFIER_SOURCE_HASH_MISMATCH' }
 $expected = [ordered]@{
