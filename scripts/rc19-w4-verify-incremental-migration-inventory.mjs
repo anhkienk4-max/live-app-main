@@ -1,6 +1,7 @@
 // Read-only candidate-source inventory validation; never connects to a database.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -12,7 +13,10 @@ const delta = process.argv.includes('--with-lane-delta') ? JSON.parse(readFileSy
 let reviewedRows=manifest.incremental_migrations
 if(delta){
  assert.equal(delta.schema,'rc19-w4-lane01-migration-delta/v1')
- assert.equal(createHash('sha256').update(manifestBytes).digest('hex'),delta.base_inventory.sha256,'DELTA_BASE_INVENTORY_HASH_MISMATCH')
+ const baseFile=delta.base_inventory.file
+ const baseBlob=execFileSync('git',['hash-object','--path',baseFile,baseFile],{cwd:root,encoding:'utf8'}).trim()
+ const canonicalManifestBytes=execFileSync('git',['cat-file','blob',baseBlob],{cwd:root,encoding:null})
+ assert.equal(createHash('sha256').update(canonicalManifestBytes).digest('hex'),delta.base_inventory.sha256,'DELTA_BASE_INVENTORY_HASH_MISMATCH')
  assert.equal(delta.base_inventory.canonical_migration_count,manifest.canonical_count)
  assert.equal(delta.current_lane_source.delta_migrations.length,delta.current_lane_source.delta_migration_count)
  reviewedRows=[...reviewedRows,...delta.current_lane_source.delta_migrations]
@@ -34,9 +38,10 @@ const incremental = filenames.filter(name => name.slice(0, 14) > manifest.histor
 assert.deepEqual(incremental.map(name => 'supabase/migrations/' + name), reviewedRows.map(row => row.file), 'INCREMENTAL_INVENTORY_CHANGED_REVIEW_REQUIRED')
 for (const row of reviewedRows) {
   assert.equal(row.version, row.file.split('/').at(-1).slice(0,14))
-  const data = readFileSync(resolve(root, row.file))
+  const workingTreeBlob = execFileSync('git', ['hash-object', '--path', row.file, row.file], { cwd: root, encoding: 'utf8' }).trim()
+  assert.equal(workingTreeBlob, row.git_blob, 'MIGRATION_GIT_BLOB_MISMATCH:' + row.version)
+  const data = execFileSync('git', ['cat-file', 'blob', row.git_blob], { cwd: root, encoding: null })
   assert.equal(data.byteLength, row.size_bytes, 'MIGRATION_SIZE_MISMATCH:' + row.version)
   assert.equal(createHash('sha256').update(data).digest('hex'), row.sha256, 'MIGRATION_SHA256_MISMATCH:' + row.version)
-  assert.equal(createHash('sha1').update('blob ' + data.byteLength + String.fromCharCode(0)).update(data).digest('hex'), row.git_blob, 'MIGRATION_GIT_BLOB_MISMATCH:' + row.version)
 }
 console.log(JSON.stringify({ status: 'SOURCE_INVENTORY_PASS', incremental: incremental.length, canonical: filenames.length, historical_upgrade_status: 'BLOCKED', production_authorized: false }))

@@ -10,6 +10,26 @@ import { createClient } from '@/lib/supabase/server'
 
 type StorageGateway = Pick<ReturnType<typeof createFileStorageService>, 'getMetadata' | 'read'>
 
+const ACCEPTED_DASHBOARD_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp'])
+const EXTENSION_MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' }
+
+function matchesImageMagic(bytes: Uint8Array, mimeType: string): boolean {
+  if (mimeType === 'image/png') {
+    return bytes.byteLength >= 8
+      && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+      && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a
+  }
+  if (mimeType === 'image/jpeg') {
+    return bytes.byteLength >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+  }
+  if (mimeType === 'image/webp') {
+    return bytes.byteLength >= 12
+      && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46
+      && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
+  }
+  return false
+}
+
 function errorResponse(code: string, status: number) {
   return Response.json({ ok: false, error: { code } }, { status, headers: { 'Cache-Control': 'private, no-store' } })
 }
@@ -42,12 +62,25 @@ export function createDashboardScreenshotRouteHandler(deps: {
           if (stored.error || !stored.data || stored.data.size > 10 * 1024 * 1024) {
             return errorResponse('DASHBOARD_SCREENSHOT_READ_FAILED', stored.data?.size ? 413 : 502)
           }
-          const extensionMime: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' }
-          const mimeType = stored.data.type || extensionMime[legacyPath.data.split('.').at(-1)?.toLowerCase() ?? '']
-          if (!mimeType || !['image/png', 'image/jpeg', 'image/webp'].includes(mimeType)) {
+          const rawMime = stored.data.type.split(';', 1)[0]?.trim().toLowerCase() ?? ''
+          let mimeType: string | null = null
+          let responseBody: Blob | Uint8Array = stored.data
+          if (ACCEPTED_DASHBOARD_MIMES.has(rawMime)) {
+            mimeType = rawMime
+          } else if (!rawMime || rawMime === 'application/octet-stream') {
+            const inferred = EXTENSION_MIME[legacyPath.data.split('.').at(-1)?.toLowerCase() ?? ''] ?? null
+            if (inferred) {
+              const sniffed = new Uint8Array(await stored.data.arrayBuffer())
+              if (matchesImageMagic(sniffed, inferred)) {
+                mimeType = inferred
+                responseBody = sniffed
+              }
+            }
+          }
+          if (!mimeType) {
             return errorResponse('DASHBOARD_SCREENSHOT_REFERENCE_INVALID', 409)
           }
-          return new Response(stored.data, {
+          return new Response(responseBody as BodyInit, {
             headers: {
               'Cache-Control': 'private, no-store',
               'Content-Type': mimeType,
@@ -82,7 +115,8 @@ export function createDashboardScreenshotRouteHandler(deps: {
 
         const reference = { provider: 'google_drive' as const, external_file_id: row.external_file_id }
         const metadata = await storage.getMetadata(reference)
-        if (metadata.kind !== 'file' || !metadata.parent_ids?.includes(row.external_parent_id)) {
+        if (metadata.kind !== 'file' || metadata.trashed === true
+          || metadata.parent_ids?.length !== 1 || metadata.parent_ids[0] !== row.external_parent_id) {
           return errorResponse('DASHBOARD_SCREENSHOT_REFERENCE_STALE', 409)
         }
         const bytes = await storage.read(reference)

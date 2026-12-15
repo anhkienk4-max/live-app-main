@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/components/ui/toast'
+import { reviewAssignmentLabel, reviewAssignmentTime } from '@/lib/utils/registrationReview'
 
 interface RegistrationApproveDialogProps {
   open: boolean
@@ -57,6 +58,7 @@ export function RegistrationApproveDialog({
   }, [open])
 
   if (!registration) return null
+  const targetVerified = Boolean(reviewAssignmentTime(shift, registration)) && registration.status === 'pending'
 
   const applicantName = applicant?.full_name || registration.imported_name || registration.user_id
   const confirmed = capacity?.approved ?? 0
@@ -64,7 +66,7 @@ export function RegistrationApproveDialog({
   const afterConfirmed = Math.min(required, confirmed + 1)
 
   const handleApprove = async () => {
-    if (submitting) return
+    if (submitting || !targetVerified || !capacity || confirmed >= required) return
     setSubmitting(true)
     setError(null)
     try {
@@ -117,11 +119,11 @@ export function RegistrationApproveDialog({
             </div>
             <div className="flex items-center justify-between text-xs pt-1 border-t border-emerald-200/60">
               <span className="text-emerald-800">Định mức hiện tại:</span>
-              <span className="font-mono font-bold">{confirmed} / {required} nhân sự</span>
+              <span className="font-mono font-bold">{capacity ? `${confirmed} / ${required}` : 'Chưa xác minh'} nhân sự</span>
             </div>
             <div className="flex items-center justify-between text-xs font-bold text-emerald-900">
               <span>Định mức sau phê duyệt:</span>
-              <span className="font-mono text-emerald-700">{afterConfirmed} / {required} nhân sự</span>
+              <span className="font-mono text-emerald-700">{capacity && confirmed < required ? `${afterConfirmed} / ${required}` : 'Không khả dụng'} nhân sự</span>
             </div>
             <p className="text-[11px] text-emerald-800/90 leading-relaxed pt-1">
               Phê duyệt đơn này sẽ xếp nhân sự vào ca trực chính thức.
@@ -151,7 +153,7 @@ export function RegistrationApproveDialog({
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px]">Khung giờ:</span>
-                  <span className="font-medium text-slate-800">{shift.start_time} – {shift.end_time}</span>
+                  <span className="font-medium text-slate-800">{reviewAssignmentLabel(shift, registration)}</span>
                 </div>
               </div>
               {shift.studio && (
@@ -199,7 +201,7 @@ export function RegistrationApproveDialog({
               type="button"
               size="sm"
               onClick={handleApprove}
-              disabled={submitting}
+              disabled={submitting || !targetVerified || !capacity || confirmed >= required}
               className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
             >
               {submitting ? (

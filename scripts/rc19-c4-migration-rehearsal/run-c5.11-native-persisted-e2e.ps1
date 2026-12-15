@@ -11,7 +11,8 @@ if ($config.runtime_marker -ne 'CODEX_DISPOSABLE_RC19_C5_11_E2E_ONLY' -or
   throw 'REFUSED_UNVERIFIED_NATIVE_C511_RUNTIME_CONFIG'
 }
 
-$wslRoot = (& wsl.exe -d Ubuntu-24.04 -- wslpath -a $RepositoryRoot).Trim()
+$wslInputPath = $RepositoryRoot.Replace('\', '/')
+$wslRoot = (& wsl.exe -d Ubuntu-24.04 -- wslpath -a $wslInputPath).Trim()
 if ($LASTEXITCODE -ne 0 -or -not $wslRoot) { throw 'NATIVE_WSL_REPOSITORY_PATH_UNAVAILABLE' }
 $nativeRuntimeScript = "$wslRoot/scripts/rc19-c4-migration-rehearsal/start-c5.11-native-runtime.py"
 $nativeDatabaseScript = "$wslRoot/scripts/rc19-c4-migration-rehearsal/run-c5.11-isolated-db.py"
@@ -71,8 +72,10 @@ $env:C511_AUTH_USERS_BEFORE = '0'
 $env:C511_STORAGE_OBJECTS_BEFORE = '0'
 $env:C511_RUNTIME_KIND = 'native-wsl'
 $env:C511_SOURCE_SHA = "$head+dirty-candidate"
+$env:C511_WORKTREE_DIRTY = if (git -C $RepositoryRoot status --porcelain) { 'true' } else { 'false' }
 $env:C511_MIGRATION_SHA256 = (Get-FileHash (Join-Path $RepositoryRoot 'supabase/migrations/20261109100000_rc19_c511_persisted_staffing_segments.sql') -Algorithm SHA256).Hash.ToLower()
 $env:C512_MIGRATION_SHA256 = (Get-FileHash (Join-Path $RepositoryRoot 'supabase/migrations/20261109131324_rc19_c512_attendance_photo_review.sql') -Algorithm SHA256).Hash.ToLower()
+$env:C6_MIGRATION_SHA256 = (Get-FileHash (Join-Path $RepositoryRoot 'supabase/migrations/20261112130000_rc19_c6_import_source_reconciliation.sql') -Algorithm SHA256).Hash.ToLower()
 $env:C515_SECONDS_MIGRATION_SHA256 = (Get-FileHash (Join-Path $RepositoryRoot 'supabase/migrations/20261110115529_rc19_c515_payroll_second_precision.sql') -Algorithm SHA256).Hash.ToLower()
 $env:C515_APPROVAL_MIGRATION_SHA256 = (Get-FileHash (Join-Path $RepositoryRoot 'supabase/migrations/20261110130000_rc19_c515_payroll_approval_hold.sql') -Algorithm SHA256).Hash.ToLower()
 $env:C515_OT_CANCELLATION_MIGRATION_SHA256 = (Get-FileHash (Join-Path $RepositoryRoot 'supabase/migrations/20261110140000_rc19_c515_overtime_cancellation_approvals.sql') -Algorithm SHA256).Hash.ToLower()
@@ -92,7 +95,7 @@ try {
   @('C511_BASE_URL','C511_ANON_KEY','C511_SERVICE_ROLE_KEY','C511_LOCAL_JWT_SECRET','C511_TEST_PASSWORD',
     'C511_DATABASE','C511_EVIDENCE_DIR','C511_POSTGRES_VERSION','C511_AUTH_PORT','C511_REST_PORT',
     'C511_AUTH_USERS_BEFORE','C511_STORAGE_OBJECTS_BEFORE','C511_RUNTIME_KIND',
-    'C511_SOURCE_SHA','C511_MIGRATION_SHA256','C512_MIGRATION_SHA256','C515_SECONDS_MIGRATION_SHA256',
+    'C511_SOURCE_SHA','C511_WORKTREE_DIRTY','C511_MIGRATION_SHA256','C512_MIGRATION_SHA256','C6_MIGRATION_SHA256','C515_SECONDS_MIGRATION_SHA256',
     'C515_APPROVAL_MIGRATION_SHA256','C515_OT_CANCELLATION_MIGRATION_SHA256','C515_LIVE_CANCELLATION_MIGRATION_SHA256',
     'FEATURE_SELF_ATTENDANCE_PHOTO','FILE_STORAGE_ENABLED','FEATURE_SELF_ATTENDANCE_REVIEW') | ForEach-Object {
       Remove-Item "Env:$($_)" -ErrorAction SilentlyContinue

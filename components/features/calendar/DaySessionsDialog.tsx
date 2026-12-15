@@ -129,6 +129,7 @@ export function DaySessionsDialog({
   const [busyAction, setBusyAction] = React.useState('')
   const [page, setPage] = React.useState(1)
   const [pageSize, setPageSize] = React.useState(10)
+  const listScroll = React.useRef(0)
   const locale = language === 'vi' ? vi : enUS
   const dateValue = date ? format(date, 'yyyy-MM-dd') : ''
   const previousDate = date ? format(addDays(date, -1), 'yyyy-MM-dd') : ''
@@ -186,7 +187,7 @@ export function DaySessionsDialog({
             })}
           </DialogTitle>
         </DialogHeader>
-        <DialogBody className="space-y-4 pb-1">
+        <DialogBody className="space-y-4 pb-1" ref={node => { if (node) node.scrollTop = listScroll.current }} onScroll={event => { listScroll.current = event.currentTarget.scrollTop }}>
           {dayShifts.length === 0 && (
             <div className="py-16 text-center text-muted-foreground">{t('noSessionsForDay')}</div>
           )}

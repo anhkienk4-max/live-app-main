@@ -14,3 +14,9 @@ export function resolveActiveNavigation(items: ReadonlyArray<{ href: string }>, 
   }
   return active
 }
+
+/** Keep internal registration review discoverable by deep link/search, but give Staffing one shell entry. */
+export function primaryShellNavigation<T extends { href: string }>(items: readonly T[]): T[] {
+  const hasStaffing = items.some(item => item.href === '/staffing')
+  return items.filter(item => !hasStaffing || item.href !== '/staffing?tab=registration')
+}

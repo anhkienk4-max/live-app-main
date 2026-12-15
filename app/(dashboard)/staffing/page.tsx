@@ -50,11 +50,13 @@ function StaffingContent() {
 
             {/* TAB SELECTOR */}
             {canReview && (
-              <div className={`grid w-full min-w-0 grid-cols-1 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs sm:w-auto ${canImportAttendance ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+              <div className={`grid w-full min-w-0 grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs sm:w-auto ${canImportAttendance ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
                 <button
                   type="button"
+                  data-testid="staffing-tab-staffing"
+                  aria-pressed={activeTab === 'staffing'}
                   onClick={() => handleTabChange('staffing')}
-                  className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-md px-3 py-2 font-medium transition-all ${
+                  className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-md px-3 py-2 font-medium transition-colors duration-[160ms] motion-reduce:transition-none ${
                     activeTab === 'staffing'
                       ? 'bg-white text-slate-900 shadow-2xs font-semibold'
                       : 'text-slate-600 hover:text-slate-900'
@@ -65,8 +67,10 @@ function StaffingContent() {
                 </button>
                 <button
                   type="button"
+                  data-testid="staffing-tab-registration"
+                  aria-pressed={activeTab === 'registration'}
                   onClick={() => handleTabChange('registration')}
-                  className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-md px-3 py-2 font-medium transition-all ${
+                  className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-md px-3 py-2 font-medium transition-colors duration-[160ms] motion-reduce:transition-none ${
                     activeTab === 'registration'
                       ? 'bg-blue-600 text-white shadow-2xs font-semibold'
                       : 'text-slate-600 hover:text-slate-900'
@@ -77,8 +81,10 @@ function StaffingContent() {
                 </button>
                 {canImportAttendance && <button
                   type="button"
+                  data-testid="staffing-tab-attendance"
+                  aria-pressed={activeTab === 'attendance'}
                   onClick={() => handleTabChange('attendance')}
-                  className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-md px-3 py-2 font-medium transition-all ${
+                  className={`col-span-2 flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-md px-3 py-2 font-medium transition-colors duration-[160ms] motion-reduce:transition-none sm:col-span-1 ${
                     activeTab === 'attendance'
                       ? 'bg-indigo-600 text-white shadow-2xs font-semibold'
                       : 'text-slate-600 hover:text-slate-900'

@@ -16,6 +16,7 @@ from sg06_final_delta_runner import (
     DeltaPlanError,
     build_final_delta_plan,
     _dependency_order,
+    _cron_plan,
 )
 
 PG_BIN = Path(os.environ.get("RC19_SG06_PG_BIN", "/usr/lib/postgresql/17/bin"))
@@ -94,9 +95,11 @@ def manifest(project_ref: str, tables: dict, *, foreign_keys=None, triggers=None
         "cron": cron if cron is not None else ({
             "jobs": [
                 {"name": "rc19-expire-unapproved-swaps", "schedule": "* * * * *",
-                 "active": False, "command_sha256": h("cmd1"), "definition_sha256": h("job1")},
+                 "active": False, "username": "postgres", "database": "postgres",
+                 "command_sha256": h("cmd1"), "definition_sha256": h("job1")},
                 {"name": "refresh-automatic-shift-statuses", "schedule": "* * * * *",
-                 "active": False, "command_sha256": h("cmd2"), "definition_sha256": h("job2")},
+                 "active": False, "username": "postgres", "database": "postgres",
+                 "command_sha256": h("cmd2"), "definition_sha256": h("job2")},
             ],
             "running_jobs": 0, "drain_evidence_sha256": h("source-cron-drained"),
         } if project_ref == "egdjnpmoasarrttvhgds" else {
@@ -138,6 +141,38 @@ def frozen_manifest(project_ref: str, *, event_id: int, watermark: str = "0/10")
 
 
 class FinalDeltaPlannerTests(unittest.TestCase):
+    def test_cron_planner_accepts_only_the_exact_inactive_prestaged_pair(self):
+        source = manifest("egdjnpmoasarrttvhgds", {"public.items": table([])})["cron"]
+        target = {"jobs": [], "running_jobs": 0, "drain_evidence_sha256": h("target-empty")}
+        empty = _cron_plan(source, target)
+        self.assertFalse(empty["target_prestaged_inactive"])
+        self.assertEqual(empty["target_jobs"], 0)
+        self.assertIn("create_singapore_jobs_inactive_in_one_transaction", empty["order"])
+
+        target["jobs"] = [dict(job) for job in source["jobs"]]
+        prestaged = _cron_plan(source, target)
+        self.assertTrue(prestaged["target_prestaged_inactive"])
+        self.assertEqual(prestaged["target_jobs"], 2)
+        self.assertEqual(prestaged["status"], "PRESTAGED_INACTIVE")
+        self.assertIn("verify_singapore_jobs_prestaged_inactive", prestaged["order"])
+        self.assertNotIn("create_singapore_jobs_inactive_in_one_transaction", prestaged["order"])
+
+        for mutation, expected in (
+            (lambda jobs: jobs.pop(), "TARGET_CRON_DEFINITION_SET_MISMATCH"),
+            (lambda jobs: jobs[0].update(active=True), "TARGET_CRON_PRESTAGE_DRIFT"),
+            (lambda jobs: jobs[0].update(command_sha256=h("wrong-command")), "TARGET_CRON_PRESTAGE_DRIFT"),
+            (lambda jobs: jobs[0].update(schedule="*/5 * * * *"), "TARGET_CRON_PRESTAGE_DRIFT"),
+            (lambda jobs: jobs.append({**jobs[0], "name": "unexpected"}), "TARGET_CRON_DEFINITION_SET_MISMATCH"),
+        ):
+            changed = {**target, "jobs": [dict(job) for job in target["jobs"]]}
+            mutation(changed["jobs"])
+            with self.assertRaisesRegex(DeltaPlanError, expected):
+                _cron_plan(source, changed)
+
+        changed = {**target, "running_jobs": 1}
+        result = _cron_plan(source, changed)
+        self.assertFalse(result["source_drain_verified"])
+
     def test_final_manifest_binds_full_inventory_catalog_and_freeze_epoch(self):
         source = frozen_manifest("egdjnpmoasarrttvhgds", event_id=7, watermark="0/10")
         target = frozen_manifest("eabriaizfbxilgtmtrca", event_id=9, watermark="0/20")

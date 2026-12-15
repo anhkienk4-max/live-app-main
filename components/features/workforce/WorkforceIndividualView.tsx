@@ -26,6 +26,7 @@ import { useToast } from '@/components/ui/toast'
 import { useShiftChangeRefresh } from '@/lib/hooks/useShiftChangeRefresh'
 import { parseWorkforceYearDraft } from '@/lib/workforce/workforcePeriod'
 import { useTranslation } from '@/lib/i18n'
+import { formatWorkforceDuration } from '@/lib/workforce/workforceDuration'
 import {
   workforceService,
   workforceErrorMessage,
@@ -107,8 +108,9 @@ export function WorkforceIndividualView({
     technical: en ? 'Technical' : 'Kỹ thuật viên',
   }
 
-  const hoursWorked = summary ? Math.floor(summary.approvedActualMinutes / 60) : 0
-  const minutesWorked = summary ? summary.approvedActualMinutes % 60 : 0
+  const actualDuration = summary
+    ? formatWorkforceDuration(summary.approvedActualSeconds ?? Math.round(summary.approvedActualMinutes * 60), en ? 'en' : 'vi')
+    : '—'
 
   return (
     <div className="space-y-6" data-route-readiness={loading ? 'pending' : error ? 'error' : 'ready'}>
@@ -289,7 +291,9 @@ export function WorkforceIndividualView({
                     : (en ? 'No data' : 'N/A - Chưa có dữ liệu')}
                 </div>
                 <p className="mt-1 text-xs text-slate-500">
-                  {en ? `${summary.onTimeShifts} on time / ${summary.lateShifts} late` : `${summary.onTimeShifts} ca đúng giờ / ${summary.lateShifts} ca trễ quá mức ân hạn`}
+                  {en
+                    ? `${summary.onTimeAssignments ?? summary.onTimeShifts} on-time assignments / ${summary.lateAssignments ?? summary.lateShifts} late assignments`
+                    : `${summary.onTimeAssignments ?? summary.onTimeShifts} phân công đúng giờ / ${summary.lateAssignments ?? summary.lateShifts} phân công đi muộn`}
                 </p>
               </CardContent>
             </Card>
@@ -311,7 +315,9 @@ export function WorkforceIndividualView({
                     : (en ? 'No data' : 'N/A - Chưa có dữ liệu')}
                 </div>
                 <p className="mt-1 text-xs text-slate-500">
-                  {en ? `${summary.verifiedShifts}/${summary.assignedShifts} assigned shifts verified` : `${summary.verifiedShifts}/${summary.assignedShifts} ca phân công đã xác minh`}
+                  {en
+                    ? `${summary.verifiedAssignments ?? summary.verifiedShifts}/${summary.assignedAssignments ?? summary.assignedShifts} assignments verified`
+                    : `${summary.verifiedAssignments ?? summary.verifiedShifts}/${summary.assignedAssignments ?? summary.assignedShifts} phân công đã xác minh`}
                 </p>
               </CardContent>
             </Card>
@@ -328,10 +334,12 @@ export function WorkforceIndividualView({
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold tracking-tight text-slate-900">
-                  {summary.verifiedShifts > 0 ? `${hoursWorked}h ${minutesWorked}p` : (en ? 'No approved data' : 'Chưa có dữ liệu duyệt')}
+                  {(summary.verifiedAssignments ?? summary.verifiedShifts) > 0 ? actualDuration : (en ? 'No approved data' : 'Chưa có dữ liệu duyệt')}
                 </div>
                 <p className="mt-1 text-xs text-slate-500">
-                  {en ? `${summary.approvedWorkedShifts} approved worked shifts (${summary.approvedActualMinutes.toLocaleString()} minutes)` : `${summary.approvedWorkedShifts} ca làm thực tế (${summary.approvedActualMinutes.toLocaleString()} phút)`}
+                  {en
+                    ? `${summary.approvedWorkedAssignments ?? summary.approvedWorkedShifts} approved worked assignments (${summary.approvedActualSeconds ?? Math.round(summary.approvedActualMinutes * 60)} seconds)`
+                    : `${summary.approvedWorkedAssignments ?? summary.approvedWorkedShifts} phân công đã làm (${summary.approvedActualSeconds ?? Math.round(summary.approvedActualMinutes * 60)} giây)`}
                 </p>
               </CardContent>
             </Card>

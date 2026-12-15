@@ -11,6 +11,10 @@ export interface ActualStaffingEvidence {
   shiftId: string
   staffId: string
   role: WorkforceRole
+  /** Exact shift_registrations.id when the evidence has a verified assignment link. */
+  assignmentId?: string | null
+  /** Exact shift_staffing_segments.id; kept separately from the parent shift. */
+  staffingSegmentId?: string | null
   eventKind: ActualEventKind
   reviewStatus: ReviewStatus
   startAt: string | null

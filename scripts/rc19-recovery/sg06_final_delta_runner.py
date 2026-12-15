@@ -595,10 +595,23 @@ def _cron_plan(source: dict[str, Any], target: dict[str, Any]) -> dict[str, Any]
     expected = {"rc19-expire-unapproved-swaps", "refresh-automatic-shift-statuses"}
     if {row.get("name") for row in src} != expected:
         raise DeltaPlanError("SOURCE_CRON_DEFINITION_SET_MISMATCH")
-    if any(not row.get("command_sha256") or not row.get("definition_sha256") or not row.get("schedule") for row in src):
+    if any(not row.get("command_sha256") or not row.get("definition_sha256")
+           or not row.get("schedule") or row.get("username") != "postgres"
+           or row.get("database") != "postgres" for row in src):
         raise DeltaPlanError("SOURCE_CRON_PROVENANCE_MISSING")
+    target_prestaged = False
     if dst:
-        raise DeltaPlanError("TARGET_CRON_NOT_EMPTY")
+        if {row.get("name") for row in dst} != expected:
+            raise DeltaPlanError("TARGET_CRON_DEFINITION_SET_MISMATCH")
+        source_by_name = {row["name"]: row for row in src}
+        for row in dst:
+            original = source_by_name[row["name"]]
+            if (row.get("active") is not False or row.get("schedule") != original.get("schedule")
+                    or row.get("command_sha256") != original.get("command_sha256")
+                    or row.get("definition_sha256") != original.get("definition_sha256")
+                    or row.get("username") != "postgres" or row.get("database") != "postgres"):
+                raise DeltaPlanError("TARGET_CRON_PRESTAGE_DRIFT")
+        target_prestaged = True
     source_active = sum(bool(row.get("active")) for row in src)
     source_running = int(source.get("running_jobs", 0))
     target_running = int(target.get("running_jobs", 0))
@@ -609,14 +622,17 @@ def _cron_plan(source: dict[str, Any], target: dict[str, Any]) -> dict[str, Any]
         "source_jobs": len(src),
         "source_active_jobs": source_active,
         "source_running_jobs": source_running,
-        "target_jobs": 0,
+        "target_jobs": len(dst),
         "target_running_jobs": target_running,
         "target_jobs_created": False,
+        "target_prestaged_inactive": target_prestaged,
         "source_drain_verified": drained,
         "order": ["freeze_source_writers", "disable_and_drain_seoul_jobs", "verify_final_delta",
-                  "create_singapore_jobs_inactive_in_one_transaction", "switch_application_binding",
-                  "activate_singapore_jobs"],
-        "status": "DEFERRED_UNTIL_CUTOVER" if drained else "SOURCE_WRITER_DRAIN_REQUIRED",
+                  ("verify_singapore_jobs_prestaged_inactive" if target_prestaged else
+                   "create_singapore_jobs_inactive_in_one_transaction"),
+                  "switch_application_binding", "activate_singapore_jobs"],
+        "status": ("PRESTAGED_INACTIVE" if drained and target_prestaged else
+                   "DEFERRED_UNTIL_CUTOVER" if drained else "SOURCE_WRITER_DRAIN_REQUIRED"),
     }
 
 

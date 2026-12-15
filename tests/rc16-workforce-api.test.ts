@@ -255,14 +255,20 @@ test('Workforce Performance scopes approved registrations to shifts in the selec
   ))
   assert.equal(response.status,200)
   assert.deepEqual(registrationShiftFilters,[['shift-september']])
-  assert.deepEqual(shiftDateFilters,[['gte','2026-09-01'],['lte','2026-09-30']])
+  assert.deepEqual(shiftDateFilters,[
+    ['gte','2026-09-01'],['lte','2026-09-30'],
+    ['gte','2026-09-01'],['lte','2026-09-30'],
+  ])
 
   shiftDateFilters.length=0
   const annualResponse=await handler.GET(get(
     'https://example.test/api/workforce/performance?staff_id=staff-1&role=host&period=2026',
   ))
   assert.equal(annualResponse.status,200)
-  assert.deepEqual(shiftDateFilters,[['gte','2026-01-01'],['lte','2026-12-31']])
+  assert.deepEqual(shiftDateFilters,[
+    ['gte','2026-01-01'],['lte','2026-12-31'],
+    ['gte','2026-01-01'],['lte','2026-12-31'],
+  ])
   assert.equal((await annualResponse.json() as {year:string}).year,'2026')
 })
 

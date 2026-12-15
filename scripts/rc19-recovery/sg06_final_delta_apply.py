@@ -25,6 +25,9 @@ TARGET_USER = f"postgres.{TARGET_REF}"
 BUNDLE_VERSION = "rc19-sg06-final-delta-apply-bundle/v2"
 ROW_HASH_ALGORITHM = "pg_jsonb_text_sha256/v1"
 PRIMARY_KEY_HASH_ALGORITHM = "pg_jsonb_pk_object_text_sha256/v1"
+APPLICATION_TABLE_COUNT = 96
+ACCEPTED_SNAPSHOT_RELATION_COUNT = 97
+APPLICATION_MIGRATION_LEDGER = "supabase_migrations.schema_migrations"
 IDENTIFIER = re.compile(r"^[a-z_][a-z0-9_]*$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
@@ -70,6 +73,59 @@ def plan_sha256(plan_raw: bytes) -> str:
     return hashlib.sha256(plan_raw).hexdigest()
 
 
+def _validate_final_frozen_inventory(plan: dict[str, Any]) -> None:
+    inventory = plan.get("inventory")
+    accepted = inventory.get("accepted_snapshot_relations") if isinstance(inventory, dict) else None
+    if not isinstance(inventory, dict) or not isinstance(accepted, dict):
+        raise ApplyError("ACCEPTED_FULL_TABLE_INVENTORY_REQUIRED")
+
+    application_names = inventory.get("table_names")
+    accepted_names = accepted.get("table_names")
+    accepted_pks = accepted.get("pk_contracts")
+    ledger = accepted.get("migration_ledger")
+    if (
+        plan.get("table_count") != APPLICATION_TABLE_COUNT
+        or plan.get("application_table_count") != APPLICATION_TABLE_COUNT
+        or inventory.get("included_table_count") != APPLICATION_TABLE_COUNT
+        or inventory.get("accepted_snapshot_table_count") != ACCEPTED_SNAPSHOT_RELATION_COUNT
+        or plan.get("accepted_snapshot_relation_count") != ACCEPTED_SNAPSHOT_RELATION_COUNT
+        or not isinstance(application_names, list)
+        or len(application_names) != APPLICATION_TABLE_COUNT
+        or any(not isinstance(name, str) for name in application_names)
+        or application_names != sorted(set(application_names))
+        or not isinstance(accepted_names, list)
+        or accepted_names != sorted([*application_names, APPLICATION_MIGRATION_LEDGER])
+        or accepted.get("relation_count") != ACCEPTED_SNAPSHOT_RELATION_COUNT
+        or not isinstance(accepted_pks, dict)
+        or set(accepted_pks) != set(accepted_names)
+        or not isinstance(ledger, dict)
+        or ledger.get("table") != APPLICATION_MIGRATION_LEDGER
+        or ledger.get("primary_key") != ["version"]
+        or ledger.get("dml_included") is not False
+    ):
+        raise ApplyError("ACCEPTED_FULL_TABLE_INVENTORY_REQUIRED")
+
+    for table_name in application_names:
+        _qualified(table_name)
+        columns = accepted_pks.get(table_name)
+        if not isinstance(columns, list) or not columns:
+            raise ApplyError("ACCEPTED_FULL_TABLE_INVENTORY_REQUIRED")
+        for column in columns:
+            _ident(column, "accepted_inventory.primary_key")
+    if accepted_pks.get(APPLICATION_MIGRATION_LEDGER) != ["version"]:
+        raise ApplyError("ACCEPTED_FULL_TABLE_INVENTORY_REQUIRED")
+
+    row_count = ledger.get("row_count")
+    latest_version = ledger.get("latest_version")
+    if (
+        isinstance(row_count, bool) or not isinstance(row_count, int) or row_count < 1
+        or not isinstance(latest_version, str) or not re.fullmatch(r"\d{14}", latest_version)
+        or not isinstance(ledger.get("rows_sha256"), str)
+        or not SHA256.fullmatch(ledger["rows_sha256"])
+    ):
+        raise ApplyError("ACCEPTED_FULL_TABLE_INVENTORY_REQUIRED")
+
+
 def validate_bundle(plan: dict[str, Any], bundle: dict[str, Any], *,
                     plan_digest: str, approved_plan_digest: str,
                     bundle_digest: str, approved_bundle_digest: str,
@@ -88,8 +144,8 @@ def validate_bundle(plan: dict[str, Any], bundle: dict[str, Any], *,
             raise ApplyError("LOCAL_FIXTURE_CANNOT_AUTHORIZE_TARGET_APPLY")
     elif capture_mode != "final_frozen":
         raise ApplyError("FINAL_FROZEN_MANIFEST_REQUIRED")
-    elif not isinstance(plan.get("inventory"), dict) or plan["inventory"].get("included_table_count") != 97:
-        raise ApplyError("ACCEPTED_FULL_TABLE_INVENTORY_REQUIRED")
+    else:
+        _validate_final_frozen_inventory(plan)
     algorithms = plan.get("hash_algorithms", {})
     if (algorithms.get("row") != {"source": ROW_HASH_ALGORITHM, "target": ROW_HASH_ALGORITHM}
             or algorithms.get("primary_key") != {"source": PRIMARY_KEY_HASH_ALGORITHM,

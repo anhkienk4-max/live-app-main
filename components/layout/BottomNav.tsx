@@ -8,7 +8,7 @@ import { useTranslation } from '@/lib/i18n'
 import { useWorkforceCapabilities } from '@/lib/hooks/useWorkforceCapabilities'
 import { resolveSystemPermission } from '@/lib/permissions'
 import { filterNav, getNavigationForRole, mobilePrimaryNavigation } from '@/lib/ui/role-ux'
-import { resolveActiveNavigation } from './shellConfig'
+import { primaryShellNavigation, resolveActiveNavigation } from './shellConfig'
 import { NavigationDrawer } from './NavigationDrawer'
 
 export function BottomNav() {
@@ -16,7 +16,7 @@ export function BottomNav() {
   const search = useSearchParams()
   const { t } = useTranslation()
   const { currentUser, capabilities, effectivePermissions } = useWorkforceCapabilities()
-  const roleNav = filterNav(getNavigationForRole(resolveSystemPermission(currentUser)), currentUser, capabilities, effectivePermissions ?? null)
+  const roleNav = primaryShellNavigation(filterNav(getNavigationForRole(resolveSystemPermission(currentUser)), currentUser, capabilities, effectivePermissions ?? null))
   const activeHref = resolveActiveNavigation(roleNav, pathname, search)
   const primaryNav = mobilePrimaryNavigation(roleNav)
   const moreActive = !!activeHref && !primaryNav.some(item => item.href === activeHref)

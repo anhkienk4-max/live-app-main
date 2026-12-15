@@ -136,10 +136,10 @@ export function formatRegistrationErrorMessage(message: string): string {
   if (upper.includes('REGISTRATION_CLOSED') || normalized.includes('Registration is closed')) {
     return 'Ca này đã đóng đăng ký hoặc đã hết thời hạn đăng ký.'
   }
-  if (upper.includes('SHIFT_CAPACITY_EXCEEDED') || upper.includes('CAPACITY_EXCEEDED') || normalized.includes('No remaining position')) {
+  if (upper.includes('STAFFING_SEGMENT_FULL') || upper.includes('SHIFT_CAPACITY_EXCEEDED') || upper.includes('CAPACITY_EXCEEDED') || normalized.includes('No remaining position')) {
     return 'Vị trí cho vai trò này đã đủ số lượng người đăng ký / phân công.'
   }
-  if (upper.includes('REGISTRATION_CONFLICT') || normalized.includes('Schedule conflict')) {
+  if (upper.includes('SHIFT_CONFLICT') || upper.includes('REGISTRATION_CONFLICT') || normalized.includes('Schedule conflict')) {
     return 'Bạn bị trùng lịch với một ca trực khác vào cùng thời điểm.'
   }
   if (upper.includes('ROLE_NOT_ELIGIBLE') || normalized.includes('role is not assigned') || normalized.includes('không có vai trò')) {
@@ -215,5 +215,56 @@ export function resolveRegistrationCta({
     ).length
     const required = shift[requiredField[role]] ?? 1
     return staffedCount >= required ? { role, state: 'full' } : { role, state: 'eligible' }
+  })
+}
+
+/** Read-only eligibility hint for an exact persisted segment. RLS may hide other
+ * applicants; a positive hint is not a reservation or a server capacity decision. */
+export type RegistrationSegment = {
+  id: string
+  segment_index: number
+  start_at: string
+  end_at: string
+  required_host_count: number
+  required_support_count: number
+  required_technical_count: number
+}
+
+export function resolveSegmentRegistrationCta({
+  shift, segment, segments, registrations, allShifts = [], user, now = new Date(),
+}: {
+  shift: Shift
+  segment: RegistrationSegment
+  segments: readonly RegistrationSegment[]
+  registrations: ShiftRegistration[]
+  allShifts?: Shift[]
+  user: User | null
+  now?: Date
+}): RegistrationCtaResult[] {
+  const start = Date.parse(segment.start_at)
+  const end = Date.parse(segment.end_at)
+  const valid = Number.isFinite(start) && Number.isFinite(end) && end > start
+  const mine = registrations.filter(r => r.shift_id === shift.id && r.user_id === user?.id && isActiveRegistration(r))
+  return roles.map(role => {
+    if (!user || !user.operational_roles?.includes(role)) return { role, state: 'not_eligible' }
+    const existing = mine.find(r => r.operational_role === role && r.staffing_segment_id === segment.id)
+    if (existing) return { role, state: isStaffed(existing) ? 'approved' : 'pending', registration: existing }
+    if (!valid || shift.deleted_at || shift.archived_at || isShiftClosed(shift, now) || end <= now.getTime()) return { role, state: 'closed' }
+    if (segment[requiredField[role]] <= 0) return { role, state: 'full' }
+    if (mine.some(r => r.operational_role === role && !r.staffing_segment_id)) return { role, state: 'conflict' }
+    if (!shift.allow_multi_role && mine.some(r => r.operational_role !== role)) return { role, state: 'conflict' }
+    if (mine.some(r => {
+      if (r.operational_role !== role) return false
+      const other = segments.find(s => s.id === r.staffing_segment_id)
+      return !other || (Date.parse(other.start_at) < end && Date.parse(other.end_at) > start)
+    })) return { role, state: 'conflict' }
+    // Match the existing conservative cross-parent conflict policy; RPC checks unseen rows.
+    if (registrations.some(r => {
+      if (r.user_id !== user.id || r.shift_id === shift.id || !isActiveRegistration(r)) return false
+      const other = allShifts.find(s => s.id === r.shift_id)
+      return Boolean(other && !other.deleted_at && !other.archived_at && other.status !== 'cancelled' && shiftsOverlap(other, shift))
+    })) return { role, state: 'conflict' }
+    const visibleApproved = registrations.filter(r => r.shift_id === shift.id && r.staffing_segment_id === segment.id && r.operational_role === role && isStaffed(r)).length
+    return { role, state: visibleApproved >= segment[requiredField[role]] ? 'full' : 'eligible' }
   })
 }

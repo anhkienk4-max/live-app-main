@@ -11,6 +11,10 @@ export interface ScheduledStaffing {
   shiftId: string
   staffId: string
   role: WorkforceRole
+  /** Exact shift_registrations.id. Null only for a legacy parent-shift assignment. */
+  assignmentId?: string | null
+  /** Exact shift_staffing_segments.id, when this assignment belongs to a segment. */
+  staffingSegmentId?: string | null
   scheduledStartAt: string // Zoned ISO string
   shiftDate: string         // YYYY-MM-DD in the shift's business timezone
   cancelled?: boolean
@@ -19,12 +23,29 @@ export interface ScheduledStaffing {
 export interface WorkforcePerformanceSummary {
   staffId: string
   role: WorkforceRole
+  /** Legacy distinct-parent-shift counts. Assignment metrics below retain segmented detail. */
   assignedShifts: number
   verifiedShifts: number
   unknownAttendanceShifts: number
   approvedNoShows: number
   approvedWorkedShifts: number
   approvedActualMinutes: number
+  approvedActualSeconds?: number
+  assignedAssignments?: number
+  verifiedAssignments?: number
+  unknownAttendanceAssignments?: number
+  approvedNoShowAssignments?: number
+  approvedWorkedAssignments?: number
+  lateAssignments?: number
+  onTimeAssignments?: number
+  assignmentResults?: Array<{
+    shiftId: string
+    assignmentId: string | null
+    staffingSegmentId: string | null
+    status: 'unknown' | 'no_show' | 'worked'
+    late: boolean | null
+    actualSeconds: number
+  }>
   lateShifts: number
   onTimeShifts: number
   attendanceCoveragePct: number | null
@@ -47,22 +68,37 @@ function epoch(zoned: string): number {
 function approvedEvidence(rows: readonly ActualStaffingEvidence[]): ActualStaffingEvidence[] {
   return rows.filter(r => r.reviewStatus === 'approved')
 }
-function minutesOf(row: ActualStaffingEvidence): number {
+function secondsOf(row: ActualStaffingEvidence): number {
   if (row.eventKind !== 'worked' || !row.startAt || !row.endAt) {
     fail('WORKFORCE_APPROVED_WORKED_TIMES_REQUIRED')
   }
   const duration = epoch(row.endAt) - epoch(row.startAt)
-  if (!(duration > 0 && duration <= 86_400_000 && duration % 60_000 === 0)) {
+  if (!(duration > 0 && duration <= 86_400_000 && duration % 1_000 === 0)) {
     fail('WORKFORCE_DURATION_INVALID')
   }
-  return duration / 60_000
+  return duration / 1_000
+}
+
+function plannedIdentity(row: ScheduledStaffing): string {
+  if (row.assignmentId) return `assignment:${row.assignmentId}`
+  if (row.staffingSegmentId) return `segment:${row.shiftId}:${row.staffingSegmentId}:${row.staffId}:${row.role}`
+  return `legacy:${row.shiftId}:${row.staffId}:${row.role}`
+}
+
+function evidenceIdentity(row: ActualStaffingEvidence): string {
+  if (row.assignmentId) return `assignment:${row.assignmentId}`
+  if (row.staffingSegmentId) return `segment:${row.shiftId}:${row.staffingSegmentId}:${row.staffId}:${row.role}`
+  return `legacy:${row.shiftId}:${row.staffId}:${row.role}`
 }
 
 /** Aggregates one staff+role, based on approved Actual Staffing only.
  *
  * Unknown schedule attendance is never called no-show, late or "completed".
  * A percentage over verified subsets is clearly marked incomplete.
- * Multiple approved worked segments in one shift count as one attended shift.
+ * Evidence is matched to the persisted assignment (and segment when present).
+ * Parent-shift counts stay available for compatibility, while punctuality and
+ * coverage use the assignment denominator so later segments are not measured
+ * against the parent shift's start time.
  */
 export function summarizeWorkforcePerformance(
   staffId: string,
@@ -77,57 +113,100 @@ export function summarizeWorkforcePerformance(
     fail('WORKFORCE_GRACE_POLICY_REQUIRED')
   }
   const assignment = planned.filter(p => p.staffId === staffId && p.role === role && !p.cancelled)
-  const byShift = new Map<string, ScheduledStaffing>()
+  const byAssignment = new Map<string, ScheduledStaffing>()
   for (const p of assignment) {
-    if (byShift.has(p.shiftId)) fail('WORKFORCE_DUPLICATE_PLANNED_ASSIGNMENT')
+    const key = plannedIdentity(p)
+    if (byAssignment.has(key)) fail('WORKFORCE_DUPLICATE_PLANNED_ASSIGNMENT')
     epoch(p.scheduledStartAt)
-    byShift.set(p.shiftId,p)
+    byAssignment.set(key,p)
   }
   const verified = approvedEvidence(evidence)
     .filter(e => e.staffId === staffId && e.role === role)
-  const evidenceByShift = new Map<string, ActualStaffingEvidence[]>()
+  const evidenceByAssignment = new Map<string, ActualStaffingEvidence[]>()
   for (const row of verified) {
     // Ignore unassigned cover shifts for planned-rate denominator; they require
     // explicit inclusion as scheduled staffing to avoid inflating reliability.
-    if (!byShift.has(row.shiftId)) continue
-    evidenceByShift.set(row.shiftId,[...(evidenceByShift.get(row.shiftId) ?? []),row])
+    const key = evidenceIdentity(row)
+    if (!byAssignment.has(key)) continue
+    evidenceByAssignment.set(key,[...(evidenceByAssignment.get(key) ?? []),row])
   }
-  let observed = 0, noShows = 0, attended = 0, minutes = 0, late = 0, onTime = 0
-  for (const [shiftId, p] of byShift) {
-    const rows = evidenceByShift.get(shiftId) ?? []
-    if (rows.length === 0) continue
+  let observedAssignments = 0, noShowAssignments = 0, workedAssignments = 0
+  let actualSeconds = 0, lateAssignments = 0, onTimeAssignments = 0
+  const assignmentResults: WorkforcePerformanceSummary['assignmentResults'] = []
+  const workedIntervalsByShift = new Map<string, Array<{start:number;end:number}>>()
+  for (const [identity, p] of byAssignment) {
+    const rows = evidenceByAssignment.get(identity) ?? []
+    if (rows.length === 0) {
+      assignmentResults.push({shiftId:p.shiftId,assignmentId:p.assignmentId??null,
+        staffingSegmentId:p.staffingSegmentId??null,status:'unknown',late:null,actualSeconds:0})
+      continue
+    }
     const noShowRows = rows.filter(r => r.eventKind === 'no_show')
     const workedRows = rows.filter(r => r.eventKind === 'worked')
     if (noShowRows.length > 1 || (noShowRows.length && workedRows.length)) {
       fail('WORKFORCE_CONFLICTING_APPROVED_EVIDENCE')
     }
     if (noShowRows.length) {
-      observed++; noShows++; continue
+      observedAssignments++; noShowAssignments++
+      assignmentResults.push({shiftId:p.shiftId,assignmentId:p.assignmentId??null,
+        staffingSegmentId:p.staffingSegmentId??null,status:'no_show',late:null,actualSeconds:0})
+      continue
     }
-    observed++; attended++
+    observedAssignments++; workedAssignments++
     const ordered = workedRows.map(row => ({
       start: epoch(row.startAt ?? fail('WORKFORCE_ACTUAL_TIMES_REQUIRED')),
       end: epoch(row.endAt ?? fail('WORKFORCE_ACTUAL_TIMES_REQUIRED')),
-      actual: minutesOf(row),
+      actual: secondsOf(row),
     })).sort((a,b) => a.start - b.start)
     for (let i=0; i<ordered.length; i++) {
       if (i>0 && ordered[i].start < ordered[i-1].end) {
         fail('WORKFORCE_OVERLAPPING_APPROVED_SEGMENTS')
       }
-      minutes += ordered[i].actual
+      actualSeconds += ordered[i].actual
     }
-    if (ordered[0].start - epoch(p.scheduledStartAt) > options.lateGraceMinutes * 60_000) late++
-    else onTime++
+    const intervals=workedIntervalsByShift.get(p.shiftId)??[]
+    intervals.push(...ordered.map(({start,end})=>({start,end})))
+    workedIntervalsByShift.set(p.shiftId,intervals)
+    const isLate=ordered[0].start - epoch(p.scheduledStartAt) > options.lateGraceMinutes * 60_000
+    if (isLate) lateAssignments++
+    else onTimeAssignments++
+    assignmentResults.push({shiftId:p.shiftId,assignmentId:p.assignmentId??null,
+      staffingSegmentId:p.staffingSegmentId??null,status:'worked',late:isLate,
+      actualSeconds:ordered.reduce((sum,row)=>sum+row.actual,0)})
   }
-  const unknown = byShift.size - observed
+  for (const intervals of workedIntervalsByShift.values()) {
+    intervals.sort((a,b)=>a.start-b.start)
+    for(let i=1;i<intervals.length;i++){
+      if(intervals[i].start<intervals[i-1].end)fail('WORKFORCE_OVERLAPPING_APPROVED_SEGMENTS')
+    }
+  }
+  const shiftAssignments=new Map<string,string[]>()
+  for(const [identity,p] of byAssignment){
+    shiftAssignments.set(p.shiftId,[...(shiftAssignments.get(p.shiftId)??[]),identity])
+  }
+  const verifiedShiftIds=[...shiftAssignments].filter(([,identities])=>
+    identities.every(identity=>(evidenceByAssignment.get(identity)?.length??0)>0)).map(([shiftId])=>shiftId)
+  const shiftsWithWorked=new Set(assignmentResults.filter(row=>row.status==='worked').map(row=>row.shiftId))
+  const shiftsWithNoShow=new Set(assignmentResults.filter(row=>row.status==='no_show').map(row=>row.shiftId))
+  const shiftsWithLate=new Set(assignmentResults.filter(row=>row.late===true).map(row=>row.shiftId))
+  const shiftsWithOnTime=new Set(assignmentResults.filter(row=>row.late===false).map(row=>row.shiftId))
+  const assignedShiftCount=shiftAssignments.size
+  const unknownShifts=assignedShiftCount-verifiedShiftIds.length
+  const unknownAssignments=byAssignment.size-observedAssignments
   return {
-    staffId,role,assignedShifts:byShift.size,verifiedShifts:observed,
-    unknownAttendanceShifts:unknown,approvedNoShows:noShows,approvedWorkedShifts:attended,
-    approvedActualMinutes:minutes,lateShifts:late,onTimeShifts:onTime,
-    attendanceCoveragePct:percentage(observed,byShift.size),
-    punctualityPct:percentage(onTime,attended),
-    knownReliabilityPct:percentage(attended,observed),
-    isComplete:unknown===0 && byShift.size>0,
-    warning:unknown>0 ? 'INCOMPLETE_ATTENDANCE_EVIDENCE' : null,
+    staffId,role,assignedShifts:assignedShiftCount,verifiedShifts:verifiedShiftIds.length,
+    unknownAttendanceShifts:unknownShifts,approvedNoShows:shiftsWithNoShow.size,
+    approvedWorkedShifts:shiftsWithWorked.size,
+    approvedActualMinutes:actualSeconds/60,approvedActualSeconds:actualSeconds,
+    assignedAssignments:byAssignment.size,verifiedAssignments:observedAssignments,
+    unknownAttendanceAssignments:unknownAssignments,approvedNoShowAssignments:noShowAssignments,
+    approvedWorkedAssignments:workedAssignments,lateAssignments,onTimeAssignments,
+    assignmentResults,
+    lateShifts:shiftsWithLate.size,onTimeShifts:shiftsWithOnTime.size,
+    attendanceCoveragePct:percentage(observedAssignments,byAssignment.size),
+    punctualityPct:percentage(onTimeAssignments,workedAssignments),
+    knownReliabilityPct:percentage(workedAssignments,observedAssignments),
+    isComplete:unknownAssignments===0 && byAssignment.size>0,
+    warning:unknownAssignments>0 ? 'INCOMPLETE_ATTENDANCE_EVIDENCE' : null,
   }
 }

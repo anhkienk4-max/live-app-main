@@ -21,7 +21,7 @@ interface ListViewProps {
   registrations?: ShiftRegistration[]
   allShifts?: Shift[]
   currentUser?: User | null
-  onRegister?: (shiftId: string, role: OperationalRole) => Promise<void>
+  onRegister?: (shiftId: string, role: OperationalRole, segmentId?: string) => Promise<void>
   onShiftClick?: (shift: Shift) => void
   selectedShiftIds?: Set<string>
   onToggleSelectShift?: (shiftId: string) => void
@@ -104,7 +104,7 @@ export function ListView({
                   platformName={platforms.find(p => p.id === shift.platform_id)?.name}
                   compact
                   currentUser={currentUser}
-                  onRegister={role => onRegister(shift.id, role)}
+                  onRegister={(role, segmentId) => onRegister(shift.id, role, segmentId)}
                   registrations={registrations}
                   shift={shift}
                 />

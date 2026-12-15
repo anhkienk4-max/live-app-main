@@ -38,6 +38,7 @@ interface WeekViewProps {
   onClearFilters?: () => void;
   onCreateShift?: () => void;
   fullOnMobile?: boolean;
+  childOpen?: boolean;
 }
 
 export function WeekView({
@@ -54,6 +55,7 @@ export function WeekView({
   onClearFilters,
   onCreateShift,
   fullOnMobile = false,
+  childOpen = false,
 }: WeekViewProps) {
   const context: CalendarFilterContext = {
     currentDate: new Date(),
@@ -76,6 +78,7 @@ export function WeekView({
   const [detailDay, setDetailDay] = useState<Date | null>(null);
   const [detailPage, setDetailPage] = useState(1);
   const [detailSize, setDetailSize] = useState(10);
+  const detailScroll = useRef(0);
   const detailShifts = (detailDay ? shiftsForGridDate(shifts, format(detailDay, "yyyy-MM-dd")).map(item => item.shift) : [])
     .sort((a, b) => a.start_time.localeCompare(b.start_time) || a.id.localeCompare(b.id));
   const detailRange = pageRange(detailShifts.length, detailPage, detailSize);
@@ -111,6 +114,7 @@ export function WeekView({
               size="sm"
               variant="ghost"
               onClick={() => {
+                detailScroll.current = 0;
                 setDetailDay(day);
                 setDetailPage(1);
               }}
@@ -177,7 +181,7 @@ export function WeekView({
               <div
                 key={`header-${day.toString()}`}
                 className={`sticky top-0 z-30 bg-background flex flex-col items-center justify-center py-2 px-1 border-b border-r last:border-r-0 h-14 ${
-                  isToday ? "border-primary/40 bg-primary/[0.04]" : "border-border"
+                  isToday ? "border-primary/40" : "border-border"
                 }`}
               >
                 <span className={`text-[10px] uppercase tracking-wider font-semibold ${isToday ? "text-primary" : "text-muted-foreground"}`}>
@@ -366,7 +370,7 @@ export function WeekView({
                     return (
                       <React.Fragment key={`mob-shift-${shift.id}`}>
                         {showIndicator && <CurrentTimeIndicator />}
-                        <ShiftCard shift={shift} variant="compact" onClick={() => onShiftClick?.(shift)} context={context} isToday={isToday} />
+                        <ShiftCard shift={shift} users={users} variant="compact" onClick={() => onShiftClick?.(shift)} context={context} isToday={isToday} />
                       </React.Fragment>
                     );
                   })}
@@ -376,7 +380,8 @@ export function WeekView({
                       variant="outline"
                       className="w-full text-xs font-semibold"
                       onClick={() => {
-                        setDetailDay(day);
+                        detailScroll.current = 0;
+                setDetailDay(day);
                         setDetailPage(1);
                       }}
                     >
@@ -392,7 +397,7 @@ export function WeekView({
 
       {/* Overflow Modal: Pops up on +N Badge click */}
       <CalendarOverflowDialog
-        open={!!activeOverflowBadge}
+        open={!!activeOverflowBadge && !childOpen}
         onOpenChange={open => {
           if (!open) setActiveOverflowBadge(null);
         }}
@@ -400,20 +405,15 @@ export function WeekView({
         brands={brands}
         platforms={platforms}
         users={users}
+        registrations={registrations}
         currentUser={currentUser}
-        onShiftClick={shift => {
-          setActiveOverflowBadge(null);
-          onShiftClick?.(shift);
-        }}
-        onEditShift={shift => {
-          setActiveOverflowBadge(null);
-          onEditShift?.(shift);
-        }}
+        onShiftClick={onShiftClick}
+        onEditShift={onEditShift}
       />
 
       {/* Day Overview Dialog (when clicking header date) */}
       <Dialog
-        open={!!detailDay}
+        open={!!detailDay && !childOpen}
         onOpenChange={open => {
           if (!open) setDetailDay(null);
         }}
@@ -424,17 +424,15 @@ export function WeekView({
               {detailDay ? format(detailDay, "dd/MM/yyyy") : ""} · {detailShifts.length} {t("totalShifts")}
             </DialogTitle>
           </DialogHeader>
-          <div className="space-y-2 max-h-[60vh] overflow-y-auto p-1">
+          <div className="space-y-2 max-h-[60vh] overflow-y-auto p-1" ref={node => { if (node) node.scrollTop = detailScroll.current; }} onScroll={event => { detailScroll.current = event.currentTarget.scrollTop; }}>
             {detailShifts.slice((detailRange.page - 1) * detailSize, detailRange.page * detailSize).map(shift => (
               <ShiftCard
                 key={shift.id}
                 shift={shift}
                 context={context}
+                users={users}
                 showDate
-                onClick={() => {
-                  setDetailDay(null);
-                  onShiftClick?.(shift);
-                }}
+                onClick={() => onShiftClick?.(shift)}
               />
             ))}
           </div>

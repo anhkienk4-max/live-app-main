@@ -36,6 +36,10 @@ POST_20261111_MIGRATIONS = [
         ("20261117160000", ROOT / "supabase/migrations/20261117160000_rc19_w4_pass_recipient_visibility.sql", "rc19_w4_pass_recipient_visibility"),
     ("20261118140000", ROOT / "supabase/migrations/20261118140000_rc19_w4_atomic_overtime_payroll_sync.sql", "rc19_w4_atomic_overtime_payroll_sync"),
     ("20261118150000", ROOT / "supabase/migrations/20261118150000_rc19_w4_overtime_payroll_defect_fixes.sql", "rc19_w4_overtime_payroll_defect_fixes"),
+    ("20261124093722", ROOT / "supabase/migrations/20261124093722_rc19_w4_attendance_assignment_links.sql", "rc19_w4_attendance_assignment_links"),
+    ("20261124104803", ROOT / "supabase/migrations/20261124104803_rc19_w4_actual_assignment_evidence.sql", "rc19_w4_actual_assignment_evidence"),
+    ("20261124120000", ROOT / "supabase/migrations/20261124120000_rc19_w4_import_staffing_integrity.sql", "rc19_w4_import_staffing_integrity"),
+    ("20261124150000", ROOT / "supabase/migrations/20261124150000_rc19_w4_deltac_live_monitoring_sharing.sql", "rc19_w4_deltac_live_monitoring_sharing"),
 ]
 MIGRATIONS_C515 = [
     ("20261110115529", ROOT / "supabase/migrations/20261110115529_rc19_c515_payroll_second_precision.sql", "rc19_c515_payroll_second_precision"),

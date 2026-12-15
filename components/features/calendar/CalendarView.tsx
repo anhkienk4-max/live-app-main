@@ -279,6 +279,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
   const [previewShift, setPreviewShift] = React.useState<Shift | null>(null)
   const [selectedDay, setSelectedDay] = React.useState<Date | null>(null)
   const [editingShift, setEditingShift] = React.useState<Shift | null>(null)
+  const shiftChildOpen = Boolean(previewShift || selectedShift || editingShift)
   const [showFilters, setShowFilters] = React.useState(false)
   const [draftFilters, setDraftFilters] = React.useState<CalendarFilterState>(DEFAULT_CALENDAR_FILTERS)
   const [draftTime, setDraftTime] = React.useState<CalendarFilterState['time']>('all')
@@ -449,13 +450,12 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
     return undefined
   }, [createRequest])
 
-  const registerForShift = React.useCallback(async (shiftId: string, role: OperationalRole) => {
-    if (!currentUser) return
+  const registerForShift = React.useCallback(async (shiftId: string, role: OperationalRole, segmentId?: string) => {
+    if (!currentUser) throw new Error('AUTH_REQUIRED')
     try {
-      await shiftRegistrationService.register(shiftId, currentUser.id, role)
+      if (segmentId) await shiftRegistrationService.registerForSegment(segmentId, currentUser.id, role)
+      else await shiftRegistrationService.register(shiftId, currentUser.id, role)
       await loadData()
-      const refreshedShift = await shiftService.getById(shiftId)
-      if (refreshedShift) setSelectedShift(refreshedShift)
       toast({ title: t('success'), description: t('registrationPending'), variant: 'success' })
     } catch (error) {
       toast({ title: t('error'), description: error instanceof Error ? error.message : t('validationError'), variant: 'destructive' })
@@ -768,7 +768,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
   return (
     <div ref={calendarRoot} className="min-w-0 space-y-0">
       {/* Unified Command Toolbar */}
-      <div className={view === 'month' && mobileFullCalendar ? "static flex flex-col bg-background pb-2 md:sticky md:top-0 md:z-30" : "sticky top-0 z-30 flex flex-col bg-background pb-2"}>
+      <div className={view === 'month' && mobileFullCalendar ? "static flex flex-col bg-background pb-2 md:sticky md:top-0 md:z-40" : "sticky top-0 z-40 flex flex-col bg-background pb-2"}>
           <ActiveFilterChips filters={{ ...filters, time: view === 'list' ? listTimeFilter : filters.time }} setFilters={value => {
             if (view === 'list') listNavigate({ calendar_filters: JSON.stringify({ ...value, time: value.time }), calendar_time: value.time === 'all' ? null : value.time, calendar_list_page: null })
             else setFilters(value)
@@ -934,7 +934,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
 
       {!!loadError && <PageLoadError error={loadError} onRetry={() => { void loadData(); void loadReferenceData().catch(setLoadError) }} />}
       {/* Calendar Views */}
-      <Card className="min-w-0 overflow-hidden gap-0 py-0" aria-busy={loading || loadingMore || loadedKey !== requestKey} data-route-readiness={loadError ? 'error' : loading || loadingMore || loadedKey !== requestKey ? 'pending' : 'ready'}>
+      <Card className="min-w-0 isolate overflow-hidden gap-0 py-0" aria-busy={loading || loadingMore || loadedKey !== requestKey} data-route-readiness={loadError ? 'error' : loading || loadingMore || loadedKey !== requestKey ? 'pending' : 'ready'}>
         {loadedKey !== requestKey && <ContentSkeleton />}
         {loading && loadedKey === requestKey && <div role="status" className="px-3 py-1 text-xs text-muted-foreground">{t('loading')}</div>}
          {loadingMore && loadedKey === requestKey && <div role="status" data-testid="calendar-progressive-loading" className="px-3 py-1 text-xs text-muted-foreground">{language === 'vi' ? `Đang tải ca trong kỳ: ${shifts.length}/${listTotal}. Dữ liệu chưa đầy đủ.` : `Loading shifts in range: ${shifts.length}/${listTotal}. Data is incomplete.`}</div>}
@@ -979,7 +979,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
             <MonthView compact complete={windowComplete} currentDate={currentDate} shifts={filteredShifts} brands={brands} platforms={platforms} registrations={registrations} onDayClick={setSelectedDay} />
           </section>
         </>}
-        {view === 'week' && <div className="w-full"><WeekView fullOnMobile={mobileFullCalendar} currentDate={currentDate} shifts={filteredShifts} brands={brands} platforms={platforms} users={users} registrations={registrations} onShiftClick={setPreviewShift} onEditShift={setEditingShift} hasActiveFilters={hasActiveFilters} currentUser={currentUser} onClearFilters={clearFilters} onCreateShift={() => setShowForm(true)} /></div>}
+        {view === 'week' && <div className="w-full"><WeekView childOpen={shiftChildOpen} fullOnMobile={mobileFullCalendar} currentDate={currentDate} shifts={filteredShifts} brands={brands} platforms={platforms} users={users} registrations={registrations} onShiftClick={setPreviewShift} onEditShift={setEditingShift} hasActiveFilters={hasActiveFilters} currentUser={currentUser} onClearFilters={clearFilters} onCreateShift={() => setShowForm(true)} /></div>}
         {view === 'day' && <DayView currentDate={currentDate} shifts={filteredShifts} allShifts={shifts} onRegister={registerForShift} registrations={registrations} currentUser={currentUser} brands={brands} platforms={platforms} users={users} onShiftClick={setPreviewShift} hasActiveFilters={hasActiveFilters} onClearFilters={clearFilters} onCreateShift={() => setShowForm(true)} />}
         {view === 'list' && (
           <ListView
@@ -1033,14 +1033,17 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
           onSuccess={async (updatedShift) => {
             await loadData()
             setEditingShift(null)
-            if (updatedShift) setSelectedShift({ ...updatedShift })
+            if (updatedShift) {
+              setSelectedShift({ ...updatedShift })
+              setPreviewShift(current => current?.id === updatedShift.id ? updatedShift : current)
+            }
           }}
         />
       )}
 
       <DaySessionsDialog
         key={selectedDay ? format(selectedDay, 'yyyy-MM-dd') : 'closed'}
-        open={!!selectedDay}
+        open={!!selectedDay && !shiftChildOpen}
         date={selectedDay}
         shifts={filteredShifts}
         allShifts={shifts}
@@ -1053,14 +1056,8 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
         reportsReady={reportsReady}
         currentUser={currentUser}
         onOpenChange={(open) => !open && setSelectedDay(null)}
-        onViewShift={(shift) => {
-          setSelectedDay(null)
-          setPreviewShift(shift)
-        }}
-        onEditShift={(shift) => {
-          setSelectedDay(null)
-          setEditingShift(shift)
-        }}
+        onViewShift={setPreviewShift}
+        onEditShift={setEditingShift}
         onChanged={loadData}
       />
 
@@ -1114,7 +1111,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
 
       {previewShift && (
         <ShiftPreviewDrawer
-          open={!!previewShift}
+          open={!!previewShift && !selectedShift && !editingShift}
           onOpenChange={(open) => !open && setPreviewShift(null)}
           shift={previewShift}
           brands={brands}
@@ -1122,7 +1119,6 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
           registrations={registrations}
           users={users}
           onViewFullShift={(shift) => {
-            setPreviewShift(null)
             handleSelectShift(shift)
           }}
           onPrimaryAction={undefined}
@@ -1131,7 +1127,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
 
       {selectedShift && (
         <ShiftDetailModal
-          open={!!selectedShift}
+          open={!!selectedShift && !editingShift}
           initialTab={params.get('shift_tab') || undefined}
           onOpenChange={(open) => !open && handleSelectShift(null)}
           shift={selectedShift}
@@ -1145,12 +1141,16 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
           onUpdate={(updatedShift?: Shift) => {
             void (async () => {
               if (updatedShift) {
-                setSelectedShift(updatedShift)
+                setSelectedShift(current => current?.id === updatedShift.id ? updatedShift : current)
+                setPreviewShift(current => current?.id === updatedShift.id ? updatedShift : current)
                 await loadData()
               } else {
                 await loadData()
                 const refreshedShift = await shiftService.getById(selectedShift.id)
-                if (refreshedShift) setSelectedShift({ ...refreshedShift })
+                if (refreshedShift) {
+                  setSelectedShift(current => current?.id === refreshedShift.id ? { ...refreshedShift } : current)
+                  setPreviewShift(current => current?.id === refreshedShift.id ? refreshedShift : current)
+                }
               }
             })()
           }}
@@ -1160,6 +1160,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
           }}
           onDelete={() => {
             loadData()
+            setPreviewShift(null)
             handleSelectShift(null)
           }}
         />

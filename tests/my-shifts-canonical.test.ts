@@ -39,7 +39,7 @@ test('My Shifts does not show its initial zero count as a loaded empty result', 
   assert.match(source, /aria-busy=\{loadedKey !== requestKey && !loadError\}/)
   assert.match(source, /!!loadError && <PageLoadError/)
   assert.match(source, /if \(!isCurrent\(loadVersion\)\) \{\s*return getLatest\(\)/)
-  assert.match(source, /\[mode \+ '_filters'\]: JSON\.stringify\(next\)/)
+  assert.match(source, /\[scope \+ '_filters'\]: JSON\.stringify\(next\)/)
 })
 
 test('completed replacement ownership is reflected without importing labels as assignments', () => {
@@ -120,4 +120,13 @@ test('Attendance presents approved assignments as a check-in workspace, not the 
   assert.match(source, /registrationStatuses: attendanceOnly \? \['approved', 'manually_assigned'\]/)
   assert.match(source, /data-testid="attendance-workspace"/)
   assert.match(source, /handleOpenDetail\(shift, 'attendance'\)/)
+})
+
+test('Attendance and My Shifts have independent URL scope without changing server authorization scope', () => {
+  const source = fromSource('components/features/calendar/ShiftRegistrationBoard.tsx')
+  assert.match(source, /const scope = attendanceOnly \? 'attendance' : defaultDetailTab === 'notes' \? 'notes' : mode/)
+  assert.match(source, /useListPagination\(scope, 10\)/)
+  assert.match(source, /params\.get\(scope \+ '_filters'\)/)
+  assert.match(source, /shiftService\.getRegistrationPage\(mode,/)
+  assert.match(source, /if\(attendanceOnly \|\| viewValue\)return/)
 })

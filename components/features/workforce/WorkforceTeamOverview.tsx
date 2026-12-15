@@ -3,6 +3,7 @@
 import { pageRange } from '@/lib/utils/pagination'
 import { HistoryPagination } from '@/components/ui/history-pagination'
 import { useTranslation } from '@/lib/i18n'
+import { formatWorkforceDuration } from '@/lib/workforce/workforceDuration'
 import {
   CheckCircle2,
   Clock,
@@ -106,12 +107,15 @@ export function WorkforceTeamOverview({
 
   const data = overview ?? {
     staffCount: 0, assignedShifts: 0, verifiedShifts: 0, unknownAttendanceShifts: 0,
-    workedShifts: 0, approvedNoShows: 0, actualMinutes: 0, onTimeShifts: 0,
-    lateShifts: 0, attendanceCoveragePct: null, punctualityPct: null,
+    assignedAssignments: 0, verifiedAssignments: 0, unknownAttendanceAssignments: 0,
+    workedShifts: 0, workedAssignments: 0, approvedNoShows: 0, noShowAssignments: 0,
+    actualMinutes: 0, actualSeconds: 0, onTimeShifts: 0, onTimeAssignments: 0,
+    lateShifts: 0, lateAssignments: 0, attendanceCoveragePct: null, punctualityPct: null,
     knownReliabilityPct: null, isComplete: false, incompleteStaffCount: 0,
   }
-  const hoursWorked = Math.floor(data.actualMinutes / 60)
-  const minutesWorked = data.actualMinutes % 60
+  const actualDuration = formatWorkforceDuration(
+    data.actualSeconds ?? Math.round(data.actualMinutes * 60),en ? 'en' : 'vi',
+  )
 
   return (
     <div className="space-y-6">
@@ -135,7 +139,9 @@ export function WorkforceTeamOverview({
                 : (en ? 'No data' : 'Chưa có dữ liệu')}
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              {overview ? (en ? `${data.verifiedShifts}/${data.assignedShifts} shifts verified` : `${data.verifiedShifts}/${data.assignedShifts} ca có minh chứng xác minh`) : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ')}
+              {overview
+                ? (en ? `${data.verifiedAssignments ?? data.verifiedShifts}/${data.assignedAssignments ?? data.assignedShifts} assignments verified` : `${data.verifiedAssignments ?? data.verifiedShifts}/${data.assignedAssignments ?? data.assignedShifts} phân công có minh chứng xác minh`)
+                : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ')}
             </p>
           </CardContent>
         </Card>
@@ -157,7 +163,9 @@ export function WorkforceTeamOverview({
                 : (en ? 'No data' : 'Chưa có dữ liệu')}
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              {overview ? (en ? `${data.onTimeShifts} on time / ${data.lateShifts} late` : `${data.onTimeShifts} ca đúng giờ / ${data.lateShifts} ca đi muộn`) : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ')}
+              {overview
+                ? (en ? `${data.onTimeAssignments ?? data.onTimeShifts} on-time assignments / ${data.lateAssignments ?? data.lateShifts} late assignments` : `${data.onTimeAssignments ?? data.onTimeShifts} phân công đúng giờ / ${data.lateAssignments ?? data.lateShifts} phân công đi muộn`)
+                : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ')}
             </p>
           </CardContent>
         </Card>
@@ -174,10 +182,12 @@ export function WorkforceTeamOverview({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold tracking-tight text-slate-900">
-              {overview ? (data.verifiedShifts > 0 ? `${hoursWorked}h ${minutesWorked}p` : (en ? 'No approved data' : 'Chưa có dữ liệu duyệt')) : '—'}
+              {overview ? ((data.verifiedAssignments ?? data.verifiedShifts) > 0 ? actualDuration : (en ? 'No approved data' : 'Chưa có dữ liệu duyệt')) : '—'}
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              {overview ? (en ? `${data.workedShifts} approved worked shifts (${data.actualMinutes.toLocaleString()} minutes)` : `${data.workedShifts} ca làm việc thực tế (${data.actualMinutes.toLocaleString()} phút)`) : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ')}
+              {overview
+                ? (en ? `${data.workedAssignments ?? data.workedShifts} approved worked assignments (${data.actualSeconds ?? Math.round(data.actualMinutes * 60)} seconds)` : `${data.workedAssignments ?? data.workedShifts} phân công đã làm (${data.actualSeconds ?? Math.round(data.actualMinutes * 60)} giây)`)
+                : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ')}
             </p>
           </CardContent>
         </Card>
@@ -254,8 +264,8 @@ export function WorkforceTeamOverview({
               <thead className="border-b bg-slate-50 font-semibold text-slate-600">
                 <tr>
                   <th className="px-3 py-2.5">{en ? 'Staff' : 'Nhân sự'}</th>
-                  <th className="px-3 py-2.5 text-center">{en ? 'Assigned' : 'Ca phân công'}</th>
-                  <th className="px-3 py-2.5 text-center">{en ? 'Verified' : 'Ca xác minh'}</th>
+                  <th className="px-3 py-2.5 text-center">{en ? 'Assignments' : 'Phân công'}</th>
+                  <th className="px-3 py-2.5 text-center">{en ? 'Verified assignments' : 'Phân công xác minh'}</th>
                   <th className="px-3 py-2.5 text-right">{en ? 'Approved time' : 'Giờ thực tế'}</th>
                   <th className="px-3 py-2.5 text-center">{en ? 'On time' : 'Đúng giờ'}</th>
                   <th className="px-3 py-2.5 text-center">{en ? 'Late' : 'Đi muộn'}</th>
@@ -274,8 +284,9 @@ export function WorkforceTeamOverview({
                   </tr>
                 ) : (
                   pageRows.map((staff) => {
-                    const staffHours = Math.floor(staff.approvedActualMinutes / 60)
-                    const staffMins = staff.approvedActualMinutes % 60
+                    const staffDuration = formatWorkforceDuration(
+                      staff.approvedActualSeconds ?? Math.round(staff.approvedActualMinutes * 60),en ? 'en' : 'vi',
+                    )
                     return (
                       <tr key={staff.staffId} className="hover:bg-slate-50/60 transition-colors">
                         <td className="px-3 py-2.5">
@@ -287,27 +298,27 @@ export function WorkforceTeamOverview({
                           </div>
                         </td>
                         <td className="px-3 py-2.5 text-center font-mono text-slate-600">
-                          {staff.assignedShifts}
+                          {staff.assignedAssignments ?? staff.assignedShifts}
                         </td>
                         <td className="px-3 py-2.5 text-center font-mono">
-                          <span className="font-semibold text-slate-900">{staff.verifiedShifts}</span>
-                          {staff.unknownAttendanceShifts > 0 && (
+                          <span className="font-semibold text-slate-900">{staff.verifiedAssignments ?? staff.verifiedShifts}</span>
+                          {(staff.unknownAttendanceAssignments ?? staff.unknownAttendanceShifts) > 0 && (
                             <span className="ml-1 text-[10px] text-amber-600" title={en ? 'No approved evidence' : 'Chưa có minh chứng'}>
-                              ({staff.unknownAttendanceShifts}?)
+                              ({staff.unknownAttendanceAssignments ?? staff.unknownAttendanceShifts}?)
                             </span>
                           )}
                         </td>
                         <td className="px-3 py-2.5 text-right font-mono text-slate-900">
-                          {staff.verifiedShifts > 0 ? `${staffHours}h ${staffMins}p` : (en ? 'No approved data' : 'Chưa có dữ liệu duyệt')}
+                          {(staff.verifiedAssignments ?? staff.verifiedShifts) > 0 ? staffDuration : (en ? 'No approved data' : 'Chưa có dữ liệu duyệt')}
                         </td>
                         <td className="px-3 py-2.5 text-center font-mono text-emerald-700">
-                          {staff.onTimeShifts}
+                          {staff.onTimeAssignments ?? staff.onTimeShifts}
                         </td>
                         <td className="px-3 py-2.5 text-center font-mono text-amber-700">
-                          {staff.lateShifts > 0 ? staff.lateShifts : '—'}
+                          {(staff.lateAssignments ?? staff.lateShifts) > 0 ? (staff.lateAssignments ?? staff.lateShifts) : '—'}
                         </td>
                         <td className="px-3 py-2.5 text-center font-mono text-rose-700">
-                          {staff.approvedNoShows > 0 ? staff.approvedNoShows : '—'}
+                          {(staff.approvedNoShowAssignments ?? staff.approvedNoShows) > 0 ? (staff.approvedNoShowAssignments ?? staff.approvedNoShows) : '—'}
                         </td>
                         <td className="px-3 py-2.5 text-right font-mono font-bold">
                           {staff.punctualityPct !== null ? (
@@ -364,9 +375,9 @@ export function WorkforceTeamOverview({
             <h3 className="font-semibold text-slate-900">{staff.name || staff.staffId}</h3>
             <p className="text-xs text-slate-500">{staff.staffId}</p>
             <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
-              <div><dt className="text-slate-500">{en ? 'Assigned' : 'Phân công'}</dt><dd>{staff.assignedShifts}</dd></div>
-              <div><dt className="text-slate-500">{en ? 'Verified' : 'Xác minh'}</dt><dd>{staff.verifiedShifts}</dd></div>
-              <div><dt className="text-slate-500">{en ? 'Approved time' : 'Giờ đã duyệt'}</dt><dd>{staff.verifiedShifts > 0 ? `${Math.floor(staff.approvedActualMinutes / 60)}h ${staff.approvedActualMinutes % 60}p` : (en ? 'No data' : 'Chưa có dữ liệu')}</dd></div>
+              <div><dt className="text-slate-500">{en ? 'Assignments' : 'Phân công'}</dt><dd>{staff.assignedAssignments ?? staff.assignedShifts}</dd></div>
+              <div><dt className="text-slate-500">{en ? 'Verified assignments' : 'Phân công xác minh'}</dt><dd>{staff.verifiedAssignments ?? staff.verifiedShifts}</dd></div>
+              <div><dt className="text-slate-500">{en ? 'Approved time' : 'Giờ đã duyệt'}</dt><dd>{(staff.verifiedAssignments ?? staff.verifiedShifts) > 0 ? formatWorkforceDuration(staff.approvedActualSeconds ?? Math.round(staff.approvedActualMinutes * 60),en ? 'en' : 'vi') : (en ? 'No data' : 'Chưa có dữ liệu')}</dd></div>
               <div><dt className="text-slate-500">{en ? 'Timeliness' : 'Đúng giờ'}</dt><dd>{staff.punctualityPct === null ? (en ? 'No data' : 'Chưa có dữ liệu') : `${staff.punctualityPct}%`}</dd></div>
             </dl>
             <Button className="mt-3" size="sm" variant="outline" onClick={() => onSelectStaff(staff.staffId)}>{en ? 'View individual' : 'Xem cá nhân'}</Button>

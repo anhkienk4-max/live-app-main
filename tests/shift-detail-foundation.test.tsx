@@ -166,3 +166,69 @@ test('Calendar, Day Sessions, Shift List, compact and table surfaces share the c
   assert.match(registrationBoard, /open-shift-detail-table-/)
   assert.doesNotMatch(registrationBoard, /onManage=\{\(\) => changeViewMode\('card'\)\}/)
 })
+
+
+test('Calendar child dialogs retain parent date, group, preview and list state', () => {
+  const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
+  const calendar = read('components/features/calendar/CalendarView.tsx')
+  const week = read('components/features/calendar/WeekView.tsx')
+  const overflow = read('components/features/calendar/CalendarOverflowDialog.tsx')
+  assert.match(calendar, /open=\{!!selectedDay && !shiftChildOpen\}/)
+  assert.match(calendar, /open=\{!!previewShift && !selectedShift && !editingShift\}/)
+  assert.match(calendar, /onViewShift=\{setPreviewShift\}/)
+  assert.match(week, /open=\{!!activeOverflowBadge && !childOpen\}/)
+  assert.match(week, /open=\{!!detailDay && !childOpen\}/)
+  assert.match(week, /onShiftClick=\{onShiftClick\}/)
+  assert.match(overflow, /CalendarOverflowDialogState key=\{props.badge.id\}/)
+  assert.match(overflow, /scrollTop = listScroll.current/)
+  assert.match(overflow, /ref=\{restoreListScroll\} onScroll=\{onListScroll\}/)
+  assert.doesNotMatch(overflow, /listScroll: React.RefObject/)
+  assert.doesNotMatch(overflow, /onOpenChange\(false\)/)
+})
+
+test('Overflow and preview use canonical role capacity and separate imported labels', () => {
+  for (const path of ['components/features/calendar/CalendarOverflowDialog.tsx', 'components/features/shifts/ShiftPreviewDrawer.tsx']) {
+    const source = readFileSync(join(process.cwd(), path), 'utf8')
+    assert.match(source, /getShiftRoleCapacities\(shift, shiftRegistrations\)/)
+    assert.match(source, /resolveStaffingLabelsForRole\(shift, shiftRegistrations, users, capacity.role, t\)/)
+    assert.match(source, /label.isImportedOnly/)
+    assert.match(source, /capacity.pending/)
+    assert.match(source, /capacity.remaining/)
+  }
+})
+
+
+test('Shared dialog and button motion uses bounded transitions without fetch delays', () => {
+  const dialog = readFileSync(join(process.cwd(), 'components/ui/dialog.tsx'), 'utf8')
+  const button = readFileSync(join(process.cwd(), 'components/ui/button.tsx'), 'utf8')
+  const preview = readFileSync(join(process.cwd(), 'components/features/shifts/ShiftPreviewDrawer.tsx'), 'utf8')
+  assert.ok(dialog.includes('data-open:duration-[240ms] data-closed:duration-[180ms]'))
+  assert.ok(dialog.includes('motion-reduce:animate-none'))
+  assert.ok(button.includes('motion-reduce:transition-none'))
+  assert.doesNotMatch(button, /transition-all/)
+  assert.ok(preview.includes('data-open:duration-[280ms] data-closed:duration-[200ms]'))
+  assert.doesNotMatch(dialog, /setTimeout|onAnimationEnd/)
+})
+
+
+test('Tabs, menus, selects and brand accents share restrained motion and styling', () => {
+  const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
+  const tabs = read('components/ui/tabs.tsx')
+  const menu = read('components/ui/dropdown-menu.tsx')
+  const select = read('components/ui/select.tsx')
+  const badge = read('components/ui/badge.tsx')
+  const brand = read('components/features/brands/BrandLogo.tsx')
+  const css = read('app/globals.css')
+  assert.ok(tabs.includes('ada-tab-panel-motion'))
+  assert.doesNotMatch(tabs, /transition-all/)
+  assert.ok(css.includes('.ada-tab-panel-motion:not([hidden]):not([data-hidden])'))
+  assert.ok(css.includes('animation: ada-tab-reveal 160ms ease-out'))
+  for (const source of [menu, select]) {
+    assert.ok(source.includes('data-open:duration-[180ms] data-closed:duration-[140ms]'))
+    assert.ok(source.includes('motion-reduce:animate-none'))
+  }
+  assert.ok(select.includes('data-[align-trigger=true]:animate-none'))
+  assert.doesNotMatch(badge, /transition-all/)
+  assert.ok(brand.includes('42%, var(--border))'))
+  assert.ok(brand.includes('safeLogoUrl'))
+})

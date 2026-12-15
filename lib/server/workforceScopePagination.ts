@@ -64,8 +64,9 @@ export async function readWorkforceRowsForShifts<T extends { id: string }>(
 ): Promise<T[]> {
   const rows: T[] = []
   const seen = new Set<string>()
-  for (let i = 0; i < shiftIds.length; i += WORKFORCE_SHIFT_ID_CHUNK_SIZE) {
-    const chunk = shiftIds.slice(i, i + WORKFORCE_SHIFT_ID_CHUNK_SIZE)
+  const uniqueShiftIds = [...new Set(shiftIds)]
+  for (let i = 0; i < uniqueShiftIds.length; i += WORKFORCE_SHIFT_ID_CHUNK_SIZE) {
+    const chunk = uniqueShiftIds.slice(i, i + WORKFORCE_SHIFT_ID_CHUNK_SIZE)
     const batch = await readCompleteWorkforceRows(
       (from, to) => buildPage(chunk, from, to),
       failureCode,
