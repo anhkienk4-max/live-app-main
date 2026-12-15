@@ -819,7 +819,8 @@ jobs:
           }
           rm -f "$private_status_env"
           trap - EXIT
-          supabase stop --no-backup > /dev/null 2>&1 || { echo "::error::Could not stop stack for cold-start check"; exit 1; }
+          # Preserve the marked database volume: --no-backup deletes the volume and cold start would replay migrations from the public seed.
+          supabase stop > /dev/null 2>&1 || { echo "::error::Could not stop stack for cold-start check"; exit 1; }
           supabase start > "$RUNNER_TEMP/rc19-w4-app-cold-start.log" 2>&1 || {
             capture_supabase_start_failure "$RUNNER_TEMP/rc19-w4-app-cold-start.log" "post_migration_cold_start"
             echo "::error::Post-migration Supabase cold start failed; sanitized evidence was recorded."; exit 1;

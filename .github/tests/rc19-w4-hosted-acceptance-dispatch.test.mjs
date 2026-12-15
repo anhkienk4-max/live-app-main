@@ -69,3 +69,17 @@ test('the three acceptance profiles have explicit guarded tuples', () => {
   assert.match(workflow, /dispatch_profile:\$profile/u)
   assert.match(workflow, /caller_sha:\$caller/u)
 })
+
+test('post-migration cold start preserves the marked database volume', () => {
+  const coldStart = workflow.indexOf('supabase start > "$RUNNER_TEMP/rc19-w4-app-cold-start.log"')
+  const stop = workflow.lastIndexOf('supabase stop', coldStart)
+  const preserveComment = workflow.indexOf('Preserve the marked database volume')
+  assert.ok(coldStart > 0 && stop >= 0)
+  assert.ok(preserveComment >= 0 && preserveComment < stop)
+  assert.equal(workflow.slice(stop - 10, stop), '          ')
+  assert.match(workflow, /^ {10}# Preserve the marked database volume[^\n]*\n {10}supabase stop > \/dev\/null/mu)
+  const restartSequence = workflow.slice(stop, coldStart)
+  assert.match(restartSequence, /supabase stop > \/dev\/null/u)
+  assert.doesNotMatch(restartSequence, /--no-backup/u)
+  assert.ok(workflow.indexOf('DISPOSABLE_BUCKET_PRIVATE_READBACK_FAILED') < stop)
+})
