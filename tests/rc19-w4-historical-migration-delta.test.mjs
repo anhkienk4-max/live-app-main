@@ -54,8 +54,9 @@ test('05.20 lane migration delta preserves prior hashes and pins candidate migra
       assert.match(sql, /CREATE POLICY "rc19 report images authenticated read"/u)
       assert.match(sql, /SET search_path = ''/u)
       assert.match(sql, /REVOKE ALL ON FUNCTION private\.rc19_w4_storage_path_is_safe[\s\S]*?FROM PUBLIC, anon, authenticated, service_role;/u)
-      assert.doesNotMatch(sql, /\b(?:UPDATE|DELETE)\s+(?:storage\.buckets|storage\.objects)\b/iu)
-      assert.doesNotMatch(sql, /INSERT\s+INTO\s+storage\.objects\b/iu)
+      const executableSql = sql.replace(/--.*$/gmu, '')
+      assert.doesNotMatch(executableSql, /\b(?:UPDATE|DELETE)\s+(?:storage\.buckets|storage\.objects)\b/iu)
+      assert.doesNotMatch(executableSql, /INSERT\s+INTO\s+storage\.objects\b/iu)
     } else {
       assert.match(migration.toString('utf8'), /^(?:--[^\n]*\n|\s)*BEGIN;/u)
       assert.match(migration.toString('utf8'), /COMMIT;\s*$/u)
