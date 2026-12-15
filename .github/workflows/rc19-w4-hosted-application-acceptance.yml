@@ -760,7 +760,14 @@ jobs:
             [[ -n "$database_container_id" ]] || { echo "::error::Disposable database container identity missing"; exit 1; }
             expected_marker="RC19_W4_APPLICATION_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
             pre_marker_identity="$(docker exec "$database_container_id" psql -X -U postgres -d postgres -Atqc "SELECT current_database() || '|' || current_setting('server_version_num') || '|' || COALESCE(shobj_description((SELECT oid FROM pg_database WHERE datname=current_database()), 'pg_database'), '')")"
-            [[ "$pre_marker_identity" == "postgres|170012|" ]] || { echo "::error::Disposable PG17 target is not fresh/unmarked"; exit 1; }
+            case "$pre_marker_identity" in
+              "postgres|170012|" | "postgres|170012|default administrative connection database")
+                ;;
+              *)
+                echo "::error::Disposable PG17 target is not fresh/unmarked (unexpected database identity baseline)"
+                exit 1
+                ;;
+            esac
             docker exec "$database_container_id" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE postgres IS '$expected_marker'" >/dev/null
             identity="$(docker exec "$database_container_id" psql -X -U postgres -d postgres -Atqc "SELECT current_setting('server_version_num') || '|' || shobj_description((SELECT oid FROM pg_database WHERE datname=current_database()), 'pg_database')")"
             [[ "$identity" == "170012|$expected_marker" ]] || { echo "::error::Disposable PG17 marker/version mismatch"; exit 1; }

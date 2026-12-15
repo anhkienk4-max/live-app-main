@@ -34,12 +34,23 @@ test('private-bucket API transition follows fresh PG17 identity and precedes DEF
   assert.ok(markerWrite >= 0 && markerWrite < bucketBaseline)
   assert.ok(bucketBaseline < bucketUpdate && bucketUpdate < bucketPrivateReadback && bucketPrivateReadback < defect03)
   assert.ok(defect03 > bucketPrivateReadback, 'DEFECT-03 staging must occur after the private-bucket API readback')
-  assert.match(workflow, /pre_marker_identity.*170012/u)
+  assert.match(workflow, /pre_marker_identity[\s\S]*?postgres\|170012\|/u)
   assert.match(workflow, /client\.storage\.getBucket\('live-dashboard-images'\)/u)
   assert.match(workflow, /client\.storage\.updateBucket\('live-dashboard-images', options\)/u)
   assert.match(workflow, /DISPOSABLE_BUCKET_PRIVATE_READBACK_FAILED/u)
   assert.match(workflow, /DISPOSABLE_BUCKET_SETTINGS_CHANGED/u)
   assert.match(workflow, /\.steps\.disposable_private_bucket=/u)
+})
+
+test('fresh PG17 accepts only the stock initdb comment or an empty comment', () => {
+  const identityGuard = workflow.match(/case "\$pre_marker_identity" in([\s\S]*?)esac/u)?.[1]
+  assert.ok(identityGuard, 'the pre-marker database identity must use an explicit whitelist')
+  const allowedIdentities = [...identityGuard.matchAll(/"([^"]+)"/gu)].map((match) => match[1]).filter((value) => value.startsWith('postgres|'))
+  assert.deepEqual(allowedIdentities, [
+    'postgres|170012|',
+    'postgres|170012|default administrative connection database'
+  ])
+  assert.match(identityGuard, /\*\)[\s\S]*?exit 1/u, 'unknown database comments and identities must fail closed')
 })
 
 test('the three acceptance profiles have explicit guarded tuples', () => {
