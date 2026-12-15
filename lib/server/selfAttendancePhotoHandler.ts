@@ -157,6 +157,7 @@ async function handleSelfAttendancePhotoPost(request: Request, dependencies: Sel
         const {drive:priorDrive}=dependencies.createDrive(retry.data.external_parent_id)
         const stored=await priorDrive.getMetadata(retry.data.external_file_id)
         if(stored.id!==retry.data.external_file_id||stored.parent_ids?.[0]!==retry.data.external_parent_id||
+          stored.parent_ids?.length!==1||stored.trashed===true||(stored.kind!==undefined&&stored.kind!=='file')||
           stored.name!==retry.data.file_name||stored.size_bytes!==retry.data.size_bytes)
           return failed('ATTENDANCE_PHOTO_RETRY_INTEGRITY_FAILED',409)
         const priorBytes=await priorDrive.read(retry.data.external_file_id)
@@ -207,6 +208,9 @@ async function handleSelfAttendancePhotoPost(request: Request, dependencies: Sel
       const stored=await priorDrive.getMetadata(existing.data.external_file_id)
       if(stored.id!==existing.data.external_file_id ||
         stored.parent_ids?.[0]!==existing.data.external_parent_id ||
+        stored.parent_ids?.length!==1 ||
+        stored.trashed===true ||
+        (stored.kind!==undefined&&stored.kind!=='file') ||
         stored.name!==existing.data.file_name ||
         stored.size_bytes!==existing.data.size_bytes)
         return failed('ATTENDANCE_PHOTO_RETRY_INTEGRITY_FAILED',409)
@@ -233,8 +237,8 @@ async function handleSelfAttendancePhotoPost(request: Request, dependencies: Sel
         cleanBytes=new Uint8Array(await sharp(bytes,{limitInputPixels:24_000_000,failOn:'error'})
           .rotate().resize({width:1600,height:1600,fit:'inside',withoutEnlargement:true})
           .flatten({background:'#ffffff'}).jpeg({quality:82,mozjpeg:true}).toBuffer())
-      }catch(err){
-        console.error('[SHARP_FATAL_ERROR]', err)
+      }catch{
+        console.error('ATTENDANCE_PHOTO_IMAGE_NORMALIZE_FAILED')
         return failed('ATTENDANCE_PHOTO_IMAGE_INVALID',415)
       }
       if(cleanBytes.byteLength<1||cleanBytes.byteLength>LIMIT)
@@ -388,11 +392,8 @@ async function handleSelfAttendancePhotoPost(request: Request, dependencies: Sel
     if(isAuthorizationError(error))return authorizationErrorResponse(error)
     if(error instanceof RequestBodyError)return failed(error.code,error.status)
     if(error instanceof z.ZodError)return failed('ATTENDANCE_PHOTO_REQUEST_INVALID',400)
-    console.error(currentEventKind==='check_out'?'ATTENDANCE_PHOTO_CHECKOUT_FAILED':'ATTENDANCE_PHOTO_CHECKIN_FAILED', error)
-    return failed('ATTENDANCE_PHOTO_UPLOAD_FAILED',503, {
-      debugError: String(error instanceof Error ? error.message : error),
-      debugStack: String(error instanceof Error ? error.stack : ''),
-    })
+    console.error(currentEventKind==='check_out'?'ATTENDANCE_PHOTO_CHECKOUT_FAILED':'ATTENDANCE_PHOTO_CHECKIN_FAILED', error instanceof Error ? error.name : 'UnknownError')
+    return failed('ATTENDANCE_PHOTO_UPLOAD_FAILED',503)
   }
 }
 
@@ -479,6 +480,7 @@ async function handleSelfAttendancePhotoGet(request: Request, dependencies: Self
     const {drive}=dependencies.createDrive(metadata.external_parent_id)
     const stored=await drive.getMetadata(metadata.external_file_id)
     if(stored.id!==metadata.external_file_id||stored.parent_ids?.[0]!==metadata.external_parent_id||
+      stored.parent_ids?.length!==1||stored.trashed===true||(stored.kind!==undefined&&stored.kind!=='file')||
       stored.name!==metadata.file_name||stored.size_bytes!==metadata.size_bytes)
       return failed('ATTENDANCE_PHOTO_INTEGRITY_FAILED',409)
     const bytes=await drive.read(metadata.external_file_id)
