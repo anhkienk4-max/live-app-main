@@ -43,7 +43,7 @@ jobs:
       - name: Verify release-ready marker against exact source refs
         id: reviewed
         env:
-          REVIEWED_HARNESS_SHA: f9fa45bc2776fbfaaef9a7a3447cfc923b1cfe4f
+          REVIEWED_HARNESS_SHA: d8b297db05f9f88bc6581db81a9a378fae85aece
           EXPECTED_CALLER_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -98,10 +98,10 @@ jobs:
     name: Call exact-pinned disposable hosted acceptance harness
     needs: verify-reviewed-candidate-marker
     if: github.ref == 'refs/heads/integration/rc19-w4-codex02'
-    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@f9fa45bc2776fbfaaef9a7a3447cfc923b1cfe4f
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@d8b297db05f9f88bc6581db81a9a378fae85aece
     with:
       caller_sha: ${{ needs.verify-reviewed-candidate-marker.outputs.caller_sha }}
-      harness_sha: f9fa45bc2776fbfaaef9a7a3447cfc923b1cfe4f
+      harness_sha: d8b297db05f9f88bc6581db81a9a378fae85aece
       application_sha: ${{ needs.verify-reviewed-candidate-marker.outputs.application_sha }}
       dispatch_profile: ${{ needs.verify-reviewed-candidate-marker.outputs.dispatch_profile }}
       run_browser_uat: ${{ fromJSON(needs.verify-reviewed-candidate-marker.outputs.run_browser_uat) }}
