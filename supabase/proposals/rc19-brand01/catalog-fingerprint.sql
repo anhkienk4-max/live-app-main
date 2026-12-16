@@ -18,11 +18,11 @@ normalized AS (
  SELECT jsonb_build_object(
  'tables', coalesce((SELECT jsonb_object_agg(key,
    CASE WHEN value->>'acl' IS NULL THEN value ELSE jsonb_set(value, '{acl}',
-     to_jsonb(replace(value->>'acl', ',service_role=arwdDxtm/postgres}', '}'))) END)
+     to_jsonb(replace(replace(value->>'acl', ',service_role=arwdDxtm/postgres}', '}'), ',service_role=arwdDxtm/postgres,', ','))) END)
    FROM jsonb_each(doc->'tables')), '{}'::jsonb),
  'rpcs', coalesce((SELECT jsonb_object_agg(key,
    CASE WHEN value->>'acl' IS NULL THEN value ELSE jsonb_set(value, '{acl}',
-     to_jsonb(replace(value->>'acl', ',service_role=X/postgres}', '}'))) END)
+     to_jsonb(replace(replace(value->>'acl', ',service_role=X/postgres}', '}'), ',service_role=X/postgres,', ','))) END)
    FROM jsonb_each(doc->'rpcs')), '{}'::jsonb)) AS doc FROM raw
 )
 SELECT encode(sha256(convert_to(doc::text,'UTF8')),'hex') AS fingerprint FROM normalized;

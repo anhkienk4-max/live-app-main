@@ -34,6 +34,8 @@ grep -q BRAND01_CATALOG_MISMATCH "$root/drift.log"
 createdb -h 127.0.0.1 -p "$port" -U postgres rc19_brand01_fresh
 fresh="postgresql://postgres@127.0.0.1:$port/rc19_brand01_fresh"
 psql "$fresh" -X -v ON_ERROR_STOP=1 -q -c 'create schema private; create schema auth;' \
-  -f <(sed '/^create role /d' tests/brand01/postgres17_setup.sql) -f "$sto" -f "$migration" >"$root/fresh.log" 2>&1
+  -f <(sed '/^create role /d' tests/brand01/postgres17_setup.sql) -f "$sto" \
+  -c 'alter default privileges in schema public grant all on tables to anon, authenticated, service_role; alter default privileges in schema public grant all on functions to anon, authenticated, service_role; alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;' \
+  -f "$migration" >"$root/fresh.log" 2>&1
 psql "$fresh" -X -v ON_ERROR_STOP=1 -q -c 'begin; set local role authenticated' -f tests/brand01/postgres17_assertions.sql -c rollback >"$root/fresh-assert.log" 2>&1
 echo 'BRAND01_PG17_RECONCILE=PASS existing,fresh,authorization,drift-denial'
