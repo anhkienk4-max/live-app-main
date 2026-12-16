@@ -11,7 +11,7 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-      "canonical_migration_count": 167,
+    "canonical_migration_count": 167,
     "duplicate_versions": 0,
     "delta_migration_count": 16,
     "delta_migrations": [
@@ -248,7 +248,7 @@
         "acceptance": "Rollback-only local PG17.12 RLS rehearsal passed. The actual 27-case Supabase Storage API matrix and private bucket runtime acceptance remain NOT RUN; no historical upgrade or Production acceptance claimed."
       }
     ],
-      "codex_followup_migration_count": 2,
+    "codex_followup_migration_count": 2,
     "codex_followup_migrations": [
       {
         "version": "20261215110948",
