@@ -3430,15 +3430,16 @@ async function main() {
             if (!session?.session?.access_token) stop('STG09_ACTOR_SESSION_MISSING')
             return session.session.access_token
           }
-          const deleteThroughStorageApi = async (actor, path) => fetch(`${url}/storage/v1/object/report-images`, {
-            method: 'DELETE',
-            headers: {
-              apikey: anonKey,
-              Authorization: `Bearer ${await actorToken(actor)}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ prefixes: [path] }),
-          })
+          const deleteThroughStorageApi = async (actor, path) => {
+            const encodedPath = path.split('/').map(encodeURIComponent).join('/')
+            return fetch(`${url}/storage/v1/object/report-images/${encodedPath}`, {
+              method: 'DELETE',
+              headers: {
+                apikey: anonKey,
+                Authorization: `Bearer ${await actorToken(actor)}`,
+              },
+            })
+          }
           const serviceObjectReadback = async path => {
             const encodedPath = path.split('/').map(encodeURIComponent).join('/')
             return fetch(`${url}/storage/v1/object/report-images/${encodedPath}`, {
@@ -3454,10 +3455,14 @@ async function main() {
             stop('STG09_ADMIN_POSITIVE_DELETE_CONTROL_FAILED')
           }
 
+          const reportVersionResult = await admin.client.from('reports')
+            .select('version_number').eq('id', report.id).single()
+          const reportVersionRow = await requireNoError(reportVersionResult, 'STG09_REPORT_VERSION_READ_FAILED')
           const confirmationResult = await admin.client.rpc('update_report', {
             p_report_id: report.id,
             p_patch: { status: 'confirmed', metrics_confirmed: true,
               confirmed_at: new Date().toISOString(), confirmed_by: admin.id },
+            p_expected_version: reportVersionRow.version_number,
             p_reason: 'Synthetic STG-09 denial fixture', p_event: 'confirm',
           }).single()
           const confirmedReport = await requireNoError(confirmationResult, 'STG09_REPORT_CONFIRM_FAILED')

@@ -200,3 +200,109 @@ test('Issue 184: overnight K slots remain inside one parent shift on the next bu
     ['22:00', '23:00'], ['23:00', '01:00'], ['01:00', '03:00'],
   ])
 })
+
+test('KAO importer accepts canonical and historical pipe/semicolon slot cells without assigning planned names', () => {
+  const formats = [
+    'K01 10:00-11:00 H1 T1 KT0\nK02 11:00-16:00 H2 T1 KT0\nK03 16:00-18:00 H1 T1 KT0',
+    'K01 10:00-11:00 H1 T1 KT0\r\nK02 11:00-16:00 H2 T1 KT0\r\nK03 16:00-18:00 H1 T1 KT0',
+    'K01 10:00-11:00 H1 T1 KT0|K02 11:00-16:00 H2 T1 KT0|K03 16:00-18:00 H1 T1 KT0',
+    'K01|10:00-11:00|H1|T1|KT0;K02|11:00-16:00|H2|T1|KT0;K03|16:00-18:00|H1|T1|KT0',
+    'K01;10:00-11:00;H1;T1;KT0;K02;11:00-16:00;H2;T1;KT0;K03;16:00-18:00;H1;T1;KT0',
+  ]
+
+  for (const definitions of formats) {
+    const result = parseWorkbookRow(kaoWorkbookRow({
+      'Khung nhân sự': definitions,
+      Host: 'K01: Host A\nK02: Host B, Host C\nK03: Host D',
+    }))
+
+    assert.equal(result.errors.length, 0, JSON.stringify(result.errors))
+    assert.equal(result.validShifts.length, 1)
+    assert.deepEqual(result.validShifts[0].staffing_segments?.map(segment => [
+      segment.segment_index, segment.start_time, segment.end_time, segment.required_host_count,
+      segment.required_support_count, segment.required_technical_count,
+    ]), [
+      [1, '10:00', '11:00', 1, 1, 0],
+      [2, '11:00', '16:00', 2, 1, 0],
+      [3, '16:00', '18:00', 1, 1, 0],
+    ])
+    assert.deepEqual(result.validShifts[0].staffing_segments?.[1].planned_host_names, ['Host B', 'Host C'])
+    assert.equal('shift_registrations' in result.validShifts[0], false)
+  }
+})
+
+test('KAO 670-row import preserves notes by header and validates K01-K03 across legacy formats', () => {
+  const rows = Array.from({ length: 670 }, (_, index) => {
+    const date = new Date(Date.UTC(2026, 0, index + 1)).toISOString().slice(0, 10)
+    const canonical = staffingDefinitions.replaceAll('\n', index % 2 ? '\r\n' : '\n')
+    const definitions = [
+      canonical,
+      'K01 10:00-11:00 H1 T1 KT0|K02 11:00-16:00 H2 T1 KT0|K03 16:00-18:00 H1 T1 KT0',
+      'K01|10:00-11:00|H1|T1|KT0;K02|11:00-16:00|H2|T1|KT0;K03|16:00-18:00|H1|T1|KT0',
+      'K01;10:00-11:00;H1;T1;KT0;K02;11:00-16:00;H2;T1;KT0;K03;16:00-18:00;H1;T1;KT0',
+    ][index % 4]
+    const note = `  KAO note ${index + 1}\nKeep exact line ${index + 1}  `
+
+    return {
+      'Ghi chú điều phối': note,
+      Date: date,
+      Time: '10:00-18:00',
+      Brand: 'KAO',
+      Platform: 'Shopee Live',
+      'Shift title': `KAO staffing import ${index + 1}`,
+      'External Shift ID': `KAO-${date.replaceAll('-', '')}-1000-1800`,
+      'Số khung': 3,
+      'Khung nhân sự': definitions,
+      Host: 'K01: Host A\nK02: Host B, Host C\nK03: Host D',
+      Support: 'K01: Support A\nK02: Support B\nK03: Support C',
+      Technical: '',
+    }
+  })
+  const headers = Object.keys(rows[0])
+  const worksheet = XLSX.utils.aoa_to_sheet([
+    headers,
+    ...rows.map(row => headers.map(header => row[header] ?? '')),
+  ])
+  const workbook = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'KAO Import')
+  const result = parseScheduleTabularData(XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer, 'array', maps)
+
+  assert.equal(result.totalRows, 670)
+  assert.equal(result.validRows, 670, JSON.stringify(result.errors.slice(0, 5)))
+  assert.equal(result.invalidRows, 0)
+  assert.equal(result.validShifts.length, 670)
+  assert.equal(result.validShifts[0].product_notes, '  KAO note 1\nKeep exact line 1  ')
+  assert.equal(result.validShifts[1].product_notes, '  KAO note 2\nKeep exact line 2  ')
+  assert.deepEqual(result.validShifts[0].staffing_segments?.[1].planned_host_names, ['Host B', 'Host C'])
+  assert.ok(result.validShifts.every(shift => !('shift_registrations' in shift)))
+
+  const invalidSequence = parseWorkbookRow(kaoWorkbookRow({
+    'Khung nhân sự': 'K01|10:00-11:00|H1|T1|KT0;K03|11:00-16:00|H2|T1|KT0',
+    'Số khung': 2,
+  }))
+  assert.equal(invalidSequence.validShifts.length, 0)
+  assert.match(invalidSequence.errors.map(error => error.message).join(' '), /sequential K01/i)
+})
+
+test('coordination note aliases map by header and preserve note text', () => {
+  const note = '  Confirm the agency handoff before import.\nKeep the second line intact.  '
+  for (const header of ['Ghi chú điều phối', 'Ghi chu dieu phoi']) {
+    const result = parseWorkbookRow({
+      [header]: note,
+      Platform: 'Shopee Live',
+      Brand: 'KAO',
+      Date: '2026-11-01',
+      Time: '10:00-18:00',
+      'Shift title': `KAO note header mapping ${header}`,
+      'External Shift ID': 'KAO-20261101-1000-1800',
+      'Số khung': 3,
+      'Khung nhân sự': staffingDefinitions,
+      Host: 'K01: Host A\nK02: Host B, Host C\nK03: Host D',
+    })
+
+    assert.equal(result.errors.length, 0, JSON.stringify(result.errors))
+    assert.equal(result.validShifts.length, 1)
+    assert.equal(result.validShifts[0].product_notes, note)
+    assert.equal(result.rows[0].row.notes, note)
+  }
+})

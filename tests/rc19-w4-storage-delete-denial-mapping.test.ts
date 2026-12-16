@@ -67,8 +67,11 @@ test('RC19 STG-09: public report business errors and existing authorization gran
 
 test('RC19 STG-09: disposable acceptance exercises Storage HTTP denial and independent persisted readback', () => {
   assert.match(acceptanceHarness, /storage-stg09-confirmed-report-delete-denial/)
-  assert.match(acceptanceHarness, /fetch\(`\$\{url\}\/storage\/v1\/object\/report-images`/)
-  assert.match(acceptanceHarness, /method: 'DELETE'[\s\S]*?prefixes: \[path\]/)
+  assert.match(acceptanceHarness, /const encodedPath = path\.split\('\/'\)\.map\(encodeURIComponent\)\.join\('\/'\)/)
+  assert.match(acceptanceHarness, /fetch\(`\$\{url\}\/storage\/v1\/object\/report-images\/\$\{encodedPath\}`/)
+  assert.match(acceptanceHarness, /const deleteThroughStorageApi = async \(actor, path\) => \{[\s\S]*?method: 'DELETE'/)
+  assert.doesNotMatch(acceptanceHarness, /const deleteThroughStorageApi = async \(actor, path\) => fetch\([\s\S]*?prefixes: \[path\]/)
+  assert.match(acceptanceHarness, /p_expected_version: reportVersionRow\.version_number/)
   assert.match(acceptanceHarness, /\[400, 403, 404\]\.includes\(deniedDelete\.status\)/)
   assert.match(acceptanceHarness, /serviceObjectReadback\(objectPaths\.confirmed_denial\)/)
   assert.match(acceptanceHarness, /persistedHash !== expectedHash/)

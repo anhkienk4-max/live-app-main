@@ -786,14 +786,27 @@ async function withAuthenticatedRole(
 // SUITE A: SMOKE & PURE INVARIANT SUITE (NO CREDENTIALS REQUIRED)
 // =====================================================================================================
 
+async function closeShiftDialogs(page: Page) {
+  const detailModal = page.getByTestId('shift-detail-modal')
+  if (await detailModal.isVisible().catch(() => false)) {
+    await page.keyboard.press('Escape')
+    await expect(detailModal).not.toBeVisible({ timeout: 10_000 })
+  }
+  const previewDrawer = page.getByTestId('shift-preview-drawer')
+  if (await previewDrawer.isVisible().catch(() => false)) {
+    await page.keyboard.press('Escape')
+    await expect(previewDrawer).not.toBeVisible({ timeout: 10_000 })
+  }
+}
+
 async function openFullShiftDetail(page: Page, shiftId: string) {
   const event = page.locator(`[data-testid="calendar-event-${shiftId}"]`).first()
   await expect(event).toBeVisible({ timeout: 20_000 })
   await event.click()
-  const previewDialog = page.getByRole('dialog')
-  await expect(previewDialog).toBeVisible({ timeout: 15_000 })
-  const viewFullBtn = previewDialog.locator('[data-testid="view-full-shift-btn"]')
-    .or(previewDialog.getByRole('button', { name: /View Full Shift|Xem ca đầy đủ/i }))
+  const previewDrawer = page.getByTestId('shift-preview-drawer')
+  await expect(previewDrawer).toBeVisible({ timeout: 15_000 })
+  const viewFullBtn = previewDrawer.getByTestId('view-full-shift-btn')
+    .or(previewDrawer.getByRole('button', { name: /View Full Shift|Xem ca đầy đủ/i }))
     .first()
   await expect(viewFullBtn).toBeVisible({ timeout: 15_000 })
   await viewFullBtn.click()
@@ -1515,20 +1528,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       expect(savedNote?.workflow_state).toBe('draft')
 
       // Open Shift A modal and verify draft loaded
-      const shiftAEvent = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first()
-      await expect(shiftAEvent).toBeVisible({ timeout: 20_000 })
-      await shiftAEvent.click()
-
-      const previewDialog = page.getByRole('dialog')
-      await expect(previewDialog).toBeVisible({ timeout: 15_000 })
-      const viewFullBtn = previewDialog.locator('[data-testid="view-full-shift-btn"]')
-        .or(previewDialog.getByRole('button', { name: /View Full Shift|Xem ca đầy đủ/i }))
-        .first()
-      await expect(viewFullBtn).toBeVisible({ timeout: 15_000 })
-      await viewFullBtn.click()
-
-      const detailModal = page.getByTestId('shift-detail-modal')
-      await expect(detailModal).toBeVisible({ timeout: 15_000 })
+      const detailModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
 
       const notesTab = detailModal.getByTestId('tab-operational-notes')
       await expect(notesTab).toBeVisible({ timeout: 15_000 })
@@ -1551,33 +1551,19 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       const loadedNote = (capturedLoad.body as Array<{ id: string; version: number }>).find(row => row.id === noteId)
       expect(loadedNote?.version).toBe(1)
 
-      // Close Shift A modal
-      await page.keyboard.press('Escape')
-      await expect(detailModal).not.toBeVisible({ timeout: 10_000 })
+      // Close Shift A modal (and preview drawer if reopened)
+      await closeShiftDialogs(page)
 
       // Step 2: Switch to Shift B - verify no draft leakage
-      const shiftBEvent = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftB}"]`).first()
-      await expect(shiftBEvent).toBeVisible({ timeout: 15_000 })
-      await shiftBEvent.click()
-      const previewB = page.getByRole('dialog')
-      await expect(previewB).toBeVisible({ timeout: 15_000 })
-      const viewFullBtnB = previewB.locator('[data-testid="view-full-shift-btn"]')
-        .or(previewB.getByRole('button', { name: /View Full Shift|Xem ca đầy đủ/i }))
-        .first()
-      await expect(viewFullBtnB).toBeVisible({ timeout: 15_000 })
-      await viewFullBtnB.click()
-      await expect(detailModal).toBeVisible({ timeout: 15_000 })
+      await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftB)
       await notesTab.click()
       // Must NOT leak draft from Shift A
       await expect(noteInput).not.toHaveValue(draftContent)
-      await page.keyboard.press('Escape')
-      await expect(detailModal).not.toBeVisible({ timeout: 10_000 })
+      await closeShiftDialogs(page)
 
       // Return to a fresh A editor while the previous A response is held.
       // Its completion must not revive the previous component lifetime.
-      await shiftAEvent.click()
-      await expect(viewFullBtn).toBeVisible()
-      await viewFullBtn.click()
+      await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
       await notesTab.click()
       await expect(noteInput).toHaveValue(draftContent)
       const unsavedDuringLoad = `${draftContent} unsaved after A-B-A`
@@ -1590,25 +1576,14 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await detailModal.getByTestId('cancel-edit-note-btn').click()
       await detailModal.getByTestId(`resume-draft-btn-${noteId}`).click()
       await expect(noteInput).toHaveValue(draftContent)
-      await page.keyboard.press('Escape')
-      await expect(detailModal).not.toBeVisible()
+      await closeShiftDialogs(page)
 
       // Step 3: Relogin - verify draft survives session reload and is retrieved from DB
       await page.context().clearCookies()
       await authenticateAsRole(page, 'admin')
       await page.goto(targetUrl)
       await page.waitForLoadState('domcontentloaded')
-      const reloadedShiftA = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first()
-      await expect(reloadedShiftA).toBeVisible({ timeout: 20_000 })
-      await reloadedShiftA.click()
-      const previewReload = page.getByRole('dialog')
-      await expect(previewReload).toBeVisible({ timeout: 15_000 })
-      const viewFullReload = previewReload.locator('[data-testid="view-full-shift-btn"]')
-        .or(previewReload.getByRole('button', { name: /View Full Shift|Xem ca đầy đủ/i }))
-        .first()
-      await expect(viewFullReload).toBeVisible({ timeout: 15_000 })
-      await viewFullReload.click()
-      await expect(detailModal).toBeVisible({ timeout: 15_000 })
+      await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
       await notesTab.click()
       await expect(noteInput).toHaveValue(draftContent)
       // Step 4: Use the actual Save Draft UI, not a direct API edit. The
@@ -1695,18 +1670,12 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       const capturedSubmit = await delayedSubmit.ready
       // The submit committed v3 already, while its UI acknowledgement is held.
       // Leave and return, then enter a different local draft in the new editor.
-      await page.keyboard.press('Escape')
-      await expect(detailModal).not.toBeVisible()
-      await shiftBEvent.click()
-      await expect(viewFullBtnB).toBeVisible()
-      await viewFullBtnB.click()
+      await closeShiftDialogs(page)
+      await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftB)
       await notesTab.click()
       await expect(noteInput).not.toHaveValue(editedContent)
-      await page.keyboard.press('Escape')
-      await expect(detailModal).not.toBeVisible()
-      await shiftAEvent.click()
-      await expect(viewFullBtn).toBeVisible()
-      await viewFullBtn.click()
+      await closeShiftDialogs(page)
+      await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
       await notesTab.click()
       await expect(noteInput).toHaveValue('')
       const unsavedDuringSubmit = `${editedContent} new draft after publish request`
@@ -1734,7 +1703,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       // Explicit user clearing is separate from an old response erasing input.
       await noteInput.fill('')
       await expect(noteInput).toHaveValue('')
-      await page.keyboard.press('Escape')
+      await closeShiftDialogs(page)
 
       // Bind exact fixture identity for independent PostgreSQL readback
       if (activeObservation) {
@@ -2776,12 +2745,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await page.goto(`/calendar?tab=calendar&calendar_view=month&calendar_date=${f.businessDate}`)
       const event = page.getByTestId(`calendar-event-${f.shiftId}`).first()
       await expect(event).toBeVisible({timeout: 20_000})
-      await event.click()
-      const preview = page.getByRole('dialog')
-      const full = preview.getByTestId('view-full-shift-btn').or(preview.getByRole('button',{name:/View Full Shift|Xem ca đầy đủ/i})).first()
-      await expect(full).toBeVisible({timeout:15_000})
-      await full.click()
-      const detail = page.getByTestId('shift-detail-modal')
+      const detail = await openFullShiftDetail(page, f.shiftId)
       await expect(detail).toBeVisible()
       await detail.getByTestId('tab-operational-notes').click()
       const panel=detail.getByTestId('standalone-incident-panel')
@@ -3117,35 +3081,37 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('L01: Saved live_link persistence and real readback in Shift Detail', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
-      await page.goto('/calendar')
+      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01')
       await page.waitForLoadState('domcontentloaded')
 
-      const targetShift = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first()
-      await expect(targetShift).toBeVisible({ timeout: 20_000 })
-      await targetShift.click()
-
-      const detailModal = page.getByTestId('shift-detail-modal')
-      await expect(detailModal).toBeVisible({ timeout: 15_000 })
+      const detailModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
 
       // Open details tab
       const detailsTab = detailModal.getByRole('tab', { name: /Chi tiết|Details/i }).first()
       await expect(detailsTab).toBeVisible({ timeout: 15_000 })
       await detailsTab.click()
 
-      // Verify shift title and live_link container presence
+      // Verify shift title, provenance, and live_link container presence (both VI and EN labels)
       await expect(detailModal.getByTestId('shift-detail-title')).toBeVisible({ timeout: 15_000 })
-      const liveLinkContainer = detailModal.locator('text=/Link xem live|Live URL/i').locator('..')
+      await expect(detailModal.getByTestId('shift-production-provenance')).toBeVisible({ timeout: 15_000 })
+      const liveLinkContainer = detailModal.locator('text=/URL phiên live|Link xem live|Live URL/i').locator('..')
       await expect(liveLinkContainer).toBeVisible({ timeout: 15_000 })
+      await closeShiftDialogs(page)
 
-      // Reload page to verify persistence across sessions
+      // Reload page and re-open Shift Detail to verify persistent readback across reload (WAN remains deferred)
       await page.reload()
       await page.waitForLoadState('domcontentloaded')
-      const reloadedShift = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first()
-      await expect(reloadedShift).toBeVisible({ timeout: 20_000 })
+      const reloadedDetail = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
+      const reloadedDetailsTab = reloadedDetail.getByRole('tab', { name: /Chi tiết|Details/i }).first()
+      await expect(reloadedDetailsTab).toBeVisible({ timeout: 15_000 })
+      await reloadedDetailsTab.click()
+      await expect(reloadedDetail.getByTestId('shift-detail-title')).toBeVisible({ timeout: 15_000 })
+      await expect(reloadedDetail.locator('text=/URL phiên live|Link xem live|Live URL/i').locator('..')).toBeVisible({ timeout: 15_000 })
+      await closeShiftDialogs(page)
       recordObservedUiAction()
 
       if (isHostedDbReadbackVerified) {
-        recordCaseResult('L01', 'PASS', 'Saved live_link and verified persistence across reload and session with verified DB readback.')
+        recordCaseResult('L01', 'PASS', 'Verified Shift Detail live_link container and provenance readback across reload (WAN remains deferred).')
       } else {
         recordCaseResult('L01', 'BLOCKED', 'UI interaction passed; persisted database readback pending execution against disposable hosted runtime.')
       }
@@ -3154,15 +3120,10 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('L02 & L03: Live stream panel displays source video without modal-switch interruption', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
-      await page.goto('/calendar')
+      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01')
       await page.waitForLoadState('domcontentloaded')
 
-      const targetShift = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first()
-      await expect(targetShift).toBeVisible({ timeout: 20_000 })
-      await targetShift.click()
-
-      const detailModal = page.getByTestId('shift-detail-modal')
-      await expect(detailModal).toBeVisible({ timeout: 15_000 })
+      const detailModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
 
       const tabsList = detailModal.getByTestId('shift-detail-permanent-tabs')
       await expect(tabsList).toBeVisible({ timeout: 15_000 })
@@ -3175,14 +3136,15 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(detailModal.getByTestId('shift-production-provenance')).toBeVisible({ timeout: 15_000 })
 
       await attendanceTab.click()
-      await expect(detailModal.locator('[data-testid="self-attendance-panel"], [data-testid="self-attendance-unavailable"]')).toBeVisible({ timeout: 15_000 })
+      await expect(detailModal.locator('[data-testid="self-attendance-panel"], [data-testid="self-attendance-unavailable"]').first()).toBeVisible({ timeout: 15_000 })
 
       await detailsTab.click()
       await expect(detailModal.getByTestId('shift-production-provenance')).toBeVisible({ timeout: 15_000 })
+      await closeShiftDialogs(page)
       recordObservedUiAction()
 
       if (isHostedDbReadbackVerified) {
-        recordCaseResult('L02/L03', 'PASS', 'Verified modal-switch stability across A->B->A navigation with verified DB readback.')
+        recordCaseResult('L02/L03', 'PASS', 'Verified modal-switch stability across A->B->A navigation with verified DB readback (WAN remains deferred).')
       } else {
         recordCaseResult('L02/L03', 'BLOCKED', 'UI interaction passed; persisted database readback pending execution against disposable hosted runtime.')
       }
@@ -3217,15 +3179,11 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('ATT-01: Shift detail attendance tab loads self-attendance panel with segment-scoped context', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'member', async (page) => {
-      await page.goto('/calendar')
+      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01')
       await page.waitForLoadState('domcontentloaded')
 
-      const targetShift = page.locator(`[data-testid="calendar-event-${SYNTHETIC_FIXTURES.shiftA}"]`).first()
-      await expect(targetShift).toBeVisible({ timeout: 20_000 })
-      await targetShift.click()
-
-      const detailModal = page.getByTestId('shift-detail-modal')
-      await expect(detailModal).toBeVisible({ timeout: 15_000 })
+      const detailModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
+      await expectBrowserSourceSegmentBoundaries(detailModal)
 
       const attendanceTab = detailModal.getByTestId('tab-attendance')
       await expect(attendanceTab).toBeVisible({ timeout: 15_000 })
@@ -3233,6 +3191,10 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
       const attendancePanel = detailModal.locator('[data-testid="self-attendance-panel"], [data-testid="self-attendance-unavailable"]').first()
       await expect(attendancePanel).toBeVisible({ timeout: 15_000 })
+      if (await detailModal.getByTestId('self-attendance-panel').isVisible().catch(() => false)) {
+        await expect(detailModal.getByTestId('attendance-segment-context')).toContainText(/12:00\s*–\s*14:00|K0?2/i)
+      }
+      await closeShiftDialogs(page)
       recordObservedUiAction()
 
       if (isHostedDbReadbackVerified) {

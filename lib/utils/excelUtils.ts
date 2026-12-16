@@ -100,7 +100,7 @@ const scheduleHeaders = {
   campaign: ['campaign', 'chiến dịch', 'chien dich'],
   title: ['shift name', 'shift title', 'tên ca', 'ten ca', 'ca', 'mã ca live', 'ma ca live', 'mã ca', 'ma ca', 'tên ca live', 'ten ca live', 'mã phiên live', 'ma phien live', 'mã phiên', 'ma phien'],
   studio: ['studio', 'live studio', 'studio name', 'room', 'live room', 'phòng live', 'phong live', 'phòng livestream', 'phong livestream', 'tên studio', 'ten studio', 'phòng quay', 'phong quay'],
-  notes: ['notes', 'note', 'ghi chú', 'ghi chu'],
+  notes: ['notes', 'note', 'ghi chú', 'ghi chu', 'ghi chú điều phối', 'ghi chu dieu phoi'],
 } as const
 
 type ScheduleHeaderField = keyof typeof scheduleHeaders | PreviewStaffingField | PreviewStaffingNameField
@@ -507,10 +507,20 @@ function parseKaoStaffingSlots(value: unknown, declaredCount: unknown): { slots:
   if (!text && !countText) return { slots: [] }
   if (!text || !/^\d+$/.test(countText)) return { slots: [], error: 'Staffing slot definitions and a whole-number slot count are both required.' }
 
-  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+  // KAO exports have appeared as canonical lines and as pipe/semicolon-delimited
+  // historical cells. A delimiter before the next K## begins a new slot; delimiters
+  // within a slot separate its code, time range, and role counts.
+  const lines = text
+    .split(/\r\n|\n|\r|[|;](?=\s*K\d{1,3}\b)/)
+    .map(line => line.trim())
+    .filter(Boolean)
   const slots: KaoStaffingSlot[] = []
   for (const line of lines) {
-    const match = line.match(/^K(\d{1,3})\s+(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})\s+H(\d+)\s+T(\d+)\s+KT(\d+)$/i)
+    const fieldSeparator = '(?:\\s+|\\s*[|;]\\s*)'
+    const match = line.match(new RegExp(
+      `^K(\\d{1,3})${fieldSeparator}(\\d{1,2}:\\d{2})\\s*[-–—]\\s*(\\d{1,2}:\\d{2})${fieldSeparator}H(\\d+)${fieldSeparator}T(\\d+)${fieldSeparator}KT(\\d+)$`,
+      'i',
+    ))
     if (!match) return { slots: [], error: `Staffing slot "${line}" must use K## start-end H# T# KT#.` }
     const [, rawIndex, startTime, rawEndTime, host, support, technical] = match
     const segmentIndex = Number(rawIndex)
@@ -764,7 +774,8 @@ export function parseScheduleRows(
     } else if (agencyCode && !customFields.Agency) {
       customFields.Agency = agencyDisplayLabel(agencyCode)
     }
-    const notes = String(valueForNormalized(normalizedRow, normalizedScheduleHeaders.notes) ?? '').trim()
+    const rawNotes = textValue(valueForNormalized(normalizedRow, normalizedScheduleHeaders.notes))
+    const notes = rawNotes.trim() ? rawNotes : ''
     const sourcePresence = {
       ...((sourceValues.source_presence as ScheduleImportSourcePresence | undefined) ?? {
       execution_source: Boolean(rawExecutionSource && !executionAgencyCode) || Boolean(rawAgencyName && !normalizeAgencyCode(rawAgencyName) && /^(internal|noi bo)$/i.test(rawAgencyName)),
@@ -889,7 +900,7 @@ export function parseScheduleRows(
       sourcePresence.required_support_count = true
       sourcePresence.required_technical_count = true
     } else if (hasKaoSlotSource) {
-      rowErrors.push('Staffing slot count has no valid canonical slot definitions.')
+      rowErrors.push('Staffing slot count has no valid slot definitions.')
     } else if (timeLines.length > 1) {
       if (parsedSegments.length !== timeLines.length || parsedSegments.some(segment =>
         !validTime(segment.startTime) || !validTime(segment.endTime) || segment.startTime === segment.endTime)) {
@@ -1355,7 +1366,11 @@ export const buildWorkbookBytes = (sheets: WorkbookSheet[]): Uint8Array => {
   return new Uint8Array(arrayBuffer)
 }
 
-export function downloadScheduleImportErrors(result: ImportResult): void {
+export function downloadScheduleImportErrors(
+  result: ImportResult,
+  translateMessage?: (message: string) => string,
+): void {
+  const formatMsg = translateMessage ?? ((message: string) => message)
   writeWorkbook(`schedule_import_errors_${format(new Date(), 'yyyy-MM-dd')}.xlsx`, [{
     name: 'Errors',
     rows: result.rows
@@ -1370,8 +1385,8 @@ export function downloadScheduleImportErrors(result: ImportResult): void {
         Title: preview.row.title,
         Studio: preview.row.studio || '',
         'Execution Source': preview.row.execution_source || '',
-        Errors: preview.row.errors.join('\n'),
-        Warnings: preview.row.warnings.join('\n'),
+        Errors: preview.row.errors.map(formatMsg).join('\n'),
+        Warnings: preview.row.warnings.map(formatMsg).join('\n'),
       })),
   }])
 }
