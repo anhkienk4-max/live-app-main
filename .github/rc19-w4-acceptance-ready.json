@@ -1,6 +1,6 @@
 {
-  "application_sha": "2907d6f072e8885b1b610718c9459527d59284e9",
-  "harness_sha": "c3a294b1b3305ad02e0cac1e7b0060e4368c1011",
+  "application_sha": "94eb619079d95b75a4b8e050fbb73d6bd66654d8",
+  "harness_sha": "1ffb3e6a6c1e7914d964c9d6326da0cc1bea298f",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
   "diagnostic_batch": "rc19-w4-reviewed-d-matrix-wan-disabled",
   "browser_grep": "D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11",
