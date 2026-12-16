@@ -134,6 +134,34 @@ async function runBrowserAcceptance(credentials, fixtureManifestPath, verifiedRe
         const isAnonymousDenial = /^L08:/u.test(specItem.title)
         const testInteractionCount = Number.isInteger(observation?.successful_ui_actions) ? observation.successful_ui_actions : 0
         let readback = verifiedReadbacks[titleCaseId] ?? null
+        if (titleCaseId === 'L01') {
+          const fixture = options.browserFixtures
+          const identity = observation?.fixture_identity ?? {}
+          const savedLink = identity.saved_live_link
+          const expectedShiftId = fixture?.shiftA
+          const validSyntheticLink = savedLink === 'https://www.tiktok.com/@rc19_acceptance/live'
+          if (uiStatus === 'PASS' && options.databaseContainer && expectedShiftId
+            && identity.shift_id === expectedShiftId && validSyntheticLink) {
+            const persistedLink = readDatabase(options.databaseContainer,
+              `SELECT live_link FROM public.shifts WHERE id=${sqlLiteral(expectedShiftId)} AND date=${sqlLiteral(fixture.shiftABusinessDate)}::date`)
+            const passed = persistedLink === savedLink
+            readback = {
+              role: 'admin',
+              status: passed ? 'passed' : 'failed',
+              matches_expected: passed,
+              fixture_identity: { shift_id: expectedShiftId, business_date: fixture.shiftABusinessDate,
+                saved_link_sha256: createHash('sha256').update(savedLink).digest('hex') },
+              source: 'Independent PostgreSQL readback of the exact synthetic live_link after the authenticated browser save and reload.',
+            }
+          } else {
+            readback = {
+              role: 'admin',
+              status: 'not_asserted_by_browser_suite',
+              matches_expected: false,
+              source: 'L01 requires authenticated browser save, fixture identity and independent PostgreSQL readback.',
+            }
+          }
+        }
         if (titleCaseId === 'SWAP-04') {
           const createdSwapRequestId = observation?.fixture_identity?.created_swap_request_id
           const idempotencyKey = observation?.fixture_identity?.idempotency_key
@@ -3862,7 +3890,7 @@ async function main() {
           leader: { authUserId: leader.id, businessUserId: leader.id, role: 'leader' },
           member: { authUserId: realtimeMember.id, businessUserId: realtimeMember.id, role: 'member' },
         },
-        shiftA: browserShiftA, shiftB: browserShiftB,
+        shiftA: browserShiftA, shiftABusinessDate: '2099-12-04', shiftB: browserShiftB,
         sourceRegistrationId: browserSourceRegistration.id,
         counterpartRegistrationId: browserCounterpartRegistration.id,
         counterpartId: memberBrowserCandidate.id,

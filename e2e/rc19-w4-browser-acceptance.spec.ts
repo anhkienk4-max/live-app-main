@@ -38,6 +38,7 @@ export interface SharedFixtures {
   runtimeMarker: string
   actors: Record<string, { authUserId: string; businessUserId: string; role: CoreRole }>
   shiftA: string
+  shiftABusinessDate: string
   shiftB: string
   sourceRegistrationId: string
   counterpartRegistrationId: string
@@ -156,6 +157,10 @@ function loadSharedFixtures(): SharedFixtures {
       fileData.sourceSegmentId, fileData.counterpartSegmentId, fileData.counterpartId, fileData.conflictCandidateId,
       fileData.clearCandidateId, fileData.reportId, fileData.periodId, fileData.brandId,
       fileData.agencyId, fileData.shiftId].every(value => typeof value === 'string' && uuid.test(value))) {
+    throw new Error('RUNTIME_FIXTURE_MANIFEST_INVALID')
+  }
+  if (typeof fileData.shiftABusinessDate !== 'string'
+    || !/^\d{4}-\d{2}-\d{2}$/u.test(fileData.shiftABusinessDate)) {
     throw new Error('RUNTIME_FIXTURE_MANIFEST_INVALID')
   }
   return fileData as SharedFixtures
@@ -933,7 +938,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('CALENDAR-DETAIL-01: Authenticated Calendar opens the assigned segment Shift Detail', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'member', async page => {
-      const targetUrl = '/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01'
+      const targetUrl = `/calendar?tab=calendar&calendar_view=month&calendar_date=${SYNTHETIC_FIXTURES.shiftABusinessDate}`
       await page.goto(targetUrl)
       await expect(page).not.toHaveURL(/\/login(?:\?|$)/u)
       await page.getByTestId(`calendar-event-${SYNTHETIC_FIXTURES.shiftA}`).click()
@@ -3081,46 +3086,34 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('L01: Saved live_link persistence and real readback in Shift Detail', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
-      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01')
-      await page.waitForLoadState('domcontentloaded')
+      const targetUrl = 'https://www.tiktok.com/@rc19_acceptance/live'
+      await page.goto('/live')
+      await expect(page.getByTestId(`open-live-session-${SYNTHETIC_FIXTURES.shiftA}`)).toBeVisible({ timeout: 20_000 })
+      await page.getByTestId(`open-live-session-${SYNTHETIC_FIXTURES.shiftA}`).click()
+      const panel = page.getByTestId('live-stream-panel')
+      await expect(panel).toBeVisible({ timeout: 15_000 })
+      await panel.getByTestId('edit-live-link').click()
+      await panel.getByTestId('monitor-live-link-input').fill(targetUrl)
+      await panel.getByTestId('save-monitor-live-link').click()
+      await expect(panel.getByTestId('live-platform-link')).toContainText('/@rc19_acceptance/live')
 
-      const detailModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
-
-      // Open details tab
-      const detailsTab = detailModal.getByRole('tab', { name: /Chi tiết|Details/i }).first()
-      await expect(detailsTab).toBeVisible({ timeout: 15_000 })
-      await detailsTab.click()
-
-      // Verify shift title, provenance, and live_link container presence (both VI and EN labels)
-      await expect(detailModal.getByTestId('shift-detail-title')).toBeVisible({ timeout: 15_000 })
-      await expect(detailModal.getByTestId('shift-production-provenance')).toBeVisible({ timeout: 15_000 })
-      const liveLinkContainer = detailModal.locator('text=/URL phiên live|Link xem live|Live URL/i').locator('..')
-      await expect(liveLinkContainer).toBeVisible({ timeout: 15_000 })
-      await closeShiftDialogs(page)
-
-      // Reload page and re-open Shift Detail to verify persistent readback across reload (WAN remains deferred)
+      // Reload, reopen the same fixture, and require the exact saved value to be served back.
       await page.reload()
       await page.waitForLoadState('domcontentloaded')
-      const reloadedDetail = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
-      const reloadedDetailsTab = reloadedDetail.getByRole('tab', { name: /Chi tiết|Details/i }).first()
-      await expect(reloadedDetailsTab).toBeVisible({ timeout: 15_000 })
-      await reloadedDetailsTab.click()
-      await expect(reloadedDetail.getByTestId('shift-detail-title')).toBeVisible({ timeout: 15_000 })
-      await expect(reloadedDetail.locator('text=/URL phiên live|Link xem live|Live URL/i').locator('..')).toBeVisible({ timeout: 15_000 })
-      await closeShiftDialogs(page)
+      await page.getByTestId(`open-live-session-${SYNTHETIC_FIXTURES.shiftA}`).click()
+      await expect(page.getByTestId('live-platform-link')).toContainText('/@rc19_acceptance/live')
       recordObservedUiAction()
-
-      if (isHostedDbReadbackVerified) {
-        recordCaseResult('L01', 'PASS', 'Verified Shift Detail live_link container and provenance readback across reload (WAN remains deferred).')
-      } else {
-        recordCaseResult('L01', 'BLOCKED', 'UI interaction passed; persisted database readback pending execution against disposable hosted runtime.')
+      if (activeObservation) activeObservation.fixtureIdentity = {
+        shift_id: SYNTHETIC_FIXTURES.shiftA,
+        saved_live_link: targetUrl,
       }
+      recordCaseResult('L01', 'PASS', 'Admin saved the synthetic live_link through the Live Operations UI and the exact value was served after page reload; independent PostgreSQL readback is required by the harness.')
     })
   })
 
-  test('L02 & L03: Live stream panel displays source video without modal-switch interruption', async ({ browser }) => {
+  test('L02/L03: Shift Detail A->B->A tab navigation preserves the selected shift (video UAT separate)', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'admin', async (page) => {
-      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01')
+      await page.goto(`/calendar?tab=calendar&calendar_view=month&calendar_date=${SYNTHETIC_FIXTURES.shiftABusinessDate}`)
       await page.waitForLoadState('domcontentloaded')
 
       const detailModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
@@ -3140,14 +3133,10 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
       await detailsTab.click()
       await expect(detailModal.getByTestId('shift-production-provenance')).toBeVisible({ timeout: 15_000 })
+      await expect(detailModal.getByTestId(`detail-segment-row-2`)).toBeVisible({ timeout: 15_000 })
       await closeShiftDialogs(page)
       recordObservedUiAction()
-
-      if (isHostedDbReadbackVerified) {
-        recordCaseResult('L02/L03', 'PASS', 'Verified modal-switch stability across A->B->A navigation with verified DB readback (WAN remains deferred).')
-      } else {
-        recordCaseResult('L02/L03', 'BLOCKED', 'UI interaction passed; persisted database readback pending execution against disposable hosted runtime.')
-      }
+      recordCaseResult('L02/L03', 'PASS', 'Verified Shift Detail tab navigation and segment identity only; publisher source video and remote media delivery were not exercised.')
     })
   })
 
@@ -3179,7 +3168,7 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
 
   test('ATT-01: Shift detail attendance tab loads self-attendance panel with segment-scoped context', async ({ browser }) => {
     await withAuthenticatedRole(browser, 'member', async (page) => {
-      await page.goto('/calendar?tab=calendar&calendar_view=month&calendar_date=2099-12-01')
+      await page.goto(`/calendar?tab=calendar&calendar_view=month&calendar_date=${SYNTHETIC_FIXTURES.shiftABusinessDate}`)
       await page.waitForLoadState('domcontentloaded')
 
       const detailModal = await openFullShiftDetail(page, SYNTHETIC_FIXTURES.shiftA)
@@ -3189,19 +3178,12 @@ test.describe('RC19 W4: Suite B - Mandatory Hosted Business Acceptance', () => {
       await expect(attendanceTab).toBeVisible({ timeout: 15_000 })
       await attendanceTab.click()
 
-      const attendancePanel = detailModal.locator('[data-testid="self-attendance-panel"], [data-testid="self-attendance-unavailable"]').first()
+      const attendancePanel = detailModal.getByTestId('self-attendance-panel')
       await expect(attendancePanel).toBeVisible({ timeout: 15_000 })
-      if (await detailModal.getByTestId('self-attendance-panel').isVisible().catch(() => false)) {
-        await expect(detailModal.getByTestId('attendance-segment-context')).toContainText(/12:00\s*–\s*14:00|K0?2/i)
-      }
+      await expect(detailModal.getByTestId('attendance-segment-context')).toContainText(/12:00\s*–\s*14:00|K0?2/i)
       await closeShiftDialogs(page)
       recordObservedUiAction()
-
-      if (isHostedDbReadbackVerified) {
-        recordCaseResult('ATT-01', 'PASS', 'Verified attendance panel with segment-scoped context and verified DB readback.')
-      } else {
-        recordCaseResult('ATT-01', 'BLOCKED', 'UI interaction passed; persisted database readback pending execution against disposable hosted runtime.')
-      }
+      recordCaseResult('ATT-01', 'PASS', 'Assigned Member loaded the self-attendance panel with K02 segment context; attendance mutation/check-in persistence was not exercised by this case.')
     })
   })
 
