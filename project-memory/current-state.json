@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "9d033c39ee8e922f676531f0fce9c51a5d8e3249",
+    "head": "bde3a89deac42d2c57b3b50233de8fd9fed98c2c",
     "origin_main": "7421b944f98ecf0add9cce8b46c6b44c866c1065"
   },
   "hardening": {
@@ -130,12 +130,12 @@
       "roots": {
         "app": 104,
         "components": 202,
-        "lib": 322,
+        "lib": 318,
         "scripts": 216,
-        "supabase": 201,
-        "tests": 505
+        "supabase": 195,
+        "tests": 496
       },
-      "total": 1550
+      "total": 1531
     },
     "tests": {
       "files": [
@@ -159,7 +159,6 @@
         "tests/auth-identity-bridge.test.tsx",
         "tests/auth-session-foundation.test.ts",
         "tests/bi01-catalog.test.ts",
-        "tests/bounded-read-queue.test.ts",
         "tests/brand-catalog-media-kpi.test.ts",
         "tests/brand-catalog-schema-pending-ui.test.ts",
         "tests/brand-profile-import.test.ts",
@@ -173,8 +172,6 @@
         "tests/calendar-filters.test.ts",
         "tests/calendar-range-fetching.test.ts",
         "tests/calendar-role-filter.test.ts",
-        "tests/calendar-sticky-layering.test.ts",
-        "tests/calendar-window-complete.test.ts",
         "tests/canonical-agency-membership-pglite.test.ts",
         "tests/cloud-file-ingestion.test.ts",
         "tests/cloud-source-integration.test.ts",
@@ -398,8 +395,6 @@
         "tests/rc19-u15-ux-quality.test.ts",
         "tests/rc19-ui-functional-integration.test.tsx",
         "tests/rc19-unified-import-postgres17.test.ts",
-        "tests/rc19-w4-a1-storage-integrity.test.ts",
-        "tests/rc19-w4-a2-private-dashboard-compat.test.ts",
         "tests/rc19-w4-agency-filter-contract.test.ts",
         "tests/rc19-w4-agency-rollout-preflight.test.ts",
         "tests/rc19-w4-application-acceptance-contract.test.ts",
@@ -426,7 +421,6 @@
         "tests/rc19-w4-segment-aware-pass-swap-contract.test.ts",
         "tests/rc19-w4-segment-aware-pass-swap-frontend.test.ts",
         "tests/rc19-w4-staffing-conflict-api.test.ts",
-        "tests/rc19-w4-storage-delete-denial-mapping.test.ts",
         "tests/rc19-w4-storage-drive-probe-cleanup.test.ts",
         "tests/rc19-w4-swap-brand-security-postgres17.test.ts",
         "tests/rc19-w4-swap-brand-security.test.ts",
@@ -440,7 +434,6 @@
         "tests/rc19-w4-workforce-summary-adapter.test.ts",
         "tests/rc19-wave3-verification.test.ts",
         "tests/rc19-workforce-authority.test.ts",
-        "tests/rc19-workforce-performance-scope.test.ts",
         "tests/real-dashboard-ocr-smoke.test.ts",
         "tests/registration-board-performance.test.ts",
         "tests/release-provenance.test.ts",
@@ -507,7 +500,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 367
+      "count": 360
     },
     "migrations": {
       "files": [
@@ -673,13 +666,9 @@
         "supabase/migrations/20261201120000_rc19_w4_pass_swap_preparing_eligibility.sql",
         "supabase/migrations/20261202073805_rc19_w4_swap_segment_expiry.sql",
         "supabase/migrations/20261206131000_rc19_w4_verified_arrival.sql",
-        "supabase/migrations/20261207081441_rc19_w4_scheduler_expiry_notification.sql",
-        "supabase/migrations/20261213172533_rc19_singapore_member_read_performance.sql",
-        "supabase/migrations/20261215083813_rc19_storage_agency_authorization_defect03.sql",
-        "supabase/migrations/20261215110948_rc19_w4_storage_delete_denial_mapping.sql",
-        "supabase/migrations/20261216100000_rc19_w4_bulk_staffing_agency_candidates.sql"
+        "supabase/migrations/20261207081441_rc19_w4_scheduler_expiry_notification.sql"
       ],
-      "count": 167
+      "count": 163
     }
   },
   "verification": {
@@ -693,5 +682,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-16T12:33:35+07:00"
+  "synced_at": "2026-12-16T12:52:28+07:00"
 }
