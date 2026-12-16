@@ -11,7 +11,7 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 167,
+    "canonical_migration_count": 168,
     "duplicate_versions": 0,
     "delta_migration_count": 16,
     "delta_migrations": [
@@ -248,7 +248,7 @@
         "acceptance": "Rollback-only local PG17.12 RLS rehearsal passed. The actual 27-case Supabase Storage API matrix and private bucket runtime acceptance remain NOT RUN; no historical upgrade or Production acceptance claimed."
       }
     ],
-    "codex_followup_migration_count": 2,
+    "codex_followup_migration_count": 3,
     "codex_followup_migrations": [
       {
         "version": "20261215110948",
@@ -274,6 +274,18 @@
         ],
         "owner": "Codex 02",
         "reason": "Agency-scoped candidate discovery required by reviewed bulk staffing UI; exact source and dependency contract pinned"
+      },
+      {
+        "version": "20261216100001",
+        "file": "supabase/migrations/20261216100001_rc19_brand01_catalog_reconcile.sql",
+        "git_blob": "09bb6bfe326a1aafeb449b7f03eaad1e321c12e8",
+        "size_bytes": 70089,
+        "sha256": "cd89c68751d9661e1bc5710592a3825ca412957706f53b3f86fb8dd7b551aa5d",
+        "dependencies_before": [
+          "20261027150000_rc19_sto02_resource_registry"
+        ],
+        "owner": "Codex 02",
+        "reason": "Guarded Brand catalog reconciliation; fresh and existing PG17 rehearsal, no production application"
       }
     ]
   },
