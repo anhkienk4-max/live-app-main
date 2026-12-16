@@ -18,7 +18,7 @@ test('caller, harness, and application identities remain independently pinned', 
   assert.equal(harnessPin, reusablePin)
   assert.equal(marker.harness_sha, harnessPin)
   assert.equal(marker.application_sha, applicationPin)
-  assert.equal(applicationPin, 'a086440741a37c1fecf945332c63f61930b74b92')
+  assert.equal(applicationPin, '104c524a97633401c821f4b3f265042df3af7dea')
   assert.ok(['d_matrix_wan_disabled', 'd08_arrival_ui', 'strict_temporal_b1_b2'].includes(marker.dispatch_profile))
 })
 
