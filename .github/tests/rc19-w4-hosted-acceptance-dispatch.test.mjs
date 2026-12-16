@@ -60,6 +60,8 @@ test('the three acceptance profiles have explicit guarded tuples', () => {
     assert.ok(caller.includes(profile))
   }
   assert.match(caller, /case "\$dispatch_profile" in/u)
+  assert.match(caller, /\.wan_disabled_uat \| if type == "boolean" then tostring else error/u,
+    'both boolean values must survive jq -e without accepting missing or string values')
   assert.match(caller, /D01\|D02\|D03\|D04\|D04-MANAGER\|D05\|D06\|D07 & D09\|D07-D09-PRIVACY\|D08\|D08-DETAIL\|D10\|D11/u)
   assert.match(caller, /D08-ARRIVAL-UI/u)
   assert.match(caller, /strict_temporal_acceptance:/u)

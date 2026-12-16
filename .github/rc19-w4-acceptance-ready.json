@@ -2,10 +2,10 @@
   "application_sha": "bdbc11ad46ab346d43af11dbdde00e5e743b80a9",
   "harness_sha": "81f24be33cd2e73fe166107cfffa1bd0b986342c",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "rc19-w4-reviewed-strict-b1-b2",
-  "browser_grep": "",
+  "diagnostic_batch": "rc19-w4-reviewed-d08-arrival",
+  "browser_grep": "D08-ARRIVAL-UI",
   "wan_disabled_uat": false,
   "reviewed": true,
   "targeted_batch": "",
-  "dispatch_profile": "strict_temporal_b1_b2"
+  "dispatch_profile": "d08_arrival_ui"
 }

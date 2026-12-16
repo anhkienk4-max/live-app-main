@@ -58,7 +58,7 @@ jobs:
           reviewed="$(jq -er '.reviewed' "$marker")"
           dispatch_profile="$(jq -er '.dispatch_profile | strings' "$marker")"
           browser_grep="$(jq -er '.browser_grep // "" | strings' "$marker")"
-          wan_disabled_uat="$(jq -er '.wan_disabled_uat | booleans' "$marker")"
+          wan_disabled_uat="$(jq -er '.wan_disabled_uat | if type == "boolean" then tostring else error("wan_disabled_uat must be boolean") end' "$marker")"
           targeted_batch="$(jq -er '.targeted_batch // "" | strings' "$marker")"
           valid_sha() { [[ ${#1} -eq 40 && "$1" != *[!0-9a-f]* ]]; }
           valid_sha "$application_sha"
