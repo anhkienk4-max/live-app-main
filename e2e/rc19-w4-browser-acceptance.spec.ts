@@ -805,7 +805,7 @@ async function closeShiftDialogs(page: Page) {
 }
 
 async function openFullShiftDetail(page: Page, shiftId: string) {
-  const event = page.locator(`[data-testid="calendar-event-${shiftId}"]`).first()
+  const event = page.locator(`[data-testid="calendar-event-${shiftId}"]:visible`).first()
   await expect(event).toBeVisible({ timeout: 20_000 })
   await event.click()
   const previewDrawer = page.getByTestId('shift-preview-drawer')
