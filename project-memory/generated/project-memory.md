@@ -2,12 +2,12 @@
 
 <!-- GENERATED FILE. Do not edit. Source records are the JSON files in this directory. -->
 
-Generated at: 2026-12-16T13:01:48+07:00
+Generated at: 2026-12-16T16:11:23+07:00
 
 ## Repository
 
 - Canonical source branch: `integration/rc19-w4-codex02`
-- Snapshot HEAD: `16f3beca0cf7c34cce37c4665d036ad073ca64e6`
+- Snapshot HEAD: `2504a9ca645578dcec700700b892c289866372fa`
 - origin/main: `7421b944f98ecf0add9cce8b46c6b44c866c1065`
 - Base: `origin/main` at `73b1999ea07cbc227d1bd4052088cc6c6f4cc8e5`
 
@@ -21,9 +21,9 @@ Generated at: 2026-12-16T13:01:48+07:00
 ## Inventory
 
 - Routes: 96
-- Source files in tracked inventory roots: 1550
-- Tests: 367
-- Migrations: 167
+- Source files in tracked inventory roots: 1553
+- Tests: 368
+- Migrations: 168
 
 ## Modules
 

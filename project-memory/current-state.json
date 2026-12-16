@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "16f3beca0cf7c34cce37c4665d036ad073ca64e6",
+    "head": "2504a9ca645578dcec700700b892c289866372fa",
     "origin_main": "7421b944f98ecf0add9cce8b46c6b44c866c1065"
   },
   "hardening": {
@@ -132,10 +132,10 @@
         "components": 202,
         "lib": 322,
         "scripts": 216,
-        "supabase": 201,
-        "tests": 505
+        "supabase": 203,
+        "tests": 506
       },
-      "total": 1550
+      "total": 1553
     },
     "tests": {
       "files": [
@@ -430,6 +430,7 @@
         "tests/rc19-w4-storage-drive-probe-cleanup.test.ts",
         "tests/rc19-w4-swap-brand-security-postgres17.test.ts",
         "tests/rc19-w4-swap-brand-security.test.ts",
+        "tests/rc19-w4-swap-detail-accessible-name.test.ts",
         "tests/rc19-w4-swap-expiry.test.ts",
         "tests/rc19-w4-swap-lifecycle-contract.test.ts",
         "tests/rc19-w4-swap-receipt-contract.test.ts",
@@ -507,7 +508,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 367
+      "count": 368
     },
     "migrations": {
       "files": [
@@ -677,9 +678,10 @@
         "supabase/migrations/20261213172533_rc19_singapore_member_read_performance.sql",
         "supabase/migrations/20261215083813_rc19_storage_agency_authorization_defect03.sql",
         "supabase/migrations/20261215110948_rc19_w4_storage_delete_denial_mapping.sql",
-        "supabase/migrations/20261216100000_rc19_w4_bulk_staffing_agency_candidates.sql"
+        "supabase/migrations/20261216100000_rc19_w4_bulk_staffing_agency_candidates.sql",
+        "supabase/migrations/20261216100001_rc19_brand01_catalog_reconcile.sql"
       ],
-      "count": 167
+      "count": 168
     }
   },
   "verification": {
@@ -693,5 +695,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-16T13:01:48+07:00"
+  "synced_at": "2026-12-16T16:11:23+07:00"
 }
