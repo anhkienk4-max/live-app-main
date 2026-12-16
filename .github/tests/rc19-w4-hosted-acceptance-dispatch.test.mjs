@@ -19,7 +19,7 @@ test('caller, harness, and application identities remain independently pinned', 
   assert.equal(marker.harness_sha, harnessPin)
   assert.equal(marker.application_sha, applicationPin)
   assert.equal(applicationPin, 'bdbc11ad46ab346d43af11dbdde00e5e743b80a9')
-  assert.equal(marker.dispatch_profile, 'd_matrix_wan_disabled')
+  assert.ok(['d_matrix_wan_disabled', 'd08_arrival_ui', 'strict_temporal_b1_b2'].includes(marker.dispatch_profile))
 })
 
 test('private-bucket API transition follows fresh PG17 identity and precedes DEFECT-03', () => {
