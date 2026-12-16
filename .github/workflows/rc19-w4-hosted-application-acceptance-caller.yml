@@ -11,95 +11,103 @@ permissions:
   contents: read
 
 concurrency:
-  group: rc19-w4-hosted-application-acceptance-caller-${{ github.ref }}
+  group: rc19-w4-hosted-application-acceptance-caller-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
   verify-reviewed-candidate-marker:
-    name: Verify reviewed application and harness SHAs
+    name: Verify reviewed application, harness, caller SHAs and profile
     runs-on: ubuntu-24.04
     outputs:
+      caller_sha: ${{ steps.reviewed.outputs.caller_sha }}
       application_sha: ${{ steps.reviewed.outputs.application_sha }}
+      dispatch_profile: ${{ steps.reviewed.outputs.dispatch_profile }}
+      diagnostic_only: ${{ steps.reviewed.outputs.diagnostic_only }}
+      strict_temporal_acceptance: ${{ steps.reviewed.outputs.strict_temporal_acceptance }}
+      diagnostic_browser_uat: ${{ steps.reviewed.outputs.diagnostic_browser_uat }}
       browser_grep: ${{ steps.reviewed.outputs.browser_grep }}
       wan_disabled_uat: ${{ steps.reviewed.outputs.wan_disabled_uat }}
       targeted_batch: ${{ steps.reviewed.outputs.targeted_batch }}
       run_browser_uat: ${{ steps.reviewed.outputs.run_browser_uat }}
     steps:
-      - name: Checkout caller commit without credentials
+      - name: Checkout triggering caller commit without credentials
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Verify release-ready marker against pinned source refs
+      - name: Run hosted acceptance dispatch contract tests
+        run: node --test .github/tests/rc19-w4-hosted-acceptance-dispatch.test.mjs
+
+      - name: Verify release-ready marker against exact source refs
         id: reviewed
         env:
-          REVIEWED_HARNESS_SHA: 02f34a52b3cb9f2f8cce7bbfb741f0621e1d9ff1
+          REVIEWED_HARNESS_SHA: c3a294b1b3305ad02e0cac1e7b0060e4368c1011
+          EXPECTED_CALLER_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          caller_sha="$(git rev-parse HEAD)"
+          [[ "$caller_sha" == "$EXPECTED_CALLER_SHA" && "$caller_sha" == "$GITHUB_SHA" ]] || { echo "::error::Caller checkout does not match triggering SHA"; exit 1; }
+          echo "caller_sha=$caller_sha" >> "$GITHUB_OUTPUT"
           marker=.github/rc19-w4-acceptance-ready.json
           [[ -f "$marker" ]] || { echo "::error::Acceptance-ready marker is missing"; exit 1; }
           application_sha="$(jq -er '.application_sha | strings' "$marker")"
           harness_sha="$(jq -er '.harness_sha | strings' "$marker")"
           contract="$(jq -er '.acceptance_contract | strings' "$marker")"
           reviewed="$(jq -er '.reviewed' "$marker")"
+          dispatch_profile="$(jq -er '.dispatch_profile | strings' "$marker")"
+          browser_grep="$(jq -er '.browser_grep // "" | strings' "$marker")"
+          wan_disabled_uat="$(jq -er '.wan_disabled_uat | booleans' "$marker")"
+          targeted_batch="$(jq -er '.targeted_batch // "" | strings' "$marker")"
           valid_sha() { [[ ${#1} -eq 40 && "$1" != *[!0-9a-f]* ]]; }
           valid_sha "$application_sha"
           valid_sha "$harness_sha"
-          [[ "$reviewed" == true ]]
-          [[ "$contract" == "rc19-w4-application-acceptance/v2" ]]
-          [[ "$harness_sha" == "$REVIEWED_HARNESS_SHA" ]]
+          [[ "$reviewed" == true && "$contract" == "rc19-w4-application-acceptance/v2" ]] || { echo "::error::Marker is not reviewed for the v2 contract"; exit 1; }
+          [[ "$harness_sha" == "$REVIEWED_HARNESS_SHA" ]] || { echo "::error::Marker harness SHA does not match caller pin"; exit 1; }
           git cat-file -e "${REVIEWED_HARNESS_SHA}:.github/workflows/rc19-w4-hosted-application-acceptance.yml"
-          git show "${REVIEWED_HARNESS_SHA}:.github/workflows/rc19-w4-hosted-application-acceptance.yml" \
-          | grep -E 'rc19-w4-application-acceptance/v2' >/dev/null || {
-              echo "::error::Pinned harness does not implement the v2 acceptance contract"; exit 1;
-            }
-          [[ "$(git show "${REVIEWED_HARNESS_SHA}:.github/rc19-w4-reviewed-application.sha" | tr -d '[:space:]')" == "$application_sha" ]]
+          git show "${REVIEWED_HARNESS_SHA}:.github/workflows/rc19-w4-hosted-application-acceptance.yml" | grep -E 'rc19-w4-application-acceptance/v2' >/dev/null
+          [[ "$(git show "${REVIEWED_HARNESS_SHA}:.github/rc19-w4-reviewed-application.sha" | tr -d '[:space:]')" == "$application_sha" ]] || { echo "::error::Application SHA differs from harness allowlist"; exit 1; }
           git cat-file -e "${application_sha}^{commit}"
           git cat-file -e "${application_sha}:scripts/rc19-w4-application-acceptance.mjs"
-          git show "${application_sha}:scripts/rc19-w4-application-acceptance.mjs" \
-          | grep -E 'rc19-w4-application-acceptance/v2' >/dev/null || {
-              echo "::error::Reviewed application SHA does not implement the v2 acceptance report contract"; exit 1;
-            }
-          browser_grep="$(jq -er '.browser_grep // "" | strings' "$marker")"
-          case "$browser_grep" in
-            ''|'D01|D02'|'D03|D08'|'D06'|'D08'|'D04'|'D04|D05'|'D04-MANAGER'|'D08-DETAIL'|'D08-ARRIVAL-UI'|'D07-D09-PRIVACY'|'D04-MANAGER|D07-D09-PRIVACY'|'D07 & D09|D07-D09-PRIVACY'|'D11'|'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11'|'WAN_DISABLED_ONLY') ;;
-            *) echo "::error::Unreviewed browser selector"; exit 1 ;;
+          git show "${application_sha}:scripts/rc19-w4-application-acceptance.mjs" | grep -E 'rc19-w4-application-acceptance/v2' >/dev/null
+          [[ -z "$targeted_batch" ]] || { echo "::error::The three acceptance profiles require an empty targeted batch"; exit 1; }
+          case "$dispatch_profile" in
+            d_matrix_wan_disabled)
+              [[ "$browser_grep" == 'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11' && "$wan_disabled_uat" == true ]] || { echo "::error::D-matrix profile tuple mismatch"; exit 1; }
+              diagnostic_only=true; strict_temporal_acceptance=false; diagnostic_browser_uat=true; run_browser_uat=true ;;
+            d08_arrival_ui)
+              [[ "$browser_grep" == 'D08-ARRIVAL-UI' && "$wan_disabled_uat" == false ]] || { echo "::error::D08 profile tuple mismatch"; exit 1; }
+              diagnostic_only=true; strict_temporal_acceptance=false; diagnostic_browser_uat=true; run_browser_uat=true ;;
+            strict_temporal_b1_b2)
+              [[ -z "$browser_grep" && "$wan_disabled_uat" == false ]] || { echo "::error::Strict profile tuple mismatch"; exit 1; }
+              diagnostic_only=false; strict_temporal_acceptance=true; diagnostic_browser_uat=false; run_browser_uat=false ;;
+            *) echo "::error::Unreviewed acceptance profile"; exit 1 ;;
           esac
-          jq -e '(.wan_disabled_uat // false) | type == "boolean"' "$marker" > /dev/null
-          wan_disabled_uat="$(jq -r '.wan_disabled_uat // false' "$marker")"
-          if [[ "$wan_disabled_uat" == true ]]; then
-            [[ "$browser_grep" == 'D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11' || "$browser_grep" == 'WAN_DISABLED_ONLY' ]] || { echo "::error::WAN-disabled release scope requires exact bounded selector"; exit 1; }
-          elif [[ "$browser_grep" == 'WAN_DISABLED_ONLY' ]]; then
-            echo "::error::WAN-only selector requires reviewed WAN mode"; exit 1
-          fi
-          targeted_batch="$(jq -er '.targeted_batch // "" | strings' "$marker")"
-          run_browser_uat=true
-          case "$targeted_batch" in
-            '') ;;
-            D03_CLASSIFICATION_ONLY|REPORT_NOTE_BROWSER_EXPORT_ONLY|D08_VERIFIED_ARRIVAL_ONLY)
-              [[ -z "$browser_grep" && "$wan_disabled_uat" == false ]] || exit 1
-              run_browser_uat=false ;;
-            *) echo "::error::Unreviewed backend selector"; exit 1 ;;
-          esac
+          echo "application_sha=$application_sha" >> "$GITHUB_OUTPUT"
+          echo "dispatch_profile=$dispatch_profile" >> "$GITHUB_OUTPUT"
+          echo "diagnostic_only=$diagnostic_only" >> "$GITHUB_OUTPUT"
+          echo "strict_temporal_acceptance=$strict_temporal_acceptance" >> "$GITHUB_OUTPUT"
+          echo "diagnostic_browser_uat=$diagnostic_browser_uat" >> "$GITHUB_OUTPUT"
+          echo "browser_grep=$browser_grep" >> "$GITHUB_OUTPUT"
+          echo "wan_disabled_uat=$wan_disabled_uat" >> "$GITHUB_OUTPUT"
           echo "targeted_batch=$targeted_batch" >> "$GITHUB_OUTPUT"
           echo "run_browser_uat=$run_browser_uat" >> "$GITHUB_OUTPUT"
-          echo "wan_disabled_uat=$wan_disabled_uat" >> "$GITHUB_OUTPUT"
-          echo "application_sha=$application_sha" >> "$GITHUB_OUTPUT"
-          echo "browser_grep=$browser_grep" >> "$GITHUB_OUTPUT"
 
   hosted-application-acceptance:
-    name: Call pinned disposable hosted acceptance harness
+    name: Call exact-pinned disposable hosted acceptance harness
     needs: verify-reviewed-candidate-marker
     if: github.ref == 'refs/heads/integration/rc19-w4-codex02'
-    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@02f34a52b3cb9f2f8cce7bbfb741f0621e1d9ff1
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@c3a294b1b3305ad02e0cac1e7b0060e4368c1011
     with:
-      harness_sha: 02f34a52b3cb9f2f8cce7bbfb741f0621e1d9ff1
+      caller_sha: ${{ needs.verify-reviewed-candidate-marker.outputs.caller_sha }}
+      harness_sha: c3a294b1b3305ad02e0cac1e7b0060e4368c1011
       application_sha: ${{ needs.verify-reviewed-candidate-marker.outputs.application_sha }}
+      dispatch_profile: ${{ needs.verify-reviewed-candidate-marker.outputs.dispatch_profile }}
       run_browser_uat: ${{ fromJSON(needs.verify-reviewed-candidate-marker.outputs.run_browser_uat) }}
-      diagnostic_only: true
-      diagnostic_browser_uat: ${{ fromJSON(needs.verify-reviewed-candidate-marker.outputs.run_browser_uat) }}
+      diagnostic_only: ${{ fromJSON(needs.verify-reviewed-candidate-marker.outputs.diagnostic_only) }}
+      strict_temporal_acceptance: ${{ fromJSON(needs.verify-reviewed-candidate-marker.outputs.strict_temporal_acceptance) }}
+      diagnostic_browser_uat: ${{ fromJSON(needs.verify-reviewed-candidate-marker.outputs.diagnostic_browser_uat) }}
       targeted_batch: ${{ needs.verify-reviewed-candidate-marker.outputs.targeted_batch }}
       diagnostic_realtime: false
       browser_grep: ${{ needs.verify-reviewed-candidate-marker.outputs.browser_grep }}
