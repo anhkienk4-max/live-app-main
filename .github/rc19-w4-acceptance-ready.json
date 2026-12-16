@@ -1,5 +1,5 @@
 {
-  "application_sha": "2907d6f072e8885b1b610718c9459527d59284e9",
+  "application_sha": "c4b4034e7687239b1d4f68092b415e162eef640b",
   "harness_sha": "c3a294b1b3305ad02e0cac1e7b0060e4368c1011",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
   "diagnostic_batch": "rc19-w4-reviewed-d-matrix-wan-disabled",
