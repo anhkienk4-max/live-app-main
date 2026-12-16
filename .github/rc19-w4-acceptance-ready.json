@@ -1,11 +1,11 @@
 {
-  "application_sha": "94eb619079d95b75a4b8e050fbb73d6bd66654d8",
-  "harness_sha": "1ffb3e6a6c1e7914d964c9d6326da0cc1bea298f",
+  "application_sha": "8428ab967c5ec322a305b289fa87642d9d7a7b8a",
+  "harness_sha": "81f24be33cd2e73fe166107cfffa1bd0b986342c",
   "acceptance_contract": "rc19-w4-application-acceptance/v2",
-  "diagnostic_batch": "rc19-w4-reviewed-d-matrix-wan-disabled",
-  "browser_grep": "D01|D02|D03|D04|D04-MANAGER|D05|D06|D07 & D09|D07-D09-PRIVACY|D08|D08-DETAIL|D10|D11",
-  "wan_disabled_uat": true,
+  "diagnostic_batch": "rc19-w4-reviewed-strict-b1-b2",
+  "browser_grep": "",
+  "wan_disabled_uat": false,
   "reviewed": true,
   "targeted_batch": "",
-  "dispatch_profile": "d_matrix_wan_disabled"
+  "dispatch_profile": "strict_temporal_b1_b2"
 }

@@ -43,7 +43,7 @@ jobs:
       - name: Verify release-ready marker against exact source refs
         id: reviewed
         env:
-          REVIEWED_HARNESS_SHA: 1ffb3e6a6c1e7914d964c9d6326da0cc1bea298f
+          REVIEWED_HARNESS_SHA: 81f24be33cd2e73fe166107cfffa1bd0b986342c
           EXPECTED_CALLER_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -58,7 +58,7 @@ jobs:
           reviewed="$(jq -er '.reviewed' "$marker")"
           dispatch_profile="$(jq -er '.dispatch_profile | strings' "$marker")"
           browser_grep="$(jq -er '.browser_grep // "" | strings' "$marker")"
-          wan_disabled_uat="$(jq -er '.wan_disabled_uat | booleans' "$marker")"
+          wan_disabled_uat="$(jq -er '.wan_disabled_uat | if type == "boolean" then tostring else error("wan_disabled_uat must be boolean") end' "$marker")"
           targeted_batch="$(jq -er '.targeted_batch // "" | strings' "$marker")"
           valid_sha() { [[ ${#1} -eq 40 && "$1" != *[!0-9a-f]* ]]; }
           valid_sha "$application_sha"
@@ -98,10 +98,10 @@ jobs:
     name: Call exact-pinned disposable hosted acceptance harness
     needs: verify-reviewed-candidate-marker
     if: github.ref == 'refs/heads/integration/rc19-w4-codex02'
-    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@1ffb3e6a6c1e7914d964c9d6326da0cc1bea298f
+    uses: anhkienk4-max/live-app-main/.github/workflows/rc19-w4-hosted-application-acceptance.yml@81f24be33cd2e73fe166107cfffa1bd0b986342c
     with:
       caller_sha: ${{ needs.verify-reviewed-candidate-marker.outputs.caller_sha }}
-      harness_sha: 1ffb3e6a6c1e7914d964c9d6326da0cc1bea298f
+      harness_sha: 81f24be33cd2e73fe166107cfffa1bd0b986342c
       application_sha: ${{ needs.verify-reviewed-candidate-marker.outputs.application_sha }}
       dispatch_profile: ${{ needs.verify-reviewed-candidate-marker.outputs.dispatch_profile }}
       run_browser_uat: ${{ fromJSON(needs.verify-reviewed-candidate-marker.outputs.run_browser_uat) }}

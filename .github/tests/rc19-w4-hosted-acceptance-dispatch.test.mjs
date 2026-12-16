@@ -18,8 +18,8 @@ test('caller, harness, and application identities remain independently pinned', 
   assert.equal(harnessPin, reusablePin)
   assert.equal(marker.harness_sha, harnessPin)
   assert.equal(marker.application_sha, applicationPin)
-  assert.equal(applicationPin, '94eb619079d95b75a4b8e050fbb73d6bd66654d8')
-  assert.equal(marker.dispatch_profile, 'd_matrix_wan_disabled')
+  assert.equal(applicationPin, '8428ab967c5ec322a305b289fa87642d9d7a7b8a')
+  assert.ok(['d_matrix_wan_disabled', 'd08_arrival_ui', 'strict_temporal_b1_b2'].includes(marker.dispatch_profile))
 })
 
 test('private-bucket API transition follows fresh PG17 identity and precedes DEFECT-03', () => {
@@ -60,6 +60,8 @@ test('the three acceptance profiles have explicit guarded tuples', () => {
     assert.ok(caller.includes(profile))
   }
   assert.match(caller, /case "\$dispatch_profile" in/u)
+  assert.match(caller, /\.wan_disabled_uat \| if type == "boolean" then tostring else error/u,
+    'both boolean values must survive jq -e without accepting missing or string values')
   assert.match(caller, /D01\|D02\|D03\|D04\|D04-MANAGER\|D05\|D06\|D07 & D09\|D07-D09-PRIVACY\|D08\|D08-DETAIL\|D10\|D11/u)
   assert.match(caller, /D08-ARRIVAL-UI/u)
   assert.match(caller, /strict_temporal_acceptance:/u)
