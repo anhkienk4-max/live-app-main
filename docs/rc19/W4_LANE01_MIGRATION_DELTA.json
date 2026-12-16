@@ -282,7 +282,8 @@
         "size_bytes": 70089,
         "sha256": "cd89c68751d9661e1bc5710592a3825ca412957706f53b3f86fb8dd7b551aa5d",
         "dependencies_before": [
-          "20261027150000_rc19_sto02_resource_registry"
+          "20260811110239_p1b_master_data",
+          "20261103195519_rc19_c2_resource_public_and_app_edit"
         ],
         "owner": "Codex 02",
         "reason": "Guarded Brand catalog reconciliation; fresh and existing PG17 rehearsal, no production application"
