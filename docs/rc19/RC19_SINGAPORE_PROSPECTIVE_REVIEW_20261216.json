@@ -1,0 +1,1246 @@
+{
+  "schema": "rc19-singapore-prospective-review/v1",
+  "status": "PROSPECTIVE_INVENTORY_VERIFIED_RESTORE_AND_RELEASE_PENDING",
+  "candidate_sha": "bdbc11ad46ab346d43af11dbdde00e5e743b80a9",
+  "project_ref": "eabriaizfbxilgtmtrca",
+  "observed_at": "2026-12-16T06:42:30.080718+00:00",
+  "environment": "PRODUCTION_READ_ONLY",
+  "historical": {
+    "original_97_relation_manifest": "NOT_RECOVERED",
+    "historical_parity": "NOT_PROVEN",
+    "prior_snapshot_relation_count": 96,
+    "prior_pk_match": 96,
+    "prior_97th_relation": "UNKNOWN"
+  },
+  "inventory": {
+    "relations": [
+      {
+        "keys": [
+          "request_key"
+        ],
+        "name": "account_request_rate_limits",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "rbac01_role_default_events",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "rbac01_role_default_versions",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "rbac02_account_permission_versions",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "permission"
+        ],
+        "name": "rbac_permission_catalog",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "rbac_runtime_gate",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "rc19_agencies",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "rc19_agency_membership_events",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "rc19_business_user_agency_memberships",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "actor_id",
+          "idempotency_key"
+        ],
+        "name": "rc19_incident_replacement_requests",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "rc19_report_external_summaries",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "rc19_report_external_summary_events",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "actor_id",
+          "idempotency_key"
+        ],
+        "name": "rc19_report_external_summary_idempotency",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "actor_id",
+          "idempotency_key"
+        ],
+        "name": "rc19_report_revision_idempotency",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "report_revision_id"
+        ],
+        "name": "rc19_report_revision_sources",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "actor_id",
+          "idempotency_key"
+        ],
+        "name": "rc19_shift_note_idempotency",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "rc19_staff_incidents",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "incident_id"
+        ],
+        "name": "rc19_standalone_incident_notes",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "actor_id",
+          "idempotency_key"
+        ],
+        "name": "rc19_standalone_incident_requests",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "incident_id",
+          "version"
+        ],
+        "name": "rc19_standalone_incident_revisions",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "actor_id",
+          "idempotency_key"
+        ],
+        "name": "rc19_swap_operation_receipts",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "rc19_w4_kao_repair_receipts",
+        "schema": "private"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "account_requests",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "shift_id",
+          "event_kind",
+          "operational_role"
+        ],
+        "name": "attendance_photo_drive_folders",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "audit_id"
+        ],
+        "name": "audit_log_reviews",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "audit_logs",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "campaign_id",
+          "sku_id"
+        ],
+        "name": "brand01_campaign_product_skus",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "brand01_campaign_schemes",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "brand01_catalog_audit_events",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "brand01_knowledge_reviews",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "product_id",
+          "brand_id"
+        ],
+        "name": "brand01_product_brands",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "brand01_product_knowledge_versions",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "sku_id",
+          "platform_id"
+        ],
+        "name": "brand01_product_platform_skus",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "brand01_product_resource_links",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "brand01_product_skus",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "brand01_products",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "grant_id"
+        ],
+        "name": "brand01_user_brand_access",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "brands",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "business_users",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "campaigns",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "dashboard_updates",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "live_report_images",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "media_publish_sessions",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "media_stream_routes",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "media_viewer_grants",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "notifications",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "operational_files",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "operational_schedule_source_files",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "folder_path"
+        ],
+        "name": "operational_storage_domain_folders",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "actor_auth_user_id"
+        ],
+        "name": "operational_storage_drive_probe_rate_limits",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "operational_storage_drive_probe_runs",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "lock_key"
+        ],
+        "name": "operational_storage_folder_locks",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "operational_storage_routes",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "platforms",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "rc19_leader_brand_scope_events",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "rc19_leader_brand_scopes",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "rc19_report_artifact_deletion_events",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "operation_id"
+        ],
+        "name": "rc19_report_artifact_deletions",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "rc19_report_export_audit",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "rc19_shift_assignment_replacements",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "report_images",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "report_revisions",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "reports",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "schedule_import_batch_rows",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "schedule_import_batches",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "self_attendance_events",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "self_attendance_photo_evidence",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "self_attendance_photo_evidence_revisions",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "self_attendance_photo_review_events",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "shift_operational_note_revisions",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "shift_operational_notes",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "shift_registrations",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "shift_staffing_segments",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "shifts",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "storage_resource_audit_events",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "resource_id",
+          "user_id"
+        ],
+        "name": "storage_resource_edit_grants",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "storage_resource_scopes",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "resource_id",
+          "user_id"
+        ],
+        "name": "storage_resource_user_grants",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "storage_resources",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "stored_files",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "swap_requests",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "system_settings",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "workforce_actual_segments",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "workforce_attendance_import_batches",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "workforce_attendance_import_rows",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "workforce_cancellation_compensation_cases",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "workforce_cancellation_compensation_events",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "workforce_overtime_request_events",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "workforce_overtime_requests",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "workforce_payroll_adjustments",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "workforce_payroll_audit",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "workforce_payroll_lines",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "workforce_payroll_periods",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "workforce_payroll_segment_decision_events",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "segment_id"
+        ],
+        "name": "workforce_payroll_segment_decisions",
+        "schema": "public"
+      },
+      {
+        "keys": [
+          "id"
+        ],
+        "name": "workforce_rate_cards",
+        "schema": "public"
+      }
+    ],
+    "rls_enabled": 96,
+    "forced_rls": 5,
+    "catalog_sha256": {
+      "grants": "399939e4d7be91881faa64b890ce912f552b9ae04b4f77d5d1fb5ced3f184687",
+      "columns": "d8f70f1448c55b95ab8430b9e3f423dcffe90ac408dd5fde749b81531a6c10aa",
+      "policies": "b264eee53190d2d8f96c7da9e9c1372169e1f9ef90137d4aef20570483e2e0cb",
+      "routines": "4ba2c89dea3505fac06c1cb79f6d4bcb528d22410b1d79e8330ed9869bcf6bfb",
+      "triggers": "cd3f53f4ff07696f879fa68fc280848047ef006daac7ebca38b36e73107db2d4",
+      "constraints": "dcc33db3e553a8a877f776bcc5275b9782b14dfbe1283a48cb0afe4db277c1c8"
+    },
+    "indexes_sha256": "b12e445f44a5d4ecca8509c5ae42a99e8591bf1af5b9d36c778e25582d01ba23"
+  },
+  "ledger": {
+    "full_row_sha256": "4650aa0421b8b10a6754c6bfedf5cef65c8fd2bb93fe409691b59f9e5948674c",
+    "auth_sha256": "7da741b7180c0d259e040c8249ac4768f1e75f0f0e1f185c6dc8f99b4011735d",
+    "receipts": 161,
+    "latest": "20261207081441"
+  },
+  "storage": {
+    "policies": 11,
+    "objects": 3,
+    "bytes": 5592302,
+    "null_owner": 1,
+    "live_dashboard_public": true,
+    "byte_readback": "NOT_RUN"
+  },
+  "realtime": [
+    [
+      "public",
+      "notifications"
+    ],
+    [
+      "public",
+      "shifts"
+    ]
+  ],
+  "active_cron": 0,
+  "sequences": [
+    {
+      "name": "rbac01_role_default_events_id_seq",
+      "schema": "private",
+      "last_value": null
+    },
+    {
+      "name": "rbac01_role_default_versions_id_seq",
+      "schema": "private",
+      "last_value": null
+    },
+    {
+      "name": "rbac02_account_permission_versions_id_seq",
+      "schema": "private",
+      "last_value": null
+    },
+    {
+      "name": "brand01_catalog_audit_events_id_seq",
+      "schema": "public",
+      "last_value": 56
+    },
+    {
+      "name": "rc19_leader_brand_scope_events_id_seq",
+      "schema": "public",
+      "last_value": 252
+    },
+    {
+      "name": "rc19_leader_brand_scopes_id_seq",
+      "schema": "public",
+      "last_value": 135
+    },
+    {
+      "name": "rc19_report_artifact_deletion_events_id_seq",
+      "schema": "public",
+      "last_value": 24
+    },
+    {
+      "name": "rc19_report_export_audit_id_seq",
+      "schema": "public",
+      "last_value": null
+    },
+    {
+      "name": "storage_resource_audit_events_id_seq",
+      "schema": "public",
+      "last_value": 36
+    },
+    {
+      "name": "workforce_payroll_audit_id_seq",
+      "schema": "public",
+      "last_value": null
+    }
+  ],
+  "extensions": [
+    [
+      "pg_cron",
+      "1.6.4"
+    ],
+    [
+      "pg_stat_statements",
+      "1.11"
+    ],
+    [
+      "pgcrypto",
+      "1.3"
+    ],
+    [
+      "plpgsql",
+      "1.0"
+    ],
+    [
+      "supabase_vault",
+      "0.3.2"
+    ],
+    [
+      "uuid-ossp",
+      "1.1"
+    ]
+  ],
+  "row_fingerprint_contract": "SHA256 of sorted concatenated MD5 of PostgreSQL to_jsonb(row)::text, retaining duplicate hashes; counts included. Per relation read snapshots across batches, not atomic or frozen. Internal comparison only; no source rows emitted.",
+  "rows": [
+    {
+      "relation": "private.account_request_rate_limits",
+      "rows": 1
+    },
+    {
+      "relation": "private.rbac_permission_catalog",
+      "rows": 40
+    },
+    {
+      "relation": "private.rbac_runtime_gate",
+      "rows": 1
+    },
+    {
+      "relation": "private.rbac01_role_default_events",
+      "rows": 0
+    },
+    {
+      "relation": "private.rbac01_role_default_versions",
+      "rows": 0
+    },
+    {
+      "relation": "private.rbac02_account_permission_versions",
+      "rows": 0
+    },
+    {
+      "relation": "private.rc19_agencies",
+      "rows": 0
+    },
+    {
+      "relation": "private.rc19_agency_membership_events",
+      "rows": 0
+    },
+    {
+      "relation": "private.rc19_business_user_agency_memberships",
+      "rows": 0
+    },
+    {
+      "relation": "private.rc19_incident_replacement_requests",
+      "rows": 0
+    },
+    {
+      "relation": "private.rc19_report_external_summaries",
+      "rows": 0
+    },
+    {
+      "relation": "private.rc19_report_external_summary_events",
+      "rows": 0
+    },
+    {
+      "relation": "private.rc19_report_external_summary_idempotency",
+      "rows": 0
+    },
+    {
+      "relation": "private.rc19_report_revision_idempotency",
+      "rows": 0
+    },
+    {
+      "relation": "private.rc19_report_revision_sources",
+      "rows": 0
+    },
+    {
+      "relation": "private.rc19_shift_note_idempotency",
+      "rows": 0
+    },
+    {
+      "relation": "private.rc19_staff_incidents",
+      "rows": 0
+    },
+    {
+      "relation": "private.rc19_standalone_incident_notes",
+      "rows": 0
+    },
+    {
+      "relation": "private.rc19_standalone_incident_requests",
+      "rows": 0
+    },
+    {
+      "relation": "private.rc19_standalone_incident_revisions",
+      "rows": 0
+    },
+    {
+      "relation": "private.rc19_swap_operation_receipts",
+      "rows": 0
+    },
+    {
+      "relation": "private.rc19_w4_kao_repair_receipts",
+      "rows": 0
+    },
+    {
+      "relation": "public.account_requests",
+      "rows": 1
+    },
+    {
+      "relation": "public.attendance_photo_drive_folders",
+      "rows": 0
+    },
+    {
+      "relation": "public.audit_log_reviews",
+      "rows": 0
+    },
+    {
+      "relation": "public.audit_logs",
+      "rows": 52248
+    },
+    {
+      "relation": "public.brand01_campaign_product_skus",
+      "rows": 0
+    },
+    {
+      "relation": "public.brand01_campaign_schemes",
+      "rows": 0
+    },
+    {
+      "relation": "public.brand01_catalog_audit_events",
+      "rows": 56
+    },
+    {
+      "relation": "public.brand01_knowledge_reviews",
+      "rows": 0
+    },
+    {
+      "relation": "public.brand01_product_brands",
+      "rows": 0
+    },
+    {
+      "relation": "public.brand01_product_knowledge_versions",
+      "rows": 0
+    },
+    {
+      "relation": "public.brand01_product_platform_skus",
+      "rows": 0
+    },
+    {
+      "relation": "public.brand01_product_resource_links",
+      "rows": 0
+    },
+    {
+      "relation": "public.brand01_product_skus",
+      "rows": 0
+    },
+    {
+      "relation": "public.brand01_products",
+      "rows": 0
+    },
+    {
+      "relation": "public.brand01_user_brand_access",
+      "rows": 30
+    },
+    {
+      "relation": "public.brands",
+      "rows": 18
+    },
+    {
+      "relation": "public.business_users",
+      "rows": 11
+    },
+    {
+      "relation": "public.campaigns",
+      "rows": 0
+    },
+    {
+      "relation": "public.dashboard_updates",
+      "rows": 1
+    },
+    {
+      "relation": "public.live_report_images",
+      "rows": 0
+    },
+    {
+      "relation": "public.media_publish_sessions",
+      "rows": 0
+    },
+    {
+      "relation": "public.media_stream_routes",
+      "rows": 0
+    },
+    {
+      "relation": "public.media_viewer_grants",
+      "rows": 0
+    },
+    {
+      "relation": "public.notifications",
+      "rows": 129
+    },
+    {
+      "relation": "public.operational_files",
+      "rows": 1
+    },
+    {
+      "relation": "public.operational_schedule_source_files",
+      "rows": 0
+    },
+    {
+      "relation": "public.operational_storage_domain_folders",
+      "rows": 148
+    },
+    {
+      "relation": "public.operational_storage_drive_probe_rate_limits",
+      "rows": 1
+    },
+    {
+      "relation": "public.operational_storage_drive_probe_runs",
+      "rows": 1
+    },
+    {
+      "relation": "public.operational_storage_folder_locks",
+      "rows": 0
+    },
+    {
+      "relation": "public.operational_storage_routes",
+      "rows": 13
+    },
+    {
+      "relation": "public.platforms",
+      "rows": 4
+    },
+    {
+      "relation": "public.rc19_leader_brand_scope_events",
+      "rows": 252
+    },
+    {
+      "relation": "public.rc19_leader_brand_scopes",
+      "rows": 135
+    },
+    {
+      "relation": "public.rc19_report_artifact_deletion_events",
+      "rows": 4
+    },
+    {
+      "relation": "public.rc19_report_artifact_deletions",
+      "rows": 1
+    },
+    {
+      "relation": "public.rc19_report_export_audit",
+      "rows": 0
+    },
+    {
+      "relation": "public.rc19_shift_assignment_replacements",
+      "rows": 0
+    },
+    {
+      "relation": "public.report_images",
+      "rows": 1
+    },
+    {
+      "relation": "public.report_revisions",
+      "rows": 20
+    },
+    {
+      "relation": "public.reports",
+      "rows": 2
+    },
+    {
+      "relation": "public.schedule_import_batch_rows",
+      "rows": 16452
+    },
+    {
+      "relation": "public.schedule_import_batches",
+      "rows": 78
+    },
+    {
+      "relation": "public.self_attendance_events",
+      "rows": 3
+    },
+    {
+      "relation": "public.self_attendance_photo_evidence",
+      "rows": 3
+    },
+    {
+      "relation": "public.self_attendance_photo_evidence_revisions",
+      "rows": 0
+    },
+    {
+      "relation": "public.self_attendance_photo_review_events",
+      "rows": 0
+    },
+    {
+      "relation": "public.shift_operational_note_revisions",
+      "rows": 0
+    },
+    {
+      "relation": "public.shift_operational_notes",
+      "rows": 1
+    },
+    {
+      "relation": "public.shift_registrations",
+      "rows": 13
+    },
+    {
+      "relation": "public.shift_staffing_segments",
+      "rows": 0
+    },
+    {
+      "relation": "public.shifts",
+      "rows": 2414
+    },
+    {
+      "relation": "public.storage_resource_audit_events",
+      "rows": 36
+    },
+    {
+      "relation": "public.storage_resource_edit_grants",
+      "rows": 0
+    },
+    {
+      "relation": "public.storage_resource_scopes",
+      "rows": 0
+    },
+    {
+      "relation": "public.storage_resource_user_grants",
+      "rows": 0
+    },
+    {
+      "relation": "public.storage_resources",
+      "rows": 17
+    },
+    {
+      "relation": "public.stored_files",
+      "rows": 2
+    },
+    {
+      "relation": "public.swap_requests",
+      "rows": 0
+    },
+    {
+      "relation": "public.system_settings",
+      "rows": 1
+    },
+    {
+      "relation": "public.workforce_actual_segments",
+      "rows": 0
+    },
+    {
+      "relation": "public.workforce_attendance_import_batches",
+      "rows": 0
+    },
+    {
+      "relation": "public.workforce_attendance_import_rows",
+      "rows": 0
+    },
+    {
+      "relation": "public.workforce_cancellation_compensation_cases",
+      "rows": 0
+    },
+    {
+      "relation": "public.workforce_cancellation_compensation_events",
+      "rows": 0
+    },
+    {
+      "relation": "public.workforce_overtime_request_events",
+      "rows": 0
+    },
+    {
+      "relation": "public.workforce_overtime_requests",
+      "rows": 0
+    },
+    {
+      "relation": "public.workforce_payroll_adjustments",
+      "rows": 0
+    },
+    {
+      "relation": "public.workforce_payroll_audit",
+      "rows": 0
+    },
+    {
+      "relation": "public.workforce_payroll_lines",
+      "rows": 0
+    },
+    {
+      "relation": "public.workforce_payroll_periods",
+      "rows": 1
+    },
+    {
+      "relation": "public.workforce_payroll_segment_decision_events",
+      "rows": 0
+    },
+    {
+      "relation": "public.workforce_payroll_segment_decisions",
+      "rows": 0
+    },
+    {
+      "relation": "public.workforce_rate_cards",
+      "rows": 1
+    }
+  ],
+  "authority": {
+    "operational": "SINGAPORE_PER_OWNER",
+    "deployment_id": "dpl_FxrC6tqihvJdyA9CvkS1CGWtd4Wg",
+    "deployment_sha": "262bd48db31625f6de02ef11f3650ceeab14d0c3",
+    "deployment_created_at": "2026-12-13T11:50:52.192Z",
+    "first_served": "NOT_VERIFIED",
+    "auth_signins_after_deployment": 4,
+    "audit_rows_after_deployment": 0,
+    "timestamped_relations_checked": 80,
+    "timestamped_rows_after_deployment": 0,
+    "business_write_absence": "NOT_PROVEN",
+    "seoul": "INACTIVE; no cross-region data comparison"
+  },
+  "recovery": {
+    "seoul_archive": "2026-12-10 encrypted 161 receipt archive; prior source only",
+    "current_singapore_backup": "NOT_VERIFIED",
+    "restore_rehearsal": "NOT_RUN_ON_CURRENT_SINGAPORE_BASELINE"
+  },
+  "production_writes": false,
+  "row_fingerprint_summary": {
+    "relation_count": 96,
+    "total_rows": 72141,
+    "ordered_fingerprint_array_sha256": "a0597740eb4deb246057e268ba91c8d96f58516087db427a0869812997f1a581",
+    "detail": "Per-relation fingerprints withheld from repository; recapture under restricted access for comparison."
+  },
+  "additional_catalog_digests": {
+    "scope": "public and private; PostgreSQL JSONB ordered arrays, SHA256 of UTF8 text; ACL text as returned by PostgreSQL 17.12. Observed only, not compared to a recovered target.",
+    "column_acl": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "default_acl": "8a6c667248e593e1ea3b4dfcc9a3005e820b536ef55c6580bc2fc1b6ece1522d",
+    "foreign_keys": "1e7f3bbce2497a9bc5076d515ccf41ad39f69c8cbea470caa25270e7225ff7b3",
+    "routine_owner_acl": "cf010f732a67e218811c3dd9695f421bc539d8dace53a014781df99c70b0a20b",
+    "unvalidated_constraints": 3
+  },
+  "auth_summary": {
+    "managed_versions": 85,
+    "latest": "20261116120000",
+    "users": 11,
+    "identities": 11,
+    "sessions": 259
+  }
+}
