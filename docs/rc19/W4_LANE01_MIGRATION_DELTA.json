@@ -11,7 +11,7 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 166,
+      "canonical_migration_count": 167,
     "duplicate_versions": 0,
     "delta_migration_count": 16,
     "delta_migrations": [
@@ -248,7 +248,7 @@
         "acceptance": "Rollback-only local PG17.12 RLS rehearsal passed. The actual 27-case Supabase Storage API matrix and private bucket runtime acceptance remain NOT RUN; no historical upgrade or Production acceptance claimed."
       }
     ],
-    "codex_followup_migration_count": 1,
+      "codex_followup_migration_count": 2,
     "codex_followup_migrations": [
       {
         "version": "20261215110948",
@@ -261,6 +261,19 @@
         ],
         "owner": "Codex 02",
         "reason": "STG-09 expected Storage authorization denials map to false while unknown SQL errors propagate"
+      },
+      {
+        "version": "20261216100000",
+        "file": "supabase/migrations/20261216100000_rc19_w4_bulk_staffing_agency_candidates.sql",
+        "git_blob": "8d48755a09711e7fbdc5d76e36df708a0f162509",
+        "size_bytes": 6369,
+        "sha256": "daf72439e9ff10987852b93f217e3e6140af9e19a1fb99d4b9bf8149ab20fa1d",
+        "dependencies_before": [
+          "20261126130000_rc19_w4_canonical_agency_membership",
+          "20261127090000_rc19_w4_workforce_monthly_full_scope_totals"
+        ],
+        "owner": "Codex 02",
+        "reason": "Agency-scoped candidate discovery required by reviewed bulk staffing UI; exact source and dependency contract pinned"
       }
     ]
   },

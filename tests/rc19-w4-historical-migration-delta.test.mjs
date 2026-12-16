@@ -14,11 +14,11 @@ test('05.20 lane migration delta preserves prior hashes and pins candidate migra
   assert.equal(manifest.base_inventory.canonical_migration_count, 149)
   assert.equal(manifest.base_inventory.incremental_migration_count, 17)
   assert.equal(manifest.base_inventory.sha256, '122f0b72df7a2063b504fa372c712b0510b1aaf27154e7c5389aaa4d7adedb20')
-  assert.equal(manifest.current_lane_source.canonical_migration_count, 166)
+  assert.equal(manifest.current_lane_source.canonical_migration_count, 167)
   assert.equal(manifest.current_lane_source.duplicate_versions, 0)
   assert.equal(manifest.current_lane_source.delta_migration_count, 16)
-  assert.equal(manifest.current_lane_source.codex_followup_migration_count, 1)
-  assert.equal(manifest.current_lane_source.codex_followup_migrations.length, 1)
+  assert.equal(manifest.current_lane_source.codex_followup_migration_count, 2)
+  assert.equal(manifest.current_lane_source.codex_followup_migrations.length, 2)
   const migrations = readdirSync(resolve(root, 'supabase/migrations')).filter(name => /^\d{14}_.*\.sql$/u.test(name)).sort()
   const versions = migrations.map(name => name.slice(0, 14))
   assert.equal(new Set(versions).size, versions.length, 'DUPLICATE_MIGRATION_VERSION')
@@ -71,6 +71,16 @@ test('05.20 lane migration delta preserves prior hashes and pins candidate migra
       assert.match(migration.toString('utf8'), /REPORT_IMAGE_OBJECT_SHARED/u)
       assert.match(migration.toString('utf8'), /GET STACKED DIAGNOSTICS/u)
       assert.match(migration.toString('utf8'), /RAISE;/u)
+    } else if (entry.version === '20261216100000') {
+      assert.equal(entry.file, 'supabase/migrations/20261216100000_rc19_w4_bulk_staffing_agency_candidates.sql')
+      assert.equal(entry.owner, 'Codex 02')
+      assert.deepEqual(entry.dependencies_before, [
+        '20261126130000_rc19_w4_canonical_agency_membership',
+        '20261127090000_rc19_w4_workforce_monthly_full_scope_totals',
+      ])
+      assert.match(migration.toString('utf8'), /private\.rc19_has_active_agency_membership/u)
+      assert.match(migration.toString('utf8'), /'shifts\.assign_staff'/u)
+      assert.match(migration.toString('utf8'), /SET search_path = ''/u)
     } else {
       assert.match(migration.toString('utf8'), /^(?:--[^\n]*\n|\s)*BEGIN;/u)
       assert.match(migration.toString('utf8'), /COMMIT;\s*$/u)
@@ -84,7 +94,7 @@ test('historical 161-receipt plan remains pinned while later candidate migration
   const output = execFileSync(process.execPath, ['scripts/verify-rc19-w4-historical-upgrade-inventory.mjs'], { cwd: root, encoding: 'utf8' })
   const result = JSON.parse(output)
   assert.equal(result.expected_ledger_after_forward_if_baseline_unchanged, 161)
-  assert.equal(result.candidate_only_migration_additions, 3)
+  assert.equal(result.candidate_only_migration_additions, 4)
   assert.equal(result.historical_upgrade, 'BLOCKED')
   assert.equal(result.production_authorized, false)
 })
