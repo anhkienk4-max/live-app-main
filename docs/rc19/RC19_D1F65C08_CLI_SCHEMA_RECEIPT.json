@@ -1,0 +1,24 @@
+{
+  "candidate": "d1f65c0820b4e15a2f7225bd7d974f813193e490",
+  "scope": "LOCAL_DISPOSABLE_SCHEMA_ONLY",
+  "source": "Singapore read-only schema, historical ledger and required configuration",
+  "postgres_version": "17.12",
+  "cli_version": "3.2.0",
+  "baseline_receipts": 161,
+  "baseline_latest": "20261207081441",
+  "dry_run": "PASS_EXACT_FIVE",
+  "cli_apply_exit": 0,
+  "forward_receipts_verified": 5,
+  "historical_receipt_hashes_unchanged": true,
+  "statement_arrays_match_pinned_cli_serialization": true,
+  "postconditions": "PASS",
+  "final_receipts": 166,
+  "latest": "20261216100001",
+  "isolated_database_removed": true,
+  "limitations": [
+    "Schema clone restored without original owners or ACLs",
+    "Only ledger, permission configuration and bucket metadata copied; dashboard made private in the isolated fixture",
+    "Full-data preservation was verified separately by direct SQL",
+    "No live migration, privacy change or Production execution"
+  ]
+}

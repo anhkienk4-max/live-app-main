@@ -236,6 +236,7 @@
     "tests/rc19-self-attendance-contract.test.ts",
     "tests/rc19-shift-note-rpc-client.test.ts",
     "tests/rc19-shift-ops-hotfix.test.ts",
+    "tests/rc19-staff-accounts-detail.test.ts",
     "tests/rc19-staffing-availability-sql.test.ts",
     "tests/rc19-staffing-candidate-contract.test.ts",
     "tests/rc19-staffing-candidate-scope.test.ts",

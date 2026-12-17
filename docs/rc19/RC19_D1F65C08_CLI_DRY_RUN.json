@@ -1,0 +1,13 @@
+{
+  "scope": "isolated synthetic empty ledger, not production allowlist",
+  "exit": 0,
+  "versions_count": 168,
+  "first": [
+    "20260811110219"
+  ],
+  "last": [
+    "20261216100001"
+  ],
+  "proposed_forward_present": true,
+  "historical_versions_present": true
+}

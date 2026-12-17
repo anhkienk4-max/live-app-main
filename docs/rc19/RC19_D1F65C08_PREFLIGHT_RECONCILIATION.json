@@ -1,0 +1,505 @@
+{
+  "reconciliation": {
+    "candidate": "d1f65c0820b4e15a2f7225bd7d974f813193e490",
+    "target": "Singapore read-only",
+    "server_version_num": "170012",
+    "transaction_read_only": "on",
+    "ledger_count": 161,
+    "latest": "20261207081441",
+    "local_count": 168,
+    "same_version_reviews": [
+      {
+        "version": "20260811112834",
+        "file": "20260811112834_p1b_production_bootstrap.sql",
+        "file_sha256": "344da213e3c98cd9b48d67b1268e5c656066e9f02450f1e021bd2cf86d0ea668",
+        "remote_name": "p1b_production_bootstrap",
+        "remote_statement_count": 2,
+        "remote_statements_null": false,
+        "remote_statement_array_sha256": "8b50a0af278088b3bbb922b1e009d698ebf36e93aa19b57a1d3ce62eb643b223",
+        "normalized_whole_text_equal": false,
+        "contained_remote_statements": 1,
+        "decision": "HOLD_REVIEW_CURRENT_DEFINITIONS_NO_REPLAY"
+      },
+      {
+        "version": "20260826082036",
+        "file": "20260826082036_shift_swap_production.sql",
+        "file_sha256": "f35e5b3e5de709cf7289bbc750a1ee20b728478d3fd62d9bbb409b3fc8d624f5",
+        "remote_name": "20260826082036_shift_swap_production",
+        "remote_statement_count": 1,
+        "remote_statements_null": false,
+        "remote_statement_array_sha256": "48efd631fe865f1f267f6ca92617c04079ba15e2b1d3c133db53a735cbe917e0",
+        "normalized_whole_text_equal": true,
+        "contained_remote_statements": 1,
+        "decision": "TEXT_MATCH_NO_REPLAY"
+      },
+      {
+        "version": "20260826082055",
+        "file": "20260826082055_shift_swap_p0_hardening.sql",
+        "file_sha256": "fc403cae14a935efcc3d6cdcbf9daa29f3b89862571e85dbd87aa752979be744",
+        "remote_name": "20260826082055_shift_swap_p0_hardening",
+        "remote_statement_count": 1,
+        "remote_statements_null": false,
+        "remote_statement_array_sha256": "f16ad1175b9b5e42f3781151e8440ecbaad7a3503e00343bcb9ff703781e5214",
+        "normalized_whole_text_equal": true,
+        "contained_remote_statements": 1,
+        "decision": "TEXT_MATCH_NO_REPLAY"
+      },
+      {
+        "version": "20260826083723",
+        "file": "20260826083723_shift_swap_lock_helper_fix.sql",
+        "file_sha256": "8018f586083a49a23921d6c581f407f1a0e71775de5d07391d2b97f743708a2a",
+        "remote_name": "20260826083723_shift_swap_lock_helper_fix",
+        "remote_statement_count": 1,
+        "remote_statements_null": false,
+        "remote_statement_array_sha256": "da4be45889ac9d39e59215a49dd901602d942e92f6b416199e997948d95037ca",
+        "normalized_whole_text_equal": true,
+        "contained_remote_statements": 1,
+        "decision": "TEXT_MATCH_NO_REPLAY"
+      },
+      {
+        "version": "20260826172730",
+        "file": "20260826172730_shift_swap_two_flow_semantics.sql",
+        "file_sha256": "9d8d67cecb76b7097f8d03d1d06ec7e1d89cd5d714574b8f365ecdff985991a3",
+        "remote_name": "20260826172730_shift_swap_two_flow_semantics",
+        "remote_statement_count": 1,
+        "remote_statements_null": false,
+        "remote_statement_array_sha256": "1808d06e7f0789241e74404bdfcbe0e44a89c942acb70db32875c04440807f25",
+        "normalized_whole_text_equal": true,
+        "contained_remote_statements": 1,
+        "decision": "TEXT_MATCH_NO_REPLAY"
+      },
+      {
+        "version": "20261006160000",
+        "file": "20261006160000_rc14_live_image_storage_contract.sql",
+        "file_sha256": "2c874d29ba845a3a8ae3987df1b159e137dd60cd277e9bb2de3028d93bfe1ba9",
+        "remote_name": "rc14_live_image_storage_contract",
+        "remote_statement_count": 1,
+        "remote_statements_null": false,
+        "remote_statement_array_sha256": "3c061eae220db8713778bbeb7c613c95cf8cb0520348a547bf0f314d63471ddc",
+        "normalized_whole_text_equal": true,
+        "contained_remote_statements": 1,
+        "decision": "TEXT_MATCH_NO_REPLAY"
+      },
+      {
+        "version": "20261008160638",
+        "file": "20261008160638_member_registration_directory_privacy.sql",
+        "file_sha256": "4e3b028495fb1bba3ca48b7588578ecad35f29f621548a9b0240d17eafc807b6",
+        "remote_name": "member_registration_directory_privacy",
+        "remote_statement_count": 0,
+        "remote_statements_null": true,
+        "remote_statement_array_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "normalized_whole_text_equal": false,
+        "contained_remote_statements": 0,
+        "decision": "HOLD_REVIEW_CURRENT_DEFINITIONS_NO_REPLAY"
+      },
+      {
+        "version": "20261008160645",
+        "file": "20261008160645_repair_report_revision_history_rpc.sql",
+        "file_sha256": "d510242185993444826822ff336b05995a31f8aab21e973e9e7bf9ed268c26fe",
+        "remote_name": "repair_report_revision_history_rpc",
+        "remote_statement_count": 0,
+        "remote_statements_null": true,
+        "remote_statement_array_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "normalized_whole_text_equal": false,
+        "contained_remote_statements": 0,
+        "decision": "HOLD_REVIEW_CURRENT_DEFINITIONS_NO_REPLAY"
+      },
+      {
+        "version": "20261011221500",
+        "file": "20261011221500_rc15_provider_metadata_forward_compat.sql",
+        "file_sha256": "f649eab692c892f66019b1aad7ad5b98b5f168ca8e69247577554ed7d0723155",
+        "remote_name": "rc15_provider_metadata_forward_compat",
+        "remote_statement_count": 0,
+        "remote_statements_null": true,
+        "remote_statement_array_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "normalized_whole_text_equal": false,
+        "contained_remote_statements": 0,
+        "decision": "HOLD_REVIEW_CURRENT_DEFINITIONS_NO_REPLAY"
+      },
+      {
+        "version": "20261012000000",
+        "file": "20261012000000_rc16_workforce_payroll_foundation.sql",
+        "file_sha256": "889fae5221c16b4e983f22e07da7e1212f796440eb06f4e327db0b862568b170",
+        "remote_name": "rc16_workforce_payroll_foundation",
+        "remote_statement_count": 0,
+        "remote_statements_null": true,
+        "remote_statement_array_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "normalized_whole_text_equal": false,
+        "contained_remote_statements": 0,
+        "decision": "HOLD_REVIEW_CURRENT_DEFINITIONS_NO_REPLAY"
+      },
+      {
+        "version": "20261012000001",
+        "file": "20261012000001_rc16b_draft_payroll_correction.sql",
+        "file_sha256": "5f3484fe3a2203cfa8cb484a97900975b1f72c75a35f8a09f49eb243283c7e72",
+        "remote_name": "rc16b_draft_payroll_correction",
+        "remote_statement_count": 0,
+        "remote_statements_null": true,
+        "remote_statement_array_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "normalized_whole_text_equal": false,
+        "contained_remote_statements": 0,
+        "decision": "HOLD_REVIEW_CURRENT_DEFINITIONS_NO_REPLAY"
+      },
+      {
+        "version": "20261022185140",
+        "file": "20261022185140_rc19_p2_04_member_attendance_event_journal.sql",
+        "file_sha256": "a7172ea211a7ae39d414e170117359ca983f9c0d666fc969a73c3b94459fd77b",
+        "remote_name": null,
+        "remote_statement_count": 0,
+        "remote_statements_null": true,
+        "remote_statement_array_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "normalized_whole_text_equal": false,
+        "contained_remote_statements": 0,
+        "decision": "HOLD_REVIEW_CURRENT_DEFINITIONS_NO_REPLAY"
+      },
+      {
+        "version": "20261023144000",
+        "file": "20261023144000_rc19_p2_04b_drive_photo_checkin.sql",
+        "file_sha256": "9de9a58f8085518745c10d3825ed3429f58355e6611cee2b4db4b4774e9c1876",
+        "remote_name": null,
+        "remote_statement_count": 0,
+        "remote_statements_null": true,
+        "remote_statement_array_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "normalized_whole_text_equal": false,
+        "contained_remote_statements": 0,
+        "decision": "HOLD_REVIEW_CURRENT_DEFINITIONS_NO_REPLAY"
+      },
+      {
+        "version": "20261025180000",
+        "file": "20261025180000_rc19_u14_1_mandatory_checkout_photo.sql",
+        "file_sha256": "bb7762db1dcb46ca35a1d9a4f3025c5d6ddfbd34d5993a1194adb324dca53d84",
+        "remote_name": null,
+        "remote_statement_count": 0,
+        "remote_statements_null": true,
+        "remote_statement_array_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "normalized_whole_text_equal": false,
+        "contained_remote_statements": 0,
+        "decision": "HOLD_REVIEW_CURRENT_DEFINITIONS_NO_REPLAY"
+      }
+    ],
+    "local_only": [
+      {
+        "version": "20260919074349",
+        "file": "20260919074349_rc12_report_file_provider.sql",
+        "sha256": "a5334a603ec1c58528aedc060dbcc1b4cb0402bc9c8e0ed8b2771c32df88c017",
+        "whole_text_remote_matches": [],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20260924000000",
+        "file": "20260924000000_rc13a_execution_source_storage_routes.sql",
+        "sha256": "4e7812429655d776b7d98a3be7296284de26907a8b3a00dea1c0121aa3a11857",
+        "whole_text_remote_matches": [],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261012171503",
+        "file": "20261012171503_rc16k_bounded_shift_lists.sql",
+        "sha256": "5a8fb9165b4132b9508ee49d74ce7027933dbf2b6ac3f4bdbbbc34940071541e",
+        "whole_text_remote_matches": [
+          "20261014173408"
+        ],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261020164351",
+        "file": "20261020164351_rc18a_publish_shifts_realtime.sql",
+        "sha256": "b695fbd5c865bda7638df10755d4f4aeb6674437779cd807f973df9b7acfa530",
+        "whole_text_remote_matches": [
+          "20261021100941"
+        ],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261021000000",
+        "file": "20261021000000_rc17c_attendance_import_foundation.sql",
+        "sha256": "ae08e2dcf301d30de96d12e97ad94510e090ff52e79a44e1c97dbb645e12efd1",
+        "whole_text_remote_matches": [
+          "20261021101021"
+        ],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261021034515",
+        "file": "20261021034515_shift_automatic_status_scheduling_and_read_safety.sql",
+        "sha256": "001d066d3fb92633967b1cca1402b45616f98df914dc91652432da2d6e65e588",
+        "whole_text_remote_matches": [
+          "20261021101104"
+        ],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261021064611",
+        "file": "20261021064611_media_viewer_acl_exact_shift_v1.sql",
+        "sha256": "dbd52e4477c156b0daf03a4ec2393d091dc90274c6523f24a81dafcd0ae5e7ee",
+        "whole_text_remote_matches": [
+          "20261021101725"
+        ],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261021120000",
+        "file": "20261021120000_global_report_obligation_page.sql",
+        "sha256": "d9cd804db9c417af4647f865b37c89f242245b97109cb1e64b3644d46aa9b4ce",
+        "whole_text_remote_matches": [
+          "20261021100953"
+        ],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261021190000",
+        "file": "20261021190000_global_report_notification_transition_keys.sql",
+        "sha256": "da296ae6ff3d1519ed1d135db19e73a05b5456404772c01df098b86ddc3808d2",
+        "whole_text_remote_matches": [
+          "20261021101030"
+        ],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261022165004",
+        "file": "20261022165004_rc19_1b2_staffing_candidate_availability.sql",
+        "sha256": "f134bbf03efadc867170507d1863e1db7e515640894b7196129e886c2a450e0b",
+        "whole_text_remote_matches": [],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261022165655",
+        "file": "20261022165655_rc19_1b3_staffing_candidate_page_before_conflict.sql",
+        "sha256": "657dbc357dcada8397193cb4527f9ece0cbb0c5bbc10ad1cc369e58cf1cdf01b",
+        "whole_text_remote_matches": [],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261023093000",
+        "file": "20261023093000_rc19_p0_report_read_ownership_and_revisions.sql",
+        "sha256": "d7d0f04ddd9df66d1d5230b0cd565b374878b19378cb0221b5f37706527fd3f9",
+        "whole_text_remote_matches": [
+          "20261023201938"
+        ],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261023102000",
+        "file": "20261023102000_rc19_p0_report_revision_rpc_invoker.sql",
+        "sha256": "a2c90f83a727e6e2aa76898d65bd312eb2fd1c4714c08f9dd76461659790e682",
+        "whole_text_remote_matches": [],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261023103500",
+        "file": "20261023103500_rc19_p0_report_revision_invoker_identity_fix.sql",
+        "sha256": "109310213e7a92774323f41aa16ad6c7bf034bbd78b9e062789992a9a425c33d",
+        "whole_text_remote_matches": [
+          "20261023201941"
+        ],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261023112000",
+        "file": "20261023112000_rc19_report_authorized_shift_display_context.sql",
+        "sha256": "2f274e892118626db20e0ddee6384442b0aca5a86672063458ff5f853824aa9f",
+        "whole_text_remote_matches": [
+          "20261023202331"
+        ],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261023153500",
+        "file": "20261023153500_rc19_reports_historical_pagination_v2.sql",
+        "sha256": "ff7ffbdd0e110bd7e6f2254b4315253a73eb54543f474a058c1d062612817167",
+        "whole_text_remote_matches": [
+          "20261023202335"
+        ],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261023155000",
+        "file": "20261023155000_rc19_reports_history_validate_filters_v2.sql",
+        "sha256": "6bf4b82dee212e630beed9c31634d33d52bc96f20b38e57907221c4d3932fa95",
+        "whole_text_remote_matches": [
+          "20261023202339"
+        ],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261023160500",
+        "file": "20261023160500_rc19_reports_history_staff_filter_privacy.sql",
+        "sha256": "c3d0bfabeb314967abe53002b76469654d93fbe77959581f6baab069ec169af9",
+        "whole_text_remote_matches": [
+          "20261023202342"
+        ],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261024003000",
+        "file": "20261024003000_rc19_p0_orphan_live_image_read_rls.sql",
+        "sha256": "158e5c9e0770d682a9205e9a3761bb7792ab1d3f08781598ad3709076fe34dfc",
+        "whole_text_remote_matches": [
+          "20261023201944"
+        ],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261028010000",
+        "file": "20261028010000_rc19_reg02_multi_applicant_approval.sql",
+        "sha256": "490484a450c16a95aa893fc70dc404a0d60774bd8da5d7bacb9e10b73bf30b38",
+        "whole_text_remote_matches": [
+          "20261031164416"
+        ],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261029120000",
+        "file": "20261029120000_rc19_staffing_role_scoped_gap_filter.sql",
+        "sha256": "91bf452358318480facf6b1829d6288da2dc58588a4328d83bcbef43f11f8f42",
+        "whole_text_remote_matches": [
+          "20261031164529"
+        ],
+        "decision": "HOLD_HISTORICAL_NO_REPLAY"
+      },
+      {
+        "version": "20261213172533",
+        "file": "20261213172533_rc19_singapore_member_read_performance.sql",
+        "sha256": "5e726b20b1bcea21a138bb3650a7c6458f4073f0a20ab59d2ca9cec1f7951912",
+        "whole_text_remote_matches": [],
+        "decision": "FORWARD_REVIEW_ONLY"
+      },
+      {
+        "version": "20261215083813",
+        "file": "20261215083813_rc19_storage_agency_authorization_defect03.sql",
+        "sha256": "08086d64acbe978e310973ca1a68671909ea06341e577752d94d28a6d31591d7",
+        "whole_text_remote_matches": [],
+        "decision": "FORWARD_REVIEW_ONLY"
+      },
+      {
+        "version": "20261215110948",
+        "file": "20261215110948_rc19_w4_storage_delete_denial_mapping.sql",
+        "sha256": "71cb880fc5c6f95ff8bb42f3611d6eabeb4f98661a1403fc578aacc714318bc3",
+        "whole_text_remote_matches": [],
+        "decision": "FORWARD_REVIEW_ONLY"
+      },
+      {
+        "version": "20261216100000",
+        "file": "20261216100000_rc19_w4_bulk_staffing_agency_candidates.sql",
+        "sha256": "daf72439e9ff10987852b93f217e3e6140af9e19a1fb99d4b9bf8149ab20fa1d",
+        "whole_text_remote_matches": [],
+        "decision": "FORWARD_REVIEW_ONLY"
+      },
+      {
+        "version": "20261216100001",
+        "file": "20261216100001_rc19_brand01_catalog_reconcile.sql",
+        "sha256": "243dee272cf7583b8ee53fb0440c01327ef3d79e53a2d3e4c268715e9cdadc0a",
+        "whole_text_remote_matches": [],
+        "decision": "FORWARD_REVIEW_ONLY"
+      }
+    ],
+    "unmapped_remote": [
+      {
+        "version": "20261101073720",
+        "name": "20261101073643_rc19_sto02_resource_registry",
+        "statement_count": 1,
+        "statement_array_sha256": "eb66758a954e85d78700e94106ae58c6b8f6e74b7a2c9c871148c40ed5c12402",
+        "decision": "PRESERVE_NO_RECEIPT_REPAIR"
+      },
+      {
+        "version": "20261101073742",
+        "name": "20261101073646_rc19_brand01_catalog",
+        "statement_count": 1,
+        "statement_array_sha256": "1e60be13105debb1854800ab778f2ea86e040b824204f066a641d523c137ac7e",
+        "decision": "PRESERVE_NO_RECEIPT_REPAIR"
+      },
+      {
+        "version": "20261111200000",
+        "name": "rc19_issue93_pass_swap_audit_repair",
+        "statement_count": 0,
+        "statement_array_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "decision": "PRESERVE_NO_RECEIPT_REPAIR"
+      }
+    ],
+    "forward_proposed_order": [
+      {
+        "version": "20261213172533",
+        "file": "20261213172533_rc19_singapore_member_read_performance.sql",
+        "sha256": "5e726b20b1bcea21a138bb3650a7c6458f4073f0a20ab59d2ca9cec1f7951912",
+        "status": "PROPOSED_NOT_AUTHORIZED"
+      },
+      {
+        "version": "20261215083813",
+        "file": "20261215083813_rc19_storage_agency_authorization_defect03.sql",
+        "sha256": "08086d64acbe978e310973ca1a68671909ea06341e577752d94d28a6d31591d7",
+        "status": "PROPOSED_NOT_AUTHORIZED"
+      },
+      {
+        "version": "20261215110948",
+        "file": "20261215110948_rc19_w4_storage_delete_denial_mapping.sql",
+        "sha256": "71cb880fc5c6f95ff8bb42f3611d6eabeb4f98661a1403fc578aacc714318bc3",
+        "status": "PROPOSED_NOT_AUTHORIZED"
+      },
+      {
+        "version": "20261216100000",
+        "file": "20261216100000_rc19_w4_bulk_staffing_agency_candidates.sql",
+        "sha256": "daf72439e9ff10987852b93f217e3e6140af9e19a1fb99d4b9bf8149ab20fa1d",
+        "status": "PROPOSED_NOT_AUTHORIZED"
+      },
+      {
+        "version": "20261216100001",
+        "file": "20261216100001_rc19_brand01_catalog_reconcile.sql",
+        "sha256": "243dee272cf7583b8ee53fb0440c01327ef3d79e53a2d3e4c268715e9cdadc0a",
+        "status": "PROPOSED_NOT_AUTHORIZED"
+      }
+    ],
+    "bucket_state": [
+      {
+        "id": "live-dashboard-images",
+        "public": true
+      },
+      {
+        "id": "profile-avatars",
+        "public": true
+      },
+      {
+        "id": "report-images",
+        "public": false
+      }
+    ],
+    "storage_policy_preflight_unexpected": [],
+    "brand_table_count": 11,
+    "active_cron": 0,
+    "notes": [
+      "Text equality is not proof of current catalog equivalence.",
+      "Null statements cannot prove source identity. Historical local-only files are not authorized for replay.",
+      "No SQL was applied to Singapore. Forward list is a review proposal only."
+    ]
+  },
+  "schema_only_rehearsal": {
+    "candidate": "d1f65c0820b4e15a2f7225bd7d974f813193e490",
+    "scope": "schema-only public/private/storage with owner and ACL, synthetic Auth and bucket fixtures, one copied permission configuration row; no business data",
+    "results": [
+      {
+        "file": "20261213172533_rc19_singapore_member_read_performance.sql",
+        "exit": 0
+      },
+      {
+        "file": "20261215083813_rc19_storage_agency_authorization_defect03.sql",
+        "exit": 0
+      },
+      {
+        "file": "20261215110948_rc19_w4_storage_delete_denial_mapping.sql",
+        "exit": 0
+      },
+      {
+        "file": "20261216100000_rc19_w4_bulk_staffing_agency_candidates.sql",
+        "exit": 0
+      },
+      {
+        "file": "20261216100001_rc19_brand01_catalog_reconcile.sql",
+        "exit": 0
+      }
+    ]
+  },
+  "limitations": [
+    "No business rows, actual Storage API, Auth runtime, or complete ACL fidelity in schema-only rehearsal.",
+    "Historical 97th relation unknown; historical parity not proven.",
+    "No production writes or deployment."
+  ]
+}
