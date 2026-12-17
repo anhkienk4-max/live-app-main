@@ -1,6 +1,6 @@
 # RC19 Owner acceptance matrix
 
-Baseline `d1f65c0820b4e15a2f7225bd7d974f813193e490`. Scope follows the Antigravity D1F65C08 and BDBC11AD acceptance reports and the local Staff follow-up. The working tree contains an uncommitted Staff fix. Baseline evidence is not final acceptance of the modified tree.
+Baseline `d1f65c0820b4e15a2f7225bd7d974f813193e490`. Scope follows the Antigravity D1F65C08 and BDBC11AD acceptance reports and the local Staff follow-up. The Staff fix is included in the release checkpoint. Focused authenticated evidence applies to the isolated modified tree; baseline evidence is not a full acceptance of the final commit.
 
 | Owner ID | Evidence and remaining scope |
 |---|---|
