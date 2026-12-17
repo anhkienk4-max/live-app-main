@@ -234,6 +234,7 @@
     "tests/rc19-return-context.test.ts",
     "tests/rc19-schedule-source-storage-service.test.ts",
     "tests/rc19-self-attendance-contract.test.ts",
+    "tests/rc19-sg-forward-local.test.mjs",
     "tests/rc19-shift-note-rpc-client.test.ts",
     "tests/rc19-shift-ops-hotfix.test.ts",
     "tests/rc19-staff-accounts-detail.test.ts",
