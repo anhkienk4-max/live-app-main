@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "36a4c5a3d45915e2c0b179eb3d74f8dbad194a46",
+    "head": "fec137385223d90818307fad5f9335988ccc181b",
     "origin_main": "7421b944f98ecf0add9cce8b46c6b44c866c1065"
   },
   "hardening": {
@@ -129,13 +129,13 @@
     "source_files": {
       "roots": {
         "app": 104,
-        "components": 203,
+        "components": 204,
         "lib": 324,
         "scripts": 217,
-        "supabase": 204,
-        "tests": 510
+        "supabase": 205,
+        "tests": 511
       },
-      "total": 1562
+      "total": 1565
     },
     "tests": {
       "files": [
@@ -682,9 +682,10 @@
         "supabase/migrations/20261215110948_rc19_w4_storage_delete_denial_mapping.sql",
         "supabase/migrations/20261216100000_rc19_w4_bulk_staffing_agency_candidates.sql",
         "supabase/migrations/20261216100001_rc19_brand01_catalog_reconcile.sql",
-        "supabase/migrations/20261218085630_rc19_agency_admin_provisioning.sql"
+        "supabase/migrations/20261218085630_rc19_agency_admin_provisioning.sql",
+        "supabase/migrations/20261218170000_rc19_internal_agency_scope.sql"
       ],
-      "count": 169
+      "count": 170
     }
   },
   "verification": {
@@ -699,5 +700,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-18T16:40:20+07:00"
+  "synced_at": "2026-12-19T00:34:21+07:00"
 }
