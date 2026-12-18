@@ -15,6 +15,31 @@ export class WorkforceAgencyScopeError extends Error {
   }
 }
 
+export function leaderCanReadWorkforceShift(
+  shift: Parameters<typeof workforceShiftSource>[0],
+  allowedAgencies: ReadonlySet<string>,
+  internalAllowed: boolean,
+): boolean {
+  const source = workforceShiftSource(shift)
+  return (source === 'internal' && internalAllowed) || (source === 'agency' && allowedAgencies.has(shift.authoritative_agency_id!))
+}
+
+export async function resolveLeaderInternalScope(client: WorkforceAgencyScopeClient): Promise<boolean> {
+  const result = await client.rpc('rc19_current_workforce_internal_allowed', {})
+  if (result.error || typeof result.data !== 'boolean') throw new WorkforceAgencyScopeError()
+  return result.data
+}
+
+/** Unknown or contradictory source records must not enter a Leader's scope. */
+export function workforceShiftSource(shift: {
+  execution_source?: string | null
+  authoritative_agency_id?: string | null
+}): 'internal' | 'agency' | 'unresolved' {
+  if (shift.execution_source === 'internal' && !shift.authoritative_agency_id) return 'internal'
+  if (shift.execution_source === 'agency' && shift.authoritative_agency_id) return 'agency'
+  return 'unresolved'
+}
+
 export async function resolveLeaderWorkforceAgencyIds(
   client: WorkforceAgencyScopeClient,
   month: string,

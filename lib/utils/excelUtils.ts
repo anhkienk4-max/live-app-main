@@ -762,7 +762,7 @@ export function parseScheduleRows(
     try {
       executionSource = rawExecutionSource && !executionAgencyCode
         ? resolveExecutionSource({ explicit: rawExecutionSource })
-        : agencyExecutionSource ?? resolveExecutionSource({ studio })
+        : agencyExecutionSource ?? null
     } catch {
       executionSource = null
     }
@@ -810,7 +810,7 @@ export function parseScheduleRows(
     if (externalIdentity && (externalIdentity.startTime !== startTime || externalIdentity.endTime !== endTime)) {
       rowErrors.push(`Source times ${startTime}-${endTime} do not match External Shift ID times ${externalIdentity.startTime}-${externalIdentity.endTime}.`)
     }
-    if (rawAgencyName && !parsedAgencyCode) {
+    if (rawAgencyName && !parsedAgencyCode && !/^(internal|noi bo)$/i.test(rawAgencyName)) {
       rowErrors.push(`Agency "${rawAgencyName}" không hợp lệ. Chỉ chấp nhận: ADA, SNAP, Live AI.`)
     }
     const rawAgencyCode = normalizeAgencyCode(rawAgencyName)

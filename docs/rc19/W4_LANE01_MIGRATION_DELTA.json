@@ -11,7 +11,7 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 169,
+    "canonical_migration_count": 170,
     "duplicate_versions": 0,
     "delta_migration_count": 16,
     "delta_migrations": [
@@ -248,7 +248,7 @@
         "acceptance": "Rollback-only local PG17.12 RLS rehearsal passed. The actual 27-case Supabase Storage API matrix and private bucket runtime acceptance remain NOT RUN; no historical upgrade or Production acceptance claimed."
       }
     ],
-    "codex_followup_migration_count": 4,
+    "codex_followup_migration_count": 5,
     "codex_followup_migrations": [
       {
         "version": "20261215110948",
@@ -300,6 +300,21 @@
         ],
         "owner": "Codex 02",
         "reason": "Audited Admin Agency provisioning with scoped permissions and explicit source provenance"
+      },
+      {
+        "version": "20261218170000",
+        "file": "supabase/migrations/20261218170000_rc19_internal_agency_scope.sql",
+        "git_blob": "1b4ea72a919d9da147764f64824b05dbcef4b02d",
+        "sha256": "a9e75db6593ca11855231846d2aeb508ab57f1283a2cca33b4fdd7c2918f5129",
+        "size_bytes": 51884,
+        "dependencies_before": [
+          "20261126130000_rc19_w4_canonical_agency_membership",
+          "20261127090000_rc19_w4_workforce_monthly_full_scope_totals",
+          "20261215083813_rc19_storage_agency_authorization_defect03",
+          "20261218085630_rc19_agency_admin_provisioning"
+        ],
+        "owner": "Codex 02",
+        "reason": "Scoped Internal and external Agency authorization with audited staff source; unresolved records remain fail-closed"
       }
     ]
   },

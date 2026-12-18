@@ -61,8 +61,8 @@ function scopedHandler(actor: AuthenticatedServerUser, scopeBrands: string[], db
 
 const fixture = {
   shifts: [
-    { id: 'shift-x', date: '2026-05-01', start_at: '2026-05-01T10:00:00Z', status: 'completed', brand_id: 'brand-x', authoritative_agency_id: 'agency-x', host_id: 'staff-x', support_id: null, technical_id: null, deleted_at: null, archived_at: null },
-    { id: 'shift-y', date: '2026-05-02', start_at: '2026-05-02T10:00:00Z', status: 'completed', brand_id: 'brand-y', authoritative_agency_id: 'agency-y', host_id: 'staff-y', support_id: null, technical_id: null, deleted_at: null, archived_at: null },
+    { id: 'shift-x', date: '2026-05-01', start_at: '2026-05-01T10:00:00Z', status: 'completed', brand_id: 'brand-x', execution_source:'agency', authoritative_agency_id: 'agency-x', host_id: 'staff-x', support_id: null, technical_id: null, deleted_at: null, archived_at: null },
+    { id: 'shift-y', date: '2026-05-02', start_at: '2026-05-02T10:00:00Z', status: 'completed', brand_id: 'brand-y', execution_source:'agency', authoritative_agency_id: 'agency-y', host_id: 'staff-y', support_id: null, technical_id: null, deleted_at: null, archived_at: null },
   ],
   shift_registrations: [],
   workforce_actual_segments: [],
@@ -86,6 +86,25 @@ test('Leader A and B reads are bounded by their independent database Brand grant
     assert.deepEqual(reads.find(read => read.table === 'shifts')?.brandIds, [brand])
     assert.deepEqual(reads.find(read => read.table === 'business_users')?.ids, [staffId])
   }
+})
+
+test('Internal shifts use the authorized Brand without Agency ID, unknown and foreign Agency remain excluded', async () => {
+  const rows={...fixture,shifts:[
+    {...fixture.shifts[0],execution_source:'internal',authoritative_agency_id:null},
+    {...fixture.shifts[1],brand_id:'brand-x',authoritative_agency_id:'agency-y'},
+    {...fixture.shifts[1],id:'unknown',brand_id:'brand-x',execution_source:null,authoritative_agency_id:null},
+  ]}
+  const handler=createWorkforceOverviewHandler({
+    isEnabled:()=>true,grace:()=>0,leaderboardMin:()=>null,resolveUser:async()=>leader('leader-a'),
+    createClient:()=>workforceDb(rows),createScopeClient:async()=>({rpc:async(name,args)=>
+      name==='rc19_current_leader_brand_ids'?{data:['brand-x'],error:null}:
+      name==='rc19_current_workforce_internal_allowed'?{data:true,error:null}:
+      {data:null,error:args.p_agency_id==='agency-y'?{code:'42501'}:null}}),
+  })
+  const response=await handler.GET(request())
+  assert.equal(response.status,200)
+  const body=await response.json() as {staff:Array<{staffId:string}>}
+  assert.deepEqual(body.staff.map(row=>row.staffId),['staff-x'])
 })
 
 test('Forged staff_id cannot return a person outside the Leader Brand scope', async () => {

@@ -12,7 +12,7 @@ import { WORKFORCE_LATE_GRACE_MINUTES } from '@/lib/workforce/workforcePolicy'
 import { workforcePeriodRange } from '@/lib/workforce/workforcePeriod'
 import { readCompleteWorkforceRows, readWorkforceRowsForShifts,
   WorkforceScopeReadError } from '@/lib/server/workforceScopePagination'
-import { resolveLeaderWorkforceAgencyIds } from '@/lib/server/workforceAgencyScope'
+import { resolveLeaderWorkforceAgencyIds, resolveLeaderInternalScope, leaderCanReadWorkforceShift, workforceShiftSource } from '@/lib/server/workforceAgencyScope'
 
 const noStore={'Cache-Control':'no-store'}
 const fail=(code:string,status:number)=>Response.json({ok:false,error:{code}},{status,headers:noStore})
@@ -53,6 +53,7 @@ export function createWorkforcePerformanceHandler(deps:Depends={}) {
         const client=db()
         let leaderBrandIds:string[]|null=null
         let leaderAgencyIds:Set<string>|null=null
+        let internalAllowed=false
         let scopeClient:WorkforceScopeClient|null=null
         if(user.systemPermission==='leader'){
           try{
@@ -70,7 +71,7 @@ export function createWorkforcePerformanceHandler(deps:Depends={}) {
         }
         const preflightShifts=await readCompleteWorkforceRows(
           (from,to)=>{
-            const query=client.from('shifts').select('id,date,start_at,status,brand_id,authoritative_agency_id',{count:'exact'})
+            const query=client.from('shifts').select('id,date,start_at,status,brand_id,execution_source,authoritative_agency_id',{count:'exact'})
               .gte('date',first).lte('date',last).is('deleted_at',null).is('archived_at',null)
             return leaderBrandIds
               ?query.in('brand_id',leaderBrandIds).order('id',{ascending:true}).range(from,to)
@@ -81,24 +82,25 @@ export function createWorkforcePerformanceHandler(deps:Depends={}) {
         let scopedPreflight=preflightShifts
         if(leaderBrandIds&&scopeClient){
           scopedPreflight=preflightShifts.filter(shift=>leaderBrandIds!.includes(shift.brand_id))
-          if(scopedPreflight.some(shift=>!shift.authoritative_agency_id))
-            return fail('WORKFORCE_LEADER_AGENCY_SCOPE_UNRESOLVED',409)
           try{
+            if(scopedPreflight.some(shift=>workforceShiftSource(shift)==='internal')) internalAllowed=await resolveLeaderInternalScope(scopeClient)
             leaderAgencyIds=await resolveLeaderWorkforceAgencyIds(scopeClient,
-              `${first.slice(0,7)}-01`,scopedPreflight.map(shift=>shift.authoritative_agency_id))
+              `${first.slice(0,7)}-01`,scopedPreflight.flatMap(shift=>workforceShiftSource(shift)==='agency'?[shift.authoritative_agency_id!]:[]))
           }catch{return fail('WORKFORCE_LEADER_SCOPE_UNAVAILABLE',503)}
-          scopedPreflight=scopedPreflight.filter(shift=>leaderAgencyIds!.has(shift.authoritative_agency_id))
+          scopedPreflight=scopedPreflight.filter(shift=>leaderCanReadWorkforceShift(shift,leaderAgencyIds!,internalAllowed))
         }
         const authorizedShiftIds=scopedPreflight.map(shift=>shift.id)
         const shiftRows=authorizedShiftIds.length?await readWorkforceRowsForShifts(
           authorizedShiftIds,
           (chunk,from,to)=>client.from('shifts')
-            .select('id,date,start_at,status,host_id,support_id,technical_id,brand_id,authoritative_agency_id',{count:'exact'})
+            .select('id,date,start_at,status,host_id,support_id,technical_id,brand_id,execution_source,authoritative_agency_id',{count:'exact'})
             .in('id',chunk).gte('date',first).lte('date',last).is('deleted_at',null).is('archived_at',null)
             .order('id',{ascending:true}).range(from,to),
           'WORKFORCE_PLANNED_SCOPE_INCOMPLETE',
         ):[]
-        const monthShiftIds=shiftRows.map(shift=>shift.id)
+        const visibleShifts=shiftRows.filter(shift=>!leaderBrandIds ||
+          (leaderBrandIds.includes(shift.brand_id) && leaderCanReadWorkforceShift(shift,leaderAgencyIds!,internalAllowed)))
+        const monthShiftIds=visibleShifts.map(shift=>shift.id)
         const registrationRows=await readWorkforceRowsForShifts(
           monthShiftIds,
           (chunk,from,to)=>client.from('shift_registrations')
@@ -127,7 +129,7 @@ export function createWorkforcePerformanceHandler(deps:Depends={}) {
           host:'host_id',support:'support_id',technical:'technical_id',
         }[input.role] as 'host_id'|'support_id'|'technical_id'
         const planned:ScheduledStaffing[]=[]
-        for(const shift of shiftRows){
+        for(const shift of visibleShifts){
           if(shift.status==='cancelled')continue
           const matchingAssignments=assignmentsByShift.get(shift.id)??[]
           const shiftSegments=segmentRows.filter(segment=>segment.shift_id===shift.id)
@@ -195,6 +197,7 @@ export function createWorkforcePerformanceHandler(deps:Depends={}) {
           ])
           const latestBrands=Array.isArray(latestScope.data)?latestScope.data:[]
           if(latestScope.error||leaderBrandIds.some(id=>!latestBrands.includes(id))
+            ||(internalAllowed && !await resolveLeaderInternalScope(scopeClient))
             ||[...(leaderAgencyIds??[])].some(id=>!latestAgencyIds.has(id)))
             return fail('WORKFORCE_LEADER_SCOPE_CHANGED',409)
         }

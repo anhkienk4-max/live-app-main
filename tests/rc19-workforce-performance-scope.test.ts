@@ -55,9 +55,9 @@ const baseTables = (shifts: Row[]) => ({
 test('Leader performance keeps same-Brand shifts inside current Agency membership', async () => {
   const shifts = [
     { id: 'shift-x', date: '2026-05-01', start_at: '2026-05-01T10:00:00Z', status: 'completed',
-      brand_id: 'brand-x', authoritative_agency_id: 'agency-x', host_id: 'staff-x', deleted_at: null, archived_at: null },
+      brand_id: 'brand-x', execution_source: 'agency', authoritative_agency_id: 'agency-x', host_id: 'staff-x', deleted_at: null, archived_at: null },
     { id: 'shift-y', date: '2026-05-02', start_at: '2026-05-02T10:00:00Z', status: 'completed',
-      brand_id: 'brand-x', authoritative_agency_id: 'agency-y', host_id: 'staff-x', deleted_at: null, archived_at: null },
+      brand_id: 'brand-x', execution_source: 'agency', authoritative_agency_id: 'agency-y', host_id: 'staff-x', deleted_at: null, archived_at: null },
   ]
   const reads: string[][] = []
   const handler = createWorkforcePerformanceHandler({
@@ -76,7 +76,7 @@ test('Leader performance keeps same-Brand shifts inside current Agency membershi
 
 test('Leader performance rejects the response if Agency membership is revoked during the read', async () => {
   const shifts = [{ id: 'shift-x', date: '2026-05-01', start_at: '2026-05-01T10:00:00Z', status: 'completed',
-    brand_id: 'brand-x', authoritative_agency_id: 'agency-x', host_id: 'staff-x', deleted_at: null, archived_at: null }]
+    brand_id: 'brand-x', execution_source: 'agency', authoritative_agency_id: 'agency-x', host_id: 'staff-x', deleted_at: null, archived_at: null }]
   let agencyChecks = 0
   const handler = createWorkforcePerformanceHandler({
     createClient: () => memoryDb(baseTables(shifts)),
@@ -100,7 +100,7 @@ test('Leader performance rejects the response if Agency membership is revoked du
 
 test('performance punctuality uses the registered staffing segment start and preserves seconds', async () => {
   const shifts = [{ id: 'shift-segment', date: '2026-05-01', start_at: '2026-05-01T10:00:00Z', status: 'completed',
-    brand_id: 'brand-x', authoritative_agency_id: 'agency-x', host_id: 'staff-x', deleted_at: null, archived_at: null }]
+    brand_id: 'brand-x', execution_source: 'agency', authoritative_agency_id: 'agency-x', host_id: 'staff-x', deleted_at: null, archived_at: null }]
   const tables = {
     ...baseTables(shifts),
     shift_registrations: [{ id: 'registration-late-segment', shift_id: 'shift-segment',

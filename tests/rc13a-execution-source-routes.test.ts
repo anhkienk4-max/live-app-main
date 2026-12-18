@@ -49,11 +49,10 @@ test('Agency partner labels map to their Owner-approved Agency and Execution Sou
   }
 })
 
-test('old import rows derive Internal from Studio semantics and preview round-trip preserves explicit values', () => {
+test('unclassified import rows remain unresolved and preview round-trip preserves explicit values', () => {
   const old = parseScheduleRows([sourceRow], maps)
   assert.equal(old.validRows, 1)
-  assert.equal(old.validShifts[0].execution_source, 'internal')
-  assert.doesNotMatch(old.rows[0].row.warnings.join(' '), /remain unclassified/)
+  assert.equal(old.validShifts[0].execution_source, null)
   for (const [value, expected] of [['Internal', 'internal'], ['External', 'agency'], ['Agency', 'agency']] as const) {
     const first = parseScheduleRows([{ ...sourceRow, 'Execution Source': value }], maps)
     const reparsed = parseScheduleRows([buildScheduleImportPreviewSourceRow(first.rows[0].row)], maps)
