@@ -345,6 +345,7 @@
     "tests/schedule-import-recovery.test.ts",
     "tests/security-qa-header-trust.test.ts",
     "tests/shift-detail-foundation.test.tsx",
+    "tests/rc19-post-deploy-live-status.test.ts",
     "tests/shift-lifecycle.test.ts",
     "tests/shift-registration-eligibility.test.ts",
     "tests/shift-swap-p0.test.ts",

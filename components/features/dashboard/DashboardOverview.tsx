@@ -5,6 +5,10 @@ import Link from 'next/link'
 import * as React from 'react'
 import { addDays, endOfMonth, format, startOfMonth, subMonths } from 'date-fns'
 import { reportService, shiftRegistrationService, shiftService, swapRequestService, currentUserService } from '@/lib/services/dataService'
+import { auditService } from '@/lib/services/auditService'
+import { isWithinLiveWindow, nextScheduledLive, summarizeStaffing } from '@/lib/ui/dashboard-live-status'
+import { useCurrentTime } from '@/lib/hooks/useCurrentTime'
+import type { AuditLog } from '@/lib/types/database.types'
 import { getAuthMode } from '@/lib/auth/authMode'
 import { Brand, Campaign, Platform, Report, Shift, ShiftRegistration, SwapRequest, User } from '@/lib/types/database.types'
 import { useTranslation, type TranslationKey } from '@/lib/i18n'
@@ -65,6 +69,7 @@ type DashboardDataset = {
   users: User[]
   registrations: ShiftRegistration[] | null
   swapRequests: SwapRequest[] | null
+  activity?: AuditLog[] | null
   widgetErrors?: WidgetErrors
 }
 
@@ -230,7 +235,7 @@ export function DashboardOverview() {
         const to = filters.end > today ? filters.end : today
         const upcoming = resolveSystemPermission(currentUser)==='member'
           ? shiftService.getRegistrationPage('mine',{page:1,pageSize:10,filters:{from:today,registrationStatuses:['approved','manually_assigned']}})
-          : shiftService.getCalendarPage({page:1,pageSize:10,filters:{from:today,statuses:['scheduled','preparing','live','paused']}})
+          : shiftService.getCalendarPage({page:1,pageSize:10,filters:{from:today,statuses:resolveSystemPermission(currentUser)==='leader' ? ['scheduled','preparing'] : ['scheduled','preparing','live','paused']}})
 
         void upcoming.then(visible => {
           if (!signal.aborted && request === sequence.current) setEarly({key:viewKey, items:visible.items})
@@ -288,7 +293,36 @@ export function DashboardOverview() {
 
         const previewIds=[...new Set((swapPageResult?.items ?? []).flatMap(swap=>[swap.shift_id,swap.target_shift_id].filter((id):id is string=>!!id)))]
         const related=previewIds.length?await shiftService.getAllFiltered({shiftIds:previewIds}).catch(() => [] as Shift[]):[]
-        const shifts=[...new Map([...rangeShifts,...future.items,...related].map(shift=>[shift.id,shift])).values()]
+        let nextLeaderShift: Shift | undefined
+        if (resolveSystemPermission(currentUser) === 'leader') {
+          nextLeaderShift = nextScheduledLive(future.items, Date.now())
+          for (let page = 2; !nextLeaderShift && (page - 1) * future.pageSize < future.total; page++) {
+            signal.throwIfAborted()
+            const nextPage = await shiftService.getCalendarPage({ page, pageSize: future.pageSize, filters: { from: today, statuses: ['scheduled', 'preparing'] } }, signal)
+            if (nextPage.page !== page || nextPage.total !== future.total) throw new Error('DASHBOARD_COLLECTION_CHANGED')
+            nextLeaderShift = nextScheduledLive(nextPage.items, Date.now())
+          }
+        }
+        const shifts=[...new Map([...rangeShifts,...future.items,...related,...(nextLeaderShift ? [nextLeaderShift] : [])].map(shift=>[shift.id,shift])).values()]
+
+        let activity: AuditLog[] | null = null
+        if (resolveSystemPermission(currentUser) === 'leader' && hasPermission(currentUser, 'audit.view_team')) {
+          const brandsInScope = [...new Set(shifts.map(shift => shift.brand_id).filter(Boolean))]
+          if (!brandsInScope.length) activity = []
+          else try {
+            const page = await auditService.getAuditHistoryPage({
+              user: currentUser, pageSize: 50, filters: {
+                from, to, brand_id: brandsInScope.slice(0, 50), module: ['calendar', 'live', 'reports', 'swaps'],
+              },
+            })
+            const visibleIds = new Set(shifts.map(shift => shift.id))
+            const matching = page.items.filter(item =>
+              (['shift', 'shifts'].includes(item.entity_type) && visibleIds.has(item.entity_id))
+              || item.related_records?.some(record => record.entity_type === 'shift' && visibleIds.has(record.entity_id)))
+            // A truncated page cannot establish that there was no activity in scope.
+            activity = matching.length || !page.hasMore ? matching.slice(0, 6) : null
+          } catch { activity = null }
+        }
 
         let registrationsError = false
         const registrationsResult = await shiftRegistrationService.getForShifts(shifts.map(shift=>shift.id)).catch(err => {
@@ -310,6 +344,7 @@ export function DashboardOverview() {
           latestBrands: hasPermission(currentUser, 'brands.manage') ? refs.brands.slice().sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.id.localeCompare(a.id)).slice(0, 5) : null,
           registrations: registrationsError ? null : registrationsResult,
           swapRequests,
+          activity,
           widgetErrors: {
             reports: reportsError,
             swaps: swapPageError || scopeSwapsError,
@@ -445,6 +480,7 @@ export function DashboardWorkspace({
   dashboardFeatureLinks?: React.ReactNode
 }) {
   const router = useRouter()
+  const now = useCurrentTime()
   const {t} = useTranslation()
   const [localFilters,setLocalFilters] = React.useState<Filters | null>(null)
   const filters=filterState??localFilters
@@ -463,6 +499,7 @@ export function DashboardWorkspace({
   const setPreset = (preset:Preset)=>setFilters(current=>current ? {...current,preset,...(preset==='custom'?{}:rangeFor(preset))} : current)
   const props: CommonProps = {
     ...data,
+    now,
     latestReports: data.latestReports ?? null,
     latestBrands: data.latestBrands ?? null,
     filters,
@@ -548,6 +585,7 @@ function DashboardFeatureLinks({ items, role, t }: { items: ReturnType<typeof fi
 }
 
 type CommonProps = {
+  now: number
   shifts: Shift[]
   reports: Report[] | null
   latestReports: Report[] | null
@@ -558,6 +596,7 @@ type CommonProps = {
   users: User[]
   registrations: ShiftRegistration[] | null
   swapRequests: SwapRequest[] | null
+  activity?: AuditLog[] | null
   filters: Filters
   setFilters: React.Dispatch<React.SetStateAction<Filters | null>>
   showFilters: boolean
@@ -596,7 +635,7 @@ function AdminDashboard(props: CommonProps) {
 
   const today = getCurrentBusinessDate()
   const todaysShifts = filteredShifts.filter(s => s.date === today)
-  const liveCount = filteredShifts.filter(shift => shift.status === 'live').length
+  const liveCount = shifts.filter(shift => shift.status === 'live' && isWithinLiveWindow(shift, props.now)).length
 
   const scopedReports = reports ? reports.filter(report => shiftIds.has(report.shift_id)) : []
   const scopedRegistrations = registrations ? registrations.filter(reg => shiftIds.has(reg.shift_id)) : []
@@ -826,7 +865,7 @@ function LeaderDashboard(props: CommonProps) {
 
   const today = getCurrentBusinessDate()
   const todaysShifts = filteredShifts.filter(shift => shift.date === today)
-  const liveCount = filteredShifts.filter(s => s.status === 'live').length
+  const liveCount = shifts.filter(s => s.status === 'live' && isWithinLiveWindow(s, props.now)).length
 
   const pendingRegistrations = registrations ? getLeaderPendingRegistrations(registrations, shiftIds) : null
   const pendingReports = reports ? getLeaderPendingReports(reports, shiftIds) : null
@@ -918,8 +957,13 @@ function LeaderDashboard(props: CommonProps) {
     staffing: null,
   }))
 
-  const upcomingShifts = todaysShifts.filter(s => s.status === 'scheduled').sort((a, b) => a.start_time.localeCompare(b.start_time))
-  const nextUp = upcomingShifts[0]
+  const nextUp = nextScheduledLive(shifts, props.now)
+  const staffing = registrations === null ? null : summarizeStaffing(todaysShifts
+    .filter(shift => !['cancelled', 'completed'].includes(shift.status)).map(shift => shift.staffing_summary))
+  const activityLog = props.activity == null ? null : props.activity.map(item => ({
+    iconBg: 'bg-emerald-50', title: item.entity_name, subtitle: item.action,
+    time: new Date(item.timestamp).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }),
+  }))
   let upcomingLive: import('./presentation/leader/LeaderDashboardView').UpcomingLiveItem | null = null
   if (nextUp) {
     const campaignName = nextUp.campaign_id ? nameFor(campaigns, nextUp.campaign_id) : null
@@ -960,13 +1004,13 @@ function LeaderDashboard(props: CommonProps) {
         userName={props.currentUser.full_name}
         liveCount={liveCount}
         todaysShiftsCount={todaysShifts.length}
-        missingStaffCount={null}
+        missingStaffCount={staffing?.missing ?? null}
         pendingCount={pendingCount}
         decisions={decisions}
         todaysSchedule={todaysSchedule}
-        staffingHealth={null}
+        staffingHealth={staffing ? { label: props.t('staffingHealthTitle'), filled: staffing.filled, total: staffing.required, pct: staffing.pct } : null}
         upcomingLive={upcomingLive}
-        activityLog={null}
+        activityLog={activityLog}
         dashboardFeatureLinks={props.dashboardFeatureLinks}
       />
     </div>

@@ -31,6 +31,7 @@ const en = {
   scopePersonal: 'Personal',
 
   statusAutomatic: 'Automatic',
+  manualLivePastEnd: 'Manual live status is past the scheduled end. Verify the session or return to automatic.',
   returnToAutomatic: 'Return to automatic',
   dashboard: 'Dashboard',
   calendar: 'Calendar',
@@ -1355,6 +1356,7 @@ const vi: Record<keyof typeof en, string> = {
   scopePersonal: 'Cá nhân',
 
   statusAutomatic: 'Tự động',
+  manualLivePastEnd: 'Ca đang live thủ công đã quá giờ kết thúc. Kiểm tra phiên hoặc trở về tự động.',
   returnToAutomatic: 'Trở về tự động',
   forgotPasswordTitle: 'Đặt lại mật khẩu',
   forgotPasswordHelp: 'Nhập email để nhận liên kết khôi phục.',
@@ -2248,7 +2250,7 @@ const vi: Record<keyof typeof en, string> = {
   statusReviewRequired: 'Cần kiểm tra',
   statusLowConfidence: 'Độ tin cậy thấp',
   statusRejected: 'Bị loại',
-  statusManual: 'Nhập thủ công',
+  statusManual: 'Thủ công',
   statusEmpty: 'Chưa có dữ liệu',
   statusConfirmed: 'Đã xác nhận',
   originalLabel: 'Nhãn gốc',

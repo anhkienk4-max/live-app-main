@@ -7,6 +7,7 @@ import { settingsService } from '@/lib/services/dataService'
 import { OperationalRole, OperationalSettings, PersonalSettings } from '@/lib/types/database.types'
 import { hasPermission, permissionMatrix, resolveSystemPermission } from '@/lib/permissions'
 import { RoleDefaultsPanel } from '@/components/features/staff/RoleDefaultsPanel'
+import { AgencyProvisioningPanel } from '@/components/features/staff/AgencyProvisioningPanel'
 import { AccountPermissionOverridesPanel } from '@/components/features/staff/AccountPermissionOverridesPanel'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { useTranslation } from '@/lib/i18n'
@@ -650,6 +651,7 @@ export default function SettingsPage() {
                 </CardContent>
               </Card>
             </form>
+            <AgencyProvisioningPanel />
           </TabsContent>}
 
         {isAdmin && <TabsContent value="integrations">
