@@ -688,6 +688,7 @@
     }
   },
   "verification": {
+    "rc19_post_deployment": "Production dcb3bc5b5b0beb31ebd52b5b9f644778ab741dea READY sin1; Unified 468 PASS; migration 20261218085630 applied; Leader dashboard scoped PASS; Workforce Agency mapping and full business UAT pending",
     "memory_validate": "PASS",
     "memory_sync": "PASS",
     "typecheck": "PASS",
