@@ -24,7 +24,9 @@
       "sha256": "08086d64acbe978e310973ca1a68671909ea06341e577752d94d28a6d31591d7",
       "statement_count": 85,
       "statement_array_sha256": "9b1e307562d08cff4f266f00a0ddc174622435f2a2acc10244d3ac3e3d21fc2a",
-      "depends_on": ["20261213172533"]
+      "depends_on": [
+        "20261213172533"
+      ]
     },
     {
       "version": "20261215110948",
@@ -33,16 +35,20 @@
       "sha256": "71cb880fc5c6f95ff8bb42f3611d6eabeb4f98661a1403fc578aacc714318bc3",
       "statement_count": 1,
       "statement_array_sha256": "597ef3b6bff087fb224a371961879e5c749cd51c371462507b2e9a687d12a2fc",
-      "depends_on": ["20261215083813"]
+      "depends_on": [
+        "20261215083813"
+      ]
     },
     {
       "version": "20261216100000",
       "file": "20261216100000_rc19_w4_bulk_staffing_agency_candidates.sql",
-      "git_blob": "8d48755a09711e7fbdc5d76e36df708a0f162509",
-      "sha256": "daf72439e9ff10987852b93f217e3e6140af9e19a1fb99d4b9bf8149ab20fa1d",
-      "statement_count": 9,
-      "statement_array_sha256": "e87b91dced4d9fd5d28c538510ee7ad891052dfe1f1dc17cb1fc130ccf999dd3",
-      "depends_on": ["20261215110948"]
+      "git_blob": "ca82e67e1572d15b9b8f1e58e57fa0a16b8e9e06",
+      "sha256": "e11e000955041abd89504a108c2881ebfa80bf61ad36a584a079a2f1b3b75f12",
+      "statement_count": 7,
+      "statement_array_sha256": "98f2e3828a990280603521ed9d8ea88a036b6ea87f898894a1e727788ec1cad5",
+      "depends_on": [
+        "20261215110948"
+      ]
     },
     {
       "version": "20261216100001",
@@ -51,7 +57,9 @@
       "sha256": "a69fa8c865d95a244a3d662a893a359e22a55454f94dd45be99c2c92b0f3fa01",
       "statement_count": 1,
       "statement_array_sha256": "5d825603f5518d2dfa60310b892d0b7c1d8ba1b0dab02093c4591a9c0de23ab5",
-      "depends_on": ["20261216100000"]
+      "depends_on": [
+        "20261216100000"
+      ]
     }
   ]
 }

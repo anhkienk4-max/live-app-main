@@ -51,7 +51,7 @@ async function main() {
     ...(process.env.PGPASSWORD ? { PGPASSWORD: process.env.PGPASSWORD } : {}) }
   const version = execFileSync(cli, ['--version'], { env, encoding: 'utf8' }).trim().split(/\s/)[0]
   assert.equal(version, contract.cli_version, 'CLI_VERSION_MISMATCH')
-  const plan = validatePlan(contract.forward, file => execFileSync('git', ['show', contract.candidate + ':supabase/migrations/' + file], { cwd: root }))
+  const plan = validatePlan(contract.forward, file => { const entry = contract.forward.find(row => row.file === file); return execFileSync('git', ['cat-file', 'blob', entry.git_blob], { cwd: root }) })
   assert.equal(plan.length, 5)
   const { Client } = requireDb('pg')
   const db = new Client({ connectionString: url.href, ssl: false })

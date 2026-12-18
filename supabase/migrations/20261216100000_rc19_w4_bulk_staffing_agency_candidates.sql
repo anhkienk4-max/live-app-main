@@ -1,4 +1,3 @@
-BEGIN;
 
 DO $$
 BEGIN
@@ -159,4 +158,3 @@ COMMENT ON FUNCTION public.search_staffing_candidates(text, text, text, integer,
   'Returns only active candidates with current membership in the shift authoritative Agency; Leader additionally requires current Brand and Agency scope.';
 
 NOTIFY pgrst, 'reload schema';
-COMMIT;

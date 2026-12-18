@@ -265,9 +265,9 @@
       {
         "version": "20261216100000",
         "file": "supabase/migrations/20261216100000_rc19_w4_bulk_staffing_agency_candidates.sql",
-        "git_blob": "8d48755a09711e7fbdc5d76e36df708a0f162509",
-        "size_bytes": 6369,
-        "sha256": "daf72439e9ff10987852b93f217e3e6140af9e19a1fb99d4b9bf8149ab20fa1d",
+        "git_blob": "ca82e67e1572d15b9b8f1e58e57fa0a16b8e9e06",
+        "size_bytes": 6354,
+        "sha256": "e11e000955041abd89504a108c2881ebfa80bf61ad36a584a079a2f1b3b75f12",
         "dependencies_before": [
           "20261126130000_rc19_w4_canonical_agency_membership",
           "20261127090000_rc19_w4_workforce_monthly_full_scope_totals"

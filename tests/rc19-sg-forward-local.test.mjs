@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { assertDryRun, assertLocalTarget, validatePlan } from '../scripts/rc19-recovery/sg-forward-local.mjs'
 
 const contract = JSON.parse(readFileSync(new URL('../docs/rc19/RC19_D1F65C08_FORWARD_CONTRACT.json', import.meta.url)))
-const readBlob = file => execFileSync('git', ['show', contract.candidate + ':supabase/migrations/' + file])
+const readBlob = file => execFileSync('git', ['cat-file', 'blob', contract.forward.find(row => row.file === file).git_blob])
 
 test('Singapore forward plan binds the five exact candidate blobs and dependency order', () => {
   const plan = validatePlan(contract.forward, readBlob)
@@ -30,4 +30,13 @@ test('dry-run accepts only the exact ordered five-file selection', () => {
   assertDryRun(lines.join('\n'), contract.forward)
   assert.throws(() => assertDryRun(lines.slice(1).join('\n'), contract.forward))
   assert.throws(() => assertDryRun([...lines, ' • 20261101000000_historical.sql'].join('\n'), contract.forward))
+})
+
+test('Bulk Staffing leaves transaction ownership to CLI 3.2.0', () => {
+  const bytes = readBlob('20261216100000_rc19_w4_bulk_staffing_agency_candidates.sql')
+  const sql = bytes.toString('utf8')
+  assert.doesNotMatch(sql, /^\s*(?:BEGIN|COMMIT|ROLLBACK)\s*;/mu)
+  assert.match(sql, /DO \$\$\s*BEGIN/u)
+  assert.match(sql, /AS \$\$[\s\S]*?BEGIN/u)
+  assert.equal(contract.forward.find(row => row.version === '20261216100000').statement_count, 7)
 })
