@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "06e88f8a0e3cb1fa8eaa6a347699c8f3943387a5",
+    "head": "7068804a5d93cdf3aa869de03ae7e5214e62327e",
     "origin_main": "7421b944f98ecf0add9cce8b46c6b44c866c1065"
   },
   "hardening": {
@@ -129,13 +129,13 @@
     "source_files": {
       "roots": {
         "app": 104,
-        "components": 202,
-        "lib": 322,
+        "components": 203,
+        "lib": 324,
         "scripts": 217,
-        "supabase": 203,
-        "tests": 508
+        "supabase": 204,
+        "tests": 510
       },
-      "total": 1556
+      "total": 1562
     },
     "tests": {
       "files": [
@@ -356,6 +356,7 @@
         "tests/rc19-open-shifts-notes-sql.test.ts",
         "tests/rc19-origin-guard.test.ts",
         "tests/rc19-owner23-segmented-staffing.test.ts",
+        "tests/rc19-post-deploy-live-status.test.ts",
         "tests/rc19-postgres17-concurrency.integration.test.ts",
         "tests/rc19-postgres17-fixture-restore.integration.test.ts",
         "tests/rc19-production-qa-hotfix.test.ts",
@@ -509,7 +510,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 369
+      "count": 370
     },
     "migrations": {
       "files": [
@@ -680,9 +681,10 @@
         "supabase/migrations/20261215083813_rc19_storage_agency_authorization_defect03.sql",
         "supabase/migrations/20261215110948_rc19_w4_storage_delete_denial_mapping.sql",
         "supabase/migrations/20261216100000_rc19_w4_bulk_staffing_agency_candidates.sql",
-        "supabase/migrations/20261216100001_rc19_brand01_catalog_reconcile.sql"
+        "supabase/migrations/20261216100001_rc19_brand01_catalog_reconcile.sql",
+        "supabase/migrations/20261218085630_rc19_agency_admin_provisioning.sql"
       ],
-      "count": 168
+      "count": 169
     }
   },
   "verification": {
@@ -696,5 +698,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-18T11:13:17+07:00"
+  "synced_at": "2026-12-18T16:04:57+07:00"
 }
