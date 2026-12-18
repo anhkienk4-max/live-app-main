@@ -90,7 +90,7 @@ test('routing mode defaults to database and accepts only the server compatibilit
   )
 })
 
-test('imports derive Agency from Studio while rejecting an invalid explicit source', () => {
+test('imports require an explicit source even when Studio mentions Agency', () => {
   const maps = {
     brands: new Map([['Brand', 'brand-1']]),
     platforms: new Map([['Platform', 'platform-1']]),
@@ -101,8 +101,9 @@ test('imports derive Agency from Studio while rejecting an invalid explicit sour
     Brand: 'Brand', Platform: 'Platform', Studio: 'ADA Agency - Room 1',
   }
   const derived = parseScheduleRows([source], maps)
-  assert.equal(derived.validShifts[0].execution_source, 'agency')
-  assert.doesNotMatch(derived.rows[0].row.warnings.join(' '), /remain unclassified/)
+  assert.equal(derived.validShifts[0].execution_source, null)
+  const explicit = parseScheduleRows([{ ...source, 'Execution Source': 'External' }], maps)
+  assert.equal(explicit.validShifts[0].execution_source, 'agency')
   const invalid = parseScheduleRows([{ ...source, 'Execution Source': 'Vendor' }], maps)
   assert.equal(invalid.invalidRows, 1)
   assert.match(invalid.rows[0].row.errors.join(' '), /must be Internal or External/)
