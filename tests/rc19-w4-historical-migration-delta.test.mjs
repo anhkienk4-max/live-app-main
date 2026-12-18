@@ -14,11 +14,11 @@ test('05.20 lane migration delta preserves prior hashes and pins candidate migra
   assert.equal(manifest.base_inventory.canonical_migration_count, 149)
   assert.equal(manifest.base_inventory.incremental_migration_count, 17)
   assert.equal(manifest.base_inventory.sha256, '122f0b72df7a2063b504fa372c712b0510b1aaf27154e7c5389aaa4d7adedb20')
-  assert.equal(manifest.current_lane_source.canonical_migration_count, 168)
+  assert.equal(manifest.current_lane_source.canonical_migration_count, 169)
   assert.equal(manifest.current_lane_source.duplicate_versions, 0)
   assert.equal(manifest.current_lane_source.delta_migration_count, 16)
-  assert.equal(manifest.current_lane_source.codex_followup_migration_count, 3)
-  assert.equal(manifest.current_lane_source.codex_followup_migrations.length, 3)
+  assert.equal(manifest.current_lane_source.codex_followup_migration_count, 4)
+  assert.equal(manifest.current_lane_source.codex_followup_migrations.length, 4)
   const migrations = readdirSync(resolve(root, 'supabase/migrations')).filter(name => /^\d{14}_.*\.sql$/u.test(name)).sort()
   const versions = migrations.map(name => name.slice(0, 14))
   assert.equal(new Set(versions).size, versions.length, 'DUPLICATE_MIGRATION_VERSION')
@@ -93,6 +93,17 @@ test('05.20 lane migration delta preserves prior hashes and pins candidate migra
       assert.match(sql, /BRAND01_PARTIAL_CATALOG/u)
       assert.match(sql, /BRAND01_CATALOG_MISMATCH/u)
       assert.match(sql, /9f4cdb5a76f9615031aaf8111e91c72f92c344c913776dd988ad9739a71dce50/u)
+    } else if (entry.version === '20261218085630') {
+      assert.equal(entry.file, 'supabase/migrations/20261218085630_rc19_agency_admin_provisioning.sql')
+      assert.deepEqual(entry.dependencies_before, [
+        '20261126130000_rc19_w4_canonical_agency_membership',
+        '20261104085946_rc19_rbac02_account_permission_enforcement',
+      ])
+      const sql = migration.toString('utf8')
+      assert.match(sql, /CREATE FUNCTION public\.rc19_admin_agency_provision\(p_action text, p_input jsonb\)/u)
+      assert.match(sql, /REVOKE ALL ON FUNCTION public\.rc19_admin_agency_provision\(text,jsonb\) FROM PUBLIC, anon, service_role;/u)
+      assert.match(sql, /public\.rbac01_effective_permission\('shifts\.assign_staff'\)/u)
+      assert.doesNotMatch(sql, /^\s*(?:BEGIN|COMMIT);/gmu)
     } else {
       assert.match(migration.toString('utf8'), /^(?:--[^\n]*\n|\s)*BEGIN;/u)
       assert.match(migration.toString('utf8'), /COMMIT;\s*$/u)
@@ -106,7 +117,7 @@ test('historical 161-receipt plan remains pinned while later candidate migration
   const output = execFileSync(process.execPath, ['scripts/verify-rc19-w4-historical-upgrade-inventory.mjs'], { cwd: root, encoding: 'utf8' })
   const result = JSON.parse(output)
   assert.equal(result.expected_ledger_after_forward_if_baseline_unchanged, 161)
-  assert.equal(result.candidate_only_migration_additions, 5)
+  assert.equal(result.candidate_only_migration_additions, 6)
   assert.equal(result.historical_upgrade, 'BLOCKED')
   assert.equal(result.production_authorized, false)
 })
