@@ -73,7 +73,7 @@ import { AdminProxyAttendanceModal } from '@/components/features/attendance/Admi
 import type { ListFilters } from '@/lib/services/operationsPageService'
 import { useTranslation, type Language, type TranslationKey } from '@/lib/i18n'
 import { getCurrentBusinessDate, resolveShiftDateTime } from '@/lib/utils/shiftUtils'
-import { agencyDisplayLabel, executionSourceDisplayLabel } from '@/lib/utils/executionSource'
+import { agencyDisplayLabel, executionSourceDisplayLabel, shiftSourceWarning } from '@/lib/utils/executionSource'
 import { LifecycleActionDialog } from '@/components/ui/lifecycle-action-dialog'
 import { HistoryPagination } from '@/components/ui/history-pagination'
 import { normalizeStaffingDisplayNames } from '@/lib/utils/scheduleImportPreview'
@@ -1235,9 +1235,10 @@ export function ShiftDetailModal({
                         <div>
                           <dt className="text-xs text-muted-foreground">Agency</dt>
                           <dd className="mt-1 font-medium">
-                            {shift.agency_code ? agencyDisplayLabel(shift.agency_code) : fallback}
+                            {shift.execution_source === 'internal' ? (language === 'vi' ? 'Không áp dụng' : 'Not applicable') : shift.agency_code ? agencyDisplayLabel(shift.agency_code) : fallback}
                           </dd>
                         </div>
+                        {shiftSourceWarning(shift, language) && <div className="sm:col-span-2 text-sm text-amber-800 dark:text-amber-300" role="note">{shiftSourceWarning(shift, language)}</div>}
                         <div><dt className="text-xs text-muted-foreground">{t('date')}</dt><dd className="mt-1 font-medium">{safeFormatShiftDate(shift.date, 'EEEE, PP', language, fallback)}</dd></div>
                         <div><dt className="text-xs text-muted-foreground">{t('time')}</dt><dd className="mt-1 font-medium">{shift.start_time || fallback} – {shift.end_time || fallback}{dateTime?.valid && dateTime.crossesMidnight && <span className="mt-1 block text-xs font-semibold text-indigo-700" data-testid="shift-detail-overnight">{t('endsNextDay')}: {safeFormatShiftDate(dateTime.endDate, 'MMM d', language, fallback)}</span>}</dd></div>
                         <div><dt className="text-xs text-muted-foreground">{t('timezone')}</dt><dd className="mt-1 break-all font-medium">{shift.timezone || fallback}</dd></div>

@@ -97,6 +97,17 @@ export function createOperationsCollectionHandler(dependencies: { resolveUser?: 
         if (result.error) throw result.error
         const { rows, registrations, ...metadata } = result.data
         const shifts: Array<ReturnType<typeof shiftFromRow> & { registration_conflict: boolean }> = rows.map((row: Parameters<typeof shiftFromRow>[0]) => ({ ...shiftFromRow(row, 'database'), registration_conflict: row.registration_conflict === true }))
+        // The bounded list RPC omits the canonical Agency ID. Read it under
+        // the same caller's RLS before displaying missing-data warnings.
+        const agencyShiftIds = shifts.filter(shift => shift.execution_source === 'agency').map(shift => shift.id)
+        if (agencyShiftIds.length) {
+          const agencies = await client.from('shifts').select('id,authoritative_agency_id').in('id', agencyShiftIds)
+          if (agencies.error) throw agencies.error
+          const byId = new Map((agencies.data ?? []).map((row: { id: string; authoritative_agency_id: string | null }) => [row.id, row.authoritative_agency_id]))
+          for (const shift of shifts) {
+            if (shift.execution_source === 'agency' && byId.has(shift.id)) shift.authoritative_agency_id = byId.get(shift.id) ?? null
+          }
+        }
         const items = await withShiftStaffingSummaryAndSegments(client, shifts)
         return reply({ ...metadata, items, registrations: registrations.map(registrationFromRow), ...(entity==='live_shifts'?{updates:(metadata.updates??[]).map(dashboardUpdateFromRow)}:{}) })
       }

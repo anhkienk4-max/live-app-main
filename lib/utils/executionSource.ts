@@ -30,6 +30,18 @@ export function executionSourceDisplayLabel(source: ExecutionSource | null | und
   return ''
 }
 
+/** Missing operational data is informational and never grants Agency access. */
+export function shiftSourceWarning(shift: {
+  execution_source?: ExecutionSource | null
+  authoritative_agency_id?: string | null
+}, language: 'en' | 'vi' = 'en'): string | null {
+  if (!shift.execution_source) return language === 'vi' ? 'Cần bổ sung nguồn thực hiện' : 'Execution source required'
+  if (shift.execution_source === 'agency' && !shift.authoritative_agency_id?.trim()) {
+    return language === 'vi' ? 'Cần bổ sung Agency' : 'Agency required'
+  }
+  return null
+}
+
 export function normalizeAgencyCode(value: unknown): AgencyCode | null {
   if (!value) return null
   const text = String(value)

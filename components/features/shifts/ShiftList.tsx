@@ -41,6 +41,7 @@ import { resolveStaffingLabelsForRole } from '@/lib/utils/staffingResolver'
 import { invalidShiftListEntityFilters, readShiftListUrlState, shiftListUrlValues, type ShiftListUrlState } from '@/lib/utils/shiftListUrlState'
 import type { ListPage, ListQuery } from '@/lib/services/operationsPageService'
 import type { ShiftDateWindow } from '@/lib/utils/shiftDateWindow'
+import { shiftSourceWarning } from '@/lib/utils/executionSource'
 
 const statusVariants: Record<string, 'default' | 'secondary' | 'destructive'> = {
   scheduled: 'secondary',
@@ -400,7 +401,8 @@ export function ShiftList() {
       header: t('shiftDetail'),
       accessor: row => {
         const campaign = getCampaignName(row.campaign_id)
-        return <div className="min-w-0"><button className="block max-w-full truncate text-left font-semibold text-slate-900 hover:text-blue-700" title={row.title || row.id} onClick={() => setDetailShift(row)}>{row.title || row.id}</button><div className="mt-1 truncate text-[11px] text-muted-foreground" title={`${row.id}${campaign ? ` · ${campaign}` : ''}`}><span>{row.id.slice(0, 8)}</span>{campaign && <><span aria-hidden="true"> · </span><span>{campaign}</span></>}</div></div>
+        const warning = shiftSourceWarning(row, language)
+        return <div className="min-w-0"><button className="block max-w-full truncate text-left font-semibold text-slate-900 hover:text-blue-700" title={row.title || row.id} onClick={() => setDetailShift(row)}>{row.title || row.id}</button>{warning && <p className="mt-1 text-[11px] font-medium text-amber-800 dark:text-amber-300">{warning}</p>}<div className="mt-1 truncate text-[11px] text-muted-foreground" title={`${row.id}${campaign ? ` · ${campaign}` : ''}`}><span>{row.id.slice(0, 8)}</span>{campaign && <><span aria-hidden="true"> · </span><span>{campaign}</span></>}</div></div>
       },
     },
     {
@@ -683,6 +685,7 @@ export function ShiftList() {
                   </div>
 
                   {/* Middle Line: Date, Time & Campaign */}
+                  {shiftSourceWarning(shift, language) && <p className="text-xs font-medium text-amber-800 dark:text-amber-300">{shiftSourceWarning(shift, language)}</p>}
                   <div className="flex items-center justify-between text-xs text-slate-600 gap-2 pt-1 border-t border-slate-100">
                     <div className="flex items-center gap-1.5 font-medium text-slate-800">
                       <span>{shift.date}</span>

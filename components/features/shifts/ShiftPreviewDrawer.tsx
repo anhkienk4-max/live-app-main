@@ -8,7 +8,7 @@ import { OperationalStatusStrip } from '@/components/ui/operational-status'
 import { OperationalAttention, deriveShiftAttention } from '@/lib/ui/operational-attention'
 import { getShiftRoleCapacities } from '@/lib/services/dataService'
 import { resolveStaffingLabelsForRole } from '@/lib/utils/staffingResolver'
-import { agencyDisplayLabel, executionSourceDisplayLabel } from '@/lib/utils/executionSource'
+import { agencyDisplayLabel, executionSourceDisplayLabel, shiftSourceWarning } from '@/lib/utils/executionSource'
 import { formatShiftTimeRange, getCurrentBusinessDate } from '@/lib/utils/shiftUtils'
 import { useTranslation, type TranslationKey } from '@/lib/i18n'
 import { ExternalLink, Calendar as CalendarIcon, MapPin, Users } from 'lucide-react'
@@ -101,6 +101,7 @@ export function ShiftPreviewDrawer({
               </div>
             )}
             {(shift.agency_code || shift.execution_source) && <p className="text-xs text-muted-foreground">{[agencyDisplayLabel(shift.agency_code), executionSourceDisplayLabel(shift.execution_source, language)].filter(Boolean).join(' · ')}</p>}
+            {shiftSourceWarning(shift, language) && <p className="text-xs font-medium text-amber-800 dark:text-amber-300">{shiftSourceWarning(shift, language)}</p>}
             <section className="space-y-2"><h3 className="flex items-center gap-2 font-semibold"><Users className="h-4 w-4" />{t('staffing')}</h3>{capacities.map(capacity => {
               const labels = resolveStaffingLabelsForRole(shift, shiftRegistrations, users, capacity.role, t).filter(label => !label.isUnassigned)
               return <div key={capacity.role} className="rounded-md border bg-muted/20 p-2 text-xs"><div className="flex justify-between gap-2"><span className="font-medium">{t(capacity.role)}</span><span>{capacity.approved}/{capacity.required}</span></div><p className="mt-1 break-words text-muted-foreground">{labels.map(label => label.isImportedOnly ? `${label.name} (${t('scheduleStaffingName')})` : label.name).join(', ') || (capacity.required ? t('notAssigned') : (language === 'vi' ? 'Không yêu cầu' : 'Not required'))}</p>{capacity.pending > 0 && <p className="text-muted-foreground">{t('pending')}: {capacity.pending}</p>}{capacity.remaining > 0 && <p className="text-amber-800 dark:text-amber-300">{t('needsStaffing')}: {capacity.remaining}</p>}</div>

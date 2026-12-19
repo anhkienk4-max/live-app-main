@@ -37,6 +37,7 @@ const shiftColumns = [
   'brand_id',
   'execution_source',
   'agency_code',
+  'authoritative_agency_id',
   'platform_id',
   'campaign_id',
   'title',
@@ -73,7 +74,7 @@ const shiftColumns = [
 type ShiftSchemaMode = 'database' | 'compat'
 
 function selectedShiftColumns(mode: ShiftSchemaMode): string {
-  return shiftColumns.filter(column => mode === 'database' || !['execution_source', 'agency_code', 'supplemental_fields'].includes(column)).join(',')
+  return shiftColumns.filter(column => mode === 'database' || !['execution_source', 'agency_code', 'authoritative_agency_id', 'supplemental_fields'].includes(column)).join(',')
 }
 
 const SUPABASE_PAGE_SIZE = 1000
@@ -187,6 +188,7 @@ function normalizeTime(value: string | null | undefined): string {
 export function shiftFromRow(row: ShiftRow, mode: ShiftSchemaMode, explicitExecutionSource?: unknown): Shift {
   return {
     id: row.id,
+    authoritative_agency_id: mode === 'database' ? row.authoritative_agency_id ?? null : null,
     date: row.date,
     start_time: normalizeTime(row.start_time),
     end_time: normalizeTime(row.end_time),

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { ShiftStatusBadge } from '@/components/domain/ShiftStatusBadge'
 import { getShiftRoleCapacities } from '@/lib/services/dataService'
 import { resolveStaffingLabelsForRole } from '@/lib/utils/staffingResolver'
-import { agencyDisplayLabel, executionSourceDisplayLabel } from '@/lib/utils/executionSource'
+import { agencyDisplayLabel, executionSourceDisplayLabel, shiftSourceWarning } from '@/lib/utils/executionSource'
 import { BrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import { hasPermission } from '@/lib/permissions'
 import { formatShiftTimeRange } from '@/lib/utils/shiftUtils'
@@ -210,6 +210,7 @@ function CalendarOverflowDialogBody({
                   )}
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">{[shift.date, agency, source].filter(Boolean).join(' · ')}</p>
+                {shiftSourceWarning(shift, language) && <p className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-300">{shiftSourceWarning(shift, language)}</p>}
                 <div className="mt-2 grid gap-2 sm:grid-cols-3 text-xs" data-testid={`overflow-staffing-${shift.id}`}>
                   {capacities.map(capacity => {
                     const labels = resolveStaffingLabelsForRole(shift, shiftRegistrations, users, capacity.role, t).filter(label => !label.isUnassigned)
