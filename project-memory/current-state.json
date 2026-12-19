@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "97804694d0a704b34f1c75866d8f65ecbd8c4ba5",
+    "head": "1880d33f453e5ff3273eb9ac191e8d92adee13aa",
     "origin_main": "7421b944f98ecf0add9cce8b46c6b44c866c1065"
   },
   "hardening": {
@@ -133,9 +133,9 @@
         "lib": 324,
         "scripts": 217,
         "supabase": 205,
-        "tests": 511
+        "tests": 512
       },
-      "total": 1565
+      "total": 1566
     },
     "tests": {
       "files": [
@@ -375,6 +375,7 @@
         "tests/rc19-self-attendance-contract.test.ts",
         "tests/rc19-shift-note-rpc-client.test.ts",
         "tests/rc19-shift-ops-hotfix.test.ts",
+        "tests/rc19-shift-source-warning.test.ts",
         "tests/rc19-staff-accounts-detail.test.ts",
         "tests/rc19-staffing-availability-sql.test.ts",
         "tests/rc19-staffing-candidate-contract.test.ts",
@@ -510,7 +511,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 370
+      "count": 371
     },
     "migrations": {
       "files": [
@@ -700,5 +701,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-19T00:52:45+07:00"
+  "synced_at": "2026-12-19T18:06:45+07:00"
 }
