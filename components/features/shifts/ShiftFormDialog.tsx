@@ -132,6 +132,8 @@ export function ShiftFormDialog({
   const [conflicts, setConflicts] = React.useState<ShiftConflict[]>([])
   const [previewShifts, setPreviewShifts] = React.useState<ShiftDraft[]>([])
   const [segments, setSegments] = React.useState<PlannedStaffingSegmentDraft[]>([])
+  // update_shift persists the parent only. Creation and duplication can still supply segments.
+  const segmentsReadOnly = Boolean(shift) && getAuthMode() === 'supabase'
   const [segmentErrors, setSegmentErrors] = React.useState<Record<number, string>>({})
   const countInputsTouched = React.useRef(false)
   
@@ -571,6 +573,7 @@ export function ShiftFormDialog({
             type="button"
             variant="default"
             size="sm"
+            disabled={segmentsReadOnly}
             onClick={handleAddSegment}
             className="text-xs h-8 bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1"
             data-testid="add-segment-button"
@@ -584,12 +587,14 @@ export function ShiftFormDialog({
       {segments.length === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center text-xs text-slate-500">
           <p className="font-medium text-slate-700">Ca đơn (Một khung giờ toàn ca)</p>
-          <p className="mt-1">
-            Bấm <strong className="text-indigo-600 font-semibold">+ Thêm khung giờ</strong> nếu ca chia làm nhiều phiên (ví dụ K01, K02, K03) với các khung giờ và phân bổ MC/Trợ/Kỹ thuật khác nhau.
-          </p>
+          {!segmentsReadOnly && (
+            <p className="mt-1">
+              Bấm <strong className="text-indigo-600 font-semibold">+ Thêm khung giờ</strong> nếu ca chia làm nhiều phiên (ví dụ K01, K02, K03) với các khung giờ và phân bổ MC/Trợ/Kỹ thuật khác nhau.
+            </p>
+          )}
         </div>
       ) : (
-        <div className="space-y-3">
+        <fieldset disabled={segmentsReadOnly} className="min-w-0 space-y-3" aria-label="Các khung giờ">
           {segments.map((seg) => {
             const segError = segmentErrors[seg.segment_index]
             const segDuration = calculateDuration(seg.start_time, seg.end_time)
@@ -813,16 +818,16 @@ export function ShiftFormDialog({
               </div>
             )
           })}
-        </div>
+        </fieldset>
       )}
 
-      {getAuthMode() === 'supabase' && shift && (
+      {segmentsReadOnly && (
         <div className="rounded border border-blue-200 bg-blue-50/60 p-2.5 text-xs text-blue-900 flex items-start gap-2">
           <AlertCircle className="h-4 w-4 shrink-0 text-blue-600 mt-0.5" />
           <div>
-            <p className="font-semibold">Lưu ý cập nhật khung giờ trên Supabase:</p>
+            <p className="font-semibold">Khung giờ chỉ xem</p>
             <p className="text-blue-800 mt-0.5">
-              Trong môi trường Supabase, thông tin ca chính (giờ ca, phòng, link livestream, ghi chú...) sẽ được lưu an toàn qua update_shift. Thay đổi danh sách khung giờ trên ca đã lưu đang chờ RPC update_shift_segments từ backend Codex C3/C6; các khung giờ hiện có được bảo toàn nguyên trạng.
+              Bạn có thể sửa thông tin ca chính. Biểu mẫu này giữ nguyên các khung giờ của ca đã lưu.
             </p>
           </div>
         </div>
