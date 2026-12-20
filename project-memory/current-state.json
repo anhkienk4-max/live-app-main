@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "bf6ae65554a58192e0afaa530db2cf6ee2a304f2",
+    "head": "31c7ecf2eabc9560f5d1574913b699eecec8997a",
     "origin_main": "7421b944f98ecf0add9cce8b46c6b44c866c1065"
   },
   "hardening": {
@@ -132,10 +132,10 @@
         "components": 204,
         "lib": 324,
         "scripts": 217,
-        "supabase": 206,
-        "tests": 512
+        "supabase": 207,
+        "tests": 513
       },
-      "total": 1567
+      "total": 1569
     },
     "tests": {
       "files": [
@@ -685,9 +685,10 @@
         "supabase/migrations/20261216100001_rc19_brand01_catalog_reconcile.sql",
         "supabase/migrations/20261218085630_rc19_agency_admin_provisioning.sql",
         "supabase/migrations/20261218170000_rc19_internal_agency_scope.sql",
-        "supabase/migrations/20261220120000_rc19_internal_candidate_membership_optional.sql"
+        "supabase/migrations/20261220120000_rc19_internal_candidate_membership_optional.sql",
+        "supabase/migrations/20261220130000_rc19_shift_staffing_segments_update_rpc.sql"
       ],
-      "count": 171
+      "count": 172
     }
   },
   "verification": {
@@ -702,5 +703,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-20T13:57:54+07:00"
+  "synced_at": "2026-12-20T21:11:38+07:00"
 }
