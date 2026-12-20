@@ -11,7 +11,7 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 171,
+    "canonical_migration_count": 172,
     "duplicate_versions": 0,
     "delta_migration_count": 16,
     "delta_migrations": [
@@ -248,7 +248,7 @@
         "acceptance": "Rollback-only local PG17.12 RLS rehearsal passed. The actual 27-case Supabase Storage API matrix and private bucket runtime acceptance remain NOT RUN; no historical upgrade or Production acceptance claimed."
       }
     ],
-    "codex_followup_migration_count": 6,
+    "codex_followup_migration_count": 7,
     "codex_followup_migrations": [
       {
         "version": "20261215110948",
@@ -327,6 +327,19 @@
         ],
         "owner": "Codex 02",
         "reason": "Allow active unclassified ADA-managed staff to register for explicitly internal shifts while preserving Agency membership checks for external shifts"
+      },
+      {
+        "version": "20261220130000",
+        "file": "supabase/migrations/20261220130000_rc19_shift_staffing_segments_update_rpc.sql",
+        "git_blob": "5825e2c8aac15b355b8a68146e4e5cf2216cfae9",
+        "size_bytes": 5227,
+        "sha256": "c5789b63690c72c0b5ebfc450ef78755aa24f511974c1d19b2d940f913427aca",
+        "dependencies_before": [
+          "20261124120000_rc19_w4_import_staffing_integrity",
+          "20261220120000_rc19_internal_candidate_membership_optional"
+        ],
+        "owner": "Codex",
+        "reason": "Adds an authenticated transactional update RPC for staffing segments, reusing the existing guarded replacement helper; isolated rollback regression only, runtime and production apply not run"
       }
     ]
   },

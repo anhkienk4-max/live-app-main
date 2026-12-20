@@ -27,11 +27,12 @@ const IMPORT_CREATE_SHIFT_MIGRATION = readFileSync(resolve(
 ), 'utf8')
 
 type Row = Record<string, unknown>
-type TableName = 'shifts' | 'shift_registrations' | 'schedule_imports'
+type TableName = 'shifts' | 'shift_registrations' | 'schedule_imports' | 'shift_staffing_segments'
 type RpcName =
   | 'create_shift'
   | 'create_shift_with_staffing_segments'
   | 'update_shift'
+  | 'update_shift_with_staffing_segments'
   | 'update_shift_staffing_labels'
   | 'set_shift_registration_lock'
   | 'soft_delete_shift'
@@ -42,6 +43,7 @@ type RpcName =
 interface FakeDatabase {
   shifts: Row[]
   shift_registrations: Row[]
+  shift_staffing_segments: Row[]
 }
 
 interface FakeClientOptions {
@@ -247,6 +249,31 @@ function fakeClient(database: FakeDatabase, options: FakeClientOptions = {}) {
       database.shifts[index] = updated
       return { ...updated }
     },
+    update_shift_with_staffing_segments(args) {
+      const updated = rpcHandlers.update_shift(args)
+      const shiftId = String(args.p_shift_id ?? '')
+      const incoming = Array.isArray(args.p_segments) ? args.p_segments as Array<Record<string, unknown>> : []
+      database.shift_staffing_segments = incoming.map((segment, index) => {
+        const wallTimeToIso = (value: unknown) => {
+          const wallTime = String(value ?? '09:00').slice(0, 5)
+          return new Date(`${String(updated.date)}T${wallTime}:00+07:00`).toISOString()
+        }
+        return {
+          id: `segment-${shiftId}-${index + 1}`,
+          shift_id: shiftId,
+          segment_index: segment.segment_index,
+          start_at: wallTimeToIso(segment.start_time),
+          end_at: wallTimeToIso(segment.end_time),
+          required_host_count: segment.required_host_count,
+          required_support_count: segment.required_support_count,
+          required_technical_count: segment.required_technical_count,
+          planned_host_names: segment.planned_host_names ?? [],
+          planned_support_names: segment.planned_support_names ?? [],
+          planned_technical_names: segment.planned_technical_names ?? [],
+        }
+      })
+      return updated
+    },
     update_shift_staffing_labels(args) {
       const id = String(args.p_shift_id ?? '')
       const index = database.shifts.findIndex(row => row.id === id)
@@ -345,7 +372,7 @@ function fakeClient(database: FakeDatabase, options: FakeClientOptions = {}) {
   return {
     rpcCalls: [] as Array<{ name: string; args: Record<string, unknown> }>,
     from(table: TableName) {
-      if (table === 'shifts' || table === 'shift_registrations') {
+      if (table === 'shifts' || table === 'shift_registrations' || table === 'shift_staffing_segments') {
         return new FakeQuery(database, table, options)
       }
       throw new Error(`Unexpected table ${table}`)
@@ -444,6 +471,7 @@ function database(): FakeDatabase {
       }),
     ],
     shift_registrations: [],
+    shift_staffing_segments: [],
   }
 }
 
@@ -666,6 +694,67 @@ test('Supabase mode update and lock go through the RPCs and update the projectio
 
     const reopened = await shiftService.reopen('shift-1', '1')
     assert.equal(reopened?.registration_locked, false)
+  })
+})
+
+test('Supabase mode persists staffing segment edits atomically and reads them back', async () => {
+  await withEnvironment(async () => {
+    setAuthMode('supabase')
+    const db = database()
+    const client = fakeClient(db)
+    setSupabaseShiftRepositoryForTests(createSupabaseShiftRepository(client))
+    currentUserService.bindAuthenticatedUser(adminUser())
+
+    const segments = [{
+      segment_index: 1,
+      start_time: '09:00',
+      end_time: '11:00',
+      required_host_count: 2,
+      required_support_count: 1,
+      required_technical_count: 0,
+      planned_host_names: ['Host A', 'Host B'],
+      planned_support_names: ['Support A'],
+      planned_technical_names: [],
+    }]
+    const updated = await shiftService.update('shift-1', {
+      title: 'Segmented update',
+      staffing_segments: segments,
+    }, '1')
+
+    const call = client.rpcCalls.find(item => item.name === 'update_shift_with_staffing_segments')
+    assert.ok(call, 'segment updates use the transactional update RPC')
+    assert.deepEqual(call.args.p_segments, segments)
+    assert.equal((call.args.p_patch as Record<string, unknown>).title, 'Segmented update')
+    assert.equal(updated?.staffing_segments?.length, 1)
+    assert.equal(updated?.staffing_segments?.[0]?.required_host_count, 2)
+    assert.equal(db.shift_staffing_segments.length, 1)
+  })
+})
+
+test('Supabase mode can remove every segment only through an explicit empty segment update', async () => {
+  await withEnvironment(async () => {
+    setAuthMode('supabase')
+    const db = database()
+    const client = fakeClient(db)
+    db.shift_staffing_segments.push({
+      id: 'segment-shift-1-1',
+      shift_id: 'shift-1',
+      segment_index: 1,
+      start_at: '2031-08-14T02:00:00.000Z',
+      end_at: '2031-08-14T04:00:00.000Z',
+      required_host_count: 1,
+      required_support_count: 1,
+      required_technical_count: 0,
+      planned_host_names: [], planned_support_names: [], planned_technical_names: [],
+    })
+    setSupabaseShiftRepositoryForTests(createSupabaseShiftRepository(client))
+    currentUserService.bindAuthenticatedUser(adminUser())
+
+    await shiftService.update('shift-1', { staffing_segments: [] }, '1')
+    const call = client.rpcCalls.find(item => item.name === 'update_shift_with_staffing_segments')
+    assert.ok(call)
+    assert.deepEqual(call.args.p_segments, [])
+    assert.equal(db.shift_staffing_segments.filter(row => row.shift_id === 'shift-1').length, 0)
   })
 })
 

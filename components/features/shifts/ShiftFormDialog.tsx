@@ -132,8 +132,8 @@ export function ShiftFormDialog({
   const [conflicts, setConflicts] = React.useState<ShiftConflict[]>([])
   const [previewShifts, setPreviewShifts] = React.useState<ShiftDraft[]>([])
   const [segments, setSegments] = React.useState<PlannedStaffingSegmentDraft[]>([])
-  // update_shift persists the parent only. Creation and duplication can still supply segments.
-  const segmentsReadOnly = Boolean(shift) && getAuthMode() === 'supabase'
+  const [segmentsChanged, setSegmentsChanged] = React.useState(false)
+  const segmentsReadOnly = false
   const [segmentErrors, setSegmentErrors] = React.useState<Record<number, string>>({})
   const countInputsTouched = React.useRef(false)
   
@@ -179,6 +179,7 @@ export function ShiftFormDialog({
     const frame = requestAnimationFrame(() => {
       const usesAuthoritativeDefaults = open && !shift && !duplicateFrom && getAuthMode() === 'supabase'
       if (shift) {
+        setSegmentsChanged(false)
         const rawCode = shift.supplemental_fields?.external_code?.value ?? shift.supplemental_fields?.['Mã ca']?.value ?? ''
         setFormData({
           execution_source: shift.execution_source ?? '',
@@ -208,6 +209,7 @@ export function ShiftFormDialog({
         })
         setSegments(shift.staffing_segments ? JSON.parse(JSON.stringify(shift.staffing_segments)) : [])
       } else if (duplicateFrom) {
+        setSegmentsChanged(false)
         setFormData({
           execution_source: duplicateFrom.execution_source ?? '',
           agency_code: duplicateFrom.agency_code ?? '',
@@ -236,6 +238,7 @@ export function ShiftFormDialog({
         })
         setSegments(duplicateFrom.staffing_segments ? JSON.parse(JSON.stringify(duplicateFrom.staffing_segments)) : [])
       } else {
+        setSegmentsChanged(false)
         countInputsTouched.current = false
         setFormData({
           execution_source: '',
@@ -355,6 +358,7 @@ export function ShiftFormDialog({
 
   const handleAddSegment = () => {
     setDirty(true)
+    setSegmentsChanged(true)
     setSegments(prev => {
       const nextIndex = (prev.length > 0 ? Math.max(...prev.map(s => s.segment_index)) : 0) + 1
       let startTime = formData.start_time || '10:00'
@@ -381,6 +385,7 @@ export function ShiftFormDialog({
 
   const handleUpdateSegment = (segmentIndex: number, patch: Partial<PlannedStaffingSegmentDraft>) => {
     setDirty(true)
+    setSegmentsChanged(true)
     setSegments(prev => prev.map(s => s.segment_index === segmentIndex ? { ...s, ...patch } : s))
     setSegmentErrors(prev => {
       const next = { ...prev }
@@ -391,6 +396,7 @@ export function ShiftFormDialog({
 
   const handleRemoveSegment = (segmentIndex: number) => {
     setDirty(true)
+    setSegmentsChanged(true)
     setSegments(prev => prev.filter(s => s.segment_index !== segmentIndex))
     setSegmentErrors(prev => {
       const next = { ...prev }
@@ -509,7 +515,7 @@ export function ShiftFormDialog({
           execution_source: formData.execution_source || undefined,
           agency_code: formData.agency_code || undefined,
           version: shift.version,
-          staffing_segments: segments.length > 0 ? segments : undefined,
+          staffing_segments: segmentsChanged ? segments : undefined,
         })
         if (!updatedShift) throw new Error('Shift was not found.')
         toast({ title: 'Success', description: 'Shift updated', variant: 'success' })

@@ -14,11 +14,11 @@ test('05.20 lane migration delta preserves prior hashes and pins candidate migra
   assert.equal(manifest.base_inventory.canonical_migration_count, 149)
   assert.equal(manifest.base_inventory.incremental_migration_count, 17)
   assert.equal(manifest.base_inventory.sha256, '122f0b72df7a2063b504fa372c712b0510b1aaf27154e7c5389aaa4d7adedb20')
-  assert.equal(manifest.current_lane_source.canonical_migration_count, 171)
+  assert.equal(manifest.current_lane_source.canonical_migration_count, 172)
   assert.equal(manifest.current_lane_source.duplicate_versions, 0)
   assert.equal(manifest.current_lane_source.delta_migration_count, 16)
-  assert.equal(manifest.current_lane_source.codex_followup_migration_count, 6)
-  assert.equal(manifest.current_lane_source.codex_followup_migrations.length, 6)
+  assert.equal(manifest.current_lane_source.codex_followup_migration_count, 7)
+  assert.equal(manifest.current_lane_source.codex_followup_migrations.length, 7)
   const migrations = readdirSync(resolve(root, 'supabase/migrations')).filter(name => /^\d{14}_.*\.sql$/u.test(name)).sort()
   const versions = migrations.map(name => name.slice(0, 14))
   assert.equal(new Set(versions).size, versions.length, 'DUPLICATE_MIGRATION_VERSION')
@@ -110,6 +110,18 @@ test('05.20 lane migration delta preserves prior hashes and pins candidate migra
       assert.match(sql, /STAFF_SOURCE_ADMIN_REQUIRED/u)
       assert.match(sql, /shifts_authoritative_agency_source_check/u)
       assert.doesNotMatch(sql, /^\s*(?:BEGIN|COMMIT);/gmu)
+    } else if (entry.version === '20261220130000') {
+      const sql = migration.toString('utf8')
+      assert.deepEqual(entry.dependencies_before, [
+        '20261124120000_rc19_w4_import_staffing_integrity',
+        '20261220120000_rc19_internal_candidate_membership_optional',
+      ])
+      assert.match(sql, /CREATE OR REPLACE FUNCTION public\.update_shift_with_staffing_segments/u)
+      assert.match(sql, /private\.c511_replace_shift_segments/u)
+      assert.match(sql, /private\.assert_shift_staffing_consistent/u)
+      assert.match(sql, /SET search_path = ''/u)
+      assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.update_shift_with_staffing_segments[\s\S]*TO authenticated/u)
+      assert.match(sql, /CREATE TRIGGER audit_shift_staffing_segments_change/u)
     } else {
       assert.match(migration.toString('utf8'), /^(?:--[^\n]*\n|\s)*BEGIN;/u)
       assert.match(migration.toString('utf8'), /COMMIT;\s*$/u)
@@ -123,7 +135,7 @@ test('historical 161-receipt plan remains pinned while later candidate migration
   const output = execFileSync(process.execPath, ['scripts/verify-rc19-w4-historical-upgrade-inventory.mjs'], { cwd: root, encoding: 'utf8' })
   const result = JSON.parse(output)
   assert.equal(result.expected_ledger_after_forward_if_baseline_unchanged, 161)
-  assert.equal(result.candidate_only_migration_additions, 8)
+  assert.equal(result.candidate_only_migration_additions, 9)
   assert.equal(result.historical_upgrade, 'BLOCKED')
   assert.equal(result.production_authorized, false)
 })

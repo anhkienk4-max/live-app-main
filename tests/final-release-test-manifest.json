@@ -237,6 +237,7 @@
     "tests/rc19-sg-forward-local.test.mjs",
     "tests/rc19-shift-note-rpc-client.test.ts",
     "tests/rc19-shift-ops-hotfix.test.ts",
+    "tests/rc19-shift-segment-update-rpc.test.mjs",
     "tests/rc19-shift-source-warning.test.ts",
     "tests/rc19-staff-accounts-detail.test.ts",
     "tests/rc19-staffing-availability-sql.test.ts",

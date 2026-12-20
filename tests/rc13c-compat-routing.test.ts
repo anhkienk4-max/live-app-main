@@ -240,11 +240,16 @@ test('compat shift reads and writes omit execution_source while retaining in-mem
     updated_at: '2026-10-01T00:00:00Z', version: 1,
   }
   const client = {
-    from() {
+    from(table: string) {
       const query = {
         select(columns: string) { selects.push(columns); return query },
         eq() { return query },
+        in() { return query },
+        order() { return query },
         maybeSingle: async () => ({ data: base, error: null }),
+        then(resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) {
+          return Promise.resolve({ data: table === 'shift_staffing_segments' ? [] : [base], error: null }).then(resolve, reject)
+        },
       }
       return query
     },
