@@ -11,7 +11,7 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 170,
+    "canonical_migration_count": 171,
     "duplicate_versions": 0,
     "delta_migration_count": 16,
     "delta_migrations": [
@@ -248,7 +248,7 @@
         "acceptance": "Rollback-only local PG17.12 RLS rehearsal passed. The actual 27-case Supabase Storage API matrix and private bucket runtime acceptance remain NOT RUN; no historical upgrade or Production acceptance claimed."
       }
     ],
-    "codex_followup_migration_count": 5,
+    "codex_followup_migration_count": 6,
     "codex_followup_migrations": [
       {
         "version": "20261215110948",
@@ -315,6 +315,18 @@
         ],
         "owner": "Codex 02",
         "reason": "Scoped Internal and external Agency authorization with audited staff source; unresolved records remain fail-closed"
+      },
+      {
+        "version": "20261220120000",
+        "file": "supabase/migrations/20261220120000_rc19_internal_candidate_membership_optional.sql",
+        "git_blob": "ddeb732f73ade792be319c9efe1d3077bcc63ac2",
+        "size_bytes": 1888,
+        "sha256": "ddf646f33450e3f1d8afd9017e4283f29b05228aa11f77a957eb213a365551ea",
+        "dependencies_before": [
+          "20261218170000_rc19_internal_agency_scope"
+        ],
+        "owner": "Codex 02",
+        "reason": "Allow active unclassified ADA-managed staff to register for explicitly internal shifts while preserving Agency membership checks for external shifts"
       }
     ]
   },
