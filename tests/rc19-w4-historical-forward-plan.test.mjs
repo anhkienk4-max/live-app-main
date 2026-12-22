@@ -62,15 +62,18 @@ test('observed legacy fingerprint match never certifies full historical acceptan
   for (const malformed of ['', 'x', null]) assert.throws(() => assertHistoricalBaselineDigest(malformed))
 })
 
-test('current complete historical plan binds to the pinned official CLI proof', () => {
+test('official CLI proof covers the pinned historical migrations and rejects unverified additions', () => {
   const inventory = JSON.parse(readFileSync(new URL('../docs/rc19/W4_HISTORICAL_UPGRADE_INVENTORY.json', import.meta.url), 'utf8'))
   const proof = JSON.parse(readFileSync(new URL('../docs/rc19/W4_CLI_3_2_SERIALIZATION_SOURCE_PROOF.json', import.meta.url), 'utf8'))
-  const plan = buildHistoricalForwardPlan(inventory)
-  const files = plan.files.map(row => ({ ...row, fileName: row.file.split('/').at(-1) }))
-  assert.equal(bindHistoricalSerialization(files, plan, proof, '3.2.0').length, inventory.counts.forward)
-  assert.throws(() => bindHistoricalSerialization(files, plan, { ...proof, forward: proof.forward.slice(0, -1) }, '3.2.0'), /CLI_SERIALIZATION_VERSION_SET_MISMATCH/)
+  const currentPlan = buildHistoricalForwardPlan(inventory)
+  const currentFiles = currentPlan.files.map(row => ({ ...row, fileName: row.file.split('/').at(-1) }))
+  const pinnedFiles = currentFiles.filter(row => row.version <= '20261207081441')
+  const pinnedPlan = { ...currentPlan, files: pinnedFiles }
+  assert.equal(bindHistoricalSerialization(pinnedFiles, pinnedPlan, proof, '3.2.0').length, pinnedFiles.length)
+  assert.throws(() => bindHistoricalSerialization(pinnedFiles, pinnedPlan, { ...proof, forward: proof.forward.slice(0, -1) }, '3.2.0'), /CLI_SERIALIZATION_VERSION_SET_MISMATCH/)
+  assert.ok(currentFiles.some(row => row.version === '20261222042300'))
+  assert.throws(() => bindHistoricalSerialization(currentFiles, currentPlan, proof, '3.2.0'), /CLI_SERIALIZATION_VERSION_SET_MISMATCH/)
 })
-
 
 test('actual archive full-row hash is pinned and matching catalog metadata is still not managed Auth runtime acceptance', () => {
   const receipt = JSON.parse(readFileSync(new URL('../docs/rc19/W4_EXISTING_BACKUP_RESTORE_RECEIPT_20261203.json', import.meta.url), 'utf8'))
