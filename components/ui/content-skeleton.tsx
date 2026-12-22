@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
  */
 export function ContentSkeleton() {
   return (
-    <div className="space-y-6 p-6" data-testid="content-skeleton">
+    <div className="space-y-6 p-6" data-testid="content-skeleton" data-route-loading="true">
       <div className="grid gap-4 sm:grid-cols-4">
         {Array.from({ length: 4 }).map((_, index) => (
           <Skeleton key={`stat-${index}`} className="h-24" />

@@ -22,6 +22,8 @@ import { ContentSkeleton } from '@/components/ui/content-skeleton'
 import { HistoryPagination } from '@/components/ui/history-pagination'
 import { PageLoadError } from '@/components/ui/page-load-error'
 import { usePagedList } from '@/lib/hooks/usePagedList'
+import { withReadDeadline } from '@/lib/services/boundedReadQueue'
+import { exactReviewSegment, reviewAssignmentLabel, reviewSegmentCapacity } from '@/lib/utils/registrationReview'
 import { RegistrationApproveDialog } from './RegistrationApproveDialog'
 import { RegistrationRejectDialog } from './RegistrationRejectDialog'
 import { RegistrationAuditHistoryDialog } from './RegistrationAuditHistoryDialog'
@@ -68,8 +70,7 @@ export function RegistrationReviewWorkspace() {
 
   // Concurrency & Dialogs
   const [concurrencyError, setConcurrencyError] = React.useState<string | null>(null)
-  const [approveDialogOpen, setApproveDialogOpen] = React.useState(false)
-  const [rejectDialogOpen, setRejectDialogOpen] = React.useState(false)
+  const [decision, setDecision] = React.useState<{ key: string; kind: 'approve' | 'reject' } | null>(null)
   const [auditDialogOpen, setAuditDialogOpen] = React.useState(false)
 
   // Permission
@@ -99,22 +100,34 @@ export function RegistrationReviewWorkspace() {
   const activeShift = activeReg ? shiftMap.get(activeReg.shift_id) : undefined
   const activeBrand = activeShift?.brand_id ? brandMap.get(activeShift.brand_id) : undefined
   const activePlatform = activeShift?.platform_id ? platformMap.get(activeShift.platform_id) : undefined
-  const activeCapacity = activeShift && activeReg && capacities[activeShift.id]
+  const parentCapacity = activeShift && activeReg && !activeReg.staffing_segment_id && capacities[activeShift.id]
     ? capacities[activeShift.id][activeReg.operational_role]
     : undefined
 
   const activeRegId = activeReg?.id
-  const contextKey = activeRegId && currentUser ? currentUser.id + ':' + (currentUser.system_permission ?? currentUser.role) + ':' + activeRegId + ':' + contextRevision : ''
-  const [context, setContext] = React.useState<{ key: string; registrations: ShiftRegistration[]; shifts: typeof shifts } | null>(null)
+  const activeShiftId = activeReg?.shift_id
+  const contextKey = activeRegId && currentUser ? currentUser.id + ':' + (currentUser.system_permission ?? currentUser.role) + ':' + activeRegId + ':' + (activeReg?.version ?? '') + ':' + contextRevision : ''
+  const [context, setContext] = React.useState<{ key: string; registrations: ShiftRegistration[]; shifts: typeof shifts; targetRows: ShiftRegistration[] } | null>(null)
   const [contextError, setContextError] = React.useState<{ key: string; error: unknown } | null>(null)
   React.useEffect(() => {
-    if (!activeRegId || !contextKey) return
+    if (!activeRegId || !activeShiftId || !contextKey || !canReview) return
     const controller = new AbortController()
-    void shiftRegistrationService.getReviewContext(activeRegId, controller.signal).then(value => {
-      if (!controller.signal.aborted) setContext({ key: contextKey, ...value })
+    void withReadDeadline(signal => Promise.all([
+      shiftRegistrationService.getReviewContext(activeRegId, signal),
+      shiftRegistrationService.getForShift(activeShiftId),
+    ]), 30_000, controller.signal).then(([value, targetRows]) => {
+      if (!controller.signal.aborted) setContext({ key: contextKey, ...value, targetRows })
     }).catch(error => { if (!controller.signal.aborted) setContextError({ key: contextKey, error }) })
     return () => controller.abort()
-  }, [activeRegId, contextKey])
+  }, [activeRegId, activeShiftId, contextKey, canReview])
+  const verifiedContext = context?.key === contextKey ? context : null
+  const currentRow = verifiedContext?.targetRows.find(row => row.id === activeRegId)
+  const targetMatches = Boolean(activeReg && currentRow && currentRow.shift_id === activeReg.shift_id && currentRow.staffing_segment_id === activeReg.staffing_segment_id && currentRow.operational_role === activeReg.operational_role && currentRow.user_id === activeReg.user_id && currentRow.version === activeReg.version && currentRow.status === 'pending')
+  const activeCapacity = activeReg?.staffing_segment_id
+    ? verifiedContext && activeReg ? reviewSegmentCapacity(activeShift, activeReg, verifiedContext.targetRows) : undefined
+    : parentCapacity
+  const decisionReady = Boolean(canReview && activeShift && targetMatches && activeCapacity && (!activeReg?.staffing_segment_id || exactReviewSegment(activeShift, activeReg)))
+  const decisionOpen = decisionReady && decision?.key === contextKey
 
   if (list.error) return <div data-route-readiness="error"><PageLoadError error={list.error} onRetry={() => void loadData()} /></div>
   if (loading) {
@@ -214,11 +227,11 @@ export function RegistrationReviewWorkspace() {
             </div>
 
             {/* Status Tabs */}
-            <div className="flex rounded-md border border-slate-200 bg-slate-100 p-0.5 text-xs">
+            <div className="flex flex-wrap rounded-md border border-slate-200 bg-slate-100 p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setStatusFilter('all')}
-                className={`rounded px-2.5 py-1 font-medium transition-colors ${
+                className={`min-h-11 rounded px-2.5 py-1 font-medium transition-colors ${
                   statusFilter === 'all'
                     ? 'bg-blue-600 text-white shadow-2xs font-semibold'
                     : 'text-slate-600 hover:text-slate-900'
@@ -229,7 +242,7 @@ export function RegistrationReviewWorkspace() {
               <button
                 type="button"
                 onClick={() => setStatusFilter('pending')}
-                className={`rounded px-2.5 py-1 font-medium transition-colors ${
+                className={`min-h-11 rounded px-2.5 py-1 font-medium transition-colors ${
                   statusFilter === 'pending'
                     ? 'bg-blue-600 text-white shadow-2xs font-semibold'
                     : 'text-slate-600 hover:text-slate-900'
@@ -240,7 +253,7 @@ export function RegistrationReviewWorkspace() {
               <button
                 type="button"
                 onClick={() => setStatusFilter('approved')}
-                className={`rounded px-2.5 py-1 font-medium transition-colors ${
+                className={`min-h-11 rounded px-2.5 py-1 font-medium transition-colors ${
                   statusFilter === 'approved'
                     ? 'bg-blue-600 text-white shadow-2xs font-semibold'
                     : 'text-slate-600 hover:text-slate-900'
@@ -251,7 +264,7 @@ export function RegistrationReviewWorkspace() {
               <button
                 type="button"
                 onClick={() => setStatusFilter('rejected')}
-                className={`rounded px-2.5 py-1 font-medium transition-colors ${
+                className={`min-h-11 rounded px-2.5 py-1 font-medium transition-colors ${
                   statusFilter === 'rejected'
                     ? 'bg-blue-600 text-white shadow-2xs font-semibold'
                     : 'text-slate-600 hover:text-slate-900'
@@ -262,7 +275,7 @@ export function RegistrationReviewWorkspace() {
               <button
                 type="button"
                 onClick={() => setStatusFilter('cancelled')}
-                className={`rounded px-2.5 py-1 font-medium transition-colors ${
+                className={`min-h-11 rounded px-2.5 py-1 font-medium transition-colors ${
                   statusFilter === 'cancelled'
                     ? 'bg-blue-600 text-white shadow-2xs font-semibold'
                     : 'text-slate-600 hover:text-slate-900'
@@ -306,7 +319,7 @@ export function RegistrationReviewWorkspace() {
 
           {/* Quick Actions */}
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <Link href="/calendar?tab=mine">
+            <Link href="/calendar?tab=open">
               <Button variant="outline" size="sm" className="h-8 text-xs bg-white">
                 <UserPlus className="h-3.5 w-3.5 mr-1.5 text-blue-600" />
                 <span>Tự đăng ký (Member)</span>
@@ -391,7 +404,9 @@ export function RegistrationReviewWorkspace() {
                   const shift = shiftMap.get(reg.shift_id)
                   const brand = shift?.brand_id ? brandMap.get(shift.brand_id) : undefined
                   const platform = shift?.platform_id ? platformMap.get(shift.platform_id) : undefined
-                  const cap = shift && capacities[shift.id] ? capacities[shift.id][reg.operational_role] : undefined
+                  const cap = reg.staffing_segment_id
+                    ? verifiedContext && activeReg?.shift_id === reg.shift_id ? reviewSegmentCapacity(shift, reg, verifiedContext.targetRows) : undefined
+                    : shift && capacities[shift.id] ? capacities[shift.id][reg.operational_role] : undefined
                   const userName = user?.full_name || reg.imported_name || reg.user_id
                   const isApproved = reg.status === 'approved' || reg.status === 'manually_assigned'
                   const initials = userName
@@ -469,7 +484,7 @@ export function RegistrationReviewWorkspace() {
                         </div>
                         {shift && (
                           <div className="text-[10px] text-slate-500">
-                            {shift.date} · {shift.start_time} – {shift.end_time}
+                            {reviewAssignmentLabel(shift, reg)}
                           </div>
                         )}
                       </td>
@@ -483,7 +498,7 @@ export function RegistrationReviewWorkspace() {
                             {cap.approved}/{cap.required}
                           </span>
                         ) : (
-                          <span className="text-slate-400 text-[10px]">—</span>
+                          <span className="text-slate-400 text-[10px]">{reg.staffing_segment_id ? 'Mở chi tiết' : '—'}</span>
                         )}
                       </td>
 
@@ -513,7 +528,7 @@ export function RegistrationReviewWorkspace() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-7 text-[11px] px-2"
+                          className="min-h-11 text-[11px] px-2"
                           onClick={(e) => {
                             e.stopPropagation()
                             setSelectedRegId(reg.id)
@@ -539,6 +554,8 @@ export function RegistrationReviewWorkspace() {
             showMobileDetail ? 'block absolute inset-0 z-20 lg:relative lg:inset-auto' : 'hidden lg:block'
           }`}>
             {contextError?.key === contextKey ? <PageLoadError error={contextError.error} onRetry={() => setContextRevision(value => value + 1)} /> : context?.key !== contextKey ? <ContentSkeleton /> :
+            <>
+            {activeReg.status === 'pending' && !decisionReady && <div role="alert" className="p-3 text-xs text-muted-foreground">Chưa xác minh được đơn hoặc khung ca. <Button size="sm" variant="outline" onClick={() => void loadData()}>Tải lại dữ liệu</Button></div>}
             <RegistrationRequestDetailPanel
               registration={activeReg}
               applicant={activeApplicant}
@@ -548,19 +565,19 @@ export function RegistrationReviewWorkspace() {
               capacity={activeCapacity}
               allUserRegistrations={context.registrations}
               allShifts={context.shifts}
-              canReview={canReview}
-              onOpenApprove={() => setApproveDialogOpen(true)}
-              onOpenReject={() => setRejectDialogOpen(true)}
+              canReview={decisionReady}
+              onOpenApprove={() => { if (decisionReady) setDecision({ key: contextKey, kind: 'approve' }) }}
+              onOpenReject={() => { if (decisionReady) setDecision({ key: contextKey, kind: 'reject' }) }}
               onCloseMobile={() => setShowMobileDetail(false)}
-            />}
+            /></>}
           </div>
         )}
       </div>
 
       {/* 5. MODAL DIALOGS */}
       <RegistrationApproveDialog
-        open={approveDialogOpen}
-        onOpenChange={setApproveDialogOpen}
+        open={decisionOpen && decision?.kind === 'approve'}
+        onOpenChange={open => { if (!open) setDecision(null) }}
         registration={activeReg}
         applicant={activeApplicant}
         shift={activeShift}
@@ -574,8 +591,8 @@ export function RegistrationReviewWorkspace() {
       />
 
       <RegistrationRejectDialog
-        open={rejectDialogOpen}
-        onOpenChange={setRejectDialogOpen}
+        open={decisionOpen && decision?.kind === 'reject'}
+        onOpenChange={open => { if (!open) setDecision(null) }}
         registration={activeReg}
         applicant={activeApplicant}
         shift={activeShift}

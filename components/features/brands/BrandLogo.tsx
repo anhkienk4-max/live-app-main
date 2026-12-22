@@ -5,13 +5,7 @@ import Image from 'next/image'
 import type { Brand } from '@/lib/types/database.types'
 
 function safeLogoUrl(value?: string): value is string {
-  if (!value) return false
-  try {
-    const url = new URL(value)
-    return url.protocol === 'https:' || url.protocol === 'http:'
-  } catch {
-    return false
-  }
+  return /^\/brand-assets\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(?:png|webp|jpg|jpeg|svg)$/i.test(value ?? '')
 }
 
 export function BrandLogo({ brandId, brandName, logoUrl, size = 40, className = '' }: {
@@ -60,7 +54,7 @@ export function brandAccent(brandId: string, brand?: Pick<Brand, 'color'>): stri
 }
 
 export function shiftBrandStyle(brandId: string, brand?: Pick<Brand, 'color'>): CSSProperties {
-  return { borderInlineStart: '3px solid ' + brandAccent(brandId, brand) }
+  return { borderInlineStart: `3px solid color-mix(in srgb, ${brandAccent(brandId, brand)} 42%, var(--border))` }
 }
 
 export function ShiftBrandLogo({ brandId, brand, size = 24 }: { brandId: string; brand?: Brand; size?: number }) {

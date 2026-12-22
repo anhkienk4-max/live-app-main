@@ -1,0 +1,1789 @@
+{
+  "schema": "rc19-singapore-prospective-baseline/v1",
+  "status": "INITIAL_CAPTURE_PENDING_INDEPENDENT_REVIEW",
+  "captured_at_utc": "2026-12-15T14:33:58Z",
+  "evidence": {
+    "environment": "PRODUCTION_READ_ONLY",
+    "target_project_ref": "eabriaizfbxilgtmtrca",
+    "region": "ap-southeast-1",
+    "database": "postgres",
+    "connection_role": "postgres",
+    "transaction_read_only": true,
+    "postgres_version_num": 170012,
+    "connection_resolution": "Existing WSL pgpass entry uniquely matched postgres.eabriaizfbxilgtmtrca; TLS required; no secret emitted.",
+    "writes_performed": false
+  },
+  "source_authority": {
+    "status": "SINGAPORE_OPERATIONAL_AUTHORITY_PER_OWNER_DECISION",
+    "owner_decision_comment": "https://github.com/anhkienk4-max/live-app-main/issues/80#issuecomment-7732568965",
+    "first_production_serving_timestamp": "NOT_VERIFIED",
+    "seoul_comparison": "NOT_VERIFIED",
+    "seoul_comparison_reason": "Current saved Seoul pooler entry returned ENOTFOUND in prior verified attempt; no host guessing or project reactivation.",
+    "authoritative_data_reconciliation": "PENDING"
+  },
+  "historical_acceptance": {
+    "original_97_name_pk_manifest": "NOT_RECOVERED",
+    "historical_parity": "NOT_PROVEN",
+    "this_artifact_is_historical_evidence": false
+  },
+  "inventory": {
+    "application_table_count": 96,
+    "application_relation_inventory_count": 96,
+    "relations": [
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "account_request_rate_limits",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rbac01_role_default_events",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": true
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rbac01_role_default_versions",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": true
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rbac02_account_permission_versions",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": true
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rbac_permission_catalog",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": true
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rbac_runtime_gate",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": true
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_agencies",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_agency_membership_events",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_business_user_agency_memberships",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_incident_replacement_requests",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_report_external_summaries",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_report_external_summary_events",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_report_external_summary_idempotency",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_report_revision_idempotency",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_report_revision_sources",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_shift_note_idempotency",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_staff_incidents",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_standalone_incident_notes",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_standalone_incident_requests",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_standalone_incident_revisions",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_swap_operation_receipts",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_w4_kao_repair_receipts",
+        "owner": "postgres",
+        "schema": "private",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "account_requests",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "attendance_photo_drive_folders",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "audit_log_reviews",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "audit_logs",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "brand01_campaign_product_skus",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "brand01_campaign_schemes",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "brand01_catalog_audit_events",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "brand01_knowledge_reviews",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "brand01_product_brands",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "brand01_product_knowledge_versions",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "brand01_product_platform_skus",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "brand01_product_resource_links",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "brand01_product_skus",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "brand01_products",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "brand01_user_brand_access",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "brands",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "business_users",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "campaigns",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "dashboard_updates",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "live_report_images",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "media_publish_sessions",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "media_stream_routes",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "media_viewer_grants",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "notifications",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "operational_files",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "operational_schedule_source_files",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "operational_storage_domain_folders",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "operational_storage_drive_probe_rate_limits",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "operational_storage_drive_probe_runs",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "operational_storage_folder_locks",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "operational_storage_routes",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "platforms",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_leader_brand_scope_events",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_leader_brand_scopes",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_report_artifact_deletion_events",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_report_artifact_deletions",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_report_export_audit",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "rc19_shift_assignment_replacements",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "report_images",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "report_revisions",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "reports",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "schedule_import_batch_rows",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "schedule_import_batches",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "self_attendance_events",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "self_attendance_photo_evidence",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "self_attendance_photo_evidence_revisions",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "self_attendance_photo_review_events",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "shift_operational_note_revisions",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "shift_operational_notes",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "shift_registrations",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "shift_staffing_segments",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "shifts",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "storage_resource_audit_events",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "storage_resource_edit_grants",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "storage_resource_scopes",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "storage_resource_user_grants",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "storage_resources",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "stored_files",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "swap_requests",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "system_settings",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "workforce_actual_segments",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "workforce_attendance_import_batches",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "workforce_attendance_import_rows",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "workforce_cancellation_compensation_cases",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "workforce_cancellation_compensation_events",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "workforce_overtime_request_events",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "workforce_overtime_requests",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "workforce_payroll_adjustments",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "workforce_payroll_audit",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "workforce_payroll_lines",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "workforce_payroll_periods",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "workforce_payroll_segment_decision_events",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "workforce_payroll_segment_decisions",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "kind": "r",
+        "name": "workforce_rate_cards",
+        "owner": "postgres",
+        "schema": "public",
+        "force_rls": false
+      }
+    ],
+    "ordered_primary_key_contract_count": 96,
+    "ordered_primary_keys": [
+      {
+        "schema": "private",
+        "columns": [
+          "request_key"
+        ],
+        "relation": "account_request_rate_limits"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "id"
+        ],
+        "relation": "rbac01_role_default_events"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "id"
+        ],
+        "relation": "rbac01_role_default_versions"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "id"
+        ],
+        "relation": "rbac02_account_permission_versions"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "permission"
+        ],
+        "relation": "rbac_permission_catalog"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "id"
+        ],
+        "relation": "rbac_runtime_gate"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "id"
+        ],
+        "relation": "rc19_agencies"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "id"
+        ],
+        "relation": "rc19_agency_membership_events"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "id"
+        ],
+        "relation": "rc19_business_user_agency_memberships"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "actor_id",
+          "idempotency_key"
+        ],
+        "relation": "rc19_incident_replacement_requests"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "id"
+        ],
+        "relation": "rc19_report_external_summaries"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "id"
+        ],
+        "relation": "rc19_report_external_summary_events"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "actor_id",
+          "idempotency_key"
+        ],
+        "relation": "rc19_report_external_summary_idempotency"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "actor_id",
+          "idempotency_key"
+        ],
+        "relation": "rc19_report_revision_idempotency"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "report_revision_id"
+        ],
+        "relation": "rc19_report_revision_sources"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "actor_id",
+          "idempotency_key"
+        ],
+        "relation": "rc19_shift_note_idempotency"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "id"
+        ],
+        "relation": "rc19_staff_incidents"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "incident_id"
+        ],
+        "relation": "rc19_standalone_incident_notes"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "actor_id",
+          "idempotency_key"
+        ],
+        "relation": "rc19_standalone_incident_requests"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "incident_id",
+          "version"
+        ],
+        "relation": "rc19_standalone_incident_revisions"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "actor_id",
+          "idempotency_key"
+        ],
+        "relation": "rc19_swap_operation_receipts"
+      },
+      {
+        "schema": "private",
+        "columns": [
+          "id"
+        ],
+        "relation": "rc19_w4_kao_repair_receipts"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "account_requests"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "shift_id",
+          "event_kind",
+          "operational_role"
+        ],
+        "relation": "attendance_photo_drive_folders"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "audit_id"
+        ],
+        "relation": "audit_log_reviews"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "audit_logs"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "campaign_id",
+          "sku_id"
+        ],
+        "relation": "brand01_campaign_product_skus"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "brand01_campaign_schemes"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "brand01_catalog_audit_events"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "brand01_knowledge_reviews"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "product_id",
+          "brand_id"
+        ],
+        "relation": "brand01_product_brands"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "brand01_product_knowledge_versions"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "sku_id",
+          "platform_id"
+        ],
+        "relation": "brand01_product_platform_skus"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "brand01_product_resource_links"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "brand01_product_skus"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "brand01_products"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "grant_id"
+        ],
+        "relation": "brand01_user_brand_access"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "brands"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "business_users"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "campaigns"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "dashboard_updates"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "live_report_images"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "media_publish_sessions"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "media_stream_routes"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "media_viewer_grants"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "notifications"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "operational_files"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "operational_schedule_source_files"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "folder_path"
+        ],
+        "relation": "operational_storage_domain_folders"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "actor_auth_user_id"
+        ],
+        "relation": "operational_storage_drive_probe_rate_limits"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "operational_storage_drive_probe_runs"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "lock_key"
+        ],
+        "relation": "operational_storage_folder_locks"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "operational_storage_routes"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "platforms"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "rc19_leader_brand_scope_events"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "rc19_leader_brand_scopes"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "rc19_report_artifact_deletion_events"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "operation_id"
+        ],
+        "relation": "rc19_report_artifact_deletions"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "rc19_report_export_audit"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "rc19_shift_assignment_replacements"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "report_images"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "report_revisions"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "reports"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "schedule_import_batch_rows"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "schedule_import_batches"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "self_attendance_events"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "self_attendance_photo_evidence"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "self_attendance_photo_evidence_revisions"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "self_attendance_photo_review_events"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "shift_operational_note_revisions"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "shift_operational_notes"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "shift_registrations"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "shift_staffing_segments"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "shifts"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "storage_resource_audit_events"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "resource_id",
+          "user_id"
+        ],
+        "relation": "storage_resource_edit_grants"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "storage_resource_scopes"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "resource_id",
+          "user_id"
+        ],
+        "relation": "storage_resource_user_grants"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "storage_resources"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "stored_files"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "swap_requests"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "system_settings"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "workforce_actual_segments"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "workforce_attendance_import_batches"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "workforce_attendance_import_rows"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "workforce_cancellation_compensation_cases"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "workforce_cancellation_compensation_events"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "workforce_overtime_request_events"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "workforce_overtime_requests"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "workforce_payroll_adjustments"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "workforce_payroll_audit"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "workforce_payroll_lines"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "workforce_payroll_periods"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "workforce_payroll_segment_decision_events"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "segment_id"
+        ],
+        "relation": "workforce_payroll_segment_decisions"
+      },
+      {
+        "schema": "public",
+        "columns": [
+          "id"
+        ],
+        "relation": "workforce_rate_cards"
+      }
+    ],
+    "tables_with_rls_enabled": 96,
+    "tables_with_forced_rls": 5,
+    "counts": {
+      "indexes": 312,
+      "policies": 83,
+      "routines": 378,
+      "triggers": 116,
+      "constraints": 900,
+      "default_acls": 27,
+      "event_triggers": 6,
+      "storage_policies": 11,
+      "application_relations": 96
+    },
+    "catalog_sha256": {
+      "application_columns": "7035fc6e9bbc159f403c004d2ba54dc68a81c7e56befee90562463335578791d",
+      "application_constraints": "e042c5c281f27264ec028aa83c1823b001fba40c22a2aa8a4b7d231ba91beb83",
+      "application_indexes": "ba74a4fddffb579ac775bffed59cf6e7aa00d0ab1b3e84170cfd51a7cc759621",
+      "application_policies": "d790baef8c35caa8d68387405f41444117f53082f6147a60bd7a8d57a1b1a223",
+      "application_triggers": "56bcf44964db8683f098261ad6d6d89b15d3b58e92c27bd951352b9a9fbe3caf",
+      "application_routines": "bd894e1f2ec75817d7753e781259074a23693b4dd864f4490c9d2604e85a5da9",
+      "application_table_acl": "955ad0af722ebf5e121ad0b7e56be087ad8f21249859cd05d9dc43b8153b7500",
+      "storage_policies": "6081cc51f200bd0f9dbbcda629b8a399edde3d08241facff9997bd8498d02fdb",
+      "auth_columns": "203e44565ff0c8ab3d77512bdfbb98ac7107fb24b1dc8e069c6627f15f470536"
+    }
+  },
+  "migration_ledgers": {
+    "application": {
+      "fingerprint": "bc4edaee6e663ca8be2c5d758edd2394cddbadeb7fdfd2f015ff2c1f67c4215f",
+      "first_version": "20260811110219",
+      "receipt_count": 161,
+      "latest_version": "20261207081441"
+    },
+    "auth": {
+      "count": 85,
+      "first": "00",
+      "latest": "20261116120000",
+      "sha256": "044dde496192cecf2601b9b5d5a21ce05bf941a10b2c41123751b71daebcf469"
+    },
+    "system_ledgers_will_not_be_overwritten": true
+  },
+  "auth_summary": {
+    "catalog_columns": 275,
+    "users": 11,
+    "identities": 11,
+    "sessions": 259,
+    "refresh_tokens": 346,
+    "row_values_or_tokens_included": false
+  },
+  "storage_summary": {
+    "buckets": 3,
+    "bucket_state": [
+      {
+        "id": "live-dashboard-images",
+        "public": true,
+        "file_size_limit": 10485760,
+        "allowed_mime_types": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ]
+      },
+      {
+        "id": "profile-avatars",
+        "public": true,
+        "file_size_limit": 5242880,
+        "allowed_mime_types": [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ]
+      },
+      {
+        "id": "report-images",
+        "public": false,
+        "file_size_limit": 10485760,
+        "allowed_mime_types": null
+      }
+    ],
+    "objects": 3,
+    "total_bytes": 5592302,
+    "objects_with_null_owner_metadata": 1,
+    "private_read_or_byte_parity_against_seoul": "NOT_VERIFIED",
+    "object_names_or_bytes_included": false
+  },
+  "realtime": {
+    "publication_tables": [
+      {
+        "table": "notifications",
+        "schema": "public"
+      },
+      {
+        "table": "shifts",
+        "schema": "public"
+      }
+    ],
+    "publication_table_count": 2
+  },
+  "scheduler": {
+    "jobs": 0,
+    "active_jobs": "NOT_CAPTURED"
+  },
+  "sequences": [
+    {
+      "schema": "private",
+      "name": "rbac01_role_default_events_id_seq",
+      "data_type": "bigint",
+      "start_value": 1,
+      "min_value": 1,
+      "max_value": 9223372036854775807,
+      "increment_by": 1,
+      "cycle": false,
+      "cache_size": 1,
+      "last_value": null
+    },
+    {
+      "schema": "private",
+      "name": "rbac01_role_default_versions_id_seq",
+      "data_type": "bigint",
+      "start_value": 1,
+      "min_value": 1,
+      "max_value": 9223372036854775807,
+      "increment_by": 1,
+      "cycle": false,
+      "cache_size": 1,
+      "last_value": null
+    },
+    {
+      "schema": "private",
+      "name": "rbac02_account_permission_versions_id_seq",
+      "data_type": "bigint",
+      "start_value": 1,
+      "min_value": 1,
+      "max_value": 9223372036854775807,
+      "increment_by": 1,
+      "cycle": false,
+      "cache_size": 1,
+      "last_value": null
+    },
+    {
+      "schema": "public",
+      "name": "brand01_catalog_audit_events_id_seq",
+      "data_type": "bigint",
+      "start_value": 1,
+      "min_value": 1,
+      "max_value": 9223372036854775807,
+      "increment_by": 1,
+      "cycle": false,
+      "cache_size": 1,
+      "last_value": 56
+    },
+    {
+      "schema": "public",
+      "name": "rc19_leader_brand_scope_events_id_seq",
+      "data_type": "bigint",
+      "start_value": 1,
+      "min_value": 1,
+      "max_value": 9223372036854775807,
+      "increment_by": 1,
+      "cycle": false,
+      "cache_size": 1,
+      "last_value": 252
+    },
+    {
+      "schema": "public",
+      "name": "rc19_leader_brand_scopes_id_seq",
+      "data_type": "bigint",
+      "start_value": 1,
+      "min_value": 1,
+      "max_value": 9223372036854775807,
+      "increment_by": 1,
+      "cycle": false,
+      "cache_size": 1,
+      "last_value": 135
+    },
+    {
+      "schema": "public",
+      "name": "rc19_report_artifact_deletion_events_id_seq",
+      "data_type": "bigint",
+      "start_value": 1,
+      "min_value": 1,
+      "max_value": 9223372036854775807,
+      "increment_by": 1,
+      "cycle": false,
+      "cache_size": 1,
+      "last_value": 24
+    },
+    {
+      "schema": "public",
+      "name": "rc19_report_export_audit_id_seq",
+      "data_type": "bigint",
+      "start_value": 1,
+      "min_value": 1,
+      "max_value": 9223372036854775807,
+      "increment_by": 1,
+      "cycle": false,
+      "cache_size": 1,
+      "last_value": null
+    },
+    {
+      "schema": "public",
+      "name": "storage_resource_audit_events_id_seq",
+      "data_type": "bigint",
+      "start_value": 1,
+      "min_value": 1,
+      "max_value": 9223372036854775807,
+      "increment_by": 1,
+      "cycle": false,
+      "cache_size": 1,
+      "last_value": 36
+    },
+    {
+      "schema": "public",
+      "name": "workforce_payroll_audit_id_seq",
+      "data_type": "bigint",
+      "start_value": 1,
+      "min_value": 1,
+      "max_value": 9223372036854775807,
+      "increment_by": 1,
+      "cycle": false,
+      "cache_size": 1,
+      "last_value": null
+    }
+  ],
+  "extensions": [
+    {
+      "name": "pg_cron",
+      "version": "1.6.4"
+    },
+    {
+      "name": "pg_stat_statements",
+      "version": "1.11"
+    },
+    {
+      "name": "pgcrypto",
+      "version": "1.3"
+    },
+    {
+      "name": "plpgsql",
+      "version": "1.0"
+    },
+    {
+      "name": "supabase_vault",
+      "version": "0.3.2"
+    },
+    {
+      "name": "uuid-ossp",
+      "version": "1.1"
+    }
+  ],
+  "managed_schema_boundary": [
+    "Read-only counts/fingerprints only for auth, storage and realtime metadata.",
+    "No Auth user/identity/session/refresh-token values were read into the artifact.",
+    "No Storage object names, owner UUIDs, object bytes or credentials were included.",
+    "No managed schema, ACL, bucket, scheduler, database or application row was changed."
+  ],
+  "recovery_provenance": {
+    "previous_source": "egdjnpmoasarrttvhgds",
+    "previous_source_archive_receipt_at_utc": "2026-12-10T17:11:24.120Z",
+    "encrypted_archive_count": 5,
+    "archive_upload_readback_and_nonpublic_acl": "OWNER_PROVIDED_RECEIPT_PASS",
+    "independent_key_escrow": "OWNER_PROVIDED_RECEIPT_CONFIRMED",
+    "local_pg17_restore": "OWNER_PROVIDED_RECEIPT_PASS_PG17_17.12",
+    "archives": [
+      {
+        "name": "01-roles-extensions-pre.sql.gz.gpg",
+        "size_bytes": 1454,
+        "sha256": "fd0ff818f39015cbce2ba0baf724509bfbd3c783e817c8f73ee2d05eb32b1afd"
+      },
+      {
+        "name": "02-full-database-161.sql.gz.gpg",
+        "size_bytes": 10398358,
+        "sha256": "c81d4b7f5524d609878bd9589984bcf8e5c9683873cb5926a61e3b38f2a7778c"
+      },
+      {
+        "name": "03-default-acl-and-event-triggers-post.sql.gz.gpg",
+        "size_bytes": 3708,
+        "sha256": "f74b66d081d5d03c586d4921a73c6e3d5304e2f9c1dc18018cc0c798e2dd1f09"
+      },
+      {
+        "name": "04-supabase-storage-objects.tar.gz.gpg",
+        "size_bytes": 5587627,
+        "sha256": "2d696ecad573983628806a5e2e64563eb75f51b7c2aee90898728badde2db298"
+      },
+      {
+        "name": "05-cron-job-data.sql.gz.gpg",
+        "size_bytes": 715,
+        "sha256": "5a4675b01d155dad9cdc061425525c6809d1b01de57bb1b36d9b74eaab7ed714"
+      }
+    ],
+    "current_singapore_backup": "NOT_ESTABLISHED_BY_THIS_ARTIFACT",
+    "suitable_as_current_singapore_recovery_point": false
+  },
+  "limitations": [
+    "Application row counts and row hashes were not captured.",
+    "No Seoul-versus-Singapore row, Auth, Storage-byte, sequence or catalog comparison was run in this capture.",
+    "Independent review and production-compatible forward-recovery rehearsal remain pending.",
+    "This prospective baseline does not prove historical migration parity."
+  ]
+}

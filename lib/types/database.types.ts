@@ -363,6 +363,7 @@ export type SupplementalShiftFields = Record<string, SupplementalShiftField>
 export interface Shift extends LifecycleMetadata {
   registration_conflict?: boolean
   id: string
+  authoritative_agency_id?: string | null
   execution_source?: ExecutionSource | null
   agency_code?: AgencyCode | null
   date: string

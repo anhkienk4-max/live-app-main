@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 // Loading component for lazy-loaded pages
 const PageLoader = () => {
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-6" data-route-loading="true">
       <Skeleton className="h-8 w-64" />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[...Array(4)].map((_, i) => (

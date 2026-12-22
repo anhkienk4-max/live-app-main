@@ -1,0 +1,39 @@
+{
+  "schema": "rc19-w4-cli-serialization-source-proof/v1",
+  "scope": "OFFICIAL_SOURCE_SERIALIZATION_ONLY",
+  "cli_version": "3.2.0",
+  "cli_commit": "c3c7a586b11b6605358177efabbc1b1cb7589b23",
+  "forward": [
+    {
+      "version": "20261222042300",
+      "file": "supabase/migrations/20261222042300_ops_maintenance.sql",
+      "source_sha256": "7d7719496f1a33f863dab4c6df3ac227dc4d4c1a12ef86377f2f0c23e4e05962",
+      "statement_count": 31,
+      "statement_array_json_sha256": "17c01f374873c7e579c94f8252bcf977c2326bd50091100e58cce2bd71dc572d",
+      "expected_array_dims": "[1:31]"
+    }
+  ],
+  "full_05_20": false,
+  "production_authorized": false,
+  "maintenance_cli_rehearsal": {
+    "version": "20261222042300",
+    "application_source_sha": "b5b587f23c51f8f62cd7249657dec181bf514394",
+    "target": "LOCAL_ISOLATED_POSTGRESQL_17_11",
+    "cli_linux_amd64_release_tar_sha256": "fb88b175a817563505be02c60872060bcb8d5c869a1aa5656eaeb085d4a2f1e4",
+    "baseline_kind": "SANITIZED_SCHEMA_AND_SOURCE_DERIVED_LEDGER",
+    "baseline_receipts": 161,
+    "baseline_latest_version": "20261207081441",
+    "receipt_count_added": 1,
+    "predecessor_rows_unchanged": true,
+    "dry_run_wrote_no_rows": true,
+    "retry_reported_up_to_date": true,
+    "canonical_maintenance_rpc_fixtures": "PASS",
+    "current_singapore_baseline_rehearsal": "BLOCKED_LOCAL_BRAND01_CATALOG_MISMATCH",
+    "production_receipt": "NOT_RUN",
+    "scope": "LOCAL_CLI_SERIALIZATION_AND_ROLLBACK",
+    "isolated_database_marker": "DISPOSABLE_ADA_OPS_MAINTENANCE_20261222",
+    "rollback_failure_sqlstate": "22012",
+    "rollback_left_predecessors_and_catalog_unchanged": true,
+    "retry_after_injected_failure_matched_statement_array": true
+  }
+}

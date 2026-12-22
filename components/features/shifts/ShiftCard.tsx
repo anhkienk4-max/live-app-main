@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import { ShiftBrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import { useTranslation } from '@/lib/i18n'
 import { CalendarFilterContext } from '@/lib/utils/calendarFilters'
+import { shiftSourceWarning } from '@/lib/utils/executionSource'
 
 export interface ShiftCardProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   shift: Shift
@@ -25,7 +26,10 @@ export interface ShiftCardProps extends React.ButtonHTMLAttributes<HTMLButtonEle
 
 export const ShiftCard = React.forwardRef<HTMLButtonElement, ShiftCardProps>(
   ({ shift, users = [], variant = 'standard', context, showDate, selected, className, isToday, ...props }, ref) => {
-    const { t } = useTranslation()
+    const { t, language } = useTranslation()
+    const sourceWarning = shiftSourceWarning(shift, language)
+    const warningBadge = sourceWarning && <span className="text-[10px] font-semibold text-amber-800 dark:text-amber-300">{sourceWarning}</span>
+    const warningIcon = sourceWarning && <span role="img" aria-label={sourceWarning} title={sourceWarning} className="shrink-0 rounded bg-amber-100 px-1 font-bold text-amber-900 dark:bg-amber-900/30 dark:text-amber-300">!</span>
     void isToday
     
     const crossesMidnight = shift.crosses_midnight
@@ -65,6 +69,7 @@ export const ShiftCard = React.forwardRef<HTMLButtonElement, ShiftCardProps>(
           {platformName && <span data-calendar-field="platform" className="block w-full break-words text-muted-foreground">{platformName}</span>}
           {shift.studio && <span data-calendar-field="studio" className="block w-full break-words text-muted-foreground">{shift.studio}</span>}
           <span className="flex w-full flex-wrap items-center gap-1">
+            {warningIcon}
             {missingStaff && <span role="img" aria-label={t('needsStaffing')} title={t('needsStaffing')} className="inline-flex size-4 shrink-0 items-center justify-center rounded bg-amber-100 text-[10px] font-bold text-amber-900 dark:bg-amber-900/30 dark:text-amber-300">!</span>}
             <span data-calendar-field="status" className="inline-flex max-w-full"><ShiftStatusBadge status={shift.status} className="h-auto max-w-full whitespace-normal px-1 py-0.5 text-micro" /></span>
           </span>
@@ -96,6 +101,7 @@ export const ShiftCard = React.forwardRef<HTMLButtonElement, ShiftCardProps>(
           <span className='min-w-0 flex-1 truncate whitespace-nowrap text-foreground'>
             {displayTitle}
           </span>
+          {warningIcon}
           {missingStaff && <span role="img" aria-label={t('needsStaffing')} title={t('needsStaffing')} className='flex h-4 w-4 shrink-0 items-center justify-center rounded bg-amber-100 text-[10px] font-bold text-amber-900 dark:bg-amber-900/30 dark:text-amber-300'>!</span>}
           <ShiftStatusBadge status={shift.status} className='shrink-0 text-micro h-4 px-1 py-0 border-none scale-90 origin-right' />
         </button>
@@ -148,6 +154,7 @@ export const ShiftCard = React.forwardRef<HTMLButtonElement, ShiftCardProps>(
           data-shift-brand={shift.brand_id}
         >
           {shift.title && <p className="mb-3 text-sm font-semibold">{shift.title}</p>}
+          {warningBadge}
           <div className='flex flex-wrap items-start justify-between gap-3 mb-2'>
             <div className='flex flex-wrap items-center gap-x-6 gap-y-2 min-w-0 flex-1'>
               {showDate && (
@@ -217,6 +224,7 @@ export const ShiftCard = React.forwardRef<HTMLButtonElement, ShiftCardProps>(
             <ShiftBrandLogo brandId={shift.brand_id} brand={brand} size={16} />
             <span className="min-w-0 truncate">{brandName} {platformName ? `· ${platformName}` : ''}</span>
           </div>
+          {warningIcon}
           {attention.length > 0 && (
             <div className='mt-1 min-w-0 w-full overflow-hidden shrink-0'>
                <OperationalStatusStrip items={attention} dense className='gap-0.5' />
@@ -253,6 +261,7 @@ export const ShiftCard = React.forwardRef<HTMLButtonElement, ShiftCardProps>(
         <div className='text-micro text-muted-foreground truncate leading-tight mt-0.5'>
           {platformName} {shift.studio ? (' · ' + shift.studio) : ''}
         </div>
+        {warningBadge}
         {attention.length > 0 && (
           <div className='mt-1.5'>
              <OperationalStatusStrip items={attention} compact />

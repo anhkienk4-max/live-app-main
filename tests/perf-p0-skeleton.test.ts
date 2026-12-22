@@ -15,7 +15,9 @@ import { LanguageProvider } from '../lib/i18n.tsx'
 
 test('dashboard route fallback leaves the single global ADA transition visible', () => {
   const markup = renderToStaticMarkup(createElement(DashboardLoading))
-  assert.equal(markup, '')
+  assert.match(markup, /data-route-loading="true"/)
+  assert.match(markup, /aria-hidden="true"/)
+  assert.doesNotMatch(markup, /ada-loading-screen|content-skeleton|role="status"/)
   assert.equal(renderToStaticMarkup(createElement(RootLoading)), '')
 })
 

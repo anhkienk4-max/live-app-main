@@ -11,7 +11,7 @@ test('manual Production UAT requires explicit target, exact alias, project, and 
   assert.match(config, /PRODUCTION_UAT_BASE_URL/)
   assert.match(config, /https:\/\/ops5729\.top/)
   assert.match(config, /PRODUCTION_UAT_SUPABASE_PROJECT_REF !== RC19_PRODUCTION_SUPABASE_REF/)
-  assert.match(hostPolicy, /egdjnpmoasarrttvhgds/)
+  assert.match(hostPolicy, /PRODUCTION_SUPABASE_REF as RC19_PRODUCTION_SUPABASE_REF/)
   assert.match(config, /PRODUCTION_UAT_EXPECTED_SHA/)
   assert.match(config, /PRODUCTION_UAT_EXPECTED_DEPLOYMENT_ID/)
   assert.match(workflow, /api\/internal\/release-provenance/)
@@ -49,6 +49,7 @@ test('manual Production UAT requires explicit target, exact alias, project, and 
   assert.match(workflow, /PRODUCTION_UAT_FORBIDDEN_EXTERNAL_HOST_REQUESTS/)
   assert.match(workflow, /readOnlyReportRevisionRpc/)
   assert.match(workflow, /url\.pathname === '\/rest\/v1\/rpc\/get_report_revisions'/)
+  assert.match(workflow, /url\.pathname === '\/rest\/v1\/rpc\/get_shift_staffing_summary'/)
   assert.match(workflow, /\|\| authPath \|\| readOnlyReportRevisionRpc/)
 
   assert.doesNotMatch(workflow, /page\.pause\(|storageState\s*\(/)

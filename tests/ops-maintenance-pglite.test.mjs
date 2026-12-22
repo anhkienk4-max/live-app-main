@@ -1,9 +1,25 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { bindHistoricalSerialization } from '../scripts/rc19-w4-ledger-transition.mjs'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 
 const migration = await readFile(new URL('../supabase/migrations/20261222042300_ops_maintenance.sql', import.meta.url), 'utf8')
+test('maintenance source binds to the separately measured CLI receipt without extending historical approval', async () => {
+  const proof = JSON.parse(await readFile(new URL('../docs/rc19/OPS_MAINTENANCE_CLI_RECEIPT.json', import.meta.url), 'utf8'))
+  const file = {
+    version: '20261222042300',
+    file: 'supabase/migrations/20261222042300_ops_maintenance.sql',
+    sha256: createHash('sha256').update(migration).digest('hex'),
+  }
+  const [bound] = bindHistoricalSerialization([file], { files: [file] }, proof, '3.2.0')
+  assert.equal(bound.expected_statement_count, 31)
+  assert.equal(bound.expected_statement_array_dims, '[1:31]')
+  assert.equal(bound.expected_statement_array_json_sha256, '17c01f374873c7e579c94f8252bcf977c2326bd50091100e58cce2bd71dc572d')
+  assert.equal(proof.maintenance_cli_rehearsal.production_receipt, 'NOT_RUN')
+})
+
 const admin = '10000000-0000-0000-0000-000000000001'
 const leader = '10000000-0000-0000-0000-000000000002'
 const member = '10000000-0000-0000-0000-000000000003'

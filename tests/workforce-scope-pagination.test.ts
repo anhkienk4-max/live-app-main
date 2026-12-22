@@ -67,6 +67,24 @@ test('shift-scoped registration queries split large ID lists and retain every ro
   assert.equal(seen.length,Math.ceil(shifts.length/WORKFORCE_SHIFT_ID_CHUNK_SIZE))
 })
 
+test('shift-scoped reads deduplicate parent IDs before chunking multi-assignment scopes',async()=>{
+  const shifts=[...Array.from({length:149},(_,i)=>'s-'+i),'s-149','s-149']
+  const seen:string[][]=[]
+  const data=await readWorkforceRowsForShifts(
+    shifts,
+    (chunk,first,last)=>{
+      seen.push([...chunk])
+      const rows=chunk.map(id=>({id:'evidence-'+id,shift_id:id}))
+      return Promise.resolve({data:rows.slice(first,last+1),count:rows.length,error:null})
+    },
+    'TEST_SCOPE_INCOMPLETE',
+  )
+  assert.equal(data.length,150)
+  assert.equal(seen.length,1)
+  assert.equal(new Set(seen[0]).size,150)
+  assert.equal(seen[0].at(-1),'s-149')
+})
+
 test('shift-scoped reads reject duplicate evidence across independent chunks',async()=>{
   const shifts=Array.from({length:151},(_,i)=>'s-'+i)
   await assert.rejects(
@@ -87,12 +105,13 @@ function largeScopeFixture(staffCount=1, shiftsPerStaff=1205, approved=false){
     id:'shift-'+String(i).padStart(5,'0'),
     date:'2026-05-10',start_at:'2026-05-10T02:00:00Z',status:'completed',
     host_id:`staff-${Math.floor(i/shiftsPerStaff)+1}`,support_id:null,technical_id:null,
-    deleted_at:null,
+    deleted_at:null,archived_at:null,
   }))
   const data:Record<string,RecordRow[]>={
     shifts,
     business_users:Array.from({length:staffCount},(_,i)=>({id:`staff-${i+1}`,full_name:`Verified member ${i+1}`,department:'Livestream',status:'active',deleted_at:null})),
     shift_registrations:[],
+    shift_staffing_segments:[],
     workforce_actual_segments:approved?shifts.flatMap((shift,i)=>[
       {id:`actual-${i}`,shift_id:shift.id,staff_id:shift.host_id,operational_role:'host',event_kind:'worked',review_status:'approved',actual_start_at:'2026-05-10T02:00:00Z',actual_end_at:'2026-05-10T03:00:00Z'},
       {id:`draft-${i}`,shift_id:shift.id,staff_id:shift.host_id,operational_role:'host',event_kind:'worked',review_status:'draft',actual_start_at:'2026-05-10T02:00:00Z',actual_end_at:'2026-05-10T12:00:00Z'},

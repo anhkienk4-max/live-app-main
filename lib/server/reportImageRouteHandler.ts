@@ -337,7 +337,8 @@ async function verifyProviderImage(
   }
   const reference = { provider, external_file_id: row.external_file_id }
   const metadata = await storage.getMetadata(reference)
-  if (metadata.kind !== 'file' || metadata.trashed === true || !metadata.parent_ids?.includes(parentId)) {
+  if (metadata.kind !== 'file' || metadata.trashed === true
+    || metadata.parent_ids?.length !== 1 || metadata.parent_ids[0] !== parentId) {
     throw new ReportImageRouteError('REPORT_IMAGE_PROVIDER_READBACK_FAILED', 502)
   }
   const bytes = await storage.read(reference)
@@ -888,8 +889,10 @@ export function createReportImageRouteHandler(dependencies: {
           : cloudReferenceForRow(kind, row)
         if (cloudReference) {
           const metadata = await storage.getMetadata(cloudReference)
-          if (typeof row.external_parent_id === 'string'
-            && !metadata.parent_ids?.includes(row.external_parent_id)) {
+          if (metadata.trashed === true
+            || (metadata.kind !== undefined && metadata.kind !== 'file')
+            || (typeof row.external_parent_id === 'string'
+              && (metadata.parent_ids?.length !== 1 || metadata.parent_ids[0] !== row.external_parent_id))) {
             return errorResponse('REPORT_IMAGE_PROVIDER_REFERENCE_STALE', 'The report image is no longer in its recorded Drive folder.', 409)
           }
           bytes = await storage.read(cloudReference)

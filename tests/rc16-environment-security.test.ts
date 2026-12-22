@@ -10,7 +10,7 @@ import { createSupabaseAdminClient } from '../lib/server/supabaseAdmin.ts'
 import { requireSupabaseServerPublicConfig } from '../lib/server/supabaseEnvironment.ts'
 import { requireSupabasePublicConfig } from '../lib/auth/authMode.ts'
 import {
-  PRODUCTION_SUPABASE_REF, STAGING_SUPABASE_REF, SupabaseEnvironmentError,
+  LEGACY_PRODUCTION_SUPABASE_REF, PRODUCTION_SUPABASE_REF, STAGING_SUPABASE_REF, SupabaseEnvironmentError,
   resolveSupabaseTarget, validateSupabaseEnvironment,
   type EnvironmentPurpose, type SupabaseEnvironment,
 } from '../lib/supabase/environmentIdentity.ts'
@@ -31,7 +31,9 @@ const deployedProduction = {
 test('backend, integration, post-main and task branches disable Git auto-deploy while retaining Production defaults', () => {
   const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
   assert.equal(config.$schema, 'https://openapi.vercel.sh/vercel.json')
+  assert.deepEqual(config.regions, ['sin1'])
   const deploymentEnabled = config.git?.deploymentEnabled
+  assert.equal(deploymentEnabled['codex/rc19-singapore-migration'], false)
   assert.ok(deploymentEnabled && typeof deploymentEnabled === 'object')
   for (const branch of [
     'feat/rc16-payroll-workforce-backend',
@@ -84,6 +86,9 @@ for (const [name, env, code, purpose = 'runtime'] of [
   ['Production local development', { ...deployedProduction, VERCEL: undefined, VERCEL_ENV: undefined, VERCEL_TARGET_ENV: undefined, NODE_ENV: 'development' }, 'ENV_PRODUCTION_TARGET_FORBIDDEN', 'development'],
   ['Production local build', { ...configured, NEXT_PUBLIC_SUPABASE_URL: production, SUPABASE_URL: production }, 'ENV_PRODUCTION_TARGET_FORBIDDEN', 'build'],
   ['Production local CI build', { ...configured, CI: 'true', NEXT_PUBLIC_SUPABASE_URL: production, SUPABASE_URL: production }, 'ENV_PRODUCTION_TARGET_FORBIDDEN', 'build'],
+  ['Seoul Production blocked in Preview', { ...preview, NEXT_PUBLIC_SUPABASE_URL: `https://${LEGACY_PRODUCTION_SUPABASE_REF}.supabase.co`, SUPABASE_URL: `https://${LEGACY_PRODUCTION_SUPABASE_REF}.supabase.co` }, 'ENV_PRODUCTION_TARGET_FORBIDDEN'],
+  ['Singapore candidate rejects Seoul even when Seoul URLs match', { ...deployedProduction, NEXT_PUBLIC_SUPABASE_URL: `https://${LEGACY_PRODUCTION_SUPABASE_REF}.supabase.co`, SUPABASE_URL: `https://${LEGACY_PRODUCTION_SUPABASE_REF}.supabase.co` }, 'ENV_PRODUCTION_TARGET_REQUIRED'],
+  ['Singapore candidate rejects a mixed regional binding', { ...deployedProduction, SUPABASE_URL: `https://${LEGACY_PRODUCTION_SUPABASE_REF}.supabase.co` }, 'ENV_SUPABASE_TARGET_MISMATCH'],
   ['Production mismatched targets', { ...deployedProduction, SUPABASE_URL: staging }, 'ENV_SUPABASE_TARGET_MISMATCH'],
   ['Production requires Production project', { ...configured, VERCEL: '1', VERCEL_ENV: 'production' }, 'ENV_PRODUCTION_TARGET_REQUIRED'],
   ['malformed server override', { ...preview, SUPABASE_URL: 'not a URL' }, 'ENV_SUPABASE_URL_INVALID'],

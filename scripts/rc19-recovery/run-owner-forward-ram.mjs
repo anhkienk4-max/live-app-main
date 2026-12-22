@@ -346,7 +346,9 @@ const D08_RPC_SIGNATURES=Object.freeze([
   'public.verify_staff_incident_lateness_v1(text,uuid,integer,text,uuid,timestamptz,text,text,uuid)'
 ])
 export function d08ProposalTransactionBody(sql) {
-  if(typeof sql!=='string'||createHash('sha256').update(sql).digest('hex')!==D08_PROPOSAL_SHA256)
+  if(typeof sql!=='string') throw new RunnerGuardError('D08_PROPOSAL_HASH_MISMATCH')
+  const canonicalSql=sql.replace(/\r\n/gu,'\n')
+  if(createHash('sha256').update(canonicalSql).digest('hex')!==D08_PROPOSAL_SHA256)
     throw new RunnerGuardError('D08_PROPOSAL_HASH_MISMATCH')
   if(!/^BEGIN;\r?\n/u.test(sql)||!/\r?\nCOMMIT;\r?\n?$/u.test(sql))
     throw new RunnerGuardError('D08_PROPOSAL_TRANSACTION_REQUIRED')

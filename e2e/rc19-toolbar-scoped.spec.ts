@@ -68,7 +68,7 @@ test('Storage toolbar searches only applied text and never reuses filenames from
     }]:[]
     return route.fulfill({json:{ok:true,total:files.length,page:1,pageSize:10,files}})
   })
-  await page.goto('/storage')
+  await page.goto('/storage', { waitUntil: 'domcontentloaded' })
   const toolbar=page.getByTestId('command-toolbar')
   await expect(toolbar).toBeVisible({timeout:35_000})
   await expect(page.getByText('Chưa có Storage Route đang hoạt động.',{exact:false})).toBeVisible()

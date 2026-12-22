@@ -21,3 +21,13 @@ test('the installed hook receives cross-tab changes and cleans up the listener',
   assert.match(hook, /window\.removeEventListener\('storage', storageListener\)/)
   assert.match(hook, /window\.removeEventListener\(SHIFT_DATA_CHANGED_EVENT, listener\)/)
 })
+
+test('Staffing ties readiness to the current filter/page query and separates reference failures', () => {
+  const source = fs.readFileSync(path.join(root, 'components/features/calendar/StaffingWorkspace.tsx'), 'utf8')
+  assert.match(source, /const queryKey = JSON\.stringify\(\[identity, page, pageSize, encodedFilters\]\)/)
+  assert.match(source, /setLoadedQueryKey\(queryKey\)/)
+  assert.match(source, /loadedQueryKey !== queryKey/)
+  assert.match(source, /const error = referenceError \|\| pageError/)
+  assert.match(source, /setReferenceError\(err\)/)
+  assert.match(source, /setPageError\(failure\)/)
+})

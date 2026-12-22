@@ -1,0 +1,2653 @@
+{
+  "schema": "rc19-singapore-migration-compatibility/v1",
+  "candidate_sha": "bdbc11ad46ab346d43af11dbdde00e5e743b80a9",
+  "observed_at": "2026-12-16T06:46:00.427925+00:00",
+  "project_ref": "eabriaizfbxilgtmtrca",
+  "environment": "PRODUCTION_READ_ONLY",
+  "remote_receipts": 161,
+  "local_files": 167,
+  "ledger_full_row_sha256": "4650aa0421b8b10a6754c6bfedf5cef65c8fd2bb93fe409691b59f9e5948674c",
+  "normalization": "Pinned Supabase CLI source c3c7a586 sql-split.ts blob 361f8f74; normalize CRLF and trim ASCII spaces per statement for comparison. Whole-file matches normalize CRLF, trim and optional final semicolon. Neither establishes current catalog equivalence.",
+  "status_counts": {
+    "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH": 121,
+    "SAME_VERSION_REVIEW_REQUIRED": 14,
+    "WHOLE_FILE_NORMALIZED_MATCH_ARRAY_BOUNDARIES_DIFFER": 7,
+    "LOCAL_ONLY_REVIEW_BEFORE_APPLY": 9,
+    "VERSION_ALIAS_WHOLE_FILE_MATCH": 16
+  },
+  "local": [
+    {
+      "local_version": "20260811110219",
+      "file": "20260811110219_p1b_foundation.sql",
+      "git_blob": "91025d01f5c2bd8ef86ae5429e5989a4af1ba93d",
+      "source_sha256": "0b39196c6eaedc44ce2d69b10ba44e1111c39c76050f0a83e71270dbb175bc62",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 9,
+      "remote": [
+        {
+          "version": "20260811110219",
+          "name": "p1b_foundation",
+          "statement_count": 9,
+          "array_sha256": "bb14ba2e383212be7bbaf2d0a68892de2a8864b3d787a09e178936fcfe1b5e2b"
+        }
+      ]
+    },
+    {
+      "local_version": "20260811110239",
+      "file": "20260811110239_p1b_master_data.sql",
+      "git_blob": "a41de44b03a61aa8c3827af9bfe2244a7cee4a80",
+      "source_sha256": "3f16379aa2df80a16aad23c80d6d8b614950677a14c91f4cb712f5a554ce810b",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 67,
+      "remote": [
+        {
+          "version": "20260811110239",
+          "name": "p1b_master_data",
+          "statement_count": 67,
+          "array_sha256": "67992525b1ba3819023b5eff5c5c175e508639dc80ecf3de0565040a14da35d3"
+        }
+      ]
+    },
+    {
+      "local_version": "20260811112834",
+      "file": "20260811112834_p1b_production_bootstrap.sql",
+      "git_blob": "664464ae826c3f61b3fcbbce5c31b468d7003194",
+      "source_sha256": "0e38b5a5306bb4a421a519e2c7ee1e077f0c7f561c75ab31a6893ae29c98d550",
+      "status": "SAME_VERSION_REVIEW_REQUIRED",
+      "local_statement_count": 2,
+      "remote": [
+        {
+          "version": "20260811112834",
+          "name": "p1b_production_bootstrap",
+          "statement_count": 2,
+          "array_sha256": "8b50a0af278088b3bbb922b1e009d698ebf36e93aa19b57a1d3ce62eb643b223"
+        }
+      ]
+    },
+    {
+      "local_version": "20260814064606",
+      "file": "20260814064606_p1b_security_hardening.sql",
+      "git_blob": "ac288d494d4864c634aff826e7129817c549a3a6",
+      "source_sha256": "354494988b1d7dce6f0bf64f17744d4584b7466afc255c5121e6c9f11914dec2",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 1,
+      "remote": [
+        {
+          "version": "20260814064606",
+          "name": "p1b_security_hardening",
+          "statement_count": 1,
+          "array_sha256": "9d774b654d96825828bfb999c5c99e60accfc20a4915b7573f5c66edf71cafbf"
+        }
+      ]
+    },
+    {
+      "local_version": "20260814085659",
+      "file": "20260814085659_p1c_shift_persistence.sql",
+      "git_blob": "7db6be2905358f396c74c1ac5bd1371764a49ca4",
+      "source_sha256": "dd85b50172e292fc628f4708dd76f44eb24a78a0db46cc2568e09ffc22886ff4",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 87,
+      "remote": [
+        {
+          "version": "20260814085659",
+          "name": "p1c_shift_persistence",
+          "statement_count": 87,
+          "array_sha256": "14dc24d25b637e78bf8e9db51e1e2a78eb60b272d6afedf9b9683e29d582c937"
+        }
+      ]
+    },
+    {
+      "local_version": "20260815122237",
+      "file": "20260815122237_p1c_shift_lifecycle.sql",
+      "git_blob": "3527f62cc374fe57ebe9bbd830a301190856bf23",
+      "source_sha256": "5f6306be3818f0281971c051658de48b8a91efc099553d1b3a4f3a6e5ee398cf",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 8,
+      "remote": [
+        {
+          "version": "20260815122237",
+          "name": "p1c_shift_lifecycle",
+          "statement_count": 8,
+          "array_sha256": "19b90b0de071b7e6fb7acd1fde5d3859801442904e746946e74d8cb7a7152130"
+        }
+      ]
+    },
+    {
+      "local_version": "20260816105052",
+      "file": "20260816105052_p1c_cancel_manual_assignment.sql",
+      "git_blob": "20c0a51c176e69861f727e2fff71cecc20003257",
+      "source_sha256": "9244a57c7f30dcdb4d730e2bfbae2388476297403e3632fa0a0dfe378ec20f0c",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 4,
+      "remote": [
+        {
+          "version": "20260816105052",
+          "name": "p1c_cancel_manual_assignment",
+          "statement_count": 4,
+          "array_sha256": "f3ec047da3c1e958707f7a0c935e0b8225096523835c5e95331de436e5a4f627"
+        }
+      ]
+    },
+    {
+      "local_version": "20260820120000",
+      "file": "20260820120000_s4a_import_batch_foundation.sql",
+      "git_blob": "1c9144752022b455a279230ffbc0b49bffc33bae",
+      "source_sha256": "18d5e36ddee55cea2cf03754134b96f74aa0b7397e8d454f470e8eded48c5b38",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 45,
+      "remote": [
+        {
+          "version": "20260820120000",
+          "name": "s4a_import_batch_foundation",
+          "statement_count": 45,
+          "array_sha256": "96659e3c62bda018184738f66f70ee8df3a4caf70315e39ef44c1bce2ae1c8c5"
+        }
+      ]
+    },
+    {
+      "local_version": "20260821083750",
+      "file": "20260821083750_s4f_lite_staffing_display_labels.sql",
+      "git_blob": "c3f75adafd73a9c9f3e870821a666003f40bc8b3",
+      "source_sha256": "36d48e591ce2ef9fede0583c7965b1761babb806548e1b9bb5eea602d93538c7",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 7,
+      "remote": [
+        {
+          "version": "20260821083750",
+          "name": "s4f_lite_staffing_display_labels",
+          "statement_count": 7,
+          "array_sha256": "7a354a9849950b92090983cb4ec55a8b6bb87f1353513655f87ceffb7f990875"
+        }
+      ]
+    },
+    {
+      "local_version": "20260822140432",
+      "file": "20260822140432_s4f1_edit_staffing_display_labels.sql",
+      "git_blob": "6d29520fb4ccb191168a2d995342106fbe0e2bf6",
+      "source_sha256": "4f0b0488e8a65b1074be78d633b44c8b9ab78cc475ebb42f444b6c95d0ee23ac",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 4,
+      "remote": [
+        {
+          "version": "20260822140432",
+          "name": "s4f1_edit_staffing_display_labels",
+          "statement_count": 4,
+          "array_sha256": "3b9d59f164685302762ed261eafe12d68b2c9a67902195d23fe71f4d4564d4db"
+        }
+      ]
+    },
+    {
+      "local_version": "20260822144531",
+      "file": "20260822144531_s4e_import_recovery_reconciliation.sql",
+      "git_blob": "b1569d5e1c68a559d364f0a36bdfd356a59ad4eb",
+      "source_sha256": "ab9af28807575c5ce10d516df5769b0d2ad2a74ef7ee4390d0234e7bda0c7889",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 4,
+      "remote": [
+        {
+          "version": "20260822144531",
+          "name": "s4e_import_recovery_reconciliation",
+          "statement_count": 4,
+          "array_sha256": "9409167f1b4fa7e2e9dd94922ce847c9ba843f41e415441db51a6f39483743b3"
+        }
+      ]
+    },
+    {
+      "local_version": "20260822160308",
+      "file": "20260822160308_s5_staff_identity_mapping.sql",
+      "git_blob": "7247ce41ff14a4d6634f1e7588d882b957ca42f0",
+      "source_sha256": "1a856767b7c76974b99a052576584e407e5fbfb146b5f0eeebaf0776eabcf2c5",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 9,
+      "remote": [
+        {
+          "version": "20260822160308",
+          "name": "s5_staff_identity_mapping",
+          "statement_count": 9,
+          "array_sha256": "9cf17cb25ed83bb08911a5d9a9c5dc4d5059d225d65d4eb110eed75e35410fa3"
+        }
+      ]
+    },
+    {
+      "local_version": "20260823000000",
+      "file": "20260823000000_p3_report_persistence.sql",
+      "git_blob": "a8fe1d2c5544bd4d1512e5d91ba4c3fa17b368b7",
+      "source_sha256": "f709e74b87fee022a3fa787506ac2d3e7c5b46d6d91fe9989a4b65cb3d7c4e1f",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 110,
+      "remote": [
+        {
+          "version": "20260823000000",
+          "name": "p3_report_persistence",
+          "statement_count": 110,
+          "array_sha256": "d6538e70702117d269fb7a3f929c52f9e944803bfb64dc4b8000d3cda553fd30"
+        }
+      ]
+    },
+    {
+      "local_version": "20260823120000",
+      "file": "20260823120000_s2b_staff_management_writes.sql",
+      "git_blob": "9b0a2cba58d2a7154c34fea3cf723cd3057ceabc",
+      "source_sha256": "c95e03379bbba997810cc2018f998d4ddf59c9b1942fd8bc2980ec3851a23afe",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 23,
+      "remote": [
+        {
+          "version": "20260823120000",
+          "name": "s2b_staff_management_writes",
+          "statement_count": 23,
+          "array_sha256": "26d5bfe4d16c069e2de38522b9a164c194cb24c6375a6c6f4f64a09306115e3d"
+        }
+      ]
+    },
+    {
+      "local_version": "20260824120000",
+      "file": "20260824120000_bulk_staffing_approval.sql",
+      "git_blob": "1b52685e2ede4d600be6e433ba730a396ac6c3f7",
+      "source_sha256": "3347216722fc2a7f2cbc5fe0cb2e3dcb8d6fc8922d5f88a3955a7e31d7c35fa3",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 4,
+      "remote": [
+        {
+          "version": "20260824120000",
+          "name": "bulk_staffing_approval",
+          "statement_count": 4,
+          "array_sha256": "d36c38d2bde380724a580df23d1e7a74e69d4688eab0c8cc1e81cff3edfb68ce"
+        }
+      ]
+    },
+    {
+      "local_version": "20260826082036",
+      "file": "20260826082036_shift_swap_production.sql",
+      "git_blob": "aa112ef5e93697b21e25c9ace2377aff6477ee6e",
+      "source_sha256": "7bd3658d58287dd34c7e53311c20441421071ff2912762ca65942a8ccd3c08c9",
+      "status": "SAME_VERSION_REVIEW_REQUIRED",
+      "local_statement_count": 33,
+      "remote": [
+        {
+          "version": "20260826082036",
+          "name": "20260826082036_shift_swap_production",
+          "statement_count": 1,
+          "array_sha256": "48efd631fe865f1f267f6ca92617c04079ba15e2b1d3c133db53a735cbe917e0"
+        }
+      ]
+    },
+    {
+      "local_version": "20260826082055",
+      "file": "20260826082055_shift_swap_p0_hardening.sql",
+      "git_blob": "5ad961897c4270a14656d29fc7ee154b4eafdd32",
+      "source_sha256": "0732ba6733bb180373fa9f774b2366b8d292f780cfc1defadd21d7ebb25e9200",
+      "status": "SAME_VERSION_REVIEW_REQUIRED",
+      "local_statement_count": 34,
+      "remote": [
+        {
+          "version": "20260826082055",
+          "name": "20260826082055_shift_swap_p0_hardening",
+          "statement_count": 1,
+          "array_sha256": "f16ad1175b9b5e42f3781151e8440ecbaad7a3503e00343bcb9ff703781e5214"
+        }
+      ]
+    },
+    {
+      "local_version": "20260826083723",
+      "file": "20260826083723_shift_swap_lock_helper_fix.sql",
+      "git_blob": "6c29e1d3e7055a632b29ed996fc94e7ceb7e04c9",
+      "source_sha256": "8fc427c8ea8d5ef8e0ebd4460ae3396d850f80ba63a67cc94a56ceb3b930dcfe",
+      "status": "SAME_VERSION_REVIEW_REQUIRED",
+      "local_statement_count": 2,
+      "remote": [
+        {
+          "version": "20260826083723",
+          "name": "20260826083723_shift_swap_lock_helper_fix",
+          "statement_count": 1,
+          "array_sha256": "da4be45889ac9d39e59215a49dd901602d942e92f6b416199e997948d95037ca"
+        }
+      ]
+    },
+    {
+      "local_version": "20260826172730",
+      "file": "20260826172730_shift_swap_two_flow_semantics.sql",
+      "git_blob": "0b098cd9de56f2c2e835aff06c313ef79d1db55b",
+      "source_sha256": "4281ceec6419ae93474f7de5e89c550fe5d34adf6820b6f3ef102946ca61a91d",
+      "status": "SAME_VERSION_REVIEW_REQUIRED",
+      "local_statement_count": 21,
+      "remote": [
+        {
+          "version": "20260826172730",
+          "name": "20260826172730_shift_swap_two_flow_semantics",
+          "statement_count": 1,
+          "array_sha256": "1808d06e7f0789241e74404bdfcbe0e44a89c942acb70db32875c04440807f25"
+        }
+      ]
+    },
+    {
+      "local_version": "20260827094704",
+      "file": "20260827094704_core_account_lifecycle.sql",
+      "git_blob": "f986926264937b44791fee108db717649b190c4d",
+      "source_sha256": "16c82de3c1b85df429431892c1d8b832759f47bcedbb1e985f84ab6353ccb5e4",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 7,
+      "remote": [
+        {
+          "version": "20260827094704",
+          "name": "core_account_lifecycle",
+          "statement_count": 7,
+          "array_sha256": "5b8a02f4225f8d0482ef353d111642d49c9b69b5d4911088b3d0758240b30328"
+        }
+      ]
+    },
+    {
+      "local_version": "20260827110001",
+      "file": "20260827110001_notifications_persistent_realtime.sql",
+      "git_blob": "2831fac18b6b24eed0945ccf516d58532e41c8ab",
+      "source_sha256": "bc95b14ffdf0e0523e477947ec294bdcc8c0f25e6994d41aa3be284b34209637",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 46,
+      "remote": [
+        {
+          "version": "20260827110001",
+          "name": "notifications_persistent_realtime",
+          "statement_count": 46,
+          "array_sha256": "1c26e342e20e07cf0a16ac357cd072e208efee6a3e338fae6bc3a29ce02c77b3"
+        }
+      ]
+    },
+    {
+      "local_version": "20260829120000",
+      "file": "20260829120000_core_v1_timezone_contract.sql",
+      "git_blob": "00a627f0cd9619dc6a0ca894e7b84ec9fbbe186e",
+      "source_sha256": "d0f4dd4af883cc3c6c72239b3a236136159ccde8022ce8179d5d4e413d9455b4",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 5,
+      "remote": [
+        {
+          "version": "20260829120000",
+          "name": "core_v1_timezone_contract",
+          "statement_count": 5,
+          "array_sha256": "9216b185d1e5436831f65c3c9955bd0c7a6f3bbf6e90b00aebf053936afc2638"
+        }
+      ]
+    },
+    {
+      "local_version": "20260829130000",
+      "file": "20260829130000_core_v1_data_integrity_p1b.sql",
+      "git_blob": "5cc9707dc6b09a6ef81bd47b001620f3126791ba",
+      "source_sha256": "cfa886931c22bd67ad83b6966392168e9d593fcf8c6d255cc3ca7a58351b90c8",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 71,
+      "remote": [
+        {
+          "version": "20260829130000",
+          "name": "core_v1_data_integrity_p1b",
+          "statement_count": 71,
+          "array_sha256": "27c7b71dd6c3b2eabf3b3b8f3e1f7135dbdcb78aad24a3e0ba91f038df0a7444"
+        }
+      ]
+    },
+    {
+      "local_version": "20260830085911",
+      "file": "20260830085911_core_v1_data_integrity_p1c.sql",
+      "git_blob": "9df5d34e8af6e5c17206a951bdc30ba02402972e",
+      "source_sha256": "33d17a0e0ac268305f93ca8523f2cd3c0c31e97b81718739890597015f2bfc2a",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 8,
+      "remote": [
+        {
+          "version": "20260830085911",
+          "name": "core_v1_data_integrity_p1c",
+          "statement_count": 8,
+          "array_sha256": "85f39f3193c94e58194d7111072e9971344afd30b12c7d301f73d93d643e9cc8"
+        }
+      ]
+    },
+    {
+      "local_version": "20260830102222",
+      "file": "20260830102222_core_v1_permission_rls_final.sql",
+      "git_blob": "c4ebadf5e6ffc5a4e98ab2d01f27022ce61be3e9",
+      "source_sha256": "c0f973872e33722476c0eb0e9ae1f391b7ed7b203fe8938a7b28d0bcd4453441",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 30,
+      "remote": [
+        {
+          "version": "20260830102222",
+          "name": "core_v1_permission_rls_final",
+          "statement_count": 30,
+          "array_sha256": "add657b5fdbcaab5a639c3f104ca237cb7abb6fb1370f7c20681e35599118f04"
+        }
+      ]
+    },
+    {
+      "local_version": "20260830113000",
+      "file": "20260830113000_core_v1_persistent_audit.sql",
+      "git_blob": "825e07518af36ba6d885d79ae50d30d379e87b06",
+      "source_sha256": "0d81e32f5bfed1ba1d227e310b055726fe6533436562feae6f376497c4eacaa2",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 40,
+      "remote": [
+        {
+          "version": "20260830113000",
+          "name": "core_v1_persistent_audit",
+          "statement_count": 40,
+          "array_sha256": "0275c7a4e242698a4a89302b82a0866b2cad243638a366e58e90e301eee67f3e"
+        }
+      ]
+    },
+    {
+      "local_version": "20260830114000",
+      "file": "20260830114000_core_v1_persistent_audit_read_permission.sql",
+      "git_blob": "887ad176e73f1f2b6d07a784440f2fbf54e07e41",
+      "source_sha256": "7096576f750f4ca8f8761a078c1b6d147bb6096d2ccc53672e871d3375f5bd19",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 2,
+      "remote": [
+        {
+          "version": "20260830114000",
+          "name": "core_v1_persistent_audit_read_permission",
+          "statement_count": 2,
+          "array_sha256": "370de280f432e011157a4ee2e1aa499ca87f7b4ded26094b2466683908706b7e"
+        }
+      ]
+    },
+    {
+      "local_version": "20260831120000",
+      "file": "20260831120000_core_v1_shift_lifecycle_admin_guard.sql",
+      "git_blob": "0694075c775de5df88081837b52d28eeb3bfcbdb",
+      "source_sha256": "7a9cedf8c707b4b81126cbc7da2cddb13460801c901982677541bdb130ef57a1",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 2,
+      "remote": [
+        {
+          "version": "20260831120000",
+          "name": "core_v1_shift_lifecycle_admin_guard",
+          "statement_count": 2,
+          "array_sha256": "abfe61b9cf0c49d27b30b93965a144d2b8620d1c4bb032d1620666ec5583b866"
+        }
+      ]
+    },
+    {
+      "local_version": "20260831130000",
+      "file": "20260831130000_core_v1_audit_update_before_state.sql",
+      "git_blob": "78196861348879d28f9450020ff4b1b6158d3fd3",
+      "source_sha256": "cf1ff8be4171ffc01285438c5bd893ddb032fc7cf07f1bfcbcaedc340f2d71fb",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 2,
+      "remote": [
+        {
+          "version": "20260831130000",
+          "name": "core_v1_audit_update_before_state",
+          "statement_count": 2,
+          "array_sha256": "ccc8d48414266f64ea2746c1183d6d20aa2d0b024571dc7d09b8e73ba6841ede"
+        }
+      ]
+    },
+    {
+      "local_version": "20260901120000",
+      "file": "20260901120000_account_provisioning_foundation.sql",
+      "git_blob": "383dc773b9fc8ea3572a5025214b7a03e79d2cb2",
+      "source_sha256": "cd53f5d56a759620a71e580039238d639e9e86789b317e28fa4909b961d26a7e",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 4,
+      "remote": [
+        {
+          "version": "20260901120000",
+          "name": "account_provisioning_foundation",
+          "statement_count": 4,
+          "array_sha256": "4e1ee0baf9f0b0d9c179f90247f7afd718638dd576999bb982536a8a91383aa8"
+        }
+      ]
+    },
+    {
+      "local_version": "20260901150241",
+      "file": "20260901150241_before_user_created_google_hook.sql",
+      "git_blob": "94224f8fc1ef0cbb15f1eb1edbe609ac7c8445a8",
+      "source_sha256": "2cbe750ccf328fba9317736410a778f63b63e90e7c97e47241d174fa1238aae9",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 5,
+      "remote": [
+        {
+          "version": "20260901150241",
+          "name": "before_user_created_google_hook",
+          "statement_count": 5,
+          "array_sha256": "cf44f77624e6f561cbe2ecd9abf6e64c495e9ce7713dd40f3b7f9650d2e1dcf3"
+        }
+      ]
+    },
+    {
+      "local_version": "20260901190744",
+      "file": "20260901190744_account_requests_foundation.sql",
+      "git_blob": "976e597f27d560d2cdf04a5ce9b1b564b7a721a4",
+      "source_sha256": "7c0786810dc4660e2c9ed81b18b7c4c6de5163c61b5e71176971df4adc9d9b28",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 21,
+      "remote": [
+        {
+          "version": "20260901190744",
+          "name": "account_requests_foundation",
+          "statement_count": 21,
+          "array_sha256": "25cfa92dd99639ba507bd3ffa3bebef87ed598e4b203f4f80e6d7c95ef59924e"
+        }
+      ]
+    },
+    {
+      "local_version": "20260902110000",
+      "file": "20260902110000_account_request_review.sql",
+      "git_blob": "764dc81fad6141b3e936334c1ac35491c1a0ad5d",
+      "source_sha256": "a1717265eb6e32fe5377cae09b073ef5bbea9b4545e49f0915e89f46263bc698",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 19,
+      "remote": [
+        {
+          "version": "20260902110000",
+          "name": "account_request_review",
+          "statement_count": 19,
+          "array_sha256": "4b7b8c686f5d923e692dd4fd028865c4c6943601047812f4fab5f6af023ee249"
+        }
+      ]
+    },
+    {
+      "local_version": "20260902130000",
+      "file": "20260902130000_f6_import_outcome_existing_shift.sql",
+      "git_blob": "b7c72735daef426349edda1bc497248a95a66c25",
+      "source_sha256": "ff9269c0dd5fcdd508ef3835f1d80995628d89ea819fab1c230b481c2286cb48",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 4,
+      "remote": [
+        {
+          "version": "20260902130000",
+          "name": "f6_import_outcome_existing_shift",
+          "statement_count": 4,
+          "array_sha256": "6d0717bb39a2064eb266921a8894b3b2f35bf63fe9a69824cba2cd1fbaf499c2"
+        }
+      ]
+    },
+    {
+      "local_version": "20260902140000",
+      "file": "20260902140000_account_request_provisioning.sql",
+      "git_blob": "f06829c6610a1125cb11c889060f272300588b79",
+      "source_sha256": "cbbced1deb3962a3308ee86f3a02cd4dfe2c30488c9d639b5f4ffe412d1051b3",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 16,
+      "remote": [
+        {
+          "version": "20260902140000",
+          "name": "account_request_provisioning",
+          "statement_count": 16,
+          "array_sha256": "aef506af818c2f02abc1a917b9ac512322f45d9b96dc6575f5c23ddfcaffb506"
+        }
+      ]
+    },
+    {
+      "local_version": "20260902150000",
+      "file": "20260902150000_account_request_rate_limit.sql",
+      "git_blob": "246fa41dea400aba1df6e057029670f5d5cd6125",
+      "source_sha256": "41960d87c0e4ef6c4b7ce821ac9110e71c256382a78aba3374c3c98347eb7dd0",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 11,
+      "remote": [
+        {
+          "version": "20260902150000",
+          "name": "account_request_rate_limit",
+          "statement_count": 11,
+          "array_sha256": "c1791fe6be6dfb7e061e79f89853371e7b0f30bb1f5cdc60d63fbcf2fed12bf6"
+        }
+      ]
+    },
+    {
+      "local_version": "20260902160000",
+      "file": "20260902160000_account_request_provisioning_boundary.sql",
+      "git_blob": "6c2d533b26160e58bd2fac6a9f68385417d9b66b",
+      "source_sha256": "39ea46721dcfdc2525d9221bb9a1c6204541fd7e1176f4cc513e3380a824c6d4",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 24,
+      "remote": [
+        {
+          "version": "20260902160000",
+          "name": "account_request_provisioning_boundary",
+          "statement_count": 24,
+          "array_sha256": "448dbc448cf8625c820b1d28fa36b2c516197489da8049a62399ae86e56930b5"
+        }
+      ]
+    },
+    {
+      "local_version": "20260902170000",
+      "file": "20260902170000_f9_campaign_leader_edit.sql",
+      "git_blob": "a7d95c00a42a26a8ed888d0df13f2fa945f2dca6",
+      "source_sha256": "a5edb6b714a4c0ea6b2babb15a0d149685737e25d9c55bb71166cdfa10cd3cec",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 6,
+      "remote": [
+        {
+          "version": "20260902170000",
+          "name": "f9_campaign_leader_edit",
+          "statement_count": 6,
+          "array_sha256": "5940f6a68cad08a85ed84990bc432604abdd21473735a79dcc916aac3b5f8c37"
+        }
+      ]
+    },
+    {
+      "local_version": "20260902180000",
+      "file": "20260902180000_f9_delete_archive_integrity.sql",
+      "git_blob": "37285992202389c83f11afac1c56ad5ea003da1b",
+      "source_sha256": "bb604ef612839ec7aa8f1b6bf649d69dfb961efb2df889ed8737066ee31c1bc6",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 30,
+      "remote": [
+        {
+          "version": "20260902180000",
+          "name": "f9_delete_archive_integrity",
+          "statement_count": 30,
+          "array_sha256": "8436c8c021374c8993cebec38f998ec306f4aecf89cf03bf4eaf0e886579f12f"
+        }
+      ]
+    },
+    {
+      "local_version": "20260903085439",
+      "file": "20260903085439_fix_account_request_identity_composite_assignment.sql",
+      "git_blob": "1bc9568e8f6009b50b23645a93762a8c12c665d0",
+      "source_sha256": "3a5b004b261a006cfc290e1b7b8516574e24a28b651b3ca226b81148351ab88a",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 4,
+      "remote": [
+        {
+          "version": "20260903085439",
+          "name": "fix_account_request_identity_composite_assignment",
+          "statement_count": 4,
+          "array_sha256": "79716e16cc9f5fd366c1de7e06d8592874d0e33328e883113983d793e2c2e27f"
+        }
+      ]
+    },
+    {
+      "local_version": "20260903110000",
+      "file": "20260903110000_f10_report_active_business_user_rls.sql",
+      "git_blob": "fdb16fa7d049cc17c56116f6f3ac8606e342c18b",
+      "source_sha256": "4dde36b10f1198ac853d130ff2aba9a13ee4de5bbd6ebf4e0460aff83785888d",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 12,
+      "remote": [
+        {
+          "version": "20260903110000",
+          "name": "f10_report_active_business_user_rls",
+          "statement_count": 12,
+          "array_sha256": "06c422a28be0ec4b0bd1e95d8a87bf8ce0b39707530875b4ae512ba745fe6560"
+        }
+      ]
+    },
+    {
+      "local_version": "20260903120000",
+      "file": "20260903120000_core_v1_recursive_audit_sanitizer.sql",
+      "git_blob": "32744777b9ff9204bfce7a468a94a5f7c11a6940",
+      "source_sha256": "a52228cffb3b5e9d2c232370ffb7775d0e468560dabdb001df618cd39267d313",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 2,
+      "remote": [
+        {
+          "version": "20260903120000",
+          "name": "core_v1_recursive_audit_sanitizer",
+          "statement_count": 2,
+          "array_sha256": "d1bf23b002cd65ac254c5b16d3042b31fd74398a875e1e7119cf3d271a89453e"
+        }
+      ]
+    },
+    {
+      "local_version": "20260903130000",
+      "file": "20260903130000_f11_sanitizer_case_normalization.sql",
+      "git_blob": "8b708cd7c4d808f8ee447f99a430104ba67c05e2",
+      "source_sha256": "46ee318b933930852d0bbeb3b4faef6a9cac1da018ac022234692093aff8cc76",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 2,
+      "remote": [
+        {
+          "version": "20260903130000",
+          "name": "f11_sanitizer_case_normalization",
+          "statement_count": 2,
+          "array_sha256": "86be73aee770e02c4c1d8fa352e68c87feb417e4d6d3c91f40665881d13b52b0"
+        }
+      ]
+    },
+    {
+      "local_version": "20260905110000",
+      "file": "20260905110000_gl19c_authoritative_settings.sql",
+      "git_blob": "c12e8d9b1d7afa874076d88522e88d84625376a8",
+      "source_sha256": "4817a182d0cb79388829cc1fa8da66ccadb0f5addb2e38429b0ae429a3826296",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 6,
+      "remote": [
+        {
+          "version": "20260905110000",
+          "name": "gl19c_authoritative_settings",
+          "statement_count": 6,
+          "array_sha256": "ca5d5525535a69d71426b8d3d4d4a3f8f524a6ced46e06d86453b202f989a7de"
+        }
+      ]
+    },
+    {
+      "local_version": "20260905190925",
+      "file": "20260905190925_profile_avatar_storage.sql",
+      "git_blob": "2a8060d0acce12a9262f6b0289f670b7f808770b",
+      "source_sha256": "4ea3ebde42294f8b97e7df5ac07eb79aaf048af2536684194dec5268e1f6bad4",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 5,
+      "remote": [
+        {
+          "version": "20260905190925",
+          "name": "profile_avatar_storage",
+          "statement_count": 5,
+          "array_sha256": "8d7221a42cdc67739ab981408289bd6b5cf2c27a282f7e599741e6d7fcbf2e40"
+        }
+      ]
+    },
+    {
+      "local_version": "20260905191836",
+      "file": "20260905191836_live_dashboard_update_persistence.sql",
+      "git_blob": "2a29e4bcf5908ab47a5c46175c867d672aa8e568",
+      "source_sha256": "4ac49be002f3607a473ca45ce38d6fc5370bf5aa86be8cac8891bba16fedf3f9",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 17,
+      "remote": [
+        {
+          "version": "20260905191836",
+          "name": "live_dashboard_update_persistence",
+          "statement_count": 17,
+          "array_sha256": "6859cf7f71fd6fbb50942a79720c3b263fb1367250bce5654b9558c49068bc2f"
+        }
+      ]
+    },
+    {
+      "local_version": "20260906100000",
+      "file": "20260906100000_gl19c_operational_settings_consumers.sql",
+      "git_blob": "4e04989324a6dd902a76e2fa05ca6a78c0e9143b",
+      "source_sha256": "4c92529044d4d7a9ea0201fd2d5da4ad9abb7d34d6eabad2357b0a85586f1f65",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 19,
+      "remote": [
+        {
+          "version": "20260906100000",
+          "name": "gl19c_operational_settings_consumers",
+          "statement_count": 19,
+          "array_sha256": "bc9ad0cc20f20d7d293cc5517f8583a2515091780880a59a42b599d5cf003698"
+        }
+      ]
+    },
+    {
+      "local_version": "20260906141234",
+      "file": "20260906141234_rw004_admin_self_operational_roles.sql",
+      "git_blob": "16ee607c9b045730b7a47685bc51fb601bf2c9a8",
+      "source_sha256": "925b9c0bdf326787b04bdf76f49f466a0e15c3da787127ee46efe248d1cf4a1d",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 1,
+      "remote": [
+        {
+          "version": "20260906141234",
+          "name": "rw004_admin_self_operational_roles",
+          "statement_count": 1,
+          "array_sha256": "899a1464bce3c2a9d7773f09b9172548ee2c4f31f7cc9f63be1f7296a3706136"
+        }
+      ]
+    },
+    {
+      "local_version": "20260912083056",
+      "file": "20260912083056_report_draft_nullable_metrics.sql",
+      "git_blob": "6e3cc81590e48e069e23b8269ac36330429a71a8",
+      "source_sha256": "672da37139d1f92cc8a82e5d65c5b91e974110421fc60f192d95fb12c25308c7",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 7,
+      "remote": [
+        {
+          "version": "20260912083056",
+          "name": "report_draft_nullable_metrics",
+          "statement_count": 7,
+          "array_sha256": "7d7e3478de99c7158482d165dea8cb7605aa49893aaa2ccac33274bc51a6e751"
+        }
+      ]
+    },
+    {
+      "local_version": "20260913120000",
+      "file": "20260913120000_shift_status_mode_and_auto_completion.sql",
+      "git_blob": "7a3e949a4bb758d29b494eeb0e1b13796b996941",
+      "source_sha256": "243cc2e57d6a3eef10d97359df7a850d80269d970a4e19a5332f6beb02699606",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 21,
+      "remote": [
+        {
+          "version": "20260913120000",
+          "name": "shift_status_mode_and_auto_completion",
+          "statement_count": 21,
+          "array_sha256": "2414961db51720301d00121a6a461d684d60760c508baed6094b44a7af92b6ef"
+        }
+      ]
+    },
+    {
+      "local_version": "20260913122832",
+      "file": "20260913122832_20260913125000_account_request_provisioning_boundary_hardening.sql",
+      "git_blob": "1df6caaedb9729d7c17a3e06f4b26809388d0948",
+      "source_sha256": "a109e970907b4adfd6b2a302ae58c1d8beecbe08e43f360d5b484f32f0b30b24",
+      "status": "WHOLE_FILE_NORMALIZED_MATCH_ARRAY_BOUNDARIES_DIFFER",
+      "local_statement_count": 12,
+      "remote": [
+        {
+          "version": "20260913122832",
+          "name": "20260913125000_account_request_provisioning_boundary_hardening",
+          "statement_count": 1,
+          "array_sha256": "5fbbb3c198ade32e4dd9a40d8413bcbc3d8cef9d0512280661b54fd3667ecb0e"
+        }
+      ]
+    },
+    {
+      "local_version": "20260913130000",
+      "file": "20260913130000_account_request_active_lifecycle.sql",
+      "git_blob": "4f7f50d12af729ce43c09fa6a6762ea4b5f4c168",
+      "source_sha256": "9d49b51da30db4c9f3e83329dbc15c604f3cfaea105c2073c8893d8b4341bec4",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 5,
+      "remote": [
+        {
+          "version": "20260913130000",
+          "name": "account_request_active_lifecycle",
+          "statement_count": 5,
+          "array_sha256": "b43e3e9721d1b07dc9bf5f83bf1cc8dabbf444bbf11c69d8484b457cbf89ca4d"
+        }
+      ]
+    },
+    {
+      "local_version": "20260913200045",
+      "file": "20260913200045_restore_import_create_shift_staffing_contract.sql",
+      "git_blob": "2ef768ab365b8cec2b11ab5432b20ea5f64dad50",
+      "source_sha256": "71f7931b71f4a2dd6a2058c56338a88bd8bb86f413d4de5c89c1350047bcbb64",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 3,
+      "remote": [
+        {
+          "version": "20260913200045",
+          "name": "restore_import_create_shift_staffing_contract",
+          "statement_count": 3,
+          "array_sha256": "1e14cdc8494b5dbcd314c4dedddd3e6a1481bcbbb872ae0417a7dfac79c6ae82"
+        }
+      ]
+    },
+    {
+      "local_version": "20260913233111",
+      "file": "20260913233111_report_storage_security.sql",
+      "git_blob": "956f5e2bd6df272c087362440d2029791a071ebd",
+      "source_sha256": "3bbf3d32aa6ed414e6dbd22441d6b8d38b972b6c252a1506209a8cd32f86ad6b",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 7,
+      "remote": [
+        {
+          "version": "20260913233111",
+          "name": "report_storage_security",
+          "statement_count": 7,
+          "array_sha256": "ba372d2ddb07db6d82c5435cccdf65f0c99322916028351080610a5091441aa8"
+        }
+      ]
+    },
+    {
+      "local_version": "20260916090000",
+      "file": "20260916090000_report_expected_version_cas.sql",
+      "git_blob": "6907bb116a26006c3f7b25cae6e283a8d0ed8fc7",
+      "source_sha256": "d3ff6be7b3b903ca00b2360094ee7c17126f4a029ebda6c653003d22c3ddf6af",
+      "status": "WHOLE_FILE_NORMALIZED_MATCH_ARRAY_BOUNDARIES_DIFFER",
+      "local_statement_count": 5,
+      "remote": [
+        {
+          "version": "20260916090000",
+          "name": "report_expected_version_cas",
+          "statement_count": 1,
+          "array_sha256": "6c00de77b373d3d98b3d989537662d4d9d38b64c6e205a152d8f004ece78c501"
+        }
+      ]
+    },
+    {
+      "local_version": "20260919074349",
+      "file": "20260919074349_rc12_report_file_provider.sql",
+      "git_blob": "c827e054695c9872d33ee76e5ebc38aec8633e6b",
+      "source_sha256": "fa54ab98cd10b0bf785f554fc3677b7ee94e312022cbbe61ba98c375533d7cf0",
+      "status": "LOCAL_ONLY_REVIEW_BEFORE_APPLY",
+      "local_statement_count": 16,
+      "remote": []
+    },
+    {
+      "local_version": "20260924000000",
+      "file": "20260924000000_rc13a_execution_source_storage_routes.sql",
+      "git_blob": "e75a38cad8fbc45ab314b49f7643fcb5d99d9226",
+      "source_sha256": "d3526923f85a007da9294e6acefbf21a4dcb03704d622735e93b4d9705005824",
+      "status": "LOCAL_ONLY_REVIEW_BEFORE_APPLY",
+      "local_statement_count": 16,
+      "remote": []
+    },
+    {
+      "local_version": "20261006160000",
+      "file": "20261006160000_rc14_live_image_storage_contract.sql",
+      "git_blob": "ad85d1074b0a1cc2ed890a1b6d33a848e038bd62",
+      "source_sha256": "a615be13d8b37c04d5a129ec2da606ebf5c04c79477fa6c695a27ec4c97c3f2d",
+      "status": "SAME_VERSION_REVIEW_REQUIRED",
+      "local_statement_count": 13,
+      "remote": [
+        {
+          "version": "20261006160000",
+          "name": "rc14_live_image_storage_contract",
+          "statement_count": 1,
+          "array_sha256": "3c061eae220db8713778bbeb7c613c95cf8cb0520348a547bf0f314d63471ddc"
+        }
+      ]
+    },
+    {
+      "local_version": "20261007183831",
+      "file": "20261007183831_rc14_report_data_artifacts.sql",
+      "git_blob": "c40d753a753858fc77dc6f2a4aa43d13aaa73f6c",
+      "source_sha256": "0be2746a93bbf5d23de726ad9d257346b28a1cfc1fe2a8696bf15a6d6ed574a1",
+      "status": "WHOLE_FILE_NORMALIZED_MATCH_ARRAY_BOUNDARIES_DIFFER",
+      "local_statement_count": 8,
+      "remote": [
+        {
+          "version": "20261007183831",
+          "name": "rc14_report_data_artifacts",
+          "statement_count": 1,
+          "array_sha256": "736b090a3e122a06aa19f42c2b9948eb155787e3d2b6c5fec877409fef7c62a2"
+        }
+      ]
+    },
+    {
+      "local_version": "20261008160638",
+      "file": "20261008160638_member_registration_directory_privacy.sql",
+      "git_blob": "6112a5fa31ad82790dac084417c795768af8f212",
+      "source_sha256": "4e3b028495fb1bba3ca48b7588578ecad35f29f621548a9b0240d17eafc807b6",
+      "status": "SAME_VERSION_REVIEW_REQUIRED",
+      "local_statement_count": 11,
+      "remote": [
+        {
+          "version": "20261008160638",
+          "name": "member_registration_directory_privacy",
+          "statement_count": 0,
+          "array_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+        }
+      ]
+    },
+    {
+      "local_version": "20261008160645",
+      "file": "20261008160645_repair_report_revision_history_rpc.sql",
+      "git_blob": "fa38ed8360792c3eebe9fdf66f13a442fe97a770",
+      "source_sha256": "d510242185993444826822ff336b05995a31f8aab21e973e9e7bf9ed268c26fe",
+      "status": "SAME_VERSION_REVIEW_REQUIRED",
+      "local_statement_count": 3,
+      "remote": [
+        {
+          "version": "20261008160645",
+          "name": "repair_report_revision_history_rpc",
+          "statement_count": 0,
+          "array_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+        }
+      ]
+    },
+    {
+      "local_version": "20261011091925",
+      "file": "20261011091925_rc15_storage_route_prerequisites.sql",
+      "git_blob": "e50776ab21d534b2a4140b32f3277da82ab541e8",
+      "source_sha256": "319ea68aea1cb42ca88b7403a0c61dac6a9fc4c64025cbe5fab5d946f9380357",
+      "status": "WHOLE_FILE_NORMALIZED_MATCH_ARRAY_BOUNDARIES_DIFFER",
+      "local_statement_count": 12,
+      "remote": [
+        {
+          "version": "20261011091925",
+          "name": "rc15_storage_route_prerequisites",
+          "statement_count": 1,
+          "array_sha256": "2ce55a3f143cab4cf9156563a6d42e90e4ea86a4680a84ff3d7340e561293f5c"
+        }
+      ]
+    },
+    {
+      "local_version": "20261011092015",
+      "file": "20261011092015_rc15_shift_rpc_compatibility.sql",
+      "git_blob": "75e36c7c60f12210ba933e68976611ab888ff9ad",
+      "source_sha256": "f65f2dee5c5218408f61cd875ffa4559f4cd419c6a23150f9a9cc8baa6bd4956",
+      "status": "WHOLE_FILE_NORMALIZED_MATCH_ARRAY_BOUNDARIES_DIFFER",
+      "local_statement_count": 6,
+      "remote": [
+        {
+          "version": "20261011092015",
+          "name": "rc15_shift_rpc_compatibility",
+          "statement_count": 1,
+          "array_sha256": "209d6ed77cc0f170ad0464041de9e2ca82677cce194c4bab0c1c5b2fcbccf0dd"
+        }
+      ]
+    },
+    {
+      "local_version": "20261011092051",
+      "file": "20261011092051_rc15_operational_files.sql",
+      "git_blob": "d6d69cbb5e1d41af4447bd891b27500202228068",
+      "source_sha256": "33aa62e14b50d6d2195d094423b7f876877fd86c9116bdf8434b573906637bb2",
+      "status": "WHOLE_FILE_NORMALIZED_MATCH_ARRAY_BOUNDARIES_DIFFER",
+      "local_statement_count": 9,
+      "remote": [
+        {
+          "version": "20261011092051",
+          "name": "rc15_operational_files",
+          "statement_count": 1,
+          "array_sha256": "7ade5e7595542fea691d665b7d185f833247f5e63bc82273982b0264bf64d54d"
+        }
+      ]
+    },
+    {
+      "local_version": "20261011221500",
+      "file": "20261011221500_rc15_provider_metadata_forward_compat.sql",
+      "git_blob": "5a428ab068916f04157039817e69e9c97ea0064d",
+      "source_sha256": "f649eab692c892f66019b1aad7ad5b98b5f168ca8e69247577554ed7d0723155",
+      "status": "SAME_VERSION_REVIEW_REQUIRED",
+      "local_statement_count": 18,
+      "remote": [
+        {
+          "version": "20261011221500",
+          "name": "rc15_provider_metadata_forward_compat",
+          "statement_count": 0,
+          "array_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+        }
+      ]
+    },
+    {
+      "local_version": "20261012000000",
+      "file": "20261012000000_rc16_workforce_payroll_foundation.sql",
+      "git_blob": "c662ea9619fad81473d378c0fec39e8c2e313d8b",
+      "source_sha256": "889fae5221c16b4e983f22e07da7e1212f796440eb06f4e327db0b862568b170",
+      "status": "SAME_VERSION_REVIEW_REQUIRED",
+      "local_statement_count": 40,
+      "remote": [
+        {
+          "version": "20261012000000",
+          "name": "rc16_workforce_payroll_foundation",
+          "statement_count": 0,
+          "array_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+        }
+      ]
+    },
+    {
+      "local_version": "20261012000001",
+      "file": "20261012000001_rc16b_draft_payroll_correction.sql",
+      "git_blob": "590dfc46a814d129eea8b092cfb1c5cf9495cb40",
+      "source_sha256": "5f3484fe3a2203cfa8cb484a97900975b1f72c75a35f8a09f49eb243283c7e72",
+      "status": "SAME_VERSION_REVIEW_REQUIRED",
+      "local_statement_count": 12,
+      "remote": [
+        {
+          "version": "20261012000001",
+          "name": "rc16b_draft_payroll_correction",
+          "statement_count": 0,
+          "array_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+        }
+      ]
+    },
+    {
+      "local_version": "20261012145735",
+      "file": "20261012145735_p0_audit_privilege_hardening.sql",
+      "git_blob": "7128da144d627c161fd3502ca88234a583936def",
+      "source_sha256": "1306a94870ee6c871ff6b008ed0ee03587132527279c5688e53ab7dfa22790b3",
+      "status": "WHOLE_FILE_NORMALIZED_MATCH_ARRAY_BOUNDARIES_DIFFER",
+      "local_statement_count": 6,
+      "remote": [
+        {
+          "version": "20261012145735",
+          "name": "p0_audit_privilege_hardening",
+          "statement_count": 1,
+          "array_sha256": "9ff98088769d8f82e328e3545e773e87c7e7a37ab98e1bac950a7a4eba2acd03"
+        }
+      ]
+    },
+    {
+      "local_version": "20261012171503",
+      "file": "20261012171503_rc16k_bounded_shift_lists.sql",
+      "git_blob": "59334772ba7fb29ffca9d47aeeeb43eec4960e75",
+      "source_sha256": "5a8fb9165b4132b9508ee49d74ce7027933dbf2b6ac3f4bdbbbc34940071541e",
+      "status": "VERSION_ALIAS_WHOLE_FILE_MATCH",
+      "local_statement_count": 42,
+      "remote": [
+        {
+          "version": "20261014173408",
+          "name": "20261012171503_rc16k_bounded_shift_lists",
+          "statement_count": 1,
+          "array_sha256": "4eea806960f6afa9c11dec127dc8158734a1cce1169ef3a45cd2534716f842a2"
+        }
+      ]
+    },
+    {
+      "local_version": "20261017000000",
+      "file": "20261017000000_rc17a_actual_staffing_audit.sql",
+      "git_blob": "9933cca667568f930ac900967f60d891453dab30",
+      "source_sha256": "d710a391ed01a9455d8028839b863062319c5053423331cbedd838648ba356c1",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 6,
+      "remote": [
+        {
+          "version": "20261017000000",
+          "name": "rc17a_actual_staffing_audit",
+          "statement_count": 6,
+          "array_sha256": "df4051882245c5c28aa5a8e3a01f3d0e6a6f2331ba7b5cdca03d95164655593a"
+        }
+      ]
+    },
+    {
+      "local_version": "20261019000000",
+      "file": "20261019000000_rc17b_rate_supersession_and_recalc.sql",
+      "git_blob": "5311bb434316414d8e26c0d14e433212c47ca52f",
+      "source_sha256": "123d5bf9e131f30ae7739bd909b0ed23e36b03891f9a0554e12e8b01f0b9bb17",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 15,
+      "remote": [
+        {
+          "version": "20261019000000",
+          "name": "rc17b_rate_supersession_and_recalc",
+          "statement_count": 15,
+          "array_sha256": "5d0b1f8cc7b75e8154858713fda9c9c5389959516a98882c1f8831bfcb526f10"
+        }
+      ]
+    },
+    {
+      "local_version": "20261020164351",
+      "file": "20261020164351_rc18a_publish_shifts_realtime.sql",
+      "git_blob": "eadf9a54480d35ec38de0c25910d01d4fa3a80a5",
+      "source_sha256": "5ad98c989b19b7340b3bb4d3a1d61083e650017ce8fecb4c7363391ecfad3e62",
+      "status": "VERSION_ALIAS_WHOLE_FILE_MATCH",
+      "local_statement_count": 1,
+      "remote": [
+        {
+          "version": "20261021100941",
+          "name": "rc18a_publish_shifts_realtime_production",
+          "statement_count": 1,
+          "array_sha256": "2cc298425164c90d5d0fef252479d23a72ec1f3cc80805df96cb96849f3b7e3f"
+        }
+      ]
+    },
+    {
+      "local_version": "20261021000000",
+      "file": "20261021000000_rc17c_attendance_import_foundation.sql",
+      "git_blob": "66cc7206bacb03daf07f9bcc828237816bdbfc88",
+      "source_sha256": "8819e40d084072c0d6ca7954c413c77e96bdf744145779e44e084033b42ed32e",
+      "status": "VERSION_ALIAS_WHOLE_FILE_MATCH",
+      "local_statement_count": 22,
+      "remote": [
+        {
+          "version": "20261021101021",
+          "name": "rc17c_attendance_import_foundation_production",
+          "statement_count": 1,
+          "array_sha256": "92f9776984c9fb95f78e80558d4819b6b3ee5536149b146f4de4f4a77fd98df9"
+        }
+      ]
+    },
+    {
+      "local_version": "20261021034515",
+      "file": "20261021034515_shift_automatic_status_scheduling_and_read_safety.sql",
+      "git_blob": "af35733670fdf06140f219b20e197b980250bd0f",
+      "source_sha256": "91497c94264feb66c5d046565cb1744bfc90e8d499e458eb3119f5c8d0a4418d",
+      "status": "VERSION_ALIAS_WHOLE_FILE_MATCH",
+      "local_statement_count": 12,
+      "remote": [
+        {
+          "version": "20261021101104",
+          "name": "shift_automatic_status_scheduling_and_read_safety_production",
+          "statement_count": 1,
+          "array_sha256": "68eea352ed05c1bf340cf34ec4f75a66b92cbb0c2fb02319ebaa1a6306393b22"
+        }
+      ]
+    },
+    {
+      "local_version": "20261021064611",
+      "file": "20261021064611_media_viewer_acl_exact_shift_v1.sql",
+      "git_blob": "7061830b37597174013a712ce419b765cd6dad67",
+      "source_sha256": "75a9da4ec604657a5a24dd0a7212f10385889d39c4d146a4e3d27f2162a6b421",
+      "status": "VERSION_ALIAS_WHOLE_FILE_MATCH",
+      "local_statement_count": 13,
+      "remote": [
+        {
+          "version": "20261021101725",
+          "name": "media_viewer_acl_exact_shift_v1",
+          "statement_count": 1,
+          "array_sha256": "b4cb2da9cfa58026308499a5f7dce9a1e4cea442f495ba99f1a388f607e9b932"
+        }
+      ]
+    },
+    {
+      "local_version": "20261021120000",
+      "file": "20261021120000_global_report_obligation_page.sql",
+      "git_blob": "234ad5c98240c8023d274504623315571385ba52",
+      "source_sha256": "0500bb489f5b8a44f64ac52cae1e6cd2157e058b2bca95465d54a5e58a644e58",
+      "status": "VERSION_ALIAS_WHOLE_FILE_MATCH",
+      "local_statement_count": 3,
+      "remote": [
+        {
+          "version": "20261021100953",
+          "name": "global_report_obligation_page_production",
+          "statement_count": 1,
+          "array_sha256": "7cee5c401ad74998816c7bd4d55187070a68125bb386ef86386b037f4b5899b8"
+        }
+      ]
+    },
+    {
+      "local_version": "20261021190000",
+      "file": "20261021190000_global_report_notification_transition_keys.sql",
+      "git_blob": "c3a9e232b1fa5b08ef5dedd355699675f02189b9",
+      "source_sha256": "697976550b9e913116c372df226e7e31d215fea3ff4457d0797a0f8956ea4744",
+      "status": "VERSION_ALIAS_WHOLE_FILE_MATCH",
+      "local_statement_count": 3,
+      "remote": [
+        {
+          "version": "20261021101030",
+          "name": "global_report_notification_transition_keys_production",
+          "statement_count": 1,
+          "array_sha256": "fe03b17ffa9e8bba75ea868d4538ab8155fae6aa0d9dc7740ae39d3b88cc36ce"
+        }
+      ]
+    },
+    {
+      "local_version": "20261022165004",
+      "file": "20261022165004_rc19_1b2_staffing_candidate_availability.sql",
+      "git_blob": "206125447c54dfe03253a23a8a2388b3a1b4b78e",
+      "source_sha256": "f134bbf03efadc867170507d1863e1db7e515640894b7196129e886c2a450e0b",
+      "status": "LOCAL_ONLY_REVIEW_BEFORE_APPLY",
+      "local_statement_count": 3,
+      "remote": []
+    },
+    {
+      "local_version": "20261022165655",
+      "file": "20261022165655_rc19_1b3_staffing_candidate_page_before_conflict.sql",
+      "git_blob": "2663f27b260e99597456d85c00c745b1bded9927",
+      "source_sha256": "657dbc357dcada8397193cb4527f9ece0cbb0c5bbc10ad1cc369e58cf1cdf01b",
+      "status": "LOCAL_ONLY_REVIEW_BEFORE_APPLY",
+      "local_statement_count": 3,
+      "remote": []
+    },
+    {
+      "local_version": "20261022185140",
+      "file": "20261022185140_rc19_p2_04_member_attendance_event_journal.sql",
+      "git_blob": "5bc2bb019c706568c6b08a4d69b2381edcc245f1",
+      "source_sha256": "a7172ea211a7ae39d414e170117359ca983f9c0d666fc969a73c3b94459fd77b",
+      "status": "SAME_VERSION_REVIEW_REQUIRED",
+      "local_statement_count": 13,
+      "remote": [
+        {
+          "version": "20261022185140",
+          "name": null,
+          "statement_count": 0,
+          "array_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+        }
+      ]
+    },
+    {
+      "local_version": "20261023093000",
+      "file": "20261023093000_rc19_p0_report_read_ownership_and_revisions.sql",
+      "git_blob": "ad90ef7f59e15c0a4a3e06ff78c7928ef08887c4",
+      "source_sha256": "d7d0f04ddd9df66d1d5230b0cd565b374878b19378cb0221b5f37706527fd3f9",
+      "status": "VERSION_ALIAS_WHOLE_FILE_MATCH",
+      "local_statement_count": 12,
+      "remote": [
+        {
+          "version": "20261023201938",
+          "name": "rc19_prod_uat_p0_report_read_ownership_and_revisions",
+          "statement_count": 1,
+          "array_sha256": "ad7d9ee804b3d37125dd61a2fcd134bd636575929855e931588466faf7d3a29e"
+        }
+      ]
+    },
+    {
+      "local_version": "20261023102000",
+      "file": "20261023102000_rc19_p0_report_revision_rpc_invoker.sql",
+      "git_blob": "8cfb08f3036d2612cab1b8031c910140ca570c81",
+      "source_sha256": "a2c90f83a727e6e2aa76898d65bd312eb2fd1c4714c08f9dd76461659790e682",
+      "status": "LOCAL_ONLY_REVIEW_BEFORE_APPLY",
+      "local_statement_count": 5,
+      "remote": []
+    },
+    {
+      "local_version": "20261023103500",
+      "file": "20261023103500_rc19_p0_report_revision_invoker_identity_fix.sql",
+      "git_blob": "5bbb4d3a5ca545c63db5d9427b79ef9a24eb1707",
+      "source_sha256": "109310213e7a92774323f41aa16ad6c7bf034bbd78b9e062789992a9a425c33d",
+      "status": "VERSION_ALIAS_WHOLE_FILE_MATCH",
+      "local_statement_count": 5,
+      "remote": [
+        {
+          "version": "20261023201941",
+          "name": "rc19_prod_uat_p0_report_revision_invoker_identity_fix",
+          "statement_count": 1,
+          "array_sha256": "f31d4f467fd066468829f63b65b5ecb4be1acb62aecf4c867bc7c559683a924c"
+        }
+      ]
+    },
+    {
+      "local_version": "20261023112000",
+      "file": "20261023112000_rc19_report_authorized_shift_display_context.sql",
+      "git_blob": "1e7d803fc6abb99cbb3b08bf16db9ff24d76dd70",
+      "source_sha256": "2f274e892118626db20e0ddee6384442b0aca5a86672063458ff5f853824aa9f",
+      "status": "VERSION_ALIAS_WHOLE_FILE_MATCH",
+      "local_statement_count": 5,
+      "remote": [
+        {
+          "version": "20261023202331",
+          "name": "rc19_prod_uat_report_authorized_shift_context",
+          "statement_count": 1,
+          "array_sha256": "7c06915d1b64b85f7ccf247219e22be0593bc3558afa0e2d276e22670cc51a8a"
+        }
+      ]
+    },
+    {
+      "local_version": "20261023144000",
+      "file": "20261023144000_rc19_p2_04b_drive_photo_checkin.sql",
+      "git_blob": "4475a96cb334df967ff326c2aaf845eb75b6074f",
+      "source_sha256": "9de9a58f8085518745c10d3825ed3429f58355e6611cee2b4db4b4774e9c1876",
+      "status": "SAME_VERSION_REVIEW_REQUIRED",
+      "local_statement_count": 19,
+      "remote": [
+        {
+          "version": "20261023144000",
+          "name": null,
+          "statement_count": 0,
+          "array_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+        }
+      ]
+    },
+    {
+      "local_version": "20261023153500",
+      "file": "20261023153500_rc19_reports_historical_pagination_v2.sql",
+      "git_blob": "4dbb99f65bb0100754f4edfc6077c1a3287f8e3a",
+      "source_sha256": "ff7ffbdd0e110bd7e6f2254b4315253a73eb54543f474a058c1d062612817167",
+      "status": "VERSION_ALIAS_WHOLE_FILE_MATCH",
+      "local_statement_count": 8,
+      "remote": [
+        {
+          "version": "20261023202335",
+          "name": "rc19_prod_uat_reports_historical_pagination_v2",
+          "statement_count": 1,
+          "array_sha256": "5186222b523a4086169a6c4b5506274e385edb38b4c303346c4258140fab00dd"
+        }
+      ]
+    },
+    {
+      "local_version": "20261023155000",
+      "file": "20261023155000_rc19_reports_history_validate_filters_v2.sql",
+      "git_blob": "06f681e6c1d558bc624e319e753c51a35c209fa9",
+      "source_sha256": "6bf4b82dee212e630beed9c31634d33d52bc96f20b38e57907221c4d3932fa95",
+      "status": "VERSION_ALIAS_WHOLE_FILE_MATCH",
+      "local_statement_count": 5,
+      "remote": [
+        {
+          "version": "20261023202339",
+          "name": "rc19_prod_uat_reports_history_validate_filters_v2",
+          "statement_count": 1,
+          "array_sha256": "889893c380ed364400e9e748aa005712f3961242da647d2c546b3adfb8e12877"
+        }
+      ]
+    },
+    {
+      "local_version": "20261023160500",
+      "file": "20261023160500_rc19_reports_history_staff_filter_privacy.sql",
+      "git_blob": "d2a5c5071a98dd443ab96206b2e3447605a3bfb6",
+      "source_sha256": "c3d0bfabeb314967abe53002b76469654d93fbe77959581f6baab069ec169af9",
+      "status": "VERSION_ALIAS_WHOLE_FILE_MATCH",
+      "local_statement_count": 5,
+      "remote": [
+        {
+          "version": "20261023202342",
+          "name": "rc19_prod_uat_reports_history_staff_filter_privacy",
+          "statement_count": 1,
+          "array_sha256": "244899c17d65d1b032ac2b89afc8bedf204920e4ed82b9dfc8a784c018ca385a"
+        }
+      ]
+    },
+    {
+      "local_version": "20261024003000",
+      "file": "20261024003000_rc19_p0_orphan_live_image_read_rls.sql",
+      "git_blob": "6f3a7d63cb08dcdc60cae234d617a9eade2cf389",
+      "source_sha256": "158e5c9e0770d682a9205e9a3761bb7792ab1d3f08781598ad3709076fe34dfc",
+      "status": "VERSION_ALIAS_WHOLE_FILE_MATCH",
+      "local_statement_count": 4,
+      "remote": [
+        {
+          "version": "20261023201944",
+          "name": "rc19_prod_uat_p0_orphan_live_image_read_rls",
+          "statement_count": 1,
+          "array_sha256": "95dec2e4e0840c9c300dd37995c135d94d0954d3f4d0a44871fa9c1a10d7f33d"
+        }
+      ]
+    },
+    {
+      "local_version": "20261025180000",
+      "file": "20261025180000_rc19_u14_1_mandatory_checkout_photo.sql",
+      "git_blob": "2cded454de35bb6dc121c781ddd95f5f9679c6c6",
+      "source_sha256": "bb7762db1dcb46ca35a1d9a4f3025c5d6ddfbd34d5993a1194adb324dca53d84",
+      "status": "SAME_VERSION_REVIEW_REQUIRED",
+      "local_statement_count": 20,
+      "remote": [
+        {
+          "version": "20261025180000",
+          "name": null,
+          "statement_count": 0,
+          "array_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+        }
+      ]
+    },
+    {
+      "local_version": "20261028010000",
+      "file": "20261028010000_rc19_reg02_multi_applicant_approval.sql",
+      "git_blob": "137d95d160a90c128d7f6a80c163b21bbb139366",
+      "source_sha256": "490484a450c16a95aa893fc70dc404a0d60774bd8da5d7bacb9e10b73bf30b38",
+      "status": "VERSION_ALIAS_WHOLE_FILE_MATCH",
+      "local_statement_count": 14,
+      "remote": [
+        {
+          "version": "20261031164416",
+          "name": "rc19_reg02_multi_applicant_approval",
+          "statement_count": 1,
+          "array_sha256": "9af95c67c158aebfdea30e7e5f678bed327f6aaa7cd0e9ee94a2a6f4866d34ad"
+        }
+      ]
+    },
+    {
+      "local_version": "20261029120000",
+      "file": "20261029120000_rc19_staffing_role_scoped_gap_filter.sql",
+      "git_blob": "fa52d17f2aead54a0ce5aeebc77ae152344c9778",
+      "source_sha256": "91bf452358318480facf6b1829d6288da2dc58588a4328d83bcbef43f11f8f42",
+      "status": "VERSION_ALIAS_WHOLE_FILE_MATCH",
+      "local_statement_count": 3,
+      "remote": [
+        {
+          "version": "20261031164529",
+          "name": "rc19_staffing_role_scoped_gap_filter",
+          "statement_count": 1,
+          "array_sha256": "380c93a079e6a990728c5d8af3c8811528b902f583eb5b67d5c3702c22d757ea"
+        }
+      ]
+    },
+    {
+      "local_version": "20261102110001",
+      "file": "20261102110001_rc19_batch05a_report_storage_expand.sql",
+      "git_blob": "ce005c1487f37b9961caa153c95d548664e428b3",
+      "source_sha256": "51592e132ff2f00ce901464a2ffec69f22d63e939b6361bb35195cc534de2a1f",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 19,
+      "remote": [
+        {
+          "version": "20261102110001",
+          "name": "rc19_batch05a_report_storage_expand",
+          "statement_count": 19,
+          "array_sha256": "77e86778bf83f9623fc0578b2a57727628b47f519ac4dd7aba32753a5069c257"
+        }
+      ]
+    },
+    {
+      "local_version": "20261102135047",
+      "file": "20261102135047_rc19_batch05a3_domain_storage_routes.sql",
+      "git_blob": "e8004af686157754e1affdd7d7fc06cf9a22963d",
+      "source_sha256": "a4b6748b7a1530c7a1168636ab9ebabeced6c07e03c1d44622da290ed8c76f01",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 11,
+      "remote": [
+        {
+          "version": "20261102135047",
+          "name": "rc19_batch05a3_domain_storage_routes",
+          "statement_count": 11,
+          "array_sha256": "4f9356d9c02f037e541a7165980813eb169c645ac9507f5cfc0817ed51224218"
+        }
+      ]
+    },
+    {
+      "local_version": "20261102150000",
+      "file": "20261102150000_rc19_batch05a4_storage_runtime.sql",
+      "git_blob": "8b0cde765a1438e5e97666c0aa991e1a982d48a5",
+      "source_sha256": "b8fb59c16d6d4e13fcf7125d5ef8e487e67ce67ee511852059988ccaac37d5db",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 25,
+      "remote": [
+        {
+          "version": "20261102150000",
+          "name": "rc19_batch05a4_storage_runtime",
+          "statement_count": 25,
+          "array_sha256": "ff2879eabe75368d1d2a130a0e9735fb8b11eed87afaf47a745b6c50ac6fc800"
+        }
+      ]
+    },
+    {
+      "local_version": "20261102160334",
+      "file": "20261102160334_rc19_batch05a41_storage_release_blockers.sql",
+      "git_blob": "d707e530bd0fde5cc0e134ef7f8fcc8fbca0c92c",
+      "source_sha256": "4b5bfd4ddabf30af92fc9af95e2f267ceb76828a74256348431565f3a8763851",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 14,
+      "remote": [
+        {
+          "version": "20261102160334",
+          "name": "rc19_batch05a41_storage_release_blockers",
+          "statement_count": 14,
+          "array_sha256": "084a4c3ed6d18903ce35c6e6e80224e4739db9b1cbbeeebae726166da57a7e5b"
+        }
+      ]
+    },
+    {
+      "local_version": "20261102170608",
+      "file": "20261102170608_rc19_batch05a42_registry_and_excel_integrity.sql",
+      "git_blob": "e98cb66e21faf7356dbf1a26839259a367cc338a",
+      "source_sha256": "bb8be521e80b5b3d592043053bae9b722f35eab85794efc74b58c198cc7bce36",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 22,
+      "remote": [
+        {
+          "version": "20261102170608",
+          "name": "rc19_batch05a42_registry_and_excel_integrity",
+          "statement_count": 22,
+          "array_sha256": "4fe3a9a5e4d5cd016471251ddf6696d774eb88a155a2a21807b994a42542a297"
+        }
+      ]
+    },
+    {
+      "local_version": "20261102190000",
+      "file": "20261102190000_rc19_batch01_1_agency_code.sql",
+      "git_blob": "8382ac7febcde8ba6f172001ac2052960c5226de",
+      "source_sha256": "55e199c231bd64ae4ced2084e425a9cd33873fd4d6ffc048de012c0bbd62a71b",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 9,
+      "remote": [
+        {
+          "version": "20261102190000",
+          "name": "rc19_batch01_1_agency_code",
+          "statement_count": 9,
+          "array_sha256": "8e3970232f165cf19c6ace8f7bc7666fd44d33e67c26e31480cdd1e70dd69cb5"
+        }
+      ]
+    },
+    {
+      "local_version": "20261102200000",
+      "file": "20261102200000_rc19_batch01_3_shift_identity_index.sql",
+      "git_blob": "39e5ed1f448ad8eb71f7a8ad93b13a18ca7d6905",
+      "source_sha256": "5aea00c199c164a9c947e34eae9ffcf636eeb496b3cf1ebc470bd6b22dcf942f",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 10,
+      "remote": [
+        {
+          "version": "20261102200000",
+          "name": "rc19_batch01_3_shift_identity_index",
+          "statement_count": 10,
+          "array_sha256": "fdba0916f1a994b39faf7ad45e22938f6200870014c8f5539cdbe72672456c93"
+        }
+      ]
+    },
+    {
+      "local_version": "20261103093137",
+      "file": "20261103093137_rc19_unified_import_agency_supplemental_fields.sql",
+      "git_blob": "c33c10e9cb0895d269d9f07d96f65cb8d7773975",
+      "source_sha256": "47da2ca5fe2f34bd0d722cbefcd3831e8813b72049976c0e6351576670a000f1",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 14,
+      "remote": [
+        {
+          "version": "20261103093137",
+          "name": "rc19_unified_import_agency_supplemental_fields",
+          "statement_count": 14,
+          "array_sha256": "80bf0a00cc49cb02773c3ada2cdce3799bf09912fbc8b39537a31ad50796adf5"
+        }
+      ]
+    },
+    {
+      "local_version": "20261103195519",
+      "file": "20261103195519_rc19_c2_resource_public_and_app_edit.sql",
+      "git_blob": "8e46125edb6824281a0e86702ad2c0e05871b66f",
+      "source_sha256": "d9956e62f4f26480caa742ecdca1e37b6ebcefa5ae8035f0f63b5074af1914b5",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 80,
+      "remote": [
+        {
+          "version": "20261103195519",
+          "name": "rc19_c2_resource_public_and_app_edit",
+          "statement_count": 80,
+          "array_sha256": "db78d0d0c19c9311b7969c9ffbd5c6b208f49fe377cb368f2327f6dd729b2153"
+        }
+      ]
+    },
+    {
+      "local_version": "20261104085945",
+      "file": "20261104085945_rc19_rbac01_role_permission_enforcement.sql",
+      "git_blob": "995b3a69cc794b607ec82126997426d9ae2db43a",
+      "source_sha256": "115f7a0f485b6e9d8e7fb604d5c25a45253e91de622e9ecb5a232f4432c4c37c",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 41,
+      "remote": [
+        {
+          "version": "20261104085945",
+          "name": "rc19_rbac01_role_permission_enforcement",
+          "statement_count": 41,
+          "array_sha256": "356c779d54deee4e87f502f3a4b18781eebbd4bf90c3b34e379cf6705aade42c"
+        }
+      ]
+    },
+    {
+      "local_version": "20261104085946",
+      "file": "20261104085946_rc19_rbac02_account_permission_enforcement.sql",
+      "git_blob": "0f248b9b5618480c2016f715a65145c78e4bb9c1",
+      "source_sha256": "e5d125aff1e0a907410f39e561215eccbe0256e6b4550c5752eb169fe5cdb04d",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 21,
+      "remote": [
+        {
+          "version": "20261104085946",
+          "name": "rc19_rbac02_account_permission_enforcement",
+          "statement_count": 21,
+          "array_sha256": "4738934da121868e50a35e93115dafc6ce8aeff46f5e2847e068bcc623a48898"
+        }
+      ]
+    },
+    {
+      "local_version": "20261104093735",
+      "file": "20261104093735_rc19_rbac03_supported_permission_enforcement.sql",
+      "git_blob": "85d2f07c9b155d92ea2ad8be22d9fc0235277945",
+      "source_sha256": "5b706e4c5d20d8420a3537afc76a095a771889933c4fc4b006c04e3234800944",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 3,
+      "remote": [
+        {
+          "version": "20261104093735",
+          "name": "rc19_rbac03_supported_permission_enforcement",
+          "statement_count": 3,
+          "array_sha256": "a714e1214d965ee4a46ad249158111a48bcfc2ae74ab93551414d1234f01775a"
+        }
+      ]
+    },
+    {
+      "local_version": "20261104110000",
+      "file": "20261104110000_rc19_c3_scoped_action_catalog.sql",
+      "git_blob": "843d704f983f08137c5aa52f7cda748fb25dc1b4",
+      "source_sha256": "c779dbe8ecad9f324df565f260499092ff6b830c5275d5ef31963e377dc0b4bc",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 7,
+      "remote": [
+        {
+          "version": "20261104110000",
+          "name": "rc19_c3_scoped_action_catalog",
+          "statement_count": 7,
+          "array_sha256": "90d604fde054ffa7dbff941485817ccbf0c9b1b85dc72cafe08887553b1b58d9"
+        }
+      ]
+    },
+    {
+      "local_version": "20261104113000",
+      "file": "20261104113000_rc19_c3_staffing_permission_guard.sql",
+      "git_blob": "735b9be6c56c366e35d6fbbb19c66bd5cbae3088",
+      "source_sha256": "44d24cc255ed837f182ca23494fe79a979f63f8fe91bd5c3d2bfda783194d413",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 6,
+      "remote": [
+        {
+          "version": "20261104113000",
+          "name": "rc19_c3_staffing_permission_guard",
+          "statement_count": 6,
+          "array_sha256": "99fcc7cb5f2df205c1ae448e414c81ccc6ae4c63be7997be1bcc9186cd52614d"
+        }
+      ]
+    },
+    {
+      "local_version": "20261104120000",
+      "file": "20261104120000_rc19_c3_leader_brand_scope_reports.sql",
+      "git_blob": "5c887b884e780e02922826067ba19f6604ec168d",
+      "source_sha256": "4ec6ef8a562ddf8846c55a508b49aed1695ba4a3239282cca7d9a9fbe857f188",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 71,
+      "remote": [
+        {
+          "version": "20261104120000",
+          "name": "rc19_c3_leader_brand_scope_reports",
+          "statement_count": 71,
+          "array_sha256": "fc59510deeda3091a857e0e4c50a99e704b608344848ea1d21c270b3a39d137e"
+        }
+      ]
+    },
+    {
+      "local_version": "20261104174527",
+      "file": "20261104174527_rc19_c3_report_artifact_deletion.sql",
+      "git_blob": "5a7b41fc86b7f13999434bf57303755de7293f99",
+      "source_sha256": "97dc6704e9a24f2cffb249baccb0d435edf57c6ceed20ee2743973f6bd61192e",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 21,
+      "remote": [
+        {
+          "version": "20261104174527",
+          "name": "rc19_c3_report_artifact_deletion",
+          "statement_count": 21,
+          "array_sha256": "f3dca6f51283f227f9c1ce6e97391eed5ba24768a463095a72e4b994a7982fa2"
+        }
+      ]
+    },
+    {
+      "local_version": "20261105120000",
+      "file": "20261105120000_rc19_c3_scoped_report_export.sql",
+      "git_blob": "c6a85a8ad5248b75237a6c49df1b41ad41824a90",
+      "source_sha256": "f28874984e5f7ed60571b1c709f3200af890d7c53b1433da59301af2d88b7293",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 8,
+      "remote": [
+        {
+          "version": "20261105120000",
+          "name": "rc19_c3_scoped_report_export",
+          "statement_count": 8,
+          "array_sha256": "bfbaa2b2d3a1b0921329eca1d69607612a718d9db3914c443879a32809dd74ba"
+        }
+      ]
+    },
+    {
+      "local_version": "20261107000000",
+      "file": "20261107000000_rc19_shift_operational_notes.sql",
+      "git_blob": "1c6ae67af1949ee25f173b3cd3f5e3ecd6d683ce",
+      "source_sha256": "731dbcd2989837b4744a9c578cb475870ea0b849a930557dec97c7087e69b5fe",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 18,
+      "remote": [
+        {
+          "version": "20261107000000",
+          "name": "rc19_shift_operational_notes",
+          "statement_count": 18,
+          "array_sha256": "4cca9e3007d3873669e0d89a434cc8ffe08a8050f91ac5e5d7a67b33cec09daa"
+        }
+      ]
+    },
+    {
+      "local_version": "20261107120000",
+      "file": "20261107120000_rc19_open_shifts_server_selection.sql",
+      "git_blob": "9a79747afcd070257903db8f52092113028f91f3",
+      "source_sha256": "f2cf3e718dd620b5bebaa63e92e9fc0da4004730eea1300990bacd02746eb77b",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 3,
+      "remote": [
+        {
+          "version": "20261107120000",
+          "name": "rc19_open_shifts_server_selection",
+          "statement_count": 3,
+          "array_sha256": "a044ffeca5ad369855371e5dbcf9d0bdb5c35e707ad7313b3ad5af2b1ac1173b"
+        }
+      ]
+    },
+    {
+      "local_version": "20261108135226",
+      "file": "20261108135226_rc19_staffing_candidate_brand_scope.sql",
+      "git_blob": "3a3d39ac4332d926b15d543cb2010e19ba719094",
+      "source_sha256": "d05f98100c935ef70a99582d31fa6c24e8614cb6da7c932e75e7a2a2a81ddc15",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 7,
+      "remote": [
+        {
+          "version": "20261108135226",
+          "name": "rc19_staffing_candidate_brand_scope",
+          "statement_count": 7,
+          "array_sha256": "607c386f74c185d28a36c86e1961cd43ee8124b422bbee65df4b14c5fd4f1f36"
+        }
+      ]
+    },
+    {
+      "local_version": "20261109100000",
+      "file": "20261109100000_rc19_c511_persisted_staffing_segments.sql",
+      "git_blob": "786037f2be2eec71e098233efd192cfb602272f9",
+      "source_sha256": "d7abbe6cce5356af5a134fb2cbf97b3d0d295a50bd737bd2737db7977d41bce0",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 42,
+      "remote": [
+        {
+          "version": "20261109100000",
+          "name": "rc19_c511_persisted_staffing_segments",
+          "statement_count": 42,
+          "array_sha256": "f3b584f63c629ba6c554a35fafdd20ddd678a340d19b286223ef9a462364f4d0"
+        }
+      ]
+    },
+    {
+      "local_version": "20261109131324",
+      "file": "20261109131324_rc19_c512_attendance_photo_review.sql",
+      "git_blob": "9bb6efdacf54202f2c133d08311976ab97b395e7",
+      "source_sha256": "a8e81fe5c771bc2c2f8fd06bd32eab372759966c9686c026ab1259c3c4ace877",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 25,
+      "remote": [
+        {
+          "version": "20261109131324",
+          "name": "rc19_c512_attendance_photo_review",
+          "statement_count": 25,
+          "array_sha256": "0f87bd5eb6b1d8628476e14930b5ad97e2251db5a4373c5ae57d7b30f5387e66"
+        }
+      ]
+    },
+    {
+      "local_version": "20261110115529",
+      "file": "20261110115529_rc19_c515_payroll_second_precision.sql",
+      "git_blob": "cb95c06c463ea1ac84138e941d65d506919cd580",
+      "source_sha256": "c7c86f3717e8062703ca8c51d506f7121f6cf7abe925ac93ce260bd9f0a7d9ea",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 7,
+      "remote": [
+        {
+          "version": "20261110115529",
+          "name": "rc19_c515_payroll_second_precision",
+          "statement_count": 7,
+          "array_sha256": "08c8b0ed17105c2f2278d6cc0abc032fd191e35a7c11918b7dc071e6c5004177"
+        }
+      ]
+    },
+    {
+      "local_version": "20261110123000",
+      "file": "20261110123000_rc19_issue93_pass_swap_lead_times.sql",
+      "git_blob": "5ec531d5ea3e3ddc72c0c70404fed4f7ab595775",
+      "source_sha256": "f1812ef391a78dbcc2fd97eb1f4aaabe3a076e284530a3f5814c897ec946f8d1",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 9,
+      "remote": [
+        {
+          "version": "20261110123000",
+          "name": "rc19_issue93_pass_swap_lead_times",
+          "statement_count": 9,
+          "array_sha256": "0fe3f7a1d9264b676fd1951c8bc064f2595d224d2ed9b170621fd8b094f88c7d"
+        }
+      ]
+    },
+    {
+      "local_version": "20261110130000",
+      "file": "20261110130000_rc19_c515_payroll_approval_hold.sql",
+      "git_blob": "7d9e3aae9013c26939a1c686d0af6f63481050a0",
+      "source_sha256": "3a911fdf8eafa28ce034a2c6c6a22de87811cd955cca7536bef36920df912c9b",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 29,
+      "remote": [
+        {
+          "version": "20261110130000",
+          "name": "rc19_c515_payroll_approval_hold",
+          "statement_count": 29,
+          "array_sha256": "1e88c86340ee6bba51168cb8342e67393fd9b3292beb5174c47793d2293861ce"
+        }
+      ]
+    },
+    {
+      "local_version": "20261110140000",
+      "file": "20261110140000_rc19_c515_overtime_cancellation_approvals.sql",
+      "git_blob": "4eb14bda37dd06eefc0d0cf7e2d86b953cdf3129",
+      "source_sha256": "f00974e5b790e034ce19daed6cd2d69bce6cb8396c6b8887a5ccb482de848c02",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 43,
+      "remote": [
+        {
+          "version": "20261110140000",
+          "name": "rc19_c515_overtime_cancellation_approvals",
+          "statement_count": 43,
+          "array_sha256": "578632a15ea00421585da9ef05269dadb43ede2f2a0ff99eebbcf7528ca2949f"
+        }
+      ]
+    },
+    {
+      "local_version": "20261111000000",
+      "file": "20261111000000_rc19_c515_live_cancellation_transition.sql",
+      "git_blob": "494dedb92da086566dd55888eeb6487a0dda40ce",
+      "source_sha256": "4df3c7e0ca54b4996d7470f4e418b2f178efc5e787fb655fb7b84e8e4d717e39",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 11,
+      "remote": [
+        {
+          "version": "20261111000000",
+          "name": "rc19_c515_live_cancellation_transition",
+          "statement_count": 11,
+          "array_sha256": "ea95f2e9c8adf5c8e729bb8047d11e2464c0c298e9b0fa1e082a7dfc79265142"
+        }
+      ]
+    },
+    {
+      "local_version": "20261112000000",
+      "file": "20261112000000_rc19_c2_calendar_overlap_range.sql",
+      "git_blob": "6ae300790d0cfd838b7493a40b4b00f1584cbc50",
+      "source_sha256": "41f5c1fa54899d20fd5e79b5b2019aa1cb00802a0d29d6eed0785095ed48e1c4",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 6,
+      "remote": [
+        {
+          "version": "20261112000000",
+          "name": "rc19_c2_calendar_overlap_range",
+          "statement_count": 6,
+          "array_sha256": "1010dffdad30137b5dfa0c56df40b55208fc46cb62b62c1323fe0e49b53d2162"
+        }
+      ]
+    },
+    {
+      "local_version": "20261112120000",
+      "file": "20261112120000_rc19_audit_history_keyset.sql",
+      "git_blob": "e19d93dd6b7d25ba749535edf87680041b2aa88f",
+      "source_sha256": "45270d6304a0a4030fb87248b71b1d3879165b1a99279b6cd25281e072829ef7",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 6,
+      "remote": [
+        {
+          "version": "20261112120000",
+          "name": "rc19_audit_history_keyset",
+          "statement_count": 6,
+          "array_sha256": "07d72117709e7d038d5873fa574a9c65def2ec862a2abdc39878d64ed88e4d87"
+        }
+      ]
+    },
+    {
+      "local_version": "20261112130000",
+      "file": "20261112130000_rc19_c6_import_source_reconciliation.sql",
+      "git_blob": "65af91c4f1d073de172242d9bf50329d91106282",
+      "source_sha256": "5f1123ce450fe0ce8333da1145ebe394ab00d91a8dcde29e4cbe381da7b41f44",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 8,
+      "remote": [
+        {
+          "version": "20261112130000",
+          "name": "rc19_c6_import_source_reconciliation",
+          "statement_count": 8,
+          "array_sha256": "1f2465501daf5203f920cd6d022817d029855eae25dd04e6da61c509d438f1fc"
+        }
+      ]
+    },
+    {
+      "local_version": "20261113083000",
+      "file": "20261113083000_rc19_c4_audit_dependency.sql",
+      "git_blob": "cd3115bc8ad2f912fdec7d10ff44fc3ba88235e0",
+      "source_sha256": "99a4d228662308a9bce57322220834c746a344e97cd491f7e56ac6ec80e8ff29",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 3,
+      "remote": [
+        {
+          "version": "20261113083000",
+          "name": "rc19_c4_audit_dependency",
+          "statement_count": 3,
+          "array_sha256": "6ee8e714090c139961bec6f650a215bc1ef02f4f2b6e9143e65402e749cacd1c"
+        }
+      ]
+    },
+    {
+      "local_version": "20261113084154",
+      "file": "20261113084154_rc19_c4_atomic_staffing_replacement.sql",
+      "git_blob": "fab77c7d895df04bdd1a0ea1b76576bbdb801008",
+      "source_sha256": "973947398043e261080f035b250d849dabe7aa6014e9232b996244fc9fb291d5",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 13,
+      "remote": [
+        {
+          "version": "20261113084154",
+          "name": "rc19_c4_atomic_staffing_replacement",
+          "statement_count": 13,
+          "array_sha256": "3d6db35724d12c585b42bb677d519da679125773c207718da93e93f1d436eb1f"
+        }
+      ]
+    },
+    {
+      "local_version": "20261115120000",
+      "file": "20261115120000_rc19_w4_legacy_segment_compatibility.sql",
+      "git_blob": "740a73ae206c05e24b50c61c735ea24f4afb3cc1",
+      "source_sha256": "996242f4629f138ac505bcc48b1d7ac6fafc7a3b7233d92c2260efb6ca4e0a08",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 11,
+      "remote": [
+        {
+          "version": "20261115120000",
+          "name": "rc19_w4_legacy_segment_compatibility",
+          "statement_count": 11,
+          "array_sha256": "c2afaa819797137ebb5721fda7907450d155c1d89b8d6b3aeaeeb77c5c3b6e28"
+        }
+      ]
+    },
+    {
+      "local_version": "20261115130000",
+      "file": "20261115130000_rc19_w4_segmented_manual_assignment.sql",
+      "git_blob": "a260579d2c61f5cd7eb8e773a692cb7cd927d565",
+      "source_sha256": "c8641ecc794a3e22d4ff630466fc32bceba4b7b80106ef4657caee816b39a2f1",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 11,
+      "remote": [
+        {
+          "version": "20261115130000",
+          "name": "rc19_w4_segmented_manual_assignment",
+          "statement_count": 11,
+          "array_sha256": "22b0eda4ddc692257a313c31b14b309d890f2100e1c25766d6d54878f61652d3"
+        }
+      ]
+    },
+    {
+      "local_version": "20261115140000",
+      "file": "20261115140000_rc19_w4_pass_swap_segment_preservation.sql",
+      "git_blob": "246e6a36c09a117a77811532a5d3df179d2d5eb2",
+      "source_sha256": "27696ca65543e8f36762a8a8a0a668b813b3134f809074bf28e5e69c699d4960",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 7,
+      "remote": [
+        {
+          "version": "20261115140000",
+          "name": "rc19_w4_pass_swap_segment_preservation",
+          "statement_count": 7,
+          "array_sha256": "1c5d4079819de489baa788a5f2e0e70ff7ee385e2aa640fdd3034d2caf38040e"
+        }
+      ]
+    },
+    {
+      "local_version": "20261115174231",
+      "file": "20261115174231_rc19_w4_retire_unguarded_swap_approval.sql",
+      "git_blob": "56e2f667554d1f8ec37d103c906442cf69e76eaf",
+      "source_sha256": "290764e90108cb8ec4e6fee1bc088679ed056da3671b13f848b86a40b3036f9a",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 9,
+      "remote": [
+        {
+          "version": "20261115174231",
+          "name": "rc19_w4_retire_unguarded_swap_approval",
+          "statement_count": 9,
+          "array_sha256": "1d3f52989ec80f6826efd51424ccb3453b491510910da027581460b7181cbd42"
+        }
+      ]
+    },
+    {
+      "local_version": "20261116120000",
+      "file": "20261116120000_rc19_w4_swap_preflight_and_segment_capacity.sql",
+      "git_blob": "30e6c343d7582806218f65d42baef54818caab86",
+      "source_sha256": "18555c00448453a959fa7f978abcd245b13769ce2f10556f9b22ae3c5e7c8f81",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 15,
+      "remote": [
+        {
+          "version": "20261116120000",
+          "name": "rc19_w4_swap_preflight_and_segment_capacity",
+          "statement_count": 15,
+          "array_sha256": "11097abf14517ed16919999725bb531faf3c97a75219f5d9804c2c3db8bf6c8d"
+        }
+      ]
+    },
+    {
+      "local_version": "20261117160000",
+      "file": "20261117160000_rc19_w4_pass_recipient_visibility.sql",
+      "git_blob": "a824f20c19ca1c602b35e0f0943795f77ba7a893",
+      "source_sha256": "f823a0d75be96cf8454eaaba0c99a2a759aeb0bece95c8f8bb3426151e80f9d2",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 13,
+      "remote": [
+        {
+          "version": "20261117160000",
+          "name": "rc19_w4_pass_recipient_visibility",
+          "statement_count": 13,
+          "array_sha256": "e44a22581095f2141aa746bbcaaffe4a8b847f07c595341d08c9509e5c4a4589"
+        }
+      ]
+    },
+    {
+      "local_version": "20261118140000",
+      "file": "20261118140000_rc19_w4_atomic_overtime_payroll_sync.sql",
+      "git_blob": "b105e56f0709a9a0a578bdf573c04696fdaa63c1",
+      "source_sha256": "f3936e42414a0627b9ada7bb5cb0673c8565b174ce228f704a36deb83ab3bb30",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 7,
+      "remote": [
+        {
+          "version": "20261118140000",
+          "name": "rc19_w4_atomic_overtime_payroll_sync",
+          "statement_count": 7,
+          "array_sha256": "58c50c1a05b796c8aef2089af4c3a909d0702b776bed1de77844cfdd308fe3ce"
+        }
+      ]
+    },
+    {
+      "local_version": "20261118150000",
+      "file": "20261118150000_rc19_w4_overtime_payroll_defect_fixes.sql",
+      "git_blob": "289b2e03761244db7ae101d53ad8a591b15d72d8",
+      "source_sha256": "af76ee185383c7a3087454e4d95815961fd9a1c76102b935880478129080ec0d",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 7,
+      "remote": [
+        {
+          "version": "20261118150000",
+          "name": "rc19_w4_overtime_payroll_defect_fixes",
+          "statement_count": 7,
+          "array_sha256": "52be267f5d0c529c64da0419a6275d9483ee242181ea50b90626b274a37f4563"
+        }
+      ]
+    },
+    {
+      "local_version": "20261124093722",
+      "file": "20261124093722_rc19_w4_attendance_assignment_links.sql",
+      "git_blob": "08cff4fe68adeaa0793467be46ec9846b5c15bd3",
+      "source_sha256": "aa9c05149d461dcc4a2e58f2693ec48f31444f15033ad14229fd037aee883181",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 34,
+      "remote": [
+        {
+          "version": "20261124093722",
+          "name": "rc19_w4_attendance_assignment_links",
+          "statement_count": 34,
+          "array_sha256": "b51d1224a38e359da0661f11f9f6a5ced00486bef5f0212fbce3558e59b9be06"
+        }
+      ]
+    },
+    {
+      "local_version": "20261124104803",
+      "file": "20261124104803_rc19_w4_actual_assignment_evidence.sql",
+      "git_blob": "2d3011708c2b1d79e6c026215be406fd2a07b538",
+      "source_sha256": "78a54c9439f19e191df4a9ac1ca8397fa7ac2796395f96d34243bff5b9be2ee4",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 8,
+      "remote": [
+        {
+          "version": "20261124104803",
+          "name": "rc19_w4_actual_assignment_evidence",
+          "statement_count": 8,
+          "array_sha256": "d36dc8918dfc4bbc2a057f778aa397a93a2eaca58f1bf00ba89586fa6b340c29"
+        }
+      ]
+    },
+    {
+      "local_version": "20261124120000",
+      "file": "20261124120000_rc19_w4_import_staffing_integrity.sql",
+      "git_blob": "cf17f15b884c20099af7b635c5f03a56e3cdac11",
+      "source_sha256": "8af03870ece691e68f5c684a278ff4e45388a502d857c5f5e6a1b3237065d97b",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 22,
+      "remote": [
+        {
+          "version": "20261124120000",
+          "name": "rc19_w4_import_staffing_integrity",
+          "statement_count": 22,
+          "array_sha256": "303bf7cba4c8d002a70e6f48cb1e7fdda8de3de93a33827f47d1d84b43c4780e"
+        }
+      ]
+    },
+    {
+      "local_version": "20261124150000",
+      "file": "20261124150000_rc19_w4_deltac_live_monitoring_sharing.sql",
+      "git_blob": "b474a3e831e370bb5bc2c05b2c3ddd9769dea498",
+      "source_sha256": "5e6064785b300f99ebad821f74196dc995ee725b6df95b88a5061d902ee4cf33",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 33,
+      "remote": [
+        {
+          "version": "20261124150000",
+          "name": "rc19_w4_deltac_live_monitoring_sharing",
+          "statement_count": 33,
+          "array_sha256": "56a368085770e488c4439f72afb2d4d340789250a5a66c6cb788466a0b584d24"
+        }
+      ]
+    },
+    {
+      "local_version": "20261125042222",
+      "file": "20261125042222_rc19_w4_delta_d_incident_foundation.sql",
+      "git_blob": "83a4ce90a97a597da935e76b7a84ce8dfc3c729f",
+      "source_sha256": "1842d5ae16bbc10bd7b7e700f832b16504e2723ae6fb828642db1a4ab016c82f",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 8,
+      "remote": [
+        {
+          "version": "20261125042222",
+          "name": "rc19_w4_delta_d_incident_foundation",
+          "statement_count": 8,
+          "array_sha256": "0af86d70b13d2967838777826b8d58a22f0902c67756940d567ced60da759fce"
+        }
+      ]
+    },
+    {
+      "local_version": "20261125042647",
+      "file": "20261125042647_rc19_w4_delta_d_atomic_replacement.sql",
+      "git_blob": "0a18daa194bec3c4383055e775cbab10962c804a",
+      "source_sha256": "f8eda5881de197c95eecb2f2e9a715afa6ca6f686a2afb93d5ce66cb04407a53",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 18,
+      "remote": [
+        {
+          "version": "20261125042647",
+          "name": "rc19_w4_delta_d_atomic_replacement",
+          "statement_count": 18,
+          "array_sha256": "341a6858d940ffdfe97a429ebdf1fa1af0239ffa7ffa95542d1fbe5b68974426"
+        }
+      ]
+    },
+    {
+      "local_version": "20261125175629",
+      "file": "20261125175629_rc19_w4_delta_d_workforce_monthly_read_model.sql",
+      "git_blob": "150c6a57d8b9b8abb2a9c644ad6ebf118e92fcf9",
+      "source_sha256": "5b867c2ffd5f94df89aa957408ff90d3dccf78189bbd95566c44e91b26905c2a",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 9,
+      "remote": [
+        {
+          "version": "20261125175629",
+          "name": "rc19_w4_delta_d_workforce_monthly_read_model",
+          "statement_count": 9,
+          "array_sha256": "84a7436e7b87c006291c2198593029a64a896caaf7bb449d267afeb663cffb9f"
+        }
+      ]
+    },
+    {
+      "local_version": "20261125175702",
+      "file": "20261125175702_rc19_w4_delta_d_note_workflow_v1.sql",
+      "git_blob": "e83f2600461abc017c7f8b9c90c45bd6a89f880f",
+      "source_sha256": "858ad5c93e9058b0def32685b943b2dcfd126c78f1847229a53f559cb70bd578",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 22,
+      "remote": [
+        {
+          "version": "20261125175702",
+          "name": "rc19_w4_delta_d_note_workflow_v1",
+          "statement_count": 22,
+          "array_sha256": "1cef1a15a42c37c4ea3b9e83fd387605898c14e013a9e9dc90ec9ad1dc735873"
+        }
+      ]
+    },
+    {
+      "local_version": "20261126051534",
+      "file": "20261126051534_rc19_w4_d3_report_revision_snapshot.sql",
+      "git_blob": "f6f7b01118b1049c40f27217194b4b57f08b4c36",
+      "source_sha256": "80a15a77318cc97f9e00e68ddceac7e1fa24f5e1e5d8d23717ce5114e238b59f",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 42,
+      "remote": [
+        {
+          "version": "20261126051534",
+          "name": "rc19_w4_d3_report_revision_snapshot",
+          "statement_count": 42,
+          "array_sha256": "c4a7c44074b2d95d3abb3e2f0723fd8f0c109b984565a96e17c8cd5b3f454ed9"
+        }
+      ]
+    },
+    {
+      "local_version": "20261126120000",
+      "file": "20261126120000_rc19_w4_d3_external_operational_summary.sql",
+      "git_blob": "190e2a5baa48e78973b39cac8e78965262dd30bc",
+      "source_sha256": "bd4877a717ff00d806f9a07d21736b9f56aad8c61b1f3042b7d20b40f33b9cf8",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 35,
+      "remote": [
+        {
+          "version": "20261126120000",
+          "name": "rc19_w4_d3_external_operational_summary",
+          "statement_count": 35,
+          "array_sha256": "2c2130e773c7f93ca0ee0599be18182ba3e19d6f026b6c9e35d170e254407063"
+        }
+      ]
+    },
+    {
+      "local_version": "20261126130000",
+      "file": "20261126130000_rc19_w4_canonical_agency_membership.sql",
+      "git_blob": "24c3523aa08cf238bedd27709bf4fb1183e076ac",
+      "source_sha256": "eb377b46e13942b9f4e027d9eaf38bff1160f9fd655557f7dc194aa030c27d8a",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 48,
+      "remote": [
+        {
+          "version": "20261126130000",
+          "name": "rc19_w4_canonical_agency_membership",
+          "statement_count": 48,
+          "array_sha256": "793e1271acd182172f1f9953b46ecc5bdb757f681ac7b76a1d9eb9f11974f3cc"
+        }
+      ]
+    },
+    {
+      "local_version": "20261126140000",
+      "file": "20261126140000_rc19_w4_workforce_monthly_scope_totals.sql",
+      "git_blob": "68ec0c5dec5269504b8804e3959a21808edbc389",
+      "source_sha256": "2ba1c3fa37d1d55005d2945256820de0671ad6d84130516a064774ff394740ba",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 8,
+      "remote": [
+        {
+          "version": "20261126140000",
+          "name": "rc19_w4_workforce_monthly_scope_totals",
+          "statement_count": 8,
+          "array_sha256": "3e7707bee0174a66064847f8904f9285018751a5edc495104680b8b76176efdb"
+        }
+      ]
+    },
+    {
+      "local_version": "20261126150000",
+      "file": "20261126150000_rc19_w4_segment_aware_pass_swap.sql",
+      "git_blob": "92438f684c01bd09edb23a06d263199690265fa0",
+      "source_sha256": "eb05b4d9fbcb6bdaef7e5b1b330f20cce6e066718e70d560e73ed6786bfcc184",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 35,
+      "remote": [
+        {
+          "version": "20261126150000",
+          "name": "rc19_w4_segment_aware_pass_swap",
+          "statement_count": 35,
+          "array_sha256": "e400a539b3751886c7e48f20aa562fbb8f65cf2e003ef50c675176b852a41e78"
+        }
+      ]
+    },
+    {
+      "local_version": "20261127090000",
+      "file": "20261127090000_rc19_w4_workforce_monthly_full_scope_totals.sql",
+      "git_blob": "46e0bad92743ec3fe87706b689c911924fdbd597",
+      "source_sha256": "43076b5627685c5178389fe077341d1f73f307d189a4a31bd50c01a356fcec0d",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 8,
+      "remote": [
+        {
+          "version": "20261127090000",
+          "name": "rc19_w4_workforce_monthly_full_scope_totals",
+          "statement_count": 8,
+          "array_sha256": "4b10889aa374090731ab389f8ff363c6260e494403bb3d9d3ea8d9431d4987fc"
+        }
+      ]
+    },
+    {
+      "local_version": "20261127100000",
+      "file": "20261127100000_rc19_w4_segment_aware_swap_receipts.sql",
+      "git_blob": "20f7887ef150e768d51d88961b14bf23ae958087",
+      "source_sha256": "47ed618ab388026e6b7653fa9cae873d46494371bf11f07351450acfa0b6da44",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 26,
+      "remote": [
+        {
+          "version": "20261127100000",
+          "name": "rc19_w4_segment_aware_swap_receipts",
+          "statement_count": 26,
+          "array_sha256": "181c19a17b7bd7eb835b178341c72d7cbfede7a06e202d74bc07f18791e01fe2"
+        }
+      ]
+    },
+    {
+      "local_version": "20261128100000",
+      "file": "20261128100000_rc19_w4_reports_agency_code_filter.sql",
+      "git_blob": "aa46ad385261aa722c3c290acf938bae0961dbb1",
+      "source_sha256": "8ee8215c8dfaa4bd5da65f889a3fede0a2c3eead4e7f6c6330539439170306bb",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 8,
+      "remote": [
+        {
+          "version": "20261128100000",
+          "name": "rc19_w4_reports_agency_code_filter",
+          "statement_count": 8,
+          "array_sha256": "fd258c240ed09231abe38758335f67adec1a0d40d37aecd0032418075f4a63c6"
+        }
+      ]
+    },
+    {
+      "local_version": "20261128120757",
+      "file": "20261128120757_rc19_w4_fix_swap_receipt_replay_actor_binding.sql",
+      "git_blob": "6327550129abbd9d9a3f56747125fdbb03b7e9ea",
+      "source_sha256": "bd7cb9d8be5add0011e3e58a48e26d3432f4520d6d5ec44042eeb69f634fa045",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 5,
+      "remote": [
+        {
+          "version": "20261128120757",
+          "name": "rc19_w4_fix_swap_receipt_replay_actor_binding",
+          "statement_count": 5,
+          "array_sha256": "6448819a0e1c86fccdf6c54c3a0bd0b688540a87802530e362a03a8c971bcff6"
+        }
+      ]
+    },
+    {
+      "local_version": "20261129074442",
+      "file": "20261129074442_rc19_w4_historical_replacement_actuals.sql",
+      "git_blob": "a0e4c610f80ec496460a720dc5a71e58822a8667",
+      "source_sha256": "10bc9e5d795c923bd64e711e19052be5f8440fb5b11d7aec7651d9af6cc3bc98",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 10,
+      "remote": [
+        {
+          "version": "20261129074442",
+          "name": "rc19_w4_historical_replacement_actuals",
+          "statement_count": 10,
+          "array_sha256": "e9b04a6da1074cc3799841986b240b4c1147a829e5da75b553d88af2c386a1f1"
+        }
+      ]
+    },
+    {
+      "local_version": "20261129130000",
+      "file": "20261129130000_rc19_w4_kao_atomic_repair_rollback.sql",
+      "git_blob": "0624b57b9bbc1ca2431130cdac9baf2e4764c4de",
+      "source_sha256": "72951e3b031bc294238b80f8bf9d21a2224c9ee24a5900bdce9d57f820f61715",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 28,
+      "remote": [
+        {
+          "version": "20261129130000",
+          "name": "rc19_w4_kao_atomic_repair_rollback",
+          "statement_count": 28,
+          "array_sha256": "c726b6a0d9574d74d60e698ae35a61595d16415e522a595a30621511ecbc1063"
+        }
+      ]
+    },
+    {
+      "local_version": "20261129140000",
+      "file": "20261129140000_rc19_w4_segment_assignment_conflict.sql",
+      "git_blob": "d450362fd4685a3e543d9eb3f76fff2795514d9b",
+      "source_sha256": "677dc55e104629d5f794f5c29949da90f1b81489dbc6bbe9717ec5dc4ecc71c9",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 8,
+      "remote": [
+        {
+          "version": "20261129140000",
+          "name": "rc19_w4_segment_assignment_conflict",
+          "statement_count": 8,
+          "array_sha256": "ec429050fc5986db461d2a0e3dfb46752b06d85de562d38a15a8849d04f0736c"
+        }
+      ]
+    },
+    {
+      "local_version": "20261129160000",
+      "file": "20261129160000_rc19_w4_segment_staffing_lifecycle.sql",
+      "git_blob": "cb7b557d214b14d24f8831154918d8bc0e38c568",
+      "source_sha256": "823dafaccefe9f7c339155ff7bb2df6bece45ec0a9299e3802af8439abd3e813",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 20,
+      "remote": [
+        {
+          "version": "20261129160000",
+          "name": "rc19_w4_segment_staffing_lifecycle",
+          "statement_count": 20,
+          "array_sha256": "075377f071804863bab1fd7c77cde6a2cd15c3c1e04f39ca2b8c934e6193f451"
+        }
+      ]
+    },
+    {
+      "local_version": "20261130100000",
+      "file": "20261130100000_rc19_w4_staff_incident_history.sql",
+      "git_blob": "cb90a29bb0ca0e8386fef1607804725fd1b19ab2",
+      "source_sha256": "ae38a272308df807a299587f743b8623680b97dfee55689be6af5867e97caed0",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 7,
+      "remote": [
+        {
+          "version": "20261130100000",
+          "name": "rc19_w4_staff_incident_history",
+          "statement_count": 7,
+          "array_sha256": "24b909d63930c78c94411a3ef5e5fd8c6878efb125767ba459a8a04024a58fed"
+        }
+      ]
+    },
+    {
+      "local_version": "20261130110000",
+      "file": "20261130110000_rc19_w4_standalone_incident_workflow.sql",
+      "git_blob": "8c5476fb44341e07b8c986f6106197e164804239",
+      "source_sha256": "7b6c4f6239af39d0635d8a0046fae8c9ebbd05da5cfed9496d83482765b185cd",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 22,
+      "remote": [
+        {
+          "version": "20261130110000",
+          "name": "rc19_w4_standalone_incident_workflow",
+          "statement_count": 22,
+          "array_sha256": "1be4c38fc2df2ecf29ad8227f87dce11039ee3570905d3dfab4c0282d24bd7dc"
+        }
+      ]
+    },
+    {
+      "local_version": "20261130120000",
+      "file": "20261130120000_rc19_w4_incident_replacement_dedup.sql",
+      "git_blob": "5cc99090d09e9d6879be8fc98590ca4a8e15b06c",
+      "source_sha256": "db76415fbde044ad436344e487e8dbcafae9be003a1b3942c70dc56f739db810",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 14,
+      "remote": [
+        {
+          "version": "20261130120000",
+          "name": "rc19_w4_incident_replacement_dedup",
+          "statement_count": 14,
+          "array_sha256": "83183c7392c69bc31960f851ece089d6cbd1c112ef49f7c5a42e591d3026b843"
+        }
+      ]
+    },
+    {
+      "local_version": "20261201053955",
+      "file": "20261201053955_rc19_w4_note_review_reasons.sql",
+      "git_blob": "07eb53927e4cbc574ce8926458b2cc2dc1f66f65",
+      "source_sha256": "1dde32fe844f59ad9d39f709a0e7a641e6417b72ac20810ff09d6e15f9192bc4",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 9,
+      "remote": [
+        {
+          "version": "20261201053955",
+          "name": "rc19_w4_note_review_reasons",
+          "statement_count": 9,
+          "array_sha256": "256224d3d8d131303ba4ad07a7db6266bc086c7740aa0c35972e4219e003f6c3"
+        }
+      ]
+    },
+    {
+      "local_version": "20261201071532",
+      "file": "20261201071532_rc19_w4_report_review_version.sql",
+      "git_blob": "d86e254d1999dc65bc4ca7466a6a2828e3c6c352",
+      "source_sha256": "e55fd71957ae5e8dfe238d21fbeb3c0e79b81ba17301be199b372ec9913bfac3",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 6,
+      "remote": [
+        {
+          "version": "20261201071532",
+          "name": "rc19_w4_report_review_version",
+          "statement_count": 6,
+          "array_sha256": "f6a44867f8690b3913612b2ad978181a039ba90d77d5333118324236be6082aa"
+        }
+      ]
+    },
+    {
+      "local_version": "20261201100000",
+      "file": "20261201100000_rc19_w4_media_session_authority.sql",
+      "git_blob": "7418b0ee25516d6e46fa526c07091d791e149ec8",
+      "source_sha256": "fe724dbbc34123379e5427a90b4312d3c836c148261832441c5b834c02b3d495",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 11,
+      "remote": [
+        {
+          "version": "20261201100000",
+          "name": "rc19_w4_media_session_authority",
+          "statement_count": 11,
+          "array_sha256": "e7b71b7b6bd0eaaead5e2f7c6f361292e486ca30556ae0de7d91f0cd3e864d5b"
+        }
+      ]
+    },
+    {
+      "local_version": "20261201120000",
+      "file": "20261201120000_rc19_w4_pass_swap_preparing_eligibility.sql",
+      "git_blob": "767d1590cc5415191daae1cf5288d30efcb85f7f",
+      "source_sha256": "de3e9ca657184671a18737fe96b2556b843c0e063c7f7d49e9a62609e64e406d",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 24,
+      "remote": [
+        {
+          "version": "20261201120000",
+          "name": "rc19_w4_pass_swap_preparing_eligibility",
+          "statement_count": 24,
+          "array_sha256": "0f1d1437fd9f0a599a22ca746df08bab3412dc42693e7c620615a54044b8d70a"
+        }
+      ]
+    },
+    {
+      "local_version": "20261202073805",
+      "file": "20261202073805_rc19_w4_swap_segment_expiry.sql",
+      "git_blob": "e64afe8f41008abc2ec279b44c3e447a2838ff1b",
+      "source_sha256": "ea679bdb2678162ff6ea3fd38e8cfdef4597b71978ed5b1f3d03e9199a55f1a5",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 15,
+      "remote": [
+        {
+          "version": "20261202073805",
+          "name": "rc19_w4_swap_segment_expiry",
+          "statement_count": 15,
+          "array_sha256": "6c361861eb8698a73359e1abc6e0bb2050efd776fbe8853f0ccfad5f8602b61b"
+        }
+      ]
+    },
+    {
+      "local_version": "20261206131000",
+      "file": "20261206131000_rc19_w4_verified_arrival.sql",
+      "git_blob": "0d792d528785a0bbae1f2f4b59995fce693105ef",
+      "source_sha256": "3aa8c7159eeca5446fa6cb1f4d9de5df812b0e5e5eae5910bf94575dbc2a81f7",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 13,
+      "remote": [
+        {
+          "version": "20261206131000",
+          "name": "rc19_w4_verified_arrival",
+          "statement_count": 13,
+          "array_sha256": "00be544c9827327a10b1517cc0afb46e538c72b13ce5d1487e9cfd0f1b767c2a"
+        }
+      ]
+    },
+    {
+      "local_version": "20261207081441",
+      "file": "20261207081441_rc19_w4_scheduler_expiry_notification.sql",
+      "git_blob": "4513e531c4d1b2235cd3f9fe66957c056c720b7e",
+      "source_sha256": "a3a8599db3b5b5dabb58ed4c61c519e78e38b881b26cc3a355ad1ac1bd6b5141",
+      "status": "CLI_STATEMENT_ARRAY_NORMALIZED_MATCH",
+      "local_statement_count": 5,
+      "remote": [
+        {
+          "version": "20261207081441",
+          "name": "rc19_w4_scheduler_expiry_notification",
+          "statement_count": 5,
+          "array_sha256": "1e57d120852cabb23968be46355cc050cfe467cb94795d7371dbfa53f40089dc"
+        }
+      ]
+    },
+    {
+      "local_version": "20261213172533",
+      "file": "20261213172533_rc19_singapore_member_read_performance.sql",
+      "git_blob": "1f11f4b1c5476ad04aaffb2cb49bdd1a942951b5",
+      "source_sha256": "5e726b20b1bcea21a138bb3650a7c6458f4073f0a20ab59d2ca9cec1f7951912",
+      "status": "LOCAL_ONLY_REVIEW_BEFORE_APPLY",
+      "local_statement_count": 1,
+      "remote": []
+    },
+    {
+      "local_version": "20261215083813",
+      "file": "20261215083813_rc19_storage_agency_authorization_defect03.sql",
+      "git_blob": "acfa614ae71578fd1ff13a9d9a242e27d76d8c9a",
+      "source_sha256": "08086d64acbe978e310973ca1a68671909ea06341e577752d94d28a6d31591d7",
+      "status": "LOCAL_ONLY_REVIEW_BEFORE_APPLY",
+      "local_statement_count": 85,
+      "remote": []
+    },
+    {
+      "local_version": "20261215110948",
+      "file": "20261215110948_rc19_w4_storage_delete_denial_mapping.sql",
+      "git_blob": "b6aa582e118083e18466f4dd1aa801de896a7e73",
+      "source_sha256": "71cb880fc5c6f95ff8bb42f3611d6eabeb4f98661a1403fc578aacc714318bc3",
+      "status": "LOCAL_ONLY_REVIEW_BEFORE_APPLY",
+      "local_statement_count": 1,
+      "remote": []
+    },
+    {
+      "local_version": "20261216100000",
+      "file": "20261216100000_rc19_w4_bulk_staffing_agency_candidates.sql",
+      "git_blob": "8d48755a09711e7fbdc5d76e36df708a0f162509",
+      "source_sha256": "daf72439e9ff10987852b93f217e3e6140af9e19a1fb99d4b9bf8149ab20fa1d",
+      "status": "LOCAL_ONLY_REVIEW_BEFORE_APPLY",
+      "local_statement_count": 9,
+      "remote": []
+    }
+  ],
+  "unmapped_remote": [
+    {
+      "version": "20261101073720",
+      "name": "20261101073643_rc19_sto02_resource_registry",
+      "statement_count": 1,
+      "array_sha256": "eb66758a954e85d78700e94106ae58c6b8f6e74b7a2c9c871148c40ed5c12402",
+      "status": "REMOTE_ONLY_REVIEW"
+    },
+    {
+      "version": "20261101073742",
+      "name": "20261101073646_rc19_brand01_catalog",
+      "statement_count": 1,
+      "array_sha256": "1e60be13105debb1854800ab778f2ea86e040b824204f066a641d523c137ac7e",
+      "status": "REMOTE_ONLY_REVIEW"
+    },
+    {
+      "version": "20261111200000",
+      "name": "rc19_issue93_pass_swap_audit_repair",
+      "statement_count": 0,
+      "array_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "status": "EMPTY_STATEMENTS_PROVENANCE_REVIEW"
+    }
+  ],
+  "execution": "NO_PRODUCTION_EXECUTION"
+}

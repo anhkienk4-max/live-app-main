@@ -43,14 +43,17 @@ const request = (staffId?: string) => new Request(
   `https://ops.example/api/workforce/overview?period=2026&role=host&page=1&page_size=50${staffId ? `&staff_id=${staffId}` : ''}`,
 )
 
-function scopedHandler(actor: AuthenticatedServerUser, scopeBrands: string[], db: SupabaseClient, onPrivilegedRead: () => void = () => {}) {
+function scopedHandler(actor: AuthenticatedServerUser, scopeBrands: string[], db: SupabaseClient,
+  onPrivilegedRead: () => void = () => {}, scopeAgencies: string[] = ['agency-x','agency-y']) {
   return createWorkforceOverviewHandler({
     isEnabled: () => true,
     grace: () => 0,
     leaderboardMin: () => null,
     resolveUser: async () => actor,
     createScopeClient: async () => ({
-      rpc: async () => ({ data: scopeBrands, error: null }),
+      rpc: async (name: string, args: Record<string, unknown>) => name === 'rc19_current_leader_brand_ids'
+        ? { data: scopeBrands, error: null }
+        : { data: {}, error: scopeAgencies.includes(String(args.p_agency_id)) ? null : { code: '42501' } },
     }),
     createClient: () => { onPrivilegedRead(); return db },
   })
@@ -58,8 +61,8 @@ function scopedHandler(actor: AuthenticatedServerUser, scopeBrands: string[], db
 
 const fixture = {
   shifts: [
-    { id: 'shift-x', date: '2026-05-01', start_at: '2026-05-01T10:00:00Z', status: 'completed', brand_id: 'brand-x', host_id: 'staff-x', support_id: null, technical_id: null, deleted_at: null, archived_at: null },
-    { id: 'shift-y', date: '2026-05-02', start_at: '2026-05-02T10:00:00Z', status: 'completed', brand_id: 'brand-y', host_id: 'staff-y', support_id: null, technical_id: null, deleted_at: null, archived_at: null },
+    { id: 'shift-x', date: '2026-05-01', start_at: '2026-05-01T10:00:00Z', status: 'completed', brand_id: 'brand-x', execution_source:'agency', authoritative_agency_id: 'agency-x', host_id: 'staff-x', support_id: null, technical_id: null, deleted_at: null, archived_at: null },
+    { id: 'shift-y', date: '2026-05-02', start_at: '2026-05-02T10:00:00Z', status: 'completed', brand_id: 'brand-y', execution_source:'agency', authoritative_agency_id: 'agency-y', host_id: 'staff-y', support_id: null, technical_id: null, deleted_at: null, archived_at: null },
   ],
   shift_registrations: [],
   workforce_actual_segments: [],
@@ -85,6 +88,25 @@ test('Leader A and B reads are bounded by their independent database Brand grant
   }
 })
 
+test('Internal shifts use the authorized Brand without Agency ID, unknown and foreign Agency remain excluded', async () => {
+  const rows={...fixture,shifts:[
+    {...fixture.shifts[0],execution_source:'internal',authoritative_agency_id:null},
+    {...fixture.shifts[1],brand_id:'brand-x',authoritative_agency_id:'agency-y'},
+    {...fixture.shifts[1],id:'unknown',brand_id:'brand-x',execution_source:null,authoritative_agency_id:null},
+  ]}
+  const handler=createWorkforceOverviewHandler({
+    isEnabled:()=>true,grace:()=>0,leaderboardMin:()=>null,resolveUser:async()=>leader('leader-a'),
+    createClient:()=>workforceDb(rows),createScopeClient:async()=>({rpc:async(name,args)=>
+      name==='rc19_current_leader_brand_ids'?{data:['brand-x'],error:null}:
+      name==='rc19_current_workforce_internal_allowed'?{data:true,error:null}:
+      {data:null,error:args.p_agency_id==='agency-y'?{code:'42501'}:null}}),
+  })
+  const response=await handler.GET(request())
+  assert.equal(response.status,200)
+  const body=await response.json() as {staff:Array<{staffId:string}>}
+  assert.deepEqual(body.staff.map(row=>row.staffId),['staff-x'])
+})
+
 test('Forged staff_id cannot return a person outside the Leader Brand scope', async () => {
   const reads: Array<{ table: string; brandIds?: unknown[]; ids?: unknown[] }> = []
   const response = await scopedHandler(leader('leader-a'), ['brand-x'], workforceDb(fixture, reads)).GET(request('staff-y'))
@@ -93,6 +115,23 @@ test('Forged staff_id cannot return a person outside the Leader Brand scope', as
   assert.deepEqual(body.staff, [])
   assert.equal(body.staff_pagination.total_count, 0)
   assert.deepEqual(reads.find(read => read.table === 'business_users')?.ids, ['staff-x'])
+})
+
+test('Leader Workforce is filtered by both Brand and canonical Agency membership', async () => {
+  const sameBrandFixture={
+    ...fixture,
+    shifts:[
+      {...fixture.shifts[0],brand_id:'brand-x',authoritative_agency_id:'agency-x',host_id:'staff-x'},
+      {...fixture.shifts[1],brand_id:'brand-x',authoritative_agency_id:'agency-y',host_id:'staff-y'},
+    ],
+  }
+  const reads:Array<{table:string;brandIds?:unknown[];ids?:unknown[]}>=[]
+  const response=await scopedHandler(leader('leader-a'),['brand-x'],workforceDb(sameBrandFixture,reads),()=>{},['agency-x'])
+    .GET(request())
+  assert.equal(response.status,200)
+  const body=await response.json() as {staff:Array<{staffId:string}>}
+  assert.deepEqual(body.staff.map(row=>row.staffId),['staff-x'])
+  assert.deepEqual(reads.find(read=>read.table==='shifts'&&read.ids)?.ids,['shift-x'])
 })
 
 test('Missing Leader scope denies before any service-role read', async () => {

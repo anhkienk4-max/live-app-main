@@ -33,7 +33,8 @@ export function selectMyShiftEntries({
   filters: MyShiftFilters
 }): MyShiftEntry[] {
   const shiftsById = new Map(shifts.map(shift => [shift.id, shift]))
-  const entries = registrations
+  // Repeated transport rows are not additional assignments; distinct IDs remain.
+  const entries = [...new Map(registrations.map(registration => [registration.id, registration])).values()]
     .filter(registration => registration.user_id === userId && activeStatuses.has(registration.status))
     .map(registration => ({ shift: shiftsById.get(registration.shift_id), registration }))
     .filter((entry): entry is { shift: Shift; registration: ShiftRegistration } => Boolean(entry.shift))

@@ -1566,11 +1566,17 @@ async function runPersistedScenario(run: number) {
       decision: 'approved', review_note: 'Leader reviewed actual work before Brand cancellation',
     })))
   assert.ok(cancellationReviews.every(response => response.status === 200), await Promise.all(cancellationReviews.map(response => response.clone().text())))
-  const cancellationPeriodResponse = await payrollPost(adminAuth.token, {
-    action: 'create_period', period_start: cancellationDate, period_end: cancellationDate,
-  })
-  assert.equal(cancellationPeriodResponse.status, 201, await cancellationPeriodResponse.clone().text())
-  const cancellationPeriod = (await cancellationPeriodResponse.json() as { period: { id: string; status: string } }).period
+  // Both synthetic shifts may land on the same local date. In that case they
+  // belong to the already-created draft period; creating a duplicate period
+  // would correctly hit the unique (period_start, period_end, revision) guard.
+  let cancellationPeriod = periodBody.period
+  if (periodStart !== cancellationDate || payrollPeriodEnd !== cancellationDate) {
+    const cancellationPeriodResponse = await payrollPost(adminAuth.token, {
+      action: 'create_period', period_start: cancellationDate, period_end: cancellationDate,
+    })
+    assert.equal(cancellationPeriodResponse.status, 201, await cancellationPeriodResponse.clone().text())
+    cancellationPeriod = (await cancellationPeriodResponse.json() as { period: { id: string; status: string } }).period
+  }
   assert.equal(cancellationPeriod.status, 'draft')
   for (const staff of [cancellationHost1, cancellationHost2]) {
     const cancellationRate = await payrollPost(adminAuth.token, {

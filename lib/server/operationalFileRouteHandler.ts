@@ -129,7 +129,8 @@ async function verifyOperationalFile(storage: StorageGateway, row: Record<string
   }
   const reference = { provider: row.provider as Provider, external_file_id: row.external_file_id }
   const metadata = await storage.getMetadata(reference)
-  if (metadata.kind !== 'file' || metadata.trashed === true || !metadata.parent_ids?.includes(parentId)) {
+  if (metadata.kind !== 'file' || metadata.trashed === true
+    || metadata.parent_ids?.length !== 1 || metadata.parent_ids[0] !== parentId) {
     throw new Error('OPERATIONAL_FILE_PROVIDER_READBACK_FAILED')
   }
   const bytes = await storage.read(reference)
@@ -396,7 +397,7 @@ export function createOperationalFileRouteHandler(deps: {
           const reference = { provider: row.provider as Provider, external_file_id: row.external_file_id }
           const providerMetadata = await storage.getMetadata(reference)
           if (providerMetadata.kind !== 'file' || providerMetadata.trashed === true || (typeof row.external_parent_id === 'string'
-            && !providerMetadata.parent_ids?.includes(row.external_parent_id))) {
+            && (providerMetadata.parent_ids?.length !== 1 || providerMetadata.parent_ids[0] !== row.external_parent_id))) {
             return errorResponse('OPERATIONAL_FILE_EXTERNAL_PARENT_MISMATCH', 409)
           }
           // shortcut: large/native Drive reads stay blocked; add authenticated streaming/export before lifting this cap.

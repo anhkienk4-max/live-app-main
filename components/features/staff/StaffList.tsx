@@ -93,14 +93,14 @@ export function StaffList() {
   const visibleStaff = staff
 
   React.useEffect(() => {
-    if (loading || detailInitialized.current || !visibleStaff.length) return
+    if (tab !== 'staff' || loading || detailInitialized.current || !visibleStaff.length) return
     if (window.matchMedia('(max-width: 767px)').matches) return
     const frame = window.requestAnimationFrame(() => {
       detailInitialized.current = true
       setDetailStaff(visibleStaff[0])
     })
     return () => window.cancelAnimationFrame(frame)
-  }, [loading, visibleStaff])
+  }, [tab, loading, visibleStaff])
 
   const workload = (userId: string, role: OperationalRole) => workloadRows.find(row => row.staff_id === userId && row.role === role)?.shift_count ?? 0
 
@@ -351,16 +351,6 @@ export function StaffList() {
     /></div>{detailStaff && <div id="staff-selected-detail" className="min-w-0 scroll-mt-3"><StaffDetail inline user={detailStaff} workload={role => workload(detailStaff.id,role)} onClose={() => setDetailStaff(null)} onEdit={canManage ? () => {setSelectedStaff(detailStaff);setIsFormOpen(true)} : undefined} /></div>}</div>}
 
     <StaffFormDialog open={isFormOpen} onOpenChange={setIsFormOpen} staff={selectedStaff} onSuccess={() => void loadStaff(true)} />
-
-    {detailStaff && tab !== 'staff' && (
-      <StaffDetail
-        user={detailStaff}
-
-        workload={role => workload(detailStaff.id, role)}
-        onClose={() => setDetailStaff(null)}
-        onEdit={canManage ? () => { setSelectedStaff(detailStaff); setDetailStaff(null); setIsFormOpen(true) } : undefined}
-      />
-    )}
 
     <AlertDialog
       open={Boolean(statusTarget)}

@@ -4,6 +4,7 @@ import {
   readShiftStaffingSegments,
   readShiftStaffingSummary,
   withShiftStaffingSummary,
+  withShiftStaffingSummaryAndSegments,
 } from '@/lib/services/supabaseStaffingReadService'
 
 import { createClient } from '@/lib/supabase/client'
@@ -37,6 +38,7 @@ const shiftColumns = [
   'brand_id',
   'execution_source',
   'agency_code',
+  'authoritative_agency_id',
   'platform_id',
   'campaign_id',
   'title',
@@ -73,7 +75,7 @@ const shiftColumns = [
 type ShiftSchemaMode = 'database' | 'compat'
 
 function selectedShiftColumns(mode: ShiftSchemaMode): string {
-  return shiftColumns.filter(column => mode === 'database' || !['execution_source', 'agency_code', 'supplemental_fields'].includes(column)).join(',')
+  return shiftColumns.filter(column => mode === 'database' || !['execution_source', 'agency_code', 'authoritative_agency_id', 'supplemental_fields'].includes(column)).join(',')
 }
 
 const SUPABASE_PAGE_SIZE = 1000
@@ -187,6 +189,7 @@ function normalizeTime(value: string | null | undefined): string {
 export function shiftFromRow(row: ShiftRow, mode: ShiftSchemaMode, explicitExecutionSource?: unknown): Shift {
   return {
     id: row.id,
+    authoritative_agency_id: mode === 'database' ? row.authoritative_agency_id ?? null : null,
     date: row.date,
     start_time: normalizeTime(row.start_time),
     end_time: normalizeTime(row.end_time),
@@ -402,7 +405,9 @@ export function createSupabaseShiftRepository(
     async getById(id) {
       const result = await selectShifts().eq('id', id).maybeSingle()
       if (result.error) throw requestError('shift lookup', result.error)
-      return result.data ? (await withShiftStaffingSummary(client, [shiftFromRow(result.data as unknown as ShiftRow, routingMode)]))[0] : null
+      return result.data
+        ? (await withShiftStaffingSummaryAndSegments(client, [shiftFromRow(result.data as unknown as ShiftRow, routingMode)]))[0]
+        : null
     },
 
     async getByDate(date) {
@@ -708,14 +713,28 @@ export function createSupabaseShiftRepository(
         execution_source: data.execution_source ?? agencySource,
       }
       const patch = updatePayload(effectiveData, routingMode)
-      const result = await client.rpc('update_shift', {
-        p_shift_id: id,
-        p_patch: patch,
-        p_confirm_impact: confirmImpact,
-        p_expected_version: expectedVersion ?? null,
-      }).single()
+      const hasSegmentChanges = data.staffing_segments !== undefined
+      const result = hasSegmentChanges
+        ? await client.rpc('update_shift_with_staffing_segments', {
+          p_shift_id: id,
+          p_patch: patch,
+          p_segments: data.staffing_segments,
+          p_confirm_impact: confirmImpact,
+          p_expected_version: expectedVersion ?? null,
+        }).single()
+        : await client.rpc('update_shift', {
+          p_shift_id: id,
+          p_patch: patch,
+          p_confirm_impact: confirmImpact,
+          p_expected_version: expectedVersion ?? null,
+        }).single()
       if (result.error) throw requestError('shift update', result.error)
-      return result.data ? shiftFromRow(result.data as unknown as ShiftRow, routingMode, effectiveData.execution_source) : null
+      if (!result.data) return null
+      const persisted = shiftFromRow(result.data as unknown as ShiftRow, routingMode, effectiveData.execution_source)
+      if (!hasSegmentChanges) return persisted
+      const readback = await this.getById(id)
+      if (!readback) throw new ShiftRequestError('SHIFT_UPDATE_READBACK_MISSING', 'SHIFT_UPDATE_READBACK_MISSING')
+      return readback
     },
 
     async updateLiveLink(id, liveLink, expectedVersion) {

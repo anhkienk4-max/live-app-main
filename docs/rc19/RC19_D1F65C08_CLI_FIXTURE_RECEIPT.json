@@ -1,0 +1,19 @@
+{
+  "candidate": "d1f65c0820b4e15a2f7225bd7d974f813193e490",
+  "scope": "LOCAL_DISPOSABLE_SYNTHETIC_ONLY",
+  "cli_version": "3.2.0",
+  "postgres_major": 17,
+  "synthetic_baseline_receipts": 161,
+  "exact_five_file_dry_run": "PASS",
+  "historical_receipts_unchanged": true,
+  "full_cli_apply_on_candidate_dataset": "NOT_RUN",
+  "small_cli_failure_probe": {
+    "exit": 1,
+    "first_file_and_receipt_committed": true,
+    "failed_file_table_present": false,
+    "failed_receipt_present": false
+  },
+  "runner_contract_tests": "3/3 PASS",
+  "ram_cleanup": "VERIFIED_BY_CLUSTER_STOP_AND_REMOVE",
+  "production_execution_authorized": false
+}

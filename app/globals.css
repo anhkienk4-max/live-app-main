@@ -305,6 +305,17 @@
   border: 1px solid #fecdd3;
 }
 
+/* Local tab reveals never gate data fetching or alter panel layout/visibility. */
+@keyframes ada-tab-reveal {
+  from { opacity: 0.78; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ada-tab-panel-motion:not([hidden]):not([data-hidden]) {
+    animation: ada-tab-reveal 160ms ease-out;
+  }
+}
+
 /* Accessibility: Support prefers-reduced-motion for users sensitive to motion */
 @media (prefers-reduced-motion: reduce) {
   *,

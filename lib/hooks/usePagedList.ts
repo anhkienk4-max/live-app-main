@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { currentUserService } from '@/lib/services/dataService'
+import { withReadDeadline } from '@/lib/services/boundedReadQueue'
 import { operationsActorCacheKey } from '@/lib/auth/operationsActorKey'
 import { useListPagination } from '@/lib/hooks/useListPagination'
 import type { ListFilters, ListPage, ListQuery } from '@/lib/services/operationsPageService'
@@ -37,7 +38,7 @@ export function usePagedList<T>(service: { getPage(query: ListQuery, signal?: Ab
     // Never take a synchronous shortcut around readCachedListPage's actor gate.
     const timer = window.setTimeout(async () => {
       try {
-        const result = await readCachedListPage(service, identity, prefix, currentQuery, controller.signal, stillSameActor)
+        const result = await withReadDeadline(signal => readCachedListPage(service, identity, prefix, currentQuery, signal, stillSameActor), 30_000, controller.signal)
         if (request !== version.current || controller.signal.aborted) return
         if (result.page !== page) navigate({ [prefix + '_page']: String(result.page) }, true)
         setState({ key, identity, result })

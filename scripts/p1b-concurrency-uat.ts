@@ -13,8 +13,7 @@
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
-const STAGING_REF = 'amagnzebmmuqiptmrjmc'
-const PRODUCTION_REF = 'egdjnpmoasarrttvhgds'
+import { resolveSupabaseTarget, STAGING_SUPABASE_REF } from '../lib/supabase/environmentIdentity.ts'
 const required = [
   'SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SECRET_KEY',
   'P1B_RACE_ADMIN_EMAIL', 'P1B_RACE_ADMIN_PASSWORD',
@@ -57,7 +56,7 @@ function normalizeEmail(value: unknown): string {
 }
 
 function assertStaging(url: string): void {
-  if (!url.includes(STAGING_REF) || url.includes(PRODUCTION_REF)) {
+  if (resolveSupabaseTarget(url).projectRef !== STAGING_SUPABASE_REF) {
     throw new Error('Refusing to run: SUPABASE_URL is not the staging project.')
   }
 }

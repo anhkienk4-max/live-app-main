@@ -23,8 +23,9 @@ test('Production UAT allows only the pinned Production Supabase origin', () => {
   assert.equal(classifyRc19ProductionUatHost(new URL(`https://${RC19_PRODUCTION_SUPABASE_REF}.supabase.co/auth/v1/token`)), null)
   for (const address of [
     'https://amagnzebmmuqiptmrjmc.supabase.co/auth/v1/token',
-    'http://egdjnpmoasarrttvhgds.supabase.co/auth/v1/token',
-    'https://egdjnpmoasarrttvhgds.supabase.co:8443/auth/v1/token',
+    'https://egdjnpmoasarrttvhgds.supabase.co/auth/v1/token',
+    'http://eabriaizfbxilgtmtrca.supabase.co/auth/v1/token',
+    'https://eabriaizfbxilgtmtrca.supabase.co:8443/auth/v1/token',
   ]) {
     assert.equal(classifyRc19ProductionUatHost(new URL(address)), 'UNAUTHORIZED_SUPABASE_PROJECT')
   }

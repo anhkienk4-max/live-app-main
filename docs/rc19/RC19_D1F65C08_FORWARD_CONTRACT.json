@@ -1,0 +1,65 @@
+{
+  "candidate": "d1f65c0820b4e15a2f7225bd7d974f813193e490",
+  "baseline_receipts": 161,
+  "baseline_latest": "20261207081441",
+  "cli_version": "3.2.0",
+  "splitter_source": {
+    "commit": "c3c7a586b11b6605358177efabbc1b1cb7589b23",
+    "git_blob": "361f8f74ab168e156e71ae31cf6cf1754236acfc"
+  },
+  "forward": [
+    {
+      "version": "20261213172533",
+      "file": "20261213172533_rc19_singapore_member_read_performance.sql",
+      "git_blob": "1f11f4b1c5476ad04aaffb2cb49bdd1a942951b5",
+      "sha256": "5e726b20b1bcea21a138bb3650a7c6458f4073f0a20ab59d2ca9cec1f7951912",
+      "statement_count": 1,
+      "statement_array_sha256": "a1eeac9efa68caf95c4b8cb099d683feec1d1b99998a3f7c4d17ba04db4bece2",
+      "depends_on": []
+    },
+    {
+      "version": "20261215083813",
+      "file": "20261215083813_rc19_storage_agency_authorization_defect03.sql",
+      "git_blob": "acfa614ae71578fd1ff13a9d9a242e27d76d8c9a",
+      "sha256": "08086d64acbe978e310973ca1a68671909ea06341e577752d94d28a6d31591d7",
+      "statement_count": 85,
+      "statement_array_sha256": "9b1e307562d08cff4f266f00a0ddc174622435f2a2acc10244d3ac3e3d21fc2a",
+      "depends_on": [
+        "20261213172533"
+      ]
+    },
+    {
+      "version": "20261215110948",
+      "file": "20261215110948_rc19_w4_storage_delete_denial_mapping.sql",
+      "git_blob": "b6aa582e118083e18466f4dd1aa801de896a7e73",
+      "sha256": "71cb880fc5c6f95ff8bb42f3611d6eabeb4f98661a1403fc578aacc714318bc3",
+      "statement_count": 1,
+      "statement_array_sha256": "597ef3b6bff087fb224a371961879e5c749cd51c371462507b2e9a687d12a2fc",
+      "depends_on": [
+        "20261215083813"
+      ]
+    },
+    {
+      "version": "20261216100000",
+      "file": "20261216100000_rc19_w4_bulk_staffing_agency_candidates.sql",
+      "git_blob": "ca82e67e1572d15b9b8f1e58e57fa0a16b8e9e06",
+      "sha256": "e11e000955041abd89504a108c2881ebfa80bf61ad36a584a079a2f1b3b75f12",
+      "statement_count": 7,
+      "statement_array_sha256": "98f2e3828a990280603521ed9d8ea88a036b6ea87f898894a1e727788ec1cad5",
+      "depends_on": [
+        "20261215110948"
+      ]
+    },
+    {
+      "version": "20261216100001",
+      "file": "20261216100001_rc19_brand01_catalog_reconcile.sql",
+      "git_blob": "3f11ae1afe16388e8a8af1d15e7020cb29a758f9",
+      "sha256": "a69fa8c865d95a244a3d662a893a359e22a55454f94dd45be99c2c92b0f3fa01",
+      "statement_count": 1,
+      "statement_array_sha256": "5d825603f5518d2dfa60310b892d0b7c1d8ba1b0dab02093c4591a9c0de23ab5",
+      "depends_on": [
+        "20261216100000"
+      ]
+    }
+  ]
+}
