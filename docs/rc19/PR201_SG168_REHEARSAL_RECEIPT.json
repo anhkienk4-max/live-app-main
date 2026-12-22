@@ -1,0 +1,446 @@
+{
+  "schema": "rc19-pr201-sg168-disposable-rehearsal/v1",
+  "scope": "LOCAL_DISPOSABLE_RAM_PG17_12_ONLY",
+  "pr_number": 201,
+  "pr_head_sha": "c9de110fcc1e0d470b92ef3790e57626adb4942b",
+  "production_authorized": false,
+  "existing_55432_touched": false,
+  "started_at": "2026-12-22T11:42:12.522Z",
+  "checks": {
+    "preflight": {
+      "postgres_version": "postgres (PostgreSQL) 17.12 (Ubuntu 17.12-1.pgdg24.04+1)",
+      "supabase_cli_version": "3.2.0",
+      "supabase_cli_sha256": "0ed73393ce16dc967c1cafe824929bd97c8d11de0a5bc41e174710858860d1fe",
+      "archives": [
+        {
+          "name": "01-roles-extensions-pre.sql.gz.gpg",
+          "size_bytes": 1430,
+          "sha256": "708a3205b1b1e8dfc4a6bdf58118fe058968016e4f7121cde21531a65714c09b",
+          "verified": true
+        },
+        {
+          "name": "02-full-database-168.sql.gz.gpg",
+          "size_bytes": 10577721,
+          "sha256": "9b21e91334da9025a4e9e0287d88d3d1d95da0be9ba6a98b71e40d1a294d5a7e",
+          "verified": true
+        },
+        {
+          "name": "03-default-acl-and-event-triggers-post.sql.gz.gpg",
+          "size_bytes": 3643,
+          "sha256": "e57cf0383c228eb5e77dfcd4c2edde7a5fa8c0dba6c25db635f8c90324f43d16",
+          "verified": true
+        },
+        {
+          "name": "04-supabase-storage-objects.tar.gz.gpg",
+          "size_bytes": 5799731,
+          "sha256": "2bfd1687a707a896ce283a09feb209d54a694f8eb2090dae327fba12f3881e2b",
+          "verified": true
+        }
+      ],
+      "migrations_pinned": [
+        {
+          "version": "20261220120000",
+          "sha256": "ddf646f33450e3f1d8afd9017e4283f29b05228aa11f77a957eb213a365551ea"
+        },
+        {
+          "version": "20261220130000",
+          "sha256": "c5789b63690c72c0b5ebfc450ef78755aa24f511974c1d19b2d940f913427aca"
+        },
+        {
+          "version": "20261222042300",
+          "sha256": "7d7719496f1a33f863dab4c6df3ac227dc4d4c1a12ef86377f2f0c23e4e05962"
+        }
+      ]
+    },
+    "disposable_target": {
+      "current_database": "rc19_pr201_sg168_disposable",
+      "postmaster_pid": 2544593,
+      "backend_pid": 2544603,
+      "data_directory": "/dev/shm/rc19-pr201-sg168-LcnoF8/pgdata-rc19_pr201_sg168_disposable",
+      "unix_socket_directories": "/dev/shm/rc19-pr201-sg168-LcnoF8/pgsock-rc19_pr201_sg168_disposable",
+      "port": 55981,
+      "server_version": "17.12 (Ubuntu 17.12-1.pgdg24.04+1)",
+      "server_version_num": 170012,
+      "provenance_verified_before_marker": true,
+      "marker": "DISPOSABLE_PR201_SG168_REHEARSAL"
+    },
+    "restore_168": {
+      "receipts_count": 168,
+      "latest_receipt": "20261218170000",
+      "ledger_full_row_md5": "9a91550d60e0e6c02871ae6997f20319",
+      "tables_count": 139,
+      "auth_users_count": 11,
+      "shifts_count": 2416,
+      "brand01_at_168": {
+        "fingerprint_sha256": "9f4cdb5a76f9615031aaf8111e91c72f92c344c913776dd988ad9739a71dce50",
+        "brand01_rpcs": 18,
+        "brand01_tables": 11
+      }
+    },
+    "forward_168_to_170": {
+      "dry_run_versions": [
+        "20261220120000",
+        "20261220130000"
+      ],
+      "push_exit": 0,
+      "ledger_count": 170,
+      "predecessors_168_unchanged": true,
+      "added_receipts": [
+        {
+          "name": "rc19_internal_candidate_membership_optional",
+          "version": "20261220120000",
+          "receipt_md5": "91de0a22b38b7a8352b3867b04e6417a",
+          "receipt_sha256": "a23ad52188cbdc400690ad9b959988fef2a658a3df7de882608de6272b5d86a5",
+          "statement_count": 4,
+          "statements_nonempty": true,
+          "statement_array_dims": "[1:4]",
+          "statement_array_json_sha256": "6774c0601eebec32d7b5a216ac12ed4eef6db36da1d9d09657863cf05ee59365"
+        },
+        {
+          "name": "rc19_shift_staffing_segments_update_rpc",
+          "version": "20261220130000",
+          "receipt_md5": "0ab6adc3eb4a59a9f44ca5107e4c08f6",
+          "receipt_sha256": "126765c6fc59d9d27021851420b1c45ab9618540f95f60635a5cd180b71780d4",
+          "statement_count": 9,
+          "statements_nonempty": true,
+          "statement_array_dims": "[1:9]",
+          "statement_array_json_sha256": "ff80ed210750bbd0fefe37ba063bad167fe60b4deacb064d1888e642f3470f51"
+        }
+      ],
+      "brand01_at_170": {
+        "fingerprint_sha256": "9f4cdb5a76f9615031aaf8111e91c72f92c344c913776dd988ad9739a71dce50",
+        "brand01_rpcs": 18,
+        "brand01_tables": 11
+      },
+      "brand01_unchanged_from_168": true
+    },
+    "dry_run_171": {
+      "exit": 0,
+      "reported_versions": [
+        "20261222042300"
+      ],
+      "ledger_count_after": 170,
+      "ops_tables_after": 0
+    },
+    "rollback_retry_idempotency_171": {
+      "injected_failure": {
+        "exit": 1,
+        "sqlstate_22012_detected": true,
+        "ledger_count_after": 170,
+        "predecessors_170_unchanged": true,
+        "brand01_unchanged": true,
+        "ops_tables_after": 0
+      },
+      "retry_clean": {
+        "exit": 0,
+        "ledger_count_after": 171,
+        "receipt_171": {
+          "name": "ops_maintenance",
+          "version": "20261222042300",
+          "receipt_md5": "5cb44d48d9a5e210d322b96a68552592",
+          "receipt_sha256": "ba4579e7914f3e0b4fa92ddb309c56deac506a1939b85a05898ac4c58780ee5c",
+          "statement_count": 31,
+          "statements_nonempty": true,
+          "statement_array_dims": "[1:31]",
+          "statement_array_json_sha256": "17c01f374873c7e579c94f8252bcf977c2326bd50091100e58cce2bd71dc572d"
+        },
+        "predecessors_170_unchanged": true,
+        "brand01_at_171": {
+          "fingerprint_sha256": "9f4cdb5a76f9615031aaf8111e91c72f92c344c913776dd988ad9739a71dce50",
+          "brand01_rpcs": 18,
+          "brand01_tables": 11
+        },
+        "brand01_unchanged": true
+      },
+      "idempotency": {
+        "exit": 0,
+        "reported_up_to_date": true,
+        "ledger_count_after": 171,
+        "receipt_171_sha256_unchanged": true
+      }
+    },
+    "snapshot_diagnostics": {
+      "brands_total": 18,
+      "shifts_total": 2416,
+      "brands_active": 17,
+      "segments_total": 0,
+      "platforms_total": 4,
+      "shifts_by_status": {
+        "live": 0,
+        "paused": 0,
+        "cancelled": 0,
+        "completed": 2078,
+        "preparing": 0,
+        "scheduled": 235
+      },
+      "registrations_total": 13,
+      "brands_with_active_shifts": 14,
+      "shifts_active_non_deleted": 2313,
+      "active_registrations_total": 6,
+      "has_real_active_live_shift": false,
+      "active_business_users_total": 7,
+      "has_real_second_active_brand": true,
+      "has_real_active_brand_shift_pair": true,
+      "has_real_replaceable_now_segment": false
+    },
+    "ops_maintenance_pg17": {
+      "fixture_provenance": {
+        "brand_id": "lyzlogd99",
+        "shift_id": "141739e2-7632-4d6d-bd77-0423e938c19b",
+        "brand2_id": "1148qdx0s",
+        "brand_origin": "RESTORED_SG168_SNAPSHOT",
+        "shift_origin": "RESTORED_SG168_SNAPSHOT",
+        "brand2_origin": "RESTORED_SG168_SNAPSHOT",
+        "live_test_shift_id": "pr201-syn-live-shift",
+        "live_test_shift_origin": "SYNTHETIC_TX_FIXTURE"
+      },
+      "structural": {
+        "private_tables_count": 5,
+        "all_private_tables_rls_and_revoked": true,
+        "private_functions_count": 4,
+        "private_functions_acls": [
+          {
+            "name": "ops_maintenance_actor",
+            "owner": "postgres",
+            "acl": "postgres=X/postgres",
+            "non_owner_acl_grants": []
+          },
+          {
+            "name": "ops_maintenance_assert",
+            "owner": "postgres",
+            "acl": "postgres=X/postgres",
+            "non_owner_acl_grants": []
+          },
+          {
+            "name": "ops_maintenance_guard_row",
+            "owner": "postgres",
+            "acl": "postgres=X/postgres",
+            "non_owner_acl_grants": []
+          },
+          {
+            "name": "replace_shift_assignment",
+            "owner": "postgres",
+            "acl": "postgres=X/postgres",
+            "non_owner_acl_grants": []
+          }
+        ],
+        "public_rpcs_count": 5,
+        "public_rpcs_authenticated_only": true,
+        "public_rpcs_acls": [
+          {
+            "name": "ops_maintenance_admin",
+            "owner": "postgres",
+            "acl": "postgres=X/postgres,authenticated=X/postgres",
+            "unexpected_acl_grants": []
+          },
+          {
+            "name": "ops_maintenance_assert_write",
+            "owner": "postgres",
+            "acl": "postgres=X/postgres,authenticated=X/postgres",
+            "unexpected_acl_grants": []
+          },
+          {
+            "name": "ops_maintenance_feed",
+            "owner": "postgres",
+            "acl": "postgres=X/postgres,authenticated=X/postgres",
+            "unexpected_acl_grants": []
+          },
+          {
+            "name": "ops_maintenance_receipt",
+            "owner": "postgres",
+            "acl": "postgres=X/postgres,authenticated=X/postgres",
+            "unexpected_acl_grants": []
+          },
+          {
+            "name": "replace_shift_assignment",
+            "owner": "postgres",
+            "acl": "postgres=X/postgres,authenticated=X/postgres",
+            "unexpected_acl_grants": []
+          }
+        ],
+        "triggers_count": 17,
+        "trigger_tables": [
+          "dashboard_updates",
+          "operational_files",
+          "reports",
+          "shift_registrations",
+          "shift_staffing_segments",
+          "shifts",
+          "swap_requests",
+          "workforce_actual_segments",
+          "workforce_attendance_import_batches",
+          "workforce_attendance_import_rows",
+          "workforce_cancellation_compensation_cases",
+          "workforce_overtime_requests",
+          "workforce_payroll_adjustments",
+          "workforce_payroll_lines",
+          "workforce_payroll_periods",
+          "workforce_payroll_segment_decisions",
+          "workforce_rate_cards"
+        ]
+      },
+      "behavioral_checks": [
+        {
+          "check": "admin_create_list_and_invalid_op_denied",
+          "detail": {
+            "window_id": "9c9f0378-e93e-4037-b5fd-3a6343b9dd47"
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "admin_emergency_replace_and_historical_attendance_preserved",
+          "detail": {
+            "permits_left": 0,
+            "replacement_id": "35455e55-46d6-4056-a9ad-19608b7925d9",
+            "historical_actual_preserved": true,
+            "historical_events_preserved": true
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "agency_scope_and_membership_enforced",
+          "detail": {
+            "valid_agency_reg": "pr201-syn-agency-reg-a",
+            "wrong_agency_rejected": "RC19_AGENCY_CANDIDATE_MEMBERSHIP_REQUIRED",
+            "unresolved_shift_rejected": "RC19_AGENCY_SCOPE_UNRESOLVED",
+            "wrong_agency_leader_rejected": "RC19_AGENCY_SCOPE_UNRESOLVED",
+            "external_on_internal_rejected": "RC19_AGENCY_CANDIDATE_MEMBERSHIP_REQUIRED"
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "anon_feed_denied",
+          "detail": {
+            "sqlstate": "42501"
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "brand_scope_and_constraint_enforced",
+          "detail": {
+            "brand_allowed": "1148qdx0s",
+            "brand_blocked": "lyzlogd99"
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "cross_account_feed_receipt_isolated",
+          "detail": {
+            "feed_len": 0,
+            "sqlstate": "PT423"
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "draft_preserved_and_guarded_writes_blocked",
+          "detail": {
+            "shift_id": "141739e2-7632-4d6d-bd77-0423e938c19b"
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "exception_grant_and_revoke",
+          "detail": {
+            "exception_id": "70bd53e4-6b2c-432f-bb3f-9a02048f923b"
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "leader_admin_denied",
+          "detail": {
+            "sqlstate": "42501"
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "leader_emergency_denied",
+          "detail": {
+            "sqlstate": "42501"
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "member_admin_denied",
+          "detail": {
+            "sqlstate": "42501"
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "member_emergency_denied",
+          "detail": {
+            "sqlstate": "42501"
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "overlapping_windows_block_enforced",
+          "detail": {
+            "overlap_window": "bc5fbc5d-b9d2-4391-bded-0eeb28544ee7"
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "pre_insert_actor_and_staff_scope_verified",
+          "detail": {
+            "perm": "admin",
+            "actor": "pr201-syn-admin",
+            "active": true,
+            "agency_scope": true,
+            "can_read_shift": true,
+            "member_matches": true,
+            "replacement_matches": true
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "preserve_attendance_checkin_checkout",
+          "detail": {
+            "checkin_and_checkout_ok": true
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "preserve_live_dashboard_capture",
+          "detail": {
+            "live_shift_id": "pr201-syn-live-shift"
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "private_replace_and_non_emergency_denied",
+          "detail": {
+            "private_sqlstate": "42501",
+            "non_emergency_sqlstate": "PT423"
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "private_tables_and_helpers_direct_denied",
+          "detail": {
+            "sqlstate": "42501"
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "reminder_start_claim_shown_read_ack",
+          "detail": {
+            "start_win": "9c9f0378-e93e-4037-b5fd-3a6343b9dd47",
+            "reminder_win": "ea6349f2-b7ce-48ba-9933-05504a93746e"
+          },
+          "status": "PASS"
+        }
+      ],
+      "multi_session_and_expiry_checks": {
+        "two_session_concurrent_claim_mutex": "PASS",
+        "claim_winners": 1,
+        "claim_losers": 1,
+        "real_clock_exception_expiry_blocked": "PASS"
+      }
+    }
+  },
+  "status": "PASS",
+  "stage": "complete",
+  "ram_cleanup_verified": true,
+  "finished_at": "2026-12-22T11:42:29.216Z"
+}
