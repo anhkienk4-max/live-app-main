@@ -64,6 +64,13 @@ interface RuleEventRow {
   created_at: string
 }
 
+interface RulesPaginationMeta {
+  limit: number
+  offset: number
+  total: number
+  hasMore: boolean
+}
+
 interface RulesPayload {
   reviews: RuleReviewRow[]
   guidance: RuleGuidanceRow[]
@@ -71,9 +78,13 @@ interface RulesPayload {
   operationalSettings: Record<string, unknown> | null
   brands: Array<{ id: string; name: string }>
   platforms: Array<{ id: string; name: string }>
-  campaigns: Array<{ id: string; name: string; brand_id: string; platform_id: string }>
+  campaigns: Array<{ id: string; name: string; brand_id: string; platform_ids?: string[] }>
   canEditReviews: boolean
   canApproveGuidance: boolean
+  pagination?: {
+    guidance?: RulesPaginationMeta
+    events?: RulesPaginationMeta
+  }
 }
 
 type RulesTab = 'catalog' | 'attendance' | 'sources' | 'records' | 'versions' | 'analysis'
@@ -126,6 +137,9 @@ export function RulesCenterWorkspace() {
   const [guidanceReason, setGuidanceReason] = React.useState('')
   const [recordStatusFilter, setRecordStatusFilter] = React.useState<'all' | RuleGuidanceStatus>('all')
 
+  const [guidanceOffset, setGuidanceOffset] = React.useState(0)
+  const [eventsOffset, setEventsOffset] = React.useState(0)
+
   const loadRules = React.useCallback(async () => {
     if (!canAccess) {
       setLoading(false)
@@ -134,7 +148,13 @@ export function RulesCenterWorkspace() {
     setLoading(true)
     setLoadError(null)
     try {
-      const res = await fetch('/api/rules', { cache: 'no-store' })
+      const qs = new URLSearchParams({
+        guidanceLimit: '25',
+        guidanceOffset: String(guidanceOffset),
+        eventsLimit: '25',
+        eventsOffset: String(eventsOffset),
+      })
+      const res = await fetch(`/api/rules?${qs.toString()}`, { cache: 'no-store' })
       const json = await res.json().catch(() => null)
       if (!res.ok || !json?.ok) {
         throw new Error(json?.error?.code || `HTTP_${res.status}`)
@@ -145,7 +165,7 @@ export function RulesCenterWorkspace() {
     } finally {
       setLoading(false)
     }
-  }, [canAccess])
+  }, [canAccess, guidanceOffset, eventsOffset])
 
   React.useEffect(() => {
     if (userLoading) return
@@ -192,13 +212,20 @@ export function RulesCenterWorkspace() {
     router.replace(`/rules?${next.toString()}`, { scroll: false })
   }
 
-  async function postRuleCommand(body: unknown, successMessage: string) {
+  async function postRuleCommand(body: { operation: string; payload: Record<string, unknown> }, successMessage: string) {
     setSaving(true)
     try {
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `v40-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
       const res = await fetch('/api/rules', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify({
+          operation: body.operation,
+          payload: { ...body.payload, idempotency_key: idempotencyKey },
+        }),
       })
       const json = await res.json().catch(() => null)
       if (!res.ok || !json?.ok) {
@@ -291,10 +318,18 @@ export function RulesCenterWorkspace() {
           <Link href="/resources" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
             {language === 'vi' ? 'Điều phối Studio' : 'Studio Coordinator'}
           </Link>
+          <Link href="/notifications" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            {language === 'vi' ? 'Thông báo' : 'Notifications'}
+          </Link>
           {isAdmin && (
-            <Link href="/maintenance" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-              {language === 'vi' ? 'Bảo trì hệ thống' : 'Maintenance'}
-            </Link>
+            <>
+              <Link href="/audit" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                {language === 'vi' ? 'Kiểm toán' : 'Audit Log'}
+              </Link>
+              <Link href="/maintenance" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                {language === 'vi' ? 'Bảo trì hệ thống' : 'Maintenance'}
+              </Link>
+            </>
           )}
         </div>
       </PageHeader>
@@ -690,6 +725,21 @@ export function RulesCenterWorkspace() {
                   {language === 'vi' ? 'Chưa có đề xuất hướng dẫn nào được lưu.' : 'No guidance proposals recorded yet.'}
                 </p>
               )}
+              {data?.pagination?.guidance && (data.pagination.guidance.total > data.pagination.guidance.limit || guidanceOffset > 0) && (
+                <div className="flex items-center justify-between pt-2 text-xs text-muted-foreground" data-testid="rules-guidance-pagination">
+                  <span>
+                    {guidanceOffset + 1}–{Math.min(guidanceOffset + data.pagination.guidance.limit, data.pagination.guidance.total)} / {data.pagination.guidance.total}
+                  </span>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" disabled={guidanceOffset === 0 || loading} onClick={() => setGuidanceOffset((o) => Math.max(0, o - 25))}>
+                      {language === 'vi' ? 'Trang trước' : 'Previous'}
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={!data.pagination.guidance.hasMore || loading} onClick={() => setGuidanceOffset((o) => o + 25)}>
+                      {language === 'vi' ? 'Trang sau' : 'Next'}
+                    </Button>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -716,6 +766,21 @@ export function RulesCenterWorkspace() {
                 <p className="py-4 text-center text-xs text-muted-foreground">
                   {language === 'vi' ? 'Chưa phát sinh sự kiện thay đổi.' : 'No revision events yet.'}
                 </p>
+              )}
+              {data?.pagination?.events && (data.pagination.events.total > data.pagination.events.limit || eventsOffset > 0) && (
+                <div className="flex items-center justify-between pt-2 text-xs text-muted-foreground" data-testid="rules-events-pagination">
+                  <span>
+                    {eventsOffset + 1}–{Math.min(eventsOffset + data.pagination.events.limit, data.pagination.events.total)} / {data.pagination.events.total}
+                  </span>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" disabled={eventsOffset === 0 || loading} onClick={() => setEventsOffset((o) => Math.max(0, o - 25))}>
+                      {language === 'vi' ? 'Trang trước' : 'Previous'}
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={!data.pagination.events.hasMore || loading} onClick={() => setEventsOffset((o) => o + 25)}>
+                      {language === 'vi' ? 'Trang sau' : 'Next'}
+                    </Button>
+                  </div>
+                </div>
               )}
             </CardContent>
           </Card>

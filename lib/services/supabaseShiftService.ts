@@ -138,7 +138,15 @@ function requestError(operation: string, error: SupabaseErrorShape): ShiftReques
     ? 'STALE_WRITE'
     : message.includes('EXPECTED_VERSION_REQUIRED')
       ? 'EXPECTED_VERSION_REQUIRED'
-      : error.code || 'SHIFT_REQUEST_FAILED'
+      : message.includes('STUDIO_ROOM_SHIFT_OVERLAP')
+        ? 'STUDIO_ROOM_SHIFT_OVERLAP'
+        : message.includes('STUDIO_BOOKING_OVERLAP')
+          ? 'STUDIO_BOOKING_OVERLAP'
+          : message.includes('STUDIO_ROOM_NOT_READY')
+            ? 'STUDIO_ROOM_NOT_READY'
+            : message.includes('STUDIO_ROOM_BRAND_MISMATCH')
+              ? 'STUDIO_ROOM_BRAND_MISMATCH'
+              : error.code || 'SHIFT_REQUEST_FAILED'
   return new ShiftRequestError(message, code)
 }
 

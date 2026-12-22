@@ -87,7 +87,7 @@ const ICT_OFFSET_MS = 7 * 60 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
 
 export function normalizeRoomName(name: string | null | undefined): string {
-  return String(name ?? '').trim().toLowerCase()
+  return String(name ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
 }
 
 export function formatClockMinute(minute: number): string {
@@ -478,19 +478,45 @@ export function computeStudioCapacityMetrics(options: {
   })
 }
 
+export function parseStudioImportRows(
+  rows: ReadonlyArray<readonly [unknown, unknown]>,
+  knownShifts: readonly StudioShiftSummary[],
+): Array<{ rowNumber: number; shiftId: string; studio: string | null; error?: string }> {
+  const byId = new Map(knownShifts.map((s) => [s.id, s]))
+  const seen = new Set<string>()
+  const parsed: Array<{ rowNumber: number; shiftId: string; studio: string | null; error?: string }> = []
+  rows.forEach((cols, idx) => {
+    const rawId = String(cols[0] ?? '').trim()
+    const rawStudio = String(cols[1] ?? '').trim()
+    if (!rawId && !rawStudio) return
+    if (idx === 0 && /^(shift[_\s]?id|m[ãa]\s*ca)$/i.test(rawId)) return
+    const studio = rawStudio === '' ? null : rawStudio
+    if (!byId.has(rawId)) {
+      parsed.push({ rowNumber: idx + 1, shiftId: rawId, studio, error: 'Không tìm thấy mã ca trong phạm vi.' })
+      return
+    }
+    if (seen.has(rawId)) {
+      parsed.push({ rowNumber: idx + 1, shiftId: rawId, studio, error: `Trùng shift_id ${rawId} trong tệp nhập.` })
+      return
+    }
+    seen.add(rawId)
+    parsed.push({ rowNumber: idx + 1, shiftId: rawId, studio })
+  })
+  return parsed
+}
+
 export function parseStudioPasteText(
   rawText: string,
   knownShifts: readonly StudioShiftSummary[],
 ): Array<{ shiftId: string; studio: string | null; error?: string }> {
-  const byId = new Map(knownShifts.map((s) => [s.id, s]))
   const lines = rawText.split(/\r?\n/).filter((l) => l.trim().length > 0)
-  return lines.map((line) => {
+  const tuples = lines.map((line): [string, string] => {
     const parts = line.includes('\t') ? line.split('\t') : line.split(',')
-    const shiftId = (parts[0] ?? '').trim()
-    const rawStudio = parts.length > 1 ? parts[1].trim() : ''
-    if (!byId.has(shiftId)) {
-      return { shiftId, studio: rawStudio || null, error: 'Không tìm thấy mã ca trong phạm vi.' }
-    }
-    return { shiftId, studio: rawStudio === '' ? null : rawStudio }
+    return [parts[0] ?? '', parts.length > 1 ? parts[1] : '']
   })
+  return parseStudioImportRows(tuples, knownShifts).map(({ shiftId, studio, error }) => ({
+    shiftId,
+    studio,
+    ...(error ? { error } : {}),
+  }))
 }

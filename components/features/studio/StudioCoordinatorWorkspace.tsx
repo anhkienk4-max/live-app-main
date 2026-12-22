@@ -3,6 +3,7 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
+import * as XLSX from 'xlsx'
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -12,12 +13,16 @@ import {
   CheckCircle2,
   ClipboardPaste,
   Download,
+  FileSpreadsheet,
+  GripVertical,
   History,
   Layers,
   Lock,
+  Pencil,
   Plus,
   RotateCcw,
   Sparkles,
+  Upload,
 } from 'lucide-react'
 import { PageHeader, PageHeaderContent, PageShell } from '@/components/ui/archetypes'
 import { Badge } from '@/components/ui/badge'
@@ -39,6 +44,8 @@ import {
   detectStudioConflicts,
   formatClockMinute,
   isShiftRoomEditable,
+  normalizeRoomName,
+  parseStudioImportRows,
   parseStudioPasteText,
   suggestStudioAllocations,
   validateDraftAssignment,
@@ -68,6 +75,13 @@ interface AllocationEventRow {
   created_at: string
 }
 
+interface StudioPaginationMeta {
+  limit: number
+  offset: number
+  total: number
+  hasMore: boolean
+}
+
 interface StudioApiPayload {
   rooms: StudioRoomRecord[]
   bookings: StudioBookingRecord[]
@@ -77,6 +91,12 @@ interface StudioApiPayload {
   brands: Array<{ id: string; name: string }>
   platforms: Array<{ id: string; name: string }>
   canManage: boolean
+  pagination?: {
+    shifts?: StudioPaginationMeta
+    bookings?: StudioPaginationMeta
+    plans?: StudioPaginationMeta
+    events?: StudioPaginationMeta
+  }
 }
 
 type StudioTab =
@@ -163,11 +183,30 @@ export function StudioCoordinatorWorkspace() {
   const [optUnplaced, setOptUnplaced] = React.useState<Array<{ shiftId: string; reason: string }>>([])
 
   // Booking form state
+  const [editBookingId, setEditBookingId] = React.useState<string | undefined>(undefined)
+  const [editBookingVersion, setEditBookingVersion] = React.useState<number | undefined>(undefined)
   const [bkRoomId, setBkRoomId] = React.useState('')
   const [bkKind, setBkKind] = React.useState<StudioBookingKind>('prep')
   const [bkTitle, setBkTitle] = React.useState('')
   const [bkStart, setBkStart] = React.useState(() => `${todayIso}T09:00`)
   const [bkEnd, setBkEnd] = React.useState(() => `${todayIso}T11:00`)
+  const [bkNotes, setBkNotes] = React.useState('')
+
+  // Timeline zoom, live ICT clock & drag-drop state
+  const [timelineZoom, setTimelineZoom] = React.useState<50 | 100 | 150 | 200>(100)
+  const [nowMs, setNowMs] = React.useState(() => Date.now())
+  const [dragShiftId, setDragShiftId] = React.useState<string | null>(null)
+  const [dropRoomTarget, setDropRoomTarget] = React.useState<string | null>(null)
+
+  // Pagination & file import feedback
+  const [shiftsOffset, setShiftsOffset] = React.useState(0)
+  const [eventsOffset, setEventsOffset] = React.useState(0)
+  const [importIssues, setImportIssues] = React.useState<string[]>([])
+
+  React.useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
 
   // Room catalog editor state
   const [editRoomId, setEditRoomId] = React.useState<string | undefined>(undefined)
@@ -194,7 +233,14 @@ export function StudioCoordinatorWorkspace() {
     setLoading(true)
     setLoadError(null)
     try {
-      const qs = new URLSearchParams({ from: addDaysIso(fromDate, -1), to: addDaysIso(toDate, 31) })
+      const qs = new URLSearchParams({
+        from: addDaysIso(fromDate, -1),
+        to: addDaysIso(toDate, 31),
+        shiftsLimit: '250',
+        shiftsOffset: String(shiftsOffset),
+        eventsLimit: '25',
+        eventsOffset: String(eventsOffset),
+      })
       const res = await fetch(`/api/studio?${qs.toString()}`, { cache: 'no-store' })
       const json = await res.json().catch(() => null)
       if (!res.ok || !json?.ok) throw new Error(json?.error?.code || `HTTP_${res.status}`)
@@ -204,7 +250,7 @@ export function StudioCoordinatorWorkspace() {
     } finally {
       setLoading(false)
     }
-  }, [canManage, fromDate, toDate])
+  }, [canManage, fromDate, toDate, shiftsOffset, eventsOffset])
 
   React.useEffect(() => {
     if (userLoading) return
@@ -218,13 +264,21 @@ export function StudioCoordinatorWorkspace() {
     router.replace(`/resources?${next.toString()}`, { scroll: false })
   }
 
-  async function postStudioCommand(body: unknown, okMsg: string): Promise<boolean> {
+  async function postStudioCommand(body: { operation: string; payload: Record<string, unknown> }, okMsg: string): Promise<boolean> {
     setSaving(true)
     try {
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `v40-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+      const payload =
+        body.operation === 'archive_plan'
+          ? body.payload
+          : { ...body.payload, idempotency_key: idempotencyKey }
       const res = await fetch('/api/studio', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ operation: body.operation, payload }),
       })
       const json = await res.json().catch(() => null)
       if (!res.ok || !json?.ok) throw new Error(json?.error?.code || `HTTP_${res.status}`)
@@ -423,7 +477,80 @@ export function StudioCoordinatorWorkspace() {
     URL.revokeObjectURL(url)
   }
 
+  const downloadBulkTemplateXlsx = () => {
+    const rows = filteredShifts.map((s) => ({
+      shift_id: s.id,
+      studio: draftMap.has(s.id) ? (draftMap.get(s.id) ?? '') : (s.studio ?? ''),
+      date: s.date,
+      time: `${s.start_time.slice(0, 5)}-${s.end_time.slice(0, 5)}`,
+      brand: brandName(s.brand_id),
+      platform: platformName(s.platform_id),
+      status: s.status,
+    }))
+    const ws = XLSX.utils.json_to_sheet(rows)
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'StudioAllocation')
+    XLSX.writeFile(wb, `studio-allocation-${fromDate}.xlsx`)
+  }
+
+  const handleImportStudioFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const buf = await file.arrayBuffer()
+      const wb = XLSX.read(buf, { type: 'array' })
+      const sheetName = wb.SheetNames[0]
+      if (!sheetName) return
+      const aoa = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[sheetName], { header: 1 })
+      const tuples = aoa.map((r): [unknown, unknown] => [r?.[0] ?? '', r?.[1] ?? ''])
+      const parsed = parseStudioImportRows(tuples, shifts)
+      const issues = parsed.filter((p) => p.error).map((p) => `Dòng ${p.rowNumber}: ${p.error} (${p.shiftId || 'trống'})`)
+      setImportIssues(issues)
+      const byId = new Map(shifts.map((s) => [s.id, s]))
+      let staged = 0
+      for (const row of parsed) {
+        if (row.error) continue
+        const s = byId.get(row.shiftId)
+        if (s && isShiftRoomEditable(s)) {
+          setDraftForShift(s, row.studio)
+          staged++
+        } else if (s) {
+          issues.push(`Dòng ${row.rowNumber}: Ca ${s.id} đã khóa/live/hoàn tất.`)
+        }
+      }
+      setImportIssues([...issues])
+      toast({
+        title: staged > 0 ? `Đã nạp ${staged} ca vào bản nháp (chưa ghi DB).` : 'Không có dòng hợp lệ được nạp.',
+        variant: issues.length > 0 ? 'destructive' : 'default',
+      })
+    } catch {
+      toast({ title: 'Không đọc được tệp CSV/XLSX.', variant: 'destructive' })
+    }
+  }
+
+  const handleDropOnRoom = (targetStudio: string | null) => {
+    if (!dragShiftId) return
+    const draggedShift = shifts.find((s) => s.id === dragShiftId)
+    setDragShiftId(null)
+    setDropRoomTarget(null)
+    if (draggedShift) setDraftForShift(draggedShift, targetStudio)
+  }
+
   const occItems = computeOccupancyIntervals(filteredShifts, rooms, bookings, draftMap)
+  const timelineWindowStartMs = Date.parse(windowStartIso)
+  const timelineWindowEndMs = Date.parse(windowEndIso)
+  const timelineSpanMs = Math.max(1, timelineWindowEndMs - timelineWindowStartMs)
+  const nowIndicatorPct =
+    nowMs >= timelineWindowStartMs && nowMs <= timelineWindowEndMs
+      ? ((nowMs - timelineWindowStartMs) / timelineSpanMs) * 100
+      : null
+  const conflictKeys = new Set(conflicts.flatMap((c) => [c.firstKey, c.secondKey]))
+  const timelineDayCount = Math.max(
+    1,
+    Math.round((Date.parse(`${toDate}T00:00:00Z`) - Date.parse(`${fromDate}T00:00:00Z`)) / 86_400_000) + 1,
+  )
+  const timelineTrackPx = Math.round(timelineDayCount * 760 * (timelineZoom / 100))
 
   return (
     <PageShell archetype="schedule" data-testid="studio-coordinator-workspace">
@@ -467,6 +594,17 @@ export function StudioCoordinatorWorkspace() {
           <Link href="/calendar" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
             {language === 'vi' ? 'Mở Lịch ca' : 'Open Calendar'}
           </Link>
+          <Link href="/staffing" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            {language === 'vi' ? 'Điều phối nhân sự' : 'Staffing'}
+          </Link>
+          <Link href="/rules" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            {language === 'vi' ? 'Quy tắc vận hành' : 'Rules Center'}
+          </Link>
+          {isAdmin && (
+            <Link href="/audit" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              {language === 'vi' ? 'Kiểm toán' : 'Audit Log'}
+            </Link>
+          )}
         </div>
       </PageHeader>
 
@@ -588,68 +726,145 @@ export function StudioCoordinatorWorkspace() {
         {/* 2. SCHEDULE TIMELINE TAB */}
         <TabsContent value="schedule" className="space-y-4">
           <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <CalendarClock className="h-4 w-4 text-blue-600" />
-                Lịch chiếm dụng theo phòng (giờ ICT)
-              </CardTitle>
-              <CardDescription>
-                Hiển thị ca trực + đặt chỗ độc lập + bảo trì/khóa phòng và thời gian buffer setup/dọn dẹp. Đổi phòng đưa vào hàng nháp để kiểm tra trước khi lưu.
-              </CardDescription>
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <CalendarClock className="h-4 w-4 text-blue-600" />
+                  Lịch chiếm dụng theo phòng (giờ ICT)
+                </CardTitle>
+                <CardDescription>
+                  Hiển thị ca trực + đặt chỗ độc lập + bảo trì/khóa phòng, vạch giờ hiện tại ICT và kéo thả đổi phòng vào hàng nháp.
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5" data-testid="studio-timeline-zoom-controls">
+                {([50, 100, 150, 200] as const).map((z) => (
+                  <Button
+                    key={z}
+                    size="sm"
+                    variant={timelineZoom === z ? 'default' : 'outline'}
+                    onClick={() => setTimelineZoom(z)}
+                    data-testid={`studio-timeline-zoom-${z}`}
+                  >
+                    {z}%
+                  </Button>
+                ))}
+              </div>
             </CardHeader>
             <CardContent className="space-y-3 overflow-x-auto">
-              {rooms.map((r) => {
-                const roomOcc = occItems
-                  .filter((o) => o.roomName.toLowerCase() === r.name.toLowerCase())
-                  .sort((a, b) => a.startMs - b.startMs)
-                return (
-                  <div key={r.id} className="rounded-md border p-3">
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-sm">{r.name}</span>
-                        <Badge variant={r.ready ? 'outline' : 'destructive'}>{r.ready ? 'Sẵn sàng' : 'Tạm ngưng'}</Badge>
-                        <span className="text-xs text-muted-foreground">
-                          {formatClockMinute(r.open_minute)}–{formatClockMinute(r.close_minute)} · setup {r.setup_minutes}p · dọn {r.clean_minutes}p
-                        </span>
-                      </div>
-                      <span className="text-xs text-muted-foreground">{roomOcc.length} lượt chiếm dụng</span>
+              <div
+                onDragOver={(e) => { e.preventDefault(); setDropRoomTarget('__unassign__') }}
+                onDragLeave={() => setDropRoomTarget(null)}
+                onDrop={() => handleDropOnRoom(null)}
+                data-testid="studio-timeline-unassign-drop"
+                className={cn(
+                  'rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground transition-colors',
+                  dropRoomTarget === '__unassign__' ? 'border-amber-500 bg-amber-50 text-amber-900' : 'border-slate-300 bg-slate-50/50',
+                )}
+              >
+                Kéo ca có thể chỉnh từ timeline vào đây để đưa thao tác bỏ gán phòng vào bản nháp (hoặc chọn trực tiếp ở từng thẻ ca).
+              </div>
+
+              <div className="min-w-0 overflow-x-auto rounded-md border bg-white p-2">
+                <div style={{ minWidth: `${Math.max(760, timelineTrackPx)}px` }} className="relative space-y-3">
+                  {nowIndicatorPct !== null && (
+                    <div
+                      data-testid="studio-timeline-now-line"
+                      className="pointer-events-none absolute top-0 bottom-0 z-10 w-0.5 bg-red-600/80"
+                      style={{ left: `${Math.max(0, Math.min(100, nowIndicatorPct))}%` }}
+                      title={`Giờ hiện tại ICT: ${new Date(nowMs).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`}
+                    >
+                      <span className=" -translate-x-1/2 rounded bg-red-600 px-1 py-0.5 text-[10px] font-semibold text-white">
+                        ICT
+                      </span>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      {roomOcc.map((item) => {
-                        const timeLabel = `${new Date(item.startMs).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' })}–${new Date(item.endMs).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' })}`
-                        return (
-                          <div
-                            key={item.key}
-                            className={cn(
-                              'rounded border px-2.5 py-1.5 text-xs',
-                              item.kind === 'shift' ? 'border-blue-200 bg-blue-50 text-blue-950' :
-                                item.kind === 'maintenance' || item.kind === 'blocked' ? 'border-red-200 bg-red-50 text-red-900' :
-                                  'border-slate-200 bg-slate-50 text-slate-900',
-                            )}
-                          >
-                            <div className="font-medium">{item.label}</div>
-                            <div className="text-[11px] opacity-80">{timeLabel}</div>
-                            {item.shift && isShiftRoomEditable(item.shift) && (
-                              <div className="mt-1">
-                                <select
-                                  aria-label={`Đổi phòng cho ${item.label}`}
-                                  className="h-7 rounded border bg-white px-1.5 text-[11px]"
-                                  value={draftMap.has(item.shift.id) ? (draftMap.get(item.shift.id) ?? '') : (item.shift.studio ?? '')}
-                                  onChange={(e) => setDraftForShift(item.shift!, e.target.value || null)}
+                  )}
+                  {rooms.map((r) => {
+                    const roomOcc = occItems
+                      .filter((o) => normalizeRoomName(o.roomName) === normalizeRoomName(r.name))
+                      .sort((a, b) => a.startMs - b.startMs)
+                    return (
+                      <div
+                        key={r.id}
+                        onDragOver={(e) => { e.preventDefault(); setDropRoomTarget(r.name) }}
+                        onDragLeave={() => setDropRoomTarget(null)}
+                        onDrop={() => handleDropOnRoom(r.name)}
+                        data-testid={`studio-timeline-lane-${r.id}`}
+                        className={cn(
+                          'rounded-md border p-3 transition-colors',
+                          dropRoomTarget === r.name ? 'border-blue-500 bg-blue-50/30' : '',
+                        )}
+                      >
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-sm">{r.name}</span>
+                            <Badge variant={r.ready ? 'outline' : 'destructive'}>{r.ready ? 'Sẵn sàng' : 'Tạm ngưng'}</Badge>
+                            <span className="text-xs text-muted-foreground">
+                              {formatClockMinute(r.open_minute)}–{formatClockMinute(r.close_minute)} · setup {r.setup_minutes}p · dọn {r.clean_minutes}p
+                            </span>
+                          </div>
+                          <span className="text-xs text-muted-foreground">{roomOcc.length} lượt chiếm dụng</span>
+                        </div>
+                        <div className="relative min-h-[56px] rounded border border-slate-100 bg-slate-50/60 p-1.5">
+                          <div className="relative h-14 w-full">
+                            {roomOcc.map((item) => {
+                              const clampedA = Math.max(timelineWindowStartMs, item.startMs)
+                              const clampedB = Math.min(timelineWindowEndMs, item.endMs)
+                              const leftPct = ((clampedA - timelineWindowStartMs) / timelineSpanMs) * 100
+                              const widthPct = Math.max(8, ((clampedB - clampedA) / timelineSpanMs) * 100)
+                              const isBad = conflictKeys.has(item.key)
+                              const editable = Boolean(item.shift && isShiftRoomEditable(item.shift))
+                              const timeLabel = `${new Date(item.startMs).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' })}–${new Date(item.endMs).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' })}`
+                              return (
+                                <div
+                                  key={item.key}
+                                  draggable={editable}
+                                  onDragStart={() => { if (item.shift && editable) setDragShiftId(item.shift.id) }}
+                                  onDragEnd={() => { setDragShiftId(null); setDropRoomTarget(null) }}
+                                  style={{ left: `${Math.max(0, Math.min(92, leftPct))}%`, width: `${Math.min(100 - leftPct, widthPct)}%` }}
+                                  className={cn(
+                                    'absolute top-1 bottom-1 flex items-center justify-between gap-1 overflow-hidden rounded border px-2 py-1 text-[11px]',
+                                    isBad
+                                      ? 'border-red-400 bg-red-100 text-red-950'
+                                      : item.kind === 'shift'
+                                        ? 'border-blue-300 bg-blue-50 text-blue-950'
+                                        : item.kind === 'maintenance' || item.kind === 'blocked'
+                                          ? 'border-amber-300 bg-amber-50 text-amber-950'
+                                          : 'border-slate-300 bg-white text-slate-900',
+                                    editable ? 'cursor-grab' : '',
+                                  )}
+                                  title={`${item.label} · ${timeLabel}`}
                                 >
-                                  <option value="">Bỏ gán phòng</option>
-                                  {rooms.filter((x) => x.ready).map((x) => <option key={x.id} value={x.name}>{x.name}</option>)}
-                                </select>
-                              </div>
+                                  <div className="min-w-0 truncate">
+                                    <div className="flex items-center gap-1 font-medium truncate">
+                                      {editable && <GripVertical className="h-3 w-3 shrink-0 opacity-60" />}
+                                      <span className="truncate">{item.label}</span>
+                                    </div>
+                                    <div className="truncate text-[10px] opacity-80">{timeLabel}</div>
+                                  </div>
+                                  {item.shift && editable && (
+                                    <select
+                                      aria-label={`Đổi phòng cho ${item.label}`}
+                                      className="h-6 shrink-0 rounded border bg-white px-1 text-[10px]"
+                                      value={draftMap.has(item.shift.id) ? (draftMap.get(item.shift.id) ?? '') : (item.shift.studio ?? '')}
+                                      onChange={(e) => setDraftForShift(item.shift!, e.target.value || null)}
+                                    >
+                                      <option value="">Bỏ phòng</option>
+                                      {rooms.filter((x) => x.ready).map((x) => <option key={x.id} value={x.name}>{x.name}</option>)}
+                                    </select>
+                                  )}
+                                </div>
+                              )
+                            })}
+                            {roomOcc.length === 0 && (
+                              <span className="flex h-full items-center px-2 text-xs text-muted-foreground">Trống trong kỳ chọn</span>
                             )}
                           </div>
-                        )
-                      })}
-                      {roomOcc.length === 0 && <span className="text-xs text-muted-foreground">Trống trong kỳ chọn</span>}
-                    </div>
-                  </div>
-                )
-              })}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
@@ -706,7 +921,29 @@ export function StudioCoordinatorWorkspace() {
                   <Download className="mr-1.5 h-3.5 w-3.5" />
                   Xuất mẫu CSV
                 </Button>
+                <Button size="sm" variant="outline" onClick={downloadBulkTemplateXlsx} data-testid="studio-export-xlsx-btn">
+                  <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5" />
+                  Xuất XLSX
+                </Button>
+                <label className={buttonVariants({ variant: 'outline', size: 'sm', className: 'cursor-pointer' })}>
+                  <Upload className="mr-1.5 h-3.5 w-3.5" />
+                  Nhập CSV/XLSX
+                  <input
+                    type="file"
+                    accept=".csv,.xlsx,.xls"
+                    data-testid="studio-import-file-input"
+                    className="sr-only"
+                    onChange={(e) => void handleImportStudioFile(e)}
+                  />
+                </label>
               </div>
+
+              {importIssues.length > 0 && (
+                <div className="rounded-md border border-amber-200 bg-amber-50/40 p-2.5 text-xs text-amber-900 space-y-1">
+                  <div className="font-semibold">Lưu ý từ tệp CSV/XLSX vừa nhập:</div>
+                  {importIssues.slice(0, 6).map((msg, i) => <div key={i}>• {msg}</div>)}
+                </div>
+              )}
 
               {draftValidation.length > 0 && (
                 <div className={cn('rounded-md border p-3 text-xs space-y-1', draftHasErrors ? 'border-red-200 bg-red-50/50 text-red-900' : 'border-emerald-200 bg-emerald-50/50 text-emerald-900')}>
@@ -781,6 +1018,22 @@ export function StudioCoordinatorWorkspace() {
                   </tbody>
                 </table>
               </div>
+
+              {data?.pagination?.shifts && (data.pagination.shifts.total > data.pagination.shifts.limit || shiftsOffset > 0) && (
+                <div className="flex items-center justify-between text-xs text-muted-foreground" data-testid="studio-shifts-pagination">
+                  <span>
+                    Hiển thị {shiftsOffset + 1}–{Math.min(shiftsOffset + data.pagination.shifts.limit, data.pagination.shifts.total)} / {data.pagination.shifts.total} ca
+                  </span>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" disabled={shiftsOffset === 0 || loading} onClick={() => setShiftsOffset((o) => Math.max(0, o - 250))}>
+                      Trang trước
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={!data.pagination.shifts.hasMore || loading} onClick={() => setShiftsOffset((o) => o + 250)}>
+                      Trang sau
+                    </Button>
+                  </div>
+                </div>
+              )}
 
               <div className="grid gap-4 pt-2 lg:grid-cols-2">
                 <div className="space-y-2 rounded-md border p-3">
@@ -966,9 +1219,18 @@ export function StudioCoordinatorWorkspace() {
         {/* 6. BOOKING TAB */}
         <TabsContent value="booking" className="space-y-4">
           <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Tạo đặt phòng / Bảo trì / Khóa phòng</CardTitle>
-              <CardDescription>Kiểm tra trùng lịch thực tế với ca livestream và buffer setup/dọn trên máy chủ.</CardDescription>
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle className="text-base">
+                  {editBookingId ? 'Cập nhật đặt phòng / khóa phòng' : 'Tạo đặt phòng / Bảo trì / Khóa phòng'}
+                </CardTitle>
+                <CardDescription>Kiểm tra trùng lịch thực tế với ca livestream, buffer setup/dọn và version trên máy chủ.</CardDescription>
+              </div>
+              {isAdmin && (
+                <Link href="/maintenance" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                  Đặt lịch bảo trì hệ thống
+                </Link>
+              )}
             </CardHeader>
             <CardContent className="grid gap-3 md:grid-cols-5">
               <Select value={bkRoomId || '__none__'} onValueChange={(v) => setBkRoomId(v === '__none__' ? '' : v)}>
@@ -987,29 +1249,52 @@ export function StudioCoordinatorWorkspace() {
               <Input value={bkTitle} onChange={(e) => setBkTitle(e.target.value)} placeholder="Tiêu đề đặt chỗ…" />
               <Input type="datetime-local" value={bkStart} onChange={(e) => setBkStart(e.target.value)} aria-label="Bắt đầu" />
               <Input type="datetime-local" value={bkEnd} onChange={(e) => setBkEnd(e.target.value)} aria-label="Kết thúc" />
-              <div className="md:col-span-5">
+              <Input className="md:col-span-5" value={bkNotes} onChange={(e) => setBkNotes(e.target.value)} placeholder="Ghi chú đặt chỗ (tùy chọn)…" />
+              <div className="flex flex-wrap gap-2 md:col-span-5">
                 <Button
                   size="sm"
+                  data-testid="studio-save-booking-btn"
                   disabled={saving || !bkRoomId || !bkTitle.trim()}
                   onClick={async () => {
                     const ok = await postStudioCommand(
                       {
                         operation: 'upsert_booking',
                         payload: {
+                          ...(editBookingId ? { id: editBookingId, expected_version: editBookingVersion } : {}),
                           room_id: bkRoomId,
                           kind: bkKind,
                           title: bkTitle.trim(),
+                          notes: bkNotes.trim() || null,
                           start_at: `${bkStart}:00+07:00`,
                           end_at: `${bkEnd}:00+07:00`,
                         },
                       },
-                      'Đã lưu đặt phòng.',
+                      editBookingId ? 'Đã cập nhật đặt phòng.' : 'Đã lưu đặt phòng.',
                     )
-                    if (ok) setBkTitle('')
+                    if (ok) {
+                      setEditBookingId(undefined)
+                      setEditBookingVersion(undefined)
+                      setBkTitle('')
+                      setBkNotes('')
+                    }
                   }}
                 >
-                  <Plus className="mr-1.5 h-3.5 w-3.5" /> Lưu đặt phòng
+                  <Plus className="mr-1.5 h-3.5 w-3.5" /> {editBookingId ? 'Cập nhật đặt phòng' : 'Lưu đặt phòng'}
                 </Button>
+                {editBookingId && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setEditBookingId(undefined)
+                      setEditBookingVersion(undefined)
+                      setBkTitle('')
+                      setBkNotes('')
+                    }}
+                  >
+                    Hủy sửa
+                  </Button>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -1019,27 +1304,61 @@ export function StudioCoordinatorWorkspace() {
             <CardContent className="space-y-2 text-xs">
               {bookings.map((b) => {
                 const roomName = rooms.find((r) => r.id === b.room_id)?.name ?? b.room_id
+                const toLocalInput = (iso: string) => {
+                  const parts = new Intl.DateTimeFormat('sv-SE', {
+                    timeZone: 'Asia/Ho_Chi_Minh',
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }).format(new Date(iso))
+                  return parts.replace(' ', 'T')
+                }
                 return (
                   <div key={b.id} className="flex flex-wrap items-center justify-between gap-2 rounded border p-2.5">
                     <div>
-                      <span className="font-semibold">{roomName}</span> · <Badge variant="outline">{BOOKING_KIND_LABEL[b.kind]}</Badge> · {b.title}
+                      <span className="font-semibold">{roomName}</span> · <Badge variant="outline">{BOOKING_KIND_LABEL[b.kind]}</Badge> · {b.title}{' '}
+                      <span className="text-muted-foreground">· v{b.version}</span>
                       <div className="text-muted-foreground">
                         {new Date(b.start_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} – {new Date(b.end_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                       </div>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={saving}
-                      onClick={() =>
-                        void postStudioCommand(
-                          { operation: 'cancel_booking', payload: { id: b.id, expected_version: b.version, reason: 'Hủy từ Studio Coordinator' } },
-                          'Đã hủy đặt phòng.',
-                        )
-                      }
-                    >
-                      Hủy đặt chỗ
-                    </Button>
+                    <div className="flex flex-wrap gap-1.5">
+                      {!b.shift_id && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          data-testid={`studio-edit-booking-${b.id}`}
+                          disabled={saving}
+                          onClick={() => {
+                            setEditBookingId(b.id)
+                            setEditBookingVersion(b.version)
+                            setBkRoomId(b.room_id)
+                            setBkKind(b.kind)
+                            setBkTitle(b.title)
+                            setBkNotes(b.notes ?? '')
+                            setBkStart(toLocalInput(b.start_at))
+                            setBkEnd(toLocalInput(b.end_at))
+                          }}
+                        >
+                          <Pencil className="mr-1 h-3 w-3" /> Sửa
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={saving}
+                        onClick={() =>
+                          void postStudioCommand(
+                            { operation: 'cancel_booking', payload: { id: b.id, expected_version: b.version, reason: 'Hủy từ Studio Coordinator' } },
+                            'Đã hủy đặt phòng.',
+                          )
+                        }
+                      >
+                        Hủy đặt chỗ
+                      </Button>
+                    </div>
                   </div>
                 )
               })}
@@ -1136,6 +1455,25 @@ export function StudioCoordinatorWorkspace() {
                 </div>
               ))}
               {(data?.events ?? []).length === 0 && <p className="py-4 text-center text-muted-foreground">Chưa có sự kiện Studio nào.</p>}
+              {data?.pagination?.events && (data.pagination.events.total > data.pagination.events.limit || eventsOffset > 0) && (
+                <div className="flex items-center justify-between pt-2 text-muted-foreground" data-testid="studio-events-pagination">
+                  <span>
+                    {eventsOffset + 1}–{Math.min(eventsOffset + data.pagination.events.limit, data.pagination.events.total)} / {data.pagination.events.total}
+                  </span>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" disabled={eventsOffset === 0 || loading} onClick={() => setEventsOffset((o) => Math.max(0, o - 25))}>
+                      Trang trước
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={!data.pagination.events.hasMore || loading} onClick={() => setEventsOffset((o) => o + 25)}>
+                      Trang sau
+                    </Button>
+                  </div>
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Link href="/audit" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Mở Nhật ký kiểm toán</Link>
+                <Link href="/notifications" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Mở Thông báo</Link>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

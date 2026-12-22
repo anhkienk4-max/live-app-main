@@ -11,6 +11,7 @@ export const opsRuleUpsertReviewSchema = z.object({
   review_state: z.enum(RULE_REVIEW_STATES),
   note: z.string().max(2000).nullable().optional(),
   expected_version: z.number().int().positive().nullable().optional(),
+  idempotency_key: z.string().trim().min(8).max(128).optional(),
 })
 
 export const opsRuleSubmitGuidanceSchema = z.object({
@@ -23,12 +24,14 @@ export const opsRuleSubmitGuidanceSchema = z.object({
   effective_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   effective_until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   reason: z.string().trim().min(1).max(500),
+  idempotency_key: z.string().trim().min(8).max(128).optional(),
 })
 
 export const opsRuleReviewGuidanceSchema = z.object({
   guidance_id: z.string().uuid(),
   decision: z.enum(['approved', 'rejected']),
   reason: z.string().trim().min(1).max(500),
+  idempotency_key: z.string().trim().min(8).max(128).optional(),
 })
 
 export const opsRuleCommandSchema = z.discriminatedUnion('operation', [

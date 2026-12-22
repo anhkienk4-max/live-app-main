@@ -77,9 +77,9 @@ function buildStudioFixture(today: string) {
     },
   ]
 
-  const bookings = [
+  let bookings = [
     {
-      id: 'bk-1',
+      id: '00000000-0000-4000-8000-00000000b101',
       room_id: 'room-2',
       shift_id: null,
       brand_id: 'b1',
@@ -146,6 +146,20 @@ function buildStudioFixture(today: string) {
           undone_at: null,
           created_at: new Date().toISOString(),
         })
+      }
+      if (body.operation === 'upsert_booking') {
+        const p = body.payload ?? {}
+        if (p.id) {
+          bookings = bookings.map((b) =>
+            b.id === p.id
+              ? {
+                  ...b,
+                  title: String(p.title ?? b.title),
+                  version: b.version + 1,
+                }
+              : b,
+          )
+        }
       }
       if (body.operation === 'upsert_room') {
         const p = body.payload ?? {}
@@ -225,16 +239,39 @@ test.describe('V40 Studio Coordinator, Rules Center & Maintenance UX', () => {
       await expect(page).toHaveURL(new RegExp(`tab=${tab}`))
     }
 
-    // Batch assign uncommitted shift sh-2 -> Studio B
+    // Timeline tab: zoom, current ICT line, unassign drop zone
+    await page.getByTestId('studio-tab-schedule').click()
+    await expect(page.getByTestId('studio-timeline-now-line')).toBeAttached()
+    await expect(page.getByTestId('studio-timeline-unassign-drop')).toBeVisible()
+    await page.getByTestId('studio-timeline-zoom-150').click()
+
+    // Booking tab: edit existing booking with mandatory version
+    await page.getByTestId('studio-tab-booking').click()
+    await page.getByTestId('studio-edit-booking-00000000-0000-4000-8000-00000000b101').click()
+    await page.getByPlaceholder('Tiêu đề đặt chỗ…').fill('Setup ánh sáng (đã chỉnh)')
+    await page.getByTestId('studio-save-booking-btn').click()
+    await expect.poll(() => batchPayloads.length).toBe(1)
+    expect(batchPayloads[0]).toMatchObject({
+      operation: 'upsert_booking',
+      payload: {
+        id: '00000000-0000-4000-8000-00000000b101',
+        expected_version: 1,
+        title: 'Setup ánh sáng (đã chỉnh)',
+      },
+    })
+
+    // Bulk tab: XLSX export/import controls + batch assign sh-2 -> Studio B
     await page.getByTestId('studio-tab-bulk').click()
+    await expect(page.getByTestId('studio-export-xlsx-btn')).toBeVisible()
+    await expect(page.getByTestId('studio-import-file-input')).toBeAttached()
     const selectSh2 = page.getByLabel('Chọn phòng cho ca sh-2')
     await expect(selectSh2).toBeVisible()
     await selectSh2.selectOption('Studio B')
     await expect(page.getByTestId('studio-draft-badge')).toContainText('1 thay đổi nháp')
     await page.getByTestId('studio-commit-batch-btn').click()
 
-    await expect.poll(() => batchPayloads.length).toBe(1)
-    expect(batchPayloads[0]).toMatchObject({
+    await expect.poll(() => batchPayloads.length).toBe(2)
+    expect(batchPayloads[1]).toMatchObject({
       operation: 'batch_assign',
       payload: {
         assignments: [{ shift_id: 'sh-2', studio: 'Studio B' }],
@@ -333,6 +370,14 @@ test.describe('V40 Studio Coordinator, Rules Center & Maintenance UX', () => {
     await expect(page.getByTestId('settings-page').locator('a[href="/rules"]')).toBeVisible()
     await expect(page.getByTestId('settings-page').locator('a[href="/resources"]')).toBeVisible()
     await expect(page.getByTestId('settings-page').locator('a[href="/maintenance"]')).toBeVisible()
+
+    await page.route('**/api/admin/workspace', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) }),
+    )
+    await page.goto('/admin', { waitUntil: 'domcontentloaded' })
+    await expect(page.getByTestId('admin-link-studio-coordinator')).toHaveAttribute('href', '/resources')
+    await expect(page.getByTestId('admin-link-ops-rules')).toHaveAttribute('href', '/rules')
+    await expect(page.getByTestId('admin-link-system-maintenance')).toHaveAttribute('href', '/maintenance')
     expect(pageErrors).toEqual([])
   })
 })

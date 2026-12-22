@@ -28,6 +28,10 @@ export const studioRoomUpsertSchema = z.object({
   notes: z.string().max(2000).nullable().optional(),
   expected_version: z.number().int().positive().optional(),
   reason: z.string().trim().min(1).max(500).optional(),
+  idempotency_key: z.string().trim().min(8).max(128).optional(),
+}).refine((val) => !val.id || val.expected_version !== undefined, {
+  message: 'STUDIO_ROOM_VERSION_REQUIRED',
+  path: ['expected_version'],
 })
 
 export const studioBookingUpsertSchema = z.object({
@@ -42,12 +46,17 @@ export const studioBookingUpsertSchema = z.object({
   end_at: z.string().datetime({ offset: true }),
   expected_version: z.number().int().positive().optional(),
   reason: z.string().trim().min(1).max(500).optional(),
+  idempotency_key: z.string().trim().min(8).max(128).optional(),
+}).refine((val) => !val.id || val.expected_version !== undefined, {
+  message: 'STUDIO_BOOKING_VERSION_REQUIRED',
+  path: ['expected_version'],
 })
 
 export const studioCancelBookingSchema = z.object({
   id: z.string().uuid(),
-  expected_version: z.number().int().positive().optional(),
+  expected_version: z.number().int().positive(),
   reason: z.string().trim().min(1).max(500),
+  idempotency_key: z.string().trim().min(8).max(128).optional(),
 })
 
 export const studioAssignmentItemSchema = z.object({
@@ -59,17 +68,20 @@ export const studioBatchAssignSchema = z.object({
   assignments: z.array(studioAssignmentItemSchema).min(1).max(500),
   expected_versions: z.record(z.string(), z.number().int().positive()),
   reason: z.string().trim().min(1).max(500),
+  idempotency_key: z.string().trim().min(8).max(128).optional(),
 })
 
 export const studioUndoBatchSchema = z.object({
   event_id: z.string().uuid(),
   reason: z.string().trim().min(1).max(500),
+  idempotency_key: z.string().trim().min(8).max(128).optional(),
 })
 
 export const studioSavePlanSchema = z.object({
   name: z.string().trim().min(1).max(160),
   assignments: z.array(studioAssignmentItemSchema).min(1).max(500),
   notes: z.string().max(1000).nullable().optional(),
+  idempotency_key: z.string().trim().min(8).max(128).optional(),
 })
 
 export const studioArchivePlanSchema = z.object({

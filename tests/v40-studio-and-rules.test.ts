@@ -9,6 +9,8 @@ import {
   fitsRoomOpeningHours,
   isShiftRoomEditable,
   mergeIntervalUnionMs,
+  normalizeRoomName,
+  parseStudioImportRows,
   parseStudioPasteText,
   suggestStudioAllocations,
   validateDraftAssignment,
@@ -16,9 +18,10 @@ import {
   type StudioRoomRecord,
   type StudioShiftSummary,
 } from '../lib/studio/v40StudioEngine.ts'
-import { handleStudioPost } from '../lib/server/v40StudioHandler.ts'
+import { handleStudioGet, handleStudioPost } from '../lib/server/v40StudioHandler.ts'
 import { handleRulesGet, handleRulesPost } from '../lib/server/v40RulesHandler.ts'
 import { MaintenanceApiError } from '../lib/server/opsMaintenance.ts'
+import { studioBookingUpsertSchema, studioCancelBookingSchema } from '../lib/studio/v40StudioSchemas.ts'
 
 test('V40 Navigation exposes all 30 destinations including /resources, /rules, and /maintenance with RBAC states', () => {
   const hrefs = UNIFIED_NAVIGATION_CATALOG.map((i) => i.href)
@@ -122,15 +125,23 @@ test('V40 Studio Engine handles opening hours (ICT & overnight), setup/clean ove
   assert.equal(cap[0].confirmedGmvVnd, null)
   assert.equal(cap[0].gmvPerHourVnd, null)
 
-  // Paste parser supports trailing blank studio to unassign cleanly
+  // Paste parser & normalization match canonical SQL normalize_shift_qualifier
+  assert.equal(normalizeRoomName('  Studio\t\n 01 '), 'studio 01')
   const pasted = parseStudioPasteText('s1\tStudio 02\ns2\t', shifts)
   assert.deepEqual(pasted, [
     { shiftId: 's1', studio: 'Studio 02' },
     { shiftId: 's2', studio: null },
   ])
+  const importedWithDupe = parseStudioImportRows(
+    [['shift_id', 'studio'], ['s1', 'Studio 02'], ['s1', 'Studio 01']],
+    shifts,
+  )
+  assert.equal(importedWithDupe.length, 2)
+  assert.equal(importedWithDupe[0].error, undefined)
+  assert.match(importedWithDupe[1].error ?? '', /Trùng shift_id/)
 })
 
-test('V40 API handlers enforce RBAC, origin, Zod validation, and PT423 maintenance gate before DB RPCs', async () => {
+test('V40 API handlers enforce RBAC, account overrides, mandatory booking version, origin, Zod, pagination, and PT423', async () => {
   const mkReq = (method: string, body?: unknown) =>
     new Request('https://ops.local/api/studio', {
       method,
@@ -144,9 +155,48 @@ test('V40 API handlers enforce RBAC, origin, Zod validation, and PT423 maintenan
   })
   assert.equal(memberStudio.status, 403)
 
+  // Leader with account deny override is denied Studio GET & POST
+  const deniedLeaderGet = await handleStudioGet(new Request('https://ops.local/api/studio'), {
+    requireActor: async () => ({ id: 'u-l', systemPermission: 'leader' }),
+    createDb: (async () => ({})) as never,
+    checkEffectivePermission: async () => false,
+  })
+  assert.equal(deniedLeaderGet.status, 403)
+
+  const deniedLeaderPost = await handleStudioPost(
+    mkReq('POST', { operation: 'upsert_room', payload: { name: 'Studio X', idempotency_key: 'idem-12345678' } }),
+    {
+      requireActor: async () => ({ id: 'u-l', systemPermission: 'leader' }),
+      createDb: (async () => ({})) as never,
+      checkEffectivePermission: async () => false,
+    },
+  )
+  assert.equal(deniedLeaderPost.status, 403)
+
+  // Mandatory expected_version when updating or cancelling booking
+  assert.equal(
+    studioBookingUpsertSchema.safeParse({
+      id: '00000000-0000-4000-8000-000000000009',
+      room_id: 'r1',
+      kind: 'prep',
+      title: 'Missing version',
+      start_at: '2026-12-22T09:00:00+07:00',
+      end_at: '2026-12-22T10:00:00+07:00',
+    }).success,
+    false,
+  )
+  assert.equal(
+    studioCancelBookingSchema.safeParse({
+      id: '00000000-0000-4000-8000-000000000009',
+      reason: 'Missing version',
+    }).success,
+    false,
+  )
+
   // Member denied Rules GET & POST
   const memberRulesGet = await handleRulesGet(new Request('https://ops.local/api/rules'), {
     requireActor: async () => ({ id: 'u-m', systemPermission: 'member' }),
+    createDb: (async () => ({})) as never,
   })
   assert.equal(memberRulesGet.status, 403)
 
@@ -157,17 +207,20 @@ test('V40 API handlers enforce RBAC, origin, Zod validation, and PT423 maintenan
       headers: { origin: 'https://ops.local', host: 'ops.local', 'content-type': 'application/json' },
       body: JSON.stringify({
         operation: 'review_guidance',
-        payload: { guidance_id: '00000000-0000-4000-8000-000000000001', decision: 'approved', reason: 'test' },
+        payload: { guidance_id: '00000000-0000-4000-8000-000000000001', decision: 'approved', reason: 'test', idempotency_key: 'idem-12345678' },
       }),
     }),
-    { requireActor: async () => ({ id: 'u-l', systemPermission: 'leader' }) },
+    {
+      requireActor: async () => ({ id: 'u-l', systemPermission: 'leader' }),
+      createDb: (async () => ({})) as never,
+    },
   )
   assert.equal(leaderReview.status, 403)
 
   // Maintenance gate returns 423 BEFORE DB RPC is called
   let rpcCalled = false
   const blockedStudio = await handleStudioPost(
-    mkReq('POST', { operation: 'upsert_room', payload: { name: 'Studio X' } }),
+    mkReq('POST', { operation: 'upsert_room', payload: { name: 'Studio X', idempotency_key: 'idem-12345678' } }),
     {
       requireActor: async () => ({ id: 'u-a', systemPermission: 'admin' }),
       checkMaintenance: async () => {

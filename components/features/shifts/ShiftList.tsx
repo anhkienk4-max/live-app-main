@@ -4,6 +4,7 @@ import { ShiftBrandLogo, shiftBrandStyle } from '@/components/features/brands/Br
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 
 import * as React from 'react'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { usePagedList } from '@/lib/hooks/usePagedList'
 import { getOperationalReferences, operationalReferenceIdentity } from '@/lib/services/operationalReferences'
@@ -17,7 +18,7 @@ import { ActionBar } from '@/components/ui/action-bar'
 import { MobileActionMenu } from '@/components/ui/mobile-action-menu'
 import { buildShiftActions } from '@/lib/ui/action-priority'
 import { DataTable, Column } from '@/components/ui/data-table'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -482,7 +483,12 @@ export function ShiftList() {
           <h1 className="text-xl font-semibold tracking-tight">{translate('Shift Management')}</h1>
           <p className="mt-1 text-xs text-muted-foreground" role={loading ? 'status' : undefined}>{loading ? t('loading') : `${list.total} ${t('totalShifts')}`}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {canEdit && (
+            <Link href="/resources" data-testid="shifts-studio-coordinator-link" className={buttonVariants({ variant: 'outline', className: 'hidden sm:inline-flex' })}>
+              {t('studioCoordinator')}
+            </Link>
+          )}
           {canImportExport && (
             <>
               <Button className="hidden sm:flex" variant="outline" onClick={() => setIsImportExportOpen(true)} data-testid="import-export-btn">

@@ -361,9 +361,9 @@
       {
         "version": "20261222150000",
         "file": "supabase/migrations/20261222150000_v40_studio_and_rules_center.sql",
-        "git_blob": "04510c69b38ab3bcf81f8f505a21d93e79afc8e5",
-        "sha256": "73b22da13d78520ee6998f944754f3f6cc56920eabbf27c7b7c97aaecfd9414a",
-        "size_bytes": 41234,
+        "git_blob": "9ce88b183051b2f2e67dfcc440b6b3d432c47d74",
+        "sha256": "53e0466cc1756e5bf37c4ed13c1b8ad8881382357a3eec3b455293c11c4e40f1",
+        "size_bytes": 73729,
         "dependencies_before": [
           "20261104120000_rc19_c3_leader_brand_scope_reports",
           "20261222042300_ops_maintenance"

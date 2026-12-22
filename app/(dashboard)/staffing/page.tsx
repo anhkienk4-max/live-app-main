@@ -1,9 +1,11 @@
 'use client'
 
 import * as React from 'react'
+import Link from 'next/link'
 import { useSearchParams, useRouter } from 'next/navigation'
-import { Users, UserCheck, FileSpreadsheet } from 'lucide-react'
+import { Users, UserCheck, FileSpreadsheet, Layers } from 'lucide-react'
 import { PageShell, PageHeader, PageHeaderContent } from '@/components/ui/archetypes'
+import { buttonVariants } from '@/components/ui/button'
 import { StaffingWorkspace } from '@/components/features/calendar/StaffingWorkspace'
 import { ShiftRegistrationBoard } from '@/components/features/calendar/ShiftRegistrationBoard'
 import { RegistrationReviewWorkspace } from '@/components/features/registration'
@@ -47,6 +49,12 @@ function StaffingContent() {
               <h1 className="text-2xl font-semibold">{t('staffing')}</h1>
               <p className="text-sm text-muted-foreground">{translate('Manage shift requirements, gaps, and assignments.')}</p>
             </div>
+            {canReview && (
+              <Link href="/resources" data-testid="staffing-studio-coordinator-link" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                <Layers className="mr-1.5 h-3.5 w-3.5" />
+                {t('studioCoordinator')}
+              </Link>
+            )}
 
             {/* TAB SELECTOR */}
             {canReview && (
