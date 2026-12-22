@@ -102,6 +102,8 @@
     "tests/operational-role-authority.test.ts",
     "tests/operational-storage-placement.test.ts",
     "tests/operations-page-cache.test.ts",
+    "tests/ops-maintenance-api.test.ts",
+    "tests/ops-maintenance-pglite.test.mjs",
     "tests/p1c-import-idempotency.test.ts",
     "tests/p3-uat-export-collapse.test.tsx",
     "tests/payroll-rate-locked-export.test.ts",

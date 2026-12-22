@@ -1,3 +1,5 @@
+BEGIN;
+
 -- Maintenance schedules and delivery receipts are authoritative on the server.
 create table private.ops_maintenance_windows (
   id uuid primary key default gen_random_uuid(),
@@ -473,3 +475,5 @@ grant execute on function public.ops_maintenance_admin(jsonb), public.ops_mainte
   to authenticated;
 
 notify pgrst, 'reload schema';
+
+COMMIT;

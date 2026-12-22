@@ -11,9 +11,9 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 163,
+    "canonical_migration_count": 164,
     "duplicate_versions": 0,
-    "delta_migration_count": 14,
+    "delta_migration_count": 15,
     "delta_migrations": [
       {
         "version": "20261129074442",
@@ -211,6 +211,21 @@
         "transactional": true,
         "historical_file_modified": false,
         "acceptance": "Focused SQL regression and bounded real-clock GoTrue/pg_cron acceptance required; no Production execution."
+      },
+      {
+        "version": "20261222042300",
+        "file": "supabase/migrations/20261222042300_ops_maintenance.sql",
+        "git_blob": "c7d00f351ad059a8ef4153510a9e7d25729eb0a0",
+        "sha256": "7d7719496f1a33f863dab4c6df3ac227dc4d4c1a12ef86377f2f0c23e4e05962",
+        "size_bytes": 24403,
+        "dependencies_before": [
+          "20261115120000_rc19_w4_legacy_segment_compatibility",
+          "20261130120000_rc19_w4_incident_replacement_dedup",
+          "20261201071532_rc19_w4_report_review_version"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Source validation and isolated PostgreSQL 17 rehearsal. No Production execution or canonical CLI receipt."
       }
     ]
   },

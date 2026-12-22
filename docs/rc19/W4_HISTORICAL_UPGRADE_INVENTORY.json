@@ -189,12 +189,12 @@
     "managed_auth_compatibility": "UNRESOLVED"
   },
   "counts": {
-    "canonical": 163,
+    "canonical": 164,
     "common": 98,
     "historical_aliases": 21,
-    "forward": 44,
-    "post_cutoff": 31,
-    "expected_ledger_after_forward_if_baseline_unchanged": 161
+    "forward": 45,
+    "post_cutoff": 32,
+    "expected_ledger_after_forward_if_baseline_unchanged": 162
   },
   "aliases": [
     "20260919074349",
@@ -1041,6 +1041,11 @@
       "version": "20261207081441",
       "file": "supabase/migrations/20261207081441_rc19_w4_scheduler_expiry_notification.sql",
       "git_blob": "4513e531c4d1b2235cd3f9fe66957c056c720b7e"
+    },
+    {
+      "version": "20261222042300",
+      "file": "supabase/migrations/20261222042300_ops_maintenance.sql",
+      "git_blob": "c7d00f351ad059a8ef4153510a9e7d25729eb0a0"
     }
   ],
   "forward": [
@@ -1523,6 +1528,16 @@
       "previous_ordered_version": "20261206131000",
       "classification": "post_cutoff_extension",
       "historical_upgrade": "NOT_RUN"
+    },
+    {
+      "version": "20261222042300",
+      "file": "supabase/migrations/20261222042300_ops_maintenance.sql",
+      "git_blob": "c7d00f351ad059a8ef4153510a9e7d25729eb0a0",
+      "sha256": "7d7719496f1a33f863dab4c6df3ac227dc4d4c1a12ef86377f2f0c23e4e05962",
+      "execution_order": 45,
+      "previous_ordered_version": "20261207081441",
+      "classification": "post_cutoff_extension",
+      "historical_upgrade": "NOT_RUN"
     }
   ],
   "limitations": [
@@ -1540,7 +1555,8 @@
     "20261201120000",
     "20261202073805",
     "20261206131000",
-    "20261207081441"
+    "20261207081441",
+    "20261222042300"
   ],
   "additional_fresh_runtime_evidence": [
     {
