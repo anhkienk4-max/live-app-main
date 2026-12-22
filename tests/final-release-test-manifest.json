@@ -376,6 +376,7 @@
     "tests/u02-dashboard-progressive.test.tsx",
     "tests/ux-import-01.test.tsx",
     "tests/ux-w1-shifts-and-nav-capability.test.ts",
+    "tests/v40-studio-and-rules.test.ts",
     "tests/vision-ocr-phase-a.test.ts",
     "tests/vision-ocr-route.test.ts",
     "tests/workflow-restoration.test.ts",
