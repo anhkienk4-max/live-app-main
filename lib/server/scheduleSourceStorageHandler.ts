@@ -1,3 +1,4 @@
+import { MaintenanceApiError, maintenanceErrorResponse, type assertMaintenanceWrite } from '@/lib/server/opsMaintenance'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -72,6 +73,7 @@ async function ownedExcelBatch(client: SupabaseClient, batchId: string, actorId:
 }
 
 export function createScheduleSourceStorageHandler(dependencies: {
+  checkMaintenance?: typeof assertMaintenanceWrite
   resolveUser?: ServerUserResolver
   createClient?: () => SupabaseClient
   storage?: StorageGateway
@@ -100,6 +102,8 @@ export function createScheduleSourceStorageHandler(dependencies: {
         const batch = await ownedExcelBatch(client, parsed.data.batch_id, actor.businessUserId, false)
         if (!batch) return response('SCHEDULE_SOURCE_BATCH_NOT_FOUND', 404)
 
+        await dependencies.checkMaintenance?.('schedule')
+        await dependencies.checkMaintenance?.('storage')
         const fileName = sanitizeFileName(file.name)
         const mimeType = resolveOperationalFileMime('schedule_source', fileName, file.type)
         if (!['application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'].includes(mimeType)) {
@@ -232,6 +236,7 @@ export function createScheduleSourceStorageHandler(dependencies: {
           throw error
         }
       } catch (error) {
+        if (error instanceof MaintenanceApiError) return maintenanceErrorResponse(error)
         if (isAuthorizationError(error)) return authorizationErrorResponse(error)
         if (error instanceof RequestBodyError) return response(error.code, error.status)
         const code = error instanceof Error && /^[A-Z][A-Z0-9_]{1,100}$/u.test(error.message)

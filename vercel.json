@@ -3,6 +3,7 @@
   "git": {
     "deploymentEnabled": {
       "main": false,
+      "codex/maintenance-account-receipts": false,
       "fix/rc19-w4-production-uat-empty-payslip-calendar": false,
       "fix/rc19-w4-calendar-grouped-week": false,
       "fix/rc19-w4-reference-calendar-brand-cards": false,

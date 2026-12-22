@@ -1,3 +1,4 @@
+import { MaintenanceApiError, maintenanceErrorResponse, type assertMaintenanceWrite } from '@/lib/server/opsMaintenance'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 
@@ -455,6 +456,7 @@ function safeProviderErrorMessage(code: string) {
 }
 
 type UploadPlacementDependencies = {
+  checkMaintenance?: typeof assertMaintenanceWrite
   routeResolver: Pick<OperationalStorageRouteRepository, 'resolvePlacement'>
   domainRouteResolver: Pick<OperationalStorageDomainRouteRepository, 'resolveDomainCategoryPlacement' | 'resolveReportArtifactGroupPlacement'>
   materializeFolders: (placement: OperationalStoragePlacement) => Promise<string>
@@ -515,7 +517,8 @@ async function uploadReportImage(
     artifact_group: formString(form, 'artifact_group'),
   })
   if (!parsed.success) throw new Error('REPORT_IMAGE_REQUEST_INVALID')
-  const { shift } = await reportForUpload(client, parsed.data.report_id, user, dependencies.routingMode)
+  const { report, shift } = await reportForUpload(client, parsed.data.report_id, user, dependencies.routingMode)
+  if (report.status !== 'draft' && report.status !== 'reopened') await dependencies.checkMaintenance?.('reports', shift.brand_id)
   const sourceName = (typeof File !== 'undefined' && fileValue instanceof File ? fileValue.name : formString(form, 'file_name')) ?? ''
   const originalName = sanitizeFileName(sourceName)
   const bytes = new Uint8Array(await fileValue.arrayBuffer())
@@ -646,7 +649,8 @@ async function uploadLiveReportImage(
     artifact_group: formString(form, 'artifact_group'),
   })
   if (!parsed.success) throw new Error('REPORT_IMAGE_REQUEST_INVALID')
-  const { shift } = await reportForUpload(client, parsed.data.report_id, user, dependencies.routingMode)
+  const { report, shift } = await reportForUpload(client, parsed.data.report_id, user, dependencies.routingMode)
+  if (report.status !== 'draft' && report.status !== 'reopened') await dependencies.checkMaintenance?.('reports', shift.brand_id)
   const sourceName = (typeof File !== 'undefined' && fileValue instanceof File ? fileValue.name : formString(form, 'file_name')) ?? ''
   const originalName = sanitizeFileName(sourceName)
   const bytes = new Uint8Array(await fileValue.arrayBuffer())
@@ -809,6 +813,7 @@ async function authorizeCompatCloudDelete(
 }
 
 export function createReportImageRouteHandler(dependencies: {
+  checkMaintenance?: typeof assertMaintenanceWrite
   resolveUser?: ServerUserResolver
   createClient?: () => Promise<SupabaseClient>
   storage?: StorageGateway
@@ -844,7 +849,7 @@ export function createReportImageRouteHandler(dependencies: {
     (parentId, name, provider) => storage.ensureFolder(parentId, name, provider),
     (id, provider) => storage.getMetadata(id, provider),
   )
-  const uploadPlacementDependencies = { routeResolver, domainRouteResolver, materializeFolders, routingMode }
+  const uploadPlacementDependencies = { checkMaintenance: dependencies.checkMaintenance, routeResolver, domainRouteResolver, materializeFolders, routingMode }
 
   return {
     async POST(request: Request) {
@@ -858,6 +863,7 @@ export function createReportImageRouteHandler(dependencies: {
           : await uploadLiveReportImage(await clientFactory(), storage, user, form, uploadPlacementDependencies)
         return Response.json({ ok: true, image }, { headers: { 'Cache-Control': 'no-store' } })
       } catch (error) {
+        if (error instanceof MaintenanceApiError) return maintenanceErrorResponse(error)
         if (isAuthorizationError(error)) return authorizationErrorResponse(error)
         if (error instanceof RequestBodyError) return errorResponse(error.code, error.message, error.status)
         return placementErrorResponse(error)
@@ -907,6 +913,7 @@ export function createReportImageRouteHandler(dependencies: {
           },
         })
       } catch (error) {
+        if (error instanceof MaintenanceApiError) return maintenanceErrorResponse(error)
         if (isAuthorizationError(error)) return authorizationErrorResponse(error)
         if (error instanceof CloudAssetReferenceError) return errorResponse(error.code, 'The stored cloud file reference is invalid.', 409)
         return safeError(error, 'The report image could not be read.')
@@ -921,6 +928,10 @@ export function createReportImageRouteHandler(dependencies: {
         const client = await clientFactory()
         const row = await reportRow(client, parsed.data.kind, parsed.data.image_id, routingMode)
         if (!row) return errorResponse('REPORT_IMAGE_NOT_FOUND', 'The report image was not found.', 404)
+        if (dependencies.checkMaintenance && typeof row.report_id === 'string') {
+          const { report, shift } = await reportForUpload(client, row.report_id, user, routingMode)
+          if (report.status !== 'draft' && report.status !== 'reopened') await dependencies.checkMaintenance('reports', shift.brand_id)
+        }
         const provider = typeof row.provider === 'string' ? row.provider : null
         const externalId = typeof row.external_file_id === 'string' ? row.external_file_id : null
         const rpc = parsed.data.kind === 'report' ? 'remove_report_image' : 'remove_live_report_image'
@@ -962,6 +973,7 @@ export function createReportImageRouteHandler(dependencies: {
         }
         return Response.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } })
       } catch (error) {
+        if (error instanceof MaintenanceApiError) return maintenanceErrorResponse(error)
         if (isAuthorizationError(error)) return authorizationErrorResponse(error)
         if (error instanceof RequestBodyError) return errorResponse(error.code, error.message, error.status)
         if (error instanceof CloudAssetReferenceError) return errorResponse(error.code, 'The stored cloud file reference is invalid.', 409)

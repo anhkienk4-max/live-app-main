@@ -3,6 +3,7 @@ import { connection } from 'next/server'
 import { headers } from 'next/headers'
 import { ProductionAppShell } from '@/components/layout/ProductionAppShell'
 import { RoleLensProvider } from '@/components/providers/RoleLensProvider'
+import { MaintenancePopup } from '@/components/features/maintenance/MaintenanceNotices'
 import { LiveTabPublisherProvider } from '@/components/features/live/LiveTabPublisherContext'
 
 import { getAuthMode, getSupabasePublicConfig } from '@/lib/auth/authMode'
@@ -128,6 +129,7 @@ export default async function DashboardLayout({
           <RoleLensProvider>
             <LiveTabPublisherProvider remoteMediaDeferred={isRemoteMediaDeferred()}>{children}</LiveTabPublisherProvider>
           </RoleLensProvider>
+          {!mockMode && businessUser && <MaintenancePopup key={businessUser.id} />}
         </ProductionAppShell>
       </div>
     </AuthIdentityProvider>

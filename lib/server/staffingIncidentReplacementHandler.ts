@@ -66,6 +66,7 @@ export function createStaffingIncidentReplacementHandler(deps: Dependencies = {}
           'ROLE_NOT_QUALIFIED']
           .find(code => result.error?.message?.includes(code))
         if (known && (result.error.code === '40001' || result.error.code === '23505')) return fail(known, 409)
+        if (result.error.code === 'PT423') return fail('MAINTENANCE_WRITE_BLOCKED', 423)
         if (result.error.code === '42501') return fail(known ?? 'PERMISSION_DENIED', 403)
         if (result.error.code === '22023') return fail(known ?? 'INCIDENT_REQUEST_INVALID', 400)
         return fail('STAFFING_INCIDENT_REPLACEMENT_FAILED', 503)

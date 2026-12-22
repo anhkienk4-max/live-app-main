@@ -1,4 +1,5 @@
 import 'server-only'
+import { MaintenanceApiError, maintenanceErrorResponse, type assertMaintenanceWrite } from '@/lib/server/opsMaintenance'
 import { isFeatureEnabled } from '@/lib/flags'
 import { z } from 'zod'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -103,7 +104,7 @@ const correctionErrors = new Set([
   'WORKFORCE_PAYROLL_LINE_VOIDED','WORKFORCE_PAYROLL_IDEMPOTENCY_CONFLICT',
   'WORKFORCE_PAYROLL_LINE_NOT_FOUND','WORKFORCE_PAYROLL_GROSS_MISMATCH',
 ])
-type Options={createClient?:()=>SupabaseClient;createSessionClient?:()=>Promise<SupabaseClient>;resolveUser?:ServerUserResolver;isEnabled?:()=>boolean}
+type Options={checkMaintenance?:typeof assertMaintenanceWrite;createClient?:()=>SupabaseClient;createSessionClient?:()=>Promise<SupabaseClient>;resolveUser?:ServerUserResolver;isEnabled?:()=>boolean}
 const noStore={'Cache-Control':'no-store'}
 const failure=(code:string,status:number)=>Response.json({ok:false,error:{code}},{status,headers:noStore})
 function csvEscape(input:unknown):string {
@@ -187,6 +188,7 @@ export function createWorkforcePayrollHandler(options:Options={}) {
     try{return await f()}
     catch(e){
       if(isAuthorizationError(e))return authorizationErrorResponse(e)
+      if(e instanceof MaintenanceApiError)return maintenanceErrorResponse(e)
       if(e instanceof RequestBodyError)return failure(e.code,e.status)
       if(e instanceof z.ZodError)return failure('WORKFORCE_REQUEST_INVALID',400)
       if(e instanceof WorkforceCalculationError)return failure(e.code,409)
@@ -352,6 +354,7 @@ export function createWorkforcePayrollHandler(options:Options={}) {
         if(!actor)return failure('WORKFORCE_BUSINESS_USER_REQUIRED',403)
         const input=z.union([rate,period,line,secondPrecisionLine,transition,correction,voidLine,autoCalculateDraft,previewRecalculation,recalculateDraft])
           .parse(await readJsonBody(request,16384))
+        if (input.action !== 'preview_recalculation') await options.checkMaintenance?.('payroll')
         const db=connect()
 
         if(input.action==='register_rate'){

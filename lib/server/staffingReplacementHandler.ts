@@ -58,6 +58,7 @@ export function createStaffingReplacementHandler(deps: Dependencies = {}) {
         if (result.error.code === '40001' && versionConflict) {
           return fail(versionConflict, 409)
         }
+        if (result.error.code === 'PT423') return fail('MAINTENANCE_WRITE_BLOCKED', 423)
         if (result.error.code === '42501') return fail('PERMISSION_DENIED', 403)
         if (result.error.code === '22023') return fail(result.error.message || 'STAFFING_REPLACEMENT_REQUEST_INVALID', 400)
         return fail('STAFFING_REPLACEMENT_FAILED', 503)
