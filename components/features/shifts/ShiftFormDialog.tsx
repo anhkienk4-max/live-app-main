@@ -173,6 +173,24 @@ export function ShiftFormDialog({
 
   const { toast } = useToast()
   const { t } = useTranslation()
+  const [studioCatalogNames, setStudioCatalogNames] = React.useState<string[]>([])
+
+  React.useEffect(() => {
+    if (!open || getAuthMode() !== 'supabase') return
+    let active = true
+    fetch('/api/studio', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!active || !json?.ok || !Array.isArray(json.data?.rooms)) return
+        setStudioCatalogNames(
+          json.data.rooms
+            .filter((rm: { ready?: boolean; name?: string }) => rm.ready !== false && typeof rm.name === 'string')
+            .map((rm: { name: string }) => rm.name),
+        )
+      })
+      .catch(() => { /* Optional studio autocomplete stays non-blocking. */ })
+    return () => { active = false }
+  }, [open])
 
   React.useEffect(() => {
     let active = true
@@ -961,10 +979,18 @@ export function ShiftFormDialog({
             <div>
               <label className="text-sm font-medium">{t('studio')}</label>
               <Input
+                list="shift-form-studio-catalog"
                 value={formData.studio}
                 onChange={(event) => updateFormData({ ...formData, studio: event.target.value })}
                 placeholder={t('studioPlaceholder')}
               />
+              {studioCatalogNames.length > 0 && (
+                <datalist id="shift-form-studio-catalog">
+                  {studioCatalogNames.map((roomName) => (
+                    <option key={roomName} value={roomName} />
+                  ))}
+                </datalist>
+              )}
             </div>
           </section>
 
