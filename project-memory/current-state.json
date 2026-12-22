@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "31c7ecf2eabc9560f5d1574913b699eecec8997a",
+    "head": "b9b86d385ca496b38a955ec3c71346ac6a51f211",
     "origin_main": "7421b944f98ecf0add9cce8b46c6b44c866c1065"
   },
   "hardening": {
@@ -38,6 +38,7 @@
       "app/(dashboard)/campaigns/page.tsx",
       "app/(dashboard)/data-quality/page.tsx",
       "app/(dashboard)/live/page.tsx",
+      "app/(dashboard)/maintenance/page.tsx",
       "app/(dashboard)/my-payslip/page.tsx",
       "app/(dashboard)/notifications/page.tsx",
       "app/(dashboard)/page.tsx",
@@ -73,6 +74,7 @@
       "app/api/internal/file-provider-diagnostics/route.ts",
       "app/api/internal/release-provenance/route.ts",
       "app/api/internal/storage-drive-probe/route.ts",
+      "app/api/maintenance/route.ts",
       "app/api/media/health/route.ts",
       "app/api/media/jwks/route.ts",
       "app/api/media/publisher-session/route.ts",
@@ -128,14 +130,14 @@
     ],
     "source_files": {
       "roots": {
-        "app": 104,
-        "components": 204,
-        "lib": 324,
+        "app": 106,
+        "components": 206,
+        "lib": 326,
         "scripts": 217,
-        "supabase": 207,
-        "tests": 513
+        "supabase": 208,
+        "tests": 515
       },
-      "total": 1569
+      "total": 1578
     },
     "tests": {
       "files": [
@@ -244,6 +246,7 @@
         "tests/operational-role-authority.test.ts",
         "tests/operational-storage-placement.test.ts",
         "tests/operations-page-cache.test.ts",
+        "tests/ops-maintenance-api.test.ts",
         "tests/p1c-import-idempotency.test.ts",
         "tests/p3-uat-export-collapse.test.tsx",
         "tests/payroll-rate-locked-export.test.ts",
@@ -511,7 +514,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 371
+      "count": 372
     },
     "migrations": {
       "files": [
@@ -686,9 +689,10 @@
         "supabase/migrations/20261218085630_rc19_agency_admin_provisioning.sql",
         "supabase/migrations/20261218170000_rc19_internal_agency_scope.sql",
         "supabase/migrations/20261220120000_rc19_internal_candidate_membership_optional.sql",
-        "supabase/migrations/20261220130000_rc19_shift_staffing_segments_update_rpc.sql"
+        "supabase/migrations/20261220130000_rc19_shift_staffing_segments_update_rpc.sql",
+        "supabase/migrations/20261222042300_ops_maintenance.sql"
       ],
-      "count": 172
+      "count": 173
     }
   },
   "verification": {
@@ -703,5 +707,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-20T21:11:38+07:00"
+  "synced_at": "2026-12-22T05:00:55Z"
 }
