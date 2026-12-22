@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { MaintenanceApiError, maintenanceErrorResponse, type assertMaintenanceWrite } from '@/lib/server/opsMaintenance'
 import { isFeatureEnabled } from '@/lib/flags'
 import { z } from 'zod'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -76,6 +77,7 @@ const decideCancellationCompensation = z.object({
 
 type LeaderScopeClient = Pick<SupabaseClient, 'rpc'>
 type Depends = {
+  checkMaintenance?: typeof assertMaintenanceWrite
   client?: () => SupabaseClient
   resolveUser?: ServerUserResolver
   isEnabled?: () => boolean
@@ -319,6 +321,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
   async function guard<T extends Response>(execute: () => Promise<T>): Promise<Response> {
     try { return await execute() }
     catch (e) {
+      if (e instanceof MaintenanceApiError) return maintenanceErrorResponse(e)
       if (isAuthorizationError(e)) return authorizationErrorResponse(e)
       if (e instanceof RequestBodyError) return fail(e.code, e.status)
       if (e instanceof z.ZodError) return fail('WORKFORCE_REQUEST_INVALID', 400)
@@ -634,6 +637,8 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             ? 'payroll.manage' : 'shifts.assign_staff',
           async () => roleUser)
         const actor = user.businessUserId ?? user.id
+        const maintenanceAction = action.action === 'record' || action.action === 'review' ? 'attendance' : 'payroll'
+        await deps.checkMaintenance?.(maintenanceAction)
         const client = db()
 
         if (action.action === 'confirm_payroll') {
@@ -646,6 +651,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             p_idempotency_key: action.idempotency_key,
             p_reason: action.reason,
           })
+          if (error?.code === 'PT423') return fail('MAINTENANCE_WRITE_BLOCKED', 423)
           if (error) return fail(error.message || 'C515_PAYROLL_CONFIRMATION_FAILED', 409)
           return Response.json({ ok: true, decision: data }, { headers: noStore })
         }
@@ -665,6 +671,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
               p_action:action.decision,p_reason:action.reason,p_idempotency_key:action.idempotency_key,
             })
           if(error){
+            if (error.code === 'PT423') return fail('MAINTENANCE_WRITE_BLOCKED', 423)
             const message=error.message||'C515_OT_OPERATION_FAILED'
             const status=/FORBIDDEN|SCOPE_DENIED|SELF_CONFIRM|SELF_REVIEW/iu.test(message)?403
               :/NOT_FOUND/iu.test(message)?404:/INVALID|REQUIRED|NOT_CONFIGURED|OVERLAP|STALE|ALREADY|EVIDENCE|LOCKED|VOIDED|TRANSITION|EXCEEDS|CHANGED/iu.test(message)?409:503
@@ -691,6 +698,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
               p_reason:action.reason,p_new_amount_vnd:action.new_amount_vnd,p_idempotency_key:action.idempotency_key,
             })
           if(error){
+            if (error.code === 'PT423') return fail('MAINTENANCE_WRITE_BLOCKED', 423)
             const message=error.message||'C515_COMPENSATION_OPERATION_FAILED'
             const status=error.code==='23505'?409:/FORBIDDEN|SCOPE_DENIED|SELF|LOCKED/iu.test(message)?403
               :/NOT_FOUND/iu.test(message)?404:/INVALID|REQUIRED|UNVERIFIED|STALE/iu.test(message)?409:503

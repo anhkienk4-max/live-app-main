@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Bell, Bot, Plug, RotateCcw, ShieldCheck, SlidersHorizontal, UserCog } from 'lucide-react'
 import { settingsService } from '@/lib/services/dataService'
@@ -12,7 +13,7 @@ import { AccountPermissionOverridesPanel } from '@/components/features/staff/Acc
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { useTranslation } from '@/lib/i18n'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -573,11 +574,9 @@ export default function SettingsPage() {
                       checked={Boolean(system.import_allow_public_csv)}
                       onChange={checked => setSystem(current => current && ({ ...current, import_allow_public_csv: checked }))}
                     />
-                    <ToggleSetting
-                      label={t('maintenanceTools')}
-                      checked={Boolean(system.maintenance_mode)}
-                      onChange={checked => setSystem(current => current && ({ ...current, maintenance_mode: checked }))}
-                    />
+                    <Link href="/maintenance" className={buttonVariants({ variant: 'outline', className: 'justify-start' })}>
+                      {t('maintenanceTools')}
+                    </Link>
                     <SettingSelect
                       label={t('exportFileFormat')}
                       value={String(system.export_file_format)}

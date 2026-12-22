@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { MaintenanceApiError, maintenanceErrorResponse, type assertMaintenanceWrite } from '@/lib/server/opsMaintenance'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   authorizationErrorResponse,
@@ -33,6 +34,7 @@ const fail = (code: string, status: number, detail?: string) =>
   Response.json({ ok: false, error: { code, detail } }, { status, headers: noStore })
 
 export interface HistoricalAttendanceHandlerDepends {
+  checkMaintenance?: typeof assertMaintenanceWrite
   client?: () => SupabaseClient
   resolveUser?: ServerUserResolver
   isEnabled?: () => boolean
@@ -159,6 +161,8 @@ export function createHistoricalAttendanceHandler(depends: HistoricalAttendanceH
           matchedResults?: AttendanceMatchResult[]
         }
         const action = body.action
+        // Preview stages the matched rows and reserves a durable import batch.
+        if (action === 'preview' || action === 'confirm_drafts') await depends.checkMaintenance?.('attendance')
 
         const client = getClient()
 
@@ -446,6 +450,7 @@ export function createHistoricalAttendanceHandler(depends: HistoricalAttendanceH
 
         return fail('UNKNOWN_ACTION', 400)
       } catch (err) {
+        if (err instanceof MaintenanceApiError) return maintenanceErrorResponse(err)
         if (isAuthorizationError(err)) return authorizationErrorResponse(err)
         if (err instanceof RequestBodyError) return fail(err.code, 400)
         return fail('INTERNAL_SERVER_ERROR', 500, err instanceof Error ? err.message : undefined)

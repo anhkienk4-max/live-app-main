@@ -11,7 +11,7 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 172,
+    "canonical_migration_count": 173,
     "duplicate_versions": 0,
     "delta_migration_count": 16,
     "delta_migrations": [
@@ -248,7 +248,7 @@
         "acceptance": "Rollback-only local PG17.12 RLS rehearsal passed. The actual 27-case Supabase Storage API matrix and private bucket runtime acceptance remain NOT RUN; no historical upgrade or Production acceptance claimed."
       }
     ],
-    "codex_followup_migration_count": 7,
+    "codex_followup_migration_count": 8,
     "codex_followup_migrations": [
       {
         "version": "20261215110948",
@@ -340,6 +340,23 @@
         ],
         "owner": "Codex",
         "reason": "Adds an authenticated transactional update RPC for staffing segments, reusing the existing guarded replacement helper; isolated rollback regression only, runtime and production apply not run"
+      },
+      {
+        "version": "20261222042300",
+        "file": "supabase/migrations/20261222042300_ops_maintenance.sql",
+        "git_blob": "c7d00f351ad059a8ef4153510a9e7d25729eb0a0",
+        "sha256": "7d7719496f1a33f863dab4c6df3ac227dc4d4c1a12ef86377f2f0c23e4e05962",
+        "size_bytes": 24403,
+        "dependencies_before": [
+          "20261115120000_rc19_w4_legacy_segment_compatibility",
+          "20261130120000_rc19_w4_incident_replacement_dedup",
+          "20261201071532_rc19_w4_report_review_version",
+          "20261220130000_rc19_shift_staffing_segments_update_rpc"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Source validation and isolated PostgreSQL 17 rehearsal. No Production execution or canonical CLI receipt.",
+        "reason": "Server-authoritative maintenance schedules, account receipts and write exceptions."
       }
     ]
   },

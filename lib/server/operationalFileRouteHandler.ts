@@ -1,3 +1,4 @@
+import { MaintenanceApiError, maintenanceErrorResponse, type assertMaintenanceWrite } from '@/lib/server/opsMaintenance'
 import { pageRange } from '@/lib/utils/pagination'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
@@ -44,6 +45,7 @@ type ResolvedScope = {
   shift_id: string | null
   campaign_id: string | null
   brand_id: string
+  active_shift: boolean
   platform_id: string
   period_date: string
   execution_source: 'internal' | 'agency'
@@ -163,7 +165,7 @@ async function scopeFromInput(client: SupabaseClient, input: ScopeInput): Promis
   }
   let shift: Record<string, unknown> | null = null
   if (input.shift_id) {
-    const result = await client.from('shifts').select('id,brand_id,platform_id,date,execution_source')
+    const result = await client.from('shifts').select('id,brand_id,platform_id,date,execution_source,status,archived_at')
       .eq('id', input.shift_id).is('deleted_at', null).maybeSingle()
     if (result.error) throw new Error('OPERATIONAL_FILE_SCOPE_LOOKUP_FAILED')
     if (!result.data) throw new Error('OPERATIONAL_FILE_SHIFT_NOT_FOUND')
@@ -219,6 +221,7 @@ async function scopeFromInput(client: SupabaseClient, input: ScopeInput): Promis
   return {
     scope_key: key,
     shift_id: shift ? String(shift.id) : null,
+    active_shift: Boolean(shift && !shift.archived_at && ['preparing', 'live', 'paused'].includes(String(shift.status))),
     campaign_id: campaign ? String(campaign.id) : null,
     brand_id: brandId,
     platform_id: platformId,
@@ -263,6 +266,7 @@ async function canAccessOperationalFileScope(
 }
 
 export function createOperationalFileRouteHandler(deps: {
+  checkMaintenance?: typeof assertMaintenanceWrite
   resolveUser?: ServerUserResolver
   createClient?: () => SupabaseClient
   createUserClient?: () => Promise<SupabaseClient>
@@ -328,6 +332,7 @@ export function createOperationalFileRouteHandler(deps: {
 
   async function run<T extends Response>(operation: () => Promise<T>): Promise<Response> {
     try { return await operation() } catch (error) {
+      if (error instanceof MaintenanceApiError) return maintenanceErrorResponse(error)
       if (isAuthorizationError(error)) return authorizationErrorResponse(error)
       if (error instanceof RequestBodyError) return errorResponse(error.code, error.status)
       if (error instanceof OperationalStoragePlacementError) return errorResponse(error.code, 409)
@@ -473,6 +478,7 @@ export function createOperationalFileRouteHandler(deps: {
             const client = clientFactory()
             const scope = await scopeFromInput(client, input)
             if (!await canAccessOperationalFileScope(client, actor, scope)) return errorResponse('PERMISSION_DENIED', 403)
+            await deps.checkMaintenance?.('storage', scope.brand_id)
             const provider = input.provider ?? 'google_drive'
             const category = 'system_export' as const
             // Never export an unbounded full database. The snapshot is exact
@@ -548,6 +554,8 @@ export function createOperationalFileRouteHandler(deps: {
           const client = clientFactory()
           const scope = await scopeFromInput(client, input)
           if (!await canAccessOperationalFileScope(client, actor, scope)) return errorResponse('PERMISSION_DENIED', 403)
+          await deps.checkMaintenance?.('storage', scope.brand_id)
+          if (category === 'live_snapshot') await deps.checkMaintenance?.('live', scope.brand_id)
           const provider = input.provider ?? 'google_drive'
           // Placement is derived server-side; arbitrary folder IDs are never accepted.
           const { placement, parentId } = await resolveFolder(scope, category, provider, 'provider-existing-file')
@@ -647,6 +655,12 @@ export function createOperationalFileRouteHandler(deps: {
         const scope = await scopeFromInput(client, parsed)
         if (!await canAccessOperationalFileScope(client, actor, scope)) return errorResponse('PERMISSION_DENIED', 403)
         const provider = parsed.provider ?? 'google_drive'
+        const liveCapture = category === 'live_snapshot' && scope.active_shift && provider === 'google_drive'
+          && ['image/png', 'image/jpeg', 'image/webp'].includes(mime)
+        if (!liveCapture) {
+          await deps.checkMaintenance?.('storage', scope.brand_id)
+          if (category === 'live_snapshot') await deps.checkMaintenance?.('live', scope.brand_id)
+        }
         const artifactKey = 'file:' + checksum
         const storageName = safeName(file.name, category, scope.period_date, checksum)
         const { placement, parentId } = await resolveFolder(scope, category, provider, storageName)
@@ -753,6 +767,9 @@ export function createOperationalFileRouteHandler(deps: {
         if ((row.provider !== 'google_drive' && row.provider !== 'onedrive') || typeof row.external_file_id !== 'string') {
           return errorResponse('OPERATIONAL_FILE_PROVIDER_INVALID', 409)
         }
+        const brandId = typeof row.brand_id === 'string' ? row.brand_id : null
+        await deps.checkMaintenance?.('storage', brandId)
+        if (row.category === 'live_snapshot') await deps.checkMaintenance?.('live', brandId)
         // Keep provider bytes recoverable; physical purge belongs to the retention workflow.
         const result = await client.from('operational_files')
           .update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() })

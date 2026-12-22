@@ -15,6 +15,7 @@ on:
   pull_request:
     branches:
       - main
+      - codex/rc19-singapore-migration
       - feat/ops-full-app-upgrade-rc19
   workflow_dispatch:
     inputs:
@@ -152,6 +153,9 @@ jobs:
           node scripts/rc19-w4-verify-incremental-migration-inventory.mjs --with-lane-delta
           node --test tests/rc19-w4-historical-migration-delta.test.mjs
           node --test tests/rc19-w4-incremental-migration-inventory.test.mjs
+
+      - name: Verify maintenance receipts and write policy
+        run: node --import ./tests/typescript-alias-loader.mjs --test tests/ops-maintenance-api.test.ts tests/ops-maintenance-pglite.test.mjs
 
       - name: RBAC API negative authorization and resolver tests
         run: |
