@@ -9,7 +9,8 @@ import { operationalReferenceIdentity } from '@/lib/services/operationalReferenc
 import { useListPagination } from '@/lib/hooks/useListPagination'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { useShiftChangeRefresh } from '@/lib/hooks/useShiftChangeRefresh'
-import { Download, Eye, Filter, LayoutGrid, RefreshCw, Search, Table as TableIcon, Users, UserCheck, X } from 'lucide-react'
+import { AlertTriangle, Calendar, Download, Eye, Filter, LayoutGrid, RefreshCw, Search, Table as TableIcon, Users, UserCheck, X } from 'lucide-react'
+import { V40KpiCard, V40Panel } from '@/components/ui/v40/V40Primitives'
 import { BulkStaffingApprovalDialog } from './BulkStaffingApprovalDialog'
 import { safeSpreadsheetValue } from '@/lib/utils/calendarExport'
 import { withReturnTo } from '@/lib/utils/returnContext'
@@ -80,7 +81,7 @@ export function StaffingWorkspace() {
   const [showFilters, setShowFilters] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
-  const [viewMode, setViewMode] = useState<'table' | 'card'>('table')
+  const [viewMode, setViewMode] = useState<'table' | 'card' | 'matrix' | 'alerts'>('table')
   const [selectedShiftIds, setSelectedShiftIds] = useState<Set<string>>(new Set())
   const [showBulkApproval, setShowBulkApproval] = useState(false)
   const { currentUser } = useCurrentUser()
@@ -505,6 +506,30 @@ export function StaffingWorkspace() {
               <LayoutGrid className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Thẻ</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('matrix')}
+              aria-pressed={viewMode === 'matrix'}
+              data-testid="staffing-view-matrix"
+              className={`flex items-center gap-1 rounded px-2 py-1 font-medium transition-all ${
+                viewMode === 'matrix' ? 'bg-white text-foreground shadow-2xs font-semibold' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Calendar className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Ma trận</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('alerts')}
+              aria-pressed={viewMode === 'alerts'}
+              data-testid="staffing-view-alerts"
+              className={`flex items-center gap-1 rounded px-2 py-1 font-medium transition-all ${
+                viewMode === 'alerts' ? 'bg-white text-foreground shadow-2xs font-semibold' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Cảnh báo</span>
+            </button>
           </div>
 
           {/* Export CSV */}
@@ -522,37 +547,35 @@ export function StaffingWorkspace() {
         </div>
       </div>
 
-      {/* Staffing summary KPI strip */}
-      <div className="grid grid-cols-2 overflow-hidden rounded-lg border bg-card sm:grid-cols-4" aria-label="Tổng quan định biên của trang hiện tại">
-        {[[t('totalShifts'), total], [t('staffingGapsOnly'), gapShiftCount], [t('pending'), pendingRegistrationCount], [t('fullyStaffed'), fullyStaffedCount]].map(
-          ([label, value], index) =>
-            index === 1 ? (
-              <button
-                type="button"
-                key={String(label)}
-                data-testid="staffing-open-gaps"
-                aria-pressed={gapsOnly}
-                className={`min-w-0 border-r px-3 py-2 text-left transition-colors hover:bg-amber-50 focus-visible:ring-2 focus-visible:ring-primary ${
-                  gapsOnly ? 'bg-amber-50' : ''
-                }`}
-                onClick={() => {
-                  setGapsOnly(true)
-                  setDraftGapsOnly(true)
-                  setPage(1)
-                  navigate({ staffing_page: null, gap: 'missing' }, true)
-                  setShowFilters(false)
-                }}
-              >
-                <p className="text-[11px] text-amber-800">{label} · Xem ca thiếu →</p>
-                <p className="text-base font-semibold">{value}</p>
-              </button>
-            ) : (
-              <div key={String(label)} className="min-w-0 border-r px-3 py-2 last:border-r-0">
-                <p className="text-[11px] text-muted-foreground">{label}</p>
-                <p className="text-base font-semibold">{value}</p>
-              </div>
-            ),
-        )}
+      {/* V40 Staffing summary KPI strip */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4" aria-label="Tổng quan định biên của trang hiện tại">
+        <V40KpiCard item={{ id: 'total', label: t('totalShifts'), value: total, caption: language === 'vi' ? 'Tổng ca trong phạm vi' : 'Total in scope', icon: <Calendar className="h-4 w-4" />, iconTone: 'blue' }} />
+        <button
+          type="button"
+          data-testid="staffing-open-gaps"
+          aria-pressed={gapsOnly}
+          onClick={() => {
+            setGapsOnly(true)
+            setDraftGapsOnly(true)
+            setPage(1)
+            navigate({ staffing_page: null, gap: 'missing' }, true)
+            setShowFilters(false)
+          }}
+          className={`v40-card flex flex-col justify-between p-3 text-left transition-colors hover:border-[#f59e0b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+            gapsOnly ? 'border-[#f59e0b] bg-amber-50/60' : ''
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11.5px] font-medium text-[#92400e]">{t('staffingGapsOnly')}</span>
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] bg-amber-100 text-amber-700">
+              <AlertTriangle className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <div className="mt-1.5 text-[22px] font-bold tracking-tight text-[#0f172a] tnum">{gapShiftCount}</div>
+          <div className="mt-0.5 text-[11px] font-medium text-[#b45309]">Lọc ca thiếu nhân sự →</div>
+        </button>
+        <V40KpiCard item={{ id: 'pending', label: t('pending'), value: pendingRegistrationCount, caption: language === 'vi' ? 'Đơn chờ duyệt' : 'Pending approvals', icon: <UserCheck className="h-4 w-4" />, iconTone: 'amber' }} />
+        <V40KpiCard item={{ id: 'full', label: t('fullyStaffed'), value: fullyStaffedCount, caption: language === 'vi' ? 'Ca đủ người' : 'Ready shifts', icon: <Users className="h-4 w-4" />, iconTone: 'green' }} />
       </div>
 
       {/* Advanced Filter Drawer */}
@@ -683,7 +706,108 @@ export function StaffingWorkspace() {
             )}
           </div>
 
-          {viewMode === 'table' ? (
+          {viewMode === 'matrix' ? (
+            <div className="p-3.5 space-y-3" data-testid="staffing-v40-matrix">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#64748b]">
+                <span>Phân bổ khối lượng giờ phân công theo nhân sự trên trang đang xem ({visible.length} ca).</span>
+                <span>Bấm ca ở bảng để điều chỉnh nhanh.</span>
+              </div>
+              {(() => {
+                const map = new Map<string, { name: string; shifts: Shift[]; minutes: number; roles: Set<string> }>()
+                const activeUsers = data.users.filter(u => u.status === 'active')
+                for (const shift of visible) {
+                  const [sh, sm] = (shift.start_time || '00:00').slice(0, 5).split(':').map(Number)
+                  const [eh, em] = (shift.end_time || '00:00').slice(0, 5).split(':').map(Number)
+                  let mins = ((eh || 0) * 60 + (em || 0)) - ((sh || 0) * 60 + (sm || 0))
+                  if (mins <= 0) mins += 1440
+                  const approved = data.registrations.filter(r => r.shift_id === shift.id && (r.status === 'approved' || r.status === 'manually_assigned'))
+                  for (const reg of approved) {
+                    const user = activeUsers.find(u => u.id === reg.user_id) || data.users.find(u => u.id === reg.user_id)
+                    if (!user) continue
+                    const cur = map.get(user.id) ?? { name: user.full_name, shifts: [], minutes: 0, roles: new Set<string>() }
+                    if (!cur.shifts.some(x => x.id === shift.id)) {
+                      cur.shifts.push(shift)
+                      cur.minutes += mins
+                    }
+                    cur.roles.add(reg.operational_role)
+                    map.set(user.id, cur)
+                  }
+                }
+                const list = [...map.values()].sort((a, b) => b.minutes - a.minutes)
+                if (list.length === 0) return <p className="py-6 text-center text-[13px] text-[#64748b]">Chưa có nhân sự nào được phân công trong các ca đang lọc.</p>
+                return (
+                  <div className="v40-table-scroll">
+                    <table className="v40-table w-full text-left border-collapse">
+                      <thead className="border-b border-[#e2e8f0] text-[11.5px] font-semibold text-[#475569]">
+                        <tr>
+                          <th className="px-3 py-2">Nhân sự</th>
+                          <th className="px-3 py-2">Vai trò</th>
+                          <th className="px-3 py-2 text-right">Số ca</th>
+                          <th className="px-3 py-2 text-right">Tổng giờ</th>
+                          <th className="px-3 py-2">Danh sách ca</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#f1f5f9]">
+                        {list.map(entry => (
+                          <tr key={entry.name} className="hover:bg-[#f8fafc]">
+                            <td className="px-3 py-2 font-semibold text-[#0f172a]">{entry.name}</td>
+                            <td className="px-3 py-2 text-[11.5px] text-[#475569]">{[...entry.roles].map(r => t(r as 'host')).join(', ')}</td>
+                            <td className="px-3 py-2 text-right font-semibold tnum">{entry.shifts.length}</td>
+                            <td className="px-3 py-2 text-right font-semibold text-[#2563eb] tnum">{(entry.minutes / 60).toFixed(1)}h</td>
+                            <td className="px-3 py-2">
+                              <div className="flex flex-wrap gap-1">
+                                {entry.shifts.map(s => (
+                                  <button key={s.id} type="button" onClick={() => setSelectedId(s.id)} className="rounded border border-[#d6e0ec] bg-white px-2 py-0.5 text-[11px] hover:border-[#2563eb] hover:text-[#2563eb]">
+                                    {s.date.slice(5)} · {s.start_time.slice(0, 5)}
+                                  </button>
+                                ))}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )
+              })()}
+            </div>
+          ) : viewMode === 'alerts' ? (
+            <div className="p-3.5 space-y-2.5" data-testid="staffing-v40-alerts">
+              <V40Panel title="Cảnh báo thiếu nhân sự & đăng ký chờ duyệt" className="bg-white">
+                {(() => {
+                  const urgent = visible.filter(s => {
+                    const caps = getShiftRoleCapacities(s, data.registrations)
+                    return caps.some(c => c.remaining > 0 || c.pending > 0)
+                  })
+                  if (urgent.length === 0) return <p className="py-4 text-center text-[13px] text-[#64748b]">Không có ca thiếu nhân sự hoặc đơn chờ duyệt trên trang này.</p>
+                  return (
+                    <div className="space-y-2">
+                      {urgent.map(shift => {
+                        const caps = getShiftRoleCapacities(shift, data.registrations)
+                        const missing = caps.reduce((acc, c) => acc + c.remaining, 0)
+                        const pending = caps.reduce((acc, c) => acc + c.pending, 0)
+                        return (
+                          <div key={shift.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2">
+                            <div className="min-w-0">
+                              <div className="text-[12.5px] font-semibold text-[#0f172a] truncate">{shift.title || shift.id}</div>
+                              <div className="text-[11px] text-[#64748b] tnum">{shift.date} · {formatShiftTimeRange(shift)} · {shift.studio || 'Chưa gán Studio'}</div>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              {missing > 0 && <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Thiếu {missing}</span>}
+                              {pending > 0 && <span className="rounded bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-900">{pending} chờ duyệt</span>}
+                              <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => setSelectedId(shift.id)}>
+                                Điều phối
+                              </Button>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )
+                })()}
+              </V40Panel>
+            </div>
+          ) : viewMode === 'table' ? (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500">

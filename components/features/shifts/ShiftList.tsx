@@ -27,6 +27,8 @@ import { Plus, Pencil, Trash2, Copy, Upload, Eye, ArrowDownUp, Search, ChevronLe
 import { useToast } from '@/components/ui/toast'
 import { LifecycleActionDialog } from '@/components/ui/lifecycle-action-dialog'
 import { ShiftFormDialog } from './ShiftFormDialog'
+import { V40ShiftMonitoringPanel } from './V40ShiftMonitoringPanel'
+import { V40PageHeader } from '@/components/ui/v40/V40Primitives'
 import { ShiftDetailModal } from './ShiftDetailModal'
 import { BulkActionsToolbar } from './BulkActionsToolbar'
 import { ImportExportDialog } from './ImportExportDialog'
@@ -172,7 +174,7 @@ export function ShiftList() {
   const pageIds = shifts.map(shift => shift.id).join(',')
   const registrationKey = JSON.stringify([selectionScope, pageIds, referenceRevision])
   const currentRegistrations = registrationResult?.key === registrationKey && registrationResult.page === list.result ? registrationResult : null
-  const registrations = pageIds ? currentRegistrations?.rows ?? [] : []
+  const registrations = React.useMemo(() => (pageIds ? currentRegistrations?.rows ?? [] : []), [currentRegistrations, pageIds])
   const registrationError = currentRegistrations?.error
   const sortedShifts = shifts
 
@@ -478,38 +480,48 @@ export function ShiftList() {
   if (!referenceKey || loading || list.refreshing || loadedReferenceKey !== referenceKey || (pageIds && !currentRegistrations)) return <ContentSkeleton />
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{translate('Shift Management')}</h1>
-          <p className="mt-1 text-xs text-muted-foreground" role={loading ? 'status' : undefined}>{loading ? t('loading') : `${list.total} ${t('totalShifts')}`}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {canEdit && (
-            <Link href="/resources" data-testid="shifts-studio-coordinator-link" className={buttonVariants({ variant: 'outline', className: 'hidden sm:inline-flex' })}>
-              {t('studioCoordinator')}
-            </Link>
-          )}
-          {canImportExport && (
-            <>
-              <Button className="hidden sm:flex" variant="outline" onClick={() => setIsImportExportOpen(true)} data-testid="import-export-btn">
-                <Upload className="h-4 w-4 mr-2" />
-                {t('importExport')}
+      <V40PageHeader
+        className="mb-3"
+        title={translate('Shift Management')}
+        subtitle={<span role={loading ? 'status' : undefined}>{loading ? t('loading') : `${list.total} ${t('totalShifts')} · Asia/Ho_Chi_Minh (ICT)`}</span>}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {canEdit && (
+              <Link href="/resources" data-testid="shifts-studio-coordinator-link" className={buttonVariants({ variant: 'outline', size: 'sm', className: 'hidden sm:inline-flex' })}>
+                {t('studioCoordinator')}
+              </Link>
+            )}
+            {canImportExport && (
+              <>
+                <Button className="hidden sm:flex" size="sm" variant="outline" onClick={() => setIsImportExportOpen(true)} data-testid="import-export-btn">
+                  <Upload className="h-4 w-4 mr-2" />
+                  {t('importExport')}
+                </Button>
+                <MobileActionMenu
+                  breakpoint="sm"
+                  actions={[{ key: 'import', label: t('importExport'), icon: <Upload className="h-4 w-4" />, onClick: () => setIsImportExportOpen(true) }]}
+                />
+              </>
+            )}
+            {canCreate && (
+              <Button size="sm" onClick={handleCreate} data-testid="add-shift-btn">
+                <Plus className="h-4 w-4 mr-2" />
+                <span>{t('addShift')}</span>
               </Button>
-              <MobileActionMenu
-                breakpoint="sm"
-                actions={[{ key: 'import', label: t('importExport'), icon: <Upload className="h-4 w-4" />, onClick: () => setIsImportExportOpen(true) }]}
-              />
-            </>
-          )}
-          {canCreate && (
-            <Button onClick={handleCreate} data-testid="add-shift-btn">
-              <Plus className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">{t('addShift')}</span>
-              <span className="sm:hidden">{t('addShift')}</span>
-            </Button>
-          )}
-        </div>
-      </div>
+            )}
+          </div>
+        }
+      />
+
+      <V40ShiftMonitoringPanel
+        shifts={sortedShifts}
+        registrations={registrations}
+        brands={brands}
+        platforms={platforms}
+        users={users}
+        onSelectShift={setDetailShift}
+        language={language}
+      />
 
       {showBulkActions && selectedFilteredShifts.length > 0 && <p className="text-xs text-muted-foreground">{t('currentPage')} · {t('selectedCount',{count:selectedFilteredShifts.length})}</p>}
       {showBulkActions && selectedFilteredShifts.length > 0 && (

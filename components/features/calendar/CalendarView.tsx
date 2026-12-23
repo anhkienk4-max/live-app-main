@@ -24,6 +24,7 @@ import {
   ChevronRight,
   LayoutGrid,
   List,
+  Table2,
   Clock,
   Calendar as CalendarIcon,
   Search,
@@ -34,6 +35,9 @@ import {
   Trash2,
   UserPlus,
 } from 'lucide-react'
+import { ShiftBrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
+import { getShiftRoleCapacities } from '@/lib/services/dataService'
+import { formatShiftTimeRange } from '@/lib/utils/shiftUtils'
 import { format, addMonths, addDays, addWeeks, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from 'date-fns'
 import { MonthView } from './MonthView'
 import { WeekView } from './WeekView'
@@ -184,8 +188,12 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
   const mobileCompactCalendar = params.get('calendar_mobile_mode') === 'compact'
   const mobileFullCalendar = !mobileCompactCalendar
   const rawView = params.get('calendar_view')
-  const view = rawView === 'month' || rawView === 'week' || rawView === 'day' || rawView === 'list' ? rawView
-    : hasPermission(currentUser, 'shifts.approve_registration') ? 'week' : 'month'
+  const view: 'month' | 'week' | 'day' | 'list' =
+    rawView === 'month' || rawView === 'week' || rawView === 'day' || rawView === 'list' || rawView === 'table' || rawView === 'cards'
+      ? (rawView === 'table' || rawView === 'cards' ? 'list' : rawView)
+      : hasPermission(currentUser, 'shifts.approve_registration') ? 'week' : 'month'
+  const displayView: 'month' | 'week' | 'day' | 'list' | 'table' | 'cards' =
+    rawView === 'table' || rawView === 'cards' ? rawView : view
   const [today] = React.useState(() => format(new Date(), 'yyyy-MM-dd'))
   const rawDate = params.get('calendar_date') ?? today
   const encodedFilters = params.get('calendar_filters') ?? ''
@@ -221,7 +229,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
   }, [dateReconciliation.reconciled, dateReconciliation.resolvedDateStr, listNavigate])
 
   const setCurrentDate = (date: Date) => listNavigate({ calendar_date: format(date, 'yyyy-MM-dd'), calendar_list_page: null })
-  const setView = React.useCallback((value: 'month' | 'week' | 'day' | 'list') => listNavigate({ calendar_view: value, calendar_list_page: null }), [listNavigate])
+  const setView = React.useCallback((value: 'month' | 'week' | 'day' | 'list' | 'table' | 'cards') => listNavigate({ calendar_view: value, calendar_list_page: null }), [listNavigate])
   const [shifts, setShifts] = React.useState<Shift[]>([])
   const [brands, setBrands] = React.useState<Brand[]>([])
   const [platforms, setPlatforms] = React.useState<Platform[]>([])
@@ -650,7 +658,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
     setShowFilters(false)
   }
 
-  const changeView = (nextView: 'month' | 'week' | 'day' | 'list') => {
+  const changeView = (nextView: 'month' | 'week' | 'day' | 'list' | 'table' | 'cards') => {
     setView(nextView)
   }
 
@@ -795,21 +803,29 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
 
           {/* Right: View Toggles & Primary Actions */}
           <div className="flex flex-wrap items-center gap-2 xl:justify-end">
-            <div className="grid w-full min-w-0 grid-cols-4 rounded-md border bg-muted/20 p-1 sm:flex sm:w-fit">
-              <Button variant={view === 'month' ? 'secondary' : 'ghost'} size="sm" onClick={() => changeView('month')} className="min-w-0 px-1 text-xs sm:h-7 sm:px-2.5">
+            <div className="grid w-full min-w-0 grid-cols-3 rounded-md border bg-muted/20 p-1 sm:flex sm:w-fit">
+              <Button variant={displayView === 'month' ? 'secondary' : 'ghost'} size="sm" onClick={() => changeView('month')} className="min-w-0 px-1 text-xs sm:h-7 sm:px-2.5">
                 <LayoutGrid className="hidden h-3.5 w-3.5 mr-1.5 sm:block" />
                 {t('month')}
               </Button>
-              <Button variant={view === 'week' ? 'secondary' : 'ghost'} size="sm" onClick={() => changeView('week')} className="min-w-0 px-1 text-xs sm:h-7 sm:px-2.5">
+              <Button variant={displayView === 'week' ? 'secondary' : 'ghost'} size="sm" onClick={() => changeView('week')} className="min-w-0 px-1 text-xs sm:h-7 sm:px-2.5">
                 {t('week')}
               </Button>
-              <Button variant={view === 'day' ? 'secondary' : 'ghost'} size="sm" onClick={() => changeView('day')} className="min-w-0 px-1 text-xs sm:h-7 sm:px-2.5">
+              <Button variant={displayView === 'day' ? 'secondary' : 'ghost'} size="sm" onClick={() => changeView('day')} className="min-w-0 px-1 text-xs sm:h-7 sm:px-2.5">
                 <Clock className="hidden h-3.5 w-3.5 mr-1.5 sm:block" />
                 {t('day')}
               </Button>
-              <Button variant={view === 'list' ? 'secondary' : 'ghost'} size="sm" onClick={() => changeView('list')} className="min-w-0 px-1 text-xs sm:h-7 sm:px-2.5">
+              <Button variant={displayView === 'list' ? 'secondary' : 'ghost'} size="sm" onClick={() => changeView('list')} className="min-w-0 px-1 text-xs sm:h-7 sm:px-2.5">
                 <List className="hidden h-3.5 w-3.5 mr-1.5 sm:block" />
                 {t('list')}
+              </Button>
+              <Button variant={displayView === 'table' ? 'secondary' : 'ghost'} size="sm" onClick={() => changeView('table')} className="min-w-0 px-1 text-xs sm:h-7 sm:px-2.5" data-testid="calendar-view-table-btn">
+                <Table2 className="hidden h-3.5 w-3.5 mr-1.5 sm:block" />
+                {language === 'vi' ? 'Bảng' : 'Table'}
+              </Button>
+              <Button variant={displayView === 'cards' ? 'secondary' : 'ghost'} size="sm" onClick={() => changeView('cards')} className="min-w-0 px-1 text-xs sm:h-7 sm:px-2.5" data-testid="calendar-view-cards-btn">
+                <LayoutGrid className="hidden h-3.5 w-3.5 mr-1.5 sm:block" />
+                {language === 'vi' ? 'Thẻ' : 'Cards'}
               </Button>
             </div>
             {(view === 'month' || view === 'week') && (
@@ -981,7 +997,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
         </>}
         {view === 'week' && <div className="w-full"><WeekView childOpen={shiftChildOpen} fullOnMobile={mobileFullCalendar} currentDate={currentDate} shifts={filteredShifts} brands={brands} platforms={platforms} users={users} registrations={registrations} onShiftClick={setPreviewShift} onEditShift={setEditingShift} hasActiveFilters={hasActiveFilters} currentUser={currentUser} onClearFilters={clearFilters} onCreateShift={() => setShowForm(true)} /></div>}
         {view === 'day' && <DayView currentDate={currentDate} shifts={filteredShifts} allShifts={shifts} onRegister={registerForShift} registrations={registrations} currentUser={currentUser} brands={brands} platforms={platforms} users={users} onShiftClick={setPreviewShift} hasActiveFilters={hasActiveFilters} onClearFilters={clearFilters} onCreateShift={() => setShowForm(true)} />}
-        {view === 'list' && (
+        {displayView === 'list' && (
           <ListView
             shifts={listShifts}
             brands={brands}
@@ -995,6 +1011,125 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
             selectedShiftIds={canSelectListShifts ? selectedVisibleShiftIdSet : undefined}
             onToggleSelectShift={canSelectListShifts ? toggleSelectShift : undefined}
           />
+        )}
+        {displayView === 'table' && (
+          <div className="v40-table-scroll" data-testid="calendar-v40-table-view">
+            <table className="v40-table w-full text-left border-collapse">
+              <thead className="border-b border-[#e2e8f0] text-[11.5px] font-semibold text-[#475569]">
+                <tr>
+                  {canSelectListShifts && <th className="w-10 px-3 py-2.5" />}
+                  <th className="px-3.5 py-2.5">{t('shiftDetail')}</th>
+                  <th className="px-3.5 py-2.5">{t('date')} / {t('time')}</th>
+                  <th className="px-3.5 py-2.5">{t('brand')} / {t('platform')}</th>
+                  <th className="px-3.5 py-2.5">{t('staffing')}</th>
+                  <th className="px-3.5 py-2.5">{t('status')}</th>
+                  <th className="px-3.5 py-2.5 text-right">{t('actions')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#f1f5f9]">
+                {listShifts.length === 0 ? (
+                  <tr>
+                    <td colSpan={canSelectListShifts ? 7 : 6} className="px-4 py-8 text-center text-[13px] text-[#64748b]">
+                      {language === 'vi' ? 'Không có ca nào phù hợp.' : 'No shifts match your filters.'}
+                    </td>
+                  </tr>
+                ) : listShifts.map(shift => {
+                  const brand = brands.find(b => b.id === shift.brand_id)
+                  const platform = platforms.find(p => p.id === shift.platform_id)
+                  const caps = getShiftRoleCapacities(shift, registrations)
+                  return (
+                    <tr key={shift.id} className="hover:bg-[#f8fafc] transition-colors" style={shiftBrandStyle(shift.brand_id, brand)}>
+                      {canSelectListShifts && (
+                        <td className="px-3 py-2.5">
+                          <Checkbox checked={selectedVisibleShiftIdSet.has(shift.id)} onCheckedChange={() => toggleSelectShift(shift.id)} aria-label={`Chọn ${shift.title || shift.id}`} />
+                        </td>
+                      )}
+                      <td className="px-3.5 py-2.5">
+                        <button type="button" onClick={() => setPreviewShift(shift)} className="font-semibold text-[#0f172a] hover:text-[#2563eb] text-left">
+                          {shift.title || shift.id.slice(0, 8)}
+                        </button>
+                      </td>
+                      <td className="px-3.5 py-2.5 whitespace-nowrap text-[12px]">
+                        <div className="font-semibold text-[#0f172a]">{shift.date}</div>
+                        <div className="text-[#64748b] tnum">{formatShiftTimeRange(shift)}</div>
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        <div className="flex items-center gap-2 font-medium text-[#0f172a]">
+                          <ShiftBrandLogo brandId={shift.brand_id} brand={brand} size={22} />
+                          <span>{brand?.name || '—'}</span>
+                        </div>
+                        <div className="text-[11px] text-[#64748b]">{platform?.name || '—'} · {shift.studio || 'Chưa gán Studio'}</div>
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        <div className="flex flex-wrap gap-1">
+                          {caps.map(c => (
+                            <span key={c.role} className={`rounded px-1.5 py-0.5 text-[10.5px] font-semibold tnum ${c.remaining > 0 ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>
+                              {c.role === 'host' ? 'H' : c.role === 'support' ? 'S' : 'T'} {c.approved}/{c.required}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="px-3.5 py-2.5 whitespace-nowrap">
+                        <span className="inline-flex rounded-full border border-[#d6e0ec] bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#334155]">
+                          {shift.status === 'live' ? t('liveStatus') : (t as (key: string) => string)(shift.status)}
+                        </span>
+                      </td>
+                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap">
+                        <button type="button" onClick={() => setPreviewShift(shift)} className="text-[12px] font-semibold text-[#2563eb] hover:underline">
+                          {t('viewDetails')}
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {displayView === 'cards' && (
+          <div className="grid grid-cols-1 gap-3 p-3.5 sm:grid-cols-2 lg:grid-cols-3" data-testid="calendar-v40-cards-view">
+            {listShifts.length === 0 ? (
+              <p className="col-span-full py-8 text-center text-[13px] text-[#64748b]">
+                {language === 'vi' ? 'Không có ca nào phù hợp.' : 'No shifts match your filters.'}
+              </p>
+            ) : listShifts.map(shift => {
+              const brand = brands.find(b => b.id === shift.brand_id)
+              const platform = platforms.find(p => p.id === shift.platform_id)
+              const caps = getShiftRoleCapacities(shift, registrations)
+              return (
+                <article key={shift.id} className="v40-card flex flex-col justify-between gap-2.5 p-3.5 hover:border-[#93c5fd] transition-colors" style={shiftBrandStyle(shift.brand_id, brand)}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {canSelectListShifts && (
+                        <Checkbox checked={selectedVisibleShiftIdSet.has(shift.id)} onCheckedChange={() => toggleSelectShift(shift.id)} aria-label={`Chọn ${shift.title || shift.id}`} />
+                      )}
+                      <ShiftBrandLogo brandId={shift.brand_id} brand={brand} size={28} />
+                      <div className="min-w-0">
+                        <div className="truncate text-[13px] font-bold text-[#0f172a]">{brand?.name || '—'}</div>
+                        <div className="truncate text-[11px] text-[#64748b]">{platform?.name || '—'} · {shift.studio || 'Chưa gán Studio'}</div>
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-[#d6e0ec] bg-slate-50 px-2 py-0.5 text-[10.5px] font-semibold text-[#334155]">
+                      {shift.status === 'live' ? t('liveStatus') : (t as (key: string) => string)(shift.status)}
+                    </span>
+                  </div>
+                  <button type="button" onClick={() => setPreviewShift(shift)} className="text-left text-[13.5px] font-bold text-[#0f172a] hover:text-[#2563eb] line-clamp-2">
+                    {shift.title || shift.id}
+                  </button>
+                  <div className="flex items-center justify-between border-t border-[#f1f5f9] pt-2 text-[11.5px]">
+                    <span className="font-semibold text-[#334155] tnum">{shift.date} · {formatShiftTimeRange(shift)}</span>
+                    <div className="flex gap-1">
+                      {caps.map(c => (
+                        <span key={c.role} className={`rounded px-1.5 py-0.5 text-[10px] font-semibold tnum ${c.remaining > 0 ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>
+                          {c.role === 'host' ? 'H' : c.role === 'support' ? 'S' : 'T'} {c.approved}/{c.required}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
         )}
         {view === 'list' && <HistoryPagination page={listPage} pageSize={listSize} total={listTotal} onPageChange={listPagination.setPage} onPageSizeChange={listPagination.setPageSize} />}
         </>}

@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Plus } from "lucide-react";
-import { PageHeader, PageHeaderContent } from "@/components/ui/archetypes";
+import Link from "next/link";
+import { Plus, Building2 } from "lucide-react";
+import { V40PageHeader } from "@/components/ui/v40/V40Primitives";
 import { CalendarView } from "@/components/features/calendar/CalendarView";
 import {
   ImportHistoryPanel,
@@ -150,12 +151,22 @@ function CalendarIdentityWorkspace() {
       onValueChange={handleTabChange}
       className="min-w-0 w-full space-y-3"
     >
-      <PageHeader className="mb-0 min-h-16" data-testid="calendar-stable-header">
-        <PageHeaderContent>
-          <h1 className="text-xl font-semibold tracking-tight">{t("calendar")}</h1>
-          <p className="text-sm text-muted-foreground">{t("calendarSubtitle")}</p>
-        </PageHeaderContent>
-      </PageHeader>
+      <V40PageHeader
+        data-testid="calendar-stable-header"
+        title={t("calendar")}
+        subtitle={<span>{t("calendarSubtitle")} · Asia/Ho_Chi_Minh (ICT)</span>}
+        actions={
+          hasPermission(currentUser, "shifts.assign_staff") ? (
+            <Link
+              href="/resources"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[7px] border border-[#d6e0ec] bg-white px-3 text-[12.5px] font-semibold text-[#0f172a] hover:border-[#93c5fd]"
+            >
+              <Building2 className="h-3.5 w-3.5 text-[#2563eb]" />
+              {t("studioCoordinator")}
+            </Link>
+          ) : undefined
+        }
+      />
       <div className="min-w-0 max-w-full overflow-x-auto overflow-y-hidden" data-testid="calendar-stable-tabs">
         <TabsList aria-label={t("calendar")} className="!flex !h-auto !w-max !min-w-max !flex-nowrap justify-start sm:!min-w-0">
           <TabsTrigger className="!flex-none px-3 py-2" value="calendar">{t("shiftCalendar")}</TabsTrigger>
