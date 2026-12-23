@@ -6,6 +6,8 @@ import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { V40KpiCard } from '@/components/ui/v40/V40Primitives'
+import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react'
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter'
 import type { DataQualityIssue, DataQualitySeverity, DataQualitySource } from '@/lib/types/dataQuality'
 import { recoveryActionFor } from '@/lib/utils/dataQuality'
@@ -30,13 +32,13 @@ export function DataQualityPanel({ issues,remote,filters,onFiltersChange }: { is
   const visible=remote?issues:filtered.slice((range.page-1)*pageSize,range.page*pageSize)
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-4">
-        <Card><CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Total in scope</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{remote?.totalIssues??issues.length}</p></CardContent></Card>
-        <Card className="border-red-200"><CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Error</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold text-red-600">{counts.error}</p></CardContent></Card>
-        <Card className="border-amber-200"><CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Warning</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold text-amber-600">{counts.warning}</p></CardContent></Card>
-        <Card className="border-blue-200"><CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Info</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold text-blue-600">{counts.info}</p></CardContent></Card>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <V40KpiCard item={{ id: 'dq-total', label: 'Total in scope', value: remote?.totalIssues ?? issues.length, icon: <CheckCircle2 className="h-4 w-4" />, iconTone: 'slate', caption: 'Full authorized scope' }} />
+        <V40KpiCard item={{ id: 'dq-error', label: 'Error', value: counts.error, icon: <AlertCircle className="h-4 w-4" />, iconTone: 'red', deltaTone: counts.error > 0 ? 'negative' : 'positive', caption: 'Requires immediate action' }} />
+        <V40KpiCard item={{ id: 'dq-warning', label: 'Warning', value: counts.warning, icon: <AlertTriangle className="h-4 w-4" />, iconTone: 'amber', deltaTone: counts.warning > 0 ? 'warning' : 'neutral', caption: 'Needs verification' }} />
+        <V40KpiCard item={{ id: 'dq-info', label: 'Info', value: counts.info, icon: <Info className="h-4 w-4" />, iconTone: 'blue', caption: 'Advisory notices' }} />
       </div>
-      <Card>
+      <Card className="v40-card">
         <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="text-base">Issues</CardTitle>
           <div className="flex min-w-0 flex-wrap gap-2">

@@ -346,17 +346,19 @@ export function RulesCenterWorkspace() {
       )}
 
       <Tabs value={activeTab} onValueChange={(v) => setTab(v as RulesTab)} className="space-y-4">
-        <TabsList className="flex h-auto flex-wrap justify-start gap-1">
-          <TabsTrigger value="catalog" data-testid="rules-tab-catalog">{language === 'vi' ? 'Quy tắc (71)' : 'Catalog (71)'}</TabsTrigger>
-          <TabsTrigger value="attendance" data-testid="rules-tab-attendance">{language === 'vi' ? 'Chấm công' : 'Attendance'}</TabsTrigger>
-          <TabsTrigger value="sources" data-testid="rules-tab-sources">{language === 'vi' ? 'Nguồn lịch' : 'Schedule sources'}</TabsTrigger>
-          <TabsTrigger value="records" data-testid="rules-tab-records">{language === 'vi' ? 'Hướng dẫn & Ngoại lệ' : 'Guidance & Exceptions'}</TabsTrigger>
-          <TabsTrigger value="versions" data-testid="rules-tab-versions">{language === 'vi' ? 'Phiên bản' : 'Versions'}</TabsTrigger>
-          <TabsTrigger value="analysis" data-testid="rules-tab-analysis">{language === 'vi' ? 'Phân tích' : 'Analytics'}</TabsTrigger>
-        </TabsList>
+        <div className="overflow-x-auto pb-1">
+          <TabsList className="flex h-auto w-max flex-nowrap justify-start gap-1 rounded-[9px] border border-[#e2e8f0] bg-white p-1">
+            <TabsTrigger value="catalog" data-testid="rules-tab-catalog">{language === 'vi' ? 'Quy tắc (71)' : 'Catalog (71)'}</TabsTrigger>
+            <TabsTrigger value="attendance" data-testid="rules-tab-attendance">{language === 'vi' ? 'Chấm công' : 'Attendance'}</TabsTrigger>
+            <TabsTrigger value="sources" data-testid="rules-tab-sources">{language === 'vi' ? 'Nguồn lịch' : 'Schedule sources'}</TabsTrigger>
+            <TabsTrigger value="records" data-testid="rules-tab-records">{language === 'vi' ? 'Hướng dẫn & Ngoại lệ' : 'Guidance & Exceptions'}</TabsTrigger>
+            <TabsTrigger value="versions" data-testid="rules-tab-versions">{language === 'vi' ? 'Phiên bản' : 'Versions'}</TabsTrigger>
+            <TabsTrigger value="analysis" data-testid="rules-tab-analysis">{language === 'vi' ? 'Phân tích' : 'Analytics'}</TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="catalog" className="space-y-4">
-          <Card>
+          <Card className="v40-card">
             <CardContent className="grid gap-3 pt-4 md:grid-cols-4">
               <Input
                 data-testid="rules-search-input"

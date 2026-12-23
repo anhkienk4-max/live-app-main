@@ -24,6 +24,7 @@ import { PageLoadError } from '@/components/ui/page-load-error'
 import { withReadDeadline } from '@/lib/services/boundedReadQueue'
 import { operationalReferenceIdentity } from '@/lib/services/operationalReferences'
 import { ScopedResourceLinks } from '@/components/features/storage/ScopedResourceLinks'
+import { V40PageHeader } from '@/components/ui/v40/V40Primitives'
 
 const list = (value?: string[]) => value?.join('\n') || ''
 const toList = (value: string) => value.split('\n').map(item => item.trim()).filter(Boolean)
@@ -135,8 +136,14 @@ export function PlatformList() {
   if (loadError || list.error) return <PageLoadError error={loadError || list.error} onRetry={() => { void loadData(); void list.reload() }} />
   if (loading || !referenceKey || loadedReferenceKey !== referenceKey) return <ContentSkeleton />
   return <>
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-xl font-semibold">{t('platformKnowledge')}</h1><p className="mt-1 text-muted-foreground">{t('credentialsSafe')}</p></div>{canManage && <Button onClick={() => openForm()}><Plus className="mr-2 h-4 w-4" />{t('create')} {t('platform')}</Button>}</div>
-    <DataTable data={platforms} columns={columns} pagination={{ loading: list.refreshing, page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: list.setPage, onPageSizeChange: list.setPageSize }} search={search} onSearch={value => { setSearch(value); list.reset() }} searchPlaceholder={`${t('search')} ${t('platforms')}`} />
+    <V40PageHeader
+      title={t('platformKnowledge')}
+      subtitle={t('credentialsSafe')}
+      actions={canManage ? <Button onClick={() => openForm()}><Plus className="mr-2 h-4 w-4" />{t('create')} {t('platform')}</Button> : undefined}
+    />
+    <div className="v40-card p-3">
+      <DataTable data={platforms} columns={columns} pagination={{ loading: list.refreshing, page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: list.setPage, onPageSizeChange: list.setPageSize }} search={search} onSearch={value => { setSearch(value); list.reset() }} searchPlaceholder={`${t('search')} ${t('platforms')}`} />
+    </div>
 
     <Dialog open={formOpen} onOpenChange={setFormOpen}><DialogContent size="xl" className="overflow-y-auto"><DialogHeader><DialogTitle>{selected ? t('edit') : t('create')} {t('platform')}</DialogTitle><DialogDescription>{t('credentialsSafe')}</DialogDescription></DialogHeader><form onSubmit={submit} className="space-y-5">
       <div className="grid gap-4 md:grid-cols-3"><Field label={`${t('platform')} *`} value={form.name} required onChange={value => setForm(current => ({ ...current, name: value }))} /><Field label={t('icon')} value={form.icon} onChange={value => setForm(current => ({ ...current, icon: value }))} /><Field label={t('logoUrl')} value={form.logo_url} onChange={value => setForm(current => ({ ...current, logo_url: value }))} /><Field label={t('platformType')} value={form.platform_type} onChange={value => setForm(current => ({ ...current, platform_type: value }))} /><Field label={t('platformUrl')} value={form.platform_url} type="url" onChange={value => setForm(current => ({ ...current, platform_url: value }))} /><label className="text-sm font-medium">{t('status')}<Select value={form.status} onValueChange={value => setForm(current => ({ ...current, status: value as KnowledgeStatus }))}><SelectTrigger className="mt-1 w-full"><SelectValue /></SelectTrigger><SelectContent>{(['active','inactive','draft'] as KnowledgeStatus[]).map(status => <SelectItem key={status} value={status}>{t(status)}</SelectItem>)}</SelectContent></Select></label></div>
