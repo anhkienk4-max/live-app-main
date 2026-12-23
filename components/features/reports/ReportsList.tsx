@@ -49,6 +49,7 @@ import { ReportFormModal } from './ReportFormModal'
 import { LifecycleActionDialog } from '@/components/ui/lifecycle-action-dialog'
 import { PageLoadError } from '@/components/ui/page-load-error'
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter'
+import { V40KpiCard, V40Panel } from '@/components/ui/v40/V40Primitives'
 import { HistoryPagination } from '@/components/ui/history-pagination'
 import { isConfirmedReportForKpi, reportQueueDisplayState, reportQueuePageRange, sortReportableShifts } from '@/lib/utils/reportQueue'
 import { collectAuthorizedReportCalendar, reportCalendarWindow, type ReportWorkspaceView, type ReportCalendarScale, type ReportCalendarEntry } from '@/lib/utils/reportMultiView'
@@ -732,30 +733,49 @@ export function ReportsList() {
       )}
       <p className="text-xs text-muted-foreground">KPI tài chính và báo cáo chưa xác nhận: trang Báo cáo hiện tại ({filteredReports.length} báo cáo, {reportsConfirmedPageCount} đã xác nhận) · {queueScope}. Tổng báo cáo sau bộ lọc: {reportTotal} · Tổng ca chờ xử lý mọi trang: {queueTotal}.</p>
       <div data-testid="reports-mobile-metrics" className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
-        <Metric title="Tổng báo cáo theo bộ lọc" value={reportTotal.toLocaleString()} icon={<FileText className="h-5 w-5 text-blue-600" />} />
-        <Metric title="Doanh thu đã xác nhận · trang này" value={confirmed.length ? formatCurrency(totalRevenue) : '—'} icon={<DollarSign className="h-5 w-5 text-green-600" />} />
-        <Metric title="Giá trị đơn trung bình · trang này" value={averageOrderValue === null ? '—' : formatCurrency(averageOrderValue)} icon={<TrendingUp className="h-5 w-5 text-purple-600" />} />
-        <Metric title="Báo cáo chưa xác nhận · trang này" value={reportsUnconfirmedPageCount.toLocaleString()} icon={<FileText className="h-5 w-5 text-amber-600" />} />
+        <V40KpiCard item={{ id: 'total', label: 'Tổng báo cáo theo bộ lọc', value: reportTotal.toLocaleString(), caption: `${filteredReports.length} bản ghi trang này`, icon: <FileText className="h-4 w-4" />, iconTone: 'blue' }} />
+        <V40KpiCard item={{ id: 'rev', label: 'Doanh thu đã xác nhận · trang này', value: confirmed.length ? formatCurrency(totalRevenue) : '—', caption: `${confirmed.length} báo cáo đã xác nhận`, icon: <DollarSign className="h-4 w-4" />, iconTone: 'green' }} />
+        <V40KpiCard item={{ id: 'aov', label: 'Giá trị đơn trung bình · trang này', value: averageOrderValue === null ? '—' : formatCurrency(averageOrderValue), caption: confirmedOrders > 0 ? `${confirmedOrders.toLocaleString()} đơn đã chốt` : 'Chưa có đơn xác nhận', icon: <TrendingUp className="h-4 w-4" />, iconTone: 'purple' }} />
+        <V40KpiCard item={{ id: 'unconf', label: 'Báo cáo chưa xác nhận · trang này', value: reportsUnconfirmedPageCount.toLocaleString(), caption: `${queueTotal} ca chờ trong hàng đợi`, icon: <FileText className="h-4 w-4" />, iconTone: 'amber' }} />
       </div>
 
-      <div id="reports-queue-breakdown" className="scroll-mt-4 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 text-xs" data-testid="reports-queue-breakdown">
-        <span className="font-semibold text-muted-foreground">Trạng thái hàng đợi ({pagedQueue.length} ca trên trang này):</span>
-        <Badge variant="outline" className="border-slate-300 bg-slate-50 text-slate-800 font-medium">
-          Chưa có report: {loading ? '—' : queueNotStartedCount}
-        </Badge>
-        <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 font-medium">
-          Đang draft: {loading ? '—' : queueDraftCount}
-        </Badge>
-        <Badge variant="outline" className="border-blue-300 bg-blue-50 text-blue-800 font-medium">
-          Cần review: {loading ? '—' : queueNeedsReviewCount}
-        </Badge>
-        <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-800 font-medium">
-          Đã hoàn tất: {loading ? '—' : queueConfirmedCount}
-        </Badge>
-        <span className="text-[11px] text-muted-foreground ml-auto">
-          Tổng ca chờ xử lý mọi trang: {loading ? '—' : queueTotal}
-        </span>
-      </div>
+      <V40Panel
+        data-testid="reports-v40-insights"
+        title="Tiến độ xác nhận hồ sơ trang hiện tại"
+        subtitle={queueScope}
+        rightSlot={
+          <span className="text-[12px] font-bold text-[#059669] tnum">
+            {filteredReports.length > 0 ? Math.round((reportsConfirmedPageCount / filteredReports.length) * 100) : 0}% đã xác nhận ({reportsConfirmedPageCount}/{filteredReports.length})
+          </span>
+        }
+      >
+        <div className="space-y-2.5">
+          <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[#16a34a] transition-all"
+              style={{ width: `${filteredReports.length > 0 ? Math.round((reportsConfirmedPageCount / filteredReports.length) * 100) : 0}%` }}
+            />
+          </div>
+          <div id="reports-queue-breakdown" className="scroll-mt-4 flex flex-wrap items-center gap-2 text-xs" data-testid="reports-queue-breakdown">
+            <span className="font-semibold text-[#475569]">Hàng đợi ({pagedQueue.length} ca trên trang này):</span>
+            <Badge variant="outline" className="border-slate-300 bg-slate-50 text-slate-800 font-medium">
+              Chưa có report: {loading ? '—' : queueNotStartedCount}
+            </Badge>
+            <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 font-medium">
+              Đang draft: {loading ? '—' : queueDraftCount}
+            </Badge>
+            <Badge variant="outline" className="border-blue-300 bg-blue-50 text-blue-800 font-medium">
+              Cần review: {loading ? '—' : queueNeedsReviewCount}
+            </Badge>
+            <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-800 font-medium">
+              Đã hoàn tất: {loading ? '—' : queueConfirmedCount}
+            </Badge>
+            <span className="text-[11px] text-[#64748b] ml-auto tnum">
+              Tổng ca chờ xử lý mọi trang: {loading ? '—' : queueTotal}
+            </span>
+          </div>
+        </div>
+      </V40Panel>
 
       {reportToolbar}
 
@@ -1287,22 +1307,6 @@ export function ReportsList() {
       {selectedReport && modalShift && <ReportDetailModal key={selectedReport.id} open report={selectedReport} shift={modalShift} brands={brands} platforms={platforms} users={users} registrations={registrations} onOpenChange={open => { if (!open) closeReportModal() }} onUpdated={() => { void loadData(); closeReportModal() }} campaigns={campaigns} initialTab={searchParams.get('reports_tab') || searchParams.get('tab') || undefined} />}
       <LifecycleActionDialog open={Boolean(removeTarget)} onOpenChange={open => { if (!open) { setRemoveTarget(null); setRemoveImpact(null) } }} title={removeTarget?.metrics_confirmed ? t('archiveConfirmedReport') : t('deleteUnconfirmedReport')} impact={removeImpact} confirmText={removeTarget?.metrics_confirmed ? t('archive') : t('delete')} onConfirm={removeReport} />
     </div>
-  )
-}
-
-function Metric({ title, value, icon }: { title: string; value: string; icon: React.ReactNode }) {
-  return (
-    <Card className="shadow-none">
-      <CardContent className="flex min-w-0 items-start gap-2 p-3 md:items-center md:p-4">
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="break-words text-xs font-medium leading-snug text-muted-foreground md:text-sm">{title}</p>
-          <p className="break-all text-[15px] font-bold tracking-tight tabular-nums md:text-2xl">{value}</p>
-        </div>
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted/50 md:h-10 md:w-10">
-          {icon}
-        </div>
-      </CardContent>
-    </Card>
   )
 }
 
