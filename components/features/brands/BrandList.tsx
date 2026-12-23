@@ -9,7 +9,6 @@ import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { useTranslation } from '@/lib/i18n'
 import { AlertDialog } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Column, DataTable } from '@/components/ui/data-table'
 import { useToast } from '@/components/ui/toast'
 import { BrandDetailDialog } from './BrandDetailDialog'
@@ -22,7 +21,6 @@ import { Input } from '@/components/ui/input'
 import { PageLoadError } from '@/components/ui/page-load-error'
 import { withReadDeadline } from '@/lib/services/boundedReadQueue'
 import { operationalReferenceIdentity } from '@/lib/services/operationalReferences'
-import { V40PageHeader } from '@/components/ui/v40/V40Primitives'
 
 export function BrandList() {
   const { currentUser } = useCurrentUser()
@@ -94,21 +92,21 @@ export function BrandList() {
   if (loadError || list.error) return <PageLoadError error={loadError || list.error} onRetry={() => { void loadData(); void list.reload() }} />
   if (loading || !referenceKey || loadedReferenceKey !== referenceKey) return <ContentSkeleton />
   return <>
-    <V40PageHeader
-      title={t('brandKnowledge')}
-      subtitle={t('description')}
-      actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-[7px] border border-[#e2e8f0] bg-white p-0.5">
-            <Button variant={viewMode === 'grid' ? 'default' : 'ghost'} size="icon" aria-label="Grid view" onClick={() => changeView('grid')}><LayoutGrid className="h-4 w-4" /></Button>
-            <Button variant={viewMode === 'table' ? 'default' : 'ghost'} size="icon" aria-label="Table view" onClick={() => changeView('table')}><List className="h-4 w-4" /></Button>
-          </div>
-          {canManage && <Button onClick={() => { setSelectedBrand(null); setFormOpen(true) }}><Plus className="mr-2 h-4 w-4" />{t('create')} {t('brand')}</Button>}
+    <div className="zhead">
+      <div>
+        <h1>{t('brandKnowledge')}</h1>
+        <p className="text-xs text-[#64748b]">{t('description')}</p>
+      </div>
+      <div className="zactions flex-wrap">
+        <div className="flex rounded-[7px] border border-[#e2e8f0] bg-white p-0.5">
+          <Button variant={viewMode === 'grid' ? 'default' : 'ghost'} size="icon" aria-label="Grid view" onClick={() => changeView('grid')}><LayoutGrid className="h-4 w-4" /></Button>
+          <Button variant={viewMode === 'table' ? 'default' : 'ghost'} size="icon" aria-label="Table view" onClick={() => changeView('table')}><List className="h-4 w-4" /></Button>
         </div>
-      }
-    />
+        {canManage && <Button onClick={() => { setSelectedBrand(null); setFormOpen(true) }}><Plus className="mr-2 h-4 w-4" />{t('create')} {t('brand')}</Button>}
+      </div>
+    </div>
     {viewMode === 'grid' && <Input className="mb-3 bg-white" value={search} aria-label={t('search')} placeholder={t('search')} onChange={event => { setSearch(event.target.value); list.reset() }} />}
-    {viewMode === 'table' ? <div className="v40-card p-3"><DataTable data={brands} columns={columns} pagination={{ loading: list.refreshing, page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: list.setPage, onPageSizeChange: list.setPageSize }} search={search} onSearch={value => { setSearch(value); list.reset() }} searchPlaceholder={`${t('search')} ${t('brands')}`} /></div> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">{brands.map(brand => <Card key={brand.id} className="v40-card"><CardContent className="space-y-4 pt-5"><div className="flex items-start justify-between"><BrandLogo brandId={brand.id} brandName={brand.name} logoUrl={brand.logo_url} size={64} className="rounded-lg" />{actions(brand)}</div><div><h3 className="text-lg font-semibold text-[#0f172a]">{brand.name}</h3><p className="text-sm text-muted-foreground">{brand.category || '—'} · {t(brand.status || 'active')}</p></div><p className="line-clamp-3 text-sm">{brand.description || '—'}</p><Button className="w-full" variant="outline" onClick={() => setDetailBrand(brand)}>{t('viewDetails')}</Button></CardContent></Card>)}</div>}
+    {viewMode === 'table' ? <div className="v40-card p-3"><DataTable data={brands} columns={columns} pagination={{ loading: list.refreshing, page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: list.setPage, onPageSizeChange: list.setPageSize }} search={search} onSearch={value => { setSearch(value); list.reset() }} searchPlaceholder={`${t('search')} ${t('brands')}`} /></div> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">{brands.map(brand => <section key={brand.id} className="zp v40-card"><div className="space-y-4 pt-5"><div className="flex items-start justify-between"><BrandLogo brandId={brand.id} brandName={brand.name} logoUrl={brand.logo_url} size={64} className="rounded-lg" />{actions(brand)}</div><div><h3 className="text-lg font-semibold text-[#0f172a]">{brand.name}</h3><p className="text-sm text-muted-foreground">{brand.category || '—'} · {t(brand.status || 'active')}</p></div><p className="line-clamp-3 text-sm">{brand.description || '—'}</p><Button className="w-full" variant="outline" onClick={() => setDetailBrand(brand)}>{t('viewDetails')}</Button></div></section>)}</div>}
     {viewMode === 'grid' && <HistoryPagination page={list.page} pageSize={list.pageSize} total={list.total} onPageChange={list.setPage} onPageSizeChange={list.setPageSize} />}
     <BrandFormDialog open={formOpen} onOpenChange={setFormOpen} brand={selectedBrand} onSuccess={refreshBrands} />
     {detailBrand && <BrandDetailDialog open brand={detailBrand} campaigns={campaigns} platforms={platforms} users={users} onOpenChange={open => !open && setDetailBrand(null)} onEdit={() => { edit(detailBrand); setDetailBrand(null) }} />}

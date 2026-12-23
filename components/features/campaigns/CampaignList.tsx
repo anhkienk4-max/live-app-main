@@ -14,7 +14,6 @@ import { formatCurrency } from '@/lib/utils/currency'
 import { LifecycleActionDialog } from '@/components/ui/lifecycle-action-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Column, DataTable } from '@/components/ui/data-table'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -27,7 +26,6 @@ import { PageLoadError } from '@/components/ui/page-load-error'
 import { withReadDeadline } from '@/lib/services/boundedReadQueue'
 import { operationalReferenceIdentity } from '@/lib/services/operationalReferences'
 import { ScopedResourceLinks } from '@/components/features/storage/ScopedResourceLinks'
-import { V40PageHeader } from '@/components/ui/v40/V40Primitives'
 
 type CampaignForm = { name: string; brand_id: string; start_date: string; end_date: string; type: string; notes: string; campaign_url: string; website_title: string; website_preview_image: string; website_embed_enabled: boolean; platform_source: string; status: CampaignStatus; owner_id: string }
 type ImportRow = CampaignForm & { row: number; errors: string[] }
@@ -228,14 +226,16 @@ export function CampaignList() {
   if (loadError || list.error) return <PageLoadError error={loadError || list.error} onRetry={() => { void loadData(); void list.reload() }} />
   if (loading || !referenceKey || loadedReferenceKey !== referenceKey) return <ContentSkeleton />
   return <>
-    <V40PageHeader
-      title={t('campaigns')}
-      subtitle={t('campaignPreviewHelp')}
-      actions={canManage ? <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => fileRef.current?.click()}><FileSpreadsheet className="mr-2 h-4 w-4" />{t('importExcel')}</Button><input ref={fileRef} className="sr-only" type="file" accept=".xlsx,.xls" onChange={parseImport} /><Button onClick={() => openForm()}><Plus className="mr-2 h-4 w-4" />{t('create')} {t('campaign')}</Button></div> : undefined}
-    />
-    <div className="v40-card p-3">
-      <DataTable data={campaigns} columns={columns} pagination={{ loading: list.refreshing, page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: list.setPage, onPageSizeChange: list.setPageSize }} search={search} onSearch={value => { setSearch(value); list.reset() }} searchPlaceholder={`${t('search')} ${t('campaigns')}`} />
+    <div className="zhead">
+      <div>
+        <h1>{t('campaigns')}</h1>
+        <p className="text-xs text-[#64748b]">{t('campaignPreviewHelp')}</p>
+      </div>
+      {canManage ? <div className="zactions flex-wrap"><Button variant="outline" onClick={() => fileRef.current?.click()}><FileSpreadsheet className="mr-2 h-4 w-4" />{t('importExcel')}</Button><input ref={fileRef} className="sr-only" type="file" accept=".xlsx,.xls" onChange={parseImport} /><Button onClick={() => openForm()}><Plus className="mr-2 h-4 w-4" />{t('create')} {t('campaign')}</Button></div> : null}
     </div>
+    <section className="zp">
+      <DataTable data={campaigns} columns={columns} pagination={{ loading: list.refreshing, page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: list.setPage, onPageSizeChange: list.setPageSize }} search={search} onSearch={value => { setSearch(value); list.reset() }} searchPlaceholder={`${t('search')} ${t('campaigns')}`} />
+    </section>
 
     <Dialog open={formOpen} onOpenChange={setFormOpen}><DialogContent size="xl" className="overflow-y-auto"><DialogHeader><DialogTitle>{selected ? t('edit') : t('create')} {t('campaign')}</DialogTitle><DialogDescription>{t('campaignPreviewHelp')}</DialogDescription></DialogHeader><form onSubmit={submit} className="space-y-5">
       <div className="grid gap-4 md:grid-cols-2"><Field label={`${t('campaign')} *`} value={form.name} required disabled={Boolean(selected && !canManage)} onChange={value => setForm(current => ({ ...current, name: value }))} /><label className="text-sm font-medium">{t('brand')}<Select disabled={Boolean(selected && !canManage)} value={form.brand_id} onValueChange={value => setForm(current => ({ ...current, brand_id: value }))}><SelectTrigger className="mt-1 w-full"><SelectValue /></SelectTrigger><SelectContent>{brands.map(brand => <SelectItem key={brand.id} value={brand.id}>{brand.name}</SelectItem>)}</SelectContent></Select></label><Field label={t('startDate')} value={form.start_date} required disabled={Boolean(selected && !canManage)} type="date" onChange={value => setForm(current => ({ ...current, start_date: value }))} /><Field label={t('endDate')} value={form.end_date} required disabled={Boolean(selected && !canManage)} type="date" onChange={value => setForm(current => ({ ...current, end_date: value }))} /><Field label={t('type')} value={form.type} onChange={value => setForm(current => ({ ...current, type: value }))} /><Field label={t('platform')} value={form.platform_source} onChange={value => setForm(current => ({ ...current, platform_source: value }))} /><label className="text-sm font-medium">{t('status')}<Select value={form.status} onValueChange={value => setForm(current => ({ ...current, status: value as CampaignStatus }))}><SelectTrigger className="mt-1 w-full"><SelectValue /></SelectTrigger><SelectContent>{(['draft','active','completed','cancelled'] as CampaignStatus[]).map(status => <SelectItem key={status} value={status}>{t(status)}</SelectItem>)}</SelectContent></Select></label><label className="text-sm font-medium">{t('owner')}<Select value={form.owner_id || 'none'} onValueChange={value => setForm(current => ({ ...current, owner_id: value === 'none' ? '' : value }))}><SelectTrigger className="mt-1 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">—</SelectItem>{users.map(user => <SelectItem key={user.id} value={user.id}>{user.full_name}</SelectItem>)}</SelectContent></Select></label>
@@ -334,7 +334,7 @@ function CampaignUrlPreview({ url, title, previewImage, embedEnabled = false }: 
 }
 
 function Field({ label, value, onChange, required = false, type = 'text', disabled = false }: { label: string; value: string; onChange: (value: string) => void; required?: boolean; type?: string; disabled?: boolean }) { return <label className="text-sm font-medium">{label}<Input className="mt-1" value={value} required={required} disabled={disabled} type={type} onChange={event => onChange(event.target.value)} /></label> }
-function Section({ title, children }: { title: string; children: React.ReactNode }) { return <Card><CardContent className="pt-5"><h3 className="mb-2 font-semibold">{title}</h3>{children}</CardContent></Card> }
+function Section({ title, children }: { title: string; children: React.ReactNode }) { return <section className="zp"><div className="pt-5"><h3 className="mb-2 font-semibold">{title}</h3>{children}</div></section> }
 function normalizeDate(value: unknown) { if (value instanceof Date) return value.toISOString().slice(0, 10); if (typeof value === 'number') { const parsed = XLSX.SSF.parse_date_code(value); return parsed ? `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}` : '' } return String(value || '').trim() }
 function safeWebUrl(value: string): string | null { try { const parsed = new URL(value); return ['http:', 'https:'].includes(parsed.protocol) ? parsed.toString() : null } catch { return null } }
 function safeDomain(value: string): string { try { return new URL(value).hostname } catch { return '' } }

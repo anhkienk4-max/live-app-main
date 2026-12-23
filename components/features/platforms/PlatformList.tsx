@@ -13,7 +13,6 @@ import { useTranslation } from '@/lib/i18n'
 import { AlertDialog } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Column, DataTable } from '@/components/ui/data-table'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -24,7 +23,6 @@ import { PageLoadError } from '@/components/ui/page-load-error'
 import { withReadDeadline } from '@/lib/services/boundedReadQueue'
 import { operationalReferenceIdentity } from '@/lib/services/operationalReferences'
 import { ScopedResourceLinks } from '@/components/features/storage/ScopedResourceLinks'
-import { V40PageHeader } from '@/components/ui/v40/V40Primitives'
 
 const list = (value?: string[]) => value?.join('\n') || ''
 const toList = (value: string) => value.split('\n').map(item => item.trim()).filter(Boolean)
@@ -136,14 +134,18 @@ export function PlatformList() {
   if (loadError || list.error) return <PageLoadError error={loadError || list.error} onRetry={() => { void loadData(); void list.reload() }} />
   if (loading || !referenceKey || loadedReferenceKey !== referenceKey) return <ContentSkeleton />
   return <>
-    <V40PageHeader
-      title={t('platformKnowledge')}
-      subtitle={t('credentialsSafe')}
-      actions={canManage ? <Button onClick={() => openForm()}><Plus className="mr-2 h-4 w-4" />{t('create')} {t('platform')}</Button> : undefined}
-    />
-    <div className="v40-card p-3">
-      <DataTable data={platforms} columns={columns} pagination={{ loading: list.refreshing, page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: list.setPage, onPageSizeChange: list.setPageSize }} search={search} onSearch={value => { setSearch(value); list.reset() }} searchPlaceholder={`${t('search')} ${t('platforms')}`} />
+    <div className="zhead">
+      <div>
+        <h1>{t('platformKnowledge')}</h1>
+        <p className="text-xs text-[#64748b]">{t('credentialsSafe')}</p>
+      </div>
+      <div className="zactions">
+        {canManage ? <Button onClick={() => openForm()}><Plus className="mr-2 h-4 w-4" />{t('create')} {t('platform')}</Button> : null}
+      </div>
     </div>
+    <section className="zp">
+      <DataTable data={platforms} columns={columns} pagination={{ loading: list.refreshing, page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: list.setPage, onPageSizeChange: list.setPageSize }} search={search} onSearch={value => { setSearch(value); list.reset() }} searchPlaceholder={`${t('search')} ${t('platforms')}`} />
+    </section>
 
     <Dialog open={formOpen} onOpenChange={setFormOpen}><DialogContent size="xl" className="overflow-y-auto"><DialogHeader><DialogTitle>{selected ? t('edit') : t('create')} {t('platform')}</DialogTitle><DialogDescription>{t('credentialsSafe')}</DialogDescription></DialogHeader><form onSubmit={submit} className="space-y-5">
       <div className="grid gap-4 md:grid-cols-3"><Field label={`${t('platform')} *`} value={form.name} required onChange={value => setForm(current => ({ ...current, name: value }))} /><Field label={t('icon')} value={form.icon} onChange={value => setForm(current => ({ ...current, icon: value }))} /><Field label={t('logoUrl')} value={form.logo_url} onChange={value => setForm(current => ({ ...current, logo_url: value }))} /><Field label={t('platformType')} value={form.platform_type} onChange={value => setForm(current => ({ ...current, platform_type: value }))} /><Field label={t('platformUrl')} value={form.platform_url} type="url" onChange={value => setForm(current => ({ ...current, platform_url: value }))} /><label className="text-sm font-medium">{t('status')}<Select value={form.status} onValueChange={value => setForm(current => ({ ...current, status: value as KnowledgeStatus }))}><SelectTrigger className="mt-1 w-full"><SelectValue /></SelectTrigger><SelectContent>{(['active','inactive','draft'] as KnowledgeStatus[]).map(status => <SelectItem key={status} value={status}>{t(status)}</SelectItem>)}</SelectContent></Select></label></div>
@@ -173,5 +175,5 @@ function PlatformDetail({ open, onOpenChange, platform, campaigns, brands, users
 function Actions({ platform, canManage, onView, onEdit, onToggle }: { platform: Platform; canManage: boolean; onView: () => void; onEdit: () => void; onToggle: () => void }) { const { t } = useTranslation(); return <div className="flex gap-1"><Button variant="ghost" size="icon" aria-label={`${t('viewDetails')} ${platform.name}`} onClick={onView}><Eye className="h-4 w-4" /></Button>{canManage && <><Button variant="ghost" size="icon" aria-label={t('edit')} onClick={onEdit}><Pencil className="h-4 w-4" /></Button><Button variant="ghost" size="icon" aria-label={t(platform.status === 'inactive' ? 'activate' : 'deactivate')} onClick={onToggle}>{platform.status === 'inactive' ? <Power className="h-4 w-4 text-green-600" /> : <PowerOff className="h-4 w-4 text-amber-600" />}</Button></>}</div> }
 function Field({ label, value, onChange, required = false, type = 'text' }: { label: string; value: string; onChange: (value: string) => void; required?: boolean; type?: string }) { return <label className="text-sm font-medium">{label}<Input className="mt-1" value={value} required={required} type={type} onChange={event => onChange(event.target.value)} /></label> }
 function Area({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) { return <label className="text-sm font-medium">{label}<Textarea className="mt-1" rows={3} value={value} onChange={event => onChange(event.target.value)} /></label> }
-function Section({ title, children }: { title: string; children: React.ReactNode }) { return <Card><CardContent className="space-y-1 pt-5"><h3 className="mb-2 font-semibold">{title}</h3>{children}</CardContent></Card> }
+function Section({ title, children }: { title: string; children: React.ReactNode }) { return <section className="zp"><div className="space-y-1 pt-5"><h3 className="mb-2 font-semibold">{title}</h3>{children}</div></section> }
 function ListSection({ title, items }: { title: string; items?: string[] }) { return <Section title={title}>{items?.length ? <ul className="list-disc space-y-1 pl-5">{items.map(item => <li key={item}>{item}</li>)}</ul> : <p>—</p>}</Section> }

@@ -14,7 +14,6 @@ import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { useTranslation } from '@/lib/i18n'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
@@ -22,7 +21,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/components/ui/toast'
 import { getAuthMode } from '@/lib/auth/authMode'
 import { PageLoadError } from '@/components/ui/page-load-error'
-import { PageShell, PageHeader, PageHeaderContent } from '@/components/ui/archetypes'
 
 const roles: OperationalRole[] = ['host', 'support', 'technical']
 type SettingsTab = 'personal' | 'team' | 'system' | 'integrations' | 'audit' | 'accountPermissions'
@@ -212,15 +210,15 @@ export default function SettingsPage() {
 
   if (loading || settingsLoading || !currentUser) {
     return (
-      <PageShell archetype="configuration" className="min-w-0 space-y-4 p-4" data-testid="settings-loading-shell">
+      <div className="z cfg-page min-w-0 space-y-4" data-testid="settings-loading-shell">
         <div className="flex items-center gap-3">
           <div className="h-6 w-32 animate-pulse rounded bg-slate-200" />
         </div>
-        <div className="rounded-lg border bg-white p-12 text-center">
+        <div className="zp p-12 text-center">
           <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent mb-2" />
           <p className="text-xs text-muted-foreground">{t('loading')}</p>
         </div>
-      </PageShell>
+      </div>
     )
   }
   if (loadError) return <PageLoadError error={loadError} onRetry={() => { void loadSettings() }} />
@@ -237,59 +235,59 @@ export default function SettingsPage() {
     : false
 
   return (
-    <PageShell archetype="configuration" className="min-w-0 space-y-3 p-3 sm:p-4" data-testid="settings-page">
-      <PageHeader>
-        <PageHeaderContent>
-          <h1 className="text-lg font-semibold text-[#0f172a]">{t('settings')}</h1>
-          <p className="mt-1 text-xs text-muted-foreground">{t('settingsSubtitle')}</p>
-        </PageHeaderContent>
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="z cfg-page long-exempt12 min-w-0 space-y-4" data-testid="settings-page">
+      <div className="zhead">
+        <div>
+          <h1>{t('settings')}</h1>
+          <p className="text-xs text-[#64748b]">{t('settingsSubtitle')}</p>
+        </div>
+        <div className="zactions flex-wrap">
           {isLeader && (
-            <Link href="/rules" className={buttonVariants({ variant: 'default', size: 'sm' })}>
+            <Link href="/rules" className="zb pri inline-flex items-center no-underline">
               {t('rulesCenter')}
             </Link>
           )}
           {isLeader && (
-            <Link href="/resources" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            <Link href="/resources" className="zb inline-flex items-center no-underline">
               {t('studioCoordinator')}
             </Link>
           )}
           {isAdmin && (
-            <Link href="/maintenance" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            <Link href="/maintenance" className="zb inline-flex items-center no-underline">
               {t('systemMaintenance')}
             </Link>
           )}
         </div>
-      </PageHeader>
+      </div>
 
-      <div className="v40-card grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="settings-v40-context">
-        <div>
-          <p className="text-[11px] font-medium uppercase tracking-wide text-[#64748b]">Phạm vi tài khoản</p>
-          <p className="mt-0.5 text-sm font-semibold text-[#0f172a]">{resolveSystemPermission(currentUser).toUpperCase()}</p>
+      <div className="zkpis grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="settings-v40-context">
+        <div className="zk">
+          <span>Phạm vi tài khoản</span>
+          <strong>{resolveSystemPermission(currentUser).toUpperCase()}</strong>
         </div>
-        <div>
-          <p className="text-[11px] font-medium uppercase tracking-wide text-[#64748b]">Tab khả dụng</p>
-          <p className="mt-0.5 text-sm font-semibold text-[#0f172a] tnum">{isAdmin ? (accountOverridesUiEnabled ? 6 : 5) : isLeader ? 4 : 1}</p>
+        <div className="zk">
+          <span>Tab khả dụng</span>
+          <strong className="tnum">{isAdmin ? (accountOverridesUiEnabled ? 6 : 5) : isLeader ? 4 : 1}</strong>
         </div>
-        <div>
-          <p className="text-[11px] font-medium uppercase tracking-wide text-[#64748b]">Trạng thái cấu hình</p>
-          <p className="mt-0.5 text-sm font-semibold text-[#0f172a]">
+        <div className="zk">
+          <span>Trạng thái cấu hình</span>
+          <strong>
             {operationalDirty || systemDirty || personalDirty ? 'Có thay đổi chưa lưu' : 'Đã đồng bộ'}
-          </p>
+          </strong>
         </div>
-        <div>
-          <p className="text-[11px] font-medium uppercase tracking-wide text-[#64748b]">Quyền chỉnh sửa hệ thống</p>
-          <p className="mt-0.5 text-sm font-semibold text-[#0f172a]">{isAdmin ? 'Admin (Đầy đủ)' : isLeader ? 'Leader (Khóa System)' : 'Member (Cá nhân)'}</p>
+        <div className="zk">
+          <span>Quyền chỉnh sửa hệ thống</span>
+          <strong>{isAdmin ? 'Admin (Đầy đủ)' : isLeader ? 'Leader (Khóa System)' : 'Member (Cá nhân)'}</strong>
         </div>
       </div>
 
       {showMockSwitcher && (
-        <Card className="border-dashed">
-          <CardHeader>
-            <CardTitle className="text-base">{t('developerTools')}</CardTitle>
-            <CardDescription>{t('mockMode')}</CardDescription>
-          </CardHeader>
-          <CardContent>
+        <section className="zp border-dashed">
+          <div>
+            <h3 className="text-base">{t('developerTools')}</h3>
+            <p>{t('mockMode')}</p>
+          </div>
+          <div>
             <label className="text-sm font-medium">
               {t('currentProfile')}
               <Select value={currentUser.id} onValueChange={value => void setCurrentUser(value)}>
@@ -305,8 +303,8 @@ export default function SettingsPage() {
                 </SelectContent>
               </Select>
             </label>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       )}
 
       <Tabs value={activeTab} onValueChange={value => changeTab(value as SettingsTab)} className="min-w-0">
@@ -379,15 +377,15 @@ export default function SettingsPage() {
 
         <TabsContent value="personal" className="mt-3">
           <form onSubmit={savePersonal}>
-            <Card>
-              <CardHeader className="p-4 sm:p-6">
-                <CardTitle className="flex items-center gap-2 text-base">
+            <section className="zp">
+              <div className="p-4 sm:p-6">
+                <h3 className="flex items-center gap-2 text-base">
                   <UserCog className="h-5 w-5 text-indigo-600" />
                   {t('personalSettings')}
-                </CardTitle>
-                <CardDescription>{currentUser.email}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4 p-4 sm:p-6 pt-0">
+                </h3>
+                <p>{currentUser.email}</p>
+              </div>
+              <div className="space-y-4 p-4 sm:p-6 pt-0">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <SettingSelect
                     label={t('language')}
@@ -465,8 +463,8 @@ export default function SettingsPage() {
                   </div>
                 </div>
                 <Actions dirty={personalDirty} saving={savingTab === 'personal'} onReset={() => setPersonal(savedPersonal)} />
-              </CardContent>
-            </Card>
+              </div>
+            </section>
           </form>
         </TabsContent>
 
@@ -480,14 +478,14 @@ export default function SettingsPage() {
                 <Actions dirty={operationalDirty} saving={savingTab === 'team'} onReset={() => setOperational(savedOperational)} />
               </div>
               <div className="grid items-start gap-4 lg:grid-cols-2">
-                <Card>
-                  <CardHeader className="border-b p-4">
-                    <CardTitle className="flex items-center gap-2 text-sm">
+                <section className="zp">
+                  <div className="border-b p-4">
+                    <h3 className="flex items-center gap-2 text-sm">
                       <SlidersHorizontal className="h-4 w-4 text-blue-600" />
                       {t('approvalPreferences')}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4 p-4">
+                    </h3>
+                  </div>
+                  <div className="space-y-4 p-4">
                     <NumberSetting
                       label={`${t('registrationCutoff')} (hours)`}
                       value={operational.registration_cutoff_hours}
@@ -503,16 +501,16 @@ export default function SettingsPage() {
                       checked={operational.auto_lock_filled_shifts}
                       onChange={checked => setOperational(current => current && ({ ...current, auto_lock_filled_shifts: checked }))}
                     />
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="border-b p-4">
-                    <CardTitle className="flex items-center gap-2 text-sm">
+                  </div>
+                </section>
+                <section className="zp">
+                  <div className="border-b p-4">
+                    <h3 className="flex items-center gap-2 text-sm">
                       <UserCog className="h-4 w-4 text-purple-600" />
                       {t('staffingDefaults')}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4 p-4">
+                    </h3>
+                  </div>
+                  <div className="space-y-4 p-4">
                     <div className="grid gap-3 sm:grid-cols-3">
                       <CountInput
                         label={t('host')}
@@ -539,16 +537,16 @@ export default function SettingsPage() {
                       label="Host role binding (read only)"
                       value={operational.strict_host_role_binding === undefined ? t('visionOcrUnavailable') : String(operational.strict_host_role_binding)}
                     />
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="border-b p-4">
-                    <CardTitle className="flex items-center gap-2 text-sm">
+                  </div>
+                </section>
+                <section className="zp">
+                  <div className="border-b p-4">
+                    <h3 className="flex items-center gap-2 text-sm">
                       <ShieldCheck className="h-4 w-4 text-emerald-600" />
                       {t('swapRules')}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3 p-4">
+                    </h3>
+                  </div>
+                  <div className="space-y-3 p-4">
                     <ReadOnlySetting label={t('swapRules')} value={t('visionOcrUnavailable')} />
                     <ReadOnlySetting
                       label="Capacity validation (read only)"
@@ -558,16 +556,16 @@ export default function SettingsPage() {
                       label="Time overlap validation (read only)"
                       value={operational.require_time_overlap_validation === undefined ? t('visionOcrUnavailable') : String(operational.require_time_overlap_validation)}
                     />
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="border-b p-4">
-                    <CardTitle className="flex items-center gap-2 text-sm">
+                  </div>
+                </section>
+                <section className="zp">
+                  <div className="border-b p-4">
+                    <h3 className="flex items-center gap-2 text-sm">
                       <Bell className="h-4 w-4 text-orange-600" />
                       {t('reportReminders')}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3 p-4">
+                    </h3>
+                  </div>
+                  <div className="space-y-3 p-4">
                     <ReadOnlySetting label={t('reportOcrReview')} value={t('visionOcrUnavailable')} />
                     <ReadOnlySetting label={t('reportReminders')} value={t('visionOcrUnavailable')} />
                     <ReadOnlySetting
@@ -575,8 +573,8 @@ export default function SettingsPage() {
                       value={operational.allow_leader_schedule_edit === undefined ? t('visionOcrUnavailable') : String(operational.allow_leader_schedule_edit)}
                     />
                     <ReadOnlySetting label={t('teamNotifications')} value={t('visionOcrUnavailable')} />
-                  </CardContent>
-                </Card>
+                  </div>
+                </section>
               </div>
               <div className="flex justify-end pt-2">
                 <Actions dirty={operationalDirty} saving={savingTab === 'team'} onReset={() => setOperational(savedOperational)} />
@@ -587,15 +585,15 @@ export default function SettingsPage() {
 
         {isAdmin && <TabsContent value="system">
             <form onSubmit={saveSystem}>
-              <Card>
-                <CardHeader className="p-4 sm:p-6">
-                  <CardTitle className="flex items-center gap-2 text-base">
+              <section className="zp">
+                <div className="p-4 sm:p-6">
+                  <h3 className="flex items-center gap-2 text-base">
                     <ShieldCheck className="h-5 w-5 text-blue-600" />
                     {t('systemSettings')}
-                  </CardTitle>
-                  <CardDescription>{t('credentialsSafe')}</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4 p-4 sm:p-6 pt-0">
+                  </h3>
+                  <p>{t('credentialsSafe')}</p>
+                </div>
+                <div className="space-y-4 p-4 sm:p-6 pt-0">
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <ToggleSetting
                       label={t('exportSettings')}
@@ -685,23 +683,23 @@ export default function SettingsPage() {
                     </div>
                   </div>
                   <Actions dirty={systemDirty} saving={savingTab === 'system'} onReset={() => setSystem(savedSystem)} />
-                </CardContent>
-              </Card>
+                </div>
+              </section>
             </form>
             <AgencyProvisioningPanel />
           </TabsContent>}
 
         {isAdmin && <TabsContent value="integrations">
             <form onSubmit={event => void saveSystem(event, 'integrations')}>
-              <Card>
-                <CardHeader className="p-4 sm:p-6">
-                  <CardTitle className="flex items-center gap-2 text-base">
+              <section className="zp">
+                <div className="p-4 sm:p-6">
+                  <h3 className="flex items-center gap-2 text-base">
                     <Plug className="h-5 w-5 text-indigo-600" />
                     {t('integrations')}
-                  </CardTitle>
-                  <CardDescription>{t('credentialsSafe')}</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4 p-4 sm:p-6 pt-0">
+                  </h3>
+                  <p>{t('credentialsSafe')}</p>
+                </div>
+                <div className="space-y-4 p-4 sm:p-6 pt-0">
                   <div className="grid gap-4 sm:grid-cols-3">
                     <ReadOnlySetting
                       label={t('integrationSettings')}
@@ -851,22 +849,22 @@ export default function SettingsPage() {
                   </section>
                   <p className="text-xs text-muted-foreground">{t('integrationSecretsNotice')}</p>
                   <Actions dirty={systemDirty} saving={savingTab === 'integrations'} onReset={() => setSystem(savedSystem)} />
-                </CardContent>
-              </Card>
+                </div>
+              </section>
             </form>
           </TabsContent>}
 
         {isAdmin && <TabsContent value="audit">
             <form onSubmit={event => void saveSystem(event, 'audit')}>
-              <Card>
-                <CardHeader className="p-4 sm:p-6">
-                  <CardTitle className="flex items-center gap-2 text-base">
+              <section className="zp">
+                <div className="p-4 sm:p-6">
+                  <h3 className="flex items-center gap-2 text-base">
                     <Bell className="h-5 w-5 text-indigo-600" />
                     {t('audit')}
-                  </CardTitle>
-                  <CardDescription>{t('auditSettings')}</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4 p-4 sm:p-6 pt-0">
+                  </h3>
+                  <p>{t('auditSettings')}</p>
+                </div>
+                <div className="space-y-4 p-4 sm:p-6 pt-0">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <ToggleSetting
                       label={t('auditEnabled')}
@@ -884,15 +882,15 @@ export default function SettingsPage() {
                     {t('auditMockNotice')}
                   </div>
                   <Actions dirty={systemDirty} saving={savingTab === 'audit'} onReset={() => setSystem(savedSystem)} />
-                </CardContent>
-              </Card>
+                </div>
+              </section>
             </form>
           </TabsContent>}
         {isAdmin && accountOverridesUiEnabled && <TabsContent value="accountPermissions">
           <AccountPermissionOverridesPanel key={currentUser.id} />
         </TabsContent>}
       </Tabs>
-    </PageShell>
+    </div>
   )
 }
 

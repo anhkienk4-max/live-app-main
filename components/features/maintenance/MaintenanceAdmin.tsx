@@ -3,12 +3,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { maintenanceActions, maintenanceIctInput, maintenanceIctTimestamp, maintenanceTime, type MaintenanceAction, type MaintenanceCommand, type MaintenanceNotice, type MaintenanceReceipt } from '@/lib/opsMaintenance'
 import { maintenanceRequest } from './MaintenanceNotices'
-import { V40KpiCard } from '@/components/ui/v40/V40Primitives'
 import { AlertTriangle, CalendarClock, Wrench } from 'lucide-react'
 
 type Window = Pick<MaintenanceNotice, 'id' | 'title' | 'message' | 'starts_at' | 'ends_at' | 'cancelled_at' | 'blocked_actions'> & {
@@ -129,14 +127,26 @@ export function MaintenanceAdmin() {
     {saved && <p role="status" className="text-sm text-emerald-700">{saved}</p>}
     {!data && !error && <p className="text-sm text-muted-foreground">Đang tải cấu hình bảo trì…</p>}
     {data && <>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <V40KpiCard item={{ id: 'mnt-active', label: 'Đang bảo trì', value: data.windows.filter(w => !w.cancelled_at && Date.parse(w.starts_at) <= now && Date.parse(w.ends_at) > now).length, icon: <AlertTriangle className="h-4 w-4" />, iconTone: 'red', caption: 'Cửa sổ đang chặn ghi / cảnh báo' }} />
-        <V40KpiCard item={{ id: 'mnt-scheduled', label: 'Đợt cần theo dõi', value: data.windows.filter(w => !w.cancelled_at && Date.parse(w.starts_at) > now).length, icon: <CalendarClock className="h-4 w-4" />, iconTone: 'amber', caption: 'Đã lên lịch sắp tới' }} />
-        <V40KpiCard item={{ id: 'mnt-total', label: 'Dịch vụ và sao lưu', value: data.windows.length, icon: <Wrench className="h-4 w-4" />, iconTone: 'blue', caption: `${data.brands.length} thương hiệu · ${data.accounts.length} tài khoản` }} />
+      <div className="zkpis grid gap-3 sm:grid-cols-3">
+        <div className="zk">
+          <div className="flex items-center justify-between"><span>Đang bảo trì</span><AlertTriangle className="h-4 w-4 text-red-600" /></div>
+          <strong>{data.windows.filter(w => !w.cancelled_at && Date.parse(w.starts_at) <= now && Date.parse(w.ends_at) > now).length}</strong>
+          <small>Cửa sổ đang chặn ghi / cảnh báo</small>
+        </div>
+        <div className="zk">
+          <div className="flex items-center justify-between"><span>Đợt cần theo dõi</span><CalendarClock className="h-4 w-4 text-amber-600" /></div>
+          <strong>{data.windows.filter(w => !w.cancelled_at && Date.parse(w.starts_at) > now).length}</strong>
+          <small>Đã lên lịch sắp tới</small>
+        </div>
+        <div className="zk">
+          <div className="flex items-center justify-between"><span>Dịch vụ và sao lưu</span><Wrench className="h-4 w-4 text-blue-600" /></div>
+          <strong>{data.windows.length}</strong>
+          <small>{`${data.brands.length} thương hiệu · ${data.accounts.length} tài khoản`}</small>
+        </div>
       </div>
-      <Card className="v40-card">
-        <CardHeader><CardTitle className="text-base">Lên lịch bảo trì</CardTitle></CardHeader>
-        <CardContent>
+      <section className="zp v40-card">
+        <div><h3 className="text-base">Lên lịch bảo trì</h3></div>
+        <div>
           <form onSubmit={create} className="grid gap-4">
             <label className={labelClass}>Tiêu đề<Input required name="title" maxLength={150} /></label>
             <label className={labelClass}>Nội dung popup<Textarea required name="message" maxLength={2000} /></label>
@@ -177,11 +187,11 @@ export function MaintenanceAdmin() {
             </fieldset>
             <Button type="submit" disabled={pending} className="w-fit">Lưu lịch bảo trì</Button>
           </form>
-        </CardContent>
-      </Card>
-      <Card className="v40-card">
-        <CardHeader><CardTitle className="text-base">Các đợt bảo trì</CardTitle></CardHeader>
-        <CardContent className="space-y-3">
+        </div>
+      </section>
+      <section className="zp v40-card">
+        <div><h3 className="text-base">Các đợt bảo trì</h3></div>
+        <div className="space-y-3">
           {data.windows.length === 0 && <p className="text-sm text-muted-foreground">Chưa có đợt bảo trì.</p>}
           {data.windows.map(window => <div key={window.id} className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-sm">
             <div><div className="font-medium">{window.title}</div><div className="text-xs text-muted-foreground">{timestamp(window.starts_at)} – {timestamp(window.ends_at)} ICT</div></div>
@@ -190,11 +200,11 @@ export function MaintenanceAdmin() {
               <Button size="sm" variant="outline" onClick={() => { setDetail(null); setCurrent({ id: window.id, page: 0 }) }}>Biên nhận và ngoại lệ</Button>
             </div>
           </div>)}
-        </CardContent>
-      </Card>
-      {selected && current && <Card>
-        <CardHeader><CardTitle className="text-base">{selected.title}</CardTitle></CardHeader>
-        <CardContent className="space-y-4">
+        </div>
+      </section>
+      {selected && current && <section className="zp">
+        <div><h3 className="text-base">{selected.title}</h3></div>
+        <div className="space-y-4">
           <div className="space-y-1 text-sm">
             <p className="whitespace-pre-wrap break-words">{selected.message}</p>
             <p className="text-xs text-muted-foreground">
@@ -260,8 +270,8 @@ export function MaintenanceAdmin() {
               </form>}
             </>}
           </>}
-        </CardContent>
-      </Card>}
+        </div>
+      </section>}
     </>}
   </section>
 }

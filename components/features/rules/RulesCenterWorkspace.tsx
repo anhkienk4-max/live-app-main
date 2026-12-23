@@ -4,10 +4,8 @@ import * as React from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { BookOpenCheck, CheckCircle2, ExternalLink, Filter, History, Lock, ShieldCheck } from 'lucide-react'
-import { PageHeader, PageHeaderContent, PageShell } from '@/components/ui/archetypes'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -248,37 +246,37 @@ export function RulesCenterWorkspace() {
 
   if (userLoading) {
     return (
-      <PageShell archetype="configuration">
+      <div className="z r36 long-exempt12 space-y-4">
         <p className="text-sm text-muted-foreground">{language === 'vi' ? 'Đang tải Trung tâm Quy tắc vận hành…' : 'Loading Operations Rule Center…'}</p>
-      </PageShell>
+      </div>
     )
   }
 
   if (!canAccess) {
     return (
-      <PageShell archetype="configuration">
-        <Card data-testid="rules-restricted-banner" className="border-amber-200 bg-amber-50/40">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+      <div className="z r36 long-exempt12 space-y-4">
+        <section data-testid="rules-restricted-banner" className="zp border-amber-200 bg-amber-50/40">
+          <div>
+            <h3 className="flex items-center gap-2 text-base">
               <Lock className="h-4 w-4 text-amber-700" />
               {language === 'vi' ? 'Quyền truy cập bị giới hạn' : 'Restricted Access'}
-            </CardTitle>
-            <CardDescription>
+            </h3>
+            <p>
               {language === 'vi'
                 ? 'Trung tâm Quy tắc vận hành dành cho Admin và Leader quản lý phạm vi được cấp. Thành viên có thể xem nội quy phòng live tham chiếu tại Phiếu lương.'
                 : 'Operations Rule Center requires Admin or Leader access. Members can view reference room policies under Personal Payslip.'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
             <Link href="/payroll?tab=personal" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
               {language === 'vi' ? 'Mở Phiếu lương & Nội quy' : 'Open Personal Payslip'}
             </Link>
             <Link href="/" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
               {language === 'vi' ? 'Quay lại Tổng quan' : 'Return to Dashboard'}
             </Link>
-          </CardContent>
-        </Card>
-      </PageShell>
+          </div>
+        </section>
+      </div>
     )
   }
 
@@ -295,54 +293,52 @@ export function RulesCenterWorkspace() {
   }
 
   return (
-    <PageShell archetype="configuration" data-testid="rules-center-workspace">
-      <PageHeader>
-        <PageHeaderContent>
-          <div className="flex items-center gap-2">
+    <div className="z r36 long-exempt12 space-y-4" data-testid="rules-center-workspace">
+      <div className="zhead">
+        <div>
+          <h1 className="flex items-center gap-2">
             <BookOpenCheck className="h-5 w-5 text-blue-600" />
-            <h1 className="text-xl font-semibold tracking-tight md:text-2xl">
-              {language === 'vi' ? 'Trung tâm Quy tắc vận hành' : 'Operations Rule Center'}
-            </h1>
-          </div>
-          <p className="text-sm text-muted-foreground">
+            {language === 'vi' ? 'Trung tâm Quy tắc vận hành' : 'Operations Rule Center'}
+          </h1>
+          <p className="text-xs text-[#64748b]">
             {language === 'vi'
               ? 'Đối chiếu 71 quy tắc QT-01..QT-71 giữa thiết lập máy chủ được thực thi và hướng dẫn tham chiếu theo phạm vi.'
               : 'Reconcile all 71 rules (QT-01..QT-71) between server-enforced settings and scoped operational guidance.'}
           </p>
-        </PageHeaderContent>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href="/settings?tab=system" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+        </div>
+        <div className="zactions flex-wrap">
+          <Link href="/settings?tab=system" className="zb inline-flex items-center no-underline">
             <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
             {language === 'vi' ? 'Cài đặt hệ thống' : 'System Settings'}
           </Link>
-          <Link href="/resources" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+          <Link href="/resources" className="zb inline-flex items-center no-underline">
             {language === 'vi' ? 'Điều phối Studio' : 'Studio Coordinator'}
           </Link>
-          <Link href="/notifications" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+          <Link href="/notifications" className="zb inline-flex items-center no-underline">
             {language === 'vi' ? 'Thông báo' : 'Notifications'}
           </Link>
           {isAdmin && (
             <>
-              <Link href="/audit" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              <Link href="/audit" className="zb inline-flex items-center no-underline">
                 {language === 'vi' ? 'Kiểm toán' : 'Audit Log'}
               </Link>
-              <Link href="/maintenance" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              <Link href="/maintenance" className="zb inline-flex items-center no-underline">
                 {language === 'vi' ? 'Bảo trì hệ thống' : 'Maintenance'}
               </Link>
             </>
           )}
         </div>
-      </PageHeader>
+      </div>
 
       {loadError && (
-        <Card className="mb-4 border-red-200 bg-red-50/40">
-          <CardContent className="flex items-center justify-between gap-3 py-3 text-sm text-red-800">
+        <section className="zp mb-4 border-red-200 bg-red-50/40">
+          <div className="flex items-center justify-between gap-3 py-3 text-sm text-red-800">
             <span>{language === 'vi' ? `Không tải được dữ liệu quy tắc: ${loadError}` : `Failed loading rules: ${loadError}`}</span>
             <Button size="sm" variant="outline" onClick={() => void loadRules()}>
               {language === 'vi' ? 'Thử lại' : 'Retry'}
             </Button>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       )}
 
       <Tabs value={activeTab} onValueChange={(v) => setTab(v as RulesTab)} className="space-y-4">
@@ -358,8 +354,8 @@ export function RulesCenterWorkspace() {
         </div>
 
         <TabsContent value="catalog" className="space-y-4">
-          <Card className="v40-card">
-            <CardContent className="grid gap-3 pt-4 md:grid-cols-4">
+          <section className="zp v40-card">
+            <div className="grid gap-3 pt-4 md:grid-cols-4">
               <Input
                 data-testid="rules-search-input"
                 value={search}
@@ -394,18 +390,18 @@ export function RulesCenterWorkspace() {
                   <SelectItem value="unclassified">{language === 'vi' ? REVIEW_BADGE.unclassified.vi : REVIEW_BADGE.unclassified.en}</SelectItem>
                 </SelectContent>
               </Select>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
           <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
-            <Card className="h-fit">
-              <CardHeader className="pb-2">
-                <CardTitle className="flex items-center justify-between text-sm">
+            <section className="zp h-fit">
+              <div className="pb-2">
+                <h3 className="flex items-center justify-between text-sm">
                   <span>{language === 'vi' ? 'Danh mục quy tắc' : 'Rule Entries'}</span>
                   <span className="text-xs font-normal text-muted-foreground">{filteredRules.length} / {OPS_RULE_CATALOG.length}</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="max-h-[580px] space-y-1.5 overflow-y-auto pr-2">
+                </h3>
+              </div>
+              <div className="max-h-[580px] space-y-1.5 overflow-y-auto pr-2">
                 {filteredRules.map((rule) => {
                   const st = reviewByRuleId.get(rule.id)?.review_state ?? 'unclassified'
                   const selected = rule.id === selectedRule?.id
@@ -435,13 +431,13 @@ export function RulesCenterWorkspace() {
                     {language === 'vi' ? 'Không có quy tắc nào khớp bộ lọc.' : 'No rules match current filters.'}
                   </p>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
             {selectedRule && (
               <div className="space-y-4">
-                <Card data-testid="rule-detail-panel">
-                  <CardHeader>
+                <section className="zp" data-testid="rule-detail-panel">
+                  <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <Badge variant="outline" className="font-mono">{selectedRule.id}</Badge>
                       <div className="flex flex-wrap gap-1.5">
@@ -454,12 +450,12 @@ export function RulesCenterWorkspace() {
                         </Link>
                       </div>
                     </div>
-                    <CardTitle className="pt-1 text-lg">{language === 'vi' ? selectedRule.title : selectedRule.titleEn}</CardTitle>
-                    <CardDescription className="leading-6 text-slate-700">
+                    <h3 className="pt-1 text-lg">{language === 'vi' ? selectedRule.title : selectedRule.titleEn}</h3>
+                    <p className="leading-6 text-slate-700">
                       {language === 'vi' ? selectedRule.body : selectedRule.bodyEn}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4 border-t pt-4">
+                    </p>
+                  </div>
+                  <div className="space-y-4 border-t pt-4">
                     <div className="grid gap-3 md:grid-cols-[200px_1fr]">
                       <div>
                         <label className="mb-1 block text-xs font-medium text-slate-700">
@@ -516,21 +512,21 @@ export function RulesCenterWorkspace() {
                         {language === 'vi' ? 'Lưu đối chiếu' : 'Save review'}
                       </Button>
                     </div>
-                  </CardContent>
-                </Card>
+                  </div>
+                </section>
 
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-sm">
+                <section className="zp">
+                  <div>
+                    <h3 className="text-sm">
                       {language === 'vi' ? 'Đề xuất hướng dẫn theo phạm vi (không tự thay rule máy chủ)' : 'Scoped Guidance Proposals (non-authoritative reference)'}
-                    </CardTitle>
-                    <CardDescription>
+                    </h3>
+                    <p>
                       {language === 'vi'
                         ? 'Leader đề xuất cho Brand được cấp quyền; Admin phê duyệt chính thức. Các quy tắc thực thi trên máy chủ phải chỉnh qua Cài đặt hệ thống.'
                         : 'Leaders propose within assigned brands; Admins approve. Server-enforced controls are edited under System Settings.'}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
+                    </p>
+                  </div>
+                  <div className="space-y-3">
                     <div className="grid gap-3 md:grid-cols-2">
                       <Input
                         value={guidanceTitle}
@@ -633,24 +629,24 @@ export function RulesCenterWorkspace() {
                         ))}
                       </div>
                     )}
-                  </CardContent>
-                </Card>
+                  </div>
+                </section>
               </div>
             )}
           </div>
         </TabsContent>
 
         <TabsContent value="attendance" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">{language === 'vi' ? 'Quy tắc chấm công đang thực thi trên máy chủ' : 'Authoritative Attendance Rules'}</CardTitle>
-              <CardDescription>
+          <section className="zp">
+            <div>
+              <h3 className="text-base">{language === 'vi' ? 'Quy tắc chấm công đang thực thi trên máy chủ' : 'Authoritative Attendance Rules'}</h3>
+              <p>
                 {language === 'vi'
                   ? 'Các thông số khóa/chặn và phân quyền thực thi tại PostgreSQL / API; không chỉnh trực tiếp tại đây nếu thuộc Cài đặt hệ thống.'
                   : 'Operational limits enforced in PostgreSQL & API.'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-3 md:grid-cols-3 text-sm">
+              </p>
+            </div>
+            <div className="grid gap-3 md:grid-cols-3 text-sm">
               <div className="rounded-md border p-3">
                 <div className="text-xs text-muted-foreground">{language === 'vi' ? 'Cửa sổ Check-in / Check-out' : 'Check-in / Check-out window'}</div>
                 <div className="mt-1 font-semibold">T − 120 phút … T_end + 120 phút (ICT)</div>
@@ -663,38 +659,38 @@ export function RulesCenterWorkspace() {
                 <div className="text-xs text-muted-foreground">{language === 'vi' ? 'Kiểm tra chồng giờ' : 'Overlap validation'}</div>
                 <div className="mt-1 font-semibold">{data?.operationalSettings?.require_time_overlap_validation === false ? 'Tắt' : 'Bật (bắt buộc)'}</div>
               </div>
-            </CardContent>
-            <CardContent className="flex flex-wrap gap-2 pt-0">
+            </div>
+            <div className="flex flex-wrap gap-2 pt-0">
               <Link href="/calendar?tab=attendance" className={buttonVariants({ variant: 'outline', size: 'sm' })}>{language === 'vi' ? 'Mở Chấm công' : 'Open Attendance'}</Link>
               <Link href="/payroll?tab=personal" className={buttonVariants({ variant: 'outline', size: 'sm' })}>{language === 'vi' ? 'Nội quy phòng livestream' : 'Livestream Room Rulebook'}</Link>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
 
         <TabsContent value="sources" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">{language === 'vi' ? 'Nguồn lịch & Tài nguyên vận hành thực tế' : 'Schedule Sources & Operational Storage'}</CardTitle>
-              <CardDescription>
+          <section className="zp">
+            <div>
+              <h3 className="text-base">{language === 'vi' ? 'Nguồn lịch & Tài nguyên vận hành thực tế' : 'Schedule Sources & Operational Storage'}</h3>
+              <p>
                 {language === 'vi'
                   ? 'Truy cập trực tiếp luồng Import lịch từ Excel/Google Sheets đã xác minh và Kho đăng ký tài nguyên.'
                   : 'Connect directly to verified Schedule Import and Storage Resource Registry.'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-2">
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
               <Link href="/calendar?tab=import" className={buttonVariants({ size: 'sm' })}>{language === 'vi' ? 'Mở Nhập lịch' : 'Open Schedule Import'}</Link>
               <Link href="/calendar?tab=history" className={buttonVariants({ variant: 'outline', size: 'sm' })}>{language === 'vi' ? 'Lịch sử Import' : 'Import History'}</Link>
               <Link href="/storage/resources" className={buttonVariants({ variant: 'outline', size: 'sm' })}>{language === 'vi' ? 'Danh bạ tài nguyên Drive' : 'Resource Registry'}</Link>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
 
         <TabsContent value="records" className="space-y-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <section className="zp">
+            <div className="flex flex-row items-center justify-between gap-2">
               <div>
-                <CardTitle className="text-base">{language === 'vi' ? 'Danh sách đề xuất hướng dẫn theo phạm vi' : 'Scoped Guidance Proposals'}</CardTitle>
-                <CardDescription>{language === 'vi' ? 'Theo dõi trạng thái chờ duyệt / đã duyệt / từ chối / thay thế.' : 'Track pending/approved/rejected/superseded guidance.'}</CardDescription>
+                <h3 className="text-base">{language === 'vi' ? 'Danh sách đề xuất hướng dẫn theo phạm vi' : 'Scoped Guidance Proposals'}</h3>
+                <p>{language === 'vi' ? 'Theo dõi trạng thái chờ duyệt / đã duyệt / từ chối / thay thế.' : 'Track pending/approved/rejected/superseded guidance.'}</p>
               </div>
               <div className="w-44">
                 <Select value={recordStatusFilter} onValueChange={(v) => setRecordStatusFilter(v as 'all' | RuleGuidanceStatus)}>
@@ -708,8 +704,8 @@ export function RulesCenterWorkspace() {
                   </SelectContent>
                 </Select>
               </div>
-            </CardHeader>
-            <CardContent className="space-y-2">
+            </div>
+            <div className="space-y-2">
               {(data?.guidance ?? [])
                 .filter((g) => recordStatusFilter === 'all' || g.status === recordStatusFilter)
                 .map((g) => (
@@ -742,19 +738,19 @@ export function RulesCenterWorkspace() {
                   </div>
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
 
         <TabsContent value="versions" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
+          <section className="zp">
+            <div>
+              <h3 className="flex items-center gap-2 text-base">
                 <History className="h-4 w-4 text-slate-600" />
                 {language === 'vi' ? 'Nhật ký phiên bản Quy tắc vận hành' : 'Rule Center Version Log'}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
+              </h3>
+            </div>
+            <div className="space-y-2">
               {(data?.events ?? []).map((e) => (
                 <div key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2.5 text-xs">
                   <div>
@@ -784,19 +780,19 @@ export function RulesCenterWorkspace() {
                   </div>
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
 
         <TabsContent value="analysis" className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Đã đối chiếu (mapped)</div><div className="mt-1 text-2xl font-bold text-emerald-700">{reviewCounts.mapped} / 71</div></CardContent></Card>
-            <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Cần xác minh (review)</div><div className="mt-1 text-2xl font-bold text-amber-700">{reviewCounts.review}</div></CardContent></Card>
-            <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Cần bổ sung (gap)</div><div className="mt-1 text-2xl font-bold text-red-700">{reviewCounts.gap}</div></CardContent></Card>
-            <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Chưa phân loại</div><div className="mt-1 text-2xl font-bold text-slate-700">{reviewCounts.unclassified}</div></CardContent></Card>
+          <div className="zkpis grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="zk"><span>Đã đối chiếu (mapped)</span><strong className="text-emerald-700">{reviewCounts.mapped} / 71</strong></div>
+            <div className="zk"><span>Cần xác minh (review)</span><strong className="text-amber-700">{reviewCounts.review}</strong></div>
+            <div className="zk"><span>Cần bổ sung (gap)</span><strong className="text-red-700">{reviewCounts.gap}</strong></div>
+            <div className="zk"><span>Chưa phân loại</span><strong>{reviewCounts.unclassified}</strong></div>
           </div>
         </TabsContent>
       </Tabs>
-    </PageShell>
+    </div>
   )
 }
