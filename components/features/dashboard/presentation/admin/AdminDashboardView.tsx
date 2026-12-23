@@ -1,16 +1,18 @@
 import React from 'react'
-import { OpsMobileHome } from '../OpsMobileHome'
 import {
   Radio, Users, Calendar, FileText, ShieldAlert, AlertTriangle,
-  Clock, CheckCircle, Eye, TrendingUp, TrendingDown, ArrowUpRight,
+  Clock, CheckCircle, ArrowUpRight, Layers, Activity, ChevronLeft, ChevronRight, RefreshCw, SlidersHorizontal,
 } from 'lucide-react'
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
+import { OpsMobileHome } from '../OpsMobileHome'
 import type { DashboardRecentItem } from '@/lib/ui/dashboard-recent-items'
 import { BrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { V40PageHeader, V40KpiCard, V40Panel, V40PillToggle, type V40KpiItem } from '@/components/ui/v40/V40Primitives'
+import { V40OperationalTimeline, type V40TimelineShiftItem } from '@/components/ui/v40/V40OperationalTimeline'
 import type { Shift } from '@/lib/types/database.types'
 
-// View-Model
-
+// Preserved View-Model exports
 export type LiveHealthStatus = 'good' | 'warning' | 'critical' | 'unknown'
 export type StatusColor = 'green' | 'orange' | 'red' | 'slate'
 
@@ -104,6 +106,45 @@ export interface ActivityLogEntry {
   time: string
 }
 
+export interface V40StudioTodaySummary {
+  totalTodayShifts: number
+  roomedShifts: number
+  unroomedShifts: number
+  conflictPairs: number
+}
+
+export interface V40HealthMetricRow {
+  id: string
+  label: string
+  pct: number | null
+}
+
+export interface V40BrandPerformanceRow {
+  brandId: string
+  brandName: string
+  brandLogoUrl?: string
+  brandColor?: string
+  shiftCount: number
+  completionPct: number | null
+}
+
+export interface V40TrendPoint {
+  date: string
+  label: string
+  planned: number
+  liveOrDone: number
+}
+
+export interface V40PeriodActivityRow {
+  shift: Shift
+  label: string
+  brandName: string
+  platformName: string
+  statusLabel: string
+  statusTone: 'blue' | 'amber' | 'red' | 'green' | 'slate'
+  readinessPct: number | null
+}
+
 export interface AdminDashboardViewModel {
   liveCount: number
   todaysShiftsCount: number
@@ -128,376 +169,118 @@ export interface AdminDashboardViewModel {
   dashboardFeatureLinks?: React.ReactNode
   userName?: string
   onSelectShift?: (shift: Shift) => void
+  // V40 enriched operational view fields (all backed by real data)
+  periodShiftCount?: number
+  startingSoonCount?: number
+  completedCount?: number
+  confirmedGmvVnd?: number | null
+  periodLabel?: string
+  activePreset?: 'today' | '7d' | '30d' | 'custom'
+  onSelectPreset?: (preset: 'today' | '7d' | '30d') => void
+  onStepDate?: (deltaDays: number) => void
+  onRefresh?: () => void
+  onToggleFilters?: () => void
+  activeFilterCount?: number
+  filterPanel?: React.ReactNode
+  studioSummary?: V40StudioTodaySummary | null
+  timelineItems?: V40TimelineShiftItem[]
+  healthMetrics?: V40HealthMetricRow[]
+  staffingStatusCounts?: { checkedIn: number | null; upcoming: number | null; unverified: number | null; absent: number | null }
+  brandPerformanceRows?: V40BrandPerformanceRow[]
+  trendSeries?: V40TrendPoint[]
+  periodActivities?: V40PeriodActivityRow[]
+  kpiSparklines?: { shifts: number[]; completed: number[]; missing: number[] }
 }
 
-// Sub-components
-
-interface KpiCardProps { icon: React.ReactNode; iconBg: string; title: string; value: string; subtitle: string; href?: string }
-function KpiCard({ icon, iconBg, title, value, subtitle, href }: KpiCardProps) {
-  const card = (
-    <div className={`bg-white rounded-[12px] border border-slate-200 shadow-sm p-5 flex flex-col justify-center ${href ? 'hover:border-amber-400 hover:shadow-md transition-all cursor-pointer' : ''}`}>
-      <div className="flex items-center gap-4 mb-3">
-        <div className={`w-[48px] h-[48px] rounded-xl flex items-center justify-center shrink-0 ${iconBg}`}>{icon}</div>
-        <div className="flex flex-col justify-center">
-          <span className="text-[12px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">{title}</span>
-          <span className="text-[32px] font-bold text-slate-900 leading-[1] tracking-tight">{value}</span>
-        </div>
-      </div>
-      <span className="text-[13px] text-slate-500 font-medium">{subtitle}</span>
-    </div>
-  )
-  if (href) {
-    return (
-      <a href={href} className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded-[12px]">
-        {card}
-      </a>
-    )
-  }
-  return card
+function formatVnd(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
+  return `${Math.round(value).toLocaleString('vi-VN')} ₫`
 }
 
-function OverviewMetricCard({ metric }: { metric: ApplicationOverviewMetric }) {
-  return <a href={metric.href} className="block rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-blue-300 hover:bg-blue-50/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
-    <span className="block text-xs font-medium text-slate-500">{metric.label}</span>
-    <span className="mt-2 block text-2xl font-semibold text-slate-900">{metric.value === null ? '—' : metric.value.toLocaleString()}</span>
-  </a>
-}
-
-interface AttentionRowProps { severity: AttentionItem['severity']; title: string; context: string; time: string; action: string; href?: string }
-function AttentionRow({ severity, title, context, time, action, href }: AttentionRowProps) {
-  const map: Record<AttentionItem['severity'], { icon: React.ReactNode; bg: string; border: string }> = {
-    critical: { icon: <ShieldAlert className="w-5 h-5 text-red-600" />, bg: 'bg-red-50', border: 'border-red-100' },
-    high:     { icon: <AlertTriangle className="w-5 h-5 text-orange-500" />, bg: 'bg-orange-50', border: 'border-orange-100' },
-    medium:   { icon: <Clock className="w-5 h-5 text-amber-500" />, bg: 'bg-amber-50', border: 'border-amber-100' },
-    low:      { icon: <CheckCircle className="w-5 h-5 text-blue-500" />, bg: 'bg-blue-50', border: 'border-blue-100' },
-  }
-  const s = map[severity]
+function AttentionRow({ severity, title, context, time, action, href }: AttentionItem) {
+  const tone =
+    severity === 'critical'
+      ? 'border-[#fecdd3] bg-[#fff1f2]/60 text-[#be123c]'
+      : severity === 'high'
+      ? 'border-[#fed7aa] bg-[#fff7ed]/60 text-[#c2410c]'
+      : 'border-[#e2e8f0] bg-white text-[#334155]'
   return (
-    <div className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 rounded-lg border hover:border-slate-300 hover:bg-slate-50 transition-colors ${severity === 'critical' ? 'bg-red-50/30 border-red-100' : 'border-transparent'}`}>
-      <div className="flex items-center gap-4">
-        <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 border ${s.bg} ${s.border}`}>{s.icon}</div>
-        <div className="flex flex-col">
-          <span className="text-[14px] font-bold text-slate-900 leading-snug mb-0.5">{title}</span>
-          <span className="text-[13px] text-slate-600 leading-snug">{context}</span>
-        </div>
+    <a
+      href={href ?? '/data-quality'}
+      className={`flex items-center justify-between gap-2.5 rounded-[7px] border px-3 py-2 text-[12.5px] transition-colors hover:border-[#93c5fd] ${tone}`}
+    >
+      <div className="min-w-0 flex-1">
+        <div className="truncate font-semibold text-[#0f172a]">{title}</div>
+        <div className="truncate text-[11.5px] text-[#64748b]">{context}</div>
       </div>
-      <div className="flex items-center gap-5">
-        <span className={`text-[12px] font-bold whitespace-nowrap ${severity === 'critical' ? 'text-red-500' : 'text-slate-500'}`}>{time}</span>
-        <a href={href ?? '/data-quality'} className={`inline-flex min-h-11 items-center px-4 py-1.5 border hover:bg-slate-50 text-[12px] font-bold rounded-md shadow-sm shrink-0 transition-colors ${severity === 'critical' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-white border-slate-300 text-slate-700'}`}>{action}</a>
-      </div>
-    </div>
+      <span className="shrink-0 rounded bg-white px-2 py-0.5 text-[11px] font-bold border border-[#d6e0ec] text-[#1d4ed8]">
+        {time || action} ›
+      </span>
+    </a>
   )
 }
-
-interface LiveItemProps { brand: string; brandId: string; brandLogoUrl?: string; brandColor?: string; platform: string; duration: string | null; viewers: string | null; health: LiveHealthStatus }
-function LiveItem({ brand, brandId, brandLogoUrl, brandColor, platform, duration, viewers, health }: LiveItemProps) {
-  const dot: Record<LiveHealthStatus, string> = {
-    good:    'bg-emerald-500 border-emerald-600',
-    warning: 'bg-amber-500 border-amber-600',
-    critical:'bg-red-500 border-red-600',
-    unknown: 'bg-slate-400 border-slate-500',
-  }
-  return (
-    <div className="flex items-center justify-between p-3.5 border border-slate-200 rounded-lg bg-white shadow-sm hover:border-slate-300 hover:shadow-md transition-all" style={shiftBrandStyle(brandId, { color: brandColor })} data-shift-brand={brandId}>
-      <div className="flex items-center gap-4">
-        <BrandLogo brandId={brandId} brandName={brand} logoUrl={brandLogoUrl} size={48} className="shadow-inner" />
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <span className="text-[14px] font-bold text-slate-900">{brand}</span>
-            <span className="text-[11px] font-semibold text-slate-400 uppercase">{platform}</span>
-          </div>
-          <div className="flex items-center gap-3 text-[12px] font-semibold">
-            <span className="text-red-600 flex items-center gap-1.5 bg-red-50 px-1.5 py-0.5 rounded border border-red-100">
-              <span className="w-1.5 h-1.5 rounded-full bg-red-600 animate-pulse"></span> LIVE {duration ?? ''}
-            </span>
-            <span className="text-slate-600 flex items-center gap-1"><Eye className="w-3.5 h-3.5 text-slate-400" /> {viewers ?? '—'}</span>
-          </div>
-        </div>
-      </div>
-      <div className={`w-2.5 h-2.5 rounded-full shadow-sm border ${dot[health]}`} title={health}></div>
-    </div>
-  )
-}
-
-interface OperationRowProps { brand: string; brandId: string; brandLogoUrl?: string; brandColor?: string; shiftTime: string; platform: string; status: string; statusColor: StatusColor; metrics: string; manager: string }
-function OperationRowItem({ brand, brandId, brandLogoUrl, brandColor, shiftTime, platform, status, statusColor, metrics, manager }: OperationRowProps) {
-  const pill: Record<StatusColor, string> = {
-    green:  'bg-emerald-50 text-emerald-700 border-emerald-200',
-    red:    'bg-red-50 text-red-700 border-red-200',
-    orange: 'bg-amber-50 text-amber-700 border-amber-200',
-    slate:  'bg-slate-50 text-slate-700 border-slate-200',
-  }
-  return (
-    <tr className="hover:bg-slate-50 transition-colors" style={shiftBrandStyle(brandId, { color: brandColor })} data-shift-brand={brandId}>
-      <td className="px-5 py-3.5 text-[13px] font-bold text-slate-900 whitespace-nowrap"><span className="inline-flex items-center gap-2"><BrandLogo brandId={brandId} brandName={brand} logoUrl={brandLogoUrl} size={24} className="rounded" />{brand}</span></td>
-      <td className="px-5 py-3.5 text-[13px] font-medium text-slate-700 whitespace-nowrap">{shiftTime}</td>
-      <td className="px-5 py-3.5 text-[13px] text-slate-600 whitespace-nowrap">{platform}</td>
-      <td className="px-5 py-3.5 whitespace-nowrap">
-        <span className={`inline-flex items-center px-2.5 py-0.5 text-[11px] font-bold rounded-md border ${pill[statusColor]}`}>
-          {statusColor === 'red' && <span className="w-1.5 h-1.5 rounded-full bg-red-600 animate-pulse mr-1.5"></span>}
-          {status}
-        </span>
-      </td>
-      <td className="px-5 py-3.5 text-[13px] font-bold text-slate-900 whitespace-nowrap">{metrics}</td>
-      <td className="px-5 py-3.5 text-[13px] font-medium text-slate-700">{manager}</td>
-    </tr>
-  )
-}
-
-interface PerfMetricProps { title: string; value: string; change: string; positive: boolean; icon: React.ReactNode }
-function PerfMetric({ title, value, change, positive, icon }: PerfMetricProps) {
-  return (
-    <div className="flex flex-col">
-      <span className="text-[13px] font-semibold text-slate-500 mb-1">{title}</span>
-      <span className="text-[26px] font-bold text-slate-900 tracking-tight leading-none mb-2">{value}</span>
-      <div className="flex items-center gap-1.5 text-[12px] font-bold">
-        {icon}
-        <span className={positive ? 'text-emerald-600' : 'text-red-500'}>{change}</span>
-        <span className="font-medium text-slate-400">vs hôm qua</span>
-      </div>
-    </div>
-  )
-}
-
-interface ActLogRowProps { iconName: ActivityLogEntry['iconName']; iconBg: string; title: string; user: string; time: string }
-function ActLogRow({ iconName, iconBg, title, user, time }: ActLogRowProps) {
-  const icons: Record<ActivityLogEntry['iconName'], React.ReactNode> = {
-    check: <CheckCircle className="w-4 h-4 text-emerald-600" />,
-    alert: <AlertTriangle className="w-4 h-4 text-amber-500" />,
-    user:  <Users className="w-4 h-4 text-blue-500" />,
-    file:  <FileText className="w-4 h-4 text-purple-500" />,
-  }
-  return (
-    <div className="flex items-center justify-between px-4 py-3.5 hover:bg-slate-50 transition-colors rounded-lg">
-      <div className="flex items-start gap-4">
-        <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 border border-slate-100 ${iconBg} mt-0.5 shadow-sm`}>{icons[iconName]}</div>
-        <div className="flex flex-col gap-0.5">
-          <span className="text-[13px] font-bold text-slate-900 leading-tight">{title}</span>
-          <div className="flex items-center gap-2">
-            <span className="text-[12px] font-semibold text-indigo-600">{user}</span>
-            <span className="text-[12px] text-slate-300">·</span>
-            <span className="text-[12px] text-slate-500 font-medium">{time}</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// Upcoming Shifts Rich Operational Cards (G1.4)
-function UpcomingShiftsSection({
-  title,
-  href,
-  items,
-  empty,
-  t,
-  onSelectShift,
-}: {
-  title: string
-  href: string
-  items: (UpcomingShiftItem | DashboardLinkedItem)[]
-  empty: string
-  t: (key: string) => string
-  onSelectShift?: (shift: Shift) => void
-}) {
-  return (
-    <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm flex flex-col" aria-label={title}>
-      <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 bg-slate-50/50">
-        <div className="flex items-center gap-2">
-          <Calendar className="size-4 text-blue-600" aria-hidden="true" />
-          <h2 className="truncate text-sm font-bold text-slate-900">{title}</h2>
-          {items.length > 0 && (
-            <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
-              {items.length}
-            </span>
-          )}
-        </div>
-        <a
-          href={href}
-          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded px-2 text-xs font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-        >
-          {t('viewAll')} <ArrowUpRight className="size-3.5" aria-hidden="true" />
-        </a>
-      </header>
-
-      <div className="p-3 space-y-2.5 flex-1">
-        {items.length ? (
-          items.slice(0, 5).map(item => {
-            const shiftItem = item as UpcomingShiftItem
-            const shift = shiftItem.shift
-            const brandName = shiftItem.brandName || item.title.split('·')[0]?.trim() || 'Brand'
-            const brandId = item.brandId || shift?.brand_id || ''
-            const platformName = shiftItem.platformName || item.title.split('·')[1]?.trim() || 'Livestream'
-            const platformLower = platformName.toLowerCase()
-            const isTikTok = platformLower.includes('tiktok')
-            const isShopee = platformLower.includes('shopee')
-            const platformBadgeClass = isTikTok
-              ? 'bg-slate-900 text-cyan-300 border-slate-800'
-              : isShopee
-              ? 'bg-orange-50 text-orange-700 border-orange-200'
-              : 'bg-slate-100 text-slate-700 border-slate-200'
-
-            const isMissingStaff = shiftItem.isMissingStaff ?? (!shift?.host_id || !shift?.support_id)
-            const shortageLabel = shiftItem.shortageLabel || (
-              !shift?.host_id && !shift?.support_id
-                ? 'Thiếu Host & Trợ'
-                : !shift?.host_id
-                ? 'Thiếu Host'
-                : !shift?.support_id
-                ? 'Thiếu Trợ'
-                : 'Đủ nhân sự'
-            )
-
-            const formattedDate = shiftItem.formattedDate || (shiftItem.isToday ? 'Hôm nay' : shift?.date || '')
-            const timeWindow = shiftItem.timeWindow || (shift ? `${shift.start_time} – ${shift.end_time}` : item.description)
-
-            const handleClick = () => {
-              if (shift && onSelectShift) {
-                onSelectShift(shift)
-              } else if (item.href) {
-                window.location.href = item.href
-              }
-            }
-
-            return (
-              <div
-                key={item.id}
-                role="button"
-                tabIndex={0}
-                onClick={handleClick}
-                style={shiftBrandStyle(brandId, { color: shiftItem.brandColor })}
-                data-shift-brand={brandId}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    handleClick()
-                  }
-                }}
-                className="group relative flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 shadow-xs transition-all hover:border-blue-400 hover:shadow-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-              >
-                {/* Header: Brand Logo + Brand Name + Platform Badge + Shortage Indicator */}
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <BrandLogo
-                      brandId={brandId}
-                      brandName={brandName}
-                      logoUrl={shiftItem.brandLogoUrl}
-                      size={32}
-                      className="rounded-md shadow-xs shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <h3 className="truncate text-sm font-bold text-slate-900 group-hover:text-blue-700 transition-colors">
-                        {brandName}
-                      </h3>
-                      <span className={`inline-block mt-0.5 rounded px-1.5 py-0.2 text-[10px] font-bold uppercase tracking-wider border ${platformBadgeClass}`}>
-                        {platformName}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="shrink-0">
-                    {isMissingStaff ? (
-                      <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold border ${
-                        shiftItem.isMissingHost ? 'bg-red-50 text-red-700 border-red-200' : 'bg-amber-50 text-amber-700 border-amber-200'
-                      }`}>
-                        <AlertTriangle className="size-3" aria-hidden="true" />
-                        {shortageLabel}
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 border border-emerald-200">
-                        <CheckCircle className="size-3" aria-hidden="true" />
-                        Đủ nhân sự
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Date & Time Window */}
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 bg-slate-50 rounded-md px-2.5 py-1.5 border border-slate-100">
-                  <Clock className="size-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-                  <span>
-                    <strong className={shiftItem.isToday ? 'text-blue-700' : 'text-slate-800'}>
-                      {formattedDate}
-                    </strong>
-                    {' · '}
-                    {timeWindow}
-                  </span>
-                </div>
-
-                {/* Staffing: Host & Support Avatars & Names */}
-                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100 text-xs">
-                  {/* Host Slot */}
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0">
-                      Host:
-                    </span>
-                    {shiftItem.hostName ? (
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <Avatar size="sm" className="size-5 shrink-0 border border-slate-200">
-                          {shiftItem.hostAvatarUrl && !shiftItem.hostName.includes(',') && <AvatarImage src={shiftItem.hostAvatarUrl} alt={shiftItem.hostName} />}
-                          <AvatarFallback className="text-[10px] bg-blue-100 text-blue-700 font-bold">
-                            {shiftItem.hostName.includes(',') ? `${shiftItem.hostName.split(',').length}H` : shiftItem.hostName.charAt(0).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                        <span className="truncate text-xs font-medium text-slate-800" title={shiftItem.hostName}>
-                          {shiftItem.hostName}
-                        </span>
-                      </div>
-                    ) : (
-                      <span className="inline-flex items-center gap-0.5 rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-600 border border-red-100">
-                        Chưa phân công
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Support Slot */}
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0">
-                      Trợ:
-                    </span>
-                    {shiftItem.supportName ? (
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <Avatar size="sm" className="size-5 shrink-0 border border-slate-200">
-                          {shiftItem.supportAvatarUrl && !shiftItem.supportName.includes(',') && <AvatarImage src={shiftItem.supportAvatarUrl} alt={shiftItem.supportName} />}
-                          <AvatarFallback className="text-[10px] bg-purple-100 text-purple-700 font-bold">
-                            {shiftItem.supportName.includes(',') ? `${shiftItem.supportName.split(',').length}T` : shiftItem.supportName.charAt(0).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                        <span className="truncate text-xs font-medium text-slate-800" title={shiftItem.supportName}>
-                          {shiftItem.supportName}
-                        </span>
-                      </div>
-                    ) : (
-                      <span className="inline-flex items-center gap-0.5 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 border border-amber-100">
-                        Chưa phân công
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )
-          })
-        ) : (
-          <div className="p-6 text-center text-sm text-slate-500">
-            <p>{empty}</p>
-          </div>
-        )}
-      </div>
-    </section>
-  )
-}
-
-// Main export
 
 export function AdminDashboardView({
-  liveCount, todaysShiftsCount, missingStaffCount, pendingCount,
-  dqAttention, liveShifts, todaysOperations, performance, activityLog, userName, t, applicationOverview, recentItems,
-  upcomingShifts, latestReports, latestBrands, showUpcomingShifts, showLatestReports, showLatestBrands,
-  latestReportsUnavailable, latestBrandsUnavailable, dashboardFeatureLinks, onSelectShift,
+  liveCount,
+  todaysShiftsCount,
+  missingStaffCount,
+  pendingCount,
+  dqAttention,
+  liveShifts,
+  todaysOperations,
+  activityLog,
+  userName,
+  t,
+  applicationOverview,
+  recentItems,
+  upcomingShifts,
+  latestReports,
+  latestBrands,
+  showUpcomingShifts,
+  showLatestReports,
+  showLatestBrands,
+  latestReportsUnavailable,
+  latestBrandsUnavailable,
+  dashboardFeatureLinks,
+  onSelectShift,
+  periodShiftCount,
+  startingSoonCount,
+  completedCount,
+  confirmedGmvVnd,
+  periodLabel,
+  activePreset = '30d',
+  onSelectPreset,
+  onStepDate,
+  onRefresh,
+  onToggleFilters,
+  activeFilterCount = 0,
+  filterPanel,
+  studioSummary,
+  timelineItems = [],
+  healthMetrics = [],
+  staffingStatusCounts,
+  brandPerformanceRows = [],
+  trendSeries = [],
+  periodActivities = [],
+  kpiSparklines,
 }: AdminDashboardViewModel) {
+  const [trendWindow, setTrendWindow] = React.useState<'7' | '30'>('7')
+  const [brandSortAsc, setBrandSortAsc] = React.useState(false)
+  const [customizeOpen, setCustomizeOpen] = React.useState(false)
+  const [hiddenBlocks, setHiddenBlocks] = React.useState<string[]>([])
+
+  const toggleBlock = (id: string) => {
+    setHiddenBlocks(cur => cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id])
+  }
+
   const currentShift = todaysOperations[0]
   const mobileAttention = [
     ...(pendingCount !== null && pendingCount > 0 ? [{
-      key: 'pending-registration', title: pendingCount + ' đăng ký ca chờ xử lý', description: 'Mở danh sách đăng ký để xem xét', href: '/staffing?tab=registration', level: 'warning' as const,
+      key: 'pending-registration',
+      title: `${pendingCount} đăng ký ca chờ xử lý`,
+      description: 'Mở danh sách đăng ký để xem xét',
+      href: '/staffing?tab=registration',
+      level: 'warning' as const,
     }] : []),
     ...dqAttention.map(item => ({
       key: item.key,
@@ -507,193 +290,592 @@ export function AdminDashboardView({
       level: item.severity === 'critical' ? 'critical' as const : 'warning' as const,
     })),
   ]
+
+  const displayedBrandRows = React.useMemo(() => {
+    const sorted = [...brandPerformanceRows].sort((a, b) =>
+      brandSortAsc ? a.shiftCount - b.shiftCount : b.shiftCount - a.shiftCount
+    )
+    return sorted.slice(0, 7)
+  }, [brandPerformanceRows, brandSortAsc])
+
+  const displayedTrend = React.useMemo(() => {
+    const count = trendWindow === '7' ? 7 : 30
+    return trendSeries.slice(-count)
+  }, [trendSeries, trendWindow])
+
+  const kpis: V40KpiItem[] = [
+    {
+      id: 'shifts-period',
+      label: 'Ca trong kỳ',
+      value: periodShiftCount ?? todaysShiftsCount,
+      delta: `${todaysShiftsCount} ca hôm nay`,
+      deltaTone: 'neutral',
+      icon: <Calendar className="h-4 w-4" />,
+      iconTone: 'blue',
+      sparkline: kpiSparklines?.shifts,
+      href: '/shifts',
+    },
+    {
+      id: 'live-now',
+      label: t('liveNow'),
+      value: liveCount,
+      delta: t('activeSessions'),
+      deltaTone: liveCount > 0 ? 'negative' : 'neutral',
+      icon: <Radio className="h-4 w-4" />,
+      iconTone: 'red',
+      href: '/live',
+    },
+    {
+      id: 'starting-soon',
+      label: 'Sắp bắt đầu',
+      value: startingSoonCount ?? 0,
+      delta: 'Theo ngưỡng lịch',
+      deltaTone: 'neutral',
+      icon: <Clock className="h-4 w-4" />,
+      iconTone: 'purple',
+      href: '/calendar',
+    },
+    {
+      id: 'missing-staff',
+      label: t('missingStaff'),
+      value: missingStaffCount !== null ? missingStaffCount : '—',
+      delta: missingStaffCount && missingStaffCount > 0 ? 'Cần điều phối' : 'Theo phân công thực tế',
+      deltaTone: missingStaffCount && missingStaffCount > 0 ? 'warning' : 'neutral',
+      icon: <Users className="h-4 w-4" />,
+      iconTone: 'amber',
+      sparkline: kpiSparklines?.missing,
+      href: '/staffing',
+    },
+    {
+      id: 'pending-review',
+      label: t('pendingRegistrations'),
+      value: pendingCount !== null ? pendingCount : '—',
+      delta: 'Ca / đăng ký cần duyệt',
+      deltaTone: pendingCount && pendingCount > 0 ? 'warning' : 'neutral',
+      icon: <FileText className="h-4 w-4" />,
+      iconTone: 'amber',
+      href: '/staffing?tab=registration',
+    },
+    {
+      id: 'completed',
+      label: 'Hoàn thành',
+      value: completedCount ?? 0,
+      delta: 'Ca đã kết thúc kỳ chọn',
+      deltaTone: 'positive',
+      icon: <CheckCircle className="h-4 w-4" />,
+      iconTone: 'green',
+      sparkline: kpiSparklines?.completed,
+      href: '/reports',
+    },
+  ]
+
   return (
     <>
-    <OpsMobileHome
-      role="admin" userName={userName} shiftCount={todaysShiftsCount}
-      liveCount={liveShifts.length} pendingCount={pendingCount} attention={mobileAttention}
-      overview={{ title: t('appWideOverview'), subtitle: t('appWideOverviewSubtitle'), metrics: applicationOverview }}
-      summaries={[
-        ...(showUpcomingShifts ? [{ key: 'upcoming', title: t('upcomingShifts'), href: '/calendar?calendar_view=list', items: upcomingShifts, empty: t('noUpcomingShifts') }] : []),
-        ...(showLatestReports ? [{ key: 'reports', title: t('latestReports'), href: '/reports', items: latestReports, empty: t('noLatestReports'), unavailable: latestReportsUnavailable ? t('dashboardDataUnavailable') : null }] : []),
-        ...(showLatestBrands ? [{ key: 'brands', title: t('latestBrands'), href: '/brands', items: latestBrands, empty: t('noLatestBrands'), unavailable: latestBrandsUnavailable ? t('dashboardDataUnavailable') : null }] : []),
-      ]}
-      shift={currentShift ? { key: currentShift.brand + currentShift.shiftTime, brand: currentShift.brand, brandId: currentShift.brandId, brandLogoUrl: currentShift.brandLogoUrl, brandColor: currentShift.brandColor, platform: currentShift.platform, time: currentShift.shiftTime, status: currentShift.status } : null}
-    />
-    <div className="hidden min-w-0 flex-col gap-6 p-4 md:flex sm:p-8">
-      <div className="flex flex-col gap-1 mb-1">
-        <h1 className="text-[26px] font-bold tracking-tight text-slate-900 leading-tight">{t('dashboardTitle')}</h1>
-        <p className="text-[14px] text-slate-500 font-medium">{t('applicationDashboardSubtitle')}</p>
-      </div>
-      {dashboardFeatureLinks}
+      <OpsMobileHome
+        role="admin"
+        userName={userName}
+        shiftCount={todaysShiftsCount}
+        liveCount={liveShifts.length}
+        pendingCount={pendingCount}
+        attention={mobileAttention}
+        overview={{ title: t('appWideOverview'), subtitle: t('appWideOverviewSubtitle'), metrics: applicationOverview }}
+        summaries={[
+          ...(showUpcomingShifts ? [{ key: 'upcoming', title: t('upcomingShifts'), href: '/calendar?calendar_view=list', items: upcomingShifts, empty: t('noUpcomingShifts') }] : []),
+          ...(showLatestReports ? [{ key: 'reports', title: t('latestReports'), href: '/reports', items: latestReports, empty: t('noLatestReports'), unavailable: latestReportsUnavailable ? t('dashboardDataUnavailable') : null }] : []),
+          ...(showLatestBrands ? [{ key: 'brands', title: t('latestBrands'), href: '/brands', items: latestBrands, empty: t('noLatestBrands'), unavailable: latestBrandsUnavailable ? t('dashboardDataUnavailable') : null }] : []),
+        ]}
+        shift={currentShift ? { key: currentShift.brand + currentShift.shiftTime, brand: currentShift.brand, brandId: currentShift.brandId, brandLogoUrl: currentShift.brandLogoUrl, brandColor: currentShift.brandColor, platform: currentShift.platform, time: currentShift.shiftTime, status: currentShift.status } : null}
+      />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
-        <KpiCard icon={<Radio className="w-5 h-5 text-red-600" />} iconBg="bg-red-50" title={t('liveNow')} value={liveCount.toString()} subtitle={t('activeSessions')} href="/live" />
-        <KpiCard icon={<Calendar className="w-5 h-5 text-blue-600" />} iconBg="bg-blue-50" title={t('shiftsToday')} value={todaysShiftsCount.toString()} subtitle={t('scheduledToday')} href="/calendar?calendar_view=list&calendar_time=today" />
-        <KpiCard icon={<Users className="w-5 h-5 text-amber-500" />} iconBg="bg-amber-50" title={t('staffingGap')} value={missingStaffCount !== null ? missingStaffCount.toString() : '—'} subtitle={t('needsResolution')} href="/staffing?gap=missing" />
-        <KpiCard icon={<FileText className="w-5 h-5 text-purple-600" />} iconBg="bg-purple-50" title={t('pendingRegistrations')} value={pendingCount !== null ? pendingCount.toString() : '—'} subtitle={t('needsReview')} href="/staffing?tab=registration" />
-      </div>
+      <div className="hidden min-w-0 flex-col gap-3 md:flex">
+        <V40PageHeader
+          title={t('dashboardTitle')}
+          subtitle={
+            <>
+              <span>Toàn hệ thống</span>
+              {periodLabel && <span>· {periodLabel}</span>}
+              <span className="inline-flex items-center gap-1 rounded-[5px] border border-[#dbe4ee] bg-white px-2 py-0.5 text-[11.5px] font-medium text-[#334155]">
+                <Clock className="h-3 w-3 text-[#2563eb]" /> ICT · Asia/Ho_Chi_Minh
+              </span>
+            </>
+          }
+          actions={
+            <>
+              <a href="/brands" className="inline-flex h-9 items-center rounded-[7px] border border-[#d6e0ec] bg-white px-3 text-[12.5px] font-semibold text-[#0f172a] hover:border-[#93c5fd]">
+                Thương hiệu
+              </a>
+              <span className="inline-flex h-9 items-center rounded-[7px] border border-[#d6e0ec] bg-white px-3 text-[12.5px] font-semibold text-[#0f172a] tnum">
+                GMV · {formatVnd(confirmedGmvVnd)}
+              </span>
+              <button
+                type="button"
+                onClick={() => setCustomizeOpen(v => !v)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-[7px] border border-[#d6e0ec] bg-white px-3 text-[12.5px] font-semibold text-[#0f172a] hover:border-[#93c5fd]"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" /> Tùy chỉnh
+              </button>
+              <a href="/live" className="inline-flex h-9 items-center gap-1.5 rounded-[7px] border border-[#d6e0ec] bg-white px-3 text-[12.5px] font-semibold text-[#0f172a] hover:border-[#93c5fd]">
+                <Radio className="h-3.5 w-3.5 text-[#e11d48]" /> Giám sát
+              </a>
+              <a href="/calendar" className="inline-flex h-9 items-center gap-1.5 rounded-[7px] bg-[#2563eb] px-3 text-[12.5px] font-semibold text-white hover:bg-[#1d4ed8]">
+                <Calendar className="h-3.5 w-3.5" /> Xem lịch
+              </a>
+              <a href="/resources" className="inline-flex h-9 items-center gap-1.5 rounded-[7px] border border-[#d6e0ec] bg-white px-3 text-[12.5px] font-semibold text-[#0f172a] hover:border-[#93c5fd]">
+                <Layers className="h-3.5 w-3.5 text-[#2563eb]" /> Điều phối Studio
+              </a>
+            </>
+          }
+          v26Ribbon={
+            <>
+              <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                <span className="rounded bg-[#eff6ff] px-2 py-0.5 text-[11px] font-bold text-[#1d4ed8]">V26</span>
+                <a href="/shifts" className="inline-flex items-center gap-1 font-medium text-[#334155] hover:text-[#1d4ed8]">
+                  <Activity className="h-3.5 w-3.5 text-[#2563eb]" /> Dự báo & Giờ vàng
+                </a>
+                <a href="/data-quality" className="inline-flex items-center gap-1 font-medium text-[#334155] hover:text-[#1d4ed8]">
+                  <AlertTriangle className="h-3.5 w-3.5 text-[#d97706]" /> Ưu tiên ({dqAttention.length})
+                </a>
+                <a href="/reports" className="inline-flex items-center gap-1 font-medium text-[#334155] hover:text-[#1d4ed8]">
+                  <FileText className="h-3.5 w-3.5 text-[#059669]" /> Báo cáo nhanh
+                </a>
+              </div>
+              <div className="text-[12px] text-[#64748b]">{t('applicationDashboardSubtitle')}</div>
+            </>
+          }
+        />
 
-      <section aria-labelledby="app-wide-overview-title" className="space-y-3">
-        <div>
-          <h2 id="app-wide-overview-title" className="text-base font-bold text-slate-900">{t('appWideOverview')}</h2>
-          <p className="mt-1 text-sm text-slate-500">{t('appWideOverviewSubtitle')}</p>
-        </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-          {applicationOverview.map(metric => <OverviewMetricCard key={metric.key} metric={metric} />)}
-        </div>
-      </section>
-
-      {(showUpcomingShifts || showLatestReports || showLatestBrands) && <section aria-label={t('dashboardOperationalSummaries')} className="grid min-w-0 gap-3 lg:grid-cols-3">
-        {showUpcomingShifts && (
-          <UpcomingShiftsSection
-            title={t('upcomingShifts')}
-            href="/calendar?calendar_view=list"
-            items={upcomingShifts}
-            empty={t('noUpcomingShifts')}
-            t={t}
-            onSelectShift={onSelectShift}
-          />
-        )}
-        {showLatestReports && <DashboardLinkedList title={t('latestReports')} href="/reports" items={latestReports} empty={t('noLatestReports')} unavailable={latestReportsUnavailable ? t('dashboardDataUnavailable') : null} t={t} />}
-        {showLatestBrands && <DashboardLinkedList title={t('latestBrands')} href="/brands" items={latestBrands} empty={t('noLatestBrands')} unavailable={latestBrandsUnavailable ? t('dashboardDataUnavailable') : null} t={t} />}
-      </section>}
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:gap-6">
-        <div className="min-w-0 xl:col-span-8 flex flex-col">
-          <h2 className="text-[16px] font-bold text-slate-900 mb-3">{t('attentionRequired')}</h2>
-          <div className="bg-white rounded-[12px] border border-slate-200 shadow-sm flex flex-col flex-1 p-2">
-            <div className="flex flex-col divide-y divide-slate-50 flex-1 justify-center">
-              {dqAttention.length > 0 ? dqAttention.slice(0, 6).map((item) => (
-                <AttentionRow key={item.key} severity={item.severity} title={item.title} context={item.context} time={item.time} action={item.action} href={item.href} />
-              )) : (
-                <div className="text-center py-8 text-sm text-slate-500">Không có mục cần chú ý</div>
-              )}
-            </div>
+        {/* Customize strip */}
+        {customizeOpen && (
+          <div className="v40-card flex flex-wrap items-center gap-2 p-2.5 text-[12px]">
+            <span className="font-semibold text-[#334155]">Hiển thị khối:</span>
+            {[
+              ['timeline', 'Lịch vận hành'],
+              ['health', 'Sức khỏe & Nhân sự'],
+              ['totals', 'Tổng quan ứng dụng'],
+              ['summaries', 'Ca sắp tới / Báo cáo / Thương hiệu'],
+              ['trend', 'Xu hướng vận hành'],
+              ['activity', 'Hoạt động & Nhật ký'],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => toggleBlock(id)}
+                className={`rounded border px-2 py-1 font-medium ${!hiddenBlocks.includes(id) ? 'border-blue-300 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-500'}`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-        </div>
-        <div className="min-w-0 xl:col-span-4 flex flex-col">
-          <h2 className="text-[16px] font-bold text-slate-900 mb-3">{t('liveNow')}</h2>
-          <div className="flex flex-col gap-3 flex-1">
-            {liveShifts.length > 0 ? liveShifts.slice(0, 6).map((item, i) => (
-              <LiveItem key={i} brand={item.brand} brandId={item.brandId} brandLogoUrl={item.brandLogoUrl} brandColor={item.brandColor} platform={item.platform} duration={item.duration} viewers={item.viewers} health={item.health} />
-            )) : (
-              <div className="bg-white rounded-[12px] border border-slate-200 shadow-sm p-4 text-center text-sm text-slate-500 flex-1 flex items-center justify-center">Không có ca đang live</div>
+        )}
+
+        {/* Studio hôm nay banner */}
+        {studioSummary && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[9px] border border-[#bfdbfe] bg-[#eff6ff]/70 px-3.5 py-2 text-[12.5px]">
+            <div className="flex flex-wrap items-center gap-2">
+              <strong className="text-[#1e3a8a]">Studio hôm nay</strong>
+              <span className="rounded bg-white px-2 py-0.5 font-semibold text-[#1d4ed8] border border-[#dbeafe] tnum">
+                {studioSummary.roomedShifts}/{studioSummary.totalTodayShifts} ca đã có phòng
+              </span>
+              <span className="rounded bg-[#fffbeb] px-2 py-0.5 font-semibold text-[#b45309] border border-[#fde68a] tnum">
+                {studioSummary.unroomedShifts} chưa phòng
+              </span>
+              <span className={`rounded px-2 py-0.5 font-semibold border tnum ${studioSummary.conflictPairs > 0 ? 'bg-[#fff1f2] text-[#be123c] border-[#fecdd3]' : 'bg-white text-[#059669] border-[#a7f3d0]'}`}>
+                {studioSummary.conflictPairs} cặp trùng
+              </span>
+            </div>
+            <a href="/resources" className="inline-flex h-7 items-center rounded-[6px] border border-[#d6e0ec] bg-white px-2.5 text-[12px] font-semibold text-[#0f172a] hover:border-[#2563eb]">
+              Điều phối
+            </a>
+          </div>
+        )}
+
+        {/* Shared role navigation links + Date/Filter Toolbar */}
+        {dashboardFeatureLinks}
+
+        <div className="v40-card flex flex-wrap items-center justify-between gap-2 p-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onStepDate && (
+              <button type="button" onClick={() => onStepDate(-1)} aria-label="Kỳ trước" className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#d6e0ec] bg-white text-[#334155] hover:bg-slate-50">
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+            )}
+            <button type="button" onClick={() => onSelectPreset?.('today')} className="inline-flex h-8 items-center rounded-[6px] border border-[#d6e0ec] bg-white px-2.5 text-[12.5px] font-semibold text-[#0f172a] hover:bg-slate-50">
+              Hôm nay
+            </button>
+            {onStepDate && (
+              <button type="button" onClick={() => onStepDate(1)} aria-label="Kỳ sau" className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#d6e0ec] bg-white text-[#334155] hover:bg-slate-50">
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            )}
+            {onSelectPreset && (
+              <V40PillToggle<'today' | '7d' | '30d'>
+                size="xs"
+                value={activePreset === 'custom' ? '30d' : activePreset}
+                onChange={(v) => onSelectPreset(v)}
+                options={[
+                  { id: 'today', label: 'Ngày' },
+                  { id: '7d', label: '7 ngày' },
+                  { id: '30d', label: '30 ngày' },
+                ]}
+              />
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onToggleFilters && (
+              <button type="button" onClick={onToggleFilters} className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[#d6e0ec] bg-white px-2.5 text-[12.5px] font-medium text-[#334155] hover:bg-slate-50">
+                <SlidersHorizontal className="h-3.5 w-3.5" /> Bộ lọc{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+              </button>
+            )}
+            {onRefresh && (
+              <button type="button" onClick={onRefresh} className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[#d6e0ec] bg-white px-2.5 text-[12.5px] font-medium text-[#334155] hover:bg-slate-50">
+                <RefreshCw className="h-3.5 w-3.5" /> Làm mới
+              </button>
             )}
           </div>
         </div>
-      </div>
 
-      <section aria-labelledby="dashboard-latest-items-title" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 id="dashboard-latest-items-title" className="text-[16px] font-bold text-slate-900">{t('latestDashboardItems')}</h2>
-            <p className="mt-1 text-sm text-slate-500">{t('latestDashboardItemsSubtitle')}</p>
+        {filterPanel}
+
+        {/* 6 KPI Cards */}
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          {kpis.map(item => <V40KpiCard key={item.id} item={item} />)}
+        </div>
+
+        {/* Operations Timeline + Attention/Live Side Rail */}
+        {!hiddenBlocks.includes('timeline') && (
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+            <V40OperationalTimeline
+              title={`Lịch vận hành · ${periodLabel || 'Hôm nay'}`}
+              items={timelineItems}
+              onSelectShift={onSelectShift}
+            />
+            <div className="flex flex-col gap-3 min-w-0">
+              <V40Panel
+                title={t('attentionRequired')}
+                rightSlot={<a href="/data-quality" className="text-[12px] font-semibold text-[#2563eb] hover:underline">Công việc ›</a>}
+              >
+                <div className="flex flex-col gap-2">
+                  {dqAttention.length > 0 ? dqAttention.slice(0, 5).map(item => (
+                    <AttentionRow
+                      key={item.key}
+                      severity={item.severity}
+                      title={item.title}
+                      context={item.context}
+                      time={item.time}
+                      action={item.action}
+                      href={item.href}
+                    />
+                  )) : (
+                    <p className="py-4 text-center text-[12.5px] text-[#64748b]">Không có mục cần chú ý</p>
+                  )}
+                </div>
+              </V40Panel>
+
+              <V40Panel
+                title={t('liveNow')}
+                rightSlot={<a href="/live" className="text-[12px] font-semibold text-[#2563eb] hover:underline">Xem {liveShifts.length} ca</a>}
+              >
+                <div className="flex flex-col gap-2">
+                  {liveShifts.length > 0 ? liveShifts.slice(0, 4).map((item, idx) => (
+                    <a
+                      key={idx}
+                      href="/live"
+                      style={shiftBrandStyle(item.brandId, { color: item.brandColor })}
+                      className="flex items-center justify-between gap-2 rounded-[7px] border border-[#e2e8f0] px-2.5 py-2 hover:border-[#93c5fd]"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <BrandLogo brandId={item.brandId} brandName={item.brand} logoUrl={item.brandLogoUrl} size={24} />
+                        <div className="min-w-0">
+                          <div className="truncate text-[12.5px] font-semibold text-[#0f172a]">{item.brand}</div>
+                          <div className="truncate text-[11px] text-[#64748b]">{item.platform}</div>
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded bg-[#fff1f2] px-1.5 py-0.5 text-[11px] font-bold text-[#be123c] tnum">
+                        {item.duration ?? 'LIVE'}
+                      </span>
+                    </a>
+                  )) : (
+                    <p className="py-4 text-center text-[12.5px] text-[#64748b]">Không có ca đang live</p>
+                  )}
+                </div>
+              </V40Panel>
+            </div>
           </div>
-          <a href="/audit" className="inline-flex min-h-11 items-center gap-1 rounded-md px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
-            {t('viewAll')} <ArrowUpRight className="size-4" aria-hidden="true" />
-          </a>
-        </div>
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          {recentItems.length > 0 ? (
-            <ul className="divide-y divide-slate-100">
-              {recentItems.slice(0, 5).map(item => (
-                <li key={`${item.kind}:${item.id}`}>
-                  <a href={item.href} className="flex min-h-[64px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600 sm:px-5">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-slate-900">{item.title}</span>
-                      <span className="mt-1 block truncate text-xs text-slate-500">{item.description}</span>
-                    </span>
-                    <span className="inline-flex shrink-0 items-center gap-2 text-xs font-medium text-slate-500">
-                      <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time>
-                      <span className="inline-flex items-center gap-1 font-semibold text-blue-700">{t('openFeature')} <ArrowUpRight className="size-3.5" aria-hidden="true" /></span>
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="px-4 py-8 text-center text-sm text-slate-500">{t('noLatestDashboardItems')}</p>
-          )}
-        </div>
-      </section>
+        )}
 
-      <div className="flex flex-col">
-        <h2 className="text-[16px] font-bold text-slate-900 mb-3">{t('todaysOperationsTitle')}</h2>
-        <div role="region" aria-label={t('todaysOperationsTitle')} tabIndex={0} className="bg-white rounded-[12px] border border-slate-200 shadow-sm min-w-0 overflow-x-auto">
-          {todaysOperations.length > 0 ? (
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/80">
-                  <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider">Brand</th>
-                  <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider">Thời gian</th>
-                  <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider">Platform</th>
-              <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider">Trạng thái</th>
-                  <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider">Chỉ số</th>
-                  <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider">Quản lý</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-50">
-                {todaysOperations.slice(0, 6).map((op, i) => (
-                  <OperationRowItem key={i} brand={op.brand} brandId={op.brandId} brandLogoUrl={op.brandLogoUrl} brandColor={op.brandColor} shiftTime={op.shiftTime} platform={op.platform} status={op.status} statusColor={op.statusColor} metrics={op.metrics} manager={op.manager} />
+        {/* Operational Health & Workforce Status */}
+        {!hiddenBlocks.includes('health') && (
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            <V40Panel title="Sức khỏe vận hành" rightSlot={<span className="text-[12px] text-[#64748b] tnum">{periodLabel}</span>}>
+              <div className="space-y-3">
+                {healthMetrics.map(m => (
+                  <div key={m.id} className="grid grid-cols-[120px_minmax(0,1fr)_48px] items-center gap-3 text-[12.5px]">
+                    <span className="font-medium text-[#334155] truncate">{m.label}</span>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#e7eef6]">
+                      <div
+                        className="h-full rounded-full bg-[#16a34a]"
+                        style={{ width: `${Math.min(100, Math.max(0, m.pct ?? 0))}%` }}
+                      />
+                    </div>
+                    <span className="text-right font-bold text-[#0f172a] tnum">{m.pct !== null ? `${m.pct}%` : '—'}</span>
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          ) : (
-            <div className="p-8 text-center text-sm text-slate-500">{t('noTodayOperations')}</div>
-          )}
-        </div>
-      </div>
+              </div>
+            </V40Panel>
 
-      {(performance !== null || activityLog !== null) && <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:gap-6 pb-6">
-        {performance !== null && <div className={`min-w-0 flex flex-col ${activityLog !== null ? 'xl:col-span-5' : 'xl:col-span-12'}`}>
-          <h2 className="text-[16px] font-bold text-slate-900 mb-3">{t('performanceTitle')}</h2>
-          <div className="bg-white rounded-[12px] border border-slate-200 shadow-sm p-5 flex-1">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <PerfMetric title={t('viewers')} value={performance.viewers} change={performance.viewersChange} positive={performance.viewersChangePositive} icon={performance.viewersChangePositive ? <TrendingUp className="w-3.5 h-3.5 text-emerald-500" /> : <TrendingDown className="w-3.5 h-3.5 text-red-500" />} />
-              <PerfMetric title={t('revenue')} value={performance.revenue} change={performance.revenueChange} positive={performance.revenueChangePositive} icon={performance.revenueChangePositive ? <TrendingUp className="w-3.5 h-3.5 text-emerald-500" /> : <TrendingDown className="w-3.5 h-3.5 text-red-500" />} />
-              <PerfMetric title={t('conversion')} value={performance.conversionRate} change={performance.conversionChange} positive={performance.conversionChangePositive} icon={performance.conversionChangePositive ? <TrendingUp className="w-3.5 h-3.5 text-emerald-500" /> : <TrendingDown className="w-3.5 h-3.5 text-red-500" />} />
-            </div>
+            <V40Panel title="Tình hình nhân sự" rightSlot={<span className="text-[12px] text-[#64748b]">Theo phân công thực tế</span>}>
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {[
+                  { label: 'Đã phân công', val: staffingStatusCounts?.checkedIn },
+                  { label: 'Sắp vào ca', val: staffingStatusCounts?.upcoming },
+                  { label: 'Chờ xác nhận', val: staffingStatusCounts?.unverified },
+                  { label: 'Thiếu / chưa đủ', val: staffingStatusCounts?.absent },
+                ].map(tile => (
+                  <div key={tile.label} className="rounded-[7px] border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
+                    <div className="text-[18px] font-bold text-[#0f172a] tnum">{tile.val !== null && tile.val !== undefined ? tile.val : '—'}</div>
+                    <div className="mt-0.5 text-[11.5px] font-medium text-[#475569]">{tile.label}</div>
+                  </div>
+                ))}
+              </div>
+            </V40Panel>
           </div>
-        </div>}
-        {activityLog !== null && <div className={`min-w-0 flex flex-col ${performance !== null ? 'xl:col-span-7' : 'xl:col-span-12'}`}>
-          <h2 className="text-[16px] font-bold text-slate-900 mb-3">{t('activityLogTitle')}</h2>
-          <div className="bg-white rounded-[12px] border border-slate-200 shadow-sm flex flex-col flex-1 p-2">
-            <div className="flex flex-col divide-y divide-slate-50 flex-1 justify-center">
-              {activityLog.length > 0 ? activityLog.slice(0, 6).map((log, i) => (
-                <ActLogRow key={i} iconName={log.iconName} iconBg={log.iconBg} title={log.title} user={log.user} time={log.time} />
-              )) : (
-                <div className="text-center py-8 text-sm text-slate-500">{t('noRecentActivity')}</div>
+        )}
+
+        {/* App-wide Overview (6 horizontal stats) */}
+        {!hiddenBlocks.includes('totals') && (
+          <V40Panel
+            title={t('appWideOverview')}
+            subtitle={t('appWideOverviewSubtitle')}
+            rightSlot={<span className="text-[12px] text-[#64748b]">{periodLabel} · Toàn hệ thống</span>}
+          >
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              {applicationOverview.map(metric => (
+                <a
+                  key={metric.key}
+                  href={metric.href}
+                  className="rounded-[7px] border border-[#e2e8f0] bg-[#fbfdff] p-3 transition-colors hover:border-[#93c5fd] hover:bg-[#f0f7ff]"
+                >
+                  <div className="truncate text-[11.5px] font-medium text-[#475569]">{metric.label}</div>
+                  <div className="mt-1 text-[20px] font-bold text-[#0f172a] tnum">
+                    {metric.value === null ? '—' : metric.value.toLocaleString()}
+                  </div>
+                </a>
+              ))}
+            </div>
+          </V40Panel>
+        )}
+
+        {/* 3-Column Summary Row */}
+        {!hiddenBlocks.includes('summaries') && (showUpcomingShifts || showLatestReports || showLatestBrands) && (
+          <section aria-label={t('dashboardOperationalSummaries')} className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+            {showUpcomingShifts && (
+              <V40Panel
+                title={t('upcomingShifts')}
+                rightSlot={<a href="/calendar?calendar_view=list" className="text-[12px] font-semibold text-[#2563eb] hover:underline">{t('viewAll')}</a>}
+                bodyClassName="p-0"
+              >
+                <div className="divide-y divide-[#f1f5f9]">
+                  {upcomingShifts.length > 0 ? upcomingShifts.slice(0, 5).map(item => {
+                    const u = item as UpcomingShiftItem
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        disabled={!u.shift || !onSelectShift}
+                        onClick={() => u.shift && onSelectShift?.(u.shift)}
+                        className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-[#f8fafc]"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <BrandLogo brandId={item.brandId ?? item.title} brandName={u.brandName ?? item.title} logoUrl={item.brandLogoUrl} size={24} />
+                          <div className="min-w-0">
+                            <div className="truncate text-[12.5px] font-semibold text-[#0f172a]">{u.brandName || item.title}</div>
+                            <div className="truncate text-[11px] text-[#64748b] tnum">{u.formattedDate} · {u.timeWindow || item.description}</div>
+                          </div>
+                        </div>
+                        <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold ${u.isMissingStaff ? 'bg-[#fff7ed] text-[#c2410c]' : 'bg-[#ecfdf5] text-[#059669]'}`}>
+                          {u.isMissingStaff ? (u.shortageLabel || 'Thiếu') : 'Đủ'}
+                        </span>
+                      </button>
+                    )
+                  }) : (
+                    <p className="p-4 text-center text-[12.5px] text-[#64748b]">{t('noUpcomingShifts')}</p>
+                  )}
+                </div>
+              </V40Panel>
+            )}
+
+            {showLatestReports && (
+              <V40Panel
+                title={t('latestReports')}
+                rightSlot={<a href="/reports" className="text-[12px] font-semibold text-[#2563eb] hover:underline">{t('viewAll')}</a>}
+                bodyClassName="p-0"
+              >
+                <div className="divide-y divide-[#f1f5f9]">
+                  {latestReportsUnavailable ? (
+                    <p className="p-4 text-center text-[12.5px] text-[#64748b]">{t('dashboardDataUnavailable')}</p>
+                  ) : latestReports.length > 0 ? latestReports.slice(0, 5).map(item => (
+                    <a key={item.id} href={item.href} className="flex items-center justify-between gap-2 px-3.5 py-2.5 hover:bg-[#f8fafc]">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <BrandLogo brandId={item.brandId ?? item.title} brandName={item.title} logoUrl={item.brandLogoUrl} size={24} />
+                        <div className="min-w-0">
+                          <div className="truncate text-[12.5px] font-semibold text-[#0f172a]">{item.title}</div>
+                          <div className="truncate text-[11px] text-[#64748b]">{item.description}</div>
+                        </div>
+                      </div>
+                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#94a3b8]" />
+                    </a>
+                  )) : (
+                    <p className="p-4 text-center text-[12.5px] text-[#64748b]">{t('noLatestReports')}</p>
+                  )}
+                </div>
+              </V40Panel>
+            )}
+
+            {showLatestBrands && (
+              <V40Panel
+                title="Hiệu suất thương hiệu"
+                rightSlot={
+                  <button type="button" onClick={() => setBrandSortAsc(v => !v)} className="text-[12px] font-semibold text-[#2563eb] hover:underline">
+                    Đổi xem
+                  </button>
+                }
+                bodyClassName="p-0"
+              >
+                <div className="divide-y divide-[#f1f5f9]">
+                  {latestBrandsUnavailable ? (
+                    <p className="p-4 text-center text-[12.5px] text-[#64748b]">{t('dashboardDataUnavailable')}</p>
+                  ) : displayedBrandRows.length > 0 ? displayedBrandRows.map(row => (
+                    <a key={row.brandId} href="/brands" className="flex items-center justify-between gap-2 px-3.5 py-2 hover:bg-[#f8fafc]">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <BrandLogo brandId={row.brandId} brandName={row.brandName} logoUrl={row.brandLogoUrl} size={22} />
+                        <span className="truncate text-[12.5px] font-semibold text-[#0f172a]">{row.brandName}</span>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2 text-[11.5px] tnum">
+                        <span className="text-[#64748b]">{row.shiftCount} ca</span>
+                        <span className="rounded bg-[#ecfdf5] px-1.5 py-0.5 font-semibold text-[#059669]">
+                          {row.completionPct !== null ? `${row.completionPct}% hoàn tất` : '—'}
+                        </span>
+                      </div>
+                    </a>
+                  )) : latestBrands.length > 0 ? latestBrands.slice(0, 5).map(b => (
+                    <a key={b.id} href={b.href} className="block px-3.5 py-2 text-[12.5px] font-semibold text-[#0f172a] hover:bg-[#f8fafc]">{b.title}</a>
+                  )) : (
+                    <p className="p-4 text-center text-[12.5px] text-[#64748b]">{t('noLatestBrands')}</p>
+                  )}
+                </div>
+              </V40Panel>
+            )}
+          </section>
+        )}
+
+        {/* Trend Bar Chart */}
+        {!hiddenBlocks.includes('trend') && (
+          <V40Panel
+            title="Xu hướng vận hành"
+            subtitle="So sánh ca kế hoạch và ca đã live / hoàn thành theo ngày"
+            rightSlot={
+              <V40PillToggle<'7' | '30'>
+                size="xs"
+                value={trendWindow}
+                onChange={(v) => setTrendWindow(v)}
+                options={[{ id: '7', label: '7 ngày' }, { id: '30', label: '30 ngày' }]}
+              />
+            }
+          >
+            {displayedTrend.length === 0 ? (
+              <p className="py-6 text-center text-[12.5px] text-[#64748b]">Không có dữ liệu xu hướng trong khoảng đã chọn.</p>
+            ) : (
+              <div className="h-[190px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={displayedTrend} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                    <Tooltip contentStyle={{ borderRadius: 8, border: '1px solid #d6e0ec', fontSize: 12 }} />
+                    <Bar dataKey="planned" name="Kế hoạch" fill="#60a5fa" radius={[4, 4, 0, 0]} maxBarSize={22} />
+                    <Bar dataKey="liveOrDone" name="Đã live / Hoàn thành" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={22} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </V40Panel>
+        )}
+
+        {/* Bottom 2-Column Activity Table + Recent Log */}
+        {!hiddenBlocks.includes('activity') && (
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 pb-4">
+            <V40Panel
+              title="Hoạt động trong kỳ"
+              rightSlot={<a href="/shifts" className="text-[12px] font-semibold text-[#2563eb] hover:underline">Mở Ca trực</a>}
+              bodyClassName="p-0"
+            >
+              <div className="v40-table-scroll max-h-[300px]">
+                <table className="v40-table w-full text-left text-[12px]">
+                  <thead className="border-b border-[#e2e8f0] text-[#475569]">
+                    <tr>
+                      <th className="px-3 py-2 font-semibold">Ca</th>
+                      <th className="px-3 py-2 font-semibold">Nền tảng</th>
+                      <th className="px-3 py-2 font-semibold">Phiên</th>
+                      <th className="px-3 py-2 text-right font-semibold">Sẵn sàng</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#f1f5f9]">
+                    {periodActivities.length > 0 ? periodActivities.slice(0, 15).map(row => (
+                      <tr key={row.shift.id} onClick={() => onSelectShift?.(row.shift)} className="cursor-pointer hover:bg-[#f8fafc]">
+                        <td className="px-3 py-2 font-semibold text-[#1d4ed8] tnum">{row.label}</td>
+                        <td className="px-3 py-2 text-[#475569]">{row.platformName}</td>
+                        <td className="px-3 py-2">
+                          <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-[#334155]">
+                            {row.statusLabel}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-right font-semibold tnum">{row.readinessPct !== null ? `${row.readinessPct}%` : '—'}</td>
+                      </tr>
+                    )) : (
+                      <tr><td colSpan={4} className="p-4 text-center text-[#64748b]">Chưa có ca trong kỳ.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </V40Panel>
+
+            <V40Panel
+              title={t('latestDashboardItems')}
+              rightSlot={<a href="/audit" className="text-[12px] font-semibold text-[#2563eb] hover:underline">{t('viewAll')}</a>}
+              bodyClassName="p-0"
+            >
+              {activityLog && activityLog.length > 0 ? (
+                <ul className="divide-y divide-[#f1f5f9]">
+                  {activityLog.slice(0, 8).map((entry, idx) => (
+                    <li key={idx} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[12.5px]">
+                      <span className="truncate font-medium text-[#0f172a]">{entry.title}</span>
+                      <span className="shrink-0 text-[11px] text-[#64748b] tnum">{entry.time}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : recentItems.length > 0 ? (
+                <ul className="divide-y divide-[#f1f5f9]">
+                  {recentItems.slice(0, 8).map(item => (
+                    <li key={`${item.kind}:${item.id}`}>
+                      <a href={item.href} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[12.5px] hover:bg-[#f8fafc]">
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold text-[#0f172a]">{item.title}</div>
+                          <div className="truncate text-[11px] text-[#64748b]">{item.description}</div>
+                        </div>
+                        <time className="shrink-0 text-[11px] text-[#64748b] tnum" dateTime={item.createdAt}>
+                          {new Date(item.createdAt).toLocaleDateString('vi-VN')}
+                        </time>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="p-6 text-center text-[12.5px] text-[#64748b]">Chưa có thay đổi trong kỳ</p>
               )}
-            </div>
+            </V40Panel>
           </div>
-        </div>}
-      </div>}
-    <nav aria-label={t('viewAll')} className="flex flex-wrap gap-4 text-sm"><a className="inline-flex min-h-11 items-center underline underline-offset-4" href="/calendar">{t('dashboardAllShifts')}</a><a className="inline-flex min-h-11 items-center underline underline-offset-4" href="/reports">{t('allReports')}</a><a className="inline-flex min-h-11 items-center underline underline-offset-4" href="/notifications">{t('allNotifications')}</a><a className="inline-flex min-h-11 items-center underline underline-offset-4" href="/data-quality">{t('allDataQuality')}</a></nav>
-    </div>
+        )}
+      </div>
     </>
   )
-}
-
-function DashboardLinkedList({ title, href, items, empty, unavailable, t }: {
-  title: string; href: string; items: DashboardLinkedItem[]; empty: string; unavailable: string | null; t: (key: string) => string
-}) {
-  return <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-label={title}>
-    <header className="flex items-center justify-between gap-2 border-b px-4 py-3">
-      <h2 className="truncate text-sm font-semibold text-slate-900">{title}</h2>
-      <a href={href} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded px-2 text-xs font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
-        {t('viewAll')} <ArrowUpRight className="size-3.5" aria-hidden="true" />
-      </a>
-    </header>
-    <div>
-      {unavailable ? <p className="p-4 text-sm text-amber-700">{unavailable}</p> : items.length ? <ul className="divide-y divide-slate-100">
-        {items.slice(0, 5).map(item => <li key={item.id}>
-          <a href={item.href} className="block min-h-14 px-4 py-3 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600">
-            <span className="flex min-w-0 items-center gap-2"><span className="block truncate text-sm font-medium text-slate-800">{item.title}</span>{item.brandId && <BrandLogo brandId={item.brandId} brandName={item.title} logoUrl={item.brandLogoUrl} size={24} className="rounded" />}</span>
-            <span className="mt-1 block truncate text-xs text-slate-500">{item.description}</span>
-          </a>
-        </li>)}
-      </ul> : <p className="p-4 text-sm text-slate-500">{empty}</p>}
-    </div>
-  </section>
 }
