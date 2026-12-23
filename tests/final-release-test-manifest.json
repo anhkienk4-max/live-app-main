@@ -166,6 +166,7 @@
     "tests/rc18a-shift-change-subscription.test.ts",
     "tests/rc18a-shift-date-window.test.ts",
     "tests/rc18a-shift-list-url-state.test.ts",
+    "tests/rc19-account-requests-collection.test.ts",
     "tests/rc19-attendance-evidence-review-api.test.ts",
     "tests/rc19-attendance-photo-review.test.ts",
     "tests/rc19-audit-history-cursor.test.ts",
