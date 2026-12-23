@@ -480,38 +480,38 @@ export function ShiftList() {
   if (!referenceKey || loading || list.refreshing || loadedReferenceKey !== referenceKey || (pageIds && !currentRegistrations)) return <ContentSkeleton />
   return (
     <>
-      <V40PageHeader
-        className="mb-3"
-        title={translate('Shift Management')}
-        subtitle={<span role={loading ? 'status' : undefined}>{loading ? t('loading') : `${list.total} ${t('totalShifts')} · Asia/Ho_Chi_Minh (ICT)`}</span>}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            {canEdit && (
-              <Link href="/resources" data-testid="shifts-studio-coordinator-link" className={buttonVariants({ variant: 'outline', size: 'sm', className: 'hidden sm:inline-flex' })}>
-                {t('studioCoordinator')}
-              </Link>
-            )}
-            {canImportExport && (
-              <>
-                <Button className="hidden sm:flex" size="sm" variant="outline" onClick={() => setIsImportExportOpen(true)} data-testid="import-export-btn">
-                  <Upload className="h-4 w-4 mr-2" />
-                  {t('importExport')}
-                </Button>
-                <MobileActionMenu
-                  breakpoint="sm"
-                  actions={[{ key: 'import', label: t('importExport'), icon: <Upload className="h-4 w-4" />, onClick: () => setIsImportExportOpen(true) }]}
-                />
-              </>
-            )}
-            {canCreate && (
-              <Button size="sm" onClick={handleCreate} data-testid="add-shift-btn">
-                <Plus className="h-4 w-4 mr-2" />
-                <span>{t('addShift')}</span>
-              </Button>
-            )}
-          </div>
-        }
-      />
+      <div className="heading">
+        <div>
+          <h1>{translate('Shift Management')}</h1>
+          <p id="subtitle" role={loading ? 'status' : undefined}>{loading ? t('loading') : `${list.total} ${t('totalShifts')} · Asia/Ho_Chi_Minh (ICT)`}</p>
+        </div>
+        <div className="row">
+          {canEdit && (
+            <Link href="/resources" data-testid="shifts-studio-coordinator-link" className="btn small">
+              {t('studioCoordinator')}
+            </Link>
+          )}
+          {canImportExport && (
+            <>
+              <button type="button" className="btn small hidden sm:inline-flex" onClick={() => setIsImportExportOpen(true)} data-testid="import-export-btn">
+                <Upload aria-hidden="true" />
+                {t('importExport')}
+              </button>
+              <MobileActionMenu
+                breakpoint="sm"
+                actions={[{ key: 'import', label: t('importExport'), icon: <Upload className="h-4 w-4" />, onClick: () => setIsImportExportOpen(true) }]}
+              />
+            </>
+          )}
+          {canCreate && (
+            <button type="button" className="btn small primary" onClick={handleCreate} data-testid="add-shift-btn">
+              <Plus aria-hidden="true" />
+              <span>{t('addShift')}</span>
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="sd-page">
 
       <V40ShiftMonitoringPanel
         shifts={sortedShifts}
@@ -539,7 +539,7 @@ export function ShiftList() {
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label={language === 'vi' ? 'Kiểu hiển thị ca trực' : 'Shift display mode'} className="inline-flex rounded-md border bg-white p-0.5">
+          <div role="group" aria-label={language === 'vi' ? 'Kiểu hiển thị ca trực' : 'Shift display mode'} className="group">
             <Button type="button" size="sm" variant={urlState.viewMode === 'table' ? 'default' : 'ghost'} aria-pressed={urlState.viewMode === 'table'} onClick={() => updateFilters({ ...urlState, viewMode: 'table' })}>
               <List className="mr-1.5 h-4 w-4" />{language === 'vi' ? 'Bảng' : 'Table'}
             </Button>
@@ -981,6 +981,7 @@ export function ShiftList() {
         </Dialog>
       )}
 
+      </div>
     </>
   )
 }

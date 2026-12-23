@@ -2,8 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Plus, Building2 } from "lucide-react";
-import { V40PageHeader } from "@/components/ui/v40/V40Primitives";
+import { Plus, Building2, Clock } from "lucide-react";
 import { CalendarView } from "@/components/features/calendar/CalendarView";
 import {
   ImportHistoryPanel,
@@ -14,7 +13,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTranslation } from "@/lib/i18n";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import { hasPermission } from "@/lib/permissions";
-import { Button } from "@/components/ui/button";
 import { resolveSystemPermission } from "@/lib/permissions";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 
@@ -143,44 +141,64 @@ function CalendarIdentityWorkspace() {
     window.dispatchEvent(new Event("ada-calendar-tab-change"));
   };
 
+  const v40Tabs: Array<{ value: string; label: string; testId?: string; hidden?: boolean }> = [
+    { value: "calendar", label: t("shiftCalendar") },
+    { value: "open", label: t("openShifts") },
+    { value: "mine", label: t("myShifts") },
+    { value: "attendance", label: t("attendance"), testId: "calendar-tab-attendance" },
+    { value: "notes", label: t("shiftNotes"), testId: "calendar-tab-notes", hidden: true },
+    { value: "import", label: t("importSchedule") },
+    { value: "history", label: t("importHistory") },
+  ];
+
   return (
     <Tabs
       ref={workspace}
       value={tab}
       data-calendar-active-tab={tab}
       onValueChange={handleTabChange}
-      className="min-w-0 w-full space-y-3"
+      className="min-w-0 w-full"
     >
-      <V40PageHeader
-        data-testid="calendar-stable-header"
-        title={t("calendar")}
-        subtitle={<span>{t("calendarSubtitle")} · Asia/Ho_Chi_Minh (ICT)</span>}
-        actions={
-          hasPermission(currentUser, "shifts.assign_staff") ? (
-            <Link
-              href="/resources"
-              className="inline-flex h-9 items-center gap-1.5 rounded-[7px] border border-[#d6e0ec] bg-white px-3 text-[12.5px] font-semibold text-[#0f172a] hover:border-[#93c5fd]"
-            >
-              <Building2 className="h-3.5 w-3.5 text-[#2563eb]" />
+      <div className="heading" data-testid="calendar-stable-header">
+        <div>
+          <h1>{t("calendar")}</h1>
+          <p id="subtitle"><Clock aria-hidden="true" /> {t("calendarSubtitle")} · Asia/Ho_Chi_Minh (ICT)</p>
+        </div>
+        <div className="row" id="heading-actions" data-testid="calendar-tab-toolbar">
+          {hasPermission(currentUser, "shifts.assign_staff") && (
+            <Link href="/resources" className="btn small">
+              <Building2 aria-hidden="true" />
               {t("studioCoordinator")}
             </Link>
-          ) : undefined
-        }
-      />
-      <div className="min-w-0 max-w-full overflow-x-auto overflow-y-hidden" data-testid="calendar-stable-tabs">
-        <TabsList aria-label={t("calendar")} className="!flex !h-auto !w-max !min-w-max !flex-nowrap justify-start sm:!min-w-0">
-          <TabsTrigger className="!flex-none px-3 py-2" value="calendar">{t("shiftCalendar")}</TabsTrigger>
-          <TabsTrigger className="!flex-none px-3 py-2" value="open">{t("openShifts")}</TabsTrigger>
-          <TabsTrigger className="!flex-none px-3 py-2" value="mine">{t("myShifts")}</TabsTrigger>
-          <TabsTrigger className="!flex-none px-3 py-2" value="attendance" data-testid="calendar-tab-attendance">{t("attendance")}</TabsTrigger>
-          {/* G6: Shift Notes belong to a shift (Shift Detail > Notes). Trigger hidden; value kept so legacy ?tab=notes links stay valid. */}
-          <TabsTrigger className="hidden" value="notes" data-testid="calendar-tab-notes" aria-hidden="true" tabIndex={-1}>{t("shiftNotes")}</TabsTrigger>
-          <TabsTrigger className="!flex-none px-3 py-2" value="import">{t("importSchedule")}</TabsTrigger>
-          <TabsTrigger className="!flex-none px-3 py-2" value="history">{t("importHistory")}</TabsTrigger>
-        </TabsList>
+          )}
+          {tab === "calendar" && hasPermission(currentUser, "shifts.assign_staff") && (
+            <button type="button" className="btn small primary" onClick={() => setCreateRequest(value => value + 1)}>
+              <Plus aria-hidden="true" />
+              {t("newShift")}
+            </button>
+          )}
+        </div>
       </div>
-      <div className="flex min-h-10 flex-wrap items-center gap-2" data-testid="calendar-tab-toolbar">
-        {tab === "calendar" && hasPermission(currentUser, "shifts.assign_staff") && <Button size="sm" onClick={() => setCreateRequest(value => value + 1)}><Plus className="mr-2 h-4 w-4" />{t("newShift")}</Button>}
+
+      <div id="tabs" className="tabs" role="tablist" aria-label={t("calendar")} data-testid="calendar-stable-tabs">
+        {v40Tabs.map(item => (
+          <button
+            key={item.value}
+            type="button"
+            role="tab"
+            className={item.hidden ? "hidden" : "tab"}
+            aria-selected={tab === item.value}
+            aria-hidden={item.hidden || undefined}
+            tabIndex={item.hidden ? -1 : tab === item.value ? 0 : -1}
+            data-testid={item.testId}
+            onClick={() => handleTabChange(item.value)}
+          >
+            {item.label}
+          </button>
+        ))}
+        <TabsList className="hidden" aria-hidden="true">
+          {v40Tabs.map(item => <TabsTrigger key={item.value} value={item.value}>{item.label}</TabsTrigger>)}
+        </TabsList>
       </div>
       <TabsContent className="min-w-0 w-full" value="calendar">
         <CalendarView createRequest={createRequest} />

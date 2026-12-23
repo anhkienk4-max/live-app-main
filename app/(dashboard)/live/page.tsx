@@ -1,9 +1,9 @@
 import { LazyLiveMonitoringDashboard } from '@/lib/utils/lazyComponents'
-import { PageShell } from '@/components/ui/archetypes'
+
 export default function LivePage() {
   return (
-    <PageShell archetype="command" className="space-y-3 p-4">
+    <div className="d17 app20 min-w-0">
       <LazyLiveMonitoringDashboard />
-    </PageShell>
+    </div>
   )
 }

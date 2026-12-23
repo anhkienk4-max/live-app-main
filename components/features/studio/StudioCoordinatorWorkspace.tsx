@@ -379,15 +379,15 @@ export function StudioCoordinatorWorkspace() {
 
   if (userLoading) {
     return (
-      <PageShell archetype="schedule">
-        <p className="text-sm text-muted-foreground">{language === 'vi' ? 'Đang tải Trung tâm điều phối Studio…' : 'Loading Studio Coordinator…'}</p>
-      </PageShell>
+      <div className="st40">
+        <p className="hint">{language === 'vi' ? 'Đang tải Trung tâm điều phối Studio…' : 'Loading Studio Coordinator…'}</p>
+      </div>
     )
   }
 
   if (!canManage) {
     return (
-      <PageShell archetype="schedule">
+      <div className="st40">
         <Card data-testid="studio-restricted-banner" className="border-amber-200 bg-amber-50/40">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
@@ -409,7 +409,7 @@ export function StudioCoordinatorWorkspace() {
             </Link>
           </CardContent>
         </Card>
-      </PageShell>
+      </div>
     )
   }
 
@@ -553,60 +553,59 @@ export function StudioCoordinatorWorkspace() {
   const timelineTrackPx = Math.round(timelineDayCount * 760 * (timelineZoom / 100))
 
   return (
-    <PageShell archetype="schedule" data-testid="studio-coordinator-workspace">
-      <PageHeader>
-        <PageHeaderContent>
-          <div className="flex items-center gap-2">
-            <Layers className="h-5 w-5 text-blue-600" />
-            <h1 className="text-xl font-semibold tracking-tight md:text-2xl">
-              {language === 'vi' ? 'Trung tâm điều phối Studio' : 'Studio Coordinator'}
-            </h1>
-            {loading && <Badge variant="outline">Đang đồng bộ…</Badge>}
+    <div data-testid="studio-coordinator-workspace">
+      <div className="heading">
+        <div>
+          <h1 className="inline-flex items-center gap-2">
+            {language === 'vi' ? 'Trung tâm điều phối Studio' : 'Studio Coordinator'}
+            {loading && <span className="st40-chip">Đang đồng bộ…</span>}
             {draftMap.size > 0 && (
-              <Badge data-testid="studio-draft-badge" variant={draftHasErrors ? 'destructive' : 'default'}>
+              <span data-testid="studio-draft-badge" className={draftHasErrors ? 'st40-chip red' : 'st40-chip blue'}>
                 {draftMap.size} thay đổi nháp {draftHasErrors ? '(có lỗi)' : ''}
-              </Badge>
+              </span>
             )}
-          </div>
-          <p className="text-sm text-muted-foreground">
+          </h1>
+          <p id="subtitle">
             {language === 'vi'
-              ? 'Quản lý danh mục phòng, timeline đa phòng, đặt chỗ, xung đột và tối ưu phân bổ có kiểm tra version & bảo trì.'
-              : 'Manage studio rooms, multi-room timelines, bookings, conflicts, and version-checked batch allocations.'}
+              ? 'Quản lý danh mục phòng, timeline đa phòng, đặt chỗ, xung đột và tối ưu phân bổ · Asia/Ho_Chi_Minh (ICT)'
+              : 'Manage studio rooms, multi-room timelines, bookings, conflicts, and version-checked batch allocations · ICT'}
           </p>
-        </PageHeaderContent>
-        <div className="flex flex-wrap items-center gap-2">
+        </div>
+        <div className="row">
           {draftMap.size > 0 && (
             <>
-              <Button size="sm" variant="outline" onClick={() => setDraftMap(new Map())}>
+              <button type="button" className="btn small" onClick={() => setDraftMap(new Map())}>
                 Hủy nháp ({draftMap.size})
-              </Button>
-              <Button
-                size="sm"
+              </button>
+              <button
+                type="button"
+                className="btn small primary"
                 data-testid="studio-commit-batch-btn"
                 disabled={saving || draftHasErrors}
                 onClick={() => void commitDraftBatch()}
               >
-                <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                <CheckCircle2 aria-hidden="true" />
                 Áp dụng lô ({draftMap.size})
-              </Button>
+              </button>
             </>
           )}
-          <Link href="/calendar" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+          <Link href="/calendar" className="btn small">
             {language === 'vi' ? 'Mở Lịch ca' : 'Open Calendar'}
           </Link>
-          <Link href="/staffing" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+          <Link href="/staffing" className="btn small">
             {language === 'vi' ? 'Điều phối nhân sự' : 'Staffing'}
           </Link>
-          <Link href="/rules" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+          <Link href="/rules" className="btn small">
             {language === 'vi' ? 'Quy tắc vận hành' : 'Rules Center'}
           </Link>
           {isAdmin && (
-            <Link href="/audit" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            <Link href="/audit" className="btn small">
               {language === 'vi' ? 'Kiểm toán' : 'Audit Log'}
             </Link>
           )}
         </div>
-      </PageHeader>
+      </div>
+      <div className="st40">
 
       {loadError && (
         <Card className="mb-4 border-red-200 bg-red-50/40">
@@ -653,7 +652,7 @@ export function StudioCoordinatorWorkspace() {
 
       <Tabs value={activeTab} onValueChange={(v) => setTab(v as StudioTab)} className="space-y-4">
         <div className="max-w-full overflow-x-auto pb-1">
-          <TabsList className="inline-flex h-auto min-w-max gap-1">
+          <TabsList className="st40-tabs !bg-white !h-auto !w-max">
             <TabsTrigger value="overview" data-testid="studio-tab-overview">Tổng quan</TabsTrigger>
             <TabsTrigger value="schedule" data-testid="studio-tab-schedule">Lịch phòng</TabsTrigger>
             <TabsTrigger value="bulk" data-testid="studio-tab-bulk">Phân bổ hàng loạt</TabsTrigger>
@@ -677,7 +676,7 @@ export function StudioCoordinatorWorkspace() {
             <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Công suất sử dụng</div><div className="mt-1 text-2xl font-bold">{overallUtil}</div></CardContent></Card>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="st40-overview-grid">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="text-base">Công suất theo phòng</CardTitle>
@@ -1587,6 +1586,7 @@ export function StudioCoordinatorWorkspace() {
           </Card>
         </TabsContent>
       </Tabs>
-    </PageShell>
+          </div>
+    </div>
   )
 }

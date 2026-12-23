@@ -206,36 +206,35 @@ export function SwapRequestList() {
     )
   }
   return <div className="space-y-3">
-    <V40PageHeader
-      title={t('swapsTitle') || 'Đổi ca & PASS'}
-      subtitle={<span>{copy('Quản lý chuyển nhượng ca, đổi ca hai chiều và theo dõi giới hạn PASS · Asia/Ho_Chi_Minh (ICT)', 'Manage PASS transfers, mutual swaps, and workload compliance · ICT')}</span>}
-      actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <V40PillToggle<'list' | 'kanban' | 'stats' | 'alerts'>
-            size="xs"
-            value={viewMode}
-            onChange={setViewMode}
-            options={[
-              { id: 'list', label: copy('Danh sách', 'List'), icon: <List className="h-3.5 w-3.5" /> },
-              { id: 'kanban', label: 'Kanban', icon: <Columns3 className="h-3.5 w-3.5" /> },
-              { id: 'stats', label: copy('Thống kê PASS', 'PASS stats'), icon: <BarChart3 className="h-3.5 w-3.5" /> },
-              { id: 'alerts', label: copy('Cảnh báo', 'Alerts'), icon: <AlertTriangle className="h-3.5 w-3.5" /> },
-            ]}
-          />
-          {currentUser && hasPermission(currentUser, 'swaps.request') && (
-            <Button size="sm" data-testid="create-swap-btn" className="shrink-0" onClick={openForm}>
-              <Plus className="mr-1.5 h-4 w-4" />{t('swapsTitle')}
-            </Button>
-          )}
+    <div className="heading">
+      <div>
+        <h1>{t('swapsTitle') || 'Đổi ca & PASS'}</h1>
+        <p id="subtitle">{copy('Quản lý chuyển nhượng ca, đổi ca hai chiều và theo dõi giới hạn PASS · Asia/Ho_Chi_Minh (ICT)', 'Manage PASS transfers, mutual swaps, and workload compliance · ICT')}</p>
+      </div>
+      <div className="row">
+        <div className="group" role="group" aria-label="Chế độ xem đổi ca">
+          {([
+            ['list', copy('Danh sách', 'List')],
+            ['kanban', 'Kanban'],
+            ['stats', copy('Thống kê PASS', 'PASS stats')],
+            ['alerts', copy('Cảnh báo', 'Alerts')],
+          ] as const).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={viewMode === id} onClick={() => setViewMode(id)}>{label}</button>
+          ))}
         </div>
-      }
-    />
+        {currentUser && hasPermission(currentUser, 'swaps.request') && (
+          <button type="button" className="btn small primary" data-testid="create-swap-btn" onClick={openForm}>
+            <Plus aria-hidden="true" /> {t('swapsTitle')}
+          </button>
+        )}
+      </div>
+    </div>
 
-    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-      <V40KpiCard item={{ id: 'all', label: copy('Tổng yêu cầu', 'Total'), value: counts.all ?? total, caption: copy('Trong phạm vi hiện tại', 'In current scope'), iconTone: 'blue' }} />
-      <V40KpiCard item={{ id: 'pending', label: copy('Chờ người nhận', 'Pending recipient'), value: counts.pending ?? 0, caption: copy('Chờ xác nhận', 'Awaiting counterpart'), iconTone: 'amber' }} />
-      <V40KpiCard item={{ id: 'review', label: copy('Chờ duyệt', 'In review'), value: swaps.filter(s => s.status === 'accepted').length, caption: copy('Trang đang xem', 'Current page'), iconTone: 'purple' }} />
-      <V40KpiCard item={{ id: 'closed', label: copy('Từ chối / Hủy', 'Rejected / Cancelled'), value: (counts.rejected ?? 0) + (counts.cancelled ?? 0), caption: copy('Không thành công', 'Closed / declined'), iconTone: 'red' }} />
+    <div className="sd-kpis" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
+      <div className="sd-kpi blue"><div className="sd-kpi-icon blue"><List aria-hidden="true" /></div><div className="sd-kpi-text"><span>{copy('Tổng yêu cầu', 'Total')}</span><strong>{counts.all ?? total}</strong><small>{copy('Trong phạm vi hiện tại', 'In current scope')}</small></div></div>
+      <div className="sd-kpi amber"><div className="sd-kpi-icon amber"><AlertTriangle aria-hidden="true" /></div><div className="sd-kpi-text"><span>{copy('Chờ người nhận', 'Pending recipient')}</span><strong>{counts.pending ?? 0}</strong><small>{copy('Chờ xác nhận', 'Awaiting counterpart')}</small></div></div>
+      <div className="sd-kpi blue"><div className="sd-kpi-icon blue"><Columns3 aria-hidden="true" /></div><div className="sd-kpi-text"><span>{copy('Chờ duyệt', 'In review')}</span><strong>{swaps.filter(s => s.status === 'accepted').length}</strong><small>{copy('Trang đang xem', 'Current page')}</small></div></div>
+      <div className="sd-kpi red"><div className="sd-kpi-icon red"><AlertTriangle aria-hidden="true" /></div><div className="sd-kpi-text"><span>{copy('Từ chối / Hủy', 'Rejected / Cancelled')}</span><strong>{(counts.rejected ?? 0) + (counts.cancelled ?? 0)}</strong><small>{copy('Không thành công', 'Closed / declined')}</small></div></div>
     </div>
 
     <div className="flex items-center justify-between gap-2 border-b border-slate-200">

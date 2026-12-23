@@ -776,12 +776,12 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
   return (
     <div ref={calendarRoot} className="min-w-0 space-y-0">
       {/* Unified Command Toolbar */}
-      <div className={view === 'month' && mobileFullCalendar ? "static flex flex-col bg-background pb-2 md:sticky md:top-0 md:z-40" : "sticky top-0 z-40 flex flex-col bg-background pb-2"}>
+      <div className={view === 'month' && mobileFullCalendar ? "toolbar calendar-tools static flex flex-col bg-background pb-2 md:sticky md:top-0 md:z-40" : "toolbar calendar-tools sticky top-0 z-40 flex flex-col bg-background pb-2"}>
           <ActiveFilterChips filters={{ ...filters, time: view === 'list' ? listTimeFilter : filters.time }} setFilters={value => {
             if (view === 'list') listNavigate({ calendar_filters: JSON.stringify({ ...value, time: value.time }), calendar_time: value.time === 'all' ? null : value.time, calendar_list_page: null })
             else setFilters(value)
           }} onClearAll={clearFilters} t={t} brands={brands} platforms={platforms} campaigns={campaigns} users={users} />
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between px-0 pb-2 border-b border-border">
+        <div className="toolrow">
           {/* Left: Date Navigation */}
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1 sm:gap-2">
             <>
@@ -803,7 +803,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
 
           {/* Right: View Toggles & Primary Actions */}
           <div className="flex flex-wrap items-center gap-2 xl:justify-end">
-            <div className="grid w-full min-w-0 grid-cols-3 rounded-md border bg-muted/20 p-1 sm:flex sm:w-fit">
+            <div className="group" role="group" aria-label={t('calendar')}>
               <Button variant={displayView === 'month' ? 'secondary' : 'ghost'} size="sm" onClick={() => changeView('month')} className="min-w-0 px-1 text-xs sm:h-7 sm:px-2.5">
                 <LayoutGrid className="hidden h-3.5 w-3.5 mr-1.5 sm:block" />
                 {t('month')}

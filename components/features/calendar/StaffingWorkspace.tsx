@@ -548,8 +548,11 @@ export function StaffingWorkspace() {
       </div>
 
       {/* V40 Staffing summary KPI strip */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4" aria-label="Tổng quan định biên của trang hiện tại">
-        <V40KpiCard item={{ id: 'total', label: t('totalShifts'), value: total, caption: language === 'vi' ? 'Tổng ca trong phạm vi' : 'Total in scope', icon: <Calendar className="h-4 w-4" />, iconTone: 'blue' }} />
+      <div className="sd-kpis" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }} aria-label="Tổng quan định biên của trang hiện tại">
+        <div className="sd-kpi blue">
+          <div className="sd-kpi-icon blue"><Calendar aria-hidden="true" /></div>
+          <div className="sd-kpi-text"><span>{t('totalShifts')}</span><strong>{total}</strong><small>{language === 'vi' ? 'Tổng ca trong phạm vi' : 'Total in scope'}</small></div>
+        </div>
         <button
           type="button"
           data-testid="staffing-open-gaps"
@@ -561,21 +564,19 @@ export function StaffingWorkspace() {
             navigate({ staffing_page: null, gap: 'missing' }, true)
             setShowFilters(false)
           }}
-          className={`v40-card flex flex-col justify-between p-3 text-left transition-colors hover:border-[#f59e0b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-            gapsOnly ? 'border-[#f59e0b] bg-amber-50/60' : ''
-          }`}
+          className={`sd-kpi amber ${gapsOnly ? 'ring-2 ring-amber-500' : ''}`}
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11.5px] font-medium text-[#92400e]">{t('staffingGapsOnly')}</span>
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] bg-amber-100 text-amber-700">
-              <AlertTriangle className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <div className="mt-1.5 text-[22px] font-bold tracking-tight text-[#0f172a] tnum">{gapShiftCount}</div>
-          <div className="mt-0.5 text-[11px] font-medium text-[#b45309]">Lọc ca thiếu nhân sự →</div>
+          <div className="sd-kpi-icon amber"><AlertTriangle aria-hidden="true" /></div>
+          <div className="sd-kpi-text"><span>{t('staffingGapsOnly')}</span><strong>{gapShiftCount}</strong><small>Lọc ca thiếu nhân sự →</small></div>
         </button>
-        <V40KpiCard item={{ id: 'pending', label: t('pending'), value: pendingRegistrationCount, caption: language === 'vi' ? 'Đơn chờ duyệt' : 'Pending approvals', icon: <UserCheck className="h-4 w-4" />, iconTone: 'amber' }} />
-        <V40KpiCard item={{ id: 'full', label: t('fullyStaffed'), value: fullyStaffedCount, caption: language === 'vi' ? 'Ca đủ người' : 'Ready shifts', icon: <Users className="h-4 w-4" />, iconTone: 'green' }} />
+        <div className="sd-kpi amber">
+          <div className="sd-kpi-icon amber"><UserCheck aria-hidden="true" /></div>
+          <div className="sd-kpi-text"><span>{t('pending')}</span><strong>{pendingRegistrationCount}</strong><small>{language === 'vi' ? 'Đơn chờ duyệt' : 'Pending approvals'}</small></div>
+        </div>
+        <div className="sd-kpi green">
+          <div className="sd-kpi-icon green"><Users aria-hidden="true" /></div>
+          <div className="sd-kpi-text"><span>{t('fullyStaffed')}</span><strong>{fullyStaffedCount}</strong><small>{language === 'vi' ? 'Ca đủ người' : 'Ready shifts'}</small></div>
+        </div>
       </div>
 
       {/* Advanced Filter Drawer */}

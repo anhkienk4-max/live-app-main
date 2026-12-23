@@ -138,17 +138,17 @@ export function V40ShiftMonitoringPanel({
   const brandName = (id: string) => brands.find(b => b.id === id)?.name || id
 
   return (
-    <section className="mb-3 space-y-2.5" data-testid="shifts-v40-monitoring">
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-        <V40KpiCard item={{ id: 'total', label: en ? 'Total shifts' : 'Tổng ca', value: stats.totalCount, caption: `${stats.totalHours}h ${en ? 'scheduled' : 'giờ lịch'}`, icon: <Calendar className="h-4 w-4" />, iconTone: 'blue' }} />
-        <V40KpiCard item={{ id: 'live', label: en ? 'Live now' : 'Đang live', value: stats.liveCount, caption: en ? 'On-air in page' : 'Đang phát sóng', icon: <Radio className="h-4 w-4" />, iconTone: 'red' }} />
-        <V40KpiCard item={{ id: 'near', label: en ? 'Starting soon' : 'Sắp bắt đầu', value: stats.nearStartCount, caption: en ? 'Preparing / Today' : 'Chuẩn bị / Hôm nay', icon: <Clock className="h-4 w-4" />, iconTone: 'purple' }} />
-        <V40KpiCard item={{ id: 'gaps', label: en ? 'Understaffed' : 'Thiếu nhân sự', value: stats.gapRows.length, caption: `${stats.totalMissing} ${en ? 'open slots' : 'vị trí thiếu'}`, icon: <Users className="h-4 w-4" />, iconTone: 'amber' }} />
-        <V40KpiCard item={{ id: 'flagged', label: en ? 'Exceptions' : 'Ca bất thường', value: stats.pausedOrFlagged.length, caption: en ? 'Paused / Source alert' : 'Tạm dừng / Cảnh báo', icon: <AlertTriangle className="h-4 w-4" />, iconTone: 'red' }} />
-        <V40KpiCard item={{ id: 'done', label: en ? 'Completed' : 'Hoàn thành', value: stats.completedCount, caption: `${stats.fillPct}% ${en ? 'staffed' : 'đáp ứng định biên'}`, icon: <CheckCircle2 className="h-4 w-4" />, iconTone: 'green' }} />
+    <section className="sd-summary" data-testid="shifts-v40-monitoring">
+      <div className="sd-kpis">
+        <div className="sd-kpi blue"><div className="sd-kpi-icon blue"><Calendar aria-hidden="true" /></div><div className="sd-kpi-text"><span>{en ? 'Total shifts' : 'Tổng ca'}</span><strong>{stats.totalCount}</strong><small>{stats.totalHours}h {en ? 'scheduled' : 'giờ lịch'}</small></div></div>
+        <div className="sd-kpi red"><div className="sd-kpi-icon red"><Radio aria-hidden="true" /></div><div className="sd-kpi-text"><span>{en ? 'Live now' : 'Đang live'}</span><strong>{stats.liveCount}</strong><small>{en ? 'On-air in page' : 'Đang phát sóng'}</small></div></div>
+        <div className="sd-kpi blue"><div className="sd-kpi-icon blue"><Clock aria-hidden="true" /></div><div className="sd-kpi-text"><span>{en ? 'Starting soon' : 'Sắp bắt đầu'}</span><strong>{stats.nearStartCount}</strong><small>{en ? 'Preparing / Today' : 'Chuẩn bị / Hôm nay'}</small></div></div>
+        <div className="sd-kpi amber"><div className="sd-kpi-icon amber"><Users aria-hidden="true" /></div><div className="sd-kpi-text"><span>{en ? 'Understaffed' : 'Thiếu nhân sự'}</span><strong>{stats.gapRows.length}</strong><small>{stats.totalMissing} {en ? 'open slots' : 'vị trí thiếu'}</small></div></div>
+        <div className="sd-kpi red"><div className="sd-kpi-icon red"><AlertTriangle aria-hidden="true" /></div><div className="sd-kpi-text"><span>{en ? 'Exceptions' : 'Ca bất thường'}</span><strong>{stats.pausedOrFlagged.length}</strong><small>{en ? 'Paused / Source alert' : 'Tạm dừng / Cảnh báo'}</small></div></div>
+        <div className="sd-kpi green"><div className="sd-kpi-icon green"><CheckCircle2 aria-hidden="true" /></div><div className="sd-kpi-text"><span>{en ? 'Completed' : 'Hoàn thành'}</span><strong>{stats.completedCount}</strong><small>{stats.fillPct}% {en ? 'staffed' : 'đáp ứng định biên'}</small></div></div>
       </div>
 
-      <div className="v40-card overflow-hidden">
+      <div className="panel sd-attention">
         <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-white">
           <button
             type="button"

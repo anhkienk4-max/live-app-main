@@ -375,11 +375,10 @@ export function LiveMonitoringDashboard() {
 
   return (
     <div className="space-y-4">
-      {/* 1. Header / Control Strip */}
-      <div className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* 1. V40 Header / Control Strip */}
+      <div className="heading flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-base font-semibold tracking-tight text-slate-900">{t('liveMonitor')}</h2>
+          <h1 className="inline-flex items-center gap-2">{t('liveMonitor')}
             {!isOnline && (
               <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
                 <WifiOff className="h-3 w-3" /> Ngoại tuyến
@@ -395,10 +394,10 @@ export function LiveMonitoringDashboard() {
                 <Clock className="h-3 w-3" /> Dữ liệu quá hạn
               </span>
             )}
-          </div>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          </h1>
+          <p id="subtitle">
             {t('todaysDate')}: {format(new Date(), 'dd/MM/yyyy')}
-            {total > 0 && <span className="ml-2 font-medium text-slate-700">· {total} {t('shifts') || 'phiên'}</span>}
+            {total > 0 && <span> · {total} {t('shifts') || 'phiên'}</span>} · Asia/Ho_Chi_Minh (ICT)
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
