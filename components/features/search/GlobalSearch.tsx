@@ -157,35 +157,59 @@ export function GlobalSearch() {
   }
 
   return <>
-    <button onClick={() => setOpen(true)} type="button" aria-label={t('search')}
-      className="flex h-8 w-8 items-center justify-center gap-2 rounded-[6px] text-[13px] text-[#475569] hover:border-[#a4bce2] hover:bg-slate-50 lg:w-full lg:max-w-[490px] lg:justify-start lg:border lg:border-[#dce5f0] lg:bg-[#f8fafd] lg:px-2.5">
-      <Search className="h-[15px] w-[15px] shrink-0 text-[#475569]" /><span className="hidden truncate lg:inline">{t('search')}...</span>
-      <kbd className="ml-auto hidden rounded border border-[#dce5f0] bg-white px-1.5 py-0.5 text-[11px] font-medium text-[#475569] lg:block">Ctrl / ⌘ K</kbd>
+    <button
+      onClick={() => setOpen(true)}
+      type="button"
+      className="top-search"
+      aria-label={t('search')}
+    >
+      <Search aria-hidden="true" />
+      <span className="search-text">{languageSearchPlaceholder(t)}</span>
+      <kbd>Ctrl / ⌘ K</kbd>
+    </button>
+    <button
+      onClick={() => setOpen(true)}
+      type="button"
+      className="btn icon ghost top-global"
+      aria-label={t('search')}
+    >
+      <Search aria-hidden="true" />
     </button>
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent size="md" className="gap-0 p-0">
-        <div className="p-4 border-b"><div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <Input placeholder="Search shifts, staff, brands, campaigns..." value={query}
-            onChange={event => setQuery(event.target.value)} className="pl-10 border-0 focus-visible:ring-0" autoFocus />
-        </div></div>
-        <div className="max-h-96 overflow-y-auto p-2" aria-live="polite">
-          {userLoading ? <div className="text-center py-8 text-gray-600">Searching...</div>
-            : !currentUser ? <div className="text-center py-8 text-gray-600">Sign in to search.</div>
-            : loading ? <div className="text-center py-8 text-gray-600">Searching...</div>
+      <DialogContent size="md" className="command-dialog gap-0 p-0 overflow-hidden">
+        <div className="p-3 border-b border-[#e2e8f0] bg-white">
+          <div className="command-input">
+            <Search aria-hidden="true" />
+            <Input
+              placeholder="Tìm ca, nhân sự, thương hiệu, chiến dịch…"
+              value={query}
+              onChange={event => setQuery(event.target.value)}
+              className="border-0 bg-transparent shadow-none focus-visible:ring-0"
+              autoFocus
+            />
+          </div>
+        </div>
+        <div className="command-results p-2 bg-white" aria-live="polite">
+          {userLoading ? <div className="text-center py-8 text-slate-600">{t('loading')}</div>
+            : !currentUser ? <div className="text-center py-8 text-slate-600">Sign in to search.</div>
+            : loading ? <div className="text-center py-8 text-slate-600">{t('loading')}</div>
             : error && resultsKey === resultKey ? <div role="alert" className="text-center py-8 text-red-700">Search failed. Please try again.</div>
-            : visibleResults.length === 0 && query ? <div className="text-center py-8 text-gray-600">No results found for &quot;{query}&quot;</div>
-            : visibleResults.length === 0 ? <div className="text-center py-8 text-gray-500">Start typing to search</div>
-            : <div className="space-y-1">{visibleResults.map(result => <button key={`${result.type}-${result.id}`}
+            : visibleResults.length === 0 && query ? <div className="text-center py-8 text-slate-600">No results found for &quot;{query}&quot;</div>
+            : visibleResults.length === 0 ? <div className="text-center py-8 text-slate-500">Start typing to search</div>
+            : <div className="space-y-1">{visibleResults.map(result => <button key={result.type + '-' + result.id}
               onClick={() => handleSelect(result)} type="button"
-              className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-blue-600 transition-colors text-left">
-              <span className="flex items-center justify-center w-8 h-8 bg-gray-100 rounded-lg">{result.icon}</span>
-              <span className="flex-1 min-w-0"><span className="block font-medium text-sm truncate">{result.title}</span>
-                <span className="block text-xs text-gray-600 truncate">{result.subtitle}</span></span>
+              className="command-item">
+              <span className="flex items-center justify-center w-8 h-8 bg-[#f1f5fa] rounded-lg">{result.icon}</span>
+              <span className="flex-1 min-w-0"><b>{result.title}</b>
+                <small>{result.subtitle}</small></span>
               {result.badge && <Badge variant="secondary" className="text-xs">{result.badge}</Badge>}
             </button>)}</div>}
         </div>
       </DialogContent>
     </Dialog>
   </>
+}
+
+function languageSearchPlaceholder(t: ReturnType<typeof useTranslation>['t']) {
+  return t('search') === 'Tìm kiếm' ? 'Tìm ca, nhân sự, thương hiệu, chiến dịch…' : 'Search shifts, staff, brands, campaigns…'
 }

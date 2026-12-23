@@ -212,18 +212,18 @@
   }
 }
 
-/* Keep touch controls usable without changing desktop density. */
+/* Keep touch controls usable on legacy non-V40 surfaces without distorting V40 mobile geometry. */
 @media (max-width: 767px) {
-  button:not([role="switch"]):not([role="checkbox"]),
-  [role="menuitem"], [role="menuitemcheckbox"], [role="option"],
-  [data-slot="button"], [data-slot="select-trigger"],
-  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([tabindex="-1"]), select, textarea {
+  body:not(.ada-v40-body) button:not([role="switch"]):not([role="checkbox"]),
+  body:not(.ada-v40-body) [role="menuitem"], body:not(.ada-v40-body) [role="menuitemcheckbox"], body:not(.ada-v40-body) [role="option"],
+  body:not(.ada-v40-body) [data-slot="button"], body:not(.ada-v40-body) [data-slot="select-trigger"],
+  body:not(.ada-v40-body) input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([tabindex="-1"]), body:not(.ada-v40-body) select, body:not(.ada-v40-body) textarea {
     min-height: 44px;
   }
-  button:not([role="switch"]):not([role="checkbox"]), [data-slot="button"] { min-width: 44px; }
-  [data-slot="tabs-list"] { height: auto; min-height: 44px; max-width: 100%; flex-wrap: wrap; }
-  [data-slot="tabs-trigger"] { min-height: 44px; }
-  label:has(input[type="checkbox"]), label:has(input[type="radio"]) { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+  body:not(.ada-v40-body) button:not([role="switch"]):not([role="checkbox"]), body:not(.ada-v40-body) [data-slot="button"] { min-width: 44px; }
+  body:not(.ada-v40-body) [data-slot="tabs-list"] { height: auto; min-height: 44px; max-width: 100%; flex-wrap: wrap; }
+  body:not(.ada-v40-body) [data-slot="tabs-trigger"] { min-height: 44px; }
+  body:not(.ada-v40-body) label:has(input[type="checkbox"]), body:not(.ada-v40-body) label:has(input[type="radio"]) { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
 }
 
 @media (max-width: 767px) {

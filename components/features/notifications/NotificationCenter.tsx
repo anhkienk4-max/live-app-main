@@ -289,22 +289,21 @@ export function NotificationCenter() {
 
   const visibleUnreadCount=loadedIdentity===identity?unreadCount:0;
   return (
-    <div className="relative" ref={panelRef}>
-      <Button
-        variant="ghost"
-        size="icon"
-        className={`relative h-11 w-11 ${visibleUnreadCount > 0 ? "text-foreground" : "text-muted-foreground"}`}
+    <div className="bell-wrap relative" ref={panelRef}>
+      <button
+        type="button"
+        className="btn icon ghost top-alert"
         onClick={() => setOpen(!open)}
-        aria-label="Notifications"
+        aria-label={visibleUnreadCount > 0 ? 'Notifications · ' + visibleUnreadCount + ' unread' : 'Notifications'}
         aria-expanded={open}
       >
-        <Bell className="h-5 w-5" />
-        {visibleUnreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-danger text-micro font-bold text-white ring-2 ring-background">
-            {visibleUnreadCount > 99 ? "99+" : unreadCount}
-          </span>
-        )}
-      </Button>
+        <Bell aria-hidden="true" />
+      </button>
+      {visibleUnreadCount > 0 && (
+        <span className="bell-count">
+          {visibleUnreadCount > 99 ? "99+" : unreadCount}
+        </span>
+      )}
 
       {open && (
         <Card className="absolute right-0 top-12 z-50 w-[100vw] sm:w-[420px] max-w-[100vw] overflow-hidden shadow-2xl rounded-xl border-border animate-in fade-in slide-in-from-top-2 duration-200">
