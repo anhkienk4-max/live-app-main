@@ -10,8 +10,8 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "846d7e151d96469146f07ae34936f05cd8896cf3",
-    "origin_main": "e72c2d5eee545464517781881600e171f31cc822"
+    "head": "507be65d6da5ae92be262ae2b49024afa1918e5b",
+    "origin_main": "7421b944f98ecf0add9cce8b46c6b44c866c1065"
   },
   "hardening": {
     "main_sha": "73b1999ea07cbc227d1bd4052088cc6c6f4cc8e5",
@@ -38,6 +38,7 @@
       "app/(dashboard)/campaigns/page.tsx",
       "app/(dashboard)/data-quality/page.tsx",
       "app/(dashboard)/live/page.tsx",
+      "app/(dashboard)/maintenance/page.tsx",
       "app/(dashboard)/my-payslip/page.tsx",
       "app/(dashboard)/notifications/page.tsx",
       "app/(dashboard)/page.tsx",
@@ -46,6 +47,8 @@
       "app/(dashboard)/profile/page.tsx",
       "app/(dashboard)/registration/page.tsx",
       "app/(dashboard)/reports/page.tsx",
+      "app/(dashboard)/resources/page.tsx",
+      "app/(dashboard)/rules/page.tsx",
       "app/(dashboard)/settings/page.tsx",
       "app/(dashboard)/shifts/page.tsx",
       "app/(dashboard)/staff/page.tsx",
@@ -73,6 +76,7 @@
       "app/api/internal/file-provider-diagnostics/route.ts",
       "app/api/internal/release-provenance/route.ts",
       "app/api/internal/storage-drive-probe/route.ts",
+      "app/api/maintenance/route.ts",
       "app/api/media/health/route.ts",
       "app/api/media/jwks/route.ts",
       "app/api/media/publisher-session/route.ts",
@@ -96,11 +100,13 @@
       "app/api/reports/external-operational-summary/route.ts",
       "app/api/reports/revision-snapshots/route.ts",
       "app/api/role-defaults/route.ts",
+      "app/api/rules/route.ts",
       "app/api/schedule-source-files/route.ts",
       "app/api/staff/invite/route.ts",
       "app/api/staffing/replacements/incident-v1/route.ts",
       "app/api/staffing/replacements/route.ts",
       "app/api/storage-resources/route.ts",
+      "app/api/studio/route.ts",
       "app/api/workforce/actual/route.ts",
       "app/api/workforce/attendance-evidence-review/route.ts",
       "app/api/workforce/attendance-import/route.ts",
@@ -128,14 +134,14 @@
     ],
     "source_files": {
       "roots": {
-        "app": 104,
-        "components": 202,
-        "lib": 318,
-        "scripts": 216,
-        "supabase": 195,
-        "tests": 496
+        "app": 110,
+        "components": 208,
+        "lib": 332,
+        "scripts": 217,
+        "supabase": 209,
+        "tests": 517
       },
-      "total": 1531
+      "total": 1593
     },
     "tests": {
       "files": [
@@ -159,6 +165,7 @@
         "tests/auth-identity-bridge.test.tsx",
         "tests/auth-session-foundation.test.ts",
         "tests/bi01-catalog.test.ts",
+        "tests/bounded-read-queue.test.ts",
         "tests/brand-catalog-media-kpi.test.ts",
         "tests/brand-catalog-schema-pending-ui.test.ts",
         "tests/brand-profile-import.test.ts",
@@ -172,6 +179,8 @@
         "tests/calendar-filters.test.ts",
         "tests/calendar-range-fetching.test.ts",
         "tests/calendar-role-filter.test.ts",
+        "tests/calendar-sticky-layering.test.ts",
+        "tests/calendar-window-complete.test.ts",
         "tests/canonical-agency-membership-pglite.test.ts",
         "tests/cloud-file-ingestion.test.ts",
         "tests/cloud-source-integration.test.ts",
@@ -241,6 +250,7 @@
         "tests/operational-role-authority.test.ts",
         "tests/operational-storage-placement.test.ts",
         "tests/operations-page-cache.test.ts",
+        "tests/ops-maintenance-api.test.ts",
         "tests/p1c-import-idempotency.test.ts",
         "tests/p3-uat-export-collapse.test.tsx",
         "tests/payroll-rate-locked-export.test.ts",
@@ -300,6 +310,7 @@
         "tests/rc18a-shift-change-subscription.test.ts",
         "tests/rc18a-shift-date-window.test.ts",
         "tests/rc18a-shift-list-url-state.test.ts",
+        "tests/rc19-account-requests-collection.test.ts",
         "tests/rc19-attendance-evidence-review-api.test.ts",
         "tests/rc19-attendance-photo-review.test.ts",
         "tests/rc19-audit-history-cursor.test.ts",
@@ -353,6 +364,7 @@
         "tests/rc19-open-shifts-notes-sql.test.ts",
         "tests/rc19-origin-guard.test.ts",
         "tests/rc19-owner23-segmented-staffing.test.ts",
+        "tests/rc19-post-deploy-live-status.test.ts",
         "tests/rc19-postgres17-concurrency.integration.test.ts",
         "tests/rc19-postgres17-fixture-restore.integration.test.ts",
         "tests/rc19-production-qa-hotfix.test.ts",
@@ -371,6 +383,8 @@
         "tests/rc19-self-attendance-contract.test.ts",
         "tests/rc19-shift-note-rpc-client.test.ts",
         "tests/rc19-shift-ops-hotfix.test.ts",
+        "tests/rc19-shift-source-warning.test.ts",
+        "tests/rc19-staff-accounts-detail.test.ts",
         "tests/rc19-staffing-availability-sql.test.ts",
         "tests/rc19-staffing-candidate-contract.test.ts",
         "tests/rc19-staffing-candidate-scope.test.ts",
@@ -395,6 +409,8 @@
         "tests/rc19-u15-ux-quality.test.ts",
         "tests/rc19-ui-functional-integration.test.tsx",
         "tests/rc19-unified-import-postgres17.test.ts",
+        "tests/rc19-w4-a1-storage-integrity.test.ts",
+        "tests/rc19-w4-a2-private-dashboard-compat.test.ts",
         "tests/rc19-w4-agency-filter-contract.test.ts",
         "tests/rc19-w4-agency-rollout-preflight.test.ts",
         "tests/rc19-w4-application-acceptance-contract.test.ts",
@@ -421,9 +437,11 @@
         "tests/rc19-w4-segment-aware-pass-swap-contract.test.ts",
         "tests/rc19-w4-segment-aware-pass-swap-frontend.test.ts",
         "tests/rc19-w4-staffing-conflict-api.test.ts",
+        "tests/rc19-w4-storage-delete-denial-mapping.test.ts",
         "tests/rc19-w4-storage-drive-probe-cleanup.test.ts",
         "tests/rc19-w4-swap-brand-security-postgres17.test.ts",
         "tests/rc19-w4-swap-brand-security.test.ts",
+        "tests/rc19-w4-swap-detail-accessible-name.test.ts",
         "tests/rc19-w4-swap-expiry.test.ts",
         "tests/rc19-w4-swap-lifecycle-contract.test.ts",
         "tests/rc19-w4-swap-receipt-contract.test.ts",
@@ -434,6 +452,7 @@
         "tests/rc19-w4-workforce-summary-adapter.test.ts",
         "tests/rc19-wave3-verification.test.ts",
         "tests/rc19-workforce-authority.test.ts",
+        "tests/rc19-workforce-performance-scope.test.ts",
         "tests/real-dashboard-ocr-smoke.test.ts",
         "tests/registration-board-performance.test.ts",
         "tests/release-provenance.test.ts",
@@ -493,6 +512,7 @@
         "tests/u02-dashboard-progressive.test.tsx",
         "tests/ux-import-01.test.tsx",
         "tests/ux-w1-shifts-and-nav-capability.test.ts",
+        "tests/v40-studio-and-rules.test.ts",
         "tests/vision-ocr-phase-a.test.ts",
         "tests/vision-ocr-route.test.ts",
         "tests/workflow-restoration.test.ts",
@@ -500,7 +520,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 360
+      "count": 374
     },
     "migrations": {
       "files": [
@@ -666,12 +686,24 @@
         "supabase/migrations/20261201120000_rc19_w4_pass_swap_preparing_eligibility.sql",
         "supabase/migrations/20261202073805_rc19_w4_swap_segment_expiry.sql",
         "supabase/migrations/20261206131000_rc19_w4_verified_arrival.sql",
-        "supabase/migrations/20261207081441_rc19_w4_scheduler_expiry_notification.sql"
+        "supabase/migrations/20261207081441_rc19_w4_scheduler_expiry_notification.sql",
+        "supabase/migrations/20261213172533_rc19_singapore_member_read_performance.sql",
+        "supabase/migrations/20261215083813_rc19_storage_agency_authorization_defect03.sql",
+        "supabase/migrations/20261215110948_rc19_w4_storage_delete_denial_mapping.sql",
+        "supabase/migrations/20261216100000_rc19_w4_bulk_staffing_agency_candidates.sql",
+        "supabase/migrations/20261216100001_rc19_brand01_catalog_reconcile.sql",
+        "supabase/migrations/20261218085630_rc19_agency_admin_provisioning.sql",
+        "supabase/migrations/20261218170000_rc19_internal_agency_scope.sql",
+        "supabase/migrations/20261220120000_rc19_internal_candidate_membership_optional.sql",
+        "supabase/migrations/20261220130000_rc19_shift_staffing_segments_update_rpc.sql",
+        "supabase/migrations/20261222042300_ops_maintenance.sql",
+        "supabase/migrations/20261222150000_v40_studio_and_rules_center.sql"
       ],
-      "count": 163
+      "count": 174
     }
   },
   "verification": {
+    "rc19_post_deployment": "Production dcb3bc5b5b0beb31ebd52b5b9f644778ab741dea READY sin1; Unified 468 PASS; migration 20261218085630 applied; Leader dashboard scoped PASS; Workforce Agency mapping and full business UAT pending",
     "memory_validate": "PASS",
     "memory_sync": "PASS",
     "typecheck": "PASS",
@@ -682,5 +714,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-09T11:46:00+00:00"
+  "synced_at": "2026-12-23T08:38:07+00:00"
 }

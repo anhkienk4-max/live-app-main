@@ -15,7 +15,7 @@ import { Brand, Campaign, DeletionImpact, Platform, ScheduleImportBatch, Shift, 
 import { hasPermission, resolveSystemPermission } from '@/lib/permissions'
 import { getAuthMode } from '@/lib/auth/authMode'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
-import { useTranslation, type TranslationKey } from '@/lib/i18n'
+import { translateLegacyValue, useTranslation, type TranslationKey } from '@/lib/i18n'
 import {
   downloadExcelTemplate,
   downloadScheduleImportErrors,
@@ -172,7 +172,7 @@ export function ScheduleImportStaffingInput({
 
 export function ScheduleImportPanel({ onImported }: { onImported?: () => void }) {
   const { currentUser, loading: userLoading } = useCurrentUser()
-  const { t, language } = useTranslation()
+  const { t, translate, language } = useTranslation()
   const { toast } = useToast()
   const fileInputRef = React.useRef<HTMLInputElement>(null)
   const originalImportFileRef = React.useRef<File | null>(null)
@@ -332,10 +332,10 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
         setSourceFileStatus('saved')
       } catch (error) {
         setSourceFileStatus('failed')
-        toast({ title: t('error'), description: safeImportError(error, t('importSourceRequired')), variant: 'destructive' })
+        toast({ title: t('error'), description: translate(safeImportError(error, t('importSourceRequired'))), variant: 'destructive' })
       }
     } catch (error) {
-      toast({ title: t('error'), description: safeImportError(error, t('importPreviewLoadError')), variant: 'destructive' })
+      toast({ title: t('error'), description: translate(safeImportError(error, t('importPreviewLoadError'))), variant: 'destructive' })
     } finally {
       setBusy(false)
       event.target.value = ''
@@ -357,7 +357,7 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
       originalImportFileRef.current = null
       setSourceFileStatus('not_required')
     } catch (error) {
-      toast({ title: t('error'), description: safeImportError(error, t('importPreviewLoadError')), variant: 'destructive' })
+      toast({ title: t('error'), description: translate(safeImportError(error, t('importPreviewLoadError'))), variant: 'destructive' })
     } finally {
       setBusy(false)
     }
@@ -807,7 +807,7 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
       onImported?.()
     } catch (error) {
       await scheduleImportBatchPort.markBatchStatus(batch.id, 'failed').catch(() => undefined)
-      toast({ title: t('error'), description: safeImportError(error, t('importPreviewLoadError')), variant: 'destructive' })
+      toast({ title: t('error'), description: translate(safeImportError(error, t('importPreviewLoadError'))), variant: 'destructive' })
     } finally {
       setImportProgress(null)
       setBusy(false)
@@ -825,7 +825,7 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
       setSourceFileStatus('saved')
     } catch (error) {
       setSourceFileStatus('failed')
-      toast({ title: t('error'), description: safeImportError(error, t('importSourceRequired')), variant: 'destructive' })
+      toast({ title: t('error'), description: translate(safeImportError(error, t('importSourceRequired'))), variant: 'destructive' })
     } finally {
       setBusy(false)
     }
@@ -853,7 +853,7 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
       setCompletedImport(null)
       toast({ title: 'Import preview removed', variant: 'success' })
     } catch (error) {
-      toast({ title: t('error'), description: safeImportError(error, t('importPreviewLoadError')), variant: 'destructive' })
+      toast({ title: t('error'), description: translate(safeImportError(error, t('importPreviewLoadError'))), variant: 'destructive' })
       throw error
     }
   }
@@ -1017,7 +1017,7 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
       {busy && <p className="text-sm font-medium text-blue-700" role="status" aria-live="polite" data-testid="schedule-import-processing">{t('importProcessing')}</p>}
 
       {masterGate.message && (
-        <p className="text-sm font-medium text-red-700" role="alert" data-testid="schedule-import-master-error">{masterGate.message}</p>
+        <p className="text-sm font-medium text-red-700" role="alert" data-testid="schedule-import-master-error">{translate(masterGate.message)}</p>
       )}
 
       {result && source && (
@@ -1043,7 +1043,7 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
                 <Input className="w-full sm:w-64" value={previewSearch} onChange={event => setPreviewSearch(event.target.value)} aria-label={t('importSearchRows')} placeholder={t('importSearchRows')} />
                 <Button size="sm" variant="outline" onClick={addPreviewRow}><Plus className="mr-2 h-4 w-4" />{t('addImportRow')}</Button>
                 <Button size="sm" variant="outline" onClick={addCustomColumn}><Plus className="mr-2 h-4 w-4" />{language === 'vi' ? 'Thêm cột' : 'Add column'}</Button>
-                {(result.errors.length > 0 || result.warnings.length > 0) && <Button size="sm" variant="outline" onClick={() => downloadScheduleImportErrors(result)}><Download className="mr-2 h-4 w-4" />{language === 'vi' ? 'Tải lỗi import' : 'Download errors'}</Button>}
+                {(result.errors.length > 0 || result.warnings.length > 0) && <Button size="sm" variant="outline" onClick={() => downloadScheduleImportErrors(result, translate)}><Download className="mr-2 h-4 w-4" />{language === 'vi' ? 'Tải lỗi import' : 'Download errors'}</Button>}
               </div>
             </div>
 
@@ -1679,8 +1679,8 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
                           {editing && <span className="text-xs text-amber-700">{language === 'vi' ? 'Đang sửa bản nháp — nhấn Enter để xác nhận' : 'Editing draft — Enter to confirm'}</span>}
                           {rowStatus === 'invalid' && <p className="mt-1 text-xs text-red-700">{t('importValidationDetails')}</p>}
                           {rowStatus === 'duplicate' && <p className="mt-1 text-xs text-slate-700">{t('duplicatePreserved')}</p>}
-                          {preview.row.errors.map(message => <p key={message} className="mb-1 text-xs text-red-700">{message}</p>)}
-                          {preview.row.warnings.map(message => <p key={message} className="mb-1 flex gap-1 text-xs text-amber-700"><AlertTriangle className="h-3 w-3 shrink-0" />{message}</p>)}
+                          {preview.row.errors.map(message => <p key={message} className="mb-1 text-xs text-red-700">{translate(message)}</p>)}
+                          {preview.row.warnings.map(message => <p key={message} className="mb-1 flex gap-1 text-xs text-amber-700"><AlertTriangle className="h-3 w-3 shrink-0" />{translate(message)}</p>)}
                         </td>
                       </tr>
                     )
@@ -1748,8 +1748,8 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
                     </p>
                   )}
                   {Object.entries(preview.row.custom_fields ?? {}).map(([name, value]) => <p key={name} className="mt-1 break-words text-xs text-muted-foreground"><span className="font-medium text-foreground">{name}:</span> {value || '—'}</p>)}
-                  {preview.row.errors.map(message => <p key={message} className="mt-1 text-xs text-red-700">{message}</p>)}
-                  {preview.row.warnings.map(message => <p key={message} className="mt-1 text-xs text-amber-700">{message}</p>)}
+                  {preview.row.errors.map(message => <p key={message} className="mt-1 text-xs text-red-700">{translate(message)}</p>)}
+                  {preview.row.warnings.map(message => <p key={message} className="mt-1 text-xs text-amber-700">{translate(message)}</p>)}
                 </div>
               })}
             </div>
@@ -2061,6 +2061,7 @@ function ImportCompletionCard({
   t: ImportTranslate
   language?: 'vi' | 'en'
 }) {
+  const translate = React.useCallback((message: string) => translateLegacyValue(message, language), [language])
   const [showAllValidation, setShowAllValidation] = React.useState(false)
   const [showAllRetryable, setShowAllRetryable] = React.useState(false)
   const [showAllWarnings, setShowAllWarnings] = React.useState(false)
@@ -2213,7 +2214,7 @@ function ImportCompletionCard({
                           <td className="px-4 py-2 font-medium text-slate-700 align-top">{row.source_row_number}</td>
                           <td className="px-4 py-2">
                             {row.failure_code && <p className="font-mono text-xs text-red-800 mb-1">{t('importErrorCode')} {row.failure_code}</p>}
-                            {row.validation_issues.map(issue => <p key={issue} className="text-red-700">{issue}</p>)}
+                            {row.validation_issues.map(issue => <p key={issue} className="text-red-700">{translate(issue)}</p>)}
                             {(!row.validation_issues || row.validation_issues.length === 0) && <p className="text-red-700">{t('importValidationDetails')}</p>}
                           </td>
                         </tr>
@@ -2291,7 +2292,7 @@ function ImportCompletionCard({
                         <tr key={row.id}>
                           <td className="px-4 py-2 font-medium text-slate-700 align-top">{row.source_row_number}</td>
                           <td className="px-4 py-2 text-amber-800">
-                            {row.normalized_values.warnings.map(issue => <p key={issue}>{issue}</p>)}
+                            {row.normalized_values.warnings.map(issue => <p key={issue}>{translate(issue)}</p>)}
                           </td>
                         </tr>
                       ))}

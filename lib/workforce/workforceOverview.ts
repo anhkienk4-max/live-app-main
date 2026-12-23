@@ -5,11 +5,19 @@ export interface WorkforceTeamOverview {
   assignedShifts: number
   verifiedShifts: number
   unknownAttendanceShifts: number
+  assignedAssignments?: number
+  verifiedAssignments?: number
+  unknownAttendanceAssignments?: number
   workedShifts: number
+  workedAssignments?: number
   approvedNoShows: number
+  noShowAssignments?: number
   actualMinutes: number
+  actualSeconds?: number
   onTimeShifts: number
+  onTimeAssignments?: number
   lateShifts: number
+  lateAssignments?: number
   attendanceCoveragePct: number | null
   punctualityPct: number | null
   knownReliabilityPct: number | null
@@ -26,17 +34,27 @@ export function aggregateWorkforceTeam(rows:readonly WorkforcePerformanceSummary
   const worked=sum(r=>r.approvedWorkedShifts)
   const noShows=sum(r=>r.approvedNoShows)
   const onTime=sum(r=>r.onTimeShifts)
+  const assignedAssignments=sum(r=>r.assignedAssignments??r.assignedShifts)
+  const verifiedAssignments=sum(r=>r.verifiedAssignments??r.verifiedShifts)
+  const workedAssignments=sum(r=>r.approvedWorkedAssignments??r.approvedWorkedShifts)
+  const noShowAssignments=sum(r=>r.approvedNoShowAssignments??r.approvedNoShows)
+  const onTimeAssignments=sum(r=>r.onTimeAssignments??r.onTimeShifts)
+  const lateAssignments=sum(r=>r.lateAssignments??r.lateShifts)
+  const actualSeconds=sum(r=>r.approvedActualSeconds??r.approvedActualMinutes*60)
   const incomplete=rows.filter(r=>!r.isComplete).length
   return {
     staffCount:rows.length,assignedShifts:assigned,verifiedShifts:verified,
     unknownAttendanceShifts:sum(r=>r.unknownAttendanceShifts),
+    assignedAssignments,verifiedAssignments,
+    unknownAttendanceAssignments:sum(r=>r.unknownAttendanceAssignments??r.unknownAttendanceShifts),
     workedShifts:worked,approvedNoShows:noShows,
-    actualMinutes:sum(r=>r.approvedActualMinutes),
-    onTimeShifts:onTime,lateShifts:sum(r=>r.lateShifts),
-    attendanceCoveragePct:pct(verified,assigned),
-    punctualityPct:pct(onTime,worked),
-    knownReliabilityPct:pct(worked,verified),
-    isComplete:assigned>0 && incomplete===0,
+    workedAssignments,noShowAssignments,
+    actualSeconds,actualMinutes:actualSeconds/60,
+    onTimeShifts:onTime,onTimeAssignments,lateShifts:sum(r=>r.lateShifts),lateAssignments,
+    attendanceCoveragePct:pct(verifiedAssignments,assignedAssignments),
+    punctualityPct:pct(onTimeAssignments,workedAssignments),
+    knownReliabilityPct:pct(workedAssignments,verifiedAssignments),
+    isComplete:assignedAssignments>0 && incomplete===0,
     incompleteStaffCount:incomplete,
   }
 }

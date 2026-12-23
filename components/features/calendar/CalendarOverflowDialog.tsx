@@ -1,17 +1,19 @@
 'use client'
 
 import * as React from 'react'
-import { Search, Clock, AlertTriangle, CheckCircle, Eye, Edit2, X } from 'lucide-react'
+import { Search, Clock, AlertTriangle, Eye, Edit2, X } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { ShiftStatusBadge } from '@/components/domain/ShiftStatusBadge'
+import { getShiftRoleCapacities } from '@/lib/services/dataService'
+import { resolveStaffingLabelsForRole } from '@/lib/utils/staffingResolver'
+import { agencyDisplayLabel, executionSourceDisplayLabel, shiftSourceWarning } from '@/lib/utils/executionSource'
 import { BrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import { hasPermission } from '@/lib/permissions'
 import { formatShiftTimeRange } from '@/lib/utils/shiftUtils'
 import { useTranslation } from '@/lib/i18n'
-import type { Shift, Brand, Platform, User } from '@/lib/types/database.types'
+import type { Shift, Brand, Platform, User, ShiftRegistration } from '@/lib/types/database.types'
 import type { TimelineOverflowBadge } from '@/lib/utils/timeGrid'
 
 export interface CalendarOverflowDialogProps {
@@ -21,6 +23,7 @@ export interface CalendarOverflowDialogProps {
   brands: Brand[]
   platforms: Platform[]
   users: User[]
+  registrations: ShiftRegistration[]
   currentUser?: User | null
   onShiftClick?: (shift: Shift) => void
   onEditShift?: (shift: Shift) => void
@@ -31,10 +34,14 @@ interface CalendarOverflowDialogBodyProps {
   brands: Brand[]
   platforms: Platform[]
   users: User[]
+  registrations: ShiftRegistration[]
   currentUser?: User | null
   onShiftClick?: (shift: Shift) => void
   onEditShift?: (shift: Shift) => void
-  onOpenChange: (open: boolean) => void
+  search: string
+  setSearch: (search: string) => void
+  restoreListScroll: (node: HTMLDivElement | null) => void
+  onListScroll: (event: React.UIEvent<HTMLDivElement>) => void
 }
 
 function CalendarOverflowDialogBody({
@@ -42,13 +49,16 @@ function CalendarOverflowDialogBody({
   brands,
   platforms,
   users,
+  registrations,
   currentUser = null,
   onShiftClick,
   onEditShift,
-  onOpenChange,
+  search,
+  setSearch,
+  restoreListScroll,
+  onListScroll,
 }: CalendarOverflowDialogBodyProps) {
-  const { language } = useTranslation()
-  const [search, setSearch] = React.useState('')
+  const { language, t } = useTranslation()
 
   // Extract raw shifts from cluster or overflow
   const rawList: Shift[] = (badge.allClusterShifts || []).map(item => {
@@ -67,17 +77,19 @@ function CalendarOverflowDialogBody({
     const q = search.toLowerCase()
     const brand = brands.find(b => b.id === shift.brand_id)?.name?.toLowerCase() || ''
     const platform = platforms.find(p => p.id === shift.platform_id)?.name?.toLowerCase() || ''
-    const host = users.find(u => u.id === shift.host_id)?.full_name?.toLowerCase() || ''
-    const support = users.find(u => u.id === shift.support_id)?.full_name?.toLowerCase() || ''
+    const shiftRegistrations = registrations.filter(row => row.shift_id === shift.id)
+    const staff = (['host', 'support', 'technical'] as const).flatMap(role =>
+      resolveStaffingLabelsForRole(shift, shiftRegistrations, users, role, t)
+        .filter(label => !label.isUnassigned).map(label => label.name.toLowerCase()),
+    ).join(' ')
     const title = (shift.title || '').toLowerCase()
     const studio = (shift.studio || '').toLowerCase()
     const status = (shift.status || '').toLowerCase()
-    return brand.includes(q) || platform.includes(q) || host.includes(q) || support.includes(q) || title.includes(q) || studio.includes(q) || status.includes(q)
+    return brand.includes(q) || platform.includes(q) || staff.includes(q) || title.includes(q) || studio.includes(q) || status.includes(q)
   })
 
   const getBrand = (id: string) => brands.find(b => b.id === id)
   const getPlatform = (id: string) => platforms.find(p => p.id === id)
-  const getUser = (id?: string) => users.find(u => u.id === id)
 
   const canEdit = currentUser && hasPermission(currentUser, 'shifts.edit')
 
@@ -127,7 +139,7 @@ function CalendarOverflowDialogBody({
       </DialogHeader>
 
       {/* Scrollable Shift List */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3" ref={restoreListScroll} onScroll={onListScroll}>
         {filteredShifts.length === 0 ? (
           <div className="text-center py-8 text-xs text-muted-foreground">
             {search ? 'Không tìm thấy ca nào khớp với từ khóa tìm kiếm.' : 'Không có ca nào trong khung giờ này.'}
@@ -136,28 +148,12 @@ function CalendarOverflowDialogBody({
           filteredShifts.map((shift) => {
             const brand = getBrand(shift.brand_id)
             const platform = getPlatform(shift.platform_id)
-            const host = getUser(shift.host_id)
-            const support = getUser(shift.support_id)
-
-            const hostName = shift.host_names?.length
-              ? shift.host_names.join(', ')
-              : (host?.full_name || host?.email)
-            const supportName = shift.assistant_names?.length
-              ? shift.assistant_names.join(', ')
-              : (support?.full_name || support?.email)
-
-            const isMissingHost = !hostName
-            const isMissingSupport = !supportName
-
+            const shiftRegistrations = registrations.filter(row => row.shift_id === shift.id)
+            const capacities = getShiftRoleCapacities(shift, shiftRegistrations)
+            const missing = capacities.filter(capacity => capacity.remaining > 0)
             const platformName = platform?.name || 'Livestream'
-            const platformLower = platformName.toLowerCase()
-            const isTikTok = platformLower.includes('tiktok')
-            const isShopee = platformLower.includes('shopee')
-            const platformBadgeClass = isTikTok
-              ? 'bg-slate-900 text-cyan-300 border-slate-800'
-              : isShopee
-              ? 'bg-orange-50 text-orange-700 border-orange-200'
-              : 'bg-slate-100 text-slate-700 border-slate-200'
+            const agency = agencyDisplayLabel(shift.agency_code)
+            const source = executionSourceDisplayLabel(shift.execution_source, language)
 
             return (
               <div
@@ -183,7 +179,7 @@ function CalendarOverflowDialogBody({
                       </h4>
                       <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                         <span className="text-xs font-medium text-foreground">{brand?.name || '—'}</span>
-                        <span className={`inline-block rounded px-1.5 py-0.2 text-[10px] font-bold uppercase tracking-wider border ${platformBadgeClass}`}>
+                        <span className="rounded border bg-muted/40 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                           {platformName}
                         </span>
                         {shift.studio && (
@@ -196,12 +192,7 @@ function CalendarOverflowDialogBody({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <Badge
-                      variant={shift.status === 'live' ? 'destructive' : shift.status === 'completed' ? 'default' : 'secondary'}
-                      className="text-[10px] font-semibold"
-                    >
-                      {shift.status}
-                    </Badge>
+                    <ShiftStatusBadge status={shift.status} className="text-[10px]" />
                   </div>
                 </div>
 
@@ -212,68 +203,23 @@ function CalendarOverflowDialogBody({
                     <span>{formatShiftTimeRange(shift)}</span>
                   </div>
 
-                  <div>
-                    {isMissingHost && isMissingSupport ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600">
-                        <AlertTriangle className="size-3" /> Thiếu Host & Trợ
-                      </span>
-                    ) : isMissingHost ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600">
-                        <AlertTriangle className="size-3" /> Thiếu Host
-                      </span>
-                    ) : isMissingSupport ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600">
-                        <AlertTriangle className="size-3" /> Thiếu Trợ
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600">
-                        <CheckCircle className="size-3" /> Đủ nhân sự
-                      </span>
-                    )}
-                  </div>
+                  {missing.length > 0 && (
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-800 dark:text-amber-300">
+                      <AlertTriangle className="size-3" /> {t('needsStaffing')}: {missing.map(capacity => `${t(capacity.role)} ${capacity.remaining}`).join(', ')}
+                    </span>
+                  )}
                 </div>
-
-                {/* Staffing Assignment Row */}
-                <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                  {/* Host */}
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="text-[10px] font-bold uppercase text-slate-400 shrink-0">Host:</span>
-                    {hostName ? (
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <Avatar size="sm" className="size-5 shrink-0 border border-slate-200">
-                          {host?.avatar_url && !hostName.includes(',') && <AvatarImage src={host.avatar_url} alt={hostName} />}
-                          <AvatarFallback className="text-[10px] bg-blue-100 text-blue-700 font-bold">
-                            {hostName.includes(',') ? `${hostName.split(',').length}H` : hostName.charAt(0).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                        <span className="truncate text-xs text-slate-800" title={hostName}>
-                          {hostName}
-                        </span>
-                      </div>
-                    ) : (
-                      <span className="text-[10px] text-red-500 font-medium">Chưa phân công</span>
-                    )}
-                  </div>
-
-                  {/* Support */}
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="text-[10px] font-bold uppercase text-slate-400 shrink-0">Trợ:</span>
-                    {supportName ? (
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <Avatar size="sm" className="size-5 shrink-0 border border-slate-200">
-                          {support?.avatar_url && !supportName.includes(',') && <AvatarImage src={support.avatar_url} alt={supportName} />}
-                          <AvatarFallback className="text-[10px] bg-purple-100 text-purple-700 font-bold">
-                            {supportName.includes(',') ? `${supportName.split(',').length}T` : supportName.charAt(0).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                        <span className="truncate text-xs text-slate-800" title={supportName}>
-                          {supportName}
-                        </span>
-                      </div>
-                    ) : (
-                      <span className="text-[10px] text-amber-600 font-medium">Chưa phân công</span>
-                    )}
-                  </div>
+                <p className="mt-2 text-xs text-muted-foreground">{[shift.date, agency, source].filter(Boolean).join(' · ')}</p>
+                {shiftSourceWarning(shift, language) && <p className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-300">{shiftSourceWarning(shift, language)}</p>}
+                <div className="mt-2 grid gap-2 sm:grid-cols-3 text-xs" data-testid={`overflow-staffing-${shift.id}`}>
+                  {capacities.map(capacity => {
+                    const labels = resolveStaffingLabelsForRole(shift, shiftRegistrations, users, capacity.role, t).filter(label => !label.isUnassigned)
+                    return <div key={capacity.role} className="min-w-0 rounded-md border p-2">
+                      <div className="flex justify-between gap-2 font-medium"><span>{t(capacity.role)}</span><span>{capacity.approved}/{capacity.required}</span></div>
+                      <p className="mt-1 break-words text-muted-foreground">{labels.map(label => label.isImportedOnly ? `${label.name} (${t('scheduleStaffingName')})` : label.name).join(', ') || (capacity.required ? t('notAssigned') : (language === 'vi' ? 'Không yêu cầu' : 'Not required'))}</p>
+                      {capacity.pending > 0 && <p className="text-muted-foreground">{t('pending')}: {capacity.pending}</p>}
+                    </div>
+                  })}
                 </div>
 
                 {/* Action Buttons Row */}
@@ -282,10 +228,7 @@ function CalendarOverflowDialogBody({
                     size="sm"
                     variant="ghost"
                     className="h-7 text-xs font-medium"
-                    onClick={() => {
-                      onOpenChange(false)
-                      onShiftClick?.(shift)
-                    }}
+                    onClick={() => onShiftClick?.(shift)}
                   >
                     <Eye className="size-3.5 mr-1" /> {language === 'vi' ? 'Xem chi tiết' : 'View Details'}
                   </Button>
@@ -294,10 +237,7 @@ function CalendarOverflowDialogBody({
                       size="sm"
                       variant="outline"
                       className="h-7 text-xs font-medium"
-                      onClick={() => {
-                        onOpenChange(false)
-                        onEditShift(shift)
-                      }}
+                      onClick={() => onEditShift(shift)}
                     >
                       <Edit2 className="size-3.5 mr-1" /> {language === 'vi' ? 'Sửa ca' : 'Edit Shift'}
                     </Button>
@@ -312,18 +252,31 @@ function CalendarOverflowDialogBody({
   )
 }
 
-export function CalendarOverflowDialog({
+export function CalendarOverflowDialog(props: CalendarOverflowDialogProps) {
+  if (!props.badge) return null
+  return <CalendarOverflowDialogState key={props.badge.id} {...props} badge={props.badge} />
+}
+
+function CalendarOverflowDialogState({
   open,
   onOpenChange,
   badge,
   brands,
   platforms,
   users,
+  registrations,
   currentUser = null,
   onShiftClick,
   onEditShift,
-}: CalendarOverflowDialogProps) {
-  if (!badge) return null
+}: CalendarOverflowDialogProps & { badge: TimelineOverflowBadge<unknown> }) {
+  const [search, setSearch] = React.useState('')
+  const listScroll = React.useRef(0)
+  const restoreListScroll = React.useCallback((node: HTMLDivElement | null) => {
+    if (node) node.scrollTop = listScroll.current
+  }, [])
+  const onListScroll = React.useCallback((event: React.UIEvent<HTMLDivElement>) => {
+    listScroll.current = event.currentTarget.scrollTop
+  }, [])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -334,10 +287,14 @@ export function CalendarOverflowDialog({
           brands={brands}
           platforms={platforms}
           users={users}
+          registrations={registrations}
           currentUser={currentUser}
           onShiftClick={onShiftClick}
           onEditShift={onEditShift}
-          onOpenChange={onOpenChange}
+          search={search}
+          setSearch={setSearch}
+          restoreListScroll={restoreListScroll}
+          onListScroll={onListScroll}
         />
       </DialogContent>
     </Dialog>

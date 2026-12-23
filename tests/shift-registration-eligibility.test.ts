@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Shift, ShiftRegistration, User } from '@/lib/types/database.types'
-import { resolveRegistrationCta, runEligibleRegistration, type RegistrationCtaState } from '@/lib/utils/shiftRegistration'
+import { reviewAssignmentLabel, reviewAssignmentTime, reviewSegmentCapacity } from '@/lib/utils/registrationReview'
+import { resolveRegistrationCta, runEligibleRegistration, resolveSegmentRegistrationCta, type RegistrationSegment, type RegistrationCtaState } from '@/lib/utils/shiftRegistration'
 
 const user: User = {
   id: 'member-1',
@@ -133,4 +134,45 @@ test('calendar day, list and detail surfaces use the shared registration actions
   assert.match(day, /ShiftRegistrationActions/)
   assert.match(list, /ShiftRegistrationActions/)
   assert.match(detail, /ShiftRegistrationActions/)
+})
+
+
+test('segment registration permits distinct adjacent slots and blocks duplicates, overlap, zero demand and locks', () => {
+  const k1: RegistrationSegment = { id:'k1', segment_index:1, start_at:'2026-08-28T03:00:00Z', end_at:'2026-08-28T04:00:00Z', required_host_count:1, required_support_count:0, required_technical_count:0 }
+  const k2 = { ...k1, id:'k2', segment_index:2, start_at:'2026-08-28T04:00:00Z', end_at:'2026-08-28T05:00:00Z' }
+  const k3 = { ...k1, id:'k3', segment_index:3, start_at:'2026-08-28T03:30:00Z', end_at:'2026-08-28T04:30:00Z' }
+  const rows = [registration({ staffing_segment_id:'k1' })]
+  const resolveState = (segment: RegistrationSegment, role: 'host'|'support' = 'host', target = shift(), registrations = rows) => resolveSegmentRegistrationCta({shift:target, segment, segments:[k1,k2,k3], registrations, user, now:new Date('2026-08-27T12:00:00Z')}).find(row=>row.role===role)?.state
+  assert.equal(resolveState(k1), 'pending')
+  assert.equal(resolveState(k2), 'eligible')
+  assert.equal(resolveState(k3), 'conflict')
+  assert.equal(resolveState(k2,'support'), 'full')
+  assert.equal(resolveState(k2,'host',shift({registration_locked:true})), 'closed')
+  assert.equal(resolveState(k2,'host',shift(),[registration({staffing_segment_id:undefined})]), 'conflict')
+  assert.equal(resolveState(k2,'host',shift(),[registration({staffing_segment_id:'k2',user_id:'other',status:'approved'})]), 'full')
+})
+
+test('all shared registration entry points carry the exact persisted segment and gate unknown reads', () => {
+  const read = (p:string) => readFileSync(resolve(process.cwd(),p),'utf8')
+  const actions = read('components/features/calendar/ShiftRegistrationActions.tsx')
+  assert.match(actions,/shiftRegistrationService.getSegmentsForShift\(shift.id\)/)
+  assert.match(actions,/!segmentReadReady/)
+  assert.match(actions,/snapshot.segments.length > 0/)
+  assert.match(actions,/onRegister\(selectedRole, state.segment\?\.id\)/)
+  for (const path of ['components/features/calendar/DayView.tsx','components/features/calendar/ListView.tsx','components/features/calendar/ShiftRegistrationBoard.tsx']) assert.match(read(path),/onRegister\(shift.id, role, segmentId\)/)
+  for (const path of ['components/features/calendar/CalendarView.tsx','components/features/calendar/ShiftRegistrationBoard.tsx','components/features/shifts/ShiftDetailModal.tsx']) assert.match(read(path),/shiftRegistrationService.registerForSegment\(segmentId, currentUser.id, role\)/)
+})
+
+
+test('review resolves exact segment timing and occupancy without parent or other-segment substitution', () => {
+  const base = { id:'k1', shift_id:'shift-1', segment_index:1, start_at:'2026-08-28T03:00:00Z', end_at:'2026-08-28T04:00:00Z', required_host_count:2, required_support_count:0, required_technical_count:0, planned_host_names:[], planned_support_names:[], planned_technical_names:[] }
+  const target = shift({ persisted_staffing_segments:[base, {...base,id:'k2',segment_index:2,start_at:'2026-08-28T04:00:00Z',end_at:'2026-08-28T05:00:00Z'}] })
+  const reg = registration({staffing_segment_id:'k1'})
+  const rows = [reg, registration({id:'a',staffing_segment_id:'k1',status:'approved'}), registration({id:'b',staffing_segment_id:'k2',status:'approved'}), registration({id:'c',status:'approved'})]
+  assert.match(reviewAssignmentLabel(target,reg), /K01.*10:00.*11:00/)
+  assert.deepEqual(reviewSegmentCapacity(target,reg,rows), {role:'host',required:2,approved:1,pending:1,remaining:1})
+  assert.equal(reviewAssignmentTime(target,reg)?.endAt.getTime(),Date.parse(base.end_at))
+  assert.equal(reviewAssignmentTime(shift(),reg),undefined)
+  assert.equal(reviewSegmentCapacity(target,registration({staffing_segment_id:'missing'}),rows),undefined)
+  assert.equal(reviewAssignmentLabel(target,registration({staffing_segment_id:'missing'})),'Khung ca chưa xác minh')
 })

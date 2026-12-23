@@ -11,6 +11,8 @@ import { LifecycleActionDialog } from '@/components/ui/lifecycle-action-dialog'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { hasPermission } from '@/lib/permissions'
 import { useTranslation, type TranslationKey } from '@/lib/i18n'
+import { isOverdueManualLive } from '@/lib/ui/dashboard-live-status'
+import { useCurrentTime } from '@/lib/hooks/useCurrentTime'
 
 interface ShiftLifecycleActionsProps {
   shift: Shift
@@ -22,6 +24,7 @@ export function ShiftLifecycleActions({ shift, onSuccess, className = '' }: Shif
   const { currentUser } = useCurrentUser()
   const { toast } = useToast()
   const { t } = useTranslation()
+  const now = useCurrentTime()
   const [busy, setBusy] = React.useState(false)
   const [confirmAction, setConfirmAction] = React.useState<'cancel' | 'complete' | null>(null)
 
@@ -109,6 +112,9 @@ export function ShiftLifecycleActions({ shift, onSuccess, className = '' }: Shif
       <Badge variant="outline">
         {t(shift.status_mode === 'manual' ? 'statusManual' : 'statusAutomatic')}
       </Badge>
+      {isOverdueManualLive(shift, now) && (
+        <span role="status" className="text-sm text-amber-700">{t('manualLivePastEnd')}</span>
+      )}
       {shift.status_mode === 'manual' && shift.status !== 'cancelled' && (
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => void handleReturnToAutomatic()}>
           {t('returnToAutomatic')}

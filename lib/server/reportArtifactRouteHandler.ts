@@ -1,3 +1,4 @@
+import { MaintenanceApiError, maintenanceErrorResponse, type assertMaintenanceWrite } from '@/lib/server/opsMaintenance'
 import { createHash, randomUUID } from 'node:crypto'
 import * as XLSX from 'xlsx'
 import { z } from 'zod'
@@ -550,6 +551,7 @@ async function persistUploadedArtifact(input: {
 }
 
 export function createReportArtifactRouteHandler(dependencies: {
+  checkMaintenance?: typeof assertMaintenanceWrite
   resolveUser?: ServerUserResolver
   createClient?: () => SupabaseClient
   createScopeClient?: () => Promise<Pick<SupabaseClient, 'rpc'>>
@@ -731,6 +733,7 @@ export function createReportArtifactRouteHandler(dependencies: {
             return errorResponse('REPORT_CONFIRMED', 'Reopen the confirmed report before changing source files.', 409)
           }
 
+          if (report.status !== 'draft' && report.status !== 'reopened') await dependencies.checkMaintenance?.('reports', shift.brand_id)
           const rawName = typeof File !== 'undefined' && file instanceof File
             ? file.name
             : 'source-file'
@@ -774,6 +777,7 @@ export function createReportArtifactRouteHandler(dependencies: {
         if (!report.metrics_confirmed || report.status !== 'confirmed') {
           return errorResponse('REPORT_NOT_CONFIRMED', 'Confirm the report before generating its data report file.', 409)
         }
+        await dependencies.checkMaintenance?.('reports', shift.brand_id)
         const version = report.version_number ?? 0
         const context = await workbookContext(client, report, shift)
         const bytes = addFinalInsights(buildReportDetailWorkbookBytes(report, context), report)
@@ -798,6 +802,7 @@ export function createReportArtifactRouteHandler(dependencies: {
         })
         return Response.json({ ok: true, file: artifact }, { headers: { 'Cache-Control': 'no-store' } })
       } catch (error) {
+        if (error instanceof MaintenanceApiError) return maintenanceErrorResponse(error)
         if (isAuthorizationError(error)) return authorizationErrorResponse(error)
         if (error instanceof RequestBodyError) return errorResponse(error.code, error.message, error.status)
         if (error instanceof OperationalStoragePlacementError) {
@@ -862,6 +867,7 @@ export function createReportArtifactRouteHandler(dependencies: {
           return errorResponse('REPORT_ARTIFACT_REFERENCE_INVALID', 'The report artifact reference is invalid.', 409)
         }
 
+        if (report.status !== 'draft' && report.status !== 'reopened') await dependencies.checkMaintenance?.('reports', shift.brand_id)
         const leaseOwner = randomUUID()
         const scopeClient = await createScopeClient()
         const claim = await scopeClient.rpc('rc19_claim_report_artifact_deletion', {
@@ -990,6 +996,9 @@ export function createReportArtifactRouteHandler(dependencies: {
         let latestSubmit: AuthenticatedServerUser
         let latestUser: AuthenticatedServerUser
         try {
+          if (latestReport.status !== 'draft' && latestReport.status !== 'reopened') {
+            await dependencies.checkMaintenance?.('reports', shift.brand_id)
+          }
           latestSubmit = await requirePermission(request, 'reports.submit', dependencies.resolveUser)
           latestUser = await requirePermission(request,
             user.systemPermission === 'member' ? 'storage.edit_own' : 'storage.delete', dependencies.resolveUser)
@@ -1031,6 +1040,7 @@ export function createReportArtifactRouteHandler(dependencies: {
         }
         return Response.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } })
       } catch (error) {
+        if (error instanceof MaintenanceApiError) return maintenanceErrorResponse(error)
         if (isAuthorizationError(error)) return authorizationErrorResponse(error)
         if (error instanceof RequestBodyError) return errorResponse(error.code, error.message, error.status)
         const code = error instanceof Error ? error.message : ''

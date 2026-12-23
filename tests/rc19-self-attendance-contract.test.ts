@@ -90,7 +90,9 @@ function managerQueryClient(params: {rows?: number; journalError?: boolean; phot
 }
 const request = ()=>new Request('https://unit.test/api/workforce/actual?shift_id=shift-1')
 const manager = async()=>({id:'auth-leader',businessUserId:'leader-1',systemPermission:'leader' as const})
-const managerScope=()=>({rpc:async()=>({data:['brand-1'],error:null})})
+const managerScope=()=>({rpc:async(name:string)=>({
+  data:name==='rc19_current_workforce_shift_allowed'?true:['brand-1'],error:null,
+})})
 test('existing Workforce GET never queries the journal when review flag is OFF',async()=>{
   const db=managerQueryClient({rows:2,journalError:true})
   const handler=createWorkforceActualHandler({client:db.client as never,isEnabled:()=>true,

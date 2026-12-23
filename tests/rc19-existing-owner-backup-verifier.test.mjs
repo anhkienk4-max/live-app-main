@@ -108,7 +108,10 @@ test('SQL failure diagnostics preserve SQLSTATE without COPY values or raw stder
 test('launcher pins the exact standalone verifier source', () => {
   const verifier = readFileSync(new URL('../scripts/rc19-recovery/verify-existing-owner-backup.mjs', import.meta.url))
   const launcher = readFileSync(new URL('../scripts/rc19-recovery/verify-existing-owner-backup.ps1', import.meta.url), 'utf8')
-  assert.ok(launcher.includes(createHash('sha256').update(verifier).digest('hex')))
+  const verifierText = verifier.toString('utf8').replace(/\r\n/gu, '\n')
+  const windowsWorkingCopy = Buffer.from(verifierText.replace(/\n/gu, '\r\n'), 'utf8')
+  const windowsHash = createHash('sha256').update(windowsWorkingCopy).digest('hex')
+  assert.ok(launcher.includes(windowsHash))
 })
 
 
@@ -270,7 +273,10 @@ test('D08 historical proposal mode is explicit and isolated from prior combined/
   for(const patch of [{database:'postgres'},{marker:null},{server_version_num:160006},{receipts:117},{latest:'20261202073804'},{cron_paused:false}])
     assert.throws(()=>assertD08HistoricalTarget({...target,...patch}),/D08_HISTORICAL_TARGET_MISMATCH/)
   const sql=readFileSync(new URL('../supabase/proposals/rc19-w4-d08-lateness/verified-arrival.sql',import.meta.url),'utf8')
-  assert.equal(createHash('sha256').update(sql).digest('hex'),D08_PROPOSAL_SHA256)
+  const canonicalSql = sql.replace(/\r\n/gu, '\n')
+  assert.equal(createHash('sha256').update(canonicalSql).digest('hex'),D08_PROPOSAL_SHA256)
+  const windowsSql = canonicalSql.replace(/\n/gu, '\r\n')
+  assert.doesNotThrow(()=>d08ProposalTransactionBody(windowsSql))
   const body=d08ProposalTransactionBody(sql)
   assert.match(body,/ALTER TABLE private\.rc19_standalone_incident_revisions/u)
   assert.doesNotMatch(body,/^(?:BEGIN|COMMIT);$/mu)

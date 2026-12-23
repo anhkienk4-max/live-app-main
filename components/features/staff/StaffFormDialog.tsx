@@ -13,6 +13,7 @@ import { useToast } from '@/components/ui/toast'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { hasPermission } from '@/lib/permissions'
 import { useTranslation } from '@/lib/i18n'
+import { StaffSourceControl } from './StaffSourceControl'
 
 interface StaffFormDialogProps {
   open: boolean
@@ -240,6 +241,7 @@ export function StaffFormDialog({ open, onOpenChange, staff, onSuccess }: StaffF
             </Button>
           </DialogFooter>
         </form>
+        {staff && currentUser?.system_permission === 'admin' && <StaffSourceControl key={`${staff.id}:${staff.updated_at}`} staff={staff} onSuccess={onSuccess} />}
       </DialogContent>
     </Dialog>
   )

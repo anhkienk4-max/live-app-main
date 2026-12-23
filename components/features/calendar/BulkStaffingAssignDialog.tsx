@@ -14,7 +14,9 @@ import { Button } from '@/components/ui/button'
 import { UserCheck, AlertCircle } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
+import { getAuthMode } from '@/lib/auth/authMode'
 import { shiftRegistrationService } from '@/lib/services/dataService'
+import { readBulkStaffingCandidates } from '@/lib/services/supabaseStaffingCandidateService'
 import { useToast } from '@/components/ui/toast'
 
 interface BulkStaffingAssignDialogProps {
@@ -40,6 +42,12 @@ export function BulkStaffingAssignDialog({
 
   const [selectedUserId, setSelectedUserId] = React.useState<string>('')
   const [selectedRole, setSelectedRole] = React.useState<OperationalRole>('host')
+  const [candidateSearch, setCandidateSearch] = React.useState('')
+  const [candidateResolution, setCandidateResolution] = React.useState<{
+    requestKey: string
+    candidates: Array<{ id: string; full_name: string }>
+    failed: boolean
+  } | null>(null)
   const [busy, setBusy] = React.useState(false)
   const [progress, setProgress] = React.useState<{ current: number; total: number } | null>(null)
   const [result, setResult] = React.useState<{
@@ -47,13 +55,66 @@ export function BulkStaffingAssignDialog({
     failed: Array<{ shiftId: string; error: string }>
   } | null>(null)
 
-  const activeUsers = React.useMemo(() => {
-    return users.filter(u => u.status === 'active' && (!u.account_status || u.account_status === 'active'))
-  }, [users])
+  const supabaseMode = getAuthMode() === 'supabase'
+  const selectedShiftKey = React.useMemo(
+    () => JSON.stringify([...new Set(selectedShiftIds)].sort()),
+    [selectedShiftIds],
+  )
+  const candidateRequestKey = JSON.stringify({ open, selectedShiftKey, selectedRole, candidateSearch })
 
-  const eligibleUsers = React.useMemo(() => {
-    return activeUsers.filter(u => !u.operational_roles || u.operational_roles.includes(selectedRole))
-  }, [activeUsers, selectedRole])
+  React.useEffect(() => {
+    if (!open || !supabaseMode) return
+
+    let cancelled = false
+    const shiftIds = JSON.parse(selectedShiftKey) as string[]
+    void readBulkStaffingCandidates({
+      shiftIds,
+      role: selectedRole,
+      search: candidateSearch,
+    }).then(candidates => {
+      if (!cancelled) {
+        setCandidateResolution({
+          requestKey: candidateRequestKey,
+          candidates: candidates.map(candidate => ({ id: candidate.user_id, full_name: candidate.full_name })),
+          failed: false,
+        })
+      }
+    }).catch(() => {
+      if (!cancelled) {
+        setCandidateResolution({ requestKey: candidateRequestKey, candidates: [], failed: true })
+      }
+    })
+
+    return () => { cancelled = true }
+  }, [candidateRequestKey, candidateSearch, open, selectedRole, selectedShiftKey, supabaseMode])
+
+  const hasCurrentCandidateResolution = candidateResolution?.requestKey === candidateRequestKey
+  const candidatesLoading = open && supabaseMode && !hasCurrentCandidateResolution
+  const candidateLoadFailed = hasCurrentCandidateResolution && candidateResolution.failed
+  const scopedCandidates = React.useMemo(
+    () => hasCurrentCandidateResolution ? candidateResolution.candidates : [],
+    [candidateResolution, hasCurrentCandidateResolution],
+  )
+
+  const activeUsers = React.useMemo(() => {
+    const normalizedSearch = candidateSearch.trim().toLocaleLowerCase()
+    return users.filter(user => user.status === 'active'
+      && (!user.account_status || user.account_status === 'active')
+      && (!normalizedSearch || user.full_name.toLocaleLowerCase().includes(normalizedSearch)))
+  }, [candidateSearch, users])
+
+  const eligibleUsers = React.useMemo<Array<{ id: string; full_name: string; email?: string }>>(() => {
+    if (supabaseMode) return scopedCandidates
+    return activeUsers
+      .filter(user => !user.operational_roles || user.operational_roles.includes(selectedRole))
+      .map(user => ({ id: user.id, full_name: user.full_name, email: user.email }))
+  }, [activeUsers, scopedCandidates, selectedRole, supabaseMode])
+
+  const duplicateNames = React.useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const user of eligibleUsers) counts.set(user.full_name, (counts.get(user.full_name) ?? 0) + 1)
+    return counts
+  }, [eligibleUsers])
 
   const handleAssign = async () => {
     if (!currentUser || !selectedUserId || selectedShiftIds.length === 0) return
@@ -66,6 +127,7 @@ export function BulkStaffingAssignDialog({
 
     for (let i = 0; i < selectedShiftIds.length; i++) {
       const shiftId = selectedShiftIds[i]
+      const targetShift = shifts.find(s => s.id === shiftId)
       setProgress({ current: i + 1, total: selectedShiftIds.length })
       try {
         await shiftRegistrationService.assignManually(
@@ -73,6 +135,7 @@ export function BulkStaffingAssignDialog({
           selectedUserId,
           selectedRole,
           currentUser.id,
+          targetShift?.version,
         )
         succeeded.push(shiftId)
       } catch (err: unknown) {
@@ -158,7 +221,10 @@ export function BulkStaffingAssignDialog({
                   variant={selectedRole === role ? 'default' : 'outline'}
                   size="sm"
                   className="h-9 capitalize"
-                  onClick={() => setSelectedRole(role)}
+                  onClick={() => {
+                    setSelectedRole(role)
+                    setSelectedUserId('')
+                  }}
                 >
                   {t(role)}
                 </Button>
@@ -170,6 +236,19 @@ export function BulkStaffingAssignDialog({
             <label className="text-sm font-medium text-foreground">
               {language === 'vi' ? 'Chọn nhân sự' : 'Select Staff Member'}
             </label>
+            <input
+              type="search"
+              value={candidateSearch}
+              onChange={event => {
+                setCandidateSearch(event.target.value)
+                setSelectedUserId('')
+              }}
+              maxLength={100}
+              placeholder={language === 'vi' ? 'Tìm theo tên nhân sự' : 'Search staff by name'}
+              aria-label={language === 'vi' ? 'Tìm nhân sự' : 'Search staff'}
+              className="h-9 w-full rounded-md border border-slate-300 bg-background px-3 text-sm"
+              data-testid="bulk-staffing-candidate-search"
+            />
             <select
               className="h-10 w-full rounded-md border border-slate-300 bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               value={selectedUserId}
@@ -180,11 +259,25 @@ export function BulkStaffingAssignDialog({
               <option value="">{language === 'vi' ? '— Chọn nhân sự —' : '— Select staff —'}</option>
               {eligibleUsers.map(user => (
                 <option key={user.id} value={user.id}>
-                  {user.full_name} ({user.email})
+                  {user.full_name}
+                  {duplicateNames.get(user.full_name)! > 1 ? ` · ${user.id.slice(-6)}` : ''}
+                  {user.email ? ` (${user.email})` : ''}
                 </option>
               ))}
             </select>
-            {eligibleUsers.length === 0 && (
+            {candidatesLoading && (
+              <p className="text-xs text-muted-foreground">
+                {language === 'vi' ? 'Đang tải nhân sự đúng phạm vi...' : 'Loading in-scope staff...'}
+              </p>
+            )}
+            {candidateLoadFailed && (
+              <p role="alert" className="text-xs text-destructive">
+                {language === 'vi'
+                  ? 'Không thể tải đầy đủ danh sách nhân sự trong phạm vi. Vui lòng thu hẹp tìm kiếm hoặc thử lại.'
+                  : 'Could not load the complete in-scope staff list. Narrow the search or try again.'}
+              </p>
+            )}
+            {!candidatesLoading && !candidateLoadFailed && eligibleUsers.length === 0 && (
               <p className="text-xs text-amber-600">
                 {language === 'vi'
                   ? `Không tìm thấy nhân sự phù hợp với vai trò ${t(selectedRole)}.`
@@ -237,7 +330,7 @@ export function BulkStaffingAssignDialog({
           <Button
             type="button"
             onClick={handleAssign}
-            disabled={busy || !selectedUserId || selectedShiftIds.length === 0}
+            disabled={busy || candidatesLoading || candidateLoadFailed || !eligibleUsers.some(user => user.id === selectedUserId) || selectedShiftIds.length === 0}
             data-testid="bulk-staffing-assign-confirm"
           >
             {busy ? t('loading') : (language === 'vi' ? 'Xác nhận phân bổ' : 'Confirm Assignment')}

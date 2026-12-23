@@ -13,7 +13,11 @@ test('P0 / BUG-PROD-001: AdaNavigationTransition waits for route-owned readiness
   assert.doesNotMatch(source, /NAVIGATION_FAILSAFE_MS|INITIAL_MOUNT_FAILSAFE_MS|FETCH_BLOCKING_WINDOW_MS/)
   assert.match(source, /function routeHasTerminalState\(\)/)
   assert.match(source, /\[role="alert"\]/)
-  assert.match(source, /role="alertdialog"/)
+  const timeout = source.match(/const releaseOnTimeout = useCallback\(\(\) => \{[\s\S]*?\n  \}, \[\]\)/)?.[0] ?? ''
+  assert.match(timeout, /setTimedOut\(true\)/)
+  assert.doesNotMatch(timeout, /finishTransition\(|setVisible\(false\)/)
+  assert.match(source, /\{visible && timedOut && \(/)
+  assert.match(source, /role="alert"/)
   assert.match(source, /window\.location\.reload\(\)/)
   assert.match(source, /previousFocus\.current\.focus/)
   const matchFn = source.match(/function routeContentIsLoading\(\)[\s\S]*?\n\}/)
@@ -41,7 +45,8 @@ test('C4 BrandLogo uses persisted Brand identity and neutral failure fallback', 
   const brandList = fromSource('components/features/brands/BrandList.tsx')
   assert.match(source, /brandId: string/)
   assert.match(source, /logoUrl\?: string \| null/)
-  assert.match(source, /url\.protocol === 'https:' \|\| url\.protocol === 'http:'/)
+  assert.match(source, /brand-assets/)
+  assert.doesNotMatch(source, /new URL\(value\)/)
   assert.match(source, /bg-slate-100 font-semibold text-slate-600/)
   assert.match(source, /onError=\{\(\) => setFailedUrl/)
   assert.match(dashboard, /brandLogoUrl: brands\.find\(brand => brand\.id === s\.brand_id\)/)
@@ -128,4 +133,33 @@ test('P3 / BUG-PROD-005: Login page pending fallback provides SSR semantic form 
   const matchPending = loginSrc.match(/function LoginPagePending\(\)[\s\S]*?\n\}/)
   assert.ok(matchPending, 'LoginPagePending found')
   assert.doesNotMatch(matchPending[0], /\.animate-pulse/, 'LoginPagePending does NOT use animate-pulse skeletons')
+})
+
+test('Shift management waits for references and assigned registrations, and retry refreshes both', () => {
+  const source = fromSource('components/features/shifts/ShiftList.tsx')
+  assert.match(source, /loadedReferenceKey !== referenceKey \|\| \(pageIds && !currentRegistrations\)/)
+  assert.match(source, /const loadData = async \(\) => \{\s*retryReferences\(\)\s*await list\.reload\(\)/)
+  assert.match(source, /registrationResult\?\.key === registrationKey/)
+  assert.match(source, /if \(!pageIds \|\| !referenceKey \|\| !list\.result\) return/)
+  assert.match(source, /registrationError\) return <PageLoadError/)
+})
+test('Platform mutations refresh the paged platform list as well as related data', () => {
+  const source = fromSource('components/features/platforms/PlatformList.tsx')
+  assert.equal((source.match(/await Promise\.all\(\[loadData\(\), list\.reload\(\)\]\)/g) ?? []).length, 2)
+})
+
+test('directory pages do not reveal incomplete reference data', () => {
+  for (const file of ['brands/BrandList', 'campaigns/CampaignList', 'platforms/PlatformList']) {
+    const source = fromSource('components/features/' + file + '.tsx')
+    assert.match(source, /loadedReferenceKey !== referenceKey\) return <ContentSkeleton/)
+    assert.match(source, /request !== referenceVersion\.current/)
+    assert.match(source, /withReadDeadline\(\(\) => Promise\.all/)
+  }
+  const catalog = fromSource('components/features/brand-catalog/BrandCatalogWorkspace.tsx')
+  assert.match(catalog, /if \(!catalog\) return <ContentSkeleton/)
+  assert.match(catalog, /request === catalogReadVersion\.current/)
+})
+test('cached paged reads are bounded through the actor verification and shift registrations match the exact page result', () => {
+  assert.match(fromSource('lib/hooks/usePagedList.ts'), /withReadDeadline\(signal => readCachedListPage/)
+  assert.match(fromSource('components/features/shifts/ShiftList.tsx'), /registrationResult\.page === list\.result/)
 })

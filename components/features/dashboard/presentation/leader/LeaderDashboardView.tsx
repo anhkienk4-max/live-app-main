@@ -306,7 +306,7 @@ export function LeaderDashboardView({
                 </div>
               </div>
             ) : (
-              <div className="h-full flex items-center justify-center text-sm text-slate-500">{t('noData')}</div>
+              <div className="h-full flex items-center justify-center text-sm text-slate-500">{t('dashboardDataUnavailable')}</div>
             )}
           </div>
         </div>
@@ -317,7 +317,7 @@ export function LeaderDashboardView({
         <h2 className="text-[16px] font-bold text-slate-900 mb-3">{t('activityLogTitle')}</h2>
         <div className="bg-white rounded-[12px] border border-slate-200 shadow-sm p-2">
           {activityLog === null ? (
-            <div className="text-center py-8 text-sm text-slate-500">{t('noData')}</div>
+            <div className="text-center py-8 text-sm text-slate-500">{t('dashboardDataUnavailable')}</div>
           ) : activityLog.length > 0 ? (
             <div className="flex flex-col divide-y divide-slate-50">
               {activityLog.slice(0, 6).map((entry, i) => (

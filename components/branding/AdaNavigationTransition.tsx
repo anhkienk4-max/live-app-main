@@ -18,7 +18,6 @@ function routeHasTerminalState(): boolean {
     '[data-testid="page-load-error"]',
     '[data-testid*="alert" i]',
     '.ada-page-load-error',
-    '[data-testid="admin-workspace-gate"]',
   ].join(', ')
   return Boolean(content.querySelector(terminalSelector))
 }
@@ -35,21 +34,33 @@ function routeContentIsLoading(): boolean {
     '[data-testid="notifications-loading-shell"]',
     '[data-testid="profile-loading-shell"]',
     '[data-testid="settings-loading-shell"]',
+    '[data-testid="analytics-loading-shell"]',
+    '[data-testid="swaps-loading-shell"]',
+    '[data-testid="staff-initial-loading"]',
+    '[data-testid="operational-file-workspace-loading"]',
+    '[data-testid="storage-setup-loading"]',
     '#route-loading-indicator',
   ].join(', ')
-  return main.matches(fullRouteLoadingSelector) || Boolean(main.querySelector(fullRouteLoadingSelector))
+  const active = (element: Element) => !element.closest('[hidden], [data-slot="tabs-content"][data-hidden]')
+  return (main.matches(fullRouteLoadingSelector) && active(main)) || [...main.querySelectorAll(fullRouteLoadingSelector)].some(active)
 }
 
 function routeIsReady(pathname: string): boolean {
-  if (routeHasTerminalState()) return true
   const content = document.querySelector('.ada-navigation-content')
   if (!content) return false
+  if (pathname === '/calendar') {
+    const requestedTab = new URLSearchParams(window.location.search).get('tab')
+    const activeTab = content.querySelector<HTMLElement>('[data-calendar-active-tab]')?.dataset.calendarActiveTab
+    if (requestedTab && activeTab && requestedTab !== activeTab) return false
+  }
   const states = [...content.querySelectorAll<HTMLElement>('[data-route-readiness]')]
+    .filter(element => !element.closest('[hidden], [data-slot="tabs-content"][data-hidden]'))
     .map(element => element.dataset.routeReadiness)
   if (states.includes('error')) return true
   if (states.includes('pending')) return false
-  if (states.includes('ready')) return true
   if (routeContentIsLoading()) return false
+  if (states.includes('ready')) return true
+  if (routeHasTerminalState()) return true
   return !EXPLICIT_READINESS_PATHS.has(pathname)
 }
 
@@ -62,23 +73,19 @@ export function AdaNavigationTransition({ children }: { children: ReactNode }): 
   const [visible, setVisible] = useState(true)
   const [exiting, setExiting] = useState(false)
   const [timedOut, setTimedOut] = useState(false)
-  const [isNavigating, setIsNavigating] = useState(false)
   const visibleRef = useRef(true)
   const exitStarted = useRef(false)
-  const initialBootDone = useRef(false)
   const previousPath = useRef(pathname)
   const pendingRouteKey = useRef<string | null>(null)
   const originRouteKey = useRef<string | null>(null)
   const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const timeoutTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const previousFocus = useRef<HTMLElement | null>(null)
-  const retryButton = useRef<HTMLButtonElement>(null)
 
   const finishTransition = useCallback(() => {
     if (timeoutTimer.current) clearTimeout(timeoutTimer.current)
     timeoutTimer.current = null
     setTimedOut(false)
-    setIsNavigating(false)
 
     if (!visibleRef.current) {
       pendingRouteKey.current = null
@@ -95,7 +102,6 @@ export function AdaNavigationTransition({ children }: { children: ReactNode }): 
       setVisible(false)
       setExiting(false)
       exitStarted.current = false
-      initialBootDone.current = true
       pendingRouteKey.current = null
       originRouteKey.current = null
       exitTimer.current = null
@@ -111,8 +117,16 @@ export function AdaNavigationTransition({ children }: { children: ReactNode }): 
       pendingRouteKey.current = currentRouteKey()
     }
     if (!routeIsReady(window.location.pathname)) return
-    requestAnimationFrame(() => requestAnimationFrame(finishTransition))
+    const readyKey = currentRouteKey()
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (readyKey === currentRouteKey() && routeIsReady(window.location.pathname)) finishTransition()
+    }))
   }, [finishTransition])
+
+  const releaseOnTimeout = useCallback(() => {
+    // Keep incomplete content covered; a stalled route offers reload.
+    setTimedOut(true)
+  }, [])
 
   const beginTransition = useCallback((destinationKey: string) => {
     if (exitTimer.current) clearTimeout(exitTimer.current)
@@ -122,27 +136,23 @@ export function AdaNavigationTransition({ children }: { children: ReactNode }): 
     setTimedOut(false)
     originRouteKey.current = destinationKey !== currentRouteKey() ? currentRouteKey() : null
     pendingRouteKey.current = destinationKey
-    timeoutTimer.current = setTimeout(() => setTimedOut(true), ROUTE_READINESS_TIMEOUT_MS)
+    timeoutTimer.current = setTimeout(releaseOnTimeout, ROUTE_READINESS_TIMEOUT_MS)
 
-    if (!initialBootDone.current) {
-      visibleRef.current = true
-      setVisible(true)
-      setExiting(false)
-    } else {
-      setIsNavigating(true)
-    }
-  }, [])
+    visibleRef.current = true
+    setVisible(true)
+    setExiting(false)
+  }, [releaseOnTimeout])
 
   useEffect(() => {
     pendingRouteKey.current = currentRouteKey()
-    timeoutTimer.current = setTimeout(() => setTimedOut(true), ROUTE_READINESS_TIMEOUT_MS)
+    timeoutTimer.current = setTimeout(releaseOnTimeout, ROUTE_READINESS_TIMEOUT_MS)
     const contentObserver = new MutationObserver(scheduleReadyCheck)
     const appContent = document.querySelector('.ada-navigation-content')
     if (appContent) contentObserver.observe(appContent, {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['aria-busy', 'class', 'data-route-readiness', 'data-testid', 'role'],
+      attributeFilter: ['aria-busy', 'class', 'data-route-readiness', 'data-route-loading', 'data-calendar-active-tab', 'hidden', 'data-hidden', 'data-testid', 'role'],
     })
     const readyFrame = requestAnimationFrame(scheduleReadyCheck)
 
@@ -163,6 +173,7 @@ export function AdaNavigationTransition({ children }: { children: ReactNode }): 
     }
     document.addEventListener('click', onClick, true)
     window.addEventListener('popstate', onPopState)
+    window.addEventListener('ada-calendar-tab-change', onPopState)
 
     return () => {
       cancelAnimationFrame(readyFrame)
@@ -170,8 +181,9 @@ export function AdaNavigationTransition({ children }: { children: ReactNode }): 
       contentObserver.disconnect()
       document.removeEventListener('click', onClick, true)
       window.removeEventListener('popstate', onPopState)
+      window.removeEventListener('ada-calendar-tab-change', onPopState)
     }
-  }, [beginTransition, scheduleReadyCheck])
+  }, [beginTransition, releaseOnTimeout, scheduleReadyCheck])
 
   useEffect(() => {
     const routeKey = currentRouteKey()
@@ -184,11 +196,10 @@ export function AdaNavigationTransition({ children }: { children: ReactNode }): 
   }, [beginTransition, pathname, scheduleReadyCheck])
 
   useEffect(() => {
-    if (timedOut) retryButton.current?.focus()
-    if (!visible && !isNavigating) return
+    if (!visible) return
     const poll = setInterval(scheduleReadyCheck, 100)
     return () => clearInterval(poll)
-  }, [isNavigating, scheduleReadyCheck, timedOut, visible])
+  }, [scheduleReadyCheck, visible])
 
   useEffect(() => () => {
     if (exitTimer.current) clearTimeout(exitTimer.current)
@@ -197,31 +208,19 @@ export function AdaNavigationTransition({ children }: { children: ReactNode }): 
 
   return (
     <>
-      {isNavigating && (
-        <div
-          role="progressbar"
-          aria-label="Đang tải trang"
-          className="fixed top-0 left-0 right-0 z-[9999] h-1 bg-gradient-to-r from-blue-600 via-indigo-500 to-sky-400 animate-pulse pointer-events-none"
-        />
-      )}
       <div className="ada-navigation-content" aria-hidden={visible} inert={visible}>
         {children}
       </div>
       {visible && (
         <div className={`ada-navigation-transition${exiting ? ' ada-navigation-transition--exiting' : ''}`}>
           <AdaLoadingScreen overlay />
-          {timedOut && <div role="alertdialog" aria-modal="true" aria-labelledby="ada-route-timeout-title" className="absolute inset-x-4 bottom-6 z-[10001] mx-auto max-w-md rounded-xl border border-amber-200 bg-white p-5 text-center shadow-xl">
-            <h2 id="ada-route-timeout-title" className="font-semibold text-slate-900">Trang đang tải lâu hơn dự kiến</h2>
-            <p className="mt-2 text-sm text-slate-600">Chưa xác nhận được dữ liệu. Hãy thử tải lại trang.</p>
-            <button ref={retryButton} type="button" onClick={() => window.location.reload()} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-slate-900 px-4 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">Thử tải lại</button>
-          </div>}
         </div>
       )}
-      {!visible && timedOut && (
-        <div role="alertdialog" aria-modal="true" aria-labelledby="ada-route-timeout-title" className="fixed inset-x-4 bottom-6 z-[10001] mx-auto max-w-md rounded-xl border border-amber-200 bg-white p-5 text-center shadow-xl">
+      {visible && timedOut && (
+        <div role="alert" aria-labelledby="ada-route-timeout-title" className="fixed inset-x-4 bottom-6 z-[10001] mx-auto max-w-md rounded-xl border border-amber-200 bg-white p-5 text-center shadow-xl">
           <h2 id="ada-route-timeout-title" className="font-semibold text-slate-900">Trang đang tải lâu hơn dự kiến</h2>
           <p className="mt-2 text-sm text-slate-600">Chưa xác nhận được dữ liệu. Hãy thử tải lại trang.</p>
-          <button ref={retryButton} type="button" onClick={() => window.location.reload()} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-slate-900 px-4 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">Thử tải lại</button>
+          <button type="button" onClick={() => window.location.reload()} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-slate-900 px-4 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">Thử tải lại</button>
         </div>
       )}
     </>

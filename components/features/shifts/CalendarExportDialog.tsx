@@ -52,7 +52,11 @@ function ExportWorkspace({ shiftId, selectedIds = [], filters = {}, listScope = 
       const response = await fetch('/api/operations/calendar-export', { method: 'POST', cache: 'no-store', credentials: 'same-origin', signal: request.signal,
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scope, filters, format, listScope,
           ...(scope === 'one' ? { shiftIds: [shiftId] } : scope === 'selected' ? { shiftIds: selectedIds } : {}),
-          ...(mode === 'select' ? { fields: [...availableSelected, ...(includeSupplemental ? [SUPPLEMENTAL_EXPORT_ALL_ID] : [])] } : {}),
+          ...(mode === 'select'
+            ? { fields: [...availableSelected, ...(includeSupplemental ? [SUPPLEMENTAL_EXPORT_ALL_ID] : [])] }
+            : format === 'csv'
+              ? { fields: [...fields.map(field => field.id), ...(canExportSupplemental ? [SUPPLEMENTAL_EXPORT_ALL_ID] : [])] }
+              : {}),
         }) })
       if (!response.ok) { const body = await response.json(); throw new Error(body.error?.code ?? 'EXPORT_FAILED') }
       const count = Number(response.headers.get('X-Export-Record-Count'))

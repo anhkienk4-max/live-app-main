@@ -234,6 +234,65 @@ test('workforce: approved overlapping evidence and conflicting no-show fail clos
   ],{lateGraceMinutes:5}),{message:'WORKFORCE_CONFLICTING_APPROVED_EVIDENCE'})
 })
 
+test('workforce: segment assignments use their own start time and preserve second precision', () => {
+  const planned=[{shiftId:'shift-late-segment',staffId:'staff-1',role:'host' as const,
+    assignmentId:'registration-k02',staffingSegmentId:'segment-k02',
+    shiftDate:'2026-09-30',scheduledStartAt:'2026-09-30T11:00:00+07:00'}]
+  const evidence=[{...verified,id:'actual-k02',shiftId:'shift-late-segment',
+    assignmentId:'registration-k02',staffingSegmentId:'segment-k02',
+    startAt:'2026-09-30T11:00:00+07:00',endAt:'2026-09-30T12:00:15+07:00'}]
+  const summary=summarizeWorkforcePerformance('staff-1','host',planned,evidence,{lateGraceMinutes:0})
+  assert.equal(summary.approvedActualSeconds,3615)
+  assert.equal(summary.approvedActualMinutes,60.25)
+  assert.equal(summary.lateAssignments,0)
+  assert.equal(summary.onTimeAssignments,1)
+  assert.deepEqual(summary.assignmentResults,[{
+    shiftId:'shift-late-segment',assignmentId:'registration-k02',
+    staffingSegmentId:'segment-k02',status:'worked',late:false,actualSeconds:3615,
+  }])
+})
+
+test('workforce: different segment evidence preserves assignment details and distinct-shift KPI counts', () => {
+  const planned=[
+    {shiftId:'shift-1',staffId:'staff-1',role:'host' as const,assignmentId:'registration-k01',
+      staffingSegmentId:'segment-k01',shiftDate:'2026-09-30',scheduledStartAt:'2026-09-30T10:00:00+07:00'},
+    {shiftId:'shift-1',staffId:'staff-1',role:'host' as const,assignmentId:'registration-k02',
+      staffingSegmentId:'segment-k02',shiftDate:'2026-09-30',scheduledStartAt:'2026-09-30T11:00:00+07:00'},
+    {shiftId:'shift-1',staffId:'staff-1',role:'host' as const,assignmentId:'registration-k03',
+      staffingSegmentId:'segment-k03',shiftDate:'2026-09-30',scheduledStartAt:'2026-09-30T12:00:00+07:00'},
+  ]
+  const evidence=[
+    {...verified,id:'actual-k01',assignmentId:'registration-k01',staffingSegmentId:'segment-k01',
+      startAt:'2026-09-30T10:00:00+07:00',endAt:'2026-09-30T10:30:00+07:00'},
+    {...verified,id:'no-show-k02',assignmentId:'registration-k02',staffingSegmentId:'segment-k02',
+      eventKind:'no_show' as const,startAt:null,endAt:null},
+    {...verified,id:'no-show-k03',assignmentId:'registration-k03',staffingSegmentId:'segment-k03',
+      eventKind:'no_show' as const,startAt:null,endAt:null},
+  ]
+  const summary=summarizeWorkforcePerformance('staff-1','host',planned,evidence,{lateGraceMinutes:0})
+  assert.equal(summary.assignedShifts,1)
+  assert.equal(summary.assignedAssignments,3)
+  assert.equal(summary.verifiedAssignments,3)
+  assert.equal(summary.approvedWorkedAssignments,1)
+  assert.equal(summary.approvedNoShowAssignments,2)
+  assert.equal(summary.approvedNoShows,1)
+  assert.equal(summary.approvedWorkedShifts,1)
+  assert.deepEqual(summary.assignmentResults.map(row=>[row.assignmentId,row.status]),[
+    ['registration-k01','worked'],['registration-k02','no_show'],['registration-k03','no_show'],
+  ])
+})
+
+test('workforce: worked and no-show evidence for the same assignment remains a conflict', () => {
+  const planned=[{shiftId:'shift-1',staffId:'staff-1',role:'host' as const,
+    assignmentId:'registration-k01',staffingSegmentId:'segment-k01',
+    shiftDate:'2026-09-30',scheduledStartAt:'2026-09-30T10:00:00+07:00'}]
+  assert.throws(()=>summarizeWorkforcePerformance('staff-1','host',planned,[
+    {...verified,assignmentId:'registration-k01',staffingSegmentId:'segment-k01'},
+    {...verified,id:'no-show-k01',assignmentId:'registration-k01',staffingSegmentId:'segment-k01',
+      eventKind:'no_show',startAt:null,endAt:null},
+  ],{lateGraceMinutes:0}),{message:'WORKFORCE_CONFLICTING_APPROVED_EVIDENCE'})
+})
+
 test('team overview weights denominators correctly and leaderboard excludes incomplete evidence', () => {
   const complete={
     staffId:'a',role:'host' as const,assignedShifts:10,verifiedShifts:10,

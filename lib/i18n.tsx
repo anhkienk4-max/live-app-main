@@ -31,6 +31,7 @@ const en = {
   scopePersonal: 'Personal',
 
   statusAutomatic: 'Automatic',
+  manualLivePastEnd: 'Manual live status is past the scheduled end. Verify the session or return to automatic.',
   returnToAutomatic: 'Return to automatic',
   dashboard: 'Dashboard',
   calendar: 'Calendar',
@@ -52,6 +53,7 @@ const en = {
   accessRestricted: 'Access Restricted',
   restricted: 'Restricted',
   readOnly: 'Read Only',
+  readOnlyShiftExplanation: 'You have view-only access to this shift. Editing requires additional permissions.',
   mySwaps: 'My Swaps',
   teamOperations: 'Team Operations',
   myWorkforce: 'Personal Performance',
@@ -1081,6 +1083,12 @@ const en = {
   adminProductsDescription: 'Manage product facts, variants, approved knowledge and linked campaign resources.',
   adminResourcesTitle: 'Storage resources',
   adminResourcesDescription: 'Open the existing registry to review resource links and provider verification.',
+  adminStudioCoordinatorTitle: 'Studio Coordinator',
+  adminStudioCoordinatorDescription: 'Manage studio room catalog, multi-room timelines, bookings, conflicts and batch assignments.',
+  adminOpsRulesTitle: 'Operations Rule Center',
+  adminOpsRulesDescription: 'Reconcile QT-01..QT-71 rules, scoped operational guidance and effective system settings.',
+  adminSystemMaintenanceTitle: 'System Maintenance',
+  adminSystemMaintenanceDescription: 'Schedule server-enforced write windows, acknowledgements and account exceptions.',
   adminStaffTitle: 'Staff directory',
   adminStaffDescription: 'Manage user accounts and operational roles through the existing staff workflow.',
   adminRoleDefaultsTitle: 'Role defaults and permissions',
@@ -1324,6 +1332,9 @@ const en = {
   googleAuthHelp: 'Google Sign-In is not currently configured in the Supabase backend.',
   navNotifications: 'Notifications',
   auditHistory: 'Audit History',
+  studioCoordinator: 'Studio Coordinator',
+  rulesCenter: 'Operations Rules',
+  systemMaintenance: 'System Maintenance',
   moreMenu: 'More',
   navMain: 'Main navigation',
   noShiftsScheduled: 'No shifts scheduled',
@@ -1354,6 +1365,7 @@ const vi: Record<keyof typeof en, string> = {
   scopePersonal: 'Cá nhân',
 
   statusAutomatic: 'Tự động',
+  manualLivePastEnd: 'Ca đang live thủ công đã quá giờ kết thúc. Kiểm tra phiên hoặc trở về tự động.',
   returnToAutomatic: 'Trở về tự động',
   forgotPasswordTitle: 'Đặt lại mật khẩu',
   forgotPasswordHelp: 'Nhập email để nhận liên kết khôi phục.',
@@ -1441,6 +1453,7 @@ const vi: Record<keyof typeof en, string> = {
   accessRestricted: 'Truy cập bị giới hạn',
   restricted: 'Bị giới hạn',
   readOnly: 'Chỉ xem',
+  readOnlyShiftExplanation: 'Bạn chỉ có quyền xem ca này. Để chỉnh sửa, bạn cần được cấp thêm quyền.',
   mySwaps: 'Đổi ca của tôi',
   teamOperations: 'Vận hành nhóm',
   myWorkforce: 'Hiệu suất cá nhân',
@@ -2016,6 +2029,12 @@ const vi: Record<keyof typeof en, string> = {
   adminProductsDescription: 'Quản lý thông tin sản phẩm, biến thể, kiến thức đã duyệt và tài nguyên chiến dịch liên kết.',
   adminResourcesTitle: 'Tài nguyên lưu trữ',
   adminResourcesDescription: 'Mở registry hiện có để xem liên kết tài nguyên và trạng thái xác minh provider.',
+  adminStudioCoordinatorTitle: 'Điều phối Studio',
+  adminStudioCoordinatorDescription: 'Quản lý danh mục phòng, timeline đa phòng, đặt chỗ, xung đột và điều phối lô.',
+  adminOpsRulesTitle: 'Quy tắc vận hành',
+  adminOpsRulesDescription: 'Đối chiếu bộ quy tắc QT-01..QT-71, hướng dẫn theo phạm vi và cấu hình máy chủ.',
+  adminSystemMaintenanceTitle: 'Bảo trì hệ thống',
+  adminSystemMaintenanceDescription: 'Lập lịch bảo trì chặn ghi phía máy chủ, xác nhận thông báo và ngoại lệ tài khoản.',
   adminStaffTitle: 'Danh bạ nhân sự',
   adminStaffDescription: 'Quản lý tài khoản và vai trò vận hành qua quy trình nhân sự hiện có.',
   adminRoleDefaultsTitle: 'Vai trò mặc định và quyền',
@@ -2246,7 +2265,7 @@ const vi: Record<keyof typeof en, string> = {
   statusReviewRequired: 'Cần kiểm tra',
   statusLowConfidence: 'Độ tin cậy thấp',
   statusRejected: 'Bị loại',
-  statusManual: 'Nhập thủ công',
+  statusManual: 'Thủ công',
   statusEmpty: 'Chưa có dữ liệu',
   statusConfirmed: 'Đã xác nhận',
   originalLabel: 'Nhãn gốc',
@@ -2636,6 +2655,9 @@ const vi: Record<keyof typeof en, string> = {
   googleAuthHelp: 'Đăng nhập Google hiện chưa được cấu hình trong backend Supabase.',
   navNotifications: 'Thông báo',
   auditHistory: 'Lịch sử kiểm toán',
+  studioCoordinator: 'Điều phối Studio',
+  rulesCenter: 'Quy tắc vận hành',
+  systemMaintenance: 'Bảo trì hệ thống',
   moreMenu: 'Thêm',
   navMain: 'Thanh điều hướng chính',
   noShiftsScheduled: 'Không có ca nào trong ngày này',
@@ -3055,6 +3077,24 @@ const legacyVietnamese: Record<string, string> = {
   'Submitted dashboard update': 'Đã gửi cập nhật dashboard',
   'Shift marked as completed': 'Ca đã được đánh dấu hoàn thành',
   'Submitted final report': 'Đã gửi báo cáo cuối ca',
+  'Schedule header was not found. Required columns: Date/Ngày, Time/Khung giờ or Start/End, Brand/Thương hiệu, and Platform/Nền tảng.': 'Không tìm thấy dòng tiêu đề lịch. Cần có các cột: Date/Ngày, Time/Khung giờ hoặc Start/End, Brand/Thương hiệu và Platform/Nền tảng.',
+  'Conflicting slash date formats were found. Use one consistent DD/MM/YYYY or MM/DD/YYYY order in the imported schedule.': 'Phát hiện định dạng ngày dùng dấu / bị mâu thuẫn. Vui lòng dùng thống nhất một thứ tự DD/MM/YYYY hoặc MM/DD/YYYY trong file import.',
+  'External Shift ID contains an invalid date or time.': 'External Shift ID chứa ngày hoặc giờ không hợp lệ.',
+  'Execution Source must be Internal or External.': 'Nguồn thực hiện phải là Nội bộ (Internal) hoặc Bên ngoài (External).',
+  'Date must use YYYY-MM-DD, DD/MM/YYYY, or MM/DD/YYYY.': 'Ngày phải theo định dạng YYYY-MM-DD, DD/MM/YYYY hoặc MM/DD/YYYY.',
+  'Staffing slot definitions and a whole-number slot count are both required.': 'Cần nhập đủ định nghĩa khung giờ nhân sự và tổng số khung là số nguyên.',
+  'Staffing slots must be sequential K01…KQ entries with valid times and capacities.': 'Các khung nhân sự phải theo thứ tự K01…KQ kèm khung giờ và số lượng hợp lệ.',
+  'When staffing names use K## labels, every non-empty line must use a slot label.': 'Khi gán tên nhân sự theo nhãn K##, mọi dòng không trống đều phải có nhãn khung.',
+  'Staffing name lines must match the number of K slots or use explicit K## labels.': 'Số dòng tên nhân sự phải khớp với số khung K hoặc dùng nhãn K## rõ ràng.',
+  'Staffing slot count has no valid canonical slot definitions.': 'Tổng số khung nhân sự chưa có định nghĩa khung giờ hợp lệ.',
+  'Every staffing segment must contain one valid, non-zero time range.': 'Mỗi khung giờ nhân sự phải có khoảng thời gian hợp lệ khác 0.',
+  'Shift duration is invalid.': 'Thời lượng ca không hợp lệ.',
+  'Shift date is invalid.': 'Ngày ca không hợp lệ.',
+  'Start time and end time cannot be the same.': 'Giờ bắt đầu và giờ kết thúc không được trùng nhau.',
+  'Shift duration cannot exceed 24 hours.': 'Thời lượng ca không được vượt quá 24 giờ.',
+  'Shift duration is close to 24 hours. Please confirm the times.': 'Thời lượng ca gần đạt 24 giờ. Vui lòng xác nhận lại giờ.',
+  'Master data is still loading. Import is disabled until it finishes.': 'Dữ liệu danh mục đang tải. Chức năng import tạm khóa cho đến khi tải xong.',
+  'Master data failed to load. Import is disabled.': 'Không thể tải dữ liệu danh mục. Chức năng import đang bị khóa.',
 }
 
 const dynamicLegacyPatterns: Array<{
@@ -3111,6 +3151,161 @@ const dynamicLegacyPatterns: Array<{
     toVi: match => `Đã xóa ${match[1]} ca`,
     toEn: match => `${match[1]} shifts deleted`,
   },
+  {
+    en: /^Weekday "(.+)" is not recognized\.$/,
+    vi: /^Thứ "(.+)" không hợp lệ\.$/,
+    toVi: match => `Thứ "${match[1]}" không hợp lệ.`,
+    toEn: match => `Weekday "${match[1]}" is not recognized.`,
+  },
+  {
+    en: /^Date "(.+)" is invalid \(neither DD\/MM\/YYYY nor MM\/DD\/YYYY\)\.$/,
+    vi: /^Ngày "(.+)" không hợp lệ \(không khớp DD\/MM\/YYYY lẫn MM\/DD\/YYYY\)\.$/,
+    toVi: match => `Ngày "${match[1]}" không hợp lệ (không khớp DD/MM/YYYY lẫn MM/DD/YYYY).`,
+    toEn: match => `Date "${match[1]}" is invalid (neither DD/MM/YYYY nor MM/DD/YYYY).`,
+  },
+  {
+    en: /^Date "(.+)" is ambiguous; use an unambiguous date or a matching External Shift ID\.$/,
+    vi: /^Ngày "(.+)" bị mơ hồ; hãy dùng định dạng rõ ràng hoặc External Shift ID khớp ngày\.$/,
+    toVi: match => `Ngày "${match[1]}" bị mơ hồ; hãy dùng định dạng rõ ràng hoặc External Shift ID khớp ngày.`,
+    toEn: match => `Date "${match[1]}" is ambiguous; use an unambiguous date or a matching External Shift ID.`,
+  },
+  {
+    en: /^Date "(.+)" conflicts with its weekday or External Shift ID\.$/,
+    vi: /^Ngày "(.+)" xung đột với thứ trong tuần hoặc External Shift ID\.$/,
+    toVi: match => `Ngày "${match[1]}" xung đột với thứ trong tuần hoặc External Shift ID.`,
+    toEn: match => `Date "${match[1]}" conflicts with its weekday or External Shift ID.`,
+  },
+  {
+    en: /^Date "(.+)" is invalid using the inferred (DD\/MM\/YYYY|MM\/DD\/YYYY) order\.$/,
+    vi: /^Ngày "(.+)" không hợp lệ theo thứ tự suy luận (DD\/MM\/YYYY|MM\/DD\/YYYY)\.$/,
+    toVi: match => `Ngày "${match[1]}" không hợp lệ theo thứ tự suy luận ${match[2]}.`,
+    toEn: match => `Date "${match[1]}" is invalid using the inferred ${match[2]} order.`,
+  },
+  {
+    en: /^Date "(.+)" is invalid or ambiguous\.$/,
+    vi: /^Ngày "(.+)" không hợp lệ hoặc bị mơ hồ\.$/,
+    toVi: match => `Ngày "${match[1]}" không hợp lệ hoặc bị mơ hồ.`,
+    toEn: match => `Date "${match[1]}" is invalid or ambiguous.`,
+  },
+  {
+    en: /^Date "(.+)" does not match External Shift ID date (\d{4}-\d{2}-\d{2})\.$/,
+    vi: /^Ngày "(.+)" không khớp ngày trên External Shift ID (\d{4}-\d{2}-\d{2})\.$/,
+    toVi: match => `Ngày "${match[1]}" không khớp ngày trên External Shift ID ${match[2]}.`,
+    toEn: match => `Date "${match[1]}" does not match External Shift ID date ${match[2]}.`,
+  },
+  {
+    en: /^Date (\d{4}-\d{2}-\d{2}) does not match source weekday "(.+)"\.$/,
+    vi: /^Ngày (\d{4}-\d{2}-\d{2}) không khớp thứ "(.+)" trong file nguồn\.$/,
+    toVi: match => `Ngày ${match[1]} không khớp thứ "${match[2]}" trong file nguồn.`,
+    toEn: match => `Date ${match[1]} does not match source weekday "${match[2]}".`,
+  },
+  {
+    en: /^Source times (.+) do not match External Shift ID times (.+)\.$/,
+    vi: /^Giờ file nguồn (.+) không khớp giờ trên External Shift ID (.+)\.$/,
+    toVi: match => `Giờ file nguồn ${match[1]} không khớp giờ trên External Shift ID ${match[2]}.`,
+    toEn: match => `Source times ${match[1]} do not match External Shift ID times ${match[2]}.`,
+  },
+  {
+    en: /^Agency "(.+)" không hợp lệ\. Chỉ chấp nhận: ADA, SNAP, Live AI\.$/,
+    vi: /^Agency "(.+)" is invalid\. Accepted values: ADA, SNAP, Live AI\.$/,
+    toVi: match => `Agency "${match[1]}" không hợp lệ. Chỉ chấp nhận: ADA, SNAP, Live AI.`,
+    toEn: match => `Agency "${match[1]}" is invalid. Accepted values: ADA, SNAP, Live AI.`,
+  },
+  {
+    en: /^Agency (.+) conflicts with the Agency value in Execution Source\.$/,
+    vi: /^Agency (.+) xung đột với giá trị Agency trong cột Nguồn thực hiện\.$/,
+    toVi: match => `Agency ${match[1]} xung đột với giá trị Agency trong cột Nguồn thực hiện.`,
+    toEn: match => `Agency ${match[1]} conflicts with the Agency value in Execution Source.`,
+  },
+  {
+    en: /^Agency (.+) conflicts with Execution Source\. Select (Internal|External) or change Agency\.$/,
+    vi: /^Agency (.+) xung đột với Nguồn thực hiện\. Chọn (Nội bộ|Bên ngoài) hoặc đổi Agency\.$/,
+    toVi: match => `Agency ${match[1]} xung đột với Nguồn thực hiện. Chọn ${match[2] === 'Internal' ? 'Nội bộ' : 'Bên ngoài'} hoặc đổi Agency.`,
+    toEn: match => `Agency ${match[1]} conflicts with Execution Source. Select ${match[2] === 'Nội bộ' ? 'Internal' : 'External'} or change Agency.`,
+  },
+  {
+    en: /^Staffing slot "(.+)" must use K## start-end H# T# KT#\.$/,
+    vi: /^Khung nhân sự "(.+)" phải theo mẫu K## start-end H# T# KT#\.$/,
+    toVi: match => `Khung nhân sự "${match[1]}" phải theo mẫu K## start-end H# T# KT#.`,
+    toEn: match => `Staffing slot "${match[1]}" must use K## start-end H# T# KT#.`,
+  },
+  {
+    en: /^Declared staffing slot count (\d+) does not match (\d+) definitions\.$/,
+    vi: /^Tổng số khung khai báo (\d+) không khớp với (\d+) định nghĩa khung\.$/,
+    toVi: match => `Tổng số khung khai báo ${match[1]} không khớp với ${match[2]} định nghĩa khung.`,
+    toEn: match => `Declared staffing slot count ${match[1]} does not match ${match[2]} definitions.`,
+  },
+  {
+    en: /^(host|support|technical): (.+)$/i,
+    vi: /^(Host|Support|Kỹ thuật): (.+)$/i,
+    toVi: match => {
+      const roleMap: Record<string, string> = { host: 'Host', support: 'Support', technical: 'Kỹ thuật' }
+      return `${roleMap[match[1].toLowerCase()] ?? match[1]}: ${translateLegacyValue(match[2], 'vi')}`
+    },
+    toEn: match => {
+      const roleMap: Record<string, string> = { host: 'Host', support: 'Support', 'kỹ thuật': 'Technical' }
+      return `${roleMap[match[1].toLowerCase()] ?? match[1]}: ${translateLegacyValue(match[2], 'en')}`
+    },
+  },
+  {
+    en: /^Staffing names reference unknown slot (K\d+)\.$/,
+    vi: /^Tên nhân sự tham chiếu khung không tồn tại (K\d+)\.$/,
+    toVi: match => `Tên nhân sự tham chiếu khung không tồn tại ${match[1]}.`,
+    toEn: match => `Staffing names reference unknown slot ${match[1]}.`,
+  },
+  {
+    en: /^Staffing segment (K?\d+) overlaps or falls outside the parent shift\.$/,
+    vi: /^Khung nhân sự (K?\d+) bị chồng chéo hoặc nằm ngoài ca chính\.$/,
+    toVi: match => `Khung nhân sự ${match[1]} bị chồng chéo hoặc nằm ngoài ca chính.`,
+    toEn: match => `Staffing segment ${match[1]} overlaps or falls outside the parent shift.`,
+  },
+  {
+    en: /^Planned names exceed the capacity for staffing segment (K?\d+)\.$/,
+    vi: /^Số tên nhân sự dự kiến vượt quá định biên của khung (K?\d+)\.$/,
+    toVi: match => `Số tên nhân sự dự kiến vượt quá định biên của khung ${match[1]}.`,
+    toEn: match => `Planned names exceed the capacity for staffing segment ${match[1]}.`,
+  },
+  {
+    en: /^(host|support|technical) staffing lines must match the number of time segments\.$/i,
+    vi: /^Số dòng nhân sự (Host|Support|Kỹ thuật) phải khớp với số khung giờ\.$/i,
+    toVi: match => {
+      const roleMap: Record<string, string> = { host: 'Host', support: 'Support', technical: 'Kỹ thuật' }
+      return `Số dòng nhân sự ${roleMap[match[1].toLowerCase()] ?? match[1]} phải khớp với số khung giờ.`
+    },
+    toEn: match => {
+      const roleMap: Record<string, string> = { host: 'host', support: 'support', 'kỹ thuật': 'technical' }
+      return `${roleMap[match[1].toLowerCase()] ?? match[1]} staffing lines must match the number of time segments.`
+    },
+  },
+  {
+    en: /^Ends on the next day \((\d{4}-\d{2}-\d{2})\)\.$/,
+    vi: /^Ca kết thúc vào ngày hôm sau \((\d{4}-\d{2}-\d{2})\)\.$/,
+    toVi: match => `Ca kết thúc vào ngày hôm sau (${match[1]}).`,
+    toEn: match => `Ends on the next day (${match[1]}).`,
+  },
+  {
+    en: /^Required (Host|Support|Technical) count must be a whole number from 0 to (\d+)\.$/,
+    vi: /^Số (Host|Support|Kỹ thuật) bắt buộc phải là số nguyên từ 0 đến (\d+)\.$/,
+    toVi: match => {
+      const roleMap: Record<string, string> = { Host: 'Host', Support: 'Support', Technical: 'Kỹ thuật' }
+      return `Số ${roleMap[match[1]] ?? match[1]} bắt buộc phải là số nguyên từ 0 đến ${match[2]}.`
+    },
+    toEn: match => {
+      const roleMap: Record<string, string> = { Host: 'Host', Support: 'Support', 'Kỹ thuật': 'Technical' }
+      return `Required ${roleMap[match[1]] ?? match[1]} count must be a whole number from 0 to ${match[2]}.`
+    },
+  },
+  {
+    en: /^(Brand|Platform|Campaign) "(.+)" matches multiple master(?:-data records| brands)\.$/,
+    vi: /^(Thương hiệu|Nền tảng|Chiến dịch) "(.+)" khớp với nhiều bản ghi danh mục\.$/,
+    toVi: match => `${({ Brand: 'Thương hiệu', Platform: 'Nền tảng', Campaign: 'Chiến dịch' } as Record<string, string>)[match[1]]} "${match[2]}" khớp với nhiều bản ghi danh mục.`,
+    toEn: match => {
+      const label = ({ 'Thương hiệu': 'Brand', 'Nền tảng': 'Platform', 'Chiến dịch': 'Campaign' } as Record<string, string>)[match[1]]
+      return label === 'Brand'
+        ? `Brand "${match[2]}" matches multiple master brands.`
+        : `${label} "${match[2]}" matches multiple master-data records.`
+    },
+  },
 ]
 
 function interpolate(value: string, variables?: Variables) {
@@ -3121,7 +3316,7 @@ function interpolate(value: string, variables?: Variables) {
   )
 }
 
-function translateLegacyValue(value: string, language: Language) {
+export function translateLegacyValue(value: string, language: Language) {
   if (value in dictionary.en) {
     return dictionary[language][value as TranslationKey]
   }

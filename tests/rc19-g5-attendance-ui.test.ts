@@ -269,6 +269,15 @@ test('G5-10: ShiftDetailModal & Cross-Lane Safety Regressions — G3 segments, G
     /data-testid="shift-segments-editor-section"/,
     'Must preserve G3 staffing segments editor'
   )
+  assert.match(editorContent, /const \[segmentsChanged, setSegmentsChanged\] = React\.useState\(false\)/)
+  assert.match(editorContent, /setSegmentsChanged\(true\)/)
+  assert.match(editorContent, /staffing_segments: segmentsChanged \? segments : undefined/)
+  assert.match(editorContent, /disabled=\{segmentsReadOnly\}\s+onClick=\{handleAddSegment\}/)
+  const rows = editorContent.match(/<fieldset disabled=\{segmentsReadOnly\}[^>]*>([\s\S]*?)<\/fieldset>/)?.[1]
+  assert.ok(rows, 'Persisted segment rows must remain editable through the transactional update RPC')
+  assert.match(rows, /handleRemoveSegment/)
+  assert.match(rows, /handleUpdateSegment/)
+  assert.match(editorContent, /segmentsReadOnly && \([\s\S]*Khung giờ chỉ xem/)
 })
 
 test('G5-11: SelfAttendancePanel — Error classification, clear recovery action, photo-disabled notice, and loading/retry states', () => {

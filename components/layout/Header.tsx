@@ -8,7 +8,7 @@ import { useWorkforceCapabilities } from '@/lib/hooks/useWorkforceCapabilities'
 import { resolveSystemPermission } from '@/lib/permissions'
 import { filterNav, getNavigationForRole } from '@/lib/ui/role-ux'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { resolveActiveNavigation } from './shellConfig'
+import { primaryShellNavigation, resolveActiveNavigation } from './shellConfig'
 import { Menu } from 'lucide-react'
 import { NavigationDrawer } from './NavigationDrawer'
 import { AccountMenu } from './AccountMenu'
@@ -19,7 +19,7 @@ function MobileNavMenu() {
   const search = useSearchParams()
   const { t } = useTranslation()
   const { currentUser, capabilities, effectivePermissions } = useWorkforceCapabilities()
-  const roleNav = filterNav(getNavigationForRole(resolveSystemPermission(currentUser)), currentUser, capabilities, effectivePermissions ?? null)
+  const roleNav = primaryShellNavigation(filterNav(getNavigationForRole(resolveSystemPermission(currentUser)), currentUser, capabilities, effectivePermissions ?? null))
   const activeHref = resolveActiveNavigation(roleNav, pathname, search)
 
   return <div className="mr-2 hidden md:flex lg:hidden">

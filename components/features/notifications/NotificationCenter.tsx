@@ -39,6 +39,7 @@ export function NotificationCenter() {
 
   const { next, isCurrent, invalidate } = useRequestSequence();
   const identity=currentUser?currentUser.id+':'+(currentUser.system_permission??currentUser.role):'';
+  const loadedIdentityRef = React.useRef('');
   const [loadedIdentity,setLoadedIdentity]=React.useState('');
 
   const load = React.useCallback(async () => {
@@ -51,7 +52,11 @@ export function NotificationCenter() {
     const latestUser=await currentUserService.getCurrent();
     const latestIdentity=latestUser?latestUser.id+':'+(latestUser.system_permission??latestUser.role):'';
     if(!isCurrent(request)||latestIdentity!==identity)return;
-    if(loadedIdentity!==identity){seenIds.current.clear();initialLoadDone.current=false;}
+    if (loadedIdentityRef.current !== identity) {
+      seenIds.current.clear();
+      initialLoadDone.current = false;
+      loadedIdentityRef.current = identity;
+    }
     setLoadedIdentity(identity);
     setUnreadCount(unread);
 
@@ -87,7 +92,7 @@ export function NotificationCenter() {
     setNotifications(items);
     // This header owns the service's single realtime subscription.
     window.dispatchEvent(new CustomEvent('livestream-ops-notifications-changed',{detail:currentUser.id}));
-  }, [currentUser, router, t, toast,identity,loadedIdentity,next,isCurrent]);
+  }, [currentUser, router, t, toast,identity,next,isCurrent]);
 
   React.useEffect(() => {
     let active = true;

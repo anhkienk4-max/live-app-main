@@ -1,6 +1,7 @@
 import type { Shift, ShiftRegistration } from '@/lib/types/database.types'
 import { pageRange, type PageSize } from '@/lib/utils/pagination'
 import { getAuthMode } from '@/lib/auth/authMode'
+import { createBoundedReadQueue, ReadDeadlineError, withReadDeadline } from './boundedReadQueue'
 
 export type OperationsList = 'shifts' | 'open_shifts' | 'my_shifts' | 'brands' | 'platforms' | 'campaigns' | 'staff' | 'notifications' | 'reports' | 'report_queue' | 'registration_reviews' | 'import_batches' | 'schedule_changes' | 'swaps' | 'quality' | 'live_shifts' | 'analytics_reports' | 'live_updates' | 'archives' | 'account_requests'
 export interface ListFilters {
@@ -72,12 +73,43 @@ async function browserOwner():Promise<string|undefined> {
   if(!user)throw new OperationsListError('AUTHENTICATION_REQUIRED',401)
   return user.id+':'+(user.system_permission??user.role)
 }
-let activeBrowserFetches = 0; const browserFetchQueue: Array<() => void> = []; async function runWithBrowserConcurrency<T>(fn: () => Promise<T>): Promise<T> { if (typeof window === 'undefined' || getAuthMode() !== 'supabase') return fn(); if (activeBrowserFetches >= 1) await new Promise<void>(resolve => browserFetchQueue.push(resolve)); activeBrowserFetches++; try { return await fn(); } finally { activeBrowserFetches--; const next = browserFetchQueue.shift(); if (next) next(); } } export async function getCollectionPage<T>(entity: OperationsList, query: ListQuery, signal?: AbortSignal): Promise<ListPage<T>> {
+// Deadline includes queue wait, fetch and response body consumption.
+const runBrowserRead = createBoundedReadQueue(2, 30_000)
+
+export async function getCollectionPage<T>(entity: OperationsList, query: ListQuery, signal?: AbortSignal): Promise<ListPage<T>> {
+  if (typeof window !== 'undefined' && getAuthMode() === 'supabase') {
+    try {
+      return await withReadDeadline(requestSignal => readCollectionPage<T>(entity, query, requestSignal), 30_000, signal)
+    } catch (error) {
+      if (error instanceof ReadDeadlineError) throw new OperationsListError('LIST_READ_TIMEOUT', 504)
+      throw error
+    }
+  }
+  return readCollectionPage<T>(entity, query, signal)
+}
+
+async function readCollectionPage<T>(entity: OperationsList, query: ListQuery, signal?: AbortSignal): Promise<ListPage<T>> {
   const params = new URLSearchParams({ entity, page: String(query.page), pageSize: String(query.pageSize), filters: JSON.stringify(query.filters ?? {}), pendingPage: String(query.pendingPage ?? 1) })
   const owner=await browserOwner()
-  const response = await runWithBrowserConcurrency(() => fetch('/api/operations/collection?' + params, { credentials: 'same-origin', cache: 'no-store', signal }))
-  const body = await response.json()
+  signal?.throwIfAborted()
+  const read = async (requestSignal?: AbortSignal) => {
+    const response = await fetch('/api/operations/collection?' + params, {
+      credentials: 'same-origin', cache: 'no-store', signal: requestSignal,
+    })
+    const body = await response.json()
+    return { response, body }
+  }
+  const { response, body } = await (
+    typeof window !== 'undefined' && getAuthMode() === 'supabase'
+      ? runBrowserRead(read, signal)
+      : read(signal)
+  ).catch((error: unknown) => {
+    if (error instanceof ReadDeadlineError) throw new OperationsListError('LIST_READ_TIMEOUT', 504)
+    throw error
+  })
+  signal?.throwIfAborted()
   const ownerAfterResponse = await browserOwner()
+  signal?.throwIfAborted()
   if (owner !== ownerAfterResponse) {
     // Diagnostics intentionally exclude actor IDs, ownerKeys, tokens, response
     // payloads and query parameters. Never weaken the fail-closed boundary.

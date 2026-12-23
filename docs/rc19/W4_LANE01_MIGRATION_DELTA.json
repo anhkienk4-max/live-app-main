@@ -11,9 +11,9 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 163,
+    "canonical_migration_count": 174,
     "duplicate_versions": 0,
-    "delta_migration_count": 14,
+    "delta_migration_count": 16,
     "delta_migrations": [
       {
         "version": "20261129074442",
@@ -211,6 +211,167 @@
         "transactional": true,
         "historical_file_modified": false,
         "acceptance": "Focused SQL regression and bounded real-clock GoTrue/pg_cron acceptance required; no Production execution."
+      },
+      {
+        "version": "20261213172533",
+        "file": "supabase/migrations/20261213172533_rc19_singapore_member_read_performance.sql",
+        "git_blob": "1f11f4b1c5476ad04aaffb2cb49bdd1a942951b5",
+        "sha256": "5e726b20b1bcea21a138bb3650a7c6458f4073f0a20ab59d2ca9cec1f7951912",
+        "size_bytes": 2320,
+        "dependencies_before": [
+          "20260811110239_p1b_master_data",
+          "20260814085659_p1c_shift_persistence",
+          "20260826082036_shift_swap_production",
+          "20261104120000_rc19_c3_leader_brand_scope_reports",
+          "20261117160000_rc19_w4_pass_recipient_visibility"
+        ],
+        "transactional": true,
+        "transaction_mode": "single_statement_atomic_ddl",
+        "historical_file_modified": false,
+        "acceptance": "Scoped rollback-only local PG17.12 Member read rehearsal PASS: 26,224 authorization comparisons and 3,363 ms to 152 ms median. Snapshot has 2,384/2,414 shifts; no historical upgrade or Production acceptance claimed."
+      },
+      {
+        "version": "20261215083813",
+        "file": "supabase/migrations/20261215083813_rc19_storage_agency_authorization_defect03.sql",
+        "git_blob": "acfa614ae71578fd1ff13a9d9a242e27d76d8c9a",
+        "sha256": "08086d64acbe978e310973ca1a68671909ea06341e577752d94d28a6d31591d7",
+        "size_bytes": 34553,
+        "dependencies_before": [
+          "20260823000000_p3_report_persistence",
+          "20260905191836_live_dashboard_update_persistence",
+          "20261104120000_rc19_c3_leader_brand_scope_reports",
+          "20261104174527_rc19_c3_report_artifact_deletion",
+          "20261126130000_rc19_w4_canonical_agency_membership"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Rollback-only local PG17.12 RLS rehearsal passed. The actual 27-case Supabase Storage API matrix and private bucket runtime acceptance remain NOT RUN; no historical upgrade or Production acceptance claimed."
+      }
+    ],
+    "codex_followup_migration_count": 9,
+    "codex_followup_migrations": [
+      {
+        "version": "20261215110948",
+        "file": "supabase/migrations/20261215110948_rc19_w4_storage_delete_denial_mapping.sql",
+        "git_blob": "b6aa582e118083e18466f4dd1aa801de896a7e73",
+        "size_bytes": 3167,
+        "sha256": "71cb880fc5c6f95ff8bb42f3611d6eabeb4f98661a1403fc578aacc714318bc3",
+        "dependencies_before": [
+          "20261215083813_rc19_storage_agency_authorization_defect03"
+        ],
+        "owner": "Codex 02",
+        "reason": "STG-09 expected Storage authorization denials map to false while unknown SQL errors propagate"
+      },
+      {
+        "version": "20261216100000",
+        "file": "supabase/migrations/20261216100000_rc19_w4_bulk_staffing_agency_candidates.sql",
+        "git_blob": "ca82e67e1572d15b9b8f1e58e57fa0a16b8e9e06",
+        "size_bytes": 6354,
+        "sha256": "e11e000955041abd89504a108c2881ebfa80bf61ad36a584a079a2f1b3b75f12",
+        "dependencies_before": [
+          "20261126130000_rc19_w4_canonical_agency_membership",
+          "20261127090000_rc19_w4_workforce_monthly_full_scope_totals"
+        ],
+        "owner": "Codex 02",
+        "reason": "Agency-scoped candidate discovery required by reviewed bulk staffing UI; exact source and dependency contract pinned"
+      },
+      {
+        "version": "20261216100001",
+        "file": "supabase/migrations/20261216100001_rc19_brand01_catalog_reconcile.sql",
+        "git_blob": "3f11ae1afe16388e8a8af1d15e7020cb29a758f9",
+        "size_bytes": 70182,
+        "sha256": "a69fa8c865d95a244a3d662a893a359e22a55454f94dd45be99c2c92b0f3fa01",
+        "dependencies_before": [
+          "20260811110239_p1b_master_data",
+          "20261103195519_rc19_c2_resource_public_and_app_edit"
+        ],
+        "owner": "Codex 02",
+        "reason": "Guarded Brand catalog reconciliation; fresh and existing PG17 rehearsal, no production application"
+      },
+      {
+        "version": "20261218085630",
+        "file": "supabase/migrations/20261218085630_rc19_agency_admin_provisioning.sql",
+        "git_blob": "a049fdd48b956d0e054b3e1df1dca6ccc491a1cc",
+        "sha256": "9e6647adbead853d0bb98792adcf4ed5f4f0eff6a25dd062883d90e62d7209da",
+        "size_bytes": 7644,
+        "dependencies_before": [
+          "20261126130000_rc19_w4_canonical_agency_membership",
+          "20261104085946_rc19_rbac02_account_permission_enforcement"
+        ],
+        "owner": "Codex 02",
+        "reason": "Audited Admin Agency provisioning with scoped permissions and explicit source provenance"
+      },
+      {
+        "version": "20261218170000",
+        "file": "supabase/migrations/20261218170000_rc19_internal_agency_scope.sql",
+        "git_blob": "1b4ea72a919d9da147764f64824b05dbcef4b02d",
+        "sha256": "a9e75db6593ca11855231846d2aeb508ab57f1283a2cca33b4fdd7c2918f5129",
+        "size_bytes": 51884,
+        "dependencies_before": [
+          "20261126130000_rc19_w4_canonical_agency_membership",
+          "20261127090000_rc19_w4_workforce_monthly_full_scope_totals",
+          "20261215083813_rc19_storage_agency_authorization_defect03",
+          "20261218085630_rc19_agency_admin_provisioning"
+        ],
+        "owner": "Codex 02",
+        "reason": "Scoped Internal and external Agency authorization with audited staff source; unresolved records remain fail-closed"
+      },
+      {
+        "version": "20261220120000",
+        "file": "supabase/migrations/20261220120000_rc19_internal_candidate_membership_optional.sql",
+        "git_blob": "ddeb732f73ade792be319c9efe1d3077bcc63ac2",
+        "size_bytes": 1888,
+        "sha256": "ddf646f33450e3f1d8afd9017e4283f29b05228aa11f77a957eb213a365551ea",
+        "dependencies_before": [
+          "20261218170000_rc19_internal_agency_scope"
+        ],
+        "owner": "Codex 02",
+        "reason": "Allow active unclassified ADA-managed staff to register for explicitly internal shifts while preserving Agency membership checks for external shifts"
+      },
+      {
+        "version": "20261220130000",
+        "file": "supabase/migrations/20261220130000_rc19_shift_staffing_segments_update_rpc.sql",
+        "git_blob": "5825e2c8aac15b355b8a68146e4e5cf2216cfae9",
+        "size_bytes": 5227,
+        "sha256": "c5789b63690c72c0b5ebfc450ef78755aa24f511974c1d19b2d940f913427aca",
+        "dependencies_before": [
+          "20261124120000_rc19_w4_import_staffing_integrity",
+          "20261220120000_rc19_internal_candidate_membership_optional"
+        ],
+        "owner": "Codex",
+        "reason": "Adds an authenticated transactional update RPC for staffing segments, reusing the existing guarded replacement helper; isolated rollback regression only, runtime and production apply not run"
+      },
+      {
+        "version": "20261222042300",
+        "file": "supabase/migrations/20261222042300_ops_maintenance.sql",
+        "git_blob": "c7d00f351ad059a8ef4153510a9e7d25729eb0a0",
+        "sha256": "7d7719496f1a33f863dab4c6df3ac227dc4d4c1a12ef86377f2f0c23e4e05962",
+        "size_bytes": 24403,
+        "dependencies_before": [
+          "20261115120000_rc19_w4_legacy_segment_compatibility",
+          "20261130120000_rc19_w4_incident_replacement_dedup",
+          "20261201071532_rc19_w4_report_review_version",
+          "20261220130000_rc19_shift_staffing_segments_update_rpc"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Source validation and isolated PostgreSQL 17 rehearsal. No Production execution or canonical CLI receipt.",
+        "reason": "Server-authoritative maintenance schedules, account receipts and write exceptions."
+      },
+      {
+        "version": "20261222150000",
+        "file": "supabase/migrations/20261222150000_v40_studio_and_rules_center.sql",
+        "git_blob": "9ce88b183051b2f2e67dfcc440b6b3d432c47d74",
+        "sha256": "53e0466cc1756e5bf37c4ed13c1b8ad8881382357a3eec3b455293c11c4e40f1",
+        "size_bytes": 73729,
+        "dependencies_before": [
+          "20261104120000_rc19_c3_leader_brand_scope_reports",
+          "20261222042300_ops_maintenance"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Isolated full-schema PG 17.12 verification covering RBAC/RLS, opening/buffer/overlap guards, atomic batch swap + undo, Rules workflow, and PT423 maintenance lock. No Production execution.",
+        "reason": "V40 physical studio catalog, bookings, allocation plans/events, and Rules Center review/guidance persistence."
       }
     ]
   },

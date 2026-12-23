@@ -20,9 +20,14 @@ import { usePagedList } from '@/lib/hooks/usePagedList'
 import { HistoryPagination } from '@/components/ui/history-pagination'
 import { Input } from '@/components/ui/input'
 import { PageLoadError } from '@/components/ui/page-load-error'
+import { withReadDeadline } from '@/lib/services/boundedReadQueue'
+import { operationalReferenceIdentity } from '@/lib/services/operationalReferences'
 
 export function BrandList() {
   const { currentUser } = useCurrentUser()
+  const referenceKey = currentUser ? operationalReferenceIdentity(currentUser) : ''
+  const [loadedReferenceKey, setLoadedReferenceKey] = React.useState('')
+  const referenceVersion = React.useRef(0)
   const { t } = useTranslation()
   const { toast } = useToast()
 
@@ -44,20 +49,26 @@ export function BrandList() {
     list.setPageSize(value === 'grid' ? 10 : 20)
   }
 
-  const loadData = React.useCallback(async () => {
+  const loadData = React.useCallback(async (signal?: AbortSignal) => {
+    if (!referenceKey || signal?.aborted) return
+    const request = ++referenceVersion.current
+    setLoadedReferenceKey('')
     setLoadError(null)
     try {
-      const [loadedCampaigns, loadedPlatforms, loadedUsers] = await Promise.all([
+      const [loadedCampaigns, loadedPlatforms, loadedUsers] = await withReadDeadline(() => Promise.all([
         campaignService.getAll(), platformService.getAll(), userService.getAll(),
-      ])
+      ]), 30_000, signal)
+      if (signal?.aborted || request !== referenceVersion.current) return
       setCampaigns(loadedCampaigns); setPlatforms(loadedPlatforms); setUsers(loadedUsers)
+      setLoadedReferenceKey(referenceKey)
     } catch (error) {
-      setLoadError(error)
+      if (!signal?.aborted && request === referenceVersion.current) setLoadError(error)
     }
-  }, [])
+  }, [referenceKey])
   React.useEffect(() => {
-    const frame = requestAnimationFrame(() => { void loadData() })
-    return () => cancelAnimationFrame(frame)
+    const controller = new AbortController()
+    const frame = requestAnimationFrame(() => { void loadData(controller.signal) })
+    return () => { cancelAnimationFrame(frame); controller.abort(); referenceVersion.current++ }
   }, [loadData])
   const refreshBrands = list.reload
   const canManage = Boolean(currentUser && hasPermission(currentUser, 'brands.manage'))
@@ -80,7 +91,7 @@ export function BrandList() {
   ]
 
   if (loadError || list.error) return <PageLoadError error={loadError || list.error} onRetry={() => { void loadData(); void list.reload() }} />
-  if (loading) return <ContentSkeleton />
+  if (loading || !referenceKey || loadedReferenceKey !== referenceKey) return <ContentSkeleton />
   return <>
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-xl font-semibold">{t('brandKnowledge')}</h1><p className="mt-1 text-muted-foreground">{t('description')}</p></div><div className="flex gap-2"><div className="flex rounded-lg border"><Button variant={viewMode === 'grid' ? 'default' : 'ghost'} size="icon" onClick={() => changeView('grid')}><LayoutGrid className="h-4 w-4" /></Button><Button variant={viewMode === 'table' ? 'default' : 'ghost'} size="icon" onClick={() => changeView('table')}><List className="h-4 w-4" /></Button></div>{canManage && <Button onClick={() => { setSelectedBrand(null); setFormOpen(true) }}><Plus className="mr-2 h-4 w-4" />{t('create')} {t('brand')}</Button>}</div></div>
     {viewMode === 'grid' && <Input className="mb-3" value={search} aria-label={t('search')} placeholder={t('search')} onChange={event => { setSearch(event.target.value); list.reset() }} />}

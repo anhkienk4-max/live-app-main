@@ -8,10 +8,35 @@ type DashboardUpdateRepository = {
   remove(id: string, reason: string): Promise<boolean>
 }
 
+const LEGACY_PUBLIC_DASHBOARD_STORAGE_RE = /^\/storage\/v1\/object\/(?:public|sign)\/live-dashboard-images\/(dashboard\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+(?:\.(?:png|jpg|jpeg|webp))?)$/u
+
+export function resolveDashboardScreenshotUrl(row: Record<string, unknown>): string | undefined {
+  if (typeof row.screenshot_file_id === 'string' && row.screenshot_file_id.trim()) {
+    return `/api/dashboard-screenshots?file_id=${encodeURIComponent(row.screenshot_file_id.trim())}`
+  }
+  if (typeof row.screenshot_storage_path === 'string' && row.screenshot_storage_path.trim()) {
+    return `/api/dashboard-screenshots?storage_path=${encodeURIComponent(row.screenshot_storage_path.trim())}`
+  }
+  if (typeof row.screenshot_url === 'string' && row.screenshot_url.trim()) {
+    const raw = row.screenshot_url.trim()
+    try {
+      const parsed = new URL(raw)
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        const match = parsed.pathname.match(LEGACY_PUBLIC_DASHBOARD_STORAGE_RE)
+        if (match?.[1]) {
+          return `/api/dashboard-screenshots?storage_path=${encodeURIComponent(match[1])}`
+        }
+      }
+    } catch {
+      // Relative or non-URL value; preserve below.
+    }
+    return raw
+  }
+  return undefined
+}
+
 export function dashboardUpdateFromRow(row: Record<string, unknown>): DashboardUpdate {
-  const screenshotUrl = row.screenshot_file_id || !row.screenshot_storage_path
-    ? row.screenshot_url
-    : `/api/dashboard-screenshots?storage_path=${encodeURIComponent(String(row.screenshot_storage_path))}`
+  const screenshotUrl = resolveDashboardScreenshotUrl(row)
   return {
     ...(row as unknown as DashboardUpdate),
     id: String(row.id),
@@ -23,7 +48,7 @@ export function dashboardUpdateFromRow(row: Record<string, unknown>): DashboardU
     current_viewers: Number(row.current_viewers || 0),
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
-    screenshot_url: typeof screenshotUrl === 'string' ? screenshotUrl : undefined,
+    screenshot_url: screenshotUrl,
   }
 }
 

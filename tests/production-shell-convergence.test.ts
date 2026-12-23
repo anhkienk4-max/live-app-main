@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { resolveActiveNavigation } from '../components/layout/shellConfig'
+import { primaryShellNavigation, resolveActiveNavigation } from '../components/layout/shellConfig'
 import { getNavigationForRole, filterNav } from '../lib/ui/role-ux'
 import { formatChartAxis, formatDimensionTick } from '../lib/utils/chartLabels'
 
@@ -55,4 +55,28 @@ test('browser Settings contract preserves Member hiding and Leader locking', () 
   assert.ok(leader.includes('settings_system: { visible: true, locked: true }'))
   const header = readFileSync('components/layout/Header.tsx', 'utf8')
   assert.equal((header.match(/<GlobalSearch/g) || []).length, 1)
+})
+
+
+test('Staffing owns registration review in all shell navigation surfaces while deep links remain discoverable', () => {
+  for (const role of ['admin', 'leader', 'member'] as const) {
+    const catalog = getNavigationForRole(role)
+    const shell = primaryShellNavigation(catalog)
+    assert.ok(catalog.some(item => item.href === '/staffing?tab=registration'))
+    assert.equal(shell.filter(item => item.href === '/staffing').length, 1)
+    assert.ok(!shell.some(item => item.href === '/staffing?tab=registration'))
+    assert.ok(shell.some(item => item.href === '/calendar?tab=open'))
+    assert.equal(resolveActiveNavigation(shell, '/staffing', new URLSearchParams('tab=registration')), '/staffing')
+  }
+  assert.equal(primaryShellNavigation([{ href: '/staffing?tab=registration' }]).length, 1)
+  for (const path of ['components/layout/Sidebar.tsx', 'components/layout/Header.tsx', 'components/layout/BottomNav.tsx']) {
+    assert.match(readFileSync(path, 'utf8'), /primaryShellNavigation\(filterNav\(/)
+  }
+  const staffing = readFileSync('app/(dashboard)/staffing/page.tsx', 'utf8')
+  assert.ok(staffing.includes('grid-cols-2'))
+  assert.ok(staffing.includes('data-testid="staffing-tab-registration"'))
+  assert.ok(staffing.includes("aria-pressed={activeTab === 'registration'}"))
+  assert.ok(staffing.includes('<RegistrationReviewWorkspace />'))
+  assert.ok(staffing.includes("router.push('/staffing?tab=registration')"))
+  assert.ok(readFileSync('app/(dashboard)/registration/page.tsx', 'utf8').includes("redirect('/staffing?tab=registration')"))
 })

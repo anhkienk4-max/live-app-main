@@ -132,6 +132,8 @@ export function ShiftFormDialog({
   const [conflicts, setConflicts] = React.useState<ShiftConflict[]>([])
   const [previewShifts, setPreviewShifts] = React.useState<ShiftDraft[]>([])
   const [segments, setSegments] = React.useState<PlannedStaffingSegmentDraft[]>([])
+  const [segmentsChanged, setSegmentsChanged] = React.useState(false)
+  const segmentsReadOnly = false
   const [segmentErrors, setSegmentErrors] = React.useState<Record<number, string>>({})
   const countInputsTouched = React.useRef(false)
   
@@ -171,12 +173,31 @@ export function ShiftFormDialog({
 
   const { toast } = useToast()
   const { t } = useTranslation()
+  const [studioCatalogNames, setStudioCatalogNames] = React.useState<string[]>([])
+
+  React.useEffect(() => {
+    if (!open || getAuthMode() !== 'supabase') return
+    let active = true
+    fetch('/api/studio', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!active || !json?.ok || !Array.isArray(json.data?.rooms)) return
+        setStudioCatalogNames(
+          json.data.rooms
+            .filter((rm: { ready?: boolean; name?: string }) => rm.ready !== false && typeof rm.name === 'string')
+            .map((rm: { name: string }) => rm.name),
+        )
+      })
+      .catch(() => { /* Optional studio autocomplete stays non-blocking. */ })
+    return () => { active = false }
+  }, [open])
 
   React.useEffect(() => {
     let active = true
     const frame = requestAnimationFrame(() => {
       const usesAuthoritativeDefaults = open && !shift && !duplicateFrom && getAuthMode() === 'supabase'
       if (shift) {
+        setSegmentsChanged(false)
         const rawCode = shift.supplemental_fields?.external_code?.value ?? shift.supplemental_fields?.['Mã ca']?.value ?? ''
         setFormData({
           execution_source: shift.execution_source ?? '',
@@ -206,6 +227,7 @@ export function ShiftFormDialog({
         })
         setSegments(shift.staffing_segments ? JSON.parse(JSON.stringify(shift.staffing_segments)) : [])
       } else if (duplicateFrom) {
+        setSegmentsChanged(false)
         setFormData({
           execution_source: duplicateFrom.execution_source ?? '',
           agency_code: duplicateFrom.agency_code ?? '',
@@ -234,6 +256,7 @@ export function ShiftFormDialog({
         })
         setSegments(duplicateFrom.staffing_segments ? JSON.parse(JSON.stringify(duplicateFrom.staffing_segments)) : [])
       } else {
+        setSegmentsChanged(false)
         countInputsTouched.current = false
         setFormData({
           execution_source: '',
@@ -353,6 +376,7 @@ export function ShiftFormDialog({
 
   const handleAddSegment = () => {
     setDirty(true)
+    setSegmentsChanged(true)
     setSegments(prev => {
       const nextIndex = (prev.length > 0 ? Math.max(...prev.map(s => s.segment_index)) : 0) + 1
       let startTime = formData.start_time || '10:00'
@@ -379,6 +403,7 @@ export function ShiftFormDialog({
 
   const handleUpdateSegment = (segmentIndex: number, patch: Partial<PlannedStaffingSegmentDraft>) => {
     setDirty(true)
+    setSegmentsChanged(true)
     setSegments(prev => prev.map(s => s.segment_index === segmentIndex ? { ...s, ...patch } : s))
     setSegmentErrors(prev => {
       const next = { ...prev }
@@ -389,6 +414,7 @@ export function ShiftFormDialog({
 
   const handleRemoveSegment = (segmentIndex: number) => {
     setDirty(true)
+    setSegmentsChanged(true)
     setSegments(prev => prev.filter(s => s.segment_index !== segmentIndex))
     setSegmentErrors(prev => {
       const next = { ...prev }
@@ -492,11 +518,19 @@ export function ShiftFormDialog({
         } else if (successCount > 0) {
           toast({
             title: 'Partial success',
-            description: `Created ${successCount} of ${generated.length} recurring shifts. ${errors.length} failed.`,
+            description: `Created ${successCount} of ${generated.length} recurring shifts. ${errors.length} failed (${errors[0] ?? ''}).`,
             variant: 'destructive'
           })
         } else {
-          toast({ title: 'Failed', description: 'Failed to create recurring shifts.', variant: 'destructive' })
+          const firstErr = errors[0] || ''
+          const overlapMsg = firstErr.includes('STUDIO_ROOM_SHIFT_OVERLAP') || firstErr.includes('STUDIO_BOOKING_OVERLAP')
+            ? 'Phòng Studio đã có ca/booking trùng giờ.'
+            : firstErr || 'Failed to create recurring shifts.'
+          toast({ title: 'Failed', description: overlapMsg, variant: 'destructive' })
+          if (firstErr) {
+            setLoading(false)
+            return
+          }
         }
         await onSuccess()
       } else if (shift) {
@@ -507,7 +541,7 @@ export function ShiftFormDialog({
           execution_source: formData.execution_source || undefined,
           agency_code: formData.agency_code || undefined,
           version: shift.version,
-          staffing_segments: segments.length > 0 ? segments : undefined,
+          staffing_segments: segmentsChanged ? segments : undefined,
         })
         if (!updatedShift) throw new Error('Shift was not found.')
         toast({ title: 'Success', description: 'Shift updated', variant: 'success' })
@@ -527,7 +561,19 @@ export function ShiftFormDialog({
       }
       onOpenChange(false)
     } catch(error) {
-      toast({ title: t('error'), description: error instanceof Error && error.message.includes('STALE_WRITE') ? 'Ca đã được người khác cập nhật. Tải lại ca trước khi lưu; thay đổi của bạn chưa được ghi.' : 'Không thể lưu ca. Thay đổi của bạn chưa được ghi.', variant: 'destructive' })
+      const msg = error instanceof Error ? error.message : ''
+      const friendlyError = msg.includes('STALE_WRITE')
+        ? 'Ca đã được người khác cập nhật. Tải lại ca trước khi lưu; thay đổi của bạn chưa được ghi.'
+        : msg.includes('STUDIO_ROOM_SHIFT_OVERLAP')
+          ? 'Phòng Studio này đã có ca khác trùng giờ trên máy chủ. Hãy đổi phòng hoặc khung giờ.'
+          : msg.includes('STUDIO_BOOKING_OVERLAP')
+            ? 'Phòng Studio đang có lịch đặt chỗ hoặc khóa/bảo trì trùng giờ này.'
+            : msg.includes('STUDIO_ROOM_NOT_READY')
+              ? 'Phòng Studio đang tạm ngưng sử dụng.'
+              : msg.includes('STUDIO_ROOM_BRAND_MISMATCH')
+                ? 'Phòng Studio được gắn cho thương hiệu khác.'
+                : 'Không thể lưu ca. Thay đổi của bạn chưa được ghi.'
+      toast({ title: t('error'), description: friendlyError, variant: 'destructive' })
     } finally {
       setLoading(false)
     }
@@ -571,6 +617,7 @@ export function ShiftFormDialog({
             type="button"
             variant="default"
             size="sm"
+            disabled={segmentsReadOnly}
             onClick={handleAddSegment}
             className="text-xs h-8 bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1"
             data-testid="add-segment-button"
@@ -584,12 +631,14 @@ export function ShiftFormDialog({
       {segments.length === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center text-xs text-slate-500">
           <p className="font-medium text-slate-700">Ca đơn (Một khung giờ toàn ca)</p>
-          <p className="mt-1">
-            Bấm <strong className="text-indigo-600 font-semibold">+ Thêm khung giờ</strong> nếu ca chia làm nhiều phiên (ví dụ K01, K02, K03) với các khung giờ và phân bổ MC/Trợ/Kỹ thuật khác nhau.
-          </p>
+          {!segmentsReadOnly && (
+            <p className="mt-1">
+              Bấm <strong className="text-indigo-600 font-semibold">+ Thêm khung giờ</strong> nếu ca chia làm nhiều phiên (ví dụ K01, K02, K03) với các khung giờ và phân bổ MC/Trợ/Kỹ thuật khác nhau.
+            </p>
+          )}
         </div>
       ) : (
-        <div className="space-y-3">
+        <fieldset disabled={segmentsReadOnly} className="min-w-0 space-y-3" aria-label="Các khung giờ">
           {segments.map((seg) => {
             const segError = segmentErrors[seg.segment_index]
             const segDuration = calculateDuration(seg.start_time, seg.end_time)
@@ -813,16 +862,16 @@ export function ShiftFormDialog({
               </div>
             )
           })}
-        </div>
+        </fieldset>
       )}
 
-      {getAuthMode() === 'supabase' && shift && (
+      {segmentsReadOnly && (
         <div className="rounded border border-blue-200 bg-blue-50/60 p-2.5 text-xs text-blue-900 flex items-start gap-2">
           <AlertCircle className="h-4 w-4 shrink-0 text-blue-600 mt-0.5" />
           <div>
-            <p className="font-semibold">Lưu ý cập nhật khung giờ trên Supabase:</p>
+            <p className="font-semibold">Khung giờ chỉ xem</p>
             <p className="text-blue-800 mt-0.5">
-              Trong môi trường Supabase, thông tin ca chính (giờ ca, phòng, link livestream, ghi chú...) sẽ được lưu an toàn qua update_shift. Thay đổi danh sách khung giờ trên ca đã lưu đang chờ RPC update_shift_segments từ backend Codex C3/C6; các khung giờ hiện có được bảo toàn nguyên trạng.
+              Bạn có thể sửa thông tin ca chính. Biểu mẫu này giữ nguyên các khung giờ của ca đã lưu.
             </p>
           </div>
         </div>
@@ -950,10 +999,18 @@ export function ShiftFormDialog({
             <div>
               <label className="text-sm font-medium">{t('studio')}</label>
               <Input
+                list="shift-form-studio-catalog"
                 value={formData.studio}
                 onChange={(event) => updateFormData({ ...formData, studio: event.target.value })}
                 placeholder={t('studioPlaceholder')}
               />
+              {studioCatalogNames.length > 0 && (
+                <datalist id="shift-form-studio-catalog">
+                  {studioCatalogNames.map((roomName) => (
+                    <option key={roomName} value={roomName} />
+                  ))}
+                </datalist>
+              )}
             </div>
           </section>
 

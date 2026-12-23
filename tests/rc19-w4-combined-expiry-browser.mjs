@@ -151,17 +151,32 @@ async function openExactRequest(page,item) {
   return row
 }
 async function inspectTerminal(page,item) {
-  const row = await openExactRequest(page,item)
-  await expect(row.getByText(expiryLabel)).toBeVisible()
-  for (const id of actionTestIds) await expect(row.getByTestId(id)).toHaveCount(0)
-  await row.getByRole('button',{name:item.shiftTitle,exact:true}).click()
-  const modal = page.getByRole('dialog')
-  await expect(modal).toBeVisible()
-  await expect(modal.getByText(/(Expired|Hết hạn)\s*\/\s*(pending|accepted)\s*\/\s*cancelled/u)).toBeVisible()
-  await expect(modal.getByText(/\/ system$/u)).toBeVisible()
-  await expect(modal.getByRole('button',{name:modalAction})).toHaveCount(0)
-  await modal.getByRole('button',{name:'Close',exact:true}).click()
-  return true
+  let step='ROW'
+  try {
+    const row = await openExactRequest(page,item)
+    step='STATUS'
+    await expect(row.getByText(expiryLabel)).toBeVisible()
+    step='ROW_ACTIONS'
+    for (const id of actionTestIds) await expect(row.getByTestId(id)).toHaveCount(0)
+    step='DIALOG'
+    await row.getByRole('button',{name:item.shiftTitle,exact:true}).click()
+    const modal = page.getByRole('dialog')
+    await expect(modal).toBeVisible()
+    step='HISTORY'
+    await expect(modal.getByText(/(Expired|Hết hạn)\s*\/\s*(pending|accepted)\s*\/\s*cancelled/u)).toBeVisible()
+    await expect(modal.getByText(/\/ system$/u)).toBeVisible()
+    step='DIALOG_ACTIONS'
+    await expect(modal.getByRole('button',{name:modalAction})).toHaveCount(0)
+    step='CLOSE'
+    // DialogContent also renders an icon close button. Use its explicit slot.
+    const close = modal.locator('[data-slot="dialog-close"]')
+    await expect(close).toHaveCount(1)
+    await close.click()
+    await expect(modal).toHaveCount(0)
+    return true
+  } catch {
+    throw new Error('COMBINED_EXPIRY_TERMINAL_UI_' + step + '_FAILED')
+  }
 }
 
 export async function prepareCombinedExpiryBrowser({ appOrigin, applicationSha, marker, pool }) {

@@ -1,17 +1,19 @@
 'use client'
 
 import * as React from 'react'
+import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Bell, Bot, Plug, RotateCcw, ShieldCheck, SlidersHorizontal, UserCog } from 'lucide-react'
 import { settingsService } from '@/lib/services/dataService'
 import { OperationalRole, OperationalSettings, PersonalSettings } from '@/lib/types/database.types'
 import { hasPermission, permissionMatrix, resolveSystemPermission } from '@/lib/permissions'
 import { RoleDefaultsPanel } from '@/components/features/staff/RoleDefaultsPanel'
+import { AgencyProvisioningPanel } from '@/components/features/staff/AgencyProvisioningPanel'
 import { AccountPermissionOverridesPanel } from '@/components/features/staff/AccountPermissionOverridesPanel'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { useTranslation } from '@/lib/i18n'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -241,6 +243,23 @@ export default function SettingsPage() {
           <h1 className="text-lg font-semibold">{t('settings')}</h1>
           <p className="mt-1 text-xs text-muted-foreground">{t('settingsSubtitle')}</p>
         </PageHeaderContent>
+        <div className="flex flex-wrap items-center gap-2">
+          {isLeader && (
+            <Link href="/rules" className={buttonVariants({ variant: 'default', size: 'sm' })}>
+              {t('rulesCenter')}
+            </Link>
+          )}
+          {isLeader && (
+            <Link href="/resources" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              {t('studioCoordinator')}
+            </Link>
+          )}
+          {isAdmin && (
+            <Link href="/maintenance" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              {t('systemMaintenance')}
+            </Link>
+          )}
+        </div>
       </PageHeader>
 
       {showMockSwitcher && (
@@ -572,11 +591,9 @@ export default function SettingsPage() {
                       checked={Boolean(system.import_allow_public_csv)}
                       onChange={checked => setSystem(current => current && ({ ...current, import_allow_public_csv: checked }))}
                     />
-                    <ToggleSetting
-                      label={t('maintenanceTools')}
-                      checked={Boolean(system.maintenance_mode)}
-                      onChange={checked => setSystem(current => current && ({ ...current, maintenance_mode: checked }))}
-                    />
+                    <Link href="/maintenance" className={buttonVariants({ variant: 'outline', className: 'justify-start' })}>
+                      {t('maintenanceTools')}
+                    </Link>
                     <SettingSelect
                       label={t('exportFileFormat')}
                       value={String(system.export_file_format)}
@@ -650,6 +667,7 @@ export default function SettingsPage() {
                 </CardContent>
               </Card>
             </form>
+            <AgencyProvisioningPanel />
           </TabsContent>}
 
         {isAdmin && <TabsContent value="integrations">

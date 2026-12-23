@@ -16,7 +16,7 @@ import { createSupabaseShiftRepository, setSupabaseShiftRepositoryForTests } fro
 import type { User } from '../lib/types/database.types.ts'
 
 type Row = Record<string, unknown>
-type TableName = 'shifts' | 'shift_registrations'
+type TableName = 'shifts' | 'shift_registrations' | 'shift_staffing_segments'
 type RpcName =
   | 'register_for_shift'
   | 'register_for_staffing_segment'
@@ -32,6 +32,7 @@ type RpcName =
 interface FakeDatabase {
   shifts: Row[]
   shift_registrations: Row[]
+  shift_staffing_segments: Row[]
 }
 
 interface FakeClientOptions {
@@ -312,7 +313,7 @@ function fakeClient(database: FakeDatabase, options: FakeClientOptions = {}) {
 
   return {
     from(table: TableName) {
-      if (table === 'shifts' || table === 'shift_registrations') {
+      if (table === 'shifts' || table === 'shift_registrations' || table === 'shift_staffing_segments') {
         return new FakeQuery(database, table, options)
       }
       throw new Error(`Unexpected table ${table}`)
@@ -401,6 +402,7 @@ function registrationRow(overrides: Partial<Row> = {}): Row {
 function database(): FakeDatabase {
   return {
     shifts: [shiftRow()],
+    shift_staffing_segments: [],
     shift_registrations: [
       registrationRow(),
       registrationRow({

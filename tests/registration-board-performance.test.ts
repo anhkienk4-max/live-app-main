@@ -9,7 +9,7 @@ const workspace = readFileSync('components/features/calendar/CalendarWorkspace.t
 test('registration mutations refresh operational data without reloading master data', () => {
   assert.match(board, /const loadReferenceData = React\.useCallback/)
   assert.match(board, /const loadRegistrationOperationalData = React\.useCallback/)
-  assert.match(board, /Promise\.all\(\[loadReferenceData\(\), loadRegistrationOperationalData\(signal\)\]\)/)
+  assert.match(board, /Promise\.all\(\[loadReferenceData\(signal\), loadRegistrationOperationalData\(signal\)\]\)/)
   assert.match(board, /void loadRegistrationOperationalData\(\)/)
   assert.doesNotMatch(board.slice(board.indexOf('const runAction'), board.indexOf('const removalImpact')), /loadReferenceData/)
   assert.doesNotMatch(board.slice(board.indexOf('const runAction'), board.indexOf('const removalImpact')), /brandService\.getAll|platformService\.getAll|campaignService\.getAll|userService\.getAll/)
@@ -40,10 +40,17 @@ test('operational refreshes ignore stale responses and unmounted boards', () => 
   assert.match(board, /const loadState = state\.current[\s\S]*loadState\.active = true[\s\S]*loadState\.active = false/)
 })
 
-test('role dialog opening is local and registration has no network side effect until submit', () => {
-  assert.doesNotMatch(actions, /shiftRegistrationService\./)
+test('role dialog opens immediately, reads only selected shift context and never mutates before confirmation', () => {
   assert.match(actions, /<DialogTrigger/)
-  assert.match(actions, /await runEligibleRegistration\(state, onRegister\)/)
+  assert.match(actions, /if \(!roleDialogOpen \|\| !currentUser\?\.id/)
+  assert.match(actions, /withReadDeadline\(\(\) => Promise\.all\(\[/)
+  const serviceCalls = [...actions.matchAll(/shiftRegistrationService\.(\w+)\(/g)].map(match => match[1])
+  assert.deepEqual(serviceCalls, ['getSegmentsForShift', 'getForShift'])
+  assert.match(actions, /return \(\) => controller.abort\(\)/)
+  assert.match(actions, /await runEligibleRegistration\(state, selectedRole => onRegister\(selectedRole, state.segment\?\.id\)\)/)
+  assert.match(actions, /if \(busyRole \|\| disabled \|\| state.state !== 'eligible' \|\| !segmentReadReady/)
+  assert.match(actions, /onClick=\{\(\) => \{ if \(confirmRole\) void runRegister\(confirmRole\) \}\}/)
+  assert.doesNotMatch(actions, /onAnimationEnd|onTransitionEnd/)
 })
 
 test('registration tabs mount lazily and stop fetching when inactive', () => {
@@ -52,4 +59,11 @@ test('registration tabs mount lazily and stop fetching when inactive', () => {
   assert.doesNotMatch(workspace, /keepMounted value="mine"/)
   assert.match(workspace, /visitedTabs\.has\("open"\)/)
   assert.match(workspace, /visitedTabs\.has\("mine"\)/)
+})
+
+test('reference failure cannot be cleared by an unrelated operational refresh', () => {
+  assert.match(board, /const loadError = referenceError \|\| operationalError/)
+  assert.match(board, /setReferenceError\(error\)/)
+  assert.match(board, /setOperationalError\(error\)/)
+  assert.match(board, /withReadDeadline\(\(\) => getCalendarReferences\(currentUser\), 30_000, signal\)/)
 })

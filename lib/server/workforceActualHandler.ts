@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { MaintenanceApiError, maintenanceErrorResponse, type assertMaintenanceWrite } from '@/lib/server/opsMaintenance'
 import { isFeatureEnabled } from '@/lib/flags'
 import { z } from 'zod'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -76,6 +77,7 @@ const decideCancellationCompensation = z.object({
 
 type LeaderScopeClient = Pick<SupabaseClient, 'rpc'>
 type Depends = {
+  checkMaintenance?: typeof assertMaintenanceWrite
   client?: () => SupabaseClient
   resolveUser?: ServerUserResolver
   isEnabled?: () => boolean
@@ -92,6 +94,7 @@ async function leaderScopeDenial(
   user: { systemPermission: string; businessUserId?: string },
   scopeKey: 'workforce.read' | 'staff.manage',
   brandId: string,
+  shiftId: string,
   createScopeClient?: Depends['createScopeClient'],
 ): Promise<Response | null> {
   if (user.systemPermission !== 'leader') return null
@@ -105,7 +108,12 @@ async function leaderScopeDenial(
       || scope.data.some(value => typeof value !== 'string' || !value.trim())) {
       return fail('WORKFORCE_LEADER_SCOPE_UNAVAILABLE', 503)
     }
-    return scope.data.includes(brandId) ? null : fail('WORKFORCE_LEADER_SCOPE_DENIED', 403)
+    if (!scope.data.includes(brandId)) return fail('WORKFORCE_LEADER_SCOPE_DENIED', 403)
+    const shiftScope = await scopeClient.rpc('rc19_current_workforce_shift_allowed', {
+      p_shift_id: shiftId, p_scope_key: scopeKey,
+    })
+    if (shiftScope.error || typeof shiftScope.data !== 'boolean') return fail('WORKFORCE_LEADER_SCOPE_UNAVAILABLE', 503)
+    return shiftScope.data ? null : fail('WORKFORCE_LEADER_SCOPE_DENIED', 403)
   } catch {
     return fail('WORKFORCE_LEADER_SCOPE_UNAVAILABLE', 503)
   }
@@ -313,6 +321,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
   async function guard<T extends Response>(execute: () => Promise<T>): Promise<Response> {
     try { return await execute() }
     catch (e) {
+      if (e instanceof MaintenanceApiError) return maintenanceErrorResponse(e)
       if (isAuthorizationError(e)) return authorizationErrorResponse(e)
       if (e instanceof RequestBodyError) return fail(e.code, e.status)
       if (e instanceof z.ZodError) return fail('WORKFORCE_REQUEST_INVALID', 400)
@@ -360,6 +369,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
           const user = await requirePermission(request, 'shifts.assign_staff', async () => roleUser)
           if (!user.businessUserId) return fail('WORKFORCE_BUSINESS_USER_REQUIRED', 403)
           let allowedBrandIds: string[] | null = null
+          let allowedShiftIds: string[] | null = null
           if (user.systemPermission === 'leader') {
             try {
               const session = deps.createScopeClient
@@ -370,12 +380,17 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
                 || scope.data.some(value => typeof value !== 'string' || !value.trim()))
                 return fail('WORKFORCE_LEADER_SCOPE_UNAVAILABLE', 503)
               allowedBrandIds = [...new Set(scope.data)]
+              const shifts = await session.rpc('rc19_current_workforce_cancelled_shift_ids')
+              if (shifts.error || !Array.isArray(shifts.data)
+                || shifts.data.some(value => typeof value !== 'string' || !value.trim()))
+                return fail('WORKFORCE_LEADER_SCOPE_UNAVAILABLE', 503)
+              allowedShiftIds = [...new Set(shifts.data)]
             } catch {
               return fail('WORKFORCE_LEADER_SCOPE_UNAVAILABLE', 503)
             }
             if (brandId && !allowedBrandIds.includes(brandId))
               return fail('WORKFORCE_LEADER_SCOPE_DENIED', 403)
-            if (allowedBrandIds.length === 0)
+            if (allowedBrandIds.length === 0 || allowedShiftIds?.length === 0)
               return Response.json({ ok: true, cases: [], brand_ids: [], pagination: {
                 page, page_size: pageSize, total_count: 0, total_pages: 0,
                 has_next: false, has_previous: false,
@@ -389,6 +404,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
               .eq('cancellation_source', 'brand_ada')
               .eq('shift.status', 'cancelled')
             if (allowedBrandIds) query = query.in('shift.brand_id', allowedBrandIds)
+            if (allowedShiftIds) query = query.in('shift_id', allowedShiftIds)
             if (brandId) query = query.eq('shift.brand_id', brandId)
             if (dateFrom) query = query.gte('shift.date', dateFrom)
             if (dateTo) query = query.lte('shift.date', dateTo)
@@ -441,13 +457,13 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
         if (shiftRes.error) return fail('WORKFORCE_SCOPE_LOOKUP_FAILED', 503)
         if (!shiftRes.data) return fail('WORKFORCE_SHIFT_NOT_FOUND', 404)
         const shiftContext = shiftRes.data
-        const scopeDenied = await leaderScopeDenial(request, user, 'workforce.read', shiftContext.brand_id, deps.createScopeClient)
+        const scopeDenied = await leaderScopeDenial(request, user, 'workforce.read', shiftContext.brand_id, shiftId, deps.createScopeClient)
         if (scopeDenied) return scopeDenied
 
         const cancellationFeatureEnabled = shiftContext.status === 'cancelled'
           && (deps.isPayrollEnabled ?? (() => isFeatureEnabled('payroll')))()
         const compensationScopeDenied = cancellationFeatureEnabled
-          ? await leaderScopeDenial(request,user,'staff.manage',shiftContext.brand_id,deps.createScopeClient)
+          ? await leaderScopeDenial(request,user,'staff.manage',shiftContext.brand_id,shiftId,deps.createScopeClient)
           : null
         const cancellationEnabled = cancellationFeatureEnabled && !compensationScopeDenied
         const [segmentsRes, regsRes, swapsRes, attendanceRes, photoEvidenceRes,
@@ -621,6 +637,8 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             ? 'payroll.manage' : 'shifts.assign_staff',
           async () => roleUser)
         const actor = user.businessUserId ?? user.id
+        const maintenanceAction = action.action === 'record' || action.action === 'review' ? 'attendance' : 'payroll'
+        await deps.checkMaintenance?.(maintenanceAction)
         const client = db()
 
         if (action.action === 'confirm_payroll') {
@@ -633,6 +651,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             p_idempotency_key: action.idempotency_key,
             p_reason: action.reason,
           })
+          if (error?.code === 'PT423') return fail('MAINTENANCE_WRITE_BLOCKED', 423)
           if (error) return fail(error.message || 'C515_PAYROLL_CONFIRMATION_FAILED', 409)
           return Response.json({ ok: true, decision: data }, { headers: noStore })
         }
@@ -652,6 +671,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
               p_action:action.decision,p_reason:action.reason,p_idempotency_key:action.idempotency_key,
             })
           if(error){
+            if (error.code === 'PT423') return fail('MAINTENANCE_WRITE_BLOCKED', 423)
             const message=error.message||'C515_OT_OPERATION_FAILED'
             const status=/FORBIDDEN|SCOPE_DENIED|SELF_CONFIRM|SELF_REVIEW/iu.test(message)?403
               :/NOT_FOUND/iu.test(message)?404:/INVALID|REQUIRED|NOT_CONFIGURED|OVERLAP|STALE|ALREADY|EVIDENCE|LOCKED|VOIDED|TRANSITION|EXCEEDS|CHANGED/iu.test(message)?409:503
@@ -678,6 +698,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
               p_reason:action.reason,p_new_amount_vnd:action.new_amount_vnd,p_idempotency_key:action.idempotency_key,
             })
           if(error){
+            if (error.code === 'PT423') return fail('MAINTENANCE_WRITE_BLOCKED', 423)
             const message=error.message||'C515_COMPENSATION_OPERATION_FAILED'
             const status=error.code==='23505'?409:/FORBIDDEN|SCOPE_DENIED|SELF|LOCKED/iu.test(message)?403
               :/NOT_FOUND/iu.test(message)?404:/INVALID|REQUIRED|UNVERIFIED|STALE/iu.test(message)?409:503
@@ -693,7 +714,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             .eq('id', action.shift_id).is('deleted_at', null).maybeSingle()
           if (shift.error) return fail('WORKFORCE_SCOPE_LOOKUP_FAILED', 503)
           if (!shift.data) return fail('WORKFORCE_SHIFT_OR_STAFF_INVALID', 409)
-          const scopeDenied = await leaderScopeDenial(request, user, 'staff.manage', shift.data.brand_id, deps.createScopeClient)
+          const scopeDenied = await leaderScopeDenial(request, user, 'staff.manage', shift.data.brand_id, action.shift_id, deps.createScopeClient)
           if (scopeDenied) return scopeDenied
           const staff = await client.from('business_users')
             .select('id,status').eq('id', action.staff_id).is('deleted_at', null).maybeSingle()
@@ -836,7 +857,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
             ? `[EXCEPTION:UNVERIFIED] ${action.evidence_note}`
             : action.evidence_note
 
-          const finalScopeDenial = await leaderScopeDenial(request, user, 'staff.manage', shift.data.brand_id, deps.createScopeClient)
+          const finalScopeDenial = await leaderScopeDenial(request, user, 'staff.manage', shift.data.brand_id, action.shift_id, deps.createScopeClient)
           if (finalScopeDenial) return finalScopeDenial
 
           const { data, error } = await client.from('workforce_actual_segments').insert({
@@ -872,7 +893,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
           .select('id,brand_id,date').eq('id', target.data.shift_id).is('deleted_at', null).maybeSingle()
         if (targetShift.error) return fail('WORKFORCE_SCOPE_LOOKUP_FAILED', 503)
         if (!targetShift.data) return fail('WORKFORCE_SHIFT_NOT_FOUND', 404)
-        const scopeDenied = await leaderScopeDenial(request, user, 'staff.manage', targetShift.data.brand_id, deps.createScopeClient)
+        const scopeDenied = await leaderScopeDenial(request, user, 'staff.manage', targetShift.data.brand_id, target.data.shift_id, deps.createScopeClient)
         if (scopeDenied) return scopeDenied
 
         // Review is optimistic and only draft evidence can be decided.
@@ -1024,7 +1045,7 @@ export function createWorkforceActualHandler(deps: Depends = {}) {
           if (contradictions && contradictions.length > 0) return fail('WORKFORCE_APPROVED_NO_SHOW_CONFLICT', 409)
         }
 
-        const finalScopeDenied = await leaderScopeDenial(request, user, 'staff.manage', targetShift.data.brand_id, deps.createScopeClient)
+        const finalScopeDenied = await leaderScopeDenial(request, user, 'staff.manage', targetShift.data.brand_id, target.data.shift_id, deps.createScopeClient)
         if (finalScopeDenied) return finalScopeDenied
         const { data, error } = await client.from('workforce_actual_segments')
           .update({

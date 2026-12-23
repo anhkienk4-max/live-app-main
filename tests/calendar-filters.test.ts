@@ -174,7 +174,7 @@ test('List uses the shared ShiftCard contract and keeps selection and registrati
   assert.match(source, /const context: CalendarFilterContext =/)
   assert.match(source, /<ShiftCard shift=\{\(shift\)\} variant="compact"/)
   assert.match(source, /onToggleSelectShift\(shift\.id\)/)
-  assert.match(source, /onRegister=\{role => onRegister\(shift\.id, role\)\}/)
+  assert.match(source, /onRegister=\{\(role, segmentId\) => onRegister\(shift\.id, role, segmentId\)\}/)
   assert.doesNotMatch(source, /registrations\.filter\(r => r\.shift_id === shift\.id\)/)
 })
 

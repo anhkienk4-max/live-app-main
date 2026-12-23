@@ -1,4 +1,4 @@
-import { Home, Calendar, Radio, FileText, User, Settings, Users, Package, Megaphone, BarChart3, RefreshCw, History, Bell, UserCheck, FolderArchive, Banknote, Activity, ShieldCheck, type LucideIcon } from 'lucide-react'
+import { Home, Calendar, Radio, FileText, User, Settings, Users, Package, Megaphone, BarChart3, RefreshCw, History, Bell, UserCheck, FolderArchive, Banknote, Activity, ShieldCheck, Layers, BookOpenCheck, Wrench, type LucideIcon } from 'lucide-react'
 import { SystemPermission, User as UserType } from '@/lib/types/database.types'
 import { hasAnyPermission, hasPermission, Permission } from '@/lib/permissions'
 import type { WorkforceCapabilities } from '@/lib/services/workforceService'
@@ -58,6 +58,7 @@ export const UNIFIED_NAVIGATION_CATALOG: NavItem[] = [
   { name: 'My Schedule', href: '/calendar?tab=mine', icon: Calendar, labelKey: 'mySchedule', shortLabelKey: 'myScheduleShort', group: 'operations' },
   { name: 'Registration', href: '/staffing?tab=registration', icon: UserCheck, labelKey: 'registration', group: 'operations', actionPermissions: ['shifts.approve_registration'] },
   { name: 'Staffing', href: '/staffing', icon: Users, labelKey: 'staffing', group: 'operations', actionPermissions: ['shifts.assign_staff'] },
+  { name: 'Studio Coordinator', href: '/resources', icon: Layers, labelKey: 'studioCoordinator', group: 'operations', requiredPermissions: ['shifts.assign_staff', 'shifts.edit'], actionPermissions: ['shifts.assign_staff'] },
   { name: 'Swaps', href: '/swaps', icon: RefreshCw, labelKey: 'swaps', group: 'operations' },
   { name: 'Live', href: '/live', icon: Radio, labelKey: 'live', shortLabelKey: 'live', group: 'operations' },
   { name: 'Attendance', href: '/calendar?tab=attendance', icon: UserCheck, labelKey: 'attendance', group: 'operations' },
@@ -81,6 +82,8 @@ export const UNIFIED_NAVIGATION_CATALOG: NavItem[] = [
   { name: 'Platforms', href: '/platforms', icon: Megaphone, labelKey: 'platforms', group: 'system', actionPermissions: ['platforms.manage'] },
   { name: 'Campaigns', href: '/campaigns', icon: Megaphone, labelKey: 'campaigns', group: 'system', actionPermissions: ['campaigns.manage', 'campaigns.edit_operational'] },
   { name: 'Audit', href: '/audit', icon: History, labelKey: 'auditHistory', group: 'system', requiredPermissions: ['audit.view', 'audit.view_team'] },
+  { name: 'Operations Rules', href: '/rules', icon: BookOpenCheck, labelKey: 'rulesCenter', group: 'system', requiredPermissions: ['settings.leader', 'settings.admin'], actionPermissions: ['settings.admin'] },
+  { name: 'System Maintenance', href: '/maintenance', icon: Wrench, labelKey: 'systemMaintenance', group: 'system', requiredPermissions: ['settings.admin'] },
   { name: 'Settings', href: '/settings', icon: Settings, labelKey: 'settings', group: 'system' },
 ]
 

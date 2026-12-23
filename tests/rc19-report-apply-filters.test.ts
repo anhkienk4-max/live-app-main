@@ -10,7 +10,7 @@ test('report filters are drafted until explicit Apply; API and export use applie
   assert.match(source, /const applyFilters = React\.useCallback/)
   assert.match(source, /setFilters\(draftFilters\)/)
   assert.match(source, /data-testid="reports-apply-filters"/)
-  assert.match(source, /reportService\.getFilteredPage\(\{ page: reportPage, pageSize: reportPageSize, filters: JSON\.parse\(encodedFilters\) \}\)/)
+  assert.match(source, /reportService\.getFilteredPage\(\{ page: reportPage, pageSize: reportPageSize, filters: JSON\.parse\(encodedFilters\) \}, signal\)/)
   assert.match(source, /reportService\.getAllFiltered\(JSON\.parse\(encodedFilters\)\)/)
 })
 test('applied filters reset pagination and display removable active chips', () => {
@@ -45,7 +45,7 @@ test('report detail controls bind the opened report identity', () => {
 
 test('REPORT-02 applied filters initialize from URL and are shared by queue, history and export', () => {
   assert.match(source, /React\.useState<Filters>\(filters\)/)
-  assert.match(source, /getReportObligationPage\(\{ page: queuePage, pageSize: queuePageSize, filters: JSON\.parse\(encodedQueueFilters\) \}\)/)
-  assert.match(source, /reportService\.getFilteredPage\(\{ page: reportPage, pageSize: reportPageSize, filters: JSON\.parse\(encodedFilters\) \}\)/)
+  assert.match(source, /getReportObligationPage\(\{ page: queuePage, pageSize: queuePageSize, filters: JSON\.parse\(encodedQueueFilters\) \}, signal\)/)
+  assert.match(source, /reportService\.getFilteredPage\(\{ page: reportPage, pageSize: reportPageSize, filters: JSON\.parse\(encodedFilters\) \}, signal\)/)
   assert.match(source, /getAllFilteredWithHistoricalContext\(JSON\.parse\(encodedFilters\)\)/)
 })

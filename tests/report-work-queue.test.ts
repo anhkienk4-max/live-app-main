@@ -134,6 +134,6 @@ test('REPORT-02 UI labels report count, obligation total, and visible page as di
   assert.match(list, /data-testid="report02-queue-page-range"/)
   assert.ok(list.includes("completedShifts.length ? `${completedShifts.length} ca đang hiển thị trong trang hàng đợi"))
   assert.match(list, /reportQueuePageRange\(queueTotal, queuePage, queuePageSize, pagedQueue\.length\)/)
-  assert.match(list, /getReportObligationPage\(\{ page: queuePage, pageSize: queuePageSize, filters: JSON\.parse\(encodedQueueFilters\) \}\)/)
+  assert.match(list, /getReportObligationPage\(\{ page: queuePage, pageSize: queuePageSize, filters: JSON\.parse\(encodedQueueFilters\) \}, signal\)/)
   assert.match(list, /getAllFilteredWithHistoricalContext\(JSON\.parse\(encodedFilters\)\)/)
 })

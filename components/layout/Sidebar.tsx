@@ -9,7 +9,7 @@ import { useTranslation } from '@/lib/i18n'
 import { useWorkforceCapabilities } from '@/lib/hooks/useWorkforceCapabilities'
 import { resolveSystemPermission } from '@/lib/permissions'
 import { filterNav, getNavigationForRole, groupNavigation } from '@/lib/ui/role-ux'
-import { resolveActiveNavigation } from './shellConfig'
+import { primaryShellNavigation, resolveActiveNavigation } from './shellConfig'
 import { AccountMenu } from './AccountMenu'
 
 export function Sidebar() {
@@ -18,7 +18,7 @@ export function Sidebar() {
   const { t } = useTranslation()
   const { currentUser, capabilities, effectivePermissions } = useWorkforceCapabilities()
   const permission = resolveSystemPermission(currentUser)
-  const navigation = filterNav(getNavigationForRole(permission), currentUser, capabilities, effectivePermissions ?? null)
+  const navigation = primaryShellNavigation(filterNav(getNavigationForRole(permission), currentUser, capabilities, effectivePermissions ?? null))
   const activeHref = resolveActiveNavigation(navigation, pathname, search)
   const [collapsed, setCollapsed] = useState<string[]>([])
   const [preferencesKey, setPreferencesKey] = useState('')

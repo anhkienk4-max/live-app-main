@@ -7,6 +7,8 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const json=file=>JSON.parse(readFileSync(resolve(root,file),'utf8'))
+const gitBlobId=file=>execFileSync('git',['hash-object','--path',file,file],{cwd:root,encoding:'utf8'}).trim()
+const gitBlobBytes=file=>execFileSync('git',['cat-file','blob',gitBlobId(file)],{cwd:root,encoding:null})
 function validateInventory(m, actual, receipt, provenance, history, verifyBytes, retained) {
   const fail=(condition,code)=>{if(!condition)throw Error(code)}
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
@@ -43,12 +45,35 @@ function validateInventory(m, actual, receipt, provenance, history, verifyBytes,
   return {status:'SOURCE_INVENTORY_PASS',...m.counts,legacy_rehearsal_assessment:legacyRehearsal,historical_upgrade:'BLOCKED',production_authorized:false}
 }
 const manifest=json('docs/rc19/W4_HISTORICAL_UPGRADE_INVENTORY.json')
-const actual=readdirSync(resolve(root,'supabase/migrations')).filter(x=>x.endsWith('.sql')).sort().map(name=>{
+const allActual=readdirSync(resolve(root,'supabase/migrations')).filter(x=>x.endsWith('.sql')).sort().map(name=>{
  if(!/^\d{14}_[^/]+\.sql$/.test(name))throw Error('INVALID_MIGRATION_FILENAME')
- const file='supabase/migrations/'+name, bytes=readFileSync(resolve(root,file))
- const git_blob=createHash('sha1').update('blob '+bytes.length+'\\0'.replace('\\0','\0')).update(bytes).digest('hex')
+ const file='supabase/migrations/'+name
+ const git_blob=gitBlobId(file)
  return {version:name.slice(0,14),file,git_blob}
 })
+// Keep the pinned historical plan at its verified receipt cutoff. Later
+// candidate migrations are validated against the separate Lane 01 delta below.
+const historicalLatest=manifest.canonical_inventory.at(-1)?.version
+if(!historicalLatest)throw Error('HISTORICAL_INVENTORY_EMPTY')
+const actual=allActual.filter(row=>row.version<=historicalLatest)
+const laneDelta=json('docs/rc19/W4_LANE01_MIGRATION_DELTA.json')
+const candidateOnly=allActual.filter(row=>row.version>historicalLatest)
+const codexFollowups=laneDelta.current_lane_source.codex_followup_migrations??[]
+const declaredCandidate=[
+ ...laneDelta.current_lane_source.delta_migrations,
+ ...codexFollowups,
+].filter(row=>row.version>historicalLatest)
+ .map(row=>({version:row.version,file:row.file,git_blob:row.git_blob}))
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
+if(laneDelta.current_lane_source.canonical_migration_count!==allActual.length
+ ||laneDelta.current_lane_source.duplicate_versions!==0
+ ||laneDelta.current_lane_source.delta_migration_count!==laneDelta.current_lane_source.delta_migrations.length
+ ||(laneDelta.current_lane_source.codex_followup_migration_count??0)!==codexFollowups.length
+ ||!same(candidateOnly,declaredCandidate))throw Error('UNDECLARED_CANDIDATE_MIGRATION_DRIFT')
+for(const row of [...laneDelta.current_lane_source.delta_migrations,...codexFollowups].filter(item=>item.version>historicalLatest)){
+ const sha256=createHash('sha256').update(gitBlobBytes(row.file)).digest('hex')
+ if(sha256!==row.sha256)throw Error('CANDIDATE_MIGRATION_SHA256_DRIFT:'+row.version)
+}
 const retained=execFileSync('git',['ls-tree','-rz',manifest.fresh_runtime.application_sha,'--','supabase/migrations'],{cwd:root,encoding:'utf8'}).split('\0').filter(Boolean).map(line=>{const [meta,file]=line.split('\t');return {version:file.split('/').at(-1).slice(0,14),file,git_blob:meta.split(' ')[2]}}).filter(row=>row.file.endsWith('.sql'))
-const result=validateInventory(manifest,actual,json(manifest.production_observation.receipt_file),json('docs/rc19/W4_MIGRATION_PROVENANCE_MANIFEST.json'),json(manifest.historical_rehearsal.source_file),file=>createHash('sha256').update(readFileSync(resolve(root,file))).digest('hex'),retained)
-console.log(JSON.stringify(result))
+const result=validateInventory(manifest,actual,json(manifest.production_observation.receipt_file),json('docs/rc19/W4_MIGRATION_PROVENANCE_MANIFEST.json'),json(manifest.historical_rehearsal.source_file),file=>createHash('sha256').update(gitBlobBytes(file)).digest('hex'),retained)
+console.log(JSON.stringify({...result,candidate_only_migration_additions:candidateOnly.length}))

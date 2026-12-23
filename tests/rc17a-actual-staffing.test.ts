@@ -28,6 +28,11 @@ function createScopedWorkforceActualHandler(deps: Parameters<typeof createWorkfo
           assert.ok(['workforce.read', 'staff.manage'].includes(String(args?.p_scope_key)))
           return { data: ['rc17a-brand-fixture'], error: null }
         }
+        if(name === 'rc19_current_workforce_shift_allowed') {
+          assert.ok(['workforce.read', 'staff.manage'].includes(String(args?.p_scope_key)))
+          assert.ok(args?.p_shift_id)
+          return { data: true, error: null }
+        }
         if(name === 'rc19_c515_record_payroll_review') return {data:{state:'pending_admin_confirmation'},error:null}
         throw new Error(`Unexpected scope RPC ${name}`)
       },

@@ -20,6 +20,7 @@ import { createSupabaseAdminClient } from '@/lib/server/supabaseAdmin'
 import { verifySupabaseBinding, type ServerBindingReadback, type ServerBindingReader, type ServerBindingRow } from '@/lib/server/supabaseBindingReadback'
 import {
   PRODUCTION_SUPABASE_REF,
+  isProductionSupabaseRef,
   STAGING_SUPABASE_REF,
   SupabaseEnvironmentError,
   resolveSupabaseTarget,
@@ -80,8 +81,7 @@ function supabaseDiagnostics(env: Environment) {
       && publicProjectRef === STAGING_SUPABASE_REF
       && serverProjectRef === STAGING_SUPABASE_REF
       && !validationError,
-    production_target_detected: publicProjectRef === PRODUCTION_SUPABASE_REF
-      || serverProjectRef === PRODUCTION_SUPABASE_REF,
+    production_target_detected: isProductionSupabaseRef(publicProjectRef) || isProductionSupabaseRef(serverProjectRef),
     anon_key_present: present(env, 'NEXT_PUBLIC_SUPABASE_ANON_KEY'),
     server_secret_present: present(env, 'SUPABASE_SECRET_KEY'),
     validation_error: validationError,

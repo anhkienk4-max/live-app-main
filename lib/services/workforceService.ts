@@ -285,6 +285,22 @@ export interface WorkforcePerformanceSummary {
   approvedNoShows: number
   approvedWorkedShifts: number
   approvedActualMinutes: number
+  approvedActualSeconds?: number
+  assignedAssignments?: number
+  verifiedAssignments?: number
+  unknownAttendanceAssignments?: number
+  approvedNoShowAssignments?: number
+  approvedWorkedAssignments?: number
+  lateAssignments?: number
+  onTimeAssignments?: number
+  assignmentResults?: Array<{
+    shiftId:string
+    assignmentId:string|null
+    staffingSegmentId:string|null
+    status:'unknown'|'no_show'|'worked'
+    late:boolean|null
+    actualSeconds:number
+  }>
   lateShifts: number
   onTimeShifts: number
   attendanceCoveragePct: number | null
@@ -301,11 +317,19 @@ export interface WorkforceTeamOverview {
   assignedShifts: number
   verifiedShifts: number
   unknownAttendanceShifts: number
+  assignedAssignments?:number
+  verifiedAssignments?:number
+  unknownAttendanceAssignments?:number
   workedShifts: number
+  workedAssignments?:number
   approvedNoShows: number
+  noShowAssignments?:number
   actualMinutes: number
+  actualSeconds?:number
   onTimeShifts: number
+  onTimeAssignments?:number
   lateShifts: number
+  lateAssignments?:number
   attendanceCoveragePct: number | null
   punctualityPct: number | null
   knownReliabilityPct: number | null
