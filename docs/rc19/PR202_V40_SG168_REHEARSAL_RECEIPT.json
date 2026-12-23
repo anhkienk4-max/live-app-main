@@ -1,0 +1,731 @@
+{
+  "schema": "rc19-pr202-v40-sg168-disposable-rehearsal/v1",
+  "scope": "LOCAL_DISPOSABLE_RAM_PG17_12_ONLY",
+  "pr_number": 202,
+  "migration_tested": "20261222150000_v40_studio_and_rules_center.sql",
+  "production_authorized": false,
+  "existing_55432_touched": false,
+  "started_at": "2026-12-23T00:00:39.781Z",
+  "checks": {
+    "preflight": {
+      "postgres_version": "postgres (PostgreSQL) 17.12 (Ubuntu 17.12-1.pgdg24.04+1)",
+      "supabase_cli_version": "3.2.0",
+      "archives": [
+        {
+          "name": "01-roles-extensions-pre.sql.gz.gpg",
+          "size_bytes": 1430,
+          "sha256": "708a3205b1b1e8dfc4a6bdf58118fe058968016e4f7121cde21531a65714c09b"
+        },
+        {
+          "name": "02-full-database-168.sql.gz.gpg",
+          "size_bytes": 10577721,
+          "sha256": "9b21e91334da9025a4e9e0287d88d3d1d95da0be9ba6a98b71e40d1a294d5a7e"
+        },
+        {
+          "name": "03-default-acl-and-event-triggers-post.sql.gz.gpg",
+          "size_bytes": 3643,
+          "sha256": "e57cf0383c228eb5e77dfcd4c2edde7a5fa8c0dba6c25db635f8c90324f43d16"
+        },
+        {
+          "name": "04-supabase-storage-objects.tar.gz.gpg",
+          "size_bytes": 5799731,
+          "sha256": "2bfd1687a707a896ce283a09feb209d54a694f8eb2090dae327fba12f3881e2b"
+        }
+      ],
+      "forward_lf_sha256s": [
+        {
+          "version": "20261220120000",
+          "lf_sha256": "ddf646f33450e3f1d8afd9017e4283f29b05228aa11f77a957eb213a365551ea"
+        },
+        {
+          "version": "20261220130000",
+          "lf_sha256": "c5789b63690c72c0b5ebfc450ef78755aa24f511974c1d19b2d940f913427aca"
+        },
+        {
+          "version": "20261222042300",
+          "lf_sha256": "7d7719496f1a33f863dab4c6df3ac227dc4d4c1a12ef86377f2f0c23e4e05962"
+        },
+        {
+          "version": "20261222150000",
+          "lf_sha256": "53e0466cc1756e5bf37c4ed13c1b8ad8881382357a3eec3b455293c11c4e40f1"
+        }
+      ]
+    },
+    "disposable_target": {
+      "dbName": "rc19_pr202_v40_sg168_disposable",
+      "port": 55976,
+      "marker": "DISPOSABLE_PR202_V40_SG168_REHEARSAL"
+    },
+    "restore_168": {
+      "receipts": 168,
+      "latest": "20261218170000",
+      "brand01_sha256": "9f4cdb5a76f9615031aaf8111e91c72f92c344c913776dd988ad9739a71dce50",
+      "shifts": 2416
+    },
+    "forward_168_to_171": {
+      "ledger_count": 171,
+      "brand01_sha256": "9f4cdb5a76f9615031aaf8111e91c72f92c344c913776dd988ad9739a71dce50"
+    },
+    "dry_run_172": {
+      "exit": 0,
+      "reported": [
+        "20261222150000"
+      ],
+      "studio_rooms_after": null
+    },
+    "rollback_retry_idempotency_172": {
+      "injected_failure_sqlstate_22012": true,
+      "retry_receipt_172": {
+        "name": "v40_studio_and_rules_center",
+        "version": "20261222150000",
+        "receipt_md5": "c426b26b1a1a257b34f6ec03a54735dd",
+        "receipt_sha256": "796c0d0333d0ed5a32ee3c1975992a72f226dac4dcac0873b11d4e7163f763fb",
+        "statement_count": 68,
+        "statements_nonempty": true,
+        "statement_array_dims": "[1:68]",
+        "statement_array_json_sha256": "d77fe00d1846b51ae4798e3cc065f1ed59144aadfd89517ac29ac02ab5c8539f"
+      },
+      "ledger_count_after": 172,
+      "idempotency_up_to_date": true,
+      "brand01_unchanged": true
+    },
+    "v40_sg172": {
+      "structural": {
+        "tables": [
+          {
+            "name": "ops_rule_events",
+            "policies": [
+              {
+                "cmd": "SELECT",
+                "name": "ops_rule_events_read"
+              }
+            ],
+            "public_any": false,
+            "rls_forced": false,
+            "anon_delete": false,
+            "anon_insert": false,
+            "anon_select": false,
+            "anon_update": false,
+            "auth_delete": false,
+            "auth_insert": false,
+            "auth_select": true,
+            "auth_update": false,
+            "rls_enabled": true
+          },
+          {
+            "name": "ops_rule_guidance",
+            "policies": [
+              {
+                "cmd": "SELECT",
+                "name": "ops_rule_guidance_read"
+              }
+            ],
+            "public_any": false,
+            "rls_forced": false,
+            "anon_delete": false,
+            "anon_insert": false,
+            "anon_select": false,
+            "anon_update": false,
+            "auth_delete": false,
+            "auth_insert": false,
+            "auth_select": true,
+            "auth_update": false,
+            "rls_enabled": true
+          },
+          {
+            "name": "ops_rule_reviews",
+            "policies": [
+              {
+                "cmd": "SELECT",
+                "name": "ops_rule_reviews_read"
+              }
+            ],
+            "public_any": false,
+            "rls_forced": false,
+            "anon_delete": false,
+            "anon_insert": false,
+            "anon_select": false,
+            "anon_update": false,
+            "auth_delete": false,
+            "auth_insert": false,
+            "auth_select": true,
+            "auth_update": false,
+            "rls_enabled": true
+          },
+          {
+            "name": "studio_allocation_events",
+            "policies": [
+              {
+                "cmd": "SELECT",
+                "name": "studio_events_read"
+              }
+            ],
+            "public_any": false,
+            "rls_forced": false,
+            "anon_delete": false,
+            "anon_insert": false,
+            "anon_select": false,
+            "anon_update": false,
+            "auth_delete": false,
+            "auth_insert": false,
+            "auth_select": true,
+            "auth_update": false,
+            "rls_enabled": true
+          },
+          {
+            "name": "studio_allocation_plans",
+            "policies": [
+              {
+                "cmd": "SELECT",
+                "name": "studio_plans_read"
+              }
+            ],
+            "public_any": false,
+            "rls_forced": false,
+            "anon_delete": false,
+            "anon_insert": false,
+            "anon_select": false,
+            "anon_update": false,
+            "auth_delete": false,
+            "auth_insert": false,
+            "auth_select": true,
+            "auth_update": false,
+            "rls_enabled": true
+          },
+          {
+            "name": "studio_bookings",
+            "policies": [
+              {
+                "cmd": "SELECT",
+                "name": "studio_bookings_read"
+              }
+            ],
+            "public_any": false,
+            "rls_forced": false,
+            "anon_delete": false,
+            "anon_insert": false,
+            "anon_select": false,
+            "anon_update": false,
+            "auth_delete": false,
+            "auth_insert": false,
+            "auth_select": true,
+            "auth_update": false,
+            "rls_enabled": true
+          },
+          {
+            "name": "studio_rooms",
+            "policies": [
+              {
+                "cmd": "SELECT",
+                "name": "studio_rooms_read"
+              }
+            ],
+            "public_any": false,
+            "rls_forced": false,
+            "anon_delete": false,
+            "anon_insert": false,
+            "anon_select": false,
+            "anon_update": false,
+            "auth_delete": false,
+            "auth_insert": false,
+            "auth_select": true,
+            "auth_update": false,
+            "rls_enabled": true
+          },
+          {
+            "name": "v40_idempotency_receipts",
+            "policies": [],
+            "public_any": false,
+            "rls_forced": true,
+            "anon_delete": false,
+            "anon_insert": false,
+            "anon_select": false,
+            "anon_update": false,
+            "auth_delete": false,
+            "auth_insert": false,
+            "auth_select": false,
+            "auth_update": false,
+            "rls_enabled": true
+          }
+        ],
+        "public_rpcs": [
+          {
+            "name": "ops_rule_review_guidance",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": true,
+            "signature": "ops_rule_review_guidance(uuid,text,text,text)",
+            "public_exec": false
+          },
+          {
+            "name": "ops_rule_submit_guidance",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": true,
+            "signature": "ops_rule_submit_guidance(jsonb)",
+            "public_exec": false
+          },
+          {
+            "name": "ops_rule_upsert_review",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": true,
+            "signature": "ops_rule_upsert_review(text,text,text,integer,text)",
+            "public_exec": false
+          },
+          {
+            "name": "studio_archive_allocation_plan",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": true,
+            "signature": "studio_archive_allocation_plan(uuid)",
+            "public_exec": false
+          },
+          {
+            "name": "studio_batch_assign_rooms",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": true,
+            "signature": "studio_batch_assign_rooms(jsonb,jsonb,text,boolean,text)",
+            "public_exec": false
+          },
+          {
+            "name": "studio_cancel_booking",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": true,
+            "signature": "studio_cancel_booking(uuid,integer,text,text)",
+            "public_exec": false
+          },
+          {
+            "name": "studio_save_allocation_plan",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": true,
+            "signature": "studio_save_allocation_plan(text,jsonb,text,text)",
+            "public_exec": false
+          },
+          {
+            "name": "studio_undo_allocation_batch",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": true,
+            "signature": "studio_undo_allocation_batch(uuid,text,text)",
+            "public_exec": false
+          },
+          {
+            "name": "studio_upsert_booking",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": true,
+            "signature": "studio_upsert_booking(jsonb)",
+            "public_exec": false
+          },
+          {
+            "name": "studio_upsert_room",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": true,
+            "signature": "studio_upsert_room(jsonb)",
+            "public_exec": false
+          }
+        ],
+        "shifts_count": 2416,
+        "shift_triggers": [
+          {
+            "name": "ops_maintenance_guard",
+            "enabled": "O",
+            "deferrable": false,
+            "initdeferred": false
+          },
+          {
+            "name": "v40_shifts_studio_lock_trg",
+            "enabled": "O",
+            "deferrable": false,
+            "initdeferred": false
+          },
+          {
+            "name": "v40_shifts_studio_overlap_trg",
+            "enabled": "O",
+            "deferrable": true,
+            "initdeferred": false
+          }
+        ],
+        "private_functions": [
+          {
+            "name": "v40_can_read_rule_event",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": true,
+            "signature": "private.v40_can_read_rule_event(uuid,jsonb,jsonb)",
+            "public_exec": false
+          },
+          {
+            "name": "v40_can_read_studio_assignments",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": true,
+            "signature": "private.v40_can_read_studio_assignments(text,jsonb)",
+            "public_exec": false
+          },
+          {
+            "name": "v40_can_read_studio_event",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": true,
+            "signature": "private.v40_can_read_studio_event(text,jsonb,jsonb)",
+            "public_exec": false
+          },
+          {
+            "name": "v40_enforce_shift_studio_overlap",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": false,
+            "signature": "private.v40_enforce_shift_studio_overlap()",
+            "public_exec": false
+          },
+          {
+            "name": "v40_fits_opening_hours",
+            "secdef": false,
+            "anon_exec": false,
+            "auth_exec": false,
+            "signature": "private.v40_fits_opening_hours(integer,integer,timestamp with time zone,timestamp with time zone)",
+            "public_exec": false
+          },
+          {
+            "name": "v40_has_rules_privilege",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": true,
+            "signature": "private.v40_has_rules_privilege(boolean)",
+            "public_exec": false
+          },
+          {
+            "name": "v40_has_studio_privilege",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": true,
+            "signature": "private.v40_has_studio_privilege()",
+            "public_exec": false
+          },
+          {
+            "name": "v40_idempotency_lookup",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": false,
+            "signature": "private.v40_idempotency_lookup(text,text,text,jsonb)",
+            "public_exec": false
+          },
+          {
+            "name": "v40_idempotency_store",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": false,
+            "signature": "private.v40_idempotency_store(text,text,text,jsonb,jsonb)",
+            "public_exec": false
+          },
+          {
+            "name": "v40_lock_studio_names",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": false,
+            "signature": "private.v40_lock_studio_names(text,text)",
+            "public_exec": false
+          },
+          {
+            "name": "v40_record_audit",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": false,
+            "signature": "private.v40_record_audit(text,text,text,text,text,text,jsonb,jsonb,text)",
+            "public_exec": false
+          },
+          {
+            "name": "v40_require_actor",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": false,
+            "signature": "private.v40_require_actor(boolean)",
+            "public_exec": false
+          },
+          {
+            "name": "v40_require_actor",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": false,
+            "signature": "private.v40_require_actor(text)",
+            "public_exec": false
+          },
+          {
+            "name": "v40_shifts_studio_lock_row",
+            "secdef": true,
+            "anon_exec": false,
+            "auth_exec": false,
+            "signature": "private.v40_shifts_studio_lock_row()",
+            "public_exec": false
+          }
+        ],
+        "backfilled_studio_rooms_count": 9
+      },
+      "rbac_catalog_audit": {
+        "audit_view_team": {
+          "permission": "audit.view_team",
+          "hard_restricted": false,
+          "account_allow_roles": [
+            "leader"
+          ],
+          "role_override_roles": [
+            "leader"
+          ],
+          "account_override_roles": [
+            "leader"
+          ]
+        },
+        "rbac_runtime_gate": "false",
+        "shifts_assign_staff": {
+          "permission": "shifts.assign_staff",
+          "hard_restricted": false,
+          "account_allow_roles": [],
+          "role_override_roles": [
+            "leader",
+            "admin"
+          ],
+          "account_override_roles": []
+        },
+        "settings_permissions": [
+          {
+            "permission": "settings.admin",
+            "hard_restricted": true,
+            "role_override_roles": [],
+            "account_override_roles": []
+          },
+          {
+            "permission": "settings.leader",
+            "hard_restricted": false,
+            "role_override_roles": [],
+            "account_override_roles": []
+          }
+        ],
+        "account_override_enabled": [
+          {
+            "permission": "attendance.record_own",
+            "account_allow_roles": [
+              "member",
+              "leader"
+            ],
+            "account_override_roles": [
+              "member",
+              "leader"
+            ]
+          },
+          {
+            "permission": "audit.view_team",
+            "account_allow_roles": [
+              "leader"
+            ],
+            "account_override_roles": [
+              "leader"
+            ]
+          },
+          {
+            "permission": "reports.review",
+            "account_allow_roles": [
+              "leader"
+            ],
+            "account_override_roles": [
+              "leader"
+            ]
+          },
+          {
+            "permission": "reports.submit",
+            "account_allow_roles": [
+              "leader"
+            ],
+            "account_override_roles": [
+              "leader"
+            ]
+          },
+          {
+            "permission": "storage.upload",
+            "account_allow_roles": [
+              "member",
+              "leader"
+            ],
+            "account_override_roles": [
+              "member",
+              "leader"
+            ]
+          },
+          {
+            "permission": "swaps.approve",
+            "account_allow_roles": [
+              "leader"
+            ],
+            "account_override_roles": [
+              "leader"
+            ]
+          },
+          {
+            "permission": "swaps.request",
+            "account_allow_roles": [
+              "member",
+              "leader"
+            ],
+            "account_override_roles": [
+              "member",
+              "leader"
+            ]
+          }
+        ]
+      },
+      "behavioral": [
+        {
+          "check": "cross_path_room_overlap_23p01",
+          "detail": {
+            "sqlstate": "23P01"
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "duplicate_identity_23505_preserved",
+          "detail": {
+            "ok": true
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "member_studio_and_rules_denied",
+          "detail": {
+            "ok": true
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "p0_batch_assign_idempotency_notify_undo",
+          "detail": {
+            "event_id": "7971c918-ab4c-43a6-8de3-e96bb92c78b1",
+            "undo_event_id": "f0ab6588-a195-4c6e-8f6c-69ea4399a5fb"
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "p0_booking_auth_version_overlap_cancel",
+          "detail": {
+            "cancelled_status": "cancelled"
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "p0_rls_brand_isolation",
+          "detail": {
+            "plans_leak": 0,
+            "events_leak": 0,
+            "guidance_leak": 0,
+            "rule_events_leak": 0
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "rules_center_workflow_rls_audit_notify",
+          "detail": {
+            "audit_logs": 11,
+            "notifications": 3
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "update_shift_room_overlap_23p01",
+          "detail": {
+            "ok": true
+          },
+          "status": "PASS"
+        },
+        {
+          "check": "v40_direct_table_writes_denied",
+          "detail": {
+            "ok": true
+          },
+          "status": "PASS"
+        }
+      ],
+      "rbac_role_and_account_overrides": {
+        "status": "PASS",
+        "initial_rbac_runtime_gate": "false",
+        "checks": [
+          {
+            "check": "invalid_account_overrides_rejected",
+            "detail": {
+              "shifts_assign_staff": "RBAC02_PERMISSION_NOT_CONFIGURABLE"
+            },
+            "status": "PASS"
+          },
+          {
+            "check": "role_override_deny_shifts_assign_staff",
+            "detail": {
+              "decision": {
+                "role": "leader",
+                "reason": "Approved role policy v1 applies.",
+                "source": "role_override",
+                "allowed": false,
+                "version": 1,
+                "expires_at": null,
+                "permission": "shifts.assign_staff",
+                "effective_at": "2026-12-23T00:00:59.018143+00:00",
+                "actor_business_user_id": "v40-sg-ovr-lead"
+              },
+              "studio_events": 0
+            },
+            "status": "PASS"
+          },
+          {
+            "check": "valid_account_override_audit_view_team_allow",
+            "detail": {
+              "decision": {
+                "role": "leader",
+                "reason": "An active account allow is permitted by the catalog.",
+                "source": "account_allow",
+                "allowed": true,
+                "version": 2,
+                "expires_at": null,
+                "permission": "audit.view_team",
+                "effective_at": null,
+                "actor_business_user_id": "v40-sg-ovr-lead"
+              },
+              "admin_assign_staff": true,
+              "audit_rows_restored": 1
+            },
+            "status": "PASS"
+          },
+          {
+            "check": "valid_account_override_audit_view_team_deny",
+            "detail": {
+              "decision": {
+                "role": "leader",
+                "reason": "An active account deny takes precedence.",
+                "source": "account_deny",
+                "allowed": false,
+                "version": 1,
+                "expires_at": null,
+                "permission": "audit.view_team",
+                "effective_at": null,
+                "actor_business_user_id": "v40-sg-ovr-lead"
+              },
+              "audit_rows_after_deny": 0
+            },
+            "status": "PASS"
+          }
+        ]
+      },
+      "two_session_concurrency_race": {
+        "status": "PASS",
+        "okCount": 1,
+        "errCount": 1,
+        "port": 55976,
+        "dbName": "rc19_pr202_v40_sg168_disposable"
+      }
+    }
+  },
+  "status": "PASS",
+  "stage": "complete",
+  "finished_at": "2026-12-23T00:00:59.680Z"
+}
