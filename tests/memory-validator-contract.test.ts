@@ -460,3 +460,39 @@ test('release PR to main requires the exact same-repository merge parents and ca
     closeRepository(root)
   }
 })
+
+test('post-merge main CI push/workflow_dispatch accepts parent origin_main when only memory files changed', () => {
+  const { root, sourceSnapshot } = createRepository()
+  try {
+    const memoryCommit = runGit(root, ['rev-parse', 'HEAD'])
+    setOriginBranch(root, 'main', memoryCommit)
+    runGit(root, ['checkout', '--detach', memoryCommit])
+    const okDispatch = validate(root, {
+      GITHUB_ACTIONS: 'true',
+      GITHUB_EVENT_NAME: 'workflow_dispatch',
+      GITHUB_REF_TYPE: 'branch',
+      GITHUB_REF_NAME: 'main',
+      GITHUB_SHA: memoryCommit,
+    })
+    assert.equal(okDispatch.passed, true, okDispatch.output)
+
+    // Still fails when state.repository.origin_main is not main HEAD's direct parent
+    const stateFile = path.join(root, 'project-memory', 'current-state.json')
+    const state = JSON.parse(readFileSync(stateFile, 'utf8'))
+    state.repository.origin_main = 'e'.repeat(40)
+    writeFileSync(stateFile, JSON.stringify(state, null, 2) + '\n')
+    const projection = path.join(root, 'project-memory', 'generated', 'project-memory.md')
+    writeFileSync(projection, readFileSync(projection, 'utf8').replace(sourceSnapshot, state.repository.origin_main))
+    const badParent = validate(root, {
+      GITHUB_ACTIONS: 'true',
+      GITHUB_EVENT_NAME: 'workflow_dispatch',
+      GITHUB_REF_TYPE: 'branch',
+      GITHUB_REF_NAME: 'main',
+      GITHUB_SHA: memoryCommit,
+    })
+    assert.equal(badParent.passed, false)
+    assert.match(badParent.output, /repository\.origin_main does not match live Git/)
+  } finally {
+    closeRepository(root)
+  }
+})

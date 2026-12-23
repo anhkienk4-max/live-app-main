@@ -118,6 +118,23 @@ const isReviewedReleasePullRequest = (state, live, canonicalCommit, targetCommit
   }
 }
 
+const isMergedMainMemoryState = (state, live) => {
+  if (process.env.GITHUB_ACTIONS !== 'true'
+      || !['push', 'workflow_dispatch'].includes(process.env.GITHUB_EVENT_NAME)
+      || process.env.GITHUB_REF_TYPE !== 'branch'
+      || process.env.GITHUB_REF_NAME !== 'main'
+      || live.head !== live.origin_main) return false
+  if (!commitExists(state.repository.origin_main) || !commitExists(state.repository.head)) return false
+  try {
+    const parents = git(['rev-list', '--parents', '-n', '1', live.origin_main]).split(' ')
+    if (parents.length < 2 || parents[1] !== state.repository.origin_main) return false
+    if (!isAncestor(state.repository.head, live.origin_main)) return false
+    return changedPathsBetween(state.repository.head, live.origin_main).every((changedPath) => memoryOnlyPaths.has(changedPath))
+  } catch {
+    return false
+  }
+}
+
 const changedPathsBetween = (from, to) => {
   const output = git(['diff', '--name-only', '--diff-filter=ACDMRTUXB', from, to])
   return output ? output.split(/\r?\n/).filter(Boolean) : []
@@ -177,7 +194,9 @@ if (state) {
       if (!canonicalCommit) fail('canonical source branch does not resolve from the expected origin')
       else if (!isAncestor(canonicalCommit, live.head)) fail('local checkout does not descend from the canonical source branch')
     }
-    if (state.repository.origin_main !== live.origin_main) fail('current-state repository.origin_main does not match live Git')
+    if (state.repository.origin_main !== live.origin_main && !isMergedMainMemoryState(state, live)) {
+      fail('current-state repository.origin_main does not match live Git')
+    }
   } catch (error) {
     fail(`could not verify live Git: ${error.message}`)
   }
