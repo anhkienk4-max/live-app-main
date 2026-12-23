@@ -4,7 +4,8 @@ import { ShiftBrandLogo, shiftBrandStyle } from '@/components/features/brands/Br
 import * as React from 'react'
 import { useRequestSequence } from '@/lib/hooks/useRequestSequence'
 import { useListPagination } from '@/lib/hooks/useListPagination'
-import { Download, FileSpreadsheet, Plus, RotateCcw, Search } from 'lucide-react'
+import { AlertTriangle, BarChart3, Columns3, Download, FileSpreadsheet, List, Plus, RotateCcw, Search } from 'lucide-react'
+import { V40KpiCard, V40PageHeader, V40Panel, V40PillToggle } from '@/components/ui/v40/V40Primitives'
 import { format } from 'date-fns'
 import {
   brandService,
@@ -65,6 +66,7 @@ export function SwapRequestList() {
   const [mineMode, setMineMode] = React.useState<'replacement' | 'exchange' | null>(null)
   const [reviewingId, setReviewingId] = React.useState<string | null>(null)
   const [query, setQuery] = React.useState('')
+  const [viewMode, setViewMode] = React.useState<'list' | 'kanban' | 'stats' | 'alerts'>('list')
   const pagination = useListPagination('swaps',20)
   const {page,pageSize,setPage,setPageSize,navigate}=pagination
   const [total,setTotal]=React.useState(0)
@@ -204,6 +206,38 @@ export function SwapRequestList() {
     )
   }
   return <div className="space-y-3">
+    <V40PageHeader
+      title={t('swapsTitle') || 'Đổi ca & PASS'}
+      subtitle={<span>{copy('Quản lý chuyển nhượng ca, đổi ca hai chiều và theo dõi giới hạn PASS · Asia/Ho_Chi_Minh (ICT)', 'Manage PASS transfers, mutual swaps, and workload compliance · ICT')}</span>}
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <V40PillToggle<'list' | 'kanban' | 'stats' | 'alerts'>
+            size="xs"
+            value={viewMode}
+            onChange={setViewMode}
+            options={[
+              { id: 'list', label: copy('Danh sách', 'List'), icon: <List className="h-3.5 w-3.5" /> },
+              { id: 'kanban', label: 'Kanban', icon: <Columns3 className="h-3.5 w-3.5" /> },
+              { id: 'stats', label: copy('Thống kê PASS', 'PASS stats'), icon: <BarChart3 className="h-3.5 w-3.5" /> },
+              { id: 'alerts', label: copy('Cảnh báo', 'Alerts'), icon: <AlertTriangle className="h-3.5 w-3.5" /> },
+            ]}
+          />
+          {currentUser && hasPermission(currentUser, 'swaps.request') && (
+            <Button size="sm" data-testid="create-swap-btn" className="shrink-0" onClick={openForm}>
+              <Plus className="mr-1.5 h-4 w-4" />{t('swapsTitle')}
+            </Button>
+          )}
+        </div>
+      }
+    />
+
+    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <V40KpiCard item={{ id: 'all', label: copy('Tổng yêu cầu', 'Total'), value: counts.all ?? total, caption: copy('Trong phạm vi hiện tại', 'In current scope'), iconTone: 'blue' }} />
+      <V40KpiCard item={{ id: 'pending', label: copy('Chờ người nhận', 'Pending recipient'), value: counts.pending ?? 0, caption: copy('Chờ xác nhận', 'Awaiting counterpart'), iconTone: 'amber' }} />
+      <V40KpiCard item={{ id: 'review', label: copy('Chờ duyệt', 'In review'), value: swaps.filter(s => s.status === 'accepted').length, caption: copy('Trang đang xem', 'Current page'), iconTone: 'purple' }} />
+      <V40KpiCard item={{ id: 'closed', label: copy('Từ chối / Hủy', 'Rejected / Cancelled'), value: (counts.rejected ?? 0) + (counts.cancelled ?? 0), caption: copy('Không thành công', 'Closed / declined'), iconTone: 'red' }} />
+    </div>
+
     <div className="flex items-center justify-between gap-2 border-b border-slate-200">
       <nav aria-label={t('status')} className="flex min-w-0 flex-1 overflow-x-auto">
         {[
@@ -221,7 +255,6 @@ export function SwapRequestList() {
         {(['replacement', 'exchange'] as const).map(value => <button type="button" key={value} aria-pressed={scope === 'mine' && mineMode === value} onClick={() => { setScope('mine'); setMineMode(value); setFilters(initialFilters); setPage(1) }} className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-xs ${scope === 'mine' && mineMode === value ? 'border-violet-600 font-semibold text-violet-700' : 'border-transparent text-slate-500'}`}>{value === 'replacement' ? copy('PASS của tôi', 'My Pass') : copy('Đổi ca của tôi', 'My Exchange')}</button>)}
         <button type="button" aria-pressed={scope === 'forMe'} onClick={() => selectScope('forMe')} className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-xs ${scope === 'forMe' ? 'border-emerald-600 font-semibold text-emerald-700' : 'border-transparent text-slate-500'}`}>{copy('Gửi cho tôi', 'For me')} <strong>{counts.forMe??0}</strong></button>
       </nav>
-      {currentUser && hasPermission(currentUser, 'swaps.request') && <Button size="sm" data-testid="create-swap-btn" className="mr-1 shrink-0" onClick={openForm}><Plus className="mr-1.5 h-4 w-4" />{t('swapsTitle')}</Button>}
     </div>
 
     <section className="rounded-lg border border-slate-200 bg-white p-3">
@@ -264,7 +297,135 @@ export function SwapRequestList() {
     </section>
 
     {mineMode && <p className="text-xs text-muted-foreground">{copy('Yêu cầu của tôi', 'My requests')} · {page}/{Math.max(1, Math.ceil(total / pageSize))} · {copy('Lọc loại yêu cầu trên trang này', 'Request type filtered on this page')}</p>}
-    <Card className="overflow-hidden border-slate-200 shadow-none"><CardContent className="p-0"><div className="overflow-x-auto"><table className="w-full min-w-[980px] text-xs"><thead className="bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500"><tr>{[copy('Ca và yêu cầu','Shift & request'),copy('Người yêu cầu','Requester'),copy('Người nhận','Replacement'),copy('Vai trò / hình thức','Role / mode'),copy('Lý do','Reason'),t('status'),copy('Ngày tạo','Created'),t('actions')].map(label=><th key={label} className="px-3 py-2.5 font-semibold">{label}</th>)}</tr></thead><tbody>{filtered.length === 0 ? <tr><td colSpan={8} className="px-3 py-12 text-center text-sm text-muted-foreground">{t('noSwaps')}</td></tr> : visibleSwaps.map(swap => {
+
+    {viewMode === 'kanban' && (
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4" data-testid="swaps-v40-kanban">
+        {([
+          { title: copy('Chờ người nhận', 'Pending recipient'), statuses: ['pending'], tone: 'border-amber-200 bg-amber-50/40' },
+          { title: copy('Chờ duyệt', 'Pending review'), statuses: ['accepted'], tone: 'border-purple-200 bg-purple-50/40' },
+          { title: copy('Hoàn tất', 'Completed'), statuses: ['approved', 'completed'], tone: 'border-emerald-200 bg-emerald-50/40' },
+          { title: copy('Từ chối / Đóng', 'Rejected / Closed'), statuses: ['rejected', 'cancelled'], tone: 'border-slate-200 bg-slate-50/50' },
+        ] as const).map(col => {
+          const cards = visibleSwaps.filter(s => (col.statuses as readonly string[]).includes(s.status))
+          return (
+            <section key={col.title} className={`rounded-[10px] border p-2.5 space-y-2 ${col.tone}`}>
+              <div className="flex items-center justify-between px-1">
+                <h3 className="text-[12.5px] font-bold text-[#0f172a]">{col.title}</h3>
+                <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[#475569] border border-[#e2e8f0] tnum">{cards.length}</span>
+              </div>
+              {cards.length === 0 ? (
+                <p className="py-6 text-center text-[11.5px] text-[#64748b]">{copy('Không có thẻ', 'Empty')}</p>
+              ) : cards.map(swap => {
+                const shift = shiftById.get(swap.shift_id)
+                if (!shift) return null
+                return (
+                  <article key={swap.id} className="v40-card p-3 space-y-1.5 bg-white">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-semibold text-[#2563eb]">{swap.mode === 'exchange' ? 'Đổi ca' : 'PASS'} · {t(roleFor(swap))}</span>
+                      <span className="text-[#64748b] tnum">{shift.date}</span>
+                    </div>
+                    <div className="text-[12.5px] font-bold text-[#0f172a] truncate">{shift.title}</div>
+                    <div className="text-[11.5px] text-[#475569] truncate">
+                      {userName(swap.requester_id)} → {userName(replacementFor(swap) || swap.counterpart_id || '')}
+                    </div>
+                    <div className="pt-1 flex justify-end">
+                      <Button type="button" size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => setSelectedSwap(swap)}>
+                        {t('viewDetails')}
+                      </Button>
+                    </div>
+                  </article>
+                )
+              })}
+            </section>
+          )
+        })}
+      </div>
+    )}
+
+    {viewMode === 'stats' && (
+      <V40Panel title={copy('Thống kê tần suất PASS / Đổi ca', 'PASS & Swap Frequency Statistics')} subtitle={copy('Theo dõi số đơn và tỷ lệ duyệt trong phạm vi trang hiện tại', 'Tracks counts and approval outcomes in current page scope')} bodyClassName="p-0" data-testid="swaps-v40-stats">
+        {(() => {
+          const byUser = new Map<string, SwapRequest[]>()
+          for (const s of visibleSwaps) {
+            const arr = byUser.get(s.requester_id) ?? []
+            arr.push(s)
+            byUser.set(s.requester_id, arr)
+          }
+          const rows = [...byUser.entries()].sort((a, b) => b[1].length - a[1].length)
+          if (!rows.length) return <p className="p-6 text-center text-[13px] text-[#64748b]">{t('noSwaps')}</p>
+          return (
+            <div className="v40-table-scroll">
+              <table className="v40-table w-full text-left border-collapse">
+                <thead className="border-b border-[#e2e8f0] text-[11.5px] font-semibold text-[#475569]">
+                  <tr>
+                    <th className="px-3.5 py-2">{t('requester')}</th>
+                    <th className="px-3.5 py-2 text-right">{copy('Tổng yêu cầu', 'Total')}</th>
+                    <th className="px-3.5 py-2 text-right">PASS</th>
+                    <th className="px-3.5 py-2 text-right">{copy('Đã duyệt', 'Approved')}</th>
+                    <th className="px-3.5 py-2 text-right">{copy('Từ chối / Hủy', 'Rejected / Cancelled')}</th>
+                    <th className="px-3.5 py-2">{copy('Cờ lưu ý', 'Notice')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#f1f5f9]">
+                  {rows.map(([uid, items]) => {
+                    const passCount = items.filter(x => x.mode !== 'exchange').length
+                    const ok = items.filter(x => x.status === 'approved' || x.status === 'completed').length
+                    const bad = items.filter(x => x.status === 'rejected' || x.status === 'cancelled').length
+                    return (
+                      <tr key={uid} className="hover:bg-[#f8fafc]">
+                        <td className="px-3.5 py-2 font-semibold text-[#0f172a]">{userName(uid)}</td>
+                        <td className="px-3.5 py-2 text-right tnum">{items.length}</td>
+                        <td className="px-3.5 py-2 text-right tnum">{passCount}</td>
+                        <td className="px-3.5 py-2 text-right font-semibold text-emerald-700 tnum">{ok}</td>
+                        <td className="px-3.5 py-2 text-right text-red-600 tnum">{bad}</td>
+                        <td className="px-3.5 py-2">
+                          {passCount >= 3 ? (
+                            <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">{copy('Tần suất cao (≥ 3)', 'High frequency (≥ 3)')}</span>
+                          ) : (
+                            <span className="text-[11.5px] text-[#64748b]">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )
+        })()}
+      </V40Panel>
+    )}
+
+    {viewMode === 'alerts' && (
+      <V40Panel title={copy('Cảnh báo yêu cầu đang mở', 'Active Swap & PASS Deadline Alerts')} subtitle={copy('Các yêu cầu đang chờ phản hồi hoặc chờ duyệt cần xử lý sớm', 'Pending recipient or review items needing attention')} data-testid="swaps-v40-alerts">
+        {(() => {
+          const active = visibleSwaps.filter(s => s.status === 'pending' || s.status === 'accepted')
+          if (!active.length) return <p className="py-6 text-center text-[13px] text-[#64748b]">{copy('Không có yêu cầu nào đang chờ xử lý trên trang này.', 'No active requests pending on this page.')}</p>
+          return (
+            <div className="space-y-2">
+              {active.map(swap => {
+                const shift = shiftById.get(swap.shift_id)
+                return (
+                  <div key={swap.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-amber-200 bg-amber-50/50 px-3 py-2">
+                    <div className="min-w-0">
+                      <div className="text-[12.5px] font-bold text-[#0f172a] truncate">{shift?.title || swap.shift_id} · {t(roleFor(swap))}</div>
+                      <div className="text-[11px] text-[#64748b]">
+                        {userName(swap.requester_id)} → {userName(replacementFor(swap) || swap.counterpart_id || '')} · {shift?.date || '—'}
+                      </div>
+                    </div>
+                    <Button type="button" size="sm" variant="outline" className="h-7 bg-white text-xs" onClick={() => setSelectedSwap(swap)}>
+                      {t('viewDetails')}
+                    </Button>
+                  </div>
+                )
+              })}
+            </div>
+          )
+        })()}
+      </V40Panel>
+    )}
+
+    <Card className={viewMode === 'list' ? 'overflow-hidden border-slate-200 shadow-none' : 'hidden'}><CardContent className="p-0"><div className="overflow-x-auto"><table className="w-full min-w-[980px] text-xs"><thead className="bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500"><tr>{[copy('Ca và yêu cầu','Shift & request'),copy('Người yêu cầu','Requester'),copy('Người nhận','Replacement'),copy('Vai trò / hình thức','Role / mode'),copy('Lý do','Reason'),t('status'),copy('Ngày tạo','Created'),t('actions')].map(label=><th key={label} className="px-3 py-2.5 font-semibold">{label}</th>)}</tr></thead><tbody>{filtered.length === 0 ? <tr><td colSpan={8} className="px-3 py-12 text-center text-sm text-muted-foreground">{t('noSwaps')}</td></tr> : visibleSwaps.map(swap => {
       const shift = shiftById.get(swap.shift_id)
       if (!shift) return null
       const actions = getSwapUiActions(swap, currentUser)

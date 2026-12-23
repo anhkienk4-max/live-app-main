@@ -16,6 +16,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { V40KpiCard, V40Panel } from '@/components/ui/v40/V40Primitives'
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 import type {
   WorkforceTeamOverview as TeamOverviewType,
@@ -122,98 +124,68 @@ export function WorkforceTeamOverview({
       {view === 'team' && <>
       {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-        {/* Card 1: Attendance Coverage */}
-        <Card className="border-slate-200 bg-white shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              {en ? 'Attendance coverage' : 'Bao phủ chấm công'}
-            </CardTitle>
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-50 text-blue-600">
-              <CheckCircle2 className="h-4 w-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold tracking-tight text-slate-900">
-              {overview?.attendanceCoveragePct !== null && overview
-                ? `${overview.attendanceCoveragePct}%`
-                : (en ? 'No data' : 'Chưa có dữ liệu')}
-            </div>
-            <p className="mt-1 text-xs text-slate-500">
-              {overview
-                ? (en ? `${data.verifiedAssignments ?? data.verifiedShifts}/${data.assignedAssignments ?? data.assignedShifts} assignments verified` : `${data.verifiedAssignments ?? data.verifiedShifts}/${data.assignedAssignments ?? data.assignedShifts} phân công có minh chứng xác minh`)
-                : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ')}
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Card 2: Punctuality */}
-        <Card className="border-slate-200 bg-white shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              {en ? 'Timeliness' : 'Tỷ lệ đúng giờ'}
-            </CardTitle>
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-emerald-50 text-emerald-600">
-              <Clock className="h-4 w-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold tracking-tight text-emerald-700">
-              {overview?.punctualityPct !== null && overview
-                ? `${overview.punctualityPct}%`
-                : (en ? 'No data' : 'Chưa có dữ liệu')}
-            </div>
-            <p className="mt-1 text-xs text-slate-500">
-              {overview
-                ? (en ? `${data.onTimeAssignments ?? data.onTimeShifts} on-time assignments / ${data.lateAssignments ?? data.lateShifts} late assignments` : `${data.onTimeAssignments ?? data.onTimeShifts} phân công đúng giờ / ${data.lateAssignments ?? data.lateShifts} phân công đi muộn`)
-                : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ')}
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Card 3: Total Actual Workload */}
-        <Card className="border-slate-200 bg-white shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              {en ? 'Approved actual time' : 'Tổng giờ thực tế'}
-            </CardTitle>
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-indigo-50 text-indigo-600">
-              <BarChart2 className="h-4 w-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold tracking-tight text-slate-900">
-              {overview ? ((data.verifiedAssignments ?? data.verifiedShifts) > 0 ? actualDuration : (en ? 'No approved data' : 'Chưa có dữ liệu duyệt')) : '—'}
-            </div>
-            <p className="mt-1 text-xs text-slate-500">
-              {overview
-                ? (en ? `${data.workedAssignments ?? data.workedShifts} approved worked assignments (${data.actualSeconds ?? Math.round(data.actualMinutes * 60)} seconds)` : `${data.workedAssignments ?? data.workedShifts} phân công đã làm (${data.actualSeconds ?? Math.round(data.actualMinutes * 60)} giây)`)
-                : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ')}
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Card 4: Known Reliability */}
-        <Card className="border-slate-200 bg-white shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              {en ? 'Verified reliability' : 'Độ tin cậy xác minh'}
-            </CardTitle>
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-purple-50 text-purple-600">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold tracking-tight text-purple-900">
-              {overview?.knownReliabilityPct !== null && overview
-                ? `${overview.knownReliabilityPct}%`
-                : (en ? 'No data' : 'Chưa có dữ liệu')}
-            </div>
-            <p className="mt-1 text-xs text-slate-500">
-              {overview ? (en ? `${data.approvedNoShows} approved no-shows` : `${data.approvedNoShows} ca vắng mặt có xác minh (No-show)`) : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ')}
-            </p>
-          </CardContent>
-        </Card>
+        <V40KpiCard item={{
+          id: 'coverage',
+          label: en ? 'Attendance coverage' : 'Bao phủ chấm công',
+          value: overview?.attendanceCoveragePct !== null && overview ? `${overview.attendanceCoveragePct}%` : (en ? 'No data' : 'Chưa có dữ liệu'),
+          caption: overview ? (en ? `${data.verifiedAssignments ?? data.verifiedShifts}/${data.assignedAssignments ?? data.assignedShifts} assignments verified` : `${data.verifiedAssignments ?? data.verifiedShifts}/${data.assignedAssignments ?? data.assignedShifts} phân công xác minh`) : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ'),
+          icon: <CheckCircle2 className="h-4 w-4" />,
+          iconTone: 'blue',
+        }} />
+        <V40KpiCard item={{
+          id: 'punctuality',
+          label: en ? 'Timeliness' : 'Tỷ lệ đúng giờ',
+          value: overview?.punctualityPct !== null && overview ? `${overview.punctualityPct}%` : (en ? 'No data' : 'Chưa có dữ liệu'),
+          caption: overview ? (en ? `${data.onTimeAssignments ?? data.onTimeShifts} on-time / ${data.lateAssignments ?? data.lateShifts} late` : `${data.onTimeAssignments ?? data.onTimeShifts} đúng giờ / ${data.lateAssignments ?? data.lateShifts} đi muộn`) : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ'),
+          icon: <Clock className="h-4 w-4" />,
+          iconTone: 'green',
+        }} />
+        <V40KpiCard item={{
+          id: 'actual',
+          label: en ? 'Approved actual time' : 'Tổng giờ thực tế',
+          value: overview ? ((data.verifiedAssignments ?? data.verifiedShifts) > 0 ? actualDuration : (en ? 'No approved data' : 'Chưa duyệt')) : '—',
+          caption: overview ? (en ? `${data.workedAssignments ?? data.workedShifts} worked assignments` : `${data.workedAssignments ?? data.workedShifts} phân công đã làm`) : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ'),
+          icon: <BarChart2 className="h-4 w-4" />,
+          iconTone: 'purple',
+        }} />
+        <V40KpiCard item={{
+          id: 'reliability',
+          label: en ? 'Verified reliability' : 'Độ tin cậy xác minh',
+          value: overview?.knownReliabilityPct !== null && overview ? `${overview.knownReliabilityPct}%` : (en ? 'No data' : 'Chưa có dữ liệu'),
+          caption: overview ? (en ? `${data.approvedNoShows} approved no-shows` : `${data.approvedNoShows} ca vắng xác minh (No-show)`) : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ'),
+          icon: <ShieldCheck className="h-4 w-4" />,
+          iconTone: 'amber',
+        }} />
       </div>
+
+      {staffList.length > 0 && (
+        <V40Panel
+          data-testid="workforce-v40-chart"
+          title={en ? 'Workload & Verification by Staff (Top 10)' : 'Khối lượng phân công & xác minh theo nhân sự (Top 10)'}
+          subtitle={en ? 'Derived from scoped performance records' : 'Tổng hợp từ bảng hiệu suất thực tế theo kỳ đang chọn'}
+        >
+          <div className="h-[220px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={staffList.slice(0, 10).map(s => ({
+                  name: (s.name || s.staffId).slice(0, 16),
+                  assigned: s.assignedAssignments ?? s.assignedShifts,
+                  verified: s.verifiedAssignments ?? s.verifiedShifts,
+                }))}
+                margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                <Tooltip />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Bar dataKey="assigned" name={en ? 'Assigned' : 'Phân công'} fill="#94a3b8" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="verified" name={en ? 'Verified' : 'Xác minh'} fill="#2563eb" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </V40Panel>
+      )}
 
       {/* Warnings & Integrity Strip */}
       {overview && data.unknownAttendanceShifts > 0 && (

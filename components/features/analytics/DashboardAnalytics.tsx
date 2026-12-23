@@ -48,6 +48,7 @@ import { PageLoadError } from '@/components/ui/page-load-error'
 import { reportMetricValue, resolveAnalyticsDateRange } from '@/lib/utils/analytics'
 import { BI_CHART_CATALOG, biChartCompatibilityMessage, biChartCompatibilityReason, biMetricValue, biPersonalViewStorageKey, firstCompatibleBiChart, hasBiMetricObservation, hasNegativeBiMetric, parseBiPersonalView, analyticsPeriodBucket, analyticsMonthRange, type BiChartKey, type BiDimension, type BiMetricKey } from '@/lib/utils/bi01Catalog'
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter'
+import { V40KpiCard, V40PageHeader, V40Panel, V40PillToggle } from '@/components/ui/v40/V40Primitives'
 import { usePagedList } from '@/lib/hooks/usePagedList'
 import { getOperationalReferences } from '@/lib/services/operationalReferences'
 
@@ -95,6 +96,7 @@ export function DashboardAnalytics() {
   const [selectedMetric, setSelectedMetric] = React.useState<MetricKey>('revenue')
   const [selectedDimension, setSelectedDimension] = React.useState<AnalyticsDimension>('time')
   const [selectedChartType, setSelectedChartType] = React.useState<AnalyticsChartType>('area')
+  const [biSection, setBiSection] = React.useState<'all' | 'interactive' | 'heatmap' | 'table'>('all')
   const [trendCharts, setTrendCharts] = React.useState([
     { id: 'orders', metric: 'orders' },
     { id: 'viewers', metric: 'viewers' },
@@ -376,53 +378,64 @@ export function DashboardAnalytics() {
   return (
     <div className="min-w-0 space-y-3 text-slate-900" data-testid="analytics-ready">
       {/* Top Header & Range Actions */}
-      <div className="flex flex-col gap-2 rounded-lg border bg-white px-4 py-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-lg font-semibold">{t('analytics')}</h1>
-          <p className="text-xs text-muted-foreground">{t('analyticsSubtitle')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Select value={filters.range} onValueChange={updateRange}>
-            <SelectTrigger className="w-36 text-xs"><SelectValue placeholder={tr('filterRange', 'Khoảng thời gian', 'Range')} /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="today">{t('today')}</SelectItem>
-              <SelectItem value="yesterday">{t('yesterday')}</SelectItem>
-              <SelectItem value="7d">{t('last7Days')}</SelectItem>
-              <SelectItem value="30d">{t('last30Days')}</SelectItem>
-              <SelectItem value="thisMonth">{t('thisMonth')}</SelectItem>
-              <SelectItem value="lastMonth">{t('lastMonth')}</SelectItem>
-              <SelectItem value="custom">{t('customRange')}</SelectItem>
-            </SelectContent>
-          </Select>
-          {filters.range === 'custom' && (
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <Input type="month" aria-label={tr('yearMonth', 'Năm và tháng', 'Year and month')} value={filters.start.slice(0, 7)} onChange={e => {
-                const value = e.target.value
-                const monthRange = analyticsMonthRange(value)
-                if (!monthRange) return
-                setPage(1)
-                setFilters(current => current ? { ...current, range: 'custom', ...monthRange } : current)
-              }} className="h-8 w-36" />
-              <Input type="date" aria-label={tr('startDate', 'Từ ngày', 'Start date')} value={filters.start} onChange={e => { setPage(1); setFilters(c => c ? { ...c, start: e.target.value } : c) }} className="h-8 w-32" />
-              <span>–</span>
-              <Input type="date" aria-label={tr('endDate', 'Đến ngày', 'End date')} value={filters.end} onChange={e => { setPage(1); setFilters(c => c ? { ...c, end: e.target.value } : c) }} className="h-8 w-32" />
-            </div>
-          )}
-          <Button variant={compare ? 'default' : 'outline'} size="sm" onClick={() => setCompare(!compare)} className="text-xs">
-            {tr('comparePreviousPeriod', 'So sánh kỳ trước', 'Compare previous period')}
-          </Button>
-          <Button variant="outline" size="sm" aria-controls="analytics-filter-panel" onClick={() => setShowFilters(!showFilters)} className="text-xs">
-            <Filter className="mr-1.5 h-3.5 w-3.5" />
-            {t('filters')}
-          </Button>
-          {canExportReports(currentUser) && (
-            <Button variant="outline" size="sm" onClick={exportComplete} className="text-xs">
-              <Download className="mr-1.5 h-3.5 w-3.5" />
-              {tr('export', 'Xuất Excel', 'Export')}
+      <V40PageHeader
+        title={t('analytics')}
+        subtitle={<span>{t('analyticsSubtitle')} · Asia/Ho_Chi_Minh (ICT)</span>}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <V40PillToggle<'all' | 'interactive' | 'heatmap' | 'table'>
+              size="xs"
+              value={biSection}
+              onChange={setBiSection}
+              options={[
+                { id: 'all', label: tr('all', 'Toàn bộ BI', 'All BI') },
+                { id: 'interactive', label: tr('interactive', 'Tương tác', 'Interactive') },
+                { id: 'heatmap', label: tr('heatmap', 'Khung giờ × Brand', 'Slot × Brand') },
+                { id: 'table', label: tr('reports', 'Ca đóng góp', 'Reports') },
+              ]}
+            />
+            <Select value={filters.range} onValueChange={updateRange}>
+              <SelectTrigger className="w-36 text-xs h-8"><SelectValue placeholder={tr('filterRange', 'Khoảng thời gian', 'Range')} /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="today">{t('today')}</SelectItem>
+                <SelectItem value="yesterday">{t('yesterday')}</SelectItem>
+                <SelectItem value="7d">{t('last7Days')}</SelectItem>
+                <SelectItem value="30d">{t('last30Days')}</SelectItem>
+                <SelectItem value="thisMonth">{t('thisMonth')}</SelectItem>
+                <SelectItem value="lastMonth">{t('lastMonth')}</SelectItem>
+                <SelectItem value="custom">{t('customRange')}</SelectItem>
+              </SelectContent>
+            </Select>
+            {filters.range === 'custom' && (
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <Input type="month" aria-label={tr('yearMonth', 'Năm và tháng', 'Year and month')} value={filters.start.slice(0, 7)} onChange={e => {
+                  const value = e.target.value
+                  const monthRange = analyticsMonthRange(value)
+                  if (!monthRange) return
+                  setPage(1)
+                  setFilters(current => current ? { ...current, range: 'custom', ...monthRange } : current)
+                }} className="h-8 w-36" />
+                <Input type="date" aria-label={tr('startDate', 'Từ ngày', 'Start date')} value={filters.start} onChange={e => { setPage(1); setFilters(c => c ? { ...c, start: e.target.value } : c) }} className="h-8 w-32" />
+                <span>–</span>
+                <Input type="date" aria-label={tr('endDate', 'Đến ngày', 'End date')} value={filters.end} onChange={e => { setPage(1); setFilters(c => c ? { ...c, end: e.target.value } : c) }} className="h-8 w-32" />
+              </div>
+            )}
+            <Button variant={compare ? 'default' : 'outline'} size="sm" onClick={() => setCompare(!compare)} className="h-8 text-xs">
+              {tr('comparePreviousPeriod', 'So sánh kỳ trước', 'Compare previous period')}
             </Button>
-          )}
-        </div>
-      </div>
+            <Button variant="outline" size="sm" aria-controls="analytics-filter-panel" onClick={() => setShowFilters(!showFilters)} className="h-8 text-xs">
+              <Filter className="mr-1.5 h-3.5 w-3.5" />
+              {t('filters')}
+            </Button>
+            {canExportReports(currentUser) && (
+              <Button variant="outline" size="sm" onClick={exportComplete} className="h-8 text-xs">
+                <Download className="mr-1.5 h-3.5 w-3.5" />
+                {tr('export', 'Xuất Excel', 'Export')}
+              </Button>
+            )}
+          </div>
+        }
+      />
 
       {/* Filter Panel */}
       {showFilters && (
@@ -445,13 +458,17 @@ export function DashboardAnalytics() {
       )}
 
       {/* Primary Metrics Strip */}
-      <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-slate-200 bg-white sm:grid-cols-3 xl:grid-cols-6">
-        {primaryMetrics.map(metric => (
-          <Metric
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+        {primaryMetrics.map((metric, idx) => (
+          <V40KpiCard
             key={metric.key}
-            title={metric.key === 'revenue' ? t('confirmedRevenue') : metric.label}
-            value={display(biMetricValue(totals as unknown as Record<string, unknown>, metric.key), metric.unit)}
-            note={compare ? delta(metric.key) + ' ' + t('previousPeriod') : metric.source}
+            item={{
+              id: metric.key,
+              label: metric.key === 'revenue' ? t('confirmedRevenue') : metric.label,
+              value: display(biMetricValue(totals as unknown as Record<string, unknown>, metric.key), metric.unit),
+              caption: compare ? `${delta(metric.key)} ${t('previousPeriod')}` : metric.source,
+              iconTone: (['blue', 'green', 'purple', 'amber', 'slate', 'red'] as const)[idx % 6],
+            }}
           />
         ))}
       </div>
@@ -724,8 +741,68 @@ export function DashboardAnalytics() {
         />
       </div>
 
+      {(biSection === 'all' || biSection === 'heatmap') && (
+        <V40Panel
+          data-testid="analytics-v40-heatmap"
+          title="Heatmap Doanh thu theo Khung giờ × Thương hiệu (trang đã xác nhận)"
+          subtitle="Tổng hợp từ báo cáo đã xác nhận đang tải theo khung giờ bắt đầu ca (ICT). Không quy đổi giá trị thiếu thành 0."
+          bodyClassName="p-0"
+        >
+          {(() => {
+            const slots = ['00–06h', '06–12h', '12–18h', '18–24h'] as const
+            const slotIdx = (h: number) => (h < 6 ? 0 : h < 12 ? 1 : h < 18 ? 2 : 3)
+            const rowsMap = new Map<string, { brand: string; sums: Array<number | null>; counts: number[] }>()
+            for (const r of visibleReports) {
+              const s = shiftById.get(r.shift_id)
+              if (!s) continue
+              const bName = brands.find(b => b.id === s.brand_id)?.name ?? '—'
+              const h = Number((s.start_time || '00:00').slice(0, 2)) || 0
+              const idx = slotIdx(h)
+              const rev = reportMetricValue(r, 'revenue')
+              const cur = rowsMap.get(bName) ?? { brand: bName, sums: [null, null, null, null], counts: [0, 0, 0, 0] }
+              cur.counts[idx] += 1
+              if (rev !== null) cur.sums[idx] = (cur.sums[idx] ?? 0) + rev
+              rowsMap.set(bName, cur)
+            }
+            const heatRows = [...rowsMap.values()]
+            if (!heatRows.length) {
+              return <p className="py-6 text-center text-[12.5px] text-[#64748b]">{t('noConfirmedData')}</p>
+            }
+            const peakRev = Math.max(1, ...heatRows.flatMap(r => r.sums.filter((v): v is number => v !== null)))
+            return (
+              <div className="v40-table-scroll">
+                <table className="v40-table w-full text-left border-collapse">
+                  <thead className="border-b border-[#e2e8f0] text-[11.5px] font-semibold text-[#475569]">
+                    <tr>
+                      <th className="px-3.5 py-2">{t('brand')}</th>
+                      {slots.map(slot => <th key={slot} className="px-3.5 py-2 text-right">{slot}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#f1f5f9]">
+                    {heatRows.map(row => (
+                      <tr key={row.brand} className="hover:bg-[#f8fafc]">
+                        <td className="px-3.5 py-2 font-semibold text-[#0f172a]">{row.brand}</td>
+                        {row.sums.map((val, idx) => {
+                          const alpha = val !== null && val > 0 ? Math.min(0.32, 0.08 + (val / peakRev) * 0.24) : 0
+                          return (
+                            <td key={idx} className="px-3.5 py-2 text-right tnum" style={alpha > 0 ? { backgroundColor: `rgba(37, 99, 235, ${alpha})` } : undefined}>
+                              <div className="font-semibold text-[#0f172a]">{val === null ? '—' : formatCurrency(val)}</div>
+                              {row.counts[idx] > 0 && <div className="text-[10.5px] text-[#64748b]">{row.counts[idx]} ca</div>}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          })()}
+        </V40Panel>
+      )}
+
       {/* 3. Detailed Confirmed Reports Table */}
-      <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+      <section className={biSection === 'interactive' || biSection === 'heatmap' ? 'hidden' : 'overflow-hidden rounded-lg border border-slate-200 bg-white'}>
         <h3 className="border-b px-4 py-3 text-sm font-semibold">
           {t('viewDetails')} · {currentCount}
         </h3>

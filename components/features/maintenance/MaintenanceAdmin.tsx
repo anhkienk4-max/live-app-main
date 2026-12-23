@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { maintenanceActions, maintenanceIctInput, maintenanceIctTimestamp, maintenanceTime, type MaintenanceAction, type MaintenanceCommand, type MaintenanceNotice, type MaintenanceReceipt } from '@/lib/opsMaintenance'
 import { maintenanceRequest } from './MaintenanceNotices'
+import { V40KpiCard } from '@/components/ui/v40/V40Primitives'
+import { AlertTriangle, CalendarClock, Wrench } from 'lucide-react'
 
 type Window = Pick<MaintenanceNotice, 'id' | 'title' | 'message' | 'starts_at' | 'ends_at' | 'cancelled_at' | 'blocked_actions'> & {
   brand_id: string | null
@@ -127,7 +129,12 @@ export function MaintenanceAdmin() {
     {saved && <p role="status" className="text-sm text-emerald-700">{saved}</p>}
     {!data && !error && <p className="text-sm text-muted-foreground">Đang tải cấu hình bảo trì…</p>}
     {data && <>
-      <Card>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <V40KpiCard item={{ id: 'mnt-active', label: 'Đang bảo trì', value: data.windows.filter(w => !w.cancelled_at && Date.parse(w.starts_at) <= now && Date.parse(w.ends_at) > now).length, icon: <AlertTriangle className="h-4 w-4" />, iconTone: 'red', caption: 'Cửa sổ đang chặn ghi / cảnh báo' }} />
+        <V40KpiCard item={{ id: 'mnt-scheduled', label: 'Đợt cần theo dõi', value: data.windows.filter(w => !w.cancelled_at && Date.parse(w.starts_at) > now).length, icon: <CalendarClock className="h-4 w-4" />, iconTone: 'amber', caption: 'Đã lên lịch sắp tới' }} />
+        <V40KpiCard item={{ id: 'mnt-total', label: 'Dịch vụ và sao lưu', value: data.windows.length, icon: <Wrench className="h-4 w-4" />, iconTone: 'blue', caption: `${data.brands.length} thương hiệu · ${data.accounts.length} tài khoản` }} />
+      </div>
+      <Card className="v40-card">
         <CardHeader><CardTitle className="text-base">Lên lịch bảo trì</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={create} className="grid gap-4">
@@ -172,7 +179,7 @@ export function MaintenanceAdmin() {
           </form>
         </CardContent>
       </Card>
-      <Card>
+      <Card className="v40-card">
         <CardHeader><CardTitle className="text-base">Các đợt bảo trì</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           {data.windows.length === 0 && <p className="text-sm text-muted-foreground">Chưa có đợt bảo trì.</p>}

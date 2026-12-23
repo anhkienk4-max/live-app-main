@@ -14,9 +14,10 @@ import {
   Calendar,
   Info,
 } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { formatCurrency } from '@/lib/utils/currency'
+import { V40KpiCard, V40Panel } from '@/components/ui/v40/V40Primitives'
 import type { PayrollPeriod, PayrollLine, PayrollAdjustment } from '@/lib/services/workforceService'
 
 interface PayrollOverviewProps {
@@ -185,97 +186,74 @@ export function PayrollOverview({ period, lines, compensationAdjustments = [], l
         )}
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Card 1: Payable Time */}
-        <Card className="border-slate-200 bg-white shadow-sm transition-all hover:shadow-md">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Thời lượng tính lương
-            </CardTitle>
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-50 text-blue-600">
-              <Clock className="h-4 w-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold tracking-tight text-slate-900">
-              {totals.hours}h {totals.minutes}p {totals.seconds}s
-            </div>
-            <p className="mt-1 text-xs text-slate-500">
-              {activeLines.length} phân đoạn ca đã đối soát ({totals.totalSeconds.toLocaleString()} giây)
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Card 2: Gross VND */}
-        <Card className="border-slate-200 bg-white shadow-sm transition-all hover:shadow-md">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Tổng lương gộp
-            </CardTitle>
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-indigo-50 text-indigo-600">
-              <DollarSign className="h-4 w-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold tracking-tight text-slate-900">
-              {formatCurrency(totals.totalGross)}
-            </div>
-            <p className="mt-1 text-xs text-slate-500">
-              Đơn giá theo giờ + hệ số tăng ca được duyệt
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Card 3: Adjustments VND */}
-        <Card className="border-slate-200 bg-white shadow-sm transition-all hover:shadow-md">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Điều chỉnh có lý do
-            </CardTitle>
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-amber-50 text-amber-600">
-              <SlidersHorizontal className="h-4 w-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div
-              className={`text-2xl font-bold tracking-tight ${
-                totals.totalAdjustment < 0
-                  ? 'text-rose-600'
-                  : totals.totalAdjustment > 0
-                  ? 'text-emerald-600'
-                  : 'text-slate-900'
-              }`}
-            >
-              {totals.totalAdjustment > 0 ? '+' : ''}
-              {formatCurrency(totals.totalAdjustment)}
-            </div>
-            <p className="mt-1 text-xs text-slate-500">
-              Kèm lý do giải trình & phê duyệt độc lập
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Card 4: Net VND */}
-        <Card className="border-blue-200 bg-gradient-to-br from-blue-50/60 to-white shadow-sm transition-all hover:shadow-md">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs font-bold uppercase tracking-wider text-blue-700">
-              Tổng thực lĩnh (Net)
-            </CardTitle>
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-600 text-white">
-              <Banknote className="h-4 w-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-black tracking-tight text-blue-900">
-              {formatCurrency(totals.totalNet)}
-            </div>
-            <p className="mt-1 text-xs text-blue-700/80 font-medium">
-              Lương gộp + Điều chỉnh sau thẩm định
-            </p>
-          </CardContent>
-        </Card>
+      {/* V40 KPI Cards */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <V40KpiCard item={{
+          id: 'hours',
+          label: 'Thời lượng tính lương',
+          value: `${totals.hours}h ${totals.minutes}p ${totals.seconds}s`,
+          caption: `${activeLines.length} phân đoạn ca đã đối soát (${totals.totalSeconds.toLocaleString()} giây)`,
+          icon: <Clock className="h-4 w-4" />,
+          iconTone: 'blue',
+        }} />
+        <V40KpiCard item={{
+          id: 'gross',
+          label: 'Tổng lương gộp',
+          value: formatCurrency(totals.totalGross),
+          caption: 'Đơn giá theo giờ + hệ số tăng ca được duyệt',
+          icon: <DollarSign className="h-4 w-4" />,
+          iconTone: 'purple',
+        }} />
+        <V40KpiCard item={{
+          id: 'adj',
+          label: 'Điều chỉnh có lý do',
+          value: `${totals.totalAdjustment > 0 ? '+' : ''}${formatCurrency(totals.totalAdjustment)}`,
+          caption: 'Kèm lý do giải trình & phê duyệt độc lập',
+          icon: <SlidersHorizontal className="h-4 w-4" />,
+          iconTone: 'amber',
+        }} />
+        <V40KpiCard item={{
+          id: 'net',
+          label: 'Tổng thực lĩnh (Net)',
+          value: formatCurrency(totals.totalNet),
+          caption: 'Lương gộp + Điều chỉnh sau thẩm định',
+          icon: <Banknote className="h-4 w-4" />,
+          iconTone: 'green',
+        }} />
       </div>
+
+      {activeLines.length > 0 && (
+        <V40Panel
+          data-testid="payroll-v40-role-breakdown"
+          title="Cơ cấu chi phí theo vai trò vận hành"
+          subtitle="Tổng hợp theo dòng lương hợp lệ (chưa voided) trong chu kỳ đang chọn"
+        >
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            {([
+              { role: 'host', label: 'Host Livestream' },
+              { role: 'support', label: 'Trợ live (Support)' },
+              { role: 'technical', label: 'Kỹ thuật (Technical)' },
+            ] as const).map(item => {
+              const roleLines = activeLines.filter(l => l.operational_role === item.role)
+              const roleNet = roleLines.reduce((sum, l) => sum + l.net_vnd, 0)
+              const pct = totals.totalNet > 0 ? Math.round((roleNet / totals.totalNet) * 100) : 0
+              return (
+                <div key={item.role} className="rounded-[8px] border border-[#e2e8f0] bg-[#f8fafc] p-3">
+                  <div className="flex items-center justify-between text-[12px] font-semibold text-[#0f172a]">
+                    <span>{item.label}</span>
+                    <span className="tnum text-[#2563eb]">{pct}%</span>
+                  </div>
+                  <div className="mt-1 text-[16px] font-bold text-[#0f172a] tnum">{formatCurrency(roleNet)}</div>
+                  <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                    <div className="h-full rounded-full bg-[#2563eb]" style={{ width: `${Math.min(100, pct)}%` }} />
+                  </div>
+                  <div className="mt-1 text-[11px] text-[#64748b] tnum">{roleLines.length} dòng lương</div>
+                </div>
+              )
+            })}
+          </div>
+        </V40Panel>
+      )}
 
       {/* Warnings & Notices */}
       {voidedLines.length > 0 && (

@@ -7,7 +7,10 @@ import { useShiftChangeRefresh } from '@/lib/hooks/useShiftChangeRefresh'
 import { useListPagination } from '@/lib/hooks/useListPagination'
 import { HistoryPagination } from '@/components/ui/history-pagination'
 import { format } from 'date-fns'
-import { AlertCircle, Radio, DollarSign, FileText, Filter, RotateCcw, TrendingUp, RefreshCw, WifiOff, Clock, User as UserIcon } from 'lucide-react'
+import { AlertCircle, Radio, DollarSign, FileText, Filter, RotateCcw, TrendingUp, RefreshCw, WifiOff, Clock, User as UserIcon, Tv, BarChart3, Calendar } from 'lucide-react'
+import { V40Panel, V40PillToggle } from '@/components/ui/v40/V40Primitives'
+import { V40OperationalTimeline, type V40TimelineShiftItem } from '@/components/ui/v40/V40OperationalTimeline'
+import { getShiftRoleCapacities } from '@/lib/services/dataService'
 import { shiftService } from '@/lib/services/dataService'
 import { getOperationalReferences, operationalReferenceIdentity } from '@/lib/services/operationalReferences'
 import { invalidatePageCache } from '@/lib/services/operationsPageCache'
@@ -122,6 +125,10 @@ export function LiveMonitoringDashboard() {
   const [registrations, setRegistrations] = React.useState<ShiftRegistration[]>([])
   const [filters, setFilters] = React.useState<Filters | null>(null)
   const [showFilters, setShowFilters] = React.useState(false)
+  const [liveView, setLiveView] = React.useState<'console' | 'timeline' | 'wall' | 'analysis'>('console')
+  const [focusStatus, setFocusStatus] = React.useState<'all' | 'live' | 'preparing' | 'paused' | 'completed'>('all')
+  const [wallCells, setWallCells] = React.useState<2 | 4 | 6>(4)
+  const [pinnedIds, setPinnedIds] = React.useState<string[]>([])
   const [selectedShift, setSelectedShift] = React.useState<Shift | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [isRevalidating, setIsRevalidating] = React.useState(false)
@@ -321,7 +328,38 @@ export function LiveMonitoringDashboard() {
   const totalRevenue = revenueValues.length ? revenueValues.reduce((sum, value) => sum + value, 0) : null
   const orderValues = filtered.flatMap(shift => { const value = latestUpdate(shift.id)?.orders; return value == null ? [] : [value] })
   const totalOrders = orderValues.length ? orderValues.reduce((sum, value) => sum + value, 0) : null
-  const activeShift = filtered.find(shift => shift.id === selectedShift?.id) ?? filtered.find(shift => shift.status === 'live') ?? filtered[0]
+  const viewFiltered = React.useMemo(() => focusStatus === 'all' ? filtered : filtered.filter(shift => shift.status === focusStatus), [filtered, focusStatus])
+  const activeShift = viewFiltered.find(shift => shift.id === selectedShift?.id) ?? filtered.find(shift => shift.id === selectedShift?.id) ?? filtered.find(shift => shift.status === 'live') ?? filtered[0]
+
+  const timelineItems = React.useMemo<V40TimelineShiftItem[]>(() => viewFiltered.map(shift => {
+    const brand = brands.find(b => b.id === shift.brand_id)
+    const platform = platforms.find(p => p.id === shift.platform_id)
+    const caps = getShiftRoleCapacities(shift, registrations)
+    const req = caps.reduce((acc, c) => acc + c.required, 0)
+    const app = caps.reduce((acc, c) => acc + c.approved, 0)
+    const rem = caps.reduce((acc, c) => acc + c.remaining, 0)
+    const assignedNames = registrations
+      .filter(r => r.shift_id === shift.id && (r.status === 'approved' || r.status === 'manually_assigned'))
+      .map(r => users.find(u => u.id === r.user_id)?.full_name)
+      .filter((n): n is string => Boolean(n))
+    return {
+      shift,
+      brandName: brand?.name || shift.title || '—',
+      brandLogoUrl: brand?.logo_url,
+      brandColor: brand?.color,
+      platformName: platform?.name || '—',
+      studioName: shift.studio?.trim() || 'Chưa gán phòng',
+      staffNames: [...new Set(assignedNames)],
+      isUnderstaffed: rem > 0,
+      readinessPct: req > 0 ? Math.min(100, Math.round((app / req) * 100)) : 100,
+    }
+  }), [brands, platforms, registrations, users, viewFiltered])
+
+  const wallShifts = React.useMemo(() => {
+    const pinned = pinnedIds.map(id => viewFiltered.find(s => s.id === id)).filter((s): s is Shift => Boolean(s))
+    const rest = viewFiltered.filter(s => !pinnedIds.includes(s.id))
+    return [...pinned, ...rest].slice(0, wallCells)
+  }, [pinnedIds, viewFiltered, wallCells])
 
   // Stale detection via timer (pure render)
   React.useEffect(() => {
@@ -500,8 +538,139 @@ export function LiveMonitoringDashboard() {
             </div>
           </div>
 
-          {/* 4. Session Selector Cards */}
+          {/* V40 View Mode & Status Focus Bar */}
           {filtered.length > 0 && (
+            <div className="v40-card flex flex-wrap items-center justify-between gap-2 p-2.5" data-testid="live-v40-mode-bar">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <V40PillToggle<'all' | 'live' | 'preparing' | 'paused' | 'completed'>
+                  size="xs"
+                  value={focusStatus}
+                  onChange={setFocusStatus}
+                  options={[
+                    { id: 'all', label: `Tất cả (${filtered.length})` },
+                    { id: 'live', label: `Đang live (${filtered.filter(s => s.status === 'live').length})` },
+                    { id: 'preparing', label: `Chuẩn bị (${filtered.filter(s => s.status === 'preparing').length})` },
+                    { id: 'paused', label: `Tạm dừng (${filtered.filter(s => s.status === 'paused').length})` },
+                    { id: 'completed', label: `Hoàn thành (${filtered.filter(s => s.status === 'completed').length})` },
+                  ]}
+                />
+              </div>
+              <V40PillToggle<'console' | 'timeline' | 'wall' | 'analysis'>
+                size="xs"
+                value={liveView}
+                onChange={setLiveView}
+                options={[
+                  { id: 'console', label: 'Bảng & Điều hành', icon: <Radio className="h-3.5 w-3.5" /> },
+                  { id: 'timeline', label: 'Timeline 24h ICT', icon: <Calendar className="h-3.5 w-3.5" /> },
+                  { id: 'wall', label: 'Bảng TV', icon: <Tv className="h-3.5 w-3.5" /> },
+                  { id: 'analysis', label: 'Phân tích phiên', icon: <BarChart3 className="h-3.5 w-3.5" /> },
+                ]}
+              />
+            </div>
+          )}
+
+          {liveView === 'timeline' && filtered.length > 0 && (
+            <V40OperationalTimeline
+              title="Timeline 24h ICT"
+              items={timelineItems}
+              onSelectShift={(shift) => { setSelectedShift(shift); setLiveView('console') }}
+            />
+          )}
+
+          {liveView === 'wall' && filtered.length > 0 && (
+            <V40Panel
+              title={`Bảng TV điều hành (${wallShifts.length}/${viewFiltered.length} phiên)`}
+              subtitle="Ghim phiên trọng tâm hoặc bấm mở bảng điều khiển chi tiết. Không tự giả lập luồng video khi chưa gắn nguồn."
+              rightSlot={
+                <V40PillToggle<string>
+                  size="xs"
+                  value={String(wallCells)}
+                  onChange={(v) => setWallCells(Number(v) as 2 | 4 | 6)}
+                  options={[{ id: '2', label: '2 ô' }, { id: '4', label: '4 ô' }, { id: '6', label: '6 ô' }]}
+                />
+              }
+              data-testid="live-v40-tv-wall"
+            >
+              <div className={`grid grid-cols-1 gap-3 ${wallCells === 2 ? 'md:grid-cols-2' : wallCells === 6 ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+                {wallShifts.map(shift => {
+                  const brand = brands.find(b => b.id === shift.brand_id)
+                  const snap = latestUpdate(shift.id)
+                  const statusCfg = getLiveStatusConfig(shift.status)
+                  const isPinned = pinnedIds.includes(shift.id)
+                  return (
+                    <article key={shift.id} className="rounded-[9px] border border-[#d6e0ec] bg-white p-3.5 flex flex-col justify-between gap-2.5" style={shiftBrandStyle(shift.brand_id, brand)}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <ShiftBrandLogo brandId={shift.brand_id} brand={brand} size={26} />
+                          <div className="min-w-0">
+                            <div className="truncate text-[13px] font-bold text-[#0f172a]">{shift.title || nameFor(brands, shift.brand_id)}</div>
+                            <div className="truncate text-[11px] text-[#64748b]">{nameFor(platforms, shift.platform_id)} · {formatShiftTimeRange(shift)}</div>
+                          </div>
+                        </div>
+                        <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] ${statusCfg.badgeClass}`}>
+                          {statusLabel(shift.status)}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 rounded-[7px] border border-[#e2e8f0] bg-[#f8fafc] p-2 text-[11.5px]">
+                        <div><span className="text-[#64748b]">GMV / Doanh thu</span><div className="font-bold text-[#0f172a] tnum">{snap?.revenue != null ? formatCurrency(snap.revenue) : '—'}</div></div>
+                        <div><span className="text-[#64748b]">Đơn hàng</span><div className="font-bold text-[#0f172a] tnum">{snap?.orders != null ? snap.orders.toLocaleString() : '—'}</div></div>
+                        <div><span className="text-[#64748b]">Đang xem</span><div className="font-bold text-[#0f172a] tnum">{snap?.current_viewers != null ? snap.current_viewers.toLocaleString() : '—'}</div></div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setPinnedIds(prev => isPinned ? prev.filter(id => id !== shift.id) : [shift.id, ...prev])}
+                          className={`rounded px-2 py-1 text-[11px] font-semibold border ${isPinned ? 'border-blue-300 bg-blue-50 text-blue-700' : 'border-[#d6e0ec] bg-white text-[#475569]'}`}
+                        >
+                          {isPinned ? 'Bỏ ghim' : 'Ghim'}
+                        </button>
+                        <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => { setSelectedShift(shift); setLiveView('console') }}>
+                          Mở điều hành
+                        </Button>
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            </V40Panel>
+          )}
+
+          {liveView === 'analysis' && filtered.length > 0 && (
+            <V40Panel title="Phân tích nhanh các phiên live trên trang" subtitle="Tổng hợp chỉ số cập nhật gần nhất theo phiên (hiển thị — nếu chưa có mốc)." bodyClassName="p-0" data-testid="live-v40-analysis">
+              <div className="v40-table-scroll">
+                <table className="v40-table w-full text-left border-collapse">
+                  <thead className="border-b border-[#e2e8f0] text-[11.5px] font-semibold text-[#475569]">
+                    <tr>
+                      <th className="px-3.5 py-2">Phiên live</th>
+                      <th className="px-3.5 py-2">Trạng thái</th>
+                      <th className="px-3.5 py-2 text-right">Doanh thu gần nhất</th>
+                      <th className="px-3.5 py-2 text-right">Đơn hàng</th>
+                      <th className="px-3.5 py-2 text-right">Đang xem</th>
+                      <th className="px-3.5 py-2 text-right">Mốc cuối</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#f1f5f9]">
+                    {viewFiltered.map(shift => {
+                      const snap = latestUpdate(shift.id)
+                      return (
+                        <tr key={shift.id} className="hover:bg-[#f8fafc] cursor-pointer" onClick={() => { setSelectedShift(shift); setLiveView('console') }}>
+                          <td className="px-3.5 py-2 font-semibold text-[#0f172a]">{shift.title || nameFor(brands, shift.brand_id)}</td>
+                          <td className="px-3.5 py-2">{statusLabel(shift.status)}</td>
+                          <td className="px-3.5 py-2 text-right tnum font-semibold">{snap?.revenue != null ? formatCurrency(snap.revenue) : '—'}</td>
+                          <td className="px-3.5 py-2 text-right tnum">{snap?.orders != null ? snap.orders.toLocaleString() : '—'}</td>
+                          <td className="px-3.5 py-2 text-right tnum">{snap?.current_viewers != null ? snap.current_viewers.toLocaleString() : '—'}</td>
+                          <td className="px-3.5 py-2 text-right text-[#64748b] tnum">{snap?.time ? snap.time.slice(11, 16) : '—'}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </V40Panel>
+          )}
+
+          {/* 4. Session Selector Cards */}
+          {viewFiltered.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -511,7 +680,7 @@ export function LiveMonitoringDashboard() {
               </div>
 
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {filtered.map(shift => {
+                {viewFiltered.map(shift => {
                   const isSelected = activeShift?.id === shift.id
                   const statusCfg = getLiveStatusConfig(shift.status)
                   const hostName = userName(shift.host_id)

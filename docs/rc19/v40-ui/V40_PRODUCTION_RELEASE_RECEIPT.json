@@ -1,0 +1,46 @@
+{
+  "release": "ADA OPS Enterprise V40 Full UI Implementation",
+  "repository": "anhkienk4-max/live-app-main",
+  "branch": "codex/ui-v40-complete",
+  "base_main_sha": "ab19514dfc4c195441be11f851ebbc66d294a3ee",
+  "verified_code_sha": "33483c4344ca9c9e6b936e9426a3cbcade97343c",
+  "prototype_reference": {
+    "file": "ADA_OPS_Enterprise_V40.html",
+    "sha256": "901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838"
+  },
+  "migrations_modified": false,
+  "production_target": {
+    "url": "https://ops5729.top",
+    "supabase_project_ref": "eabriaizfbxilgtmtrca",
+    "region": "ap-southeast-1"
+  },
+  "gates_at_verified_sha": {
+    "type_check": "PASS (0 errors)",
+    "lint": "PASS (0 errors)",
+    "credential_free_build": "PASS",
+    "canonical_regression_exclude_pg17": {
+      "total": 3299,
+      "pass": 3296,
+      "fail": 0,
+      "skipped": 3
+    },
+    "playwright_mock_studio_rules_sidebar": {
+      "total": 9,
+      "pass": 9,
+      "fail": 0
+    },
+    "visual_uat_isolated_gotrue": {
+      "desktop_1440": "32/32 PASS",
+      "tablet_768": "14/14 PASS",
+      "mobile_390": "14/14 PASS"
+    },
+    "functional_uat_3_roles_gotrue": {
+      "admin": "PASS",
+      "leader": "PASS",
+      "member": "PASS"
+    }
+  },
+  "ci_pr_status": "PENDING_PR",
+  "production_deploy_status": "PENDING_MERGE",
+  "contains_credentials": false
+}

@@ -74,9 +74,9 @@ export function MyPayslipPanel() {
   const validYear=/^20[2-9][0-9]$/.test(year)
   const statements=current?.data?.statements ?? []
   const selected=statements.find(s=>selection?.year===year && s.period_id===selection.id) ?? statements[0]
-  return <section className="mx-auto max-w-5xl space-y-5 p-4 pb-24 md:p-6" aria-label="Phiếu lương của tôi" data-testid="my-payslip-page">
-    <header className="space-y-1"><h1 className="text-xl font-semibold">Phiếu lương của tôi</h1>
-      <p className="text-sm text-muted-foreground">Chỉ hiển thị kỳ đã khóa và số liệu của chính tài khoản đang đăng nhập. Chấm công chờ duyệt không được tính thành lương.</p>
+  return <section className="mx-auto max-w-5xl space-y-4 p-4 pb-24 md:p-6" aria-label="Phiếu lương của tôi" data-testid="my-payslip-page">
+    <header className="v40-card p-4 space-y-1"><h1 className="text-[20px] font-bold tracking-tight text-[#0f172a]">Phiếu lương của tôi</h1>
+      <p className="text-xs text-[#64748b]">Chỉ hiển thị kỳ đã khóa và số liệu của chính tài khoản đang đăng nhập. Chấm công chờ duyệt không được tính thành lương.</p>
     </header>
     <div className="flex flex-wrap items-end gap-3">
       <label className="text-sm font-medium">Năm
@@ -94,18 +94,18 @@ export function MyPayslipPanel() {
         {statements.map(s=><option key={s.period_id} value={s.period_id}>{s.period_start} — {s.period_end}</option>)}
       </select>
     </label>:null}
-    {selected?<section key={selected.period_id} className="space-y-3 rounded-md border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><h2 className="font-semibold">Kỳ {selected.period_start} đến {selected.period_end}</h2>
-          <p className="text-xs text-muted-foreground">Đã khóa, dữ liệu chính thức theo kỳ</p></div>
-        <p className="font-semibold">{money(selected.total_net_vnd)}</p>
+    {selected?<section key={selected.period_id} className="v40-card space-y-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e8f0] pb-3">
+        <div><h2 className="text-[15px] font-bold text-[#0f172a]">Kỳ {selected.period_start} đến {selected.period_end}</h2>
+          <p className="text-xs text-[#64748b]">Đã khóa, dữ liệu chính thức theo kỳ</p></div>
+        <p className="text-[18px] font-bold text-[#059669] tnum">{money(selected.total_net_vnd)}</p>
       </div>
       {!current?.data?.compensation_available?<p role="status" className="text-xs text-amber-700">Danh sách hỗ trợ hủy ca chưa sẵn sàng ở môi trường này; tổng phiếu lương chỉ gồm các dòng lương hiện có.</p>:null}
       {selected.lines.length>0 ? (
         <>
-          <div className="hidden overflow-x-auto lg:block"><table className="w-full min-w-[720px] text-left text-xs">
-            <thead><tr className="border-b"><th className="p-2">Ngày / ca</th><th className="p-2">Vai trò</th><th className="p-2">Giờ thực tế / phút tính lương</th><th className="p-2">Đơn giá giờ</th><th className="p-2">Tăng ca</th><th className="p-2">Tiền ca</th><th className="p-2">Điều chỉnh</th><th className="p-2">Thành tiền</th></tr></thead>
-            <tbody>{selected.lines.map(line=><tr key={line.line_id} className="border-b">
+          <div className="v40-table-scroll hidden lg:block"><table className="v40-table w-full min-w-[720px] text-left text-xs">
+            <thead><tr className="border-b border-[#e2e8f0]"><th className="p-2">Ngày / ca</th><th className="p-2">Vai trò</th><th className="p-2">Giờ thực tế / phút tính lương</th><th className="p-2">Đơn giá giờ</th><th className="p-2">Tăng ca</th><th className="p-2">Tiền ca</th><th className="p-2">Điều chỉnh</th><th className="p-2">Thành tiền</th></tr></thead>
+            <tbody>{selected.lines.map(line=><tr key={line.line_id} className="border-b border-[#f1f5f9] hover:bg-[#f8fafc]">
               <td className="p-2">{line.shift_date} · {line.shift_title||line.shift_id}</td>
               <td className="p-2">{roleLabel(line.operational_role)}</td><td className="p-2">{actualInterval(line.actual_start_at,line.actual_end_at)}<br />{duration(line.actual_seconds,line.actual_minutes)} thực tế / {duration(line.payable_seconds,line.payable_minutes)} tính lương</td>
               <td className="p-2">{money(line.rate_vnd_per_hour)}</td>

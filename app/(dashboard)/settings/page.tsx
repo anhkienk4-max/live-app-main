@@ -240,7 +240,7 @@ export default function SettingsPage() {
     <PageShell archetype="configuration" className="min-w-0 space-y-3 p-3 sm:p-4" data-testid="settings-page">
       <PageHeader>
         <PageHeaderContent>
-          <h1 className="text-lg font-semibold">{t('settings')}</h1>
+          <h1 className="text-lg font-semibold text-[#0f172a]">{t('settings')}</h1>
           <p className="mt-1 text-xs text-muted-foreground">{t('settingsSubtitle')}</p>
         </PageHeaderContent>
         <div className="flex flex-wrap items-center gap-2">
@@ -261,6 +261,27 @@ export default function SettingsPage() {
           )}
         </div>
       </PageHeader>
+
+      <div className="v40-card grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="settings-v40-context">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-wide text-[#64748b]">Phạm vi tài khoản</p>
+          <p className="mt-0.5 text-sm font-semibold text-[#0f172a]">{resolveSystemPermission(currentUser).toUpperCase()}</p>
+        </div>
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-wide text-[#64748b]">Tab khả dụng</p>
+          <p className="mt-0.5 text-sm font-semibold text-[#0f172a] tnum">{isAdmin ? (accountOverridesUiEnabled ? 6 : 5) : isLeader ? 4 : 1}</p>
+        </div>
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-wide text-[#64748b]">Trạng thái cấu hình</p>
+          <p className="mt-0.5 text-sm font-semibold text-[#0f172a]">
+            {operationalDirty || systemDirty || personalDirty ? 'Có thay đổi chưa lưu' : 'Đã đồng bộ'}
+          </p>
+        </div>
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-wide text-[#64748b]">Quyền chỉnh sửa hệ thống</p>
+          <p className="mt-0.5 text-sm font-semibold text-[#0f172a]">{isAdmin ? 'Admin (Đầy đủ)' : isLeader ? 'Leader (Khóa System)' : 'Member (Cá nhân)'}</p>
+        </div>
+      </div>
 
       {showMockSwitcher && (
         <Card className="border-dashed">

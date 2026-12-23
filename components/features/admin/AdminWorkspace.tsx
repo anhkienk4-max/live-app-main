@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
+import { V40KpiCard, V40PageHeader } from '@/components/ui/v40/V40Primitives'
 
 type WorkspaceGroup = 'reference' | 'resources' | 'access'
 type WorkspaceItem = {
@@ -122,13 +123,26 @@ export function AdminWorkspace() {
   }
 
   return <section className="mx-auto max-w-6xl space-y-5 p-4 md:p-6" data-testid="admin-workspace" data-route-readiness="ready" aria-label={t('adminWorkspaceTitle')}>
-    <header className="space-y-2">
-      <p className="text-sm font-medium text-blue-700">{t('adminWorkspaceEyebrow')}</p>
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t('adminWorkspaceTitle')}</h1>
-      <p className="max-w-3xl text-sm text-muted-foreground">{t('adminWorkspaceDescription')}</p>
-    </header>
+    <V40PageHeader
+      title={t('adminWorkspaceTitle')}
+      subtitle={t('adminWorkspaceDescription')}
+      badges={<span className="rounded-full bg-[#eff6ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#1d4ed8]">{t('adminWorkspaceEyebrow')}</span>}
+      actions={
+        <div className="flex flex-wrap gap-2">
+          <Link href="/maintenance" className={buttonVariants({ variant: 'outline', size: 'sm' })}>{t('adminSystemMaintenanceTitle')}</Link>
+          <Link href="/rules" className={buttonVariants({ variant: 'default', size: 'sm' })}>{t('adminOpsRulesTitle')}</Link>
+        </div>
+      }
+    />
 
-    <section className="grid gap-3 rounded-xl border bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_220px_auto] sm:items-end" aria-label={t('filters')}>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <V40KpiCard item={{ id: 'adm-total', label: t('adminWorkspaceTitle'), value: items.length, icon: <Layers className="h-4 w-4" />, iconTone: 'blue', caption: 'Admin control hubs' }} />
+      <V40KpiCard item={{ id: 'adm-ready', label: t('adminReferenceGroup'), value: items.filter(i => i.group === 'reference').length, icon: <Building2 className="h-4 w-4" />, iconTone: 'green', caption: 'Brands, Campaigns, Platforms, SKU' }} />
+      <V40KpiCard item={{ id: 'adm-res', label: t('adminResourcesGroup'), value: items.filter(i => i.group === 'resources').length, icon: <FileStack className="h-4 w-4" />, iconTone: 'amber', caption: 'Storage & Studio Coordinator' }} />
+      <V40KpiCard item={{ id: 'adm-access', label: t('adminAccessGroup'), value: items.filter(i => i.group === 'access').length, icon: <ShieldCheck className="h-4 w-4" />, iconTone: 'purple', caption: 'Staff, RBAC, Rules, Audit' }} />
+    </div>
+
+    <section className="v40-card grid gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_220px_auto] sm:items-end" aria-label={t('filters')}>
       <label className="grid gap-1 text-sm font-medium" htmlFor="admin-workspace-search">
         {t('search')}
         <span className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" /><Input id="admin-workspace-search" className="pl-9" value={search} onChange={event => setSearch(event.target.value)} placeholder={t('adminSearchPlaceholder')} /></span>
@@ -161,7 +175,7 @@ export function AdminWorkspace() {
                   {item.href && <span className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-blue-700">{t('openWorkspace')}<ArrowRight className="h-4 w-4" aria-hidden="true" /></span>}
                 </span>
               </CardContent>
-              return item.href ? <Link key={item.id} href={item.href} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600" data-testid={`admin-link-${item.id}`}><Card className="h-full transition-colors hover:border-blue-300 hover:bg-blue-50/40">{content}</Card></Link>
+              return item.href ? <Link key={item.id} href={item.href} className="block rounded-[9px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600" data-testid={`admin-link-${item.id}`}><Card className="v40-card h-full transition-colors hover:border-[#93c5fd] hover:bg-[#fafcff]">{content}</Card></Link>
                 : <Card key={item.id} className="h-full border-dashed" data-testid={`admin-pending-${item.id}`} aria-disabled="true">{content}</Card>
             })}
           </div>

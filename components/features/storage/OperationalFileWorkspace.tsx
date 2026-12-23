@@ -464,16 +464,16 @@ export function OperationalFileWorkspace() {
   }
   if(currentUser&&!canView)return <p className="p-4 text-sm" role="alert">Bạn không có quyền truy cập kho file.</p>
   return (
-    <div className="mx-auto max-w-7xl space-y-5 px-3 py-4 sm:px-6" data-testid="operational-file-workspace">
+    <div className="min-w-0 space-y-4" data-testid="operational-file-workspace">
       {/* 1. Header & Provider Connectivity Strip */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b pb-4">
+      <div className="v40-card flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-sm border border-primary/20 shrink-0">
-            <FolderArchive className="h-6 w-6" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-blue-50 text-[#2563eb] border border-blue-200 shrink-0">
+            <FolderArchive className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">{translate("Kho file vận hành")}</h1>
-            <p className="text-xs sm:text-sm text-muted-foreground">{translate("File trên Google Drive/OneDrive · Supabase chỉ lưu metadata. Dành cho Leader/Admin.")}</p>
+            <h1 className="text-[20px] font-bold tracking-tight text-[#0f172a]">{translate("Kho file vận hành")}</h1>
+            <p className="text-xs text-[#64748b]">{translate("File trên Google Drive/OneDrive · Supabase chỉ lưu metadata. Dành cho Leader/Admin.")}</p>
           </div>
         </div>
 
