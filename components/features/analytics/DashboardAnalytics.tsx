@@ -463,13 +463,16 @@ export function DashboardAnalytics() {
 
       {/* Primary Metrics Strip */}
       <div className="zkpis grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
-        {primaryMetrics.map(metric => (
-          <div key={metric.key} className="zk">
-            <span>{metric.key === 'revenue' ? t('confirmedRevenue') : metric.label}</span>
-            <strong>{display(biMetricValue(totals as unknown as Record<string, unknown>, metric.key), metric.unit)}</strong>
-            <small>{compare ? `${delta(metric.key)} ${t('previousPeriod')}` : metric.source}</small>
-          </div>
-        ))}
+        {primaryMetrics.map(metric => {
+          const noteText = compare ? `${delta(metric.key)} ${t('previousPeriod')}` : metric.source
+          return (
+            <div key={metric.key} className="zk" title={`${metric.key === 'revenue' ? t('confirmedRevenue') : metric.label} — ${noteText}`}>
+              <span className="truncate w-full">{metric.key === 'revenue' ? t('confirmedRevenue') : metric.label}</span>
+              <strong className="whitespace-nowrap">{display(biMetricValue(totals as unknown as Record<string, unknown>, metric.key), metric.unit)}</strong>
+              <small className="truncate w-full">{noteText}</small>
+            </div>
+          )
+        })}
       </div>
 
       {/* Secondary Metrics & Formula Transparency */}

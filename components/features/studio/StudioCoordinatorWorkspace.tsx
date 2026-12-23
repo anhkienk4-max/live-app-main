@@ -551,7 +551,7 @@ export function StudioCoordinatorWorkspace() {
   const timelineTrackPx = Math.round(timelineDayCount * 760 * (timelineZoom / 100))
 
   return (
-    <div data-testid="studio-coordinator-workspace">
+    <div className="z" data-testid="studio-coordinator-workspace">
       <div className="heading">
         <div>
           <h1 className="inline-flex items-center gap-2">

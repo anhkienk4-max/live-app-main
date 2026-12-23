@@ -730,35 +730,35 @@ export function ReportsList() {
         </div>
       )}
       <p className="text-xs text-muted-foreground">KPI tài chính và báo cáo chưa xác nhận: trang Báo cáo hiện tại ({filteredReports.length} báo cáo, {reportsConfirmedPageCount} đã xác nhận) · {queueScope}. Tổng báo cáo sau bộ lọc: {reportTotal} · Tổng ca chờ xử lý mọi trang: {queueTotal}.</p>
-      <div data-testid="reports-mobile-metrics" className="summary17 r29-summary grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
+      <div data-testid="reports-mobile-metrics" className="summary17 grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
         <article className="stat17">
-          <div>
+          <div className="min-w-0 flex-1">
             <span>Tổng báo cáo theo bộ lọc</span>
-            <strong>{reportTotal.toLocaleString()}</strong>
+            <strong className="whitespace-nowrap">{reportTotal.toLocaleString()}</strong>
             <small>{filteredReports.length} bản ghi trang này</small>
           </div>
           <i className="flex items-center justify-center rounded-lg bg-[#eff4ff] text-[#2563eb]"><FileText className="h-4 w-4" /></i>
         </article>
         <article className="stat17">
-          <div>
+          <div className="min-w-0 flex-1">
             <span>Doanh thu đã xác nhận · trang này</span>
-            <strong>{confirmed.length ? formatCurrency(totalRevenue) : '—'}</strong>
+            <strong className="whitespace-nowrap">{confirmed.length ? formatCurrency(totalRevenue) : '—'}</strong>
             <small>{confirmed.length} báo cáo đã xác nhận</small>
           </div>
           <i className="flex items-center justify-center rounded-lg bg-[#ecfdf5] text-[#059669]"><DollarSign className="h-4 w-4" /></i>
         </article>
         <article className="stat17">
-          <div>
+          <div className="min-w-0 flex-1">
             <span>Giá trị đơn trung bình · trang này</span>
-            <strong>{averageOrderValue === null ? '—' : formatCurrency(averageOrderValue)}</strong>
+            <strong className="whitespace-nowrap">{averageOrderValue === null ? '—' : formatCurrency(averageOrderValue)}</strong>
             <small>{confirmedOrders > 0 ? `${confirmedOrders.toLocaleString()} đơn đã chốt` : 'Chưa có đơn xác nhận'}</small>
           </div>
           <i className="flex items-center justify-center rounded-lg bg-[#f5f3ff] text-[#7c3aed]"><TrendingUp className="h-4 w-4" /></i>
         </article>
         <article className="stat17">
-          <div>
+          <div className="min-w-0 flex-1">
             <span>Báo cáo chưa xác nhận · trang này</span>
-            <strong>{reportsUnconfirmedPageCount.toLocaleString()}</strong>
+            <strong className="whitespace-nowrap">{reportsUnconfirmedPageCount.toLocaleString()}</strong>
             <small>{queueTotal} ca chờ trong hàng đợi</small>
           </div>
           <i className="flex items-center justify-center rounded-lg bg-[#fffbeb] text-[#d97706]"><FileText className="h-4 w-4" /></i>

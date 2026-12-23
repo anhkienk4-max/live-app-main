@@ -343,13 +343,13 @@ export function RulesCenterWorkspace() {
 
       <Tabs value={activeTab} onValueChange={(v) => setTab(v as RulesTab)} className="space-y-4">
         <div className="overflow-x-auto pb-1">
-          <TabsList className="flex h-auto w-max flex-nowrap justify-start gap-1 rounded-[9px] border border-[#e2e8f0] bg-white p-1">
-            <TabsTrigger value="catalog" data-testid="rules-tab-catalog">{language === 'vi' ? 'Quy tắc (71)' : 'Catalog (71)'}</TabsTrigger>
-            <TabsTrigger value="attendance" data-testid="rules-tab-attendance">{language === 'vi' ? 'Chấm công' : 'Attendance'}</TabsTrigger>
-            <TabsTrigger value="sources" data-testid="rules-tab-sources">{language === 'vi' ? 'Nguồn lịch' : 'Schedule sources'}</TabsTrigger>
-            <TabsTrigger value="records" data-testid="rules-tab-records">{language === 'vi' ? 'Hướng dẫn & Ngoại lệ' : 'Guidance & Exceptions'}</TabsTrigger>
-            <TabsTrigger value="versions" data-testid="rules-tab-versions">{language === 'vi' ? 'Phiên bản' : 'Versions'}</TabsTrigger>
-            <TabsTrigger value="analysis" data-testid="rules-tab-analysis">{language === 'vi' ? 'Phân tích' : 'Analytics'}</TabsTrigger>
+          <TabsList className="inline-flex h-auto w-max flex-nowrap justify-start gap-1.5 rounded-[9px] border border-[#e2e8f0] bg-white p-1">
+            <TabsTrigger className="!flex-none whitespace-nowrap px-3 py-1.5" value="catalog" data-testid="rules-tab-catalog">{language === 'vi' ? 'Quy tắc (71)' : 'Catalog (71)'}</TabsTrigger>
+            <TabsTrigger className="!flex-none whitespace-nowrap px-3 py-1.5" value="attendance" data-testid="rules-tab-attendance">{language === 'vi' ? 'Chấm công' : 'Attendance'}</TabsTrigger>
+            <TabsTrigger className="!flex-none whitespace-nowrap px-3 py-1.5" value="sources" data-testid="rules-tab-sources">{language === 'vi' ? 'Nguồn lịch' : 'Schedule sources'}</TabsTrigger>
+            <TabsTrigger className="!flex-none whitespace-nowrap px-3 py-1.5" value="records" data-testid="rules-tab-records">{language === 'vi' ? 'Hướng dẫn & Ngoại lệ' : 'Guidance & Exceptions'}</TabsTrigger>
+            <TabsTrigger className="!flex-none whitespace-nowrap px-3 py-1.5" value="versions" data-testid="rules-tab-versions">{language === 'vi' ? 'Phiên bản' : 'Versions'}</TabsTrigger>
+            <TabsTrigger className="!flex-none whitespace-nowrap px-3 py-1.5" value="analysis" data-testid="rules-tab-analysis">{language === 'vi' ? 'Phân tích' : 'Analytics'}</TabsTrigger>
           </TabsList>
         </div>
 

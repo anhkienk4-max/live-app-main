@@ -25,7 +25,7 @@ function MaintenanceWorkspace() {
       </div>
     </div>
     {auth?.mode === 'supabase' ? isAdmin ? <Tabs defaultValue={params.get('tab') === 'inbox' ? 'inbox' : 'manage'}>
-      <TabsList><TabsTrigger value="manage">Lịch và biên nhận</TabsTrigger><TabsTrigger value="inbox">Thông báo của tôi</TabsTrigger></TabsList>
+      <TabsList className="inline-flex h-auto gap-1 rounded-[9px] border border-[#e2e8f0] bg-white p-1"><TabsTrigger className="!flex-none whitespace-nowrap px-3 py-1.5" value="manage">Lịch và biên nhận</TabsTrigger><TabsTrigger className="!flex-none whitespace-nowrap px-3 py-1.5" value="inbox">Thông báo của tôi</TabsTrigger></TabsList>
       <TabsContent value="manage"><MaintenanceAdmin /></TabsContent>
       <TabsContent value="inbox"><MaintenanceInbox /></TabsContent>
     </Tabs> : <MaintenanceInbox />
