@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "c117e6dbb71ea999bc4e9200fc85df740d02ad76",
+    "head": "a135c15db2dc19e6d0c0f85782717068e4af5464",
     "origin_main": "7421b944f98ecf0add9cce8b46c6b44c866c1065"
   },
   "hardening": {
@@ -139,9 +139,9 @@
         "lib": 332,
         "scripts": 217,
         "supabase": 209,
-        "tests": 516
+        "tests": 517
       },
-      "total": 1592
+      "total": 1593
     },
     "tests": {
       "files": [
@@ -310,6 +310,7 @@
         "tests/rc18a-shift-change-subscription.test.ts",
         "tests/rc18a-shift-date-window.test.ts",
         "tests/rc18a-shift-list-url-state.test.ts",
+        "tests/rc19-account-requests-collection.test.ts",
         "tests/rc19-attendance-evidence-review-api.test.ts",
         "tests/rc19-attendance-photo-review.test.ts",
         "tests/rc19-audit-history-cursor.test.ts",
@@ -519,7 +520,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 373
+      "count": 374
     },
     "migrations": {
       "files": [
@@ -713,5 +714,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-23T07:09:46+07:00"
+  "synced_at": "2026-12-23T13:06:49+07:00"
 }

@@ -116,20 +116,41 @@ export function createOperationsCollectionHandler(dependencies: { resolveUser?: 
         if(result.error)throw result.error
         return reply(result.data)
       }
-      if(entity==='account_requests'){
-        const build=(head=false)=>{
-          let request=client.from('account_requests').select('id,version,email,full_name,phone,department,status,provisioning_status,staff_id,auth_user_id,submitted_at,reviewed_at,reviewed_by,rejection_reason,provisioning_error_code,created_at,updated_at',{count:'exact',head})
-          if(query.filters?.statuses?.length)request=request.in('status',query.filters.statuses)
-          return request.order('submitted_at',{ascending:false}).order('id')
+      if (entity === 'account_requests') {
+        const statuses = query.filters?.statuses ?? []
+        const pStatus = statuses.length === 1 ? statuses[0] : 'all'
+        const selectColumns = 'id,version,email,full_name,phone,department,status,provisioning_status,staff_id,auth_user_id,submitted_at,reviewed_at,reviewed_by,rejection_reason,provisioning_error_code,created_at,updated_at'
+        const build = () => {
+          let request = client
+            .rpc('list_account_requests', { p_status: pStatus }, { count: 'exact' })
+            .select(selectColumns)
+          if (statuses.length > 1) request = request.in('status', statuses)
+          return request.order('submitted_at', { ascending: false }).order('id', { ascending: false })
         }
-        const count=await build(true)
-        if(count.error)throw count.error
-        if(count.count===null)throw new Error('LIST_COUNT_UNAVAILABLE')
-        const range=pageRange(count.count,query.page,query.pageSize)
-        const result=await build().range((range.page-1)*query.pageSize,range.page*query.pageSize-1)
-        if(result.error)throw result.error
-        if(result.count!==count.count||result.data?.length!==Math.min(query.pageSize,Math.max(0,count.count-(range.page-1)*query.pageSize)))throw new Error('LIST_READ_INCOMPLETE')
-        return reply({items:result.data,total:count.count,page:range.page,pageSize:query.pageSize})
+        if (query.page === 1) {
+          const result = await build().range(0, query.pageSize - 1)
+          if (result.error) throw result.error
+          if (result.count === null) throw new Error('LIST_COUNT_UNAVAILABLE')
+          const items = Array.isArray(result.data) ? result.data : null
+          const expectedLength = Math.min(query.pageSize, Math.max(0, result.count))
+          if (result.count < 0 || !items || items.length !== expectedLength) throw new Error('LIST_READ_INCOMPLETE')
+          return reply({ items, total: result.count, page: 1, pageSize: query.pageSize })
+        }
+        const countProbe = await build().range(0, 0)
+        if (countProbe.error) throw countProbe.error
+        if (countProbe.count === null) throw new Error('LIST_COUNT_UNAVAILABLE')
+        const range = pageRange(countProbe.count, query.page, query.pageSize)
+        if (countProbe.count === 0) {
+          return reply({ items: [], total: 0, page: 1, pageSize: query.pageSize })
+        }
+        const result = await build().range((range.page - 1) * query.pageSize, range.page * query.pageSize - 1)
+        if (result.error) throw result.error
+        const items = Array.isArray(result.data) ? result.data : null
+        const expectedLength = Math.min(query.pageSize, Math.max(0, countProbe.count - (range.page - 1) * query.pageSize))
+        if (result.count !== countProbe.count || !items || items.length !== expectedLength) {
+          throw new Error('LIST_READ_INCOMPLETE')
+        }
+        return reply({ items, total: countProbe.count, page: range.page, pageSize: query.pageSize })
       }
       if(entity==='live_updates'){
         const result=await client.rpc('get_live_update_page',{p_shift_id:value.filters.shiftIds![0],p_page:query.page,p_page_size:query.pageSize})
