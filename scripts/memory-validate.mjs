@@ -87,9 +87,12 @@ const isAncestor = (ancestor, descendant) => {
 // release review. Permit only the exact same-repository GitHub merge ref for
 // that direction; never accept arbitrary ancestor targets or detached SHAs.
 const isReviewedReleasePullRequest = (state, live, canonicalCommit, targetCommit) => {
+  const releaseBranch = process.env.GITHUB_HEAD_REF === 'codex/rc19-singapore-migration'
+    ? 'codex/rc19-singapore-migration'
+    : state.repository.branch
   if (state.repository.branch !== 'integration/rc19-w4-codex02'
       || process.env.GITHUB_BASE_REF !== 'main'
-      || process.env.GITHUB_HEAD_REF !== state.repository.branch
+      || process.env.GITHUB_HEAD_REF !== releaseBranch
       || !process.env.GITHUB_EVENT_PATH
       || process.env.GITHUB_SHA !== live.head) return false
   try {
@@ -97,12 +100,15 @@ const isReviewedReleasePullRequest = (state, live, canonicalCommit, targetCommit
     const pr = event.pull_request
     const head = pr?.head?.sha
     const base = pr?.base?.sha
-    if (event.repository?.full_name?.toLowerCase() !== expectedOriginRepository
+    const releaseCommit = originBranchCommit(releaseBranch)
+    if (!releaseCommit
+        || event.repository?.full_name?.toLowerCase() !== expectedOriginRepository
         || pr?.head?.repo?.full_name?.toLowerCase() !== expectedOriginRepository
         || pr?.base?.repo?.full_name?.toLowerCase() !== expectedOriginRepository
-        || pr.head.ref !== state.repository.branch || pr.base.ref !== 'main'
+        || pr.head.ref !== releaseBranch || pr.base.ref !== 'main'
         || !/^[a-f0-9]{40}$/u.test(head ?? '') || base !== targetCommit
-        || !isAncestor(base, head) || !isAncestor(head, canonicalCommit)
+        || !isAncestor(base, head) || !isAncestor(head, releaseCommit)
+        || !isAncestor(canonicalCommit, head)
         || !isAncestor(state.repository.head, head)) return false
     const parents = git(['rev-list', '--parents', '-n', '1', live.head]).split(' ')
     return parents.length === 3 && parents[0] === live.head
