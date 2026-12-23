@@ -11,7 +11,7 @@
     "prior_hashes": "Reused as previously verified; no source bytes changed in those 17 files."
   },
   "current_lane_source": {
-    "canonical_migration_count": 173,
+    "canonical_migration_count": 174,
     "duplicate_versions": 0,
     "delta_migration_count": 16,
     "delta_migrations": [
@@ -248,7 +248,7 @@
         "acceptance": "Rollback-only local PG17.12 RLS rehearsal passed. The actual 27-case Supabase Storage API matrix and private bucket runtime acceptance remain NOT RUN; no historical upgrade or Production acceptance claimed."
       }
     ],
-    "codex_followup_migration_count": 8,
+    "codex_followup_migration_count": 9,
     "codex_followup_migrations": [
       {
         "version": "20261215110948",
@@ -357,6 +357,21 @@
         "historical_file_modified": false,
         "acceptance": "Source validation and isolated PostgreSQL 17 rehearsal. No Production execution or canonical CLI receipt.",
         "reason": "Server-authoritative maintenance schedules, account receipts and write exceptions."
+      },
+      {
+        "version": "20261222150000",
+        "file": "supabase/migrations/20261222150000_v40_studio_and_rules_center.sql",
+        "git_blob": "9ce88b183051b2f2e67dfcc440b6b3d432c47d74",
+        "sha256": "53e0466cc1756e5bf37c4ed13c1b8ad8881382357a3eec3b455293c11c4e40f1",
+        "size_bytes": 73729,
+        "dependencies_before": [
+          "20261104120000_rc19_c3_leader_brand_scope_reports",
+          "20261222042300_ops_maintenance"
+        ],
+        "transactional": true,
+        "historical_file_modified": false,
+        "acceptance": "Isolated full-schema PG 17.12 verification covering RBAC/RLS, opening/buffer/overlap guards, atomic batch swap + undo, Rules workflow, and PT423 maintenance lock. No Production execution.",
+        "reason": "V40 physical studio catalog, bookings, allocation plans/events, and Rules Center review/guidance persistence."
       }
     ]
   },

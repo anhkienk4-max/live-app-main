@@ -173,6 +173,24 @@ export function ShiftFormDialog({
 
   const { toast } = useToast()
   const { t } = useTranslation()
+  const [studioCatalogNames, setStudioCatalogNames] = React.useState<string[]>([])
+
+  React.useEffect(() => {
+    if (!open || getAuthMode() !== 'supabase') return
+    let active = true
+    fetch('/api/studio', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!active || !json?.ok || !Array.isArray(json.data?.rooms)) return
+        setStudioCatalogNames(
+          json.data.rooms
+            .filter((rm: { ready?: boolean; name?: string }) => rm.ready !== false && typeof rm.name === 'string')
+            .map((rm: { name: string }) => rm.name),
+        )
+      })
+      .catch(() => { /* Optional studio autocomplete stays non-blocking. */ })
+    return () => { active = false }
+  }, [open])
 
   React.useEffect(() => {
     let active = true
@@ -500,11 +518,19 @@ export function ShiftFormDialog({
         } else if (successCount > 0) {
           toast({
             title: 'Partial success',
-            description: `Created ${successCount} of ${generated.length} recurring shifts. ${errors.length} failed.`,
+            description: `Created ${successCount} of ${generated.length} recurring shifts. ${errors.length} failed (${errors[0] ?? ''}).`,
             variant: 'destructive'
           })
         } else {
-          toast({ title: 'Failed', description: 'Failed to create recurring shifts.', variant: 'destructive' })
+          const firstErr = errors[0] || ''
+          const overlapMsg = firstErr.includes('STUDIO_ROOM_SHIFT_OVERLAP') || firstErr.includes('STUDIO_BOOKING_OVERLAP')
+            ? 'Phòng Studio đã có ca/booking trùng giờ.'
+            : firstErr || 'Failed to create recurring shifts.'
+          toast({ title: 'Failed', description: overlapMsg, variant: 'destructive' })
+          if (firstErr) {
+            setLoading(false)
+            return
+          }
         }
         await onSuccess()
       } else if (shift) {
@@ -535,7 +561,19 @@ export function ShiftFormDialog({
       }
       onOpenChange(false)
     } catch(error) {
-      toast({ title: t('error'), description: error instanceof Error && error.message.includes('STALE_WRITE') ? 'Ca đã được người khác cập nhật. Tải lại ca trước khi lưu; thay đổi của bạn chưa được ghi.' : 'Không thể lưu ca. Thay đổi của bạn chưa được ghi.', variant: 'destructive' })
+      const msg = error instanceof Error ? error.message : ''
+      const friendlyError = msg.includes('STALE_WRITE')
+        ? 'Ca đã được người khác cập nhật. Tải lại ca trước khi lưu; thay đổi của bạn chưa được ghi.'
+        : msg.includes('STUDIO_ROOM_SHIFT_OVERLAP')
+          ? 'Phòng Studio này đã có ca khác trùng giờ trên máy chủ. Hãy đổi phòng hoặc khung giờ.'
+          : msg.includes('STUDIO_BOOKING_OVERLAP')
+            ? 'Phòng Studio đang có lịch đặt chỗ hoặc khóa/bảo trì trùng giờ này.'
+            : msg.includes('STUDIO_ROOM_NOT_READY')
+              ? 'Phòng Studio đang tạm ngưng sử dụng.'
+              : msg.includes('STUDIO_ROOM_BRAND_MISMATCH')
+                ? 'Phòng Studio được gắn cho thương hiệu khác.'
+                : 'Không thể lưu ca. Thay đổi của bạn chưa được ghi.'
+      toast({ title: t('error'), description: friendlyError, variant: 'destructive' })
     } finally {
       setLoading(false)
     }
@@ -961,10 +999,18 @@ export function ShiftFormDialog({
             <div>
               <label className="text-sm font-medium">{t('studio')}</label>
               <Input
+                list="shift-form-studio-catalog"
                 value={formData.studio}
                 onChange={(event) => updateFormData({ ...formData, studio: event.target.value })}
                 placeholder={t('studioPlaceholder')}
               />
+              {studioCatalogNames.length > 0 && (
+                <datalist id="shift-form-studio-catalog">
+                  {studioCatalogNames.map((roomName) => (
+                    <option key={roomName} value={roomName} />
+                  ))}
+                </datalist>
+              )}
             </div>
           </section>
 

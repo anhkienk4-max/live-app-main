@@ -9,11 +9,13 @@ import {
   Building2,
   ClipboardList,
   FileStack,
+  Layers,
   Megaphone,
   Search,
   ShieldCheck,
   UserCog,
   Users,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react'
 import { useTranslation, type TranslationKey } from '@/lib/i18n'
@@ -40,9 +42,12 @@ const items: WorkspaceItem[] = [
   { id: 'platforms', group: 'reference', title: 'adminPlatformsTitle', description: 'adminPlatformsDescription', href: '/platforms', icon: Boxes, state: 'ready' },
   { id: 'products', group: 'reference', title: 'adminProductsTitle', description: 'adminProductsDescription', href: '/brand-catalog', icon: BookOpenCheck, state: 'ready' },
   { id: 'resources', group: 'resources', title: 'adminResourcesTitle', description: 'adminResourcesDescription', href: '/storage', icon: FileStack, state: 'ready' },
+  { id: 'studio-coordinator', group: 'resources', title: 'adminStudioCoordinatorTitle', description: 'adminStudioCoordinatorDescription', href: '/resources', icon: Layers, state: 'ready' },
   { id: 'staff', group: 'access', title: 'adminStaffTitle', description: 'adminStaffDescription', href: '/staff', icon: Users, state: 'ready' },
   { id: 'role-defaults', group: 'access', title: 'adminRoleDefaultsTitle', description: 'adminRoleDefaultsDescription', href: '/settings?tab=system', icon: ShieldCheck, state: 'ready' },
   { id: 'account-overrides', group: 'access', title: 'adminAccountOverridesTitle', description: 'adminAccountOverridesDescription', href: '/settings?tab=accountPermissions', icon: UserCog, state: 'ready' },
+  { id: 'ops-rules', group: 'access', title: 'adminOpsRulesTitle', description: 'adminOpsRulesDescription', href: '/rules', icon: BookOpenCheck, state: 'ready' },
+  { id: 'system-maintenance', group: 'access', title: 'adminSystemMaintenanceTitle', description: 'adminSystemMaintenanceDescription', href: '/maintenance', icon: Wrench, state: 'ready' },
   { id: 'audit', group: 'access', title: 'adminAuditTitle', description: 'adminAuditDescription', href: '/audit', icon: ClipboardList, state: 'ready' },
 ]
 

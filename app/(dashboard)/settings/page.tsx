@@ -243,6 +243,23 @@ export default function SettingsPage() {
           <h1 className="text-lg font-semibold">{t('settings')}</h1>
           <p className="mt-1 text-xs text-muted-foreground">{t('settingsSubtitle')}</p>
         </PageHeaderContent>
+        <div className="flex flex-wrap items-center gap-2">
+          {isLeader && (
+            <Link href="/rules" className={buttonVariants({ variant: 'default', size: 'sm' })}>
+              {t('rulesCenter')}
+            </Link>
+          )}
+          {isLeader && (
+            <Link href="/resources" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              {t('studioCoordinator')}
+            </Link>
+          )}
+          {isAdmin && (
+            <Link href="/maintenance" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              {t('systemMaintenance')}
+            </Link>
+          )}
+        </div>
       </PageHeader>
 
       {showMockSwitcher && (

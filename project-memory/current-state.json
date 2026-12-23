@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "ca27f1b1c4a3fdf08dd4f2be730ee7f66ec0e4bc",
+    "head": "c117e6dbb71ea999bc4e9200fc85df740d02ad76",
     "origin_main": "7421b944f98ecf0add9cce8b46c6b44c866c1065"
   },
   "hardening": {
@@ -47,6 +47,8 @@
       "app/(dashboard)/profile/page.tsx",
       "app/(dashboard)/registration/page.tsx",
       "app/(dashboard)/reports/page.tsx",
+      "app/(dashboard)/resources/page.tsx",
+      "app/(dashboard)/rules/page.tsx",
       "app/(dashboard)/settings/page.tsx",
       "app/(dashboard)/shifts/page.tsx",
       "app/(dashboard)/staff/page.tsx",
@@ -98,11 +100,13 @@
       "app/api/reports/external-operational-summary/route.ts",
       "app/api/reports/revision-snapshots/route.ts",
       "app/api/role-defaults/route.ts",
+      "app/api/rules/route.ts",
       "app/api/schedule-source-files/route.ts",
       "app/api/staff/invite/route.ts",
       "app/api/staffing/replacements/incident-v1/route.ts",
       "app/api/staffing/replacements/route.ts",
       "app/api/storage-resources/route.ts",
+      "app/api/studio/route.ts",
       "app/api/workforce/actual/route.ts",
       "app/api/workforce/attendance-evidence-review/route.ts",
       "app/api/workforce/attendance-import/route.ts",
@@ -130,14 +134,14 @@
     ],
     "source_files": {
       "roots": {
-        "app": 106,
-        "components": 206,
-        "lib": 326,
+        "app": 110,
+        "components": 208,
+        "lib": 332,
         "scripts": 217,
-        "supabase": 208,
-        "tests": 515
+        "supabase": 209,
+        "tests": 516
       },
-      "total": 1578
+      "total": 1592
     },
     "tests": {
       "files": [
@@ -507,6 +511,7 @@
         "tests/u02-dashboard-progressive.test.tsx",
         "tests/ux-import-01.test.tsx",
         "tests/ux-w1-shifts-and-nav-capability.test.ts",
+        "tests/v40-studio-and-rules.test.ts",
         "tests/vision-ocr-phase-a.test.ts",
         "tests/vision-ocr-route.test.ts",
         "tests/workflow-restoration.test.ts",
@@ -514,7 +519,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 372
+      "count": 373
     },
     "migrations": {
       "files": [
@@ -690,9 +695,10 @@
         "supabase/migrations/20261218170000_rc19_internal_agency_scope.sql",
         "supabase/migrations/20261220120000_rc19_internal_candidate_membership_optional.sql",
         "supabase/migrations/20261220130000_rc19_shift_staffing_segments_update_rpc.sql",
-        "supabase/migrations/20261222042300_ops_maintenance.sql"
+        "supabase/migrations/20261222042300_ops_maintenance.sql",
+        "supabase/migrations/20261222150000_v40_studio_and_rules_center.sql"
       ],
-      "count": 173
+      "count": 174
     }
   },
   "verification": {
@@ -707,5 +713,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-22T18:47:59+07:00"
+  "synced_at": "2026-12-23T07:09:46+07:00"
 }
