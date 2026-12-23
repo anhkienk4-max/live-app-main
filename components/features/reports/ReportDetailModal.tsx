@@ -4,7 +4,6 @@ import * as React from 'react'
 import { Report, Shift, Brand, Platform, User, Campaign, FinalReportRecap, OcrReviewData, ShiftRegistration, NormalizedReportMetrics, ReportMetricKey, LiveReportImage, ReportRevision } from '@/lib/types/database.types'
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { liveReportImageService, ocrService, reportImageService, reportService } from '@/lib/services/dataService'
@@ -213,8 +212,8 @@ export function ReportDetailPlatformMetrics({
   const metricKeys = [...platformCanonicalMetricKeys(report.dashboard_platform || 'other')]
 
   return (
-    <Card className="shadow-none">
-      <CardContent className="p-4 sm:p-5">
+    <section className="zp shadow-none">
+      <div className="p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <h3 className="font-semibold">{t('platformLivestreamMetrics')}</h3>
@@ -248,8 +247,8 @@ export function ReportDetailPlatformMetrics({
             })}
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   )
 }
 
@@ -749,8 +748,8 @@ export function ReportDetailModal({
 
         <DialogBody className="space-y-4 pb-1">
         {!report.metrics_confirmed && currentUser && hasPermission(currentUser, 'reports.review') && (
-          <Card className="border-amber-200">
-            <CardContent className="space-y-4 pt-5">
+          <section className="zp border-amber-200">
+            <div className="space-y-4 pt-5">
               <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2"><h3 className="font-semibold">{t('reportOcrReview')}</h3><Badge variant="outline">{reviewData.status === 'review_required' ? t('statusReviewRequired') : reviewData.status === 'confirmed' ? t('statusConfirmed') : reviewData.status === 'failed' ? t('error') : reviewData.status === 'processing' ? t('loading') : reviewData.status === 'unavailable' ? t('manualInput') : t('pending')}</Badge></div><p className="text-sm text-muted-foreground">{t('ocrReviewHelp')}</p></div><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => void resetExtracted()}><RotateCcw className="mr-2 h-4 w-4" />{t('resetResults')}</Button><Button type="button" variant="outline" onClick={() => setEditingMetrics(value => !value)}><Pencil className="mr-2 h-4 w-4" />{editingMetrics ? t('finishEditing') : t('editOcrMetrics')}</Button><Button type="button" variant="outline" disabled={reviewData.status === 'processing'} onClick={() => void rerunOcr()}><ScanText className="mr-2 h-4 w-4" />{t('rescanOcr')}</Button><Button type="button" variant="outline" size="sm" data-testid="toggle-review-metrics-collapse" onClick={() => setMetricsCollapsed(prev => !prev)}>{metricsCollapsed ? <ChevronDown className="mr-1.5 h-4 w-4" /> : <ChevronUp className="mr-1.5 h-4 w-4" />}{metricsCollapsed ? t('expandMetrics') : t('collapseMetrics')}</Button></div></div>
               {dashboardImage && (
                 <>
@@ -789,8 +788,8 @@ export function ReportDetailModal({
               {reviewData.status === 'unavailable' && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t('ocrUnavailableHelp')}</p>}
               <label className="text-xs font-medium">{t('reviewNotes')}<Textarea className="mt-1" value={reviewNotes} onChange={event => setReviewNotes(event.target.value)} /></label>
               <div className="flex flex-wrap justify-end gap-2">{unresolvedCount > 0 && <Button variant="outline" onClick={confirmAllMetrics}><Check className="mr-2 h-4 w-4" />{t('confirmAllReviewed')}</Button>}<Button variant="outline" disabled={busy} onClick={() => void saveDraft()}><Pencil className="mr-2 h-4 w-4" />{t('saveDraftRevision')}</Button><Button variant="outline" disabled={busy} onClick={() => void rejectReport()}><X className="mr-2 h-4 w-4" />{t('rejectReport')}</Button><Button disabled={busy || reviewData.status === 'processing' || reviewData.status === 'failed'} onClick={() => void confirmReport()}><Check className="mr-2 h-4 w-4" />{t('confirmMetrics')}</Button></div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         )}
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0">
@@ -807,52 +806,52 @@ export function ReportDetailModal({
           <TabsContent value="overview" className="space-y-6">
             {/* Key Metrics */}
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Card className="shadow-none">
-                <CardContent className="flex items-center p-4">
+              <section className="zp shadow-none">
+                <div className="flex items-center p-4">
                   <div className="flex-1 space-y-1">
                     <p className="text-xs font-medium text-muted-foreground">{t('totalRevenue')}</p>
                     <p className="text-lg font-bold text-green-600">{report.revenue == null ? t('noData') : formatCurrency(report.revenue)}</p>
                   </div>
                   <DollarSign className="h-5 w-5 text-green-600/70" />
-                </CardContent>
-              </Card>
+                </div>
+              </section>
 
-              <Card className="shadow-none">
-                <CardContent className="flex items-center p-4">
+              <section className="zp shadow-none">
+                <div className="flex items-center p-4">
                   <div className="flex-1 space-y-1">
                     <p className="text-xs font-medium text-muted-foreground">{t('metricOrders')}</p>
                     <p className="text-lg font-bold">{report.orders == null ? t('noData') : report.orders.toLocaleString()}</p>
                   </div>
                   <TrendingUp className="h-5 w-5 text-blue-600/70" />
-                </CardContent>
-              </Card>
+                </div>
+              </section>
 
-              <Card className="shadow-none">
-                <CardContent className="flex items-center p-4">
+              <section className="zp shadow-none">
+                <div className="flex items-center p-4">
                   <div className="flex-1 space-y-1">
                     <p className="text-xs font-medium text-muted-foreground">{t('peakViewers')}</p>
                     <p className="text-lg font-bold">{report.peak_viewer == null ? t('noData') : report.peak_viewer.toLocaleString()}</p>
                   </div>
                   <Users className="h-5 w-5 text-purple-600/70" />
-                </CardContent>
-              </Card>
+                </div>
+              </section>
 
-              <Card className="shadow-none">
-                <CardContent className="flex items-center p-4">
+              <section className="zp shadow-none">
+                <div className="flex items-center p-4">
                   <div className="flex-1 space-y-1">
                     <p className="text-xs font-medium text-muted-foreground">{t('averageViewers')}</p>
                     <p className="text-lg font-bold">{report.average_viewer == null ? t('noData') : report.average_viewer.toLocaleString()}</p>
                   </div>
                   <Users className="h-5 w-5 text-orange-600/70" />
-                </CardContent>
-              </Card>
+                </div>
+              </section>
             </div>
 
             <ReportDetailPlatformMetrics report={report} collapsed={metricsCollapsed} onToggleCollapse={() => setMetricsCollapsed(prev => !prev)} />
 
             {/* Engagement */}
-            <Card className="shadow-none">
-              <CardContent className="p-4 sm:p-5">
+            <section className="zp shadow-none">
+              <div className="p-4 sm:p-5">
                 <h3 className="font-semibold mb-4">{t('engagementMetrics')}</h3>
                 <div className="grid grid-cols-3 gap-4">
                   <div className="space-y-1">
@@ -877,28 +876,28 @@ export function ReportDetailModal({
                     <div className="text-lg font-bold">{report.shares == null ? t('noData') : report.shares.toLocaleString()}</div>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
             {/* Top Products */}
             {report.top_products && report.top_products.length > 0 && (
-              <Card>
-                <CardContent className="pt-6">
+              <section className="zp">
+                <div className="pt-6">
                   <h3 className="font-semibold mb-4">{t('topPerformingProducts')}</h3>
                   <div className="w-full overflow-x-auto rounded-lg border">
                     <div className="w-full overflow-x-auto min-w-0">
 <table className="w-full min-w-[420px] text-sm"><thead className="bg-muted/50"><tr><th className="w-16 p-3 text-left">#</th><th className="p-3 text-left">{t('product')}</th></tr></thead><tbody>{report.top_products.map((product, idx) => <tr className="border-t" key={idx}><td className="p-3"><span className="inline-flex items-center gap-1 font-medium text-yellow-700"><Star className="h-4 w-4" />{idx + 1}</span></td><td className="p-3 font-medium">{product}</td></tr>)}</tbody></table>
 </div>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </section>
             )}
 
             {/* Links */}
             <div className="grid gap-4 md:grid-cols-2">
               {report.replay_url && (
-                <Card>
-                  <CardContent className="pt-6">
+                <section className="zp">
+                  <div className="pt-6">
                     <div className="flex items-center justify-between">
                       <div>
                         <div className="text-sm text-gray-600 mb-1">{t('replayLink')}</div>
@@ -908,12 +907,12 @@ export function ReportDetailModal({
                         <ExternalLink className="h-4 w-4" />
                       </Button>
                     </div>
-                  </CardContent>
-                </Card>
+                  </div>
+                </section>
               )}
               {report.dashboard_url && (
-                <Card>
-                  <CardContent className="pt-6">
+                <section className="zp">
+                  <div className="pt-6">
                     <div className="flex items-center justify-between">
                       <div>
                         <div className="text-sm text-gray-600 mb-1">{t('dashboardLink')}</div>
@@ -923,34 +922,34 @@ export function ReportDetailModal({
                         <ExternalLink className="h-4 w-4" />
                       </Button>
                     </div>
-                  </CardContent>
-                </Card>
+                  </div>
+                </section>
               )}
             </div>
           </TabsContent>
 
           <TabsContent value="insights" className="space-y-6">
             <div className="grid gap-6 md:grid-cols-2">
-              <Card className="border-green-200 bg-green-50">
-                <CardContent className="pt-6">
+              <section className="zp border-green-200 bg-green-50">
+                <div className="pt-6">
                   <h3 className="font-semibold text-green-900 mb-4">{t('whatWentWell')}</h3>
                   <p className="text-sm text-green-800 whitespace-pre-wrap">
                     {report.insights_good || t('noInsightsProvided')}
                   </p>
-                </CardContent>
-              </Card>
+                </div>
+              </section>
 
-              <Card className="border-orange-200 bg-orange-50">
-                <CardContent className="pt-6">
+              <section className="zp border-orange-200 bg-orange-50">
+                <div className="pt-6">
                   <h3 className="font-semibold text-orange-900 mb-4">{t('improvementAreas')}</h3>
                   <p className="text-sm text-orange-800 whitespace-pre-wrap">
                     {report.insights_improvement || t('noInsightsProvided')}
                   </p>
-                </CardContent>
-              </Card>
+                </div>
+              </section>
             </div>
-            <Card>
-              <CardContent className="space-y-4 pt-6">
+            <section className="zp">
+              <div className="space-y-4 pt-6">
                 <div>
                   <h3 className="font-semibold">{t('endOfLiveRecap')}</h3>
                   <p className="mt-1 text-sm text-muted-foreground">{t('endOfLiveRecapHelp')}</p>
@@ -991,13 +990,13 @@ export function ReportDetailModal({
                   availableRevisions={loadedRevisions.map(revision => ({ version: revision.version, createdAt: revision.created_at }))}
                   className="mt-4"
                 />
-              </CardContent>
-            </Card>
+              </div>
+            </section>
           </TabsContent>
 
           <TabsContent value="details" className="space-y-6">
-            <Card>
-              <CardContent className="pt-6">
+            <section className="zp">
+              <div className="pt-6">
                 <h3 className="font-semibold mb-4">{t('sessionDetails')}</h3>
                 <div className="grid gap-6 sm:grid-cols-2">
                   <div>
@@ -1032,11 +1031,11 @@ export function ReportDetailModal({
                     <div className="font-medium">{getUserName(shift.technical_id)}</div>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
-            <Card>
-              <CardContent className="pt-6">
+            <section className="zp">
+              <div className="pt-6">
                 <h3 className="font-semibold mb-4">{t('reportMetadata')}</h3>
                 <div className="grid gap-6 sm:grid-cols-2">
                   <div>
@@ -1048,8 +1047,8 @@ export function ReportDetailModal({
                     <div className="font-mono text-sm">{report.id}</div>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
           </TabsContent>
           <TabsContent value="images" className="space-y-4">
             {liveImagePermissions.canEdit && (
@@ -1068,8 +1067,8 @@ export function ReportDetailModal({
             )}
             <LiveReportImageGallery images={liveImages} signedUrls={signedUrls} />
 
-            <Card>
-              <CardContent className="space-y-4 pt-6">
+            <section className="zp">
+              <div className="space-y-4 pt-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="font-medium">{t('uploadDashboardEvidence')}</p>
@@ -1120,12 +1119,12 @@ export function ReportDetailModal({
                       )
                     })}
                     </div>}
-              </CardContent>
-            </Card>
+              </div>
+            </section>
           </TabsContent>
           <TabsContent value="versions" className="space-y-3">
             {revisionLoadError ? <div role="alert"><PageLoadError error={revisionLoadError} onRetry={() => setRevisionReloadKey(key => key + 1)} /></div> : <>
-            <Card className="overflow-hidden"><CardContent className="p-0"><div className="max-h-[55vh] space-y-3 overflow-auto p-6"><h3 className="mb-4 flex items-center gap-2 font-semibold"><History className="h-4 w-4" />{t('reportVersionHistory')}</h3>{visibleRevisions.map(revision => <div className="rounded-lg border p-3" key={revision.version}><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-medium">{t('version')} {revision.version} · {revision.event.replaceAll('_', ' ')}</p><p className="text-xs text-muted-foreground">{format(new Date(revision.created_at), 'dd/MM/yyyy HH:mm')} · {getUserName(revision.created_by)}</p></div><Badge variant="outline">{revision.status}</Badge></div>{revision.reason && <p className="mt-2 text-sm">{revision.reason}</p>}<div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4"><div>{t('metricRevenue')}: {revision.metrics.revenue == null ? t('noData') : formatCurrency(revision.metrics.revenue)}</div><div>{t('metricOrders')}: {revision.metrics.orders == null ? t('noData') : revision.metrics.orders.toLocaleString()}</div><div>{t('peak')}: {revision.metrics.peak_viewer == null ? t('noData') : revision.metrics.peak_viewer.toLocaleString()}</div><div>{t('reportImages')}: {revision.image_references.length}</div></div></div>)}{!revisions.length && <p className="text-sm text-muted-foreground">{t('noRevisionSnapshots')}</p>}</div><HistoryPagination page={revisionPage} pageSize={revisionPageSize} total={revisions.length} onPageChange={setRevisionPage} onPageSizeChange={size => { setRevisionPageSize(size); setRevisionPage(1) }} /></CardContent></Card>
+            <section className="zp overflow-hidden"><div className="p-0"><div className="max-h-[55vh] space-y-3 overflow-auto p-6"><h3 className="mb-4 flex items-center gap-2 font-semibold"><History className="h-4 w-4" />{t('reportVersionHistory')}</h3>{visibleRevisions.map(revision => <div className="rounded-lg border p-3" key={revision.version}><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-medium">{t('version')} {revision.version} · {revision.event.replaceAll('_', ' ')}</p><p className="text-xs text-muted-foreground">{format(new Date(revision.created_at), 'dd/MM/yyyy HH:mm')} · {getUserName(revision.created_by)}</p></div><Badge variant="outline">{revision.status}</Badge></div>{revision.reason && <p className="mt-2 text-sm">{revision.reason}</p>}<div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4"><div>{t('metricRevenue')}: {revision.metrics.revenue == null ? t('noData') : formatCurrency(revision.metrics.revenue)}</div><div>{t('metricOrders')}: {revision.metrics.orders == null ? t('noData') : revision.metrics.orders.toLocaleString()}</div><div>{t('peak')}: {revision.metrics.peak_viewer == null ? t('noData') : revision.metrics.peak_viewer.toLocaleString()}</div><div>{t('reportImages')}: {revision.image_references.length}</div></div></div>)}{!revisions.length && <p className="text-sm text-muted-foreground">{t('noRevisionSnapshots')}</p>}</div><HistoryPagination page={revisionPage} pageSize={revisionPageSize} total={revisions.length} onPageChange={setRevisionPage} onPageSizeChange={size => { setRevisionPageSize(size); setRevisionPage(1) }} /></div></section>
             </>}
           </TabsContent>
         </Tabs>

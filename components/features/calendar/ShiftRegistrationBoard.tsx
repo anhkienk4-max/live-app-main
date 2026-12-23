@@ -44,7 +44,6 @@ import { getVisibleOperationalRoles, getVisibleRoleCapacities, matchesRoleFilter
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/components/ui/toast'
@@ -447,19 +446,19 @@ export function ShiftRegistrationBoard({
             <Button variant="outline" onClick={() => setFilters(initialFilters)}>{t('resetFilters')}</Button>
           </div>
           {!loadError && (loadedKey !== requestKey || referenceIdentity !== identity || loading ? <ContentSkeleton /> : <>
-            {visibleMyEntries.length === 0 ? <Card><CardContent className="py-8 text-center text-muted-foreground">{language === 'en' ? 'No assigned shifts to check attendance for.' : 'Không có ca đã phân công để chấm công.'}</CardContent></Card> :
+            {visibleMyEntries.length === 0 ? <section className="zp"><div className="py-8 text-center text-muted-foreground">{language === 'en' ? 'No assigned shifts to check attendance for.' : 'Không có ca đã phân công để chấm công.'}</div></section> :
               <div className="space-y-2">{visibleMyEntries.map(({ shift, registrations: assignments }) => (
-                <Card key={shift.id} data-testid={`attendance-shift-${shift.id}`}><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <section className="zp" key={shift.id} data-testid={`attendance-shift-${shift.id}`}><div className="flex flex-wrap items-center justify-between gap-3 p-4">
                   <div className="min-w-0"><p className="font-semibold">{shift.title || brandName(brands, shift.brand_id)}</p><p className="text-sm text-muted-foreground">{shift.date} · {formatShiftTimeRange(shift)} · {platformName(platforms, shift.platform_id)}</p><p className="text-xs text-muted-foreground">{[...new Set(assignments.map(item => t(item.operational_role)))].join(', ')}</p></div>
                   <Button onClick={() => handleOpenDetail(shift, 'attendance')}><Camera className="mr-2 h-4 w-4" />{language === 'en' ? 'Check in / out' : 'Check-in / Check-out'}</Button>
-                </CardContent></Card>
+                </div></section>
               ))}</div>}
             <HistoryPagination page={page} pageSize={pageSize} total={total} onPageChange={pagination.setPage} onPageSizeChange={pagination.setPageSize} />
           </>)}
         </div>
       ) : <>
-      <Card className="border-none bg-background p-2 shadow-sm sm:p-3">
-        <CardContent className="space-y-4 p-0">
+      <section className="zp border-none bg-background p-2 shadow-sm sm:p-3">
+        <div className="space-y-4 p-0">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             {hasPermission(currentUser, 'shifts.export') && <Button size="sm" variant="outline" onClick={() => { setExportShiftId(null); setExportOpen(true) }}><Download className="mr-2 h-4 w-4" />{t('exportExcel')}</Button>}
             <div className="relative min-w-[220px] flex-1">
@@ -529,8 +528,8 @@ export function ShiftRegistrationBoard({
               </div>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       {(mode === 'open' || mode === 'mine') && (
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -547,13 +546,13 @@ export function ShiftRegistrationBoard({
       {loading && loadedKey === requestKey && <div role="status" className="text-xs text-muted-foreground">{t('loading')}</div>}
       {loadedKey !== requestKey ? <ContentSkeleton /> : <>
       {mode === 'open' && hasPermission(currentUser, 'shifts.approve_registration') && pendingTotal > 0 && (
-        <Card className="border-amber-200 bg-amber-50/30 shadow-none">
+        <section className="zp border-amber-200 bg-amber-50/30 shadow-none">
           {deriveStaffingAttention({ pendingCount: pendingTotal }).map(item => (
             <div key={item.key} className="mb-3">
               <AttentionBanner item={item} className="border-0 rounded-b-none border-b border-amber-200/50 bg-transparent" />
             </div>
           ))}
-          <CardContent className="space-y-2 px-4 pb-4">
+          <div className="space-y-2 px-4 pb-4">
             <p className="text-xs text-muted-foreground">{t('pendingOnCurrentPage')}</p>
             {pendingApprovals.map(registration => {
               const shift = shifts.find(candidate => candidate.id === registration.shift_id)
@@ -582,31 +581,31 @@ export function ShiftRegistrationBoard({
                 </div>
               )
             })}
-          </CardContent>
+          </div>
           <HistoryPagination page={pendingPage} pageSize={20} total={pendingTotal} onPageChange={value => navigate({ [scope + '_pending']: String(value) })} />
-        </Card>
+        </section>
       )}
 
       {viewMode === 'calendar' ? (
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 px-4 py-3">
-            <CardTitle className="text-base">{format(calendarMonth, 'MMMM yyyy', { locale: language === 'vi' ? vi : enUS })}</CardTitle>
+        <section className="zp">
+          <div className="flex flex-row items-center justify-between gap-2 space-y-0 px-4 py-3">
+            <h3 className="text-base">{format(calendarMonth, 'MMMM yyyy', { locale: language === 'vi' ? vi : enUS })}</h3>
             <div className="flex items-center gap-1">
               <Button aria-label={t('previousPage')} onClick={() => navigate({ [scope + '_calendar_month']: format(subMonths(calendarMonth, 1), 'yyyy-MM') })} size="sm" variant="outline"><ChevronLeft className="h-4 w-4" /></Button>
               <Button onClick={() => navigate({ [scope + '_calendar_month']: format(startOfMonth(new Date()), 'yyyy-MM') })} size="sm" variant="outline">{t('today')}</Button>
               <Button aria-label={t('nextPage')} onClick={() => navigate({ [scope + '_calendar_month']: format(addMonths(calendarMonth, 1), 'yyyy-MM') })} size="sm" variant="outline"><ChevronRight className="h-4 w-4" /></Button>
             </div>
-          </CardHeader>
-          <CardContent className="space-y-3 px-3 pb-3 sm:px-4">
+          </div>
+          <div className="space-y-3 px-3 pb-3 sm:px-4">
             {calendarRangeInvalid
               ? <MonthView currentDate={calendarMonth} shifts={[]} brands={brands} platforms={platforms} onShiftClick={setDetailShift} />
               : calendarError ? <PageLoadError error={calendarError} onRetry={() => setCalendarRetry(value => value + 1)} />
                 : calendarLoading ? <ContentSkeleton />
                   : <MonthView currentDate={calendarMonth} shifts={calendarData?.shifts ?? []} brands={brands} platforms={platforms} registrations={calendarData?.registrations ?? []} onShiftClick={setDetailShift} />}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       ) : (mode === 'mine' ? visibleMyEntries.length === 0 : visibleShifts.length === 0) ? (
-        <Card><CardContent className="py-12 text-center text-muted-foreground">{mode === 'open' ? t('noOpenShifts') : t('noMyShifts')}</CardContent></Card>
+        <section className="zp"><div className="py-12 text-center text-muted-foreground">{mode === 'open' ? t('noOpenShifts') : t('noMyShifts')}</div></section>
       ) : mode === 'mine' ? (
         viewMode === 'table' ? (
           <MyShiftTable entries={visibleMyEntries} brands={brands} platforms={platforms} campaigns={campaigns} onManage={handleOpenDetail} />
@@ -666,18 +665,18 @@ export function ShiftRegistrationBoard({
             const visibleCapacities = getVisibleRoleCapacities(capacities[shift.id] || [], filters.roles)
             const fullyStaffed = visibleCapacities.every(capacity => capacity.approved >= capacity.required)
             return (
-              <Card key={shift.id} style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id} className="shadow-sm border-border overflow-hidden">
-                <CardHeader className="p-4 pb-2 bg-muted/10 border-b">
+              <section key={shift.id} style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id} className="zp shadow-sm border-border overflow-hidden">
+                <div className="p-4 pb-2 bg-muted/10 border-b">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <CardTitle className="flex min-w-0 items-center gap-2 text-lg"><ShiftBrandLogo brandId={shift.brand_id} brand={brands.find(b => b.id === shift.brand_id)} size={24} /><span className="min-w-0 break-words">{shift.title || `${brandName(brands, shift.brand_id)} live`}</span></CardTitle>
+                      <h3 className="flex min-w-0 items-center gap-2 text-lg"><ShiftBrandLogo brandId={shift.brand_id} brand={brands.find(b => b.id === shift.brand_id)} size={24} /><span className="min-w-0 break-words">{shift.title || `${brandName(brands, shift.brand_id)} live`}</span></h3>
                       <p className="mt-1 text-sm text-muted-foreground">{format(new Date(`${shift.date}T00:00:00`), 'dd/MM/yyyy')} · {formatShiftTimeRange(shift)}</p>
                       {formatShiftEndDate(shift) && <p className="mt-1 text-xs text-indigo-700">{t('endsNextDay')}: {displayDate(formatShiftEndDate(shift)!)}</p>}
                     </div>
                     <Badge variant={shift.registration_locked ? 'secondary' : 'outline'}>{fullyStaffed ? t('full') : shift.registration_locked ? t('closed') : t('openShifts')}</Badge>
                   </div>
-                </CardHeader>
-                <CardContent className="p-4 space-y-4">
+                </div>
+                <div className="p-4 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Button
                       data-testid={`open-shift-detail-card-${shift.id}`}
@@ -728,8 +727,8 @@ export function ShiftRegistrationBoard({
                         : <Button size="sm" variant="outline" disabled={busyId === `lock-${shift.id}`} onClick={() => runAction(`lock-${shift.id}`, () => shiftService.lock(shift.id, undefined, shift.version), t('lockShift'))}><Lock className="mr-1 h-4 w-4" />{t('lockShift')}</Button>)}
                     </div>
                   )}
-                </CardContent>
-              </Card>
+                </div>
+              </section>
             )
           })}
         </div>
@@ -806,12 +805,12 @@ function MyShiftCards({ entries, brands, platforms, campaigns, onManage }: MyShi
         ['host', 'support', 'technical'].includes(r.operational_role)
       )
       return (
-        <Card key={shift.id} style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id} data-testid={`my-shift-card-${shift.id}`}>
-          <CardHeader className="pb-3"><div className="flex items-start justify-between gap-3"><div>
-            <CardTitle className="flex min-w-0 items-center gap-2 text-lg"><ShiftBrandLogo brandId={shift.brand_id} brand={brands.find(b => b.id === shift.brand_id)} size={24} /><span className="min-w-0 break-words">{shift.title || `${brandName(brands, shift.brand_id)} live`}</span></CardTitle>
+        <section className="zp" key={shift.id} style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id} data-testid={`my-shift-card-${shift.id}`}>
+          <div className="pb-3"><div className="flex items-start justify-between gap-3"><div>
+            <h3 className="flex min-w-0 items-center gap-2 text-lg"><ShiftBrandLogo brandId={shift.brand_id} brand={brands.find(b => b.id === shift.brand_id)} size={24} /><span className="min-w-0 break-words">{shift.title || `${brandName(brands, shift.brand_id)} live`}</span></h3>
             <p className="mt-1 text-sm text-muted-foreground">{format(new Date(`${shift.date}T00:00:00`), 'dd/MM/yyyy')} · {formatShiftTimeRange(shift)}</p>
-          </div><div className="flex flex-wrap gap-1">{registrations.map(registration => <Badge key={registration.id} variant="secondary">{t(registration.operational_role)}</Badge>)}</div></div></CardHeader>
-          <CardContent className="space-y-3"><div className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
+          </div><div className="flex flex-wrap gap-1">{registrations.map(registration => <Badge key={registration.id} variant="secondary">{t(registration.operational_role)}</Badge>)}</div></div></div>
+          <div className="space-y-3"><div className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
             <Info label={t('brand')} value={brandName(brands, shift.brand_id)} /><Info label={t('platform')} value={platformName(platforms, shift.platform_id)} />
             <Info label={t('campaign')} value={campaignName(campaigns, shift.campaign_id)} /><Info label={t('status')} value={registrations.map(registration => registrationLabel(registration, t)).join(', ')} />
           </div><div className="flex flex-wrap items-center justify-end gap-2">
@@ -837,8 +836,8 @@ function MyShiftCards({ entries, brands, platforms, campaigns, onManage }: MyShi
               {language === 'en' ? 'Notes' : 'Ghi chú'}
             </Button>
             <Button data-testid={`open-my-shift-detail-card-${shift.id}`} size="sm" variant="outline" onClick={() => onManage(shift)}>{t('viewShiftDetail')}</Button>
-          </div></CardContent>
-        </Card>
+          </div></div>
+        </section>
       )
     })}
   </div>
@@ -852,7 +851,7 @@ function MyShiftCompactList({ entries, brands, platforms, campaigns, onManage }:
       ['host', 'support', 'technical'].includes(r.operational_role)
     )
     return (
-      <Card key={shift.id} style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id} data-testid={`my-shift-compact-${shift.id}`}><CardContent className="grid gap-3 pt-5 md:grid-cols-[minmax(220px,1.5fr)_minmax(100px,.7fr)_minmax(120px,.8fr)_auto] md:items-center">
+      <section className="zp" key={shift.id} style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id} data-testid={`my-shift-compact-${shift.id}`}><div className="grid gap-3 pt-5 md:grid-cols-[minmax(220px,1.5fr)_minmax(100px,.7fr)_minmax(120px,.8fr)_auto] md:items-center">
         <div className="min-w-0"><p className="flex min-w-0 items-center gap-2 font-semibold"><ShiftBrandLogo brandId={shift.brand_id} brand={brands.find(b => b.id === shift.brand_id)} size={24} /><span className="min-w-0 truncate">{shift.title || `${brandName(brands, shift.brand_id)} live`}</span></p><p className="text-sm text-muted-foreground">{shift.date} · {formatShiftTimeRange(shift)} · {platformName(platforms, shift.platform_id)}</p><p className="truncate text-xs text-muted-foreground">{campaignName(campaigns, shift.campaign_id)}</p></div>
         <Info label={t('role')} value={registrations.map(registration => t(registration.operational_role)).join(', ')} /><Info label={t('status')} value={registrations.map(registration => registrationLabel(registration, t)).join(', ')} />
         <div className="flex items-center gap-2 md:justify-end">
@@ -879,14 +878,14 @@ function MyShiftCompactList({ entries, brands, platforms, campaigns, onManage }:
           </Button>
           <Button data-testid={`open-my-shift-detail-compact-${shift.id}`} size="sm" variant="outline" onClick={() => onManage(shift)}>{t('viewDetails')}</Button>
         </div>
-      </CardContent></Card>
+      </div></section>
     )
   })}</div>
 }
 
 function MyShiftTable({ entries, brands, platforms, campaigns, onManage }: MyShiftViewProps) {
   const { language, t } = useTranslation()
-  return <Card><CardContent className="overflow-x-auto pt-5"><table className="w-full min-w-[850px] text-sm"><thead><tr className="border-b text-left">
+  return <section className="zp"><div className="overflow-x-auto pt-5"><table className="w-full min-w-[850px] text-sm"><thead><tr className="border-b text-left">
     <th className="p-2">{t('date')}</th><th className="p-2">{t('shiftTitle')}</th><th className="p-2">{t('brand')}</th><th className="p-2">{t('platform')}</th><th className="p-2">{t('campaign')}</th><th className="p-2">{t('role')}</th><th className="p-2">{t('status')}</th><th className="p-2">{t('actions')}</th>
   </tr></thead><tbody>{entries.map(({ shift, registrations }) => {
     const isStaffed = registrations.some(r =>
@@ -923,7 +922,7 @@ function MyShiftTable({ entries, brands, platforms, campaigns, onManage }: MyShi
         </td>
       </tr>
     )
-  })}</tbody></table></CardContent></Card>
+  })}</tbody></table></div></section>
 }
 
 
@@ -995,8 +994,8 @@ function CompactShiftList({
         const canManageAssignments = hasPermission(currentUser, 'shifts.approve_registration')
 
         return (
-          <Card key={shift.id} style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id} className="overflow-hidden max-w-full border border-slate-200 bg-white shadow-xs transition-colors hover:border-slate-300" data-testid={`open-shift-card-${shift.id}`}>
-            <CardContent className="p-3.5 space-y-2.5 max-w-full">
+          <section key={shift.id} style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id} className="zp overflow-hidden max-w-full border border-slate-200 bg-white shadow-xs transition-colors hover:border-slate-300" data-testid={`open-shift-card-${shift.id}`}>
+            <div className="p-3.5 space-y-2.5 max-w-full">
               {/* Header: Title, Brand, Platform, Studio, Date, Time & Status */}
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
@@ -1204,8 +1203,8 @@ function CompactShiftList({
                   })}
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         )
       })}
     </div>
@@ -1235,7 +1234,7 @@ function ShiftSummaryTable({
   onManage: (shift: Shift) => void
 }) {
   const { t } = useTranslation()
-  return <Card><CardContent className="overflow-x-auto pt-5"><table className="w-full min-w-[900px] text-sm">
+  return <section className="zp"><div className="overflow-x-auto pt-5"><table className="w-full min-w-[900px] text-sm">
     <thead><tr className="border-b text-left"><th className="p-2">{t('date')}</th><th className="p-2">{t('time')}</th><th className="p-2">{t('brand')}</th><th className="p-2">{t('platform')}</th><th className="p-2">{t('role')}</th><th className="p-2">{t('status')}</th><th className="p-2">{t('actions')}</th></tr></thead>
     <tbody>{shifts.map(shift => {
       const visibleCapacities = getVisibleRoleCapacities(getShiftRoleCapacities(shift, registrations), roleFilter)
@@ -1252,7 +1251,7 @@ function ShiftSummaryTable({
         } : undefined} registrations={registrations} shift={shift} /><Button data-testid={`open-shift-detail-table-${shift.id}`} size="sm" variant="outline" onClick={() => onManage(shift)}>{t('viewDetails')}</Button></div></td>
       </tr>
     })}</tbody>
-  </table></CardContent></Card>
+  </table></div></section>
 }
 
 function registrationLabel(

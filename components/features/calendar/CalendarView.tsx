@@ -14,7 +14,6 @@ import { Shift, Brand, Platform, Campaign, User, OperationalRole, ShiftRegistrat
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter'
@@ -950,7 +949,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
 
       {!!loadError && <PageLoadError error={loadError} onRetry={() => { void loadData(); void loadReferenceData().catch(setLoadError) }} />}
       {/* Calendar Views */}
-      <Card className="min-w-0 isolate overflow-hidden gap-0 py-0" aria-busy={loading || loadingMore || loadedKey !== requestKey} data-route-readiness={loadError ? 'error' : loading || loadingMore || loadedKey !== requestKey ? 'pending' : 'ready'}>
+      <section className="zp min-w-0 isolate overflow-hidden gap-0 py-0" aria-busy={loading || loadingMore || loadedKey !== requestKey} data-route-readiness={loadError ? 'error' : loading || loadingMore || loadedKey !== requestKey ? 'pending' : 'ready'}>
         {loadedKey !== requestKey && <ContentSkeleton />}
         {loading && loadedKey === requestKey && <div role="status" className="px-3 py-1 text-xs text-muted-foreground">{t('loading')}</div>}
          {loadingMore && loadedKey === requestKey && <div role="status" data-testid="calendar-progressive-loading" className="px-3 py-1 text-xs text-muted-foreground">{language === 'vi' ? `Đang tải ca trong kỳ: ${shifts.length}/${listTotal}. Dữ liệu chưa đầy đủ.` : `Loading shifts in range: ${shifts.length}/${listTotal}. Data is incomplete.`}</div>}
@@ -1133,7 +1132,7 @@ export function CalendarView({ createRequest = 0 }: { createRequest?: number }) 
         )}
         {view === 'list' && <HistoryPagination page={listPage} pageSize={listSize} total={listTotal} onPageChange={listPagination.setPage} onPageSizeChange={listPagination.setPageSize} />}
         </>}
-      </Card>
+      </section>
 
       <CalendarExportDialog open={exportOpen} onOpenChange={setExportOpen} selectedIds={[...selectedVisibleShiftIdSet]} filters={JSON.parse(listQuery)} />
       {/* Modals */}

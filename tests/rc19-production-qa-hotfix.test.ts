@@ -74,7 +74,9 @@ test('P2 / BUG-PROD-003: Semantic Landmark Uniqueness across all dashboard featu
     'components/features/storage/StorageResourceRegistry.tsx',
     'components/features/brand-catalog/BrandCatalogWorkspace.tsx',
     'components/features/payroll/MyPayslipPanel.tsx',
-    'components/features/dashboard/presentation/OpsMobileHome.tsx',
+    'components/features/dashboard/presentation/admin/AdminDashboardView.tsx',
+    'components/features/dashboard/presentation/leader/LeaderDashboardView.tsx',
+    'components/features/dashboard/presentation/member/MemberDashboardView.tsx',
   ]
 
   for (const file of filesToCheck) {

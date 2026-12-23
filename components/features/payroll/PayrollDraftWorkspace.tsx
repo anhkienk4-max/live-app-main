@@ -19,7 +19,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -585,12 +584,12 @@ export function PayrollDraftWorkspace({
   const range = pageRange(displayedLines.length, pagination.page, pagination.pageSize)
   const pageRows = displayedLines.slice((range.page - 1) * pagination.pageSize, range.page * pagination.pageSize)
   return (
-    <Card className="border-slate-200 bg-white shadow-sm">
-      <CardHeader className="flex flex-col gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+    <section className="zp border-slate-200 bg-white shadow-sm">
+      <div className="flex flex-col gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <CardTitle className="text-base font-bold text-slate-900">
+          <h3 className="text-base font-bold text-slate-900">
             Không gian đối soát & Dòng lương chi tiết
-          </CardTitle>
+          </h3>
           <p className="mt-0.5 text-xs text-slate-500">
             Xem xét từng phân đoạn ca, hiệu chỉnh số phút, điều chỉnh số tiền và quản lý phê duyệt đa cấp.
           </p>
@@ -662,10 +661,10 @@ export function PayrollDraftWorkspace({
             </Button>
           )}
         </div>
-      </CardHeader>
+      </div>
 
       {!canTransition && currentTransition && <p className="px-4 text-xs text-amber-700" role="status">Cần một Admin độc lập để phê duyệt bước này.</p>}
-      <CardContent className="p-4 space-y-4">
+      <div className="p-4 space-y-4">
         {/* Reconciliation Summary Alert */}
         {reconciliation && (
           <div
@@ -1022,7 +1021,7 @@ export function PayrollDraftWorkspace({
         <HistoryPagination page={range.page} pageSize={pagination.pageSize} total={displayedLines.length} onPageChange={pagination.setPage} onPageSizeChange={pagination.setPageSize} />
 
         </div>
-      </CardContent>
+      </div>
 
       {/* TRANSITION MODAL */}
       <Dialog open={isTransitionOpen} onOpenChange={setIsTransitionOpen}>
@@ -1626,6 +1625,6 @@ export function PayrollDraftWorkspace({
           </form>
         </DialogContent>
       </Dialog>
-    </Card>
+    </section>
   )
 }

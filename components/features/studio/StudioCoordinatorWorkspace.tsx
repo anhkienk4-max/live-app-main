@@ -24,10 +24,8 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react'
-import { PageHeader, PageHeaderContent, PageShell } from '@/components/ui/archetypes'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -388,27 +386,27 @@ export function StudioCoordinatorWorkspace() {
   if (!canManage) {
     return (
       <div className="st40">
-        <Card data-testid="studio-restricted-banner" className="border-amber-200 bg-amber-50/40">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+        <section data-testid="studio-restricted-banner" className="zp border-amber-200 bg-amber-50/40">
+          <div>
+            <h3 className="flex items-center gap-2 text-base">
               <Lock className="h-4 w-4 text-amber-700" />
               {language === 'vi' ? 'Không có quyền điều phối Studio' : 'Studio Coordination Restricted'}
-            </CardTitle>
-            <CardDescription>
+            </h3>
+            <p>
               {language === 'vi'
                 ? 'Điều phối Studio dành cho Admin và Leader có phạm vi quản lý ca. Thành viên xem lịch ca của mình tại Lịch / Ca của tôi.'
                 : 'Studio Coordinator is limited to Admins and Leaders. Members can view assigned studios under Calendar / My Schedule.'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
             <Link href="/calendar?tab=mine" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
               {language === 'vi' ? 'Mở Lịch trình của tôi' : 'Open My Schedule'}
             </Link>
             <Link href="/" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
               {language === 'vi' ? 'Quay lại Tổng quan' : 'Return to Dashboard'}
             </Link>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       </div>
     )
   }
@@ -608,17 +606,17 @@ export function StudioCoordinatorWorkspace() {
       <div className="st40">
 
       {loadError && (
-        <Card className="mb-4 border-red-200 bg-red-50/40">
-          <CardContent className="flex items-center justify-between gap-2 py-3 text-sm text-red-800">
+        <section className="zp mb-4 border-red-200 bg-red-50/40">
+          <div className="flex items-center justify-between gap-2 py-3 text-sm text-red-800">
             <span>Không tải được dữ liệu Studio: {loadError}</span>
             <Button size="sm" variant="outline" onClick={() => void loadStudio()}>Thử lại</Button>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       )}
 
       {/* Shared filter bar across Studio Coordinator tabs */}
-      <Card className="mb-4">
-        <CardContent className="grid gap-2.5 pt-4 sm:grid-cols-2 lg:grid-cols-6">
+      <section className="zp mb-4">
+        <div className="grid gap-2.5 pt-4 sm:grid-cols-2 lg:grid-cols-6">
           <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} aria-label="Từ ngày" />
           <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} aria-label="Đến ngày" />
           <Select value={brandFilter} onValueChange={setBrandFilter}>
@@ -647,8 +645,8 @@ export function StudioCoordinatorWorkspace() {
             </SelectContent>
           </Select>
           <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Tìm ca, brand, phòng…" />
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       <Tabs value={activeTab} onValueChange={(v) => setTab(v as StudioTab)} className="space-y-4">
         <div className="max-w-full overflow-x-auto pb-1">
@@ -667,22 +665,22 @@ export function StudioCoordinatorWorkspace() {
 
         {/* 1. OVERVIEW TAB */}
         <TabsContent value="overview" className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-            <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Ca theo lịch</div><div className="mt-1 text-2xl font-bold">{filteredShifts.length}</div></CardContent></Card>
-            <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Đã phân phòng</div><div className="mt-1 text-2xl font-bold text-emerald-700">{assignedCount}</div></CardContent></Card>
-            <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Chưa phân phòng</div><div className="mt-1 text-2xl font-bold text-amber-700">{unassignedCount}</div></CardContent></Card>
-            <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Xung đột</div><div className="mt-1 text-2xl font-bold text-red-700">{conflicts.length}</div></CardContent></Card>
-            <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Đang Live</div><div className="mt-1 text-2xl font-bold text-blue-700">{liveCount}</div></CardContent></Card>
-            <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Công suất sử dụng</div><div className="mt-1 text-2xl font-bold">{overallUtil}</div></CardContent></Card>
+          <div className="zkpis grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+            <div className="zk"><span>Ca theo lịch</span><strong>{filteredShifts.length}</strong></div>
+            <div className="zk"><span>Đã phân phòng</span><strong className="text-emerald-700">{assignedCount}</strong></div>
+            <div className="zk"><span>Chưa phân phòng</span><strong className="text-amber-700">{unassignedCount}</strong></div>
+            <div className="zk"><span>Xung đột</span><strong className="text-red-700">{conflicts.length}</strong></div>
+            <div className="zk"><span>Đang Live</span><strong className="text-blue-700">{liveCount}</strong></div>
+            <div className="zk"><span>Công suất sử dụng</span><strong>{overallUtil}</strong></div>
           </div>
 
           <div className="st40-overview-grid">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="text-base">Công suất theo phòng</CardTitle>
+            <section className="zp">
+              <div className="flex flex-row items-center justify-between">
+                <h3 className="text-base">Công suất theo phòng</h3>
                 <Button size="sm" variant="outline" onClick={() => setTab('analytics')}>Xem phân tích</Button>
-              </CardHeader>
-              <CardContent className="space-y-2 text-xs">
+              </div>
+              <div className="space-y-2 text-xs">
                 {capacityMetrics.map((m) => (
                   <div key={m.roomId} className="flex items-center justify-between gap-3 rounded border p-2.5">
                     <div>
@@ -695,15 +693,15 @@ export function StudioCoordinatorWorkspace() {
                   </div>
                 ))}
                 {capacityMetrics.length === 0 && <p className="text-muted-foreground">Chưa có phòng trong danh mục. Mở tab Danh mục để thêm.</p>}
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="text-base">Cảnh báo cần xử lý</CardTitle>
+            <section className="zp">
+              <div className="flex flex-row items-center justify-between">
+                <h3 className="text-base">Cảnh báo cần xử lý</h3>
                 <Button size="sm" variant="outline" onClick={() => setTab(conflicts.length > 0 ? 'conflicts' : 'bulk')}>Mở xử lý</Button>
-              </CardHeader>
-              <CardContent className="space-y-2 text-xs">
+              </div>
+              <div className="space-y-2 text-xs">
                 {conflicts.slice(0, 6).map((c, idx) => (
                   <div key={idx} className="rounded border border-red-200 bg-red-50/40 p-2.5 text-red-900">
                     <span className="font-semibold">{c.roomName}:</span> {c.firstLabel} ⇄ {c.secondLabel}
@@ -717,23 +715,23 @@ export function StudioCoordinatorWorkspace() {
                 {conflicts.length === 0 && unassignedCount === 0 && (
                   <p className="py-4 text-center text-muted-foreground">Không có xung đột hoặc ca thiếu phòng trong kỳ đang chọn.</p>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </section>
           </div>
         </TabsContent>
 
         {/* 2. SCHEDULE TIMELINE TAB */}
         <TabsContent value="schedule" className="space-y-4">
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+          <section className="zp">
+            <div className="flex flex-row flex-wrap items-center justify-between gap-2">
               <div>
-                <CardTitle className="flex items-center gap-2 text-base">
+                <h3 className="flex items-center gap-2 text-base">
                   <CalendarClock className="h-4 w-4 text-blue-600" />
                   Lịch chiếm dụng theo phòng (giờ ICT)
-                </CardTitle>
-                <CardDescription>
+                </h3>
+                <p>
                   Hiển thị ca trực + đặt chỗ độc lập + bảo trì/khóa phòng, vạch giờ hiện tại ICT và kéo thả đổi phòng vào hàng nháp.
-                </CardDescription>
+                </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5" data-testid="studio-timeline-zoom-controls">
                 {([50, 100, 150, 200] as const).map((z) => (
@@ -748,8 +746,8 @@ export function StudioCoordinatorWorkspace() {
                   </Button>
                 ))}
               </div>
-            </CardHeader>
-            <CardContent className="space-y-3 overflow-x-auto">
+            </div>
+            <div className="space-y-3 overflow-x-auto">
               <div
                 onDragOver={(e) => { e.preventDefault(); setDropRoomTarget('__unassign__') }}
                 onDragLeave={() => setDropRoomTarget(null)}
@@ -864,20 +862,20 @@ export function StudioCoordinatorWorkspace() {
                   })}
                 </div>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
 
         {/* 3. BULK ALLOCATION TAB */}
         <TabsContent value="bulk" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Phân bổ phòng hàng loạt &amp; Phương án nháp</CardTitle>
-              <CardDescription>
+          <section className="zp">
+            <div>
+              <h3 className="text-base">Phân bổ phòng hàng loạt &amp; Phương án nháp</h3>
+              <p>
                 Chỉnh phòng từng dòng, gán cùng phòng, hoán đổi 2 ca, dán bảng 2 cột từ Sheet hoặc lưu phương án nháp vào cơ sở dữ liệu.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
+              </p>
+            </div>
+            <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Select value={sameRoomTarget || '__pick__'} onValueChange={(v) => setSameRoomTarget(v === '__pick__' ? '' : v)}>
                   <SelectTrigger className="w-44"><SelectValue placeholder="Chọn phòng gán…" /></SelectTrigger>
@@ -1117,23 +1115,23 @@ export function StudioCoordinatorWorkspace() {
                   </div>
                 </div>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
 
         {/* 4. CONFLICTS TAB */}
         <TabsContent value="conflicts" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
+          <section className="zp">
+            <div>
+              <h3 className="flex items-center gap-2 text-base">
                 <AlertTriangle className="h-4 w-4 text-red-600" />
                 Xung đột &amp; Vi phạm cấu hình phòng
-              </CardTitle>
-              <CardDescription>
+              </h3>
+              <p>
                 Bao gồm trùng ca, đặt chỗ độc lập, vi phạm giờ mở phòng / setup / dọn dẹp và cảnh báo xung đột ẩn khác phạm vi Brand.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2 text-xs">
+              </p>
+            </div>
+            <div className="space-y-2 text-xs">
               {conflicts.map((c, idx) => (
                 <div key={idx} className="flex flex-wrap items-center justify-between gap-2 rounded border border-red-200 bg-red-50/40 p-3">
                   <div>
@@ -1148,23 +1146,23 @@ export function StudioCoordinatorWorkspace() {
               {conflicts.length === 0 && (
                 <p className="py-6 text-center text-muted-foreground">Không phát hiện xung đột lịch phòng nào.</p>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
 
         {/* 5. OPTIMIZER TAB */}
         <TabsContent value="optimize" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
+          <section className="zp">
+            <div>
+              <h3 className="flex items-center gap-2 text-base">
                 <Sparkles className="h-4 w-4 text-indigo-600" />
                 Tối ưu phân bổ (Đề xuất Heuristic — không tự ghi)
-              </CardTitle>
-              <CardDescription>
+              </h3>
+              <p>
                 Đưa ra gợi ý phân phòng nháp theo ưu tiên đã chọn; không cam kết tối ưu toán học toàn cục và chỉ lưu khi bạn xác nhận lô.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
+              </p>
+            </div>
+            <div className="space-y-4">
               <div className="grid gap-3 md:grid-cols-3">
                 <Select value={optScope} onValueChange={(v) => setOptScope(v as 'missing' | 'selected' | 'all')}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -1211,27 +1209,27 @@ export function StudioCoordinatorWorkspace() {
                   {optUnplaced.slice(0, 8).map((u) => <div key={u.shiftId}>• {u.shiftId}: {u.reason}</div>)}
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
 
         {/* 6. BOOKING TAB */}
         <TabsContent value="booking" className="space-y-4">
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+          <section className="zp">
+            <div className="flex flex-row flex-wrap items-center justify-between gap-2">
               <div>
-                <CardTitle className="text-base">
+                <h3 className="text-base">
                   {editBookingId ? 'Cập nhật đặt phòng / khóa phòng' : 'Tạo đặt phòng / Bảo trì / Khóa phòng'}
-                </CardTitle>
-                <CardDescription>Kiểm tra trùng lịch thực tế với ca livestream, buffer setup/dọn và version trên máy chủ.</CardDescription>
+                </h3>
+                <p>Kiểm tra trùng lịch thực tế với ca livestream, buffer setup/dọn và version trên máy chủ.</p>
               </div>
               {isAdmin && (
                 <Link href="/maintenance" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
                   Đặt lịch bảo trì hệ thống
                 </Link>
               )}
-            </CardHeader>
-            <CardContent className="grid gap-3 md:grid-cols-5">
+            </div>
+            <div className="grid gap-3 md:grid-cols-5">
               <Select value={bkRoomId || '__none__'} onValueChange={(v) => setBkRoomId(v === '__none__' ? '' : v)}>
                 <SelectTrigger><SelectValue placeholder="Chọn phòng…" /></SelectTrigger>
                 <SelectContent>
@@ -1295,12 +1293,12 @@ export function StudioCoordinatorWorkspace() {
                   </Button>
                 )}
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
-          <Card>
-            <CardHeader><CardTitle className="text-base">Danh sách đặt phòng đang hiệu lực</CardTitle></CardHeader>
-            <CardContent className="space-y-2 text-xs">
+          <section className="zp">
+            <div><h3 className="text-base">Danh sách đặt phòng đang hiệu lực</h3></div>
+            <div className="space-y-2 text-xs">
               {bookings.map((b) => {
                 const roomName = rooms.find((r) => r.id === b.room_id)?.name ?? b.room_id
                 const toLocalInput = (iso: string) => {
@@ -1362,22 +1360,22 @@ export function StudioCoordinatorWorkspace() {
                 )
               })}
               {bookings.length === 0 && <p className="py-4 text-center text-muted-foreground">Chưa có đặt phòng nào.</p>}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
 
         {/* 7. ANALYTICS TAB */}
         <TabsContent value="analytics" className="space-y-4">
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+          <section className="zp">
+            <div className="flex flex-row flex-wrap items-center justify-between gap-2">
               <div>
-                <CardTitle className="flex items-center gap-2 text-base">
+                <h3 className="flex items-center gap-2 text-base">
                   <BarChart3 className="h-4 w-4 text-blue-600" />
                   Phân tích công suất &amp; Nhu cầu phòng
-                </CardTitle>
-                <CardDescription>
+                </h3>
+                <p>
                   Hợp nhất khoảng chiếm dụng tránh đếm đôi. Chỉ tính GMV/giờ trên báo cáo đã xác nhận (metrics_confirmed); thiếu dữ liệu hiển thị “—”.
-                </CardDescription>
+                </p>
               </div>
               <div className="flex gap-1">
                 {([7, 14, 30] as const).map((d) => (
@@ -1386,8 +1384,8 @@ export function StudioCoordinatorWorkspace() {
                   </Button>
                 ))}
               </div>
-            </CardHeader>
-            <CardContent className="overflow-x-auto">
+            </div>
+            <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-600">
                   <tr>
@@ -1414,21 +1412,21 @@ export function StudioCoordinatorWorkspace() {
                   ))}
                 </tbody>
               </table>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
 
         {/* 8. HISTORY TAB */}
         <TabsContent value="history" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
+          <section className="zp">
+            <div>
+              <h3 className="flex items-center gap-2 text-base">
                 <History className="h-4 w-4 text-slate-600" />
                 Lịch sử thao tác Studio &amp; Hoàn tác lô
-              </CardTitle>
-              <CardDescription>Hoàn tác lô gần nhất kiểm tra lại version và xung đột hiện hành trước khi khôi phục.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2 text-xs">
+              </h3>
+              <p>Hoàn tác lô gần nhất kiểm tra lại version và xung đột hiện hành trước khi khôi phục.</p>
+            </div>
+            <div className="space-y-2 text-xs">
               {(data?.events ?? []).map((e) => (
                 <div key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded border p-2.5">
                   <div>
@@ -1473,21 +1471,21 @@ export function StudioCoordinatorWorkspace() {
                 <Link href="/audit" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Mở Nhật ký kiểm toán</Link>
                 <Link href="/notifications" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Mở Thông báo</Link>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
 
         {/* 9. CATALOG TAB */}
         <TabsContent value="catalog" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
+          <section className="zp">
+            <div>
+              <h3 className="flex items-center gap-2 text-base">
                 <Building2 className="h-4 w-4 text-blue-600" />
                 {editRoomId ? 'Cập nhật phòng Studio' : 'Thêm phòng Studio vào danh mục chung'}
-              </CardTitle>
-              <CardDescription>Quản trị phòng vật lý, phạm vi Brand, layout, thiết bị, giờ mở/đóng, buffer và chi phí/giờ.</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-3 md:grid-cols-4 text-xs">
+              </h3>
+              <p>Quản trị phòng vật lý, phạm vi Brand, layout, thiết bị, giờ mở/đóng, buffer và chi phí/giờ.</p>
+            </div>
+            <div className="grid gap-3 md:grid-cols-4 text-xs">
               <Input value={rmName} onChange={(e) => setRmName(e.target.value)} placeholder="Tên phòng (VD: Studio 01)…" />
               <Select value={rmBrandId} onValueChange={setRmBrandId} disabled={!isAdmin && rmBrandId === '__all__'}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
@@ -1546,11 +1544,11 @@ export function StudioCoordinatorWorkspace() {
                 </Button>
                 {editRoomId && <Button size="sm" variant="ghost" onClick={() => setEditRoomId(undefined)}>Hủy</Button>}
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
-          <Card>
-            <CardContent className="space-y-2 pt-4 text-xs">
+          <section className="zp">
+            <div className="space-y-2 pt-4 text-xs">
               {rooms.map((r) => (
                 <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded border p-2.5">
                   <div>
@@ -1582,8 +1580,8 @@ export function StudioCoordinatorWorkspace() {
                   </Button>
                 </div>
               ))}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
       </Tabs>
           </div>

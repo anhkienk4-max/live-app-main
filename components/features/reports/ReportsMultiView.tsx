@@ -7,7 +7,6 @@ import type { ReportCalendarEntry, ReportCalendarScale } from '@/lib/utils/repor
 import { reportQueueDisplayState } from '@/lib/utils/reportQueue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 
 const statusLabels: Record<ReturnType<typeof reportQueueDisplayState>, string> = {
   not_started: 'Chưa lập', draft: 'Draft', in_review: 'In Review', reopened: 'Reopened',
@@ -91,8 +90,8 @@ export function ReportCalendarGrid({ date, scale, entries, brands, platforms, on
       </span>
     </button>
   }
-  return <Card data-testid="reports-calendar" className="overflow-hidden">
-    <CardContent className="space-y-3 p-3 sm:p-4">
+  return <section data-testid="reports-calendar" className="zp overflow-hidden">
+    <div className="space-y-3 p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><p className="text-sm font-semibold">{scale === 'month' ? format(selected, 'MM/yyyy') : scale === 'week' ? days[0] + ' → ' + days[days.length-1] : date}</p>
           <p className="text-xs text-muted-foreground">Ca chưa có báo cáo vẫn xuất hiện nếu thuộc phạm vi được cấp quyền. Trạng thái báo cáo và xác nhận số liệu được hiển thị riêng.</p></div>
@@ -126,6 +125,6 @@ export function ReportCalendarGrid({ date, scale, entries, brands, platforms, on
             })}
           </div>
         </div>}
-    </CardContent>
-  </Card>
+    </div>
+  </section>
 }

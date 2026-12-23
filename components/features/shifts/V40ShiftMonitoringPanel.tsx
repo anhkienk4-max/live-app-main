@@ -6,7 +6,6 @@ import { getShiftRoleCapacities } from '@/lib/services/dataService'
 import { Brand, Platform, Shift, ShiftRegistration, User } from '@/lib/types/database.types'
 import { shiftSourceWarning } from '@/lib/utils/executionSource'
 import { getCurrentBusinessDate } from '@/lib/utils/shiftUtils'
-import { V40KpiCard, V40Panel, V40PillToggle } from '@/components/ui/v40/V40Primitives'
 import { V40OperationalTimeline, type V40TimelineShiftItem } from '@/components/ui/v40/V40OperationalTimeline'
 
 type MonitoringPanelTab = 'alerts' | 'timeline' | 'readiness'
@@ -166,16 +165,17 @@ export function V40ShiftMonitoringPanel({
           </button>
 
           {expanded && (
-            <V40PillToggle<MonitoringPanelTab>
-              size="xs"
-              value={panelTab}
-              onChange={setPanelTab}
-              options={[
+            <div className="seg flex-wrap">
+              {([
                 { id: 'alerts', label: en ? 'Alert center' : 'Trung tâm cảnh báo' },
                 { id: 'timeline', label: en ? 'Timeline' : 'Timeline ca trực' },
                 { id: 'readiness', label: en ? 'Readiness' : 'Đáp ứng định biên' },
-              ]}
-            />
+              ] as const).map(opt => (
+                <button key={opt.id} type="button" aria-pressed={panelTab === opt.id} onClick={() => setPanelTab(opt.id)} className={panelTab === opt.id ? 'sb active' : 'sb'}>
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           )}
         </div>
 
@@ -183,7 +183,7 @@ export function V40ShiftMonitoringPanel({
           <div className="border-t border-[#e2e8f0] bg-[#f8fafc] p-3.5">
             {panelTab === 'alerts' && (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <V40Panel title={en ? 'Urgent / Exceptions' : 'Khẩn cấp / Bất thường'} className="bg-white">
+                <section className="zp bg-white space-y-2"><h3 className="text-[13px] font-bold text-[#0f172a]">{en ? 'Urgent / Exceptions' : 'Khẩn cấp / Bất thường'}</h3>
                   {stats.pausedOrFlagged.length === 0 ? (
                     <p className="text-[12px] text-[#64748b]">{en ? 'No urgent alerts on this page.' : 'Không có ca bất thường trong trang hiện tại.'}</p>
                   ) : (
@@ -196,9 +196,9 @@ export function V40ShiftMonitoringPanel({
                       ))}
                     </div>
                   )}
-                </V40Panel>
+                </section>
 
-                <V40Panel title={en ? 'Missing Staff' : 'Thiếu nhân sự'} className="bg-white">
+                <section className="zp bg-white space-y-2"><h3 className="text-[13px] font-bold text-[#0f172a]">{en ? 'Missing Staff' : 'Thiếu nhân sự'}</h3>
                   {stats.gapRows.length === 0 ? (
                     <p className="text-[12px] text-[#64748b]">{en ? 'All active shifts on this page are staffed.' : 'Tất cả ca trong trang đủ định biên.'}</p>
                   ) : (
@@ -211,9 +211,9 @@ export function V40ShiftMonitoringPanel({
                       ))}
                     </div>
                   )}
-                </V40Panel>
+                </section>
 
-                <V40Panel title={en ? 'Missing Studio Room' : 'Chưa gán Studio'} className="bg-white">
+                <section className="zp bg-white space-y-2"><h3 className="text-[13px] font-bold text-[#0f172a]">{en ? 'Missing Studio Room' : 'Chưa gán Studio'}</h3>
                   {stats.noStudioRows.length === 0 ? (
                     <p className="text-[12px] text-[#64748b]">{en ? 'All shifts have a Studio assigned.' : 'Tất cả ca trong trang đã gán Studio.'}</p>
                   ) : (
@@ -226,7 +226,7 @@ export function V40ShiftMonitoringPanel({
                       ))}
                     </div>
                   )}
-                </V40Panel>
+                </section>
               </div>
             )}
 

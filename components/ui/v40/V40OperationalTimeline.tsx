@@ -2,7 +2,6 @@
 
 import * as React from 'react'
 import { BrandLogo } from '@/components/features/brands/BrandLogo'
-import { V40PillToggle } from './V40Primitives'
 import { cn } from '@/lib/utils'
 import type { Brand, Platform, Shift, User } from '@/lib/types/database.types'
 
@@ -120,32 +119,32 @@ export function V40OperationalTimeline({
             {items.length} ca
           </span>
         </div>
-        <V40PillToggle<'timeline' | 'list'>
-          size="xs"
-          testIdPrefix="timeline-view"
-          value={viewMode}
-          onChange={(v) => setViewMode(v)}
-          options={[
+        <div className="seg">
+          {([
             { id: 'timeline', label: 'Timeline' },
             { id: 'list', label: 'Danh sách' },
-          ]}
-        />
+          ] as const).map(opt => (
+            <button key={opt.id} type="button" aria-pressed={viewMode === opt.id} data-testid={`timeline-view-${opt.id}`} onClick={() => setViewMode(opt.id)} className={viewMode === opt.id ? 'sb active' : 'sb'}>
+              {opt.label}
+            </button>
+          ))}
+        </div>
       </header>
 
       <div className="border-b border-[#e2e8f0] bg-[#fbfdff] px-4 py-2 flex flex-wrap items-center justify-between gap-2">
         {allowGrouping ? (
-          <V40PillToggle<TimelineGrouping>
-            size="xs"
-            testIdPrefix="timeline-group"
-            value={grouping}
-            onChange={(v) => setGrouping(v)}
-            options={[
+          <div className="seg flex-wrap">
+            {([
               { id: 'brand', label: 'Thương hiệu' },
               { id: 'staff', label: 'Nhân sự' },
               { id: 'studio', label: 'Studio' },
               { id: 'platform', label: 'Nền tảng' },
-            ]}
-          />
+            ] as const).map(opt => (
+              <button key={opt.id} type="button" aria-pressed={grouping === opt.id} data-testid={`timeline-group-${opt.id}`} onClick={() => setGrouping(opt.id)} className={grouping === opt.id ? 'sb active' : 'sb'}>
+                {opt.label}
+              </button>
+            ))}
+          </div>
         ) : <span />}
 
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#475569]">

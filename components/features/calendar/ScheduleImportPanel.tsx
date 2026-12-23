@@ -36,7 +36,6 @@ import {
 } from '@/lib/utils/scheduleImportColumnMapping'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -948,20 +947,20 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
 
   if (userLoading || !currentUser) return <div className="py-12 text-center" data-route-readiness="pending">{t('loading')}</div>
   if (!hasPermission(currentUser, 'shifts.import')) {
-    return <Card data-route-readiness="ready"><CardContent className="py-12 text-center text-muted-foreground">{t('permissionDenied')}</CardContent></Card>
+    return <section className="zp" data-route-readiness="ready"><div className="py-12 text-center text-muted-foreground">{t('permissionDenied')}</div></section>
   }
 
   return (
     <div className="space-y-5" data-route-readiness="ready">
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="border-2 border-dashed border-slate-200 hover:border-slate-300 transition-colors bg-slate-50/40 shadow-none">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base text-slate-800">
+        <section className="zp border-2 border-dashed border-slate-200 hover:border-slate-300 transition-colors bg-slate-50/40 shadow-none">
+          <div className="pb-3">
+            <h3 className="flex items-center gap-2 text-base text-slate-800">
               <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
               {t('importInput')}: {t('importExcel')}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
+            </h3>
+          </div>
+          <div className="space-y-4">
             <div className="space-y-1">
               <p className="text-sm text-slate-600">{t('importFormatExcel')}</p>
               <p className="text-xs text-slate-500">{t('importDateTimeHelp')}</p>
@@ -989,17 +988,17 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
                 <option value="live_ai">Live AI</option>
               </select>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
-        <Card className="border shadow-sm">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base text-slate-800">
+        <section className="zp border shadow-sm">
+          <div className="pb-3">
+            <h3 className="flex items-center gap-2 text-base text-slate-800">
               <Link2 className="h-5 w-5 text-blue-600" />
               {t('importInput')}: {t('importGoogleSheets')}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
+            </h3>
+          </div>
+          <div className="space-y-4">
             <div className="space-y-1">
               <p className="text-sm text-slate-600">{t('importFormatGoogle')}. {t('googleSheetsHelp')}</p>
               <p className="text-xs text-slate-500">{t('importDateTimeHelp')}</p>
@@ -1010,8 +1009,8 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
                 {t('importGoogleSheets')}
               </Button>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       </div>
 
       {busy && <p className="text-sm font-medium text-blue-700" role="status" aria-live="polite" data-testid="schedule-import-processing">{t('importProcessing')}</p>}
@@ -1021,14 +1020,14 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
       )}
 
       {result && source && (
-        <Card>
-          <CardHeader>
+        <section className="zp">
+          <div>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div><CardTitle>{t('reviewBeforeImport')}</CardTitle><p className="mt-1 text-sm text-muted-foreground">{t('importSourceSelected')}: <span className="font-medium text-foreground">{source.name}</span></p><p className="mt-1 text-xs text-muted-foreground">{t('batchPreviewState')}</p></div>
+              <div><h3>{t('reviewBeforeImport')}</h3><p className="mt-1 text-sm text-muted-foreground">{t('importSourceSelected')}: <span className="font-medium text-foreground">{source.name}</span></p><p className="mt-1 text-xs text-muted-foreground">{t('batchPreviewState')}</p></div>
               {mappedPreviewCounts && <ImportSummary counts={mappedPreviewCounts} t={t} />}
             </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
+          </div>
+          <div className="space-y-4">
             <div className="rounded-md border border-blue-200 bg-blue-50/60 px-3 py-2 text-sm text-blue-900" role="status" data-testid="schedule-import-preview-state">{t('batchPreviewState')}</div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-1" aria-label={t('importOutcomeRows')}>
@@ -1791,8 +1790,8 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
               <Button variant="outline" onClick={() => setCancelOpen(true)}>{t('cancel')}</Button>
               <Button onClick={confirmImport} disabled={busy || hasPendingDrafts || hasAgencySourceConflict || importableCount === 0 || (source?.type === 'excel' && (sourceFileStatus !== 'saved' || !sourceFileId))} aria-label={t('confirmImport')}>{busy ? t('loading') : t('confirmImport')}</Button>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       )}
       {completedImport && completedCounts && <div ref={completedImportRef} tabIndex={-1} className="space-y-3">
         <ImportCompletionCard completed={completedImport} counts={completedCounts} t={t} language={language} />
@@ -2097,14 +2096,14 @@ function ImportCompletionCard({
   const mismatchRows = rec?.rowResults.filter(row => !row.readbackVerified && (row.readbackMismatches?.length ?? 0) > 0) ?? []
 
   return (
-    <Card data-testid="schedule-import-result" role="status" aria-live="polite" className={`overflow-hidden ${borderClass}`}>
-      <CardHeader className={`border-b ${headerClass} px-5 py-4`}>
-        <CardTitle className="flex flex-wrap items-center justify-between gap-2">
+    <section data-testid="schedule-import-result" role="status" aria-live="polite" className={`zp ${`overflow-hidden ${borderClass}`}`}>
+      <div className={`border-b ${headerClass} px-5 py-4`}>
+        <h3 className="flex flex-wrap items-center justify-between gap-2">
           <span>{titleText}</span>
           <Badge variant="outline" className="bg-background/80 shadow-sm border-slate-200 text-slate-800">{completed.source.name}</Badge>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-6 p-5">
+        </h3>
+      </div>
+      <div className="space-y-6 p-5">
         <ImportSummary counts={counts} t={t} persistedCount={persistedCount} />
 
         {rec && (
@@ -2317,8 +2316,8 @@ function ImportCompletionCard({
             )}
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   )
 }
 
@@ -2393,8 +2392,8 @@ export function ImportHistoryPanel() {
       </TabsList>
       <TabsContent value="imports">
         {history.length === 0
-          ? <Card><CardContent className="py-12 text-center text-muted-foreground">{t('noImportHistory')}</CardContent></Card>
-          : <Card className="border-0 shadow-sm"><CardContent className="p-0">
+          ? <section className="zp"><div className="py-12 text-center text-muted-foreground">{t('noImportHistory')}</div></section>
+          : <section className="zp border-0 shadow-sm"><div className="p-0">
               <div className="max-h-[600px] overflow-auto border rounded-t-xl">
                 <table className="w-full text-sm">
                   <thead className="sticky top-0 bg-slate-50/95 backdrop-blur-sm shadow-sm z-10">
@@ -2446,11 +2445,11 @@ export function ImportHistoryPanel() {
               <div className="border border-t-0 p-3 bg-slate-50/50 rounded-b-xl flex justify-between items-center">
                 <HistoryPagination page={importPage} pageSize={importPageSize} total={imports.total} onPageChange={setImportPage} onPageSizeChange={setImportPageSize} />
               </div>
-            </CardContent></Card>}
+            </div></section>}
       </TabsContent>
       <TabsContent value="changes">
-        <Card>
-          <CardContent className="space-y-4 pt-5">
+        <section className="zp">
+          <div className="space-y-4 pt-5">
             <div className="grid gap-2 md:grid-cols-3 xl:grid-cols-6">
               <Input type="date" value={filters.date} onChange={event => updateChangeFilter('date', event.target.value)} />
               <HistorySelect value={filters.actorIds} onChange={value => updateChangeFilter('actorIds', value)} allLabel={t('actor')} options={users.map(user => ({ id: user.id, name: user.full_name }))} />
@@ -2466,8 +2465,8 @@ export function ImportHistoryPanel() {
               </table>
             </div>
             <HistoryPagination page={changePage} pageSize={changePageSize} total={journal.total} onPageChange={setChangePage} onPageSizeChange={setChangePageSize} />
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       </TabsContent>
     </Tabs>
   )

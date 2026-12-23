@@ -5,7 +5,6 @@ import * as React from 'react'
 import { useRequestSequence } from '@/lib/hooks/useRequestSequence'
 import { useListPagination } from '@/lib/hooks/useListPagination'
 import { AlertTriangle, BarChart3, Columns3, Download, FileSpreadsheet, List, Plus, RotateCcw, Search } from 'lucide-react'
-import { V40KpiCard, V40PageHeader, V40Panel, V40PillToggle } from '@/components/ui/v40/V40Primitives'
 import { format } from 'date-fns'
 import {
   brandService,
@@ -29,7 +28,6 @@ import { ActionBar } from '@/components/ui/action-bar'
 import { buildSwapActions } from '@/lib/ui/action-priority'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter'
 import { useToast } from '@/components/ui/toast'
@@ -342,7 +340,13 @@ export function SwapRequestList() {
     )}
 
     {viewMode === 'stats' && (
-      <V40Panel title={copy('Thống kê tần suất PASS / Đổi ca', 'PASS & Swap Frequency Statistics')} subtitle={copy('Theo dõi số đơn và tỷ lệ duyệt trong phạm vi trang hiện tại', 'Tracks counts and approval outcomes in current page scope')} bodyClassName="p-0" data-testid="swaps-v40-stats">
+      <section className="zp p-0 overflow-hidden" data-testid="swaps-v40-stats">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e8f0] px-3.5 py-2.5">
+          <div>
+            <h3 className="text-[13.5px] font-bold text-[#0f172a]">{copy('Thống kê tần suất PASS / Đổi ca', 'PASS & Swap Frequency Statistics')}</h3>
+            <p className="text-[11.5px] text-[#64748b]">{copy('Theo dõi số đơn và tỷ lệ duyệt trong phạm vi trang hiện tại', 'Tracks counts and approval outcomes in current page scope')}</p>
+          </div>
+        </div>
         {(() => {
           const byUser = new Map<string, SwapRequest[]>()
           for (const s of visibleSwaps) {
@@ -392,11 +396,15 @@ export function SwapRequestList() {
             </div>
           )
         })()}
-      </V40Panel>
+      </section>
     )}
 
     {viewMode === 'alerts' && (
-      <V40Panel title={copy('Cảnh báo yêu cầu đang mở', 'Active Swap & PASS Deadline Alerts')} subtitle={copy('Các yêu cầu đang chờ phản hồi hoặc chờ duyệt cần xử lý sớm', 'Pending recipient or review items needing attention')} data-testid="swaps-v40-alerts">
+      <section className="zp space-y-3" data-testid="swaps-v40-alerts">
+        <div className="border-b border-[#e2e8f0] pb-2">
+          <h3 className="text-[13.5px] font-bold text-[#0f172a]">{copy('Cảnh báo yêu cầu đang mở', 'Active Swap & PASS Deadline Alerts')}</h3>
+          <p className="text-[11.5px] text-[#64748b]">{copy('Các yêu cầu đang chờ phản hồi hoặc chờ duyệt cần xử lý sớm', 'Pending recipient or review items needing attention')}</p>
+        </div>
         {(() => {
           const active = visibleSwaps.filter(s => s.status === 'pending' || s.status === 'accepted')
           if (!active.length) return <p className="py-6 text-center text-[13px] text-[#64748b]">{copy('Không có yêu cầu nào đang chờ xử lý trên trang này.', 'No active requests pending on this page.')}</p>
@@ -421,10 +429,10 @@ export function SwapRequestList() {
             </div>
           )
         })()}
-      </V40Panel>
+      </section>
     )}
 
-    <Card className={viewMode === 'list' ? 'overflow-hidden border-slate-200 shadow-none' : 'hidden'}><CardContent className="p-0"><div className="overflow-x-auto"><table className="w-full min-w-[980px] text-xs"><thead className="bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500"><tr>{[copy('Ca và yêu cầu','Shift & request'),copy('Người yêu cầu','Requester'),copy('Người nhận','Replacement'),copy('Vai trò / hình thức','Role / mode'),copy('Lý do','Reason'),t('status'),copy('Ngày tạo','Created'),t('actions')].map(label=><th key={label} className="px-3 py-2.5 font-semibold">{label}</th>)}</tr></thead><tbody>{filtered.length === 0 ? <tr><td colSpan={8} className="px-3 py-12 text-center text-sm text-muted-foreground">{t('noSwaps')}</td></tr> : visibleSwaps.map(swap => {
+    <section className={`zp ${viewMode === 'list' ? 'overflow-hidden border-slate-200 shadow-none' : 'hidden'}`}><div className="p-0"><div className="overflow-x-auto"><table className="w-full min-w-[980px] text-xs"><thead className="bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500"><tr>{[copy('Ca và yêu cầu','Shift & request'),copy('Người yêu cầu','Requester'),copy('Người nhận','Replacement'),copy('Vai trò / hình thức','Role / mode'),copy('Lý do','Reason'),t('status'),copy('Ngày tạo','Created'),t('actions')].map(label=><th key={label} className="px-3 py-2.5 font-semibold">{label}</th>)}</tr></thead><tbody>{filtered.length === 0 ? <tr><td colSpan={8} className="px-3 py-12 text-center text-sm text-muted-foreground">{t('noSwaps')}</td></tr> : visibleSwaps.map(swap => {
       const shift = shiftById.get(swap.shift_id)
       if (!shift) return null
       const actions = getSwapUiActions(swap, currentUser)
@@ -471,7 +479,7 @@ export function SwapRequestList() {
                     )}
                   /></td>
       </tr>
-    })}</tbody></table></div><HistoryPagination page={safePage} pageSize={pageSize} total={total} onPageChange={setPage} onPageSizeChange={setPageSize} /></CardContent></Card>
+    })}</tbody></table></div><HistoryPagination page={safePage} pageSize={pageSize} total={total} onPageChange={setPage} onPageSizeChange={setPageSize} /></div></section>
 
 
     {showForm && currentUser && <SwapRequestFormModal key={currentUser.id} open={showForm} onOpenChange={onFormOpenChange} brands={brands} platforms={platforms}

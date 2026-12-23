@@ -10,7 +10,6 @@ import { LiveOperationsConsole } from './LiveOperationsConsole'
 import { PageLoadError } from '@/components/ui/page-load-error'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { dashboardUpdateService, isStaffedRegistration, reportService } from '@/lib/services/dataService'
 import { format, parseISO } from 'date-fns'
 import { Clock, Camera, Plus, Upload, Trash2 } from 'lucide-react'
@@ -194,18 +193,18 @@ export function LiveSessionModal({
             {loading||identity!==loadedIdentity||loadedSnapshotKey!==snapshotKey ? (
               <div className="text-center py-12 text-gray-600">Loading updates...</div>
             ) : updates.length === 0 ? (
-              <Card className="p-12">
+              <section className="zp p-12">
                 <div className="text-center">
                   <Camera className="h-16 w-16 mx-auto mb-4 text-gray-400" />
                   <div className="text-lg font-medium text-gray-600">No Dashboard Updates Yet</div>
                   <div className="text-sm text-gray-500 mt-2">Các cập nhật sẽ xuất hiện sau khi nhân sự gửi dữ liệu.</div>
                 </div>
-              </Card>
+              </section>
             ) : (
               <div className="space-y-3">
                 {visibleUpdates.map((update, index) => (
-                  <Card key={update.id}>
-                    <CardContent className="p-3">
+                  <section className="zp" key={update.id}>
+                    <div className="p-3">
                       <div className="flex items-start justify-between mb-4">
                         <div>
                           <div className="font-semibold">Cập nhật trong phiên live #{(snapshotPage - 1) * snapshotPageSize + index + 1}</div>
@@ -230,15 +229,15 @@ export function LiveSessionModal({
                       {update.notes && (
                         <div className="text-sm bg-gray-50 p-3 rounded-lg">{update.notes}</div>
                       )}
-                    </CardContent>
-                  </Card>
+                    </div>
+                  </section>
                 ))}
                 <HistoryPagination page={safePage} pageSize={snapshotPageSize} total={snapshotTotal} onPageChange={setSnapshotPage} onPageSizeChange={size => { setSnapshotPageSize(size as PageSize); setSnapshotPage(1) }} />
               </div>
             )}
 </div>}
-          details={<div className="space-y-3">            <Card>
-              <CardContent className="p-3">
+          details={<div className="space-y-3">            <section className="zp">
+              <div className="p-3">
                 <div className="grid grid-cols-2 gap-6">
                   <div>
                     <div className="text-sm text-gray-600 mb-1">Brand</div>
@@ -268,11 +267,11 @@ export function LiveSessionModal({
                     <Badge variant={shift.status === 'live' ? 'destructive' : 'secondary'}>{statusLabel}</Badge>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
-            <Card>
-              <CardContent className="p-3">
+            <section className="zp">
+              <div className="p-3">
                 <div className="text-sm font-semibold mb-4">Team</div>
                 <div className="grid grid-cols-2 gap-6">
                   <div>
@@ -288,10 +287,10 @@ export function LiveSessionModal({
                     <div className="font-medium">{roleNames('technical')}</div>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 </div>}
-          timeline={<Card><CardContent className="space-y-3 pt-6">
+          timeline={<section className="zp"><div className="space-y-3 pt-6">
               {[
                 { id: `created-${shift.id}`, time: shift.created_at, label: t('shiftCreated') },
                 ...updates.map(update => ({ id: update.id, time: update.time, label: t('dashboardUpdateSubmitted') })),
@@ -302,7 +301,7 @@ export function LiveSessionModal({
                   <span className="text-xs text-muted-foreground">{format(new Date(item.time), 'dd/MM/yyyy HH:mm')}</span>
                 </div>
               ))}
-            <HistoryPagination page={safePage} pageSize={snapshotPageSize} total={snapshotTotal} onPageChange={setSnapshotPage} onPageSizeChange={size=>{setSnapshotPageSize(size as PageSize);setSnapshotPage(1)}} /></CardContent></Card>}
+            <HistoryPagination page={safePage} pageSize={snapshotPageSize} total={snapshotTotal} onPageChange={setSnapshotPage} onPageSizeChange={size=>{setSnapshotPageSize(size as PageSize);setSnapshotPage(1)}} /></div></section>}
         />)
   return (<>
     {inline ? consoleContent : <Dialog open={open} onOpenChange={onOpenChange}><DialogContent size="full" className="overflow-y-auto gap-0 p-0 bg-slate-50"><DialogTitle className="sr-only">{shift.title || getBrandName(shift.brand_id)} · {t('liveMonitor')}</DialogTitle>{consoleContent}</DialogContent></Dialog>}

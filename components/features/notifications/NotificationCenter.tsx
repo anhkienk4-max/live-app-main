@@ -2,7 +2,6 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import {
   Bell,
   X,
@@ -306,7 +305,7 @@ export function NotificationCenter() {
       )}
 
       {open && (
-        <Card className="absolute right-0 top-12 z-50 w-[100vw] sm:w-[420px] max-w-[100vw] overflow-hidden shadow-2xl rounded-xl border-border animate-in fade-in slide-in-from-top-2 duration-200">
+        <section className="zp absolute right-0 top-12 z-50 w-[100vw] sm:w-[420px] max-w-[100vw] overflow-hidden shadow-2xl rounded-xl border-border animate-in fade-in slide-in-from-top-2 duration-200">
           <div className="flex items-center justify-between border-b bg-muted/40 p-4">
             <div>
               <h3 className="font-semibold text-foreground">
@@ -387,7 +386,7 @@ export function NotificationCenter() {
               </div>
             )}
           </div>
-        </Card>
+        </section>
       )}
     </div>
   );

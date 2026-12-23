@@ -29,7 +29,6 @@ import { useToast } from '@/components/ui/toast'
 import { Badge } from '@/components/ui/badge'
 import { ShiftStatusBadge } from '@/components/domain/ShiftStatusBadge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ShiftRegistrationActions } from './ShiftRegistrationActions'
 import { resolveRegistrationCta } from '@/lib/utils/shiftRegistration'
@@ -224,8 +223,8 @@ export function DaySessionsDialog({
                     : t('registrationClosed')
 
             return (
-              <Card className="overflow-hidden" key={shift.id} style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id}>
-                <CardContent className="space-y-4 pt-5">
+              <section className="zp overflow-hidden" key={shift.id} style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id}>
+                <div className="space-y-4 pt-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0">
                       <h3 className="flex min-w-0 items-center gap-2 text-base font-semibold" title={shift.title}>
@@ -423,8 +422,8 @@ export function DaySessionsDialog({
                       ]}
                     />
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </section>
             )
           })}
           <HistoryPagination page={range.page} pageSize={pageSize} total={dayShifts.length} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1) }} />

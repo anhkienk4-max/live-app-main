@@ -8,7 +8,6 @@ import { useListPagination } from '@/lib/hooks/useListPagination'
 import { HistoryPagination } from '@/components/ui/history-pagination'
 import { format } from 'date-fns'
 import { AlertCircle, Radio, DollarSign, FileText, Filter, RotateCcw, TrendingUp, RefreshCw, WifiOff, Clock, User as UserIcon, Tv, BarChart3, Calendar } from 'lucide-react'
-import { V40Panel, V40PillToggle } from '@/components/ui/v40/V40Primitives'
 import { V40OperationalTimeline, type V40TimelineShiftItem } from '@/components/ui/v40/V40OperationalTimeline'
 import { getShiftRoleCapacities } from '@/lib/services/dataService'
 import { shiftService } from '@/lib/services/dataService'
@@ -539,32 +538,32 @@ export function LiveMonitoringDashboard() {
 
           {/* V40 View Mode & Status Focus Bar */}
           {filtered.length > 0 && (
-            <div className="v40-card flex flex-wrap items-center justify-between gap-2 p-2.5" data-testid="live-v40-mode-bar">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <V40PillToggle<'all' | 'live' | 'preparing' | 'paused' | 'completed'>
-                  size="xs"
-                  value={focusStatus}
-                  onChange={setFocusStatus}
-                  options={[
-                    { id: 'all', label: `Tất cả (${filtered.length})` },
-                    { id: 'live', label: `Đang live (${filtered.filter(s => s.status === 'live').length})` },
-                    { id: 'preparing', label: `Chuẩn bị (${filtered.filter(s => s.status === 'preparing').length})` },
-                    { id: 'paused', label: `Tạm dừng (${filtered.filter(s => s.status === 'paused').length})` },
-                    { id: 'completed', label: `Hoàn thành (${filtered.filter(s => s.status === 'completed').length})` },
-                  ]}
-                />
+            <div className="zp flex flex-wrap items-center justify-between gap-2 p-2.5" data-testid="live-v40-mode-bar">
+              <div className="seg flex-wrap">
+                {([
+                  { id: 'all', label: `Tất cả (${filtered.length})` },
+                  { id: 'live', label: `Đang live (${filtered.filter(s => s.status === 'live').length})` },
+                  { id: 'preparing', label: `Chuẩn bị (${filtered.filter(s => s.status === 'preparing').length})` },
+                  { id: 'paused', label: `Tạm dừng (${filtered.filter(s => s.status === 'paused').length})` },
+                  { id: 'completed', label: `Hoàn thành (${filtered.filter(s => s.status === 'completed').length})` },
+                ] as const).map(opt => (
+                  <button key={opt.id} type="button" aria-pressed={focusStatus === opt.id} data-testid={`v40-pill-${opt.id}`} onClick={() => setFocusStatus(opt.id)} className={focusStatus === opt.id ? 'sb active' : 'sb'}>
+                    {opt.label}
+                  </button>
+                ))}
               </div>
-              <V40PillToggle<'console' | 'timeline' | 'wall' | 'analysis'>
-                size="xs"
-                value={liveView}
-                onChange={setLiveView}
-                options={[
+              <div className="seg flex-wrap">
+                {([
                   { id: 'console', label: 'Bảng & Điều hành', icon: <Radio className="h-3.5 w-3.5" /> },
                   { id: 'timeline', label: 'Timeline 24h ICT', icon: <Calendar className="h-3.5 w-3.5" /> },
                   { id: 'wall', label: 'Bảng TV', icon: <Tv className="h-3.5 w-3.5" /> },
                   { id: 'analysis', label: 'Phân tích phiên', icon: <BarChart3 className="h-3.5 w-3.5" /> },
-                ]}
-              />
+                ] as const).map(opt => (
+                  <button key={opt.id} type="button" aria-pressed={liveView === opt.id} data-testid={`v40-pill-${opt.id}`} onClick={() => setLiveView(opt.id)} className={liveView === opt.id ? 'sb active inline-flex items-center gap-1' : 'sb inline-flex items-center gap-1'}>
+                    {opt.icon}{opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
@@ -577,19 +576,20 @@ export function LiveMonitoringDashboard() {
           )}
 
           {liveView === 'wall' && filtered.length > 0 && (
-            <V40Panel
-              title={`Bảng TV điều hành (${wallShifts.length}/${viewFiltered.length} phiên)`}
-              subtitle="Ghim phiên trọng tâm hoặc bấm mở bảng điều khiển chi tiết. Không tự giả lập luồng video khi chưa gắn nguồn."
-              rightSlot={
-                <V40PillToggle<string>
-                  size="xs"
-                  value={String(wallCells)}
-                  onChange={(v) => setWallCells(Number(v) as 2 | 4 | 6)}
-                  options={[{ id: '2', label: '2 ô' }, { id: '4', label: '4 ô' }, { id: '6', label: '6 ô' }]}
-                />
-              }
-              data-testid="live-v40-tv-wall"
-            >
+            <section className="zp space-y-3" data-testid="live-v40-tv-wall">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e8f0] pb-2.5">
+                <div>
+                  <h3 className="text-[13.5px] font-bold text-[#0f172a]">{(`Bảng TV điều hành (${wallShifts.length}/${viewFiltered.length} phiên)`)}</h3>
+                  <p className="text-[11.5px] text-[#64748b]">Ghim phiên trọng tâm hoặc bấm mở bảng điều khiển chi tiết. Không tự giả lập luồng video khi chưa gắn nguồn.</p>
+                </div>
+                <div className="seg">
+                  {[{ id: '2', label: '2 ô' }, { id: '4', label: '4 ô' }, { id: '6', label: '6 ô' }].map(opt => (
+                    <button key={opt.id} type="button" aria-pressed={String(wallCells) === opt.id} onClick={() => setWallCells(Number(opt.id) as 2 | 4 | 6)} className={String(wallCells) === opt.id ? 'sb active' : 'sb'}>
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className={`grid grid-cols-1 gap-3 ${wallCells === 2 ? 'md:grid-cols-2' : wallCells === 6 ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
                 {wallShifts.map(shift => {
                   const brand = brands.find(b => b.id === shift.brand_id)
@@ -631,11 +631,15 @@ export function LiveMonitoringDashboard() {
                   )
                 })}
               </div>
-            </V40Panel>
+            </section>
           )}
 
           {liveView === 'analysis' && filtered.length > 0 && (
-            <V40Panel title="Phân tích nhanh các phiên live trên trang" subtitle="Tổng hợp chỉ số cập nhật gần nhất theo phiên (hiển thị — nếu chưa có mốc)." bodyClassName="p-0" data-testid="live-v40-analysis">
+            <section className="zp p-0 overflow-hidden" data-testid="live-v40-analysis">
+              <div className="border-b border-[#e2e8f0] px-3.5 py-2.5">
+                <h3 className="text-[13.5px] font-bold text-[#0f172a]">Phân tích nhanh các phiên live trên trang</h3>
+                <p className="text-[11.5px] text-[#64748b]">Tổng hợp chỉ số cập nhật gần nhất theo phiên (hiển thị — nếu chưa có mốc).</p>
+              </div>
               <div className="v40-table-scroll">
                 <table className="v40-table w-full text-left border-collapse">
                   <thead className="border-b border-[#e2e8f0] text-[11.5px] font-semibold text-[#475569]">
@@ -665,7 +669,7 @@ export function LiveMonitoringDashboard() {
                   </tbody>
                 </table>
               </div>
-            </V40Panel>
+            </section>
           )}
 
           {/* 4. Session Selector Cards */}

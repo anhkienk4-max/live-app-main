@@ -1,7 +1,6 @@
 'use client'
 
 import * as React from 'react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Clock, User, Calendar, FileText, RefreshCw, CheckCircle, XCircle, Edit } from 'lucide-react'
 import { format } from 'date-fns'
 
@@ -132,22 +131,22 @@ export function ActivityTimeline({ entityId }: ActivityTimelineProps) {
 
   if (events.length === 0) {
     return (
-      <Card className="p-8">
+      <section className="zp p-8">
         <div className="text-center">
           <Clock className="h-12 w-12 mx-auto mb-3 text-gray-400" />
           <div className="text-gray-600">No activity recorded yet</div>
         </div>
-      </Card>
+      </section>
     )
   }
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Activity Timeline</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <section className="zp">
+        <div>
+          <h3 className="text-lg">Activity Timeline</h3>
+        </div>
+        <div>
           <div className="relative">
             {/* Timeline line */}
             <div className="absolute left-6 top-0 bottom-0 w-0.5 bg-gray-200"></div>
@@ -191,8 +190,8 @@ export function ActivityTimeline({ entityId }: ActivityTimelineProps) {
               ))}
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </div>
   )
 }

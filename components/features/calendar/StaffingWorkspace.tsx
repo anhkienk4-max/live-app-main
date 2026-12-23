@@ -10,7 +10,6 @@ import { useListPagination } from '@/lib/hooks/useListPagination'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { useShiftChangeRefresh } from '@/lib/hooks/useShiftChangeRefresh'
 import { AlertTriangle, Calendar, Download, Eye, Filter, LayoutGrid, RefreshCw, Search, Table as TableIcon, Users, UserCheck, X } from 'lucide-react'
-import { V40KpiCard, V40Panel } from '@/components/ui/v40/V40Primitives'
 import { BulkStaffingApprovalDialog } from './BulkStaffingApprovalDialog'
 import { safeSpreadsheetValue } from '@/lib/utils/calendarExport'
 import { withReturnTo } from '@/lib/utils/returnContext'
@@ -774,7 +773,7 @@ export function StaffingWorkspace() {
             </div>
           ) : viewMode === 'alerts' ? (
             <div className="p-3.5 space-y-2.5" data-testid="staffing-v40-alerts">
-              <V40Panel title="Cảnh báo thiếu nhân sự & đăng ký chờ duyệt" className="bg-white">
+              <section className="zp bg-white space-y-2.5"><h3 className="text-[13.5px] font-bold text-[#0f172a]">Cảnh báo thiếu nhân sự &amp; đăng ký chờ duyệt</h3>
                 {(() => {
                   const urgent = visible.filter(s => {
                     const caps = getShiftRoleCapacities(s, data.registrations)
@@ -806,7 +805,7 @@ export function StaffingWorkspace() {
                     </div>
                   )
                 })()}
-              </V40Panel>
+              </section>
             </div>
           ) : viewMode === 'table' ? (
             <div className="overflow-x-auto">

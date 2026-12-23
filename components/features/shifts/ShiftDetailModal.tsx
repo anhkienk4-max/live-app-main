@@ -40,7 +40,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -207,8 +206,8 @@ export function ImportedStaffIdentityMapping({
   if (matches.length === 0) return null
 
   return (
-    <Card data-testid="shift-imported-staff-identity-mapping">
-      <CardContent className="space-y-3 pt-5">
+    <section className="zp" data-testid="shift-imported-staff-identity-mapping">
+      <div className="space-y-3 pt-5">
         <div>
           <h4 className="font-semibold">{t('staffIdentityMapping')}</h4>
           <p className="mt-1 text-xs text-muted-foreground">{t('staffIdentityMappingHelp')}</p>
@@ -306,8 +305,8 @@ export function ImportedStaffIdentityMapping({
             )
           })}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   )
 }
 
@@ -1582,7 +1581,7 @@ export function ShiftDetailModal({
                     {staffingLoading ? (
                       <div className="space-y-3" data-testid="staffing-skeleton">
                         {Array.from({ length: 3 }).map((_, index) => (
-                          <Card key={index}><CardContent className="space-y-2 pt-5"><Skeleton className="h-4 w-24" /><Skeleton className="h-8 w-full" /></CardContent></Card>
+                          <section className="zp" key={index}><div className="space-y-2 pt-5"><Skeleton className="h-4 w-24" /><Skeleton className="h-8 w-full" /></div></section>
                         ))}
                       </div>
                     ) : staffingError ? (
@@ -1665,7 +1664,7 @@ export function ShiftDetailModal({
                       </div>
                     )}
                     {canRequestSwap && myRegistration && (
-                      <Card><CardContent className="pt-5 flex justify-end"><Button variant="outline" data-testid="initiate-swap-btn" onClick={() => setShowSwapDialog(true)}>Đổi ca</Button></CardContent></Card>
+                      <section className="zp"><div className="pt-5 flex justify-end"><Button variant="outline" data-testid="initiate-swap-btn" onClick={() => setShowSwapDialog(true)}>Đổi ca</Button></div></section>
                     )}
                     {canRequestSwap && myRegistration && (
                       <SwapRequestDialog open={showSwapDialog} onOpenChange={setShowSwapDialog} sourceShift={shift} sourceRegistration={myRegistration} shifts={allShifts || []} users={users} currentUser={currentUser!} onSuccess={loadStaffing} />
@@ -1699,8 +1698,8 @@ export function ShiftDetailModal({
                     />
 
                     {canAssignStaff && currentUser ? (
-                      <Card>
-                        <CardContent className="pt-5">
+                      <section className="zp">
+                        <div className="pt-5">
                           <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-end">
                             <label className="min-w-40 flex-1 text-xs font-medium">
                               {t('role')}
@@ -1720,8 +1719,8 @@ export function ShiftDetailModal({
                               <UserPlus className="mr-2 h-4 w-4" />{t('assignStaff')}
                             </Button>
                           </div>
-                        </CardContent>
-                      </Card>
+                        </div>
+                      </section>
                     ) : null}
 
                     {/* Registrations List */}
