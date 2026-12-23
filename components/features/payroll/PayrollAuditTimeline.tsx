@@ -15,7 +15,6 @@ import {
   Clock,
   Key,
 } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { formatCurrency } from '@/lib/utils/currency'
 import type { PayrollAudit } from '@/lib/services/workforceService'
@@ -66,24 +65,24 @@ export function PayrollAuditTimeline({ audit }: PayrollAuditTimelineProps) {
   const range = pageRange(sortedAudit.length, pagination.page, pagination.pageSize)
   const pageRows = sortedAudit.slice((range.page - 1) * pagination.pageSize, range.page * pagination.pageSize)
   return (
-    <Card className="border-slate-200 bg-white shadow-sm">
-      <CardHeader className="border-b border-slate-100 pb-4">
+    <section className="zp border-slate-200 bg-white shadow-sm">
+      <div className="border-b border-slate-100 pb-4">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex h-7 w-7 items-center justify-center rounded-md bg-blue-50 text-blue-600">
             <History className="h-4 w-4" />
           </div>
           <div>
-            <CardTitle className="text-base font-bold text-slate-900">
+            <h3 className="text-base font-bold text-slate-900">
               Nhật ký kiểm toán & Lịch sử phê duyệt
-            </CardTitle>
+            </h3>
             <p className="mt-0.5 text-xs text-slate-500">
               Ghi nhận toàn bộ thao tác, tài khoản thực hiện, lý do và giá trị trước/sau bất biến.
             </p>
           </div>
         </div>
-      </CardHeader>
+      </div>
 
-      <CardContent className="p-4">
+      <div className="p-4">
         {sortedAudit.length === 0 ? (
           <div className="py-8 text-center text-xs text-slate-500">
             Chưa có lịch sử kiểm toán nào được ghi nhận cho chu kỳ này.
@@ -188,7 +187,7 @@ export function PayrollAuditTimeline({ audit }: PayrollAuditTimelineProps) {
         )}
 
         <HistoryPagination page={range.page} pageSize={pagination.pageSize} total={sortedAudit.length} onPageChange={pagination.setPage} onPageSizeChange={pagination.setPageSize} />
-</CardContent>
-    </Card>
+</div>
+    </section>
   )
 }

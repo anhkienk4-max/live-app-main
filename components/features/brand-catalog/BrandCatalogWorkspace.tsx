@@ -27,7 +27,6 @@ import { resolveSystemPermission } from '@/lib/permissions'
 import { useTranslation } from '@/lib/i18n'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { PageLoadError } from '@/components/ui/page-load-error'
 import { ContentSkeleton } from '@/components/ui/content-skeleton'
@@ -511,7 +510,7 @@ export function BrandCatalogWorkspace() {
   }
 
   return (
-    <section className="mx-auto max-w-7xl space-y-5 p-4 md:p-6" data-testid="brand-catalog" aria-label="Danh mục sản phẩm và SKU">
+    <section className="z cat30 space-y-4" data-testid="brand-catalog" aria-label="Danh mục sản phẩm và SKU">
       {/* Context Path & Brand Selector Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-3 text-xs text-muted-foreground">
         <div className="flex items-center gap-2">
@@ -590,59 +589,43 @@ export function BrandCatalogWorkspace() {
         </div>
       </header>
 
-      {/* 4 Modern KPI Cards with REAL calculated counts */}
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card className="border border-border/80 shadow-xs">
-          <CardContent className="p-3.5 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              <span>Tổng sản phẩm hoạt động</span>
-              <Package className="h-4 w-4 text-blue-600" />
-            </div>
-            <div className="text-2xl font-black text-foreground">{totalActiveProducts}</div>
-            <p className="text-[11px] font-medium text-emerald-600">
-              {totalActiveProducts} / {totalProducts} sản phẩm hoạt động
-            </p>
-          </CardContent>
-        </Card>
+      {/* 4 V40 KPI Cards with REAL calculated counts */}
+      <section className="zkpis catKpi30 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="zk">
+          <div className="flex items-center justify-between">
+            <span>Tổng sản phẩm hoạt động</span>
+            <Package className="h-4 w-4 text-blue-600" />
+          </div>
+          <strong>{totalActiveProducts}</strong>
+          <small>{totalActiveProducts} / {totalProducts} sản phẩm hoạt động</small>
+        </div>
 
-        <Card className="border border-border/80 shadow-xs">
-          <CardContent className="p-3.5 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              <span>Biến thể SKU đã mapping</span>
-              <Check className="h-4 w-4 text-emerald-600" />
-            </div>
-            <div className="text-2xl font-black text-foreground">{mappedSkus} / {totalSkus}</div>
-            <p className="text-[11px] font-medium text-emerald-600">
-              {mappingPercentage}% khớp mã sàn TMĐT
-            </p>
-          </CardContent>
-        </Card>
+        <div className="zk">
+          <div className="flex items-center justify-between">
+            <span>Biến thể SKU đã mapping</span>
+            <Check className="h-4 w-4 text-emerald-600" />
+          </div>
+          <strong>{mappedSkus} / {totalSkus}</strong>
+          <small>{mappingPercentage}% khớp mã sàn TMĐT</small>
+        </div>
 
-        <Card className="border border-border/80 shadow-xs">
-          <CardContent className="p-3.5 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              <span>Chiến dịch livestream áp dụng</span>
-              <Radio className="h-4 w-4 text-amber-500" />
-            </div>
-            <div className="text-2xl font-black text-foreground">{activeCampaignsCount} Chiến Dịch</div>
-            <p className="truncate text-[11px] font-medium text-muted-foreground" title={activeCampaignsSummary}>
-              {activeCampaignsSummary}
-            </p>
-          </CardContent>
-        </Card>
+        <div className="zk">
+          <div className="flex items-center justify-between">
+            <span>Chiến dịch livestream áp dụng</span>
+            <Radio className="h-4 w-4 text-amber-500" />
+          </div>
+          <strong>{activeCampaignsCount} Chiến Dịch</strong>
+          <small className="truncate" title={activeCampaignsSummary}>{activeCampaignsSummary}</small>
+        </div>
 
-        <Card className="border border-border/80 shadow-xs">
-          <CardContent className="p-3.5 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              <span>Tỷ lệ có ảnh / Key Visual</span>
-              <ImageIcon className="h-4 w-4 text-blue-500" />
-            </div>
-            <div className="text-2xl font-black text-foreground">{standardizedPercentage}%</div>
-            <p className="text-[11px] font-medium text-blue-600">
-              {productsWithMedia} / {totalProducts} sản phẩm có tài nguyên hình ảnh
-            </p>
-          </CardContent>
-        </Card>
+        <div className="zk">
+          <div className="flex items-center justify-between">
+            <span>Tỷ lệ có ảnh / Key Visual</span>
+            <ImageIcon className="h-4 w-4 text-blue-500" />
+          </div>
+          <strong>{standardizedPercentage}%</strong>
+          <small>{productsWithMedia} / {totalProducts} sản phẩm có tài nguyên hình ảnh</small>
+        </div>
       </section>
 
       {/* Control Bar: Search, Filters & View Toggle */}
@@ -836,15 +819,13 @@ export function BrandCatalogWorkspace() {
           <p className="text-sm font-medium text-muted-foreground">Đang tải danh mục sản phẩm và SKU...</p>
         </div>
       ) : !brands.length ? (
-        <Card>
-          <CardContent className="pt-6 text-center space-y-2">
-            <AlertCircle className="mx-auto h-8 w-8 text-muted-foreground" />
-            <h2 className="font-semibold text-lg">Chưa được cấp quyền xem thương hiệu</h2>
-            <p className="text-sm text-muted-foreground">
-              Vui lòng liên hệ Admin để được phân quyền xem dữ liệu Brand tương ứng.
-            </p>
-          </CardContent>
-        </Card>
+        <div className="zp py-6 text-center space-y-2">
+          <AlertCircle className="mx-auto h-8 w-8 text-muted-foreground" />
+          <h2 className="font-semibold text-lg">Chưa được cấp quyền xem thương hiệu</h2>
+          <p className="text-sm text-muted-foreground">
+            Vui lòng liên hệ Admin để được phân quyền xem dữ liệu Brand tương ứng.
+          </p>
+        </div>
       ) : workspaceView === 'visuals' ? (
         <VisualAssetManager
           brands={brands.filter(brand => !brandId || brand.id === brandId)}
@@ -1053,11 +1034,11 @@ export function BrandCatalogWorkspace() {
           {/* Right Column: Sticky Product Detail Inspector (Matches approved candidate) */}
           <aside className="sticky top-20 min-w-0 space-y-4">
             {productId === 'new' && isAdmin && (
-              <Card className="border-primary/40 shadow-sm">
-                <CardHeader className="pb-3 bg-slate-900 text-white rounded-t-xl p-4">
-                  <CardTitle className="text-sm font-bold">Tạo sản phẩm mới</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3 p-4">
+              <section className="zp border-primary/40 shadow-sm">
+                <div className="pb-3 bg-slate-900 text-white rounded-t-xl p-4">
+                  <h3 className="text-sm font-bold">Tạo sản phẩm mới</h3>
+                </div>
+                <div className="space-y-3 p-4">
                   <div className="grid gap-2">
                     <Input
                       aria-label="Product code"
@@ -1123,8 +1104,8 @@ export function BrandCatalogWorkspace() {
                       Lưu sản phẩm
                     </Button>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </section>
             )}
 
             {!selectedProduct && productId !== 'new' && (
@@ -1552,11 +1533,11 @@ export function BrandCatalogWorkspace() {
 
                   {/* Forms for Editing Product / New SKU */}
                   {isAdmin && editingProduct && (
-                    <Card className="border-amber-300 bg-amber-50/20">
-                      <CardHeader className="pb-2">
-                        <CardTitle className="text-xs font-bold">Chỉnh sửa sản phẩm</CardTitle>
-                      </CardHeader>
-                      <CardContent className="space-y-2 text-xs">
+                    <section className="zp border-amber-300 bg-amber-50/20">
+                      <div className="pb-2">
+                        <h3 className="text-xs font-bold">Chỉnh sửa sản phẩm</h3>
+                      </div>
+                      <div className="space-y-2 text-xs">
                         <Input
                           aria-label="Edit product code"
                           value={form.product_code}
@@ -1614,17 +1595,17 @@ export function BrandCatalogWorkspace() {
                             Lưu thay đổi
                           </Button>
                         </div>
-                      </CardContent>
-                    </Card>
+                      </div>
+                    </section>
                   )}
 
                   {/* New SKU Form */}
                   {skuId === 'new' && isAdmin && (
-                    <Card className="border-blue-300 bg-blue-50/20">
-                      <CardHeader className="pb-2">
-                        <CardTitle className="text-xs font-bold">Thêm biến thể SKU mới</CardTitle>
-                      </CardHeader>
-                      <CardContent className="space-y-2 text-xs">
+                    <section className="zp border-blue-300 bg-blue-50/20">
+                      <div className="pb-2">
+                        <h3 className="text-xs font-bold">Thêm biến thể SKU mới</h3>
+                      </div>
+                      <div className="space-y-2 text-xs">
                         <Input
                           aria-label="SKU code"
                           placeholder="Mã SKU (VD: SKU-SP001-50ML)"
@@ -1655,8 +1636,8 @@ export function BrandCatalogWorkspace() {
                             Lưu SKU
                           </Button>
                         </div>
-                      </CardContent>
-                    </Card>
+                      </div>
+                    </section>
                   )}
 
                   {activeInspectorTab === 'gallery' && (
@@ -1715,14 +1696,14 @@ export function BrandCatalogWorkspace() {
       {/* Admin: Brand Read Access Scopes & Audit Events */}
       {isAdmin && catalog && (
         <div className="space-y-6 pt-6 border-t border-border">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base font-semibold">Phân quyền xem Brand cho nhân sự</CardTitle>
+          <section className="zp">
+            <div className="pb-3">
+              <h3 className="text-base font-semibold">Phân quyền xem Brand cho nhân sự</h3>
               <p className="text-xs text-muted-foreground">
                 Leader và Member chỉ xem được catalog của các Brand được phân quyền cụ thể.
               </p>
-            </CardHeader>
-            <CardContent className="space-y-3">
+            </div>
+            <div className="space-y-3">
               <div className="flex flex-wrap gap-2">
                 <select
                   aria-label="Account to grant brand access"
@@ -1788,16 +1769,16 @@ export function BrandCatalogWorkspace() {
                     </div>
                   ))}
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
           {/* Scheme and Knowledge Creation */}
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-semibold">Tạo cơ chế chiến dịch (Scheme)</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2 text-xs">
+            <section className="zp">
+              <div className="pb-2">
+                <h3 className="text-sm font-semibold">Tạo cơ chế chiến dịch (Scheme)</h3>
+              </div>
+              <div className="space-y-2 text-xs">
                 <Input
                   aria-label="Scheme name"
                   placeholder="Tên cơ chế"
@@ -1834,14 +1815,14 @@ export function BrandCatalogWorkspace() {
                     Lưu cơ chế bản nháp
                   </Button>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-semibold">Đề xuất kiến thức Marketing sản phẩm</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2 text-xs">
+            <section className="zp">
+              <div className="pb-2">
+                <h3 className="text-sm font-semibold">Đề xuất kiến thức Marketing sản phẩm</h3>
+              </div>
+              <div className="space-y-2 text-xs">
                 <Input
                   aria-label="Knowledge content"
                   placeholder="Nội dung tính năng / công dụng"
@@ -1871,16 +1852,16 @@ export function BrandCatalogWorkspace() {
                     Gửi duyệt kiến thức
                   </Button>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </section>
           </div>
 
           {/* Catalog Audit Events */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base font-semibold">Lịch sử thay đổi (Audit log)</CardTitle>
-            </CardHeader>
-            <CardContent>
+          <section className="zp">
+            <div className="pb-3">
+              <h3 className="text-base font-semibold">Lịch sử thay đổi (Audit log)</h3>
+            </div>
+            <div>
               {catalog.auditEvents.length ? (
                 <div className="divide-y divide-border/40 text-xs">
                   {catalog.auditEvents.slice(0, 20).map(event => (
@@ -1898,8 +1879,8 @@ export function BrandCatalogWorkspace() {
               ) : (
                 <p className="text-xs text-muted-foreground">Chưa có bản ghi thay đổi nào trong danh mục.</p>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </div>
       )}
     </section>
@@ -2014,9 +1995,9 @@ function VisualAssetManager({ brands, products, campaigns, catalog, isAdmin, onO
     </header>
 
     <div className="grid gap-4 xl:grid-cols-2">
-      <Card>
-        <CardHeader className="pb-3"><CardTitle className="text-base">Logo thương hiệu</CardTitle><p className="text-xs text-muted-foreground">Logo URL lấy từ hồ sơ Brand; quyền sửa vẫn thuộc màn hình Brand hiện có.</p></CardHeader>
-        <CardContent className="space-y-3">
+      <section className="zp">
+        <div className="pb-3"><h3 className="text-base">Logo thương hiệu</h3><p className="text-xs text-muted-foreground">Logo URL lấy từ hồ sơ Brand; quyền sửa vẫn thuộc màn hình Brand hiện có.</p></div>
+        <div className="space-y-3">
           {brandsWithLogo.length ? brandsWithLogo.map(brand => <div key={brand.id} className="flex min-w-0 items-center gap-3 rounded-lg border p-3">
             <BrandLogo brandId={brand.id} brandName={brand.name} logoUrl={brand.logo_url} size={48} />
             <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{brand.name}</p><p className="truncate text-xs text-muted-foreground">{isSafeAssetUrl(brand.logo_url) ? brand.logo_url : 'URL logo không hợp lệ hoặc chưa có'}</p></div>
@@ -2024,12 +2005,12 @@ function VisualAssetManager({ brands, products, campaigns, catalog, isAdmin, onO
           </div>) : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Chưa có logo URL đã lưu cho Brand trong phạm vi này.</p>}
           <p className="text-xs text-muted-foreground">Avatar riêng và lịch sử phiên bản logo không có trong hợp đồng hiện tại.</p>
           <Button nativeButton={false} render={<Link href="/brands" />} variant="outline" size="sm">Mở quản lý Brand</Button>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader className="pb-3"><CardTitle className="text-base">Product thumbnail &amp; gallery</CardTitle><p className="text-xs text-muted-foreground">Liên kết sản phẩm hiện có: {isAdmin ? visibleAssetLinks.length : 'chưa thể xác nhận quyền đọc media'}.</p></CardHeader>
-        <CardContent className="space-y-3">
+      <section className="zp">
+        <div className="pb-3"><h3 className="text-base">Product thumbnail &amp; gallery</h3><p className="text-xs text-muted-foreground">Liên kết sản phẩm hiện có: {isAdmin ? visibleAssetLinks.length : 'chưa thể xác nhận quyền đọc media'}.</p></div>
+        <div className="space-y-3">
           {!isAdmin ? <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Metadata tài nguyên được ẩn cho đến khi API trả quyền đọc media theo từng người dùng.</p> : products.length ? products.map(product => {
             const links = visibleAssetLinks.filter(link => link.product_id === product.id)
             return <div key={product.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
@@ -2038,21 +2019,21 @@ function VisualAssetManager({ brands, products, campaigns, catalog, isAdmin, onO
             </div>
           }) : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Không có sản phẩm trong phạm vi lọc hiện tại.</p>}
           <p className="text-xs text-muted-foreground">SKU-level links không được trả về trong response hiện tại. Không có ảnh preview nếu chưa có API media được cấp quyền.</p>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader className="pb-3"><CardTitle className="text-base">Campaign KV &amp; banner</CardTitle></CardHeader>
-        <CardContent className="space-y-2">
+      <section className="zp">
+        <div className="pb-3"><h3 className="text-base">Campaign KV &amp; banner</h3></div>
+        <div className="space-y-2">
           {campaigns.length ? campaigns.map(campaign => <div key={campaign.id} className="flex min-w-0 justify-between gap-3 rounded-lg border p-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{campaign.name}</p><p className="text-xs text-muted-foreground">{campaign.status} · {campaign.start_date} – {campaign.end_date}</p></div><Badge variant="outline">Liên kết KV chưa có trong response</Badge></div>) : <p className="text-sm text-muted-foreground">Không có chiến dịch trong phạm vi hiện tại.</p>}
           <p className="text-xs text-muted-foreground">API đọc hiện tại không trả về resource links của campaign; không thể xác nhận campaign đã có hoặc chưa có KV.</p>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader className="pb-3"><CardTitle className="text-base">App-wide banner &amp; slot history</CardTitle></CardHeader>
-        <CardContent className="space-y-3"><p className="text-sm text-muted-foreground">C9 chưa có hợp đồng cho banner toàn ứng dụng, quyền slot, cấu hình slot hoặc lịch sử phiên bản.</p><Button variant="outline" size="sm" disabled title="Cần C9 slot configuration API">Cấu hình slot (chưa khả dụng)</Button></CardContent>
-      </Card>
+      <section className="zp">
+        <div className="pb-3"><h3 className="text-base">App-wide banner &amp; slot history</h3></div>
+        <div className="space-y-3"><p className="text-sm text-muted-foreground">C9 chưa có hợp đồng cho banner toàn ứng dụng, quyền slot, cấu hình slot hoặc lịch sử phiên bản.</p><Button variant="outline" size="sm" disabled title="Cần C9 slot configuration API">Cấu hình slot (chưa khả dụng)</Button></div>
+      </section>
     </div>
   </section>
 }

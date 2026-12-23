@@ -16,7 +16,6 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Column, DataTable } from '@/components/ui/data-table'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -242,8 +241,8 @@ export function StaffList() {
   }
 
   return <>
-    <div className="v40-card mb-3 flex min-w-0 flex-col gap-3 p-3.5 xl:flex-row xl:items-center xl:justify-between">
-      <div className="min-w-0"><h1 className="text-[20px] font-bold tracking-tight text-[#0f172a]">{t('staffManagement')}</h1><p className="mt-0.5 text-[12.5px] text-[#64748b]">{t('staffManagementSubtitle')}</p></div>
+    <div className="zhead mb-3 flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+      <div className="min-w-0"><h1>{t('staffManagement')}</h1><p className="mt-0.5 text-xs text-[#64748b]">{t('staffManagementSubtitle')}</p></div>
       {canManage && <div className="grid w-full grid-cols-2 gap-2 xl:flex xl:w-auto">
         <Button className="h-auto min-h-10 w-full whitespace-normal px-3 py-1.5 text-[12.5px] leading-snug xl:w-auto" variant="outline" onClick={() => setShowArchived(value => !value)} data-testid="toggle-archived-staff"><Archive className="mr-2 h-4 w-4" />{t(showArchived ? 'active' : 'archivedRecords')}</Button>
         {!showArchived && <Button className="h-auto min-h-10 w-full whitespace-normal px-3 py-1.5 text-[12.5px] leading-snug xl:w-auto" onClick={() => { setSelectedStaff(null); setIsFormOpen(true) }} data-testid="add-staff-btn"><UserPlus className="mr-2 h-4 w-4" />{t('addStaff')}</Button>}
@@ -404,9 +403,9 @@ function StaffDetail({ user, workload, onClose, onEdit, inline = false }: { inli
 
   const content = <><DialogHeader className="border-b pb-4 mb-2"><div className="flex items-start justify-between gap-3"><div><DialogTitle>{user.full_name}</DialogTitle><p className="mt-1 text-sm text-muted-foreground">{user.email}</p></div>{onEdit && <Button onClick={onEdit} size="sm"><Pencil className="mr-2 h-4 w-4" />{t('edit')}</Button>}</div></DialogHeader>
     <div className="grid gap-3 sm:grid-cols-5 mb-4">
-      <Card className="shadow-none sm:col-span-2"><CardContent className="p-4"><p className="text-xs font-medium text-muted-foreground">{t('systemPermissions')}</p><Badge className="mt-1.5">{t(resolveSystemPermission(user))}</Badge></CardContent></Card>
-      <Card className="shadow-none sm:col-span-3"><CardContent className="p-4"><p className="text-xs font-medium text-muted-foreground">{t('operationalRoles')}</p><div className="mt-1.5 flex flex-wrap gap-1.5">{user.operational_roles?.length ? user.operational_roles.map(role => <Badge variant="outline" key={role}>{t(role)}</Badge>) : '—'}</div></CardContent></Card>
-      {operationalRoles.map(role => <Card key={role} className="shadow-none sm:col-span-1"><CardContent className="p-4"><p className="text-xs font-medium text-muted-foreground truncate">{t(role)}</p><p className="mt-1 text-xl font-bold">{workload(role)}</p></CardContent></Card>)}
+      <section className="zp shadow-none sm:col-span-2"><div className="p-4"><p className="text-xs font-medium text-muted-foreground">{t('systemPermissions')}</p><Badge className="mt-1.5">{t(resolveSystemPermission(user))}</Badge></div></section>
+      <section className="zp shadow-none sm:col-span-3"><div className="p-4"><p className="text-xs font-medium text-muted-foreground">{t('operationalRoles')}</p><div className="mt-1.5 flex flex-wrap gap-1.5">{user.operational_roles?.length ? user.operational_roles.map(role => <Badge variant="outline" key={role}>{t(role)}</Badge>) : '—'}</div></div></section>
+      {operationalRoles.map(role => <section key={role} className="zp shadow-none sm:col-span-1"><div className="p-4"><p className="text-xs font-medium text-muted-foreground truncate">{t(role)}</p><p className="mt-1 text-xl font-bold">{workload(role)}</p></div></section>)}
     </div>
     {assigned.error && <PageLoadError error={assigned.error} onRetry={() => void assigned.reload()} />}
     <div className="rounded-md border"><div className="bg-muted/30 px-4 py-2 border-b"><h3 className="font-semibold text-sm">{t('assignedShifts')} ({assigned.total})</h3></div><div className="p-0">{shifts.length ? <div className="divide-y max-h-[300px] overflow-y-auto">{shifts.map(shift => <div className="flex items-center justify-between gap-4 p-3 hover:bg-muted/10 transition-colors" key={shift.id}><div className="min-w-0 flex-1"><p className="font-medium truncate">{shift.title || shift.id}</p><div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground"><span>{shift.date}</span><span className="w-1 h-1 rounded-full bg-muted-foreground/40" /><span>{formatShiftTimeRange(shift)}</span></div></div><Badge variant="secondary" className="shrink-0">{t(shift.status)}</Badge></div>)}</div> : <div className="p-4"><p className="text-sm text-muted-foreground">{assigned.loading ? t('loading') : t('noData')}</p></div>}</div></div>

@@ -181,21 +181,50 @@ function CalendarIdentityWorkspace() {
       </div>
 
       <div id="tabs" className="tabs" role="tablist" aria-label={t("calendar")} data-testid="calendar-stable-tabs">
-        {v40Tabs.map(item => (
-          <button
-            key={item.value}
-            type="button"
-            role="tab"
-            className={item.hidden ? "hidden" : "tab"}
-            aria-selected={tab === item.value}
-            aria-hidden={item.hidden || undefined}
-            tabIndex={item.hidden ? -1 : tab === item.value ? 0 : -1}
-            data-testid={item.testId}
-            onClick={() => handleTabChange(item.value)}
-          >
-            {item.label}
-          </button>
-        ))}
+        {v40Tabs.map(item =>
+          item.value === "attendance" ? (
+            <button
+              key={item.value}
+              type="button"
+              role="tab"
+              className="tab"
+              aria-selected={tab === item.value}
+              tabIndex={tab === item.value ? 0 : -1}
+              data-testid="calendar-tab-attendance"
+              onClick={() => handleTabChange(item.value)}
+            >
+              {item.label}
+            </button>
+          ) : item.value === "notes" ? (
+            <button
+              key={item.value}
+              type="button"
+              role="tab"
+              className="hidden"
+              aria-selected={tab === item.value}
+              aria-hidden
+              tabIndex={-1}
+              data-testid="calendar-tab-notes"
+              onClick={() => handleTabChange(item.value)}
+            >
+              {item.label}
+            </button>
+          ) : (
+            <button
+              key={item.value}
+              type="button"
+              role="tab"
+              className={item.hidden ? "hidden" : "tab"}
+              aria-selected={tab === item.value}
+              aria-hidden={item.hidden || undefined}
+              tabIndex={item.hidden ? -1 : tab === item.value ? 0 : -1}
+              data-testid={item.testId}
+              onClick={() => handleTabChange(item.value)}
+            >
+              {item.label}
+            </button>
+          )
+        )}
         <TabsList className="hidden" aria-hidden="true">
           {v40Tabs.map(item => <TabsTrigger key={item.value} value={item.value}>{item.label}</TabsTrigger>)}
         </TabsList>

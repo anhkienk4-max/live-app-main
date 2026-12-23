@@ -119,22 +119,22 @@ export function StorageResourceRegistry() {
     if (result?.ok) setForm(current => ({ ...current, canonical_id: '', canonical_url: '', title: '', owner_id: '' }))
   }
 
-  return <section aria-label={tr('Tài liệu và liên kết', 'Resources and links')} className="mx-auto max-w-7xl space-y-5 p-4 md:p-6">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <div><h1 className="text-2xl font-semibold">{tr('Tài liệu và liên kết', 'Resources and links')}</h1><p className="text-sm text-muted-foreground">{tr('Quản lý liên kết metadata theo phạm vi. Kiểm tra xác minh tích hợp phía máy chủ, không thay thế quyền truy cập của bạn.', 'Manage metadata links by scope. Verification checks server integration and does not grant you provider access.')}</p></div>
-      <Link className="rounded-md border px-3 py-2 text-sm" href="/storage">{tr('Kho file vận hành', 'Operational files')}</Link>
-    </header>
+  return <section aria-label={tr('Tài liệu và liên kết', 'Resources and links')} className="z s29 min-w-0 space-y-4">
+    <div className="zhead">
+      <div><h1>{tr('Tài liệu và liên kết', 'Resources and links')}</h1><p className="text-xs text-[#64748b]">{tr('Quản lý liên kết metadata theo phạm vi. Kiểm tra xác minh tích hợp phía máy chủ, không thay thế quyền truy cập của bạn.', 'Manage metadata links by scope. Verification checks server integration and does not grant you provider access.')}</p></div>
+      <div className="zactions"><Link className="zb inline-flex items-center no-underline" href="/storage">{tr('Kho file vận hành', 'Operational files')}</Link></div>
+    </div>
     {message && <p role={messageIsError ? 'alert' : 'status'} className="rounded border p-3 text-sm">{message}</p>}
     {duplicate && <div className="flex flex-wrap items-center gap-3 rounded border p-3 text-sm"><span>{tr('Tài nguyên đã có trong danh mục.', 'This resource already exists in the registry.')}</span>{duplicate.scope && <button className="rounded border px-3 py-1" onClick={() => send({ action: 'attach_scope', resource_id: duplicate.id, scope: duplicate.scope })}>{tr('Gắn phạm vi hiện tại', 'Attach current scope')}</button>}<button className="rounded border px-3 py-1" onClick={() => setDuplicate(null)}>{tr('Đóng', 'Close')}</button></div>}
     {(filters.brand || filters.campaign || filters.platform) && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary/30 bg-primary/5 p-3 text-sm"><span>{tr('Đang mở tài nguyên trong phạm vi', 'Resources opened for scope')}: {[filters.brand && `${tr('Thương hiệu', 'Brand')} ${filters.brand}`, filters.campaign && `${tr('Chiến dịch', 'Campaign')} ${filters.campaign}`, filters.platform && `${tr('Nền tảng', 'Platform')} ${filters.platform}`].filter(Boolean).join(' · ')}</span><button className="rounded border px-3 py-1" type="button" onClick={() => { setFilters(current => ({ ...current, brand: '', campaign: '', platform: '' })); setForm(current => ({ ...current, brand_id: '', campaign_id: '', platform_id: '' })) }}>{tr('Xóa phạm vi', 'Clear scope')}</button></div>}
-    <section aria-label={tr('Bộ lọc tài nguyên', 'Resource filters')} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-5">
+    <section aria-label={tr('Bộ lọc tài nguyên', 'Resource filters')} className="zp grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
       <input aria-label={tr('Lọc thương hiệu', 'Filter Brand')} className="rounded border px-3 py-2" placeholder={tr('Mã thương hiệu', 'Brand ID')} value={filters.brand} onChange={e => setFilters({ ...filters, brand: e.target.value })} />
       <input aria-label={tr('Lọc chiến dịch', 'Filter Campaign')} className="rounded border px-3 py-2" placeholder={tr('Mã chiến dịch', 'Campaign ID')} value={filters.campaign} onChange={e => setFilters({ ...filters, campaign: e.target.value })} />
       <input aria-label={tr('Lọc nền tảng', 'Filter Platform')} className="rounded border px-3 py-2" placeholder={tr('Mã nền tảng', 'Platform ID')} value={filters.platform} onChange={e => setFilters({ ...filters, platform: e.target.value })} />
       <select aria-label={tr('Lọc loại tài nguyên', 'Filter resource type')} className="rounded border px-3 py-2" value={filters.type} onChange={e => setFilters({ ...filters, type: e.target.value })}><option value="">{tr('Tất cả loại', 'All types')}</option>{resourceTypes.map(type => <option key={type} value={type}>{resourceTypeName(type)}</option>)}</select>
       <select aria-label={tr('Lọc nhà cung cấp', 'Filter provider')} className="rounded border px-3 py-2" value={filters.provider} onChange={e => setFilters({ ...filters, provider: e.target.value })}><option value="">{tr('Tất cả nguồn', 'All providers')}</option><option value="google_drive">Google Drive</option><option value="onedrive">OneDrive</option></select>
     </section>
-    {isAdmin && <form onSubmit={createResource} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-4">
+    {isAdmin && <form onSubmit={createResource} className="zp grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <h2 className="text-lg font-medium sm:col-span-2 lg:col-span-4">{tr('Thêm liên kết tài nguyên có sẵn', 'Add an existing resource link')}</h2>
       <input required aria-label={tr('Tên hiển thị', 'Display title')} placeholder={tr('Tên hiển thị', 'Display title')} className="rounded border px-3 py-2" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
       <select aria-label={tr('Nhà cung cấp', 'Provider')} className="rounded border px-3 py-2" value={form.provider} onChange={e => setForm({ ...form, provider: e.target.value })}><option value="google_drive">Google Drive</option><option value="onedrive">OneDrive</option></select>
@@ -156,7 +156,7 @@ export function StorageResourceRegistry() {
       <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-4">{tr('Chỉ lưu liên kết metadata; thao tác này không tạo thư mục Drive/OneDrive. Công khai trong ADA không đổi ACL của nhà cung cấp; kiểm tra link bằng phiên ẩn danh riêng trước khi chia sẻ.', 'Only link metadata is saved; this does not create a Drive/OneDrive folder. Public in ADA does not change provider ACLs; verify the provider link in a separate anonymous session before sharing.')}</p>
     </form>}
     <section aria-label="Resources" className="grid gap-3 md:grid-cols-2">
-      {visible.map(resource => <article key={resource.id} className="space-y-3 rounded-lg border p-4">
+      {visible.map(resource => <article key={resource.id} className="zp space-y-3">
         <div className="flex items-start justify-between gap-3"><div><h2 className="font-medium">{resource.title}</h2><p className="text-xs text-muted-foreground">{resource.provider === 'google_drive' ? 'Google Drive' : 'OneDrive'} · {resourceTypeName(resource.resource_type)} · {visibilityName(resource.visibility)}</p></div><span className={`rounded-full border px-2 py-1 text-xs ${resource.verification_status === 'broken' ? 'border-red-500 text-red-700' : ''}`}>{resource.is_active ? verificationName(resource.verification_status) : tr('Đã vô hiệu hóa', 'Inactive')}</span></div>
         <p className="break-all text-xs">ID: {resource.canonical_id}</p>
         <p className="text-xs text-muted-foreground">{tr('Chủ sở hữu', 'Owner')}: {resource.owner_id} · {tr('Phạm vi', 'Scopes')}: {(resource.storage_resource_scopes ?? []).map(scope => [scope.brand_id, scope.campaign_id, scope.platform_id, scope.sku_key, scope.year, scope.month].filter(Boolean).join(' / ')).filter(Boolean).join(', ') || '—'}</p>

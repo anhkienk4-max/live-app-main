@@ -12,7 +12,6 @@ import {
   Banknote,
 } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
-import { PageShell } from '@/components/ui/archetypes'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -47,9 +46,9 @@ import { useListPagination } from '@/lib/hooks/useListPagination'
 export default function WorkforcePage() {
   const { translate } = useTranslation()
   const { currentUser, loading, error, capabilities, identityKey, reload } = useWorkforceCapabilities()
-  if (loading) return <div data-route-readiness="pending"><PageShell archetype="command" className="p-4 md:p-6"><p role="status">{translate('Đang xác minh phiên đăng nhập và quyền truy cập…')}</p></PageShell></div>
-  if (error) return <div data-route-readiness="error"><PageShell archetype="command" className="space-y-3 p-4 md:p-6"><p role="alert">{translate(error)}</p><Button onClick={reload}>{translate('Thử lại')}</Button></PageShell></div>
-  if (!currentUser || !capabilities?.own_performance) return <div data-route-readiness="ready"><PageShell archetype="command" className="p-4 md:p-6"><p role="status">{translate('Tính năng đang tắt. Vui lòng chờ cấu hình được phê duyệt.')}</p></PageShell></div>
+  if (loading) return <div data-route-readiness="pending" className="z wf26 p-4"><p role="status">{translate('Đang xác minh phiên đăng nhập và quyền truy cập…')}</p></div>
+  if (error) return <div data-route-readiness="error" className="z wf26 space-y-3 p-4"><p role="alert">{translate(error)}</p><Button onClick={reload}>{translate('Thử lại')}</Button></div>
+  if (!currentUser || !capabilities?.own_performance) return <div data-route-readiness="ready" className="z wf26 p-4"><p role="status">{translate('Tính năng đang tắt. Vui lòng chờ cấu hình được phê duyệt.')}</p></div>
   return <WorkforceWorkspace key={identityKey} currentUser={currentUser} canViewTeam={capabilities.team_performance} />
 }
 
@@ -162,7 +161,7 @@ function WorkforceWorkspace({ currentUser, canViewTeam }: { currentUser: Busines
   if (!isSupervisor) {
     const myStaffId = currentUser!.id
     return (
-      <div data-route-readiness="ready"><PageShell archetype="command" className="ada-workforce-page min-w-0 space-y-4 p-4 md:space-y-6 md:p-6">
+      <div data-route-readiness="ready" className="z wf26 ada-workforce-page min-w-0 space-y-4">
         <div className="flex flex-col gap-2 border-b border-slate-200 pb-4">
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-md bg-blue-600 text-white">
@@ -192,13 +191,13 @@ function WorkforceWorkspace({ currentUser, canViewTeam }: { currentUser: Busines
           onRoleChange={updateRole}
           onPeriodChange={updatePeriod}
         />
-      </PageShell></div>
+      </div>
     )
   }
 
   // Admin & Leader workspace with tabs
   return (
-    <div data-route-readiness={routeReadiness}><PageShell archetype="command" className="ada-workforce-page min-w-0 space-y-4 p-4 md:space-y-6 md:p-6">
+    <div data-route-readiness={routeReadiness} className="z wf26 ada-workforce-page min-w-0 space-y-4">
       {/* Page Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4">
         <div>
@@ -366,6 +365,6 @@ function WorkforceWorkspace({ currentUser, canViewTeam }: { currentUser: Busines
           />
         </TabsContent>
       </Tabs>
-    </PageShell></div>
+    </div>
   )
 }

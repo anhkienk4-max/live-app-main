@@ -10,10 +10,8 @@ import {
   RefreshCw,
   Download,
 } from 'lucide-react'
-import { PageShell } from '@/components/ui/archetypes'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { useWorkforceCapabilities } from '@/lib/hooks/useWorkforceCapabilities'
 import { MyPayslipPanel } from '@/components/features/payroll/MyPayslipPanel'
 import { useTranslation } from '@/lib/i18n'
@@ -38,7 +36,7 @@ import { PayrollRoomRules } from '@/components/features/payroll/PayrollRoomRules
 
 export default function PayrollPage() {
   return (
-    <React.Suspense fallback={<PageShell archetype="command" className="p-4 md:p-6"><p role="status">Đang tải bảng lương...</p></PageShell>}>
+    <React.Suspense fallback={<div className="z p27 p-4"><p role="status">Đang tải bảng lương...</p></div>}>
       <PayrollContent />
     </React.Suspense>
   )
@@ -52,9 +50,9 @@ function PayrollContent() {
   // One stable, server-revalidated capability hook across mock/admin/member
   // identity changes. Never unmount its observer before a new actor is verified.
   const { currentUser, loading, error, capabilities, identityKey } = useWorkforceCapabilities()
-  if (loading) return <PageShell archetype="command" className="p-4 md:p-6"><p role="status">{translate('Đang xác minh phiên đăng nhập và quyền truy cập…')}</p></PageShell>
-  if (error) return <PageShell archetype="command" className="p-4 md:p-6"><p role="alert">{translate(error)}</p></PageShell>
-  if (!currentUser) return <PageShell archetype="command" className="p-4 md:p-6"><p role="alert">{translate('Vui lòng đăng nhập.')}</p></PageShell>
+  if (loading) return <div className="z p27 p-4"><p role="status">{translate('Đang xác minh phiên đăng nhập và quyền truy cập…')}</p></div>
+  if (error) return <div className="z p27 p-4"><p role="alert">{translate(error)}</p></div>
+  if (!currentUser) return <div className="z p27 p-4"><p role="alert">{translate('Vui lòng đăng nhập.')}</p></div>
 
   // 1. Direct Personal Payslip request (?tab=personal) - All roles can view their own payslip
   if (tabParam === 'personal') {
@@ -78,10 +76,10 @@ function PayrollContent() {
     if (process.env.NEXT_PUBLIC_FEATURE_MY_PAYSLIP === 'true') {
       return <MyPayslipPanel key={identityKey ?? currentUser.id} />
     }
-    return <PageShell archetype="command" className="p-4 md:p-6"><p role="alert">{translate('Bạn không có quyền truy cập bảng lương (403).')}</p></PageShell>
+    return <div className="z p27 p-4"><p role="alert">{translate('Bạn không có quyền truy cập bảng lương (403).')}</p></div>
   }
 
-  if (!capabilities?.payroll) return <PageShell archetype="command" className="p-4 md:p-6"><p role="status">{translate('Tính năng đang tắt. Vui lòng chờ cấu hình được phê duyệt.')}</p></PageShell>
+  if (!capabilities?.payroll) return <div className="z p27 p-4"><p role="status">{translate('Tính năng đang tắt. Vui lòng chờ cấu hình được phê duyệt.')}</p></div>
   return <PayrollWorkspace key={identityKey} currentUser={currentUser} />
 }
 
@@ -149,8 +147,8 @@ function PayrollWorkspace({ currentUser }: { currentUser: BusinessUser }) {
   // RBAC Boundary: Strict Admin only
   if (permission !== 'admin') {
     return (
-      <PageShell archetype="configuration" className="p-4 md:p-6">
-        <Card className="border-rose-200 bg-rose-50/50 p-8 text-center max-w-lg mx-auto mt-12">
+      <div className="z p27 p-4">
+        <section className="zp border-rose-200 bg-rose-50/50 p-8 text-center max-w-lg mx-auto mt-12">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-100 text-rose-600">
             <ShieldAlert className="h-7 w-7" />
           </div>
@@ -171,13 +169,13 @@ function PayrollWorkspace({ currentUser }: { currentUser: BusinessUser }) {
               Quay lại trang trước
             </Button>
           </div>
-        </Card>
-      </PageShell>
+        </section>
+      </div>
     )
   }
 
   return (
-    <PageShell archetype="command" className="ada-payroll-page min-w-0 space-y-4 p-4 md:space-y-6 md:p-6">
+    <div className="z p27 ada-payroll-page min-w-0 space-y-4">
       {/* Page Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4">
         <div>
@@ -262,7 +260,7 @@ function PayrollWorkspace({ currentUser }: { currentUser: BusinessUser }) {
               <PayrollAuditTimeline audit={audit} />
             </>
           ) : (
-            <Card className="p-8 text-center border-slate-200 bg-white">
+            <section className="zp p-8 text-center">
               <Calendar className="mx-auto h-8 w-8 text-slate-400" />
               <p className="mt-2 text-sm text-slate-600">
                 Hãy chuyển sang tab <strong>&ldquo;Danh sách chu kỳ lương&rdquo;</strong> để chọn một chu kỳ đang xử lý.
@@ -275,7 +273,7 @@ function PayrollWorkspace({ currentUser }: { currentUser: BusinessUser }) {
               >
                 Mở danh sách chu kỳ
               </Button>
-            </Card>
+            </section>
           )}
         </TabsContent>
 
@@ -300,6 +298,6 @@ function PayrollWorkspace({ currentUser }: { currentUser: BusinessUser }) {
           <PayrollRoomRules period={selectedPeriod} />
         </TabsContent>
       </Tabs>
-    </PageShell>
+    </div>
   )
 }

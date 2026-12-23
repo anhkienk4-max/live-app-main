@@ -411,7 +411,7 @@ test('CATALOG RBAC: Non-admin negative permission testing (zero mutation actions
   assert.match(catalogSrc, /\{selectedSku && isAdmin && \(\s*<div className="space-y-2 rounded-lg border bg-muted\/20 p-3">\s*<p className="text-xs font-semibold text-foreground">Sửa thông tin SKU/)
 
   // "Thêm biến thể SKU mới" form only renders when isAdmin === true
-  assert.match(catalogSrc, /\{skuId === 'new' && isAdmin && \(\s*<Card className="border-blue-300 bg-blue-50\/20">\s*<CardHeader className="pb-2">\s*<CardTitle className="text-xs font-bold">Thêm biến thể SKU mới<\/CardTitle>/)
+  assert.match(catalogSrc, /\{skuId === 'new' && isAdmin && \(\s*<section className="zp border-blue-300 bg-blue-50\/20">\s*<div className="pb-2">\s*<h3 className="text-xs font-bold">Thêm biến thể SKU mới<\/h3>/)
 
   // Product gallery remains scoped to Admin resource-management actions.
   assert.match(catalogSrc, /<ProductAssetGallery[\s\S]*?isAdmin=\{isAdmin\}[\s\S]*?onAttach=/)

@@ -464,7 +464,7 @@ export function OperationalFileWorkspace() {
   }
   if(currentUser&&!canView)return <p className="p-4 text-sm" role="alert">Bạn không có quyền truy cập kho file.</p>
   return (
-    <div className="min-w-0 space-y-4" data-testid="operational-file-workspace">
+    <div className="z s29 min-w-0 space-y-4" data-testid="operational-file-workspace">
       {/* 1. Header & Provider Connectivity Strip */}
       <div className="v40-card flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-3">

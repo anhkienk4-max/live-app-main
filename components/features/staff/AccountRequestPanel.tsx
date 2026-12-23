@@ -11,7 +11,6 @@ import type { AccountRequest } from '@/lib/types/accountRequest.types'
 import { useTranslation, type TranslationKey } from '@/lib/i18n'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
@@ -116,20 +115,20 @@ export function AccountRequestPanel() {
   }
 
   return (
-    <Card className="mb-6 shadow-none" data-testid="account-request-panel">
-      <CardHeader className="border-b">
+    <section className="zp mb-6 shadow-none" data-testid="account-request-panel">
+      <div className="border-b">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <CardTitle>{t('accountRequests')}</CardTitle>
-            <CardDescription>{t('accountRequestsDescription')}</CardDescription>
+            <h3>{t('accountRequests')}</h3>
+            <p>{t('accountRequestsDescription')}</p>
           </div>
           <Button variant="outline" size="sm" onClick={() => void loadRequests()} disabled={loading} data-testid="refresh-account-requests">
             {loading ? <Loader2 className="mr-2 size-4 animate-spin" /> : <RefreshCw className="mr-2 size-4" />}
             {t('refresh')}
           </Button>
         </div>
-      </CardHeader>
-      <CardContent className="p-0">
+      </div>
+      <div className="p-0">
         {loading && !requests.length ? <p className="p-4 text-sm text-muted-foreground">{t('loading')}</p> : null}
         {error ? <div className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-red-700"><span>{error}</span><Button variant="outline" size="sm" onClick={() => void loadRequests()}>{t('tryAgain')}</Button></div> : null}
         {!loading && !error && !requests.length ? <p className="p-4 text-sm text-muted-foreground">{t('noAccountRequests')}</p> : null}
@@ -170,7 +169,7 @@ export function AccountRequestPanel() {
             })}
           </div>
         ) : null}
-      <HistoryPagination page={page} pageSize={pageSize} total={total} onPageChange={pagination.setPage} onPageSizeChange={pagination.setPageSize} /></CardContent>
+      <HistoryPagination page={page} pageSize={pageSize} total={total} onPageChange={pagination.setPage} onPageSizeChange={pagination.setPageSize} /></div>
 
       {selected && (
         <Dialog open onOpenChange={open => !open && setSelected(null)}>
@@ -197,7 +196,7 @@ export function AccountRequestPanel() {
           </DialogContent>
         </Dialog>
       )}
-    </Card>
+    </section>
   )
 }
 

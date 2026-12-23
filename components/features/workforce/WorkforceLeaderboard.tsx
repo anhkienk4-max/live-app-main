@@ -11,7 +11,6 @@ import {
   Info,
   AlertTriangle,
 } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { useTranslation } from '@/lib/i18n'
 import type { LeaderboardEntry, WorkforceRole } from '@/lib/services/workforceService'
@@ -59,24 +58,24 @@ export function WorkforceLeaderboard({
   ]
 
   return (
-    <Card className="border-slate-200 bg-white shadow-sm">
-      <CardHeader className="border-b border-slate-100 pb-4">
+    <section className="zp border-slate-200 bg-white shadow-sm">
+      <div className="border-b border-slate-100 pb-4">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-md bg-amber-50 text-amber-600">
             <Trophy className="h-4 w-4" />
           </div>
           <div>
-            <CardTitle className="text-base font-bold text-slate-900">
+            <h3 className="text-base font-bold text-slate-900">
               {en ? 'Verified performance ranking' : 'Bảng xếp hạng hiệu suất & Kỷ luật'} ({roleLabels[role]})
-            </CardTitle>
+            </h3>
             <p className="mt-0.5 text-xs text-slate-500">
               {en ? `Period ${period} • Ranked by verified timeliness and approved workload.` : `Kỳ ${period} • Xếp hạng minh bạch dựa trên tỷ lệ đúng giờ và khối lượng công việc được xác thực.`}
             </p>
           </div>
         </div>
-      </CardHeader>
+      </div>
 
-      <CardContent className="p-4 space-y-4">
+      <div className="p-4 space-y-4">
         {loading ? (
           <div className="rounded-lg border border-slate-200 bg-white p-6 text-center animate-pulse">
             <div className="mx-auto h-8 w-8 rounded-full bg-slate-200" />
@@ -200,7 +199,7 @@ export function WorkforceLeaderboard({
         </div>
 
         <HistoryPagination page={range.page} pageSize={pagination.pageSize} total={visible.length} onPageChange={pagination.setPage} onPageSizeChange={pagination.setPageSize} />
-</CardContent>
-    </Card>
+</div>
+    </section>
   )
 }

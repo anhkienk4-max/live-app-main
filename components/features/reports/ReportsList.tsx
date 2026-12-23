@@ -39,7 +39,6 @@ import { AttentionItem } from '@/components/ui/operational-status'
 import { buildReportActions } from '@/lib/ui/action-priority'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/toast'
 import { ReportDetailModal } from './ReportDetailModal'
@@ -49,7 +48,6 @@ import { ReportFormModal } from './ReportFormModal'
 import { LifecycleActionDialog } from '@/components/ui/lifecycle-action-dialog'
 import { PageLoadError } from '@/components/ui/page-load-error'
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter'
-import { V40KpiCard, V40Panel } from '@/components/ui/v40/V40Primitives'
 import { HistoryPagination } from '@/components/ui/history-pagination'
 import { isConfirmedReportForKpi, reportQueueDisplayState, reportQueuePageRange, sortReportableShifts } from '@/lib/utils/reportQueue'
 import { collectAuthorizedReportCalendar, reportCalendarWindow, type ReportWorkspaceView, type ReportCalendarScale, type ReportCalendarEntry } from '@/lib/utils/reportMultiView'
@@ -732,23 +730,51 @@ export function ReportsList() {
         </div>
       )}
       <p className="text-xs text-muted-foreground">KPI tài chính và báo cáo chưa xác nhận: trang Báo cáo hiện tại ({filteredReports.length} báo cáo, {reportsConfirmedPageCount} đã xác nhận) · {queueScope}. Tổng báo cáo sau bộ lọc: {reportTotal} · Tổng ca chờ xử lý mọi trang: {queueTotal}.</p>
-      <div data-testid="reports-mobile-metrics" className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
-        <V40KpiCard item={{ id: 'total', label: 'Tổng báo cáo theo bộ lọc', value: reportTotal.toLocaleString(), caption: `${filteredReports.length} bản ghi trang này`, icon: <FileText className="h-4 w-4" />, iconTone: 'blue' }} />
-        <V40KpiCard item={{ id: 'rev', label: 'Doanh thu đã xác nhận · trang này', value: confirmed.length ? formatCurrency(totalRevenue) : '—', caption: `${confirmed.length} báo cáo đã xác nhận`, icon: <DollarSign className="h-4 w-4" />, iconTone: 'green' }} />
-        <V40KpiCard item={{ id: 'aov', label: 'Giá trị đơn trung bình · trang này', value: averageOrderValue === null ? '—' : formatCurrency(averageOrderValue), caption: confirmedOrders > 0 ? `${confirmedOrders.toLocaleString()} đơn đã chốt` : 'Chưa có đơn xác nhận', icon: <TrendingUp className="h-4 w-4" />, iconTone: 'purple' }} />
-        <V40KpiCard item={{ id: 'unconf', label: 'Báo cáo chưa xác nhận · trang này', value: reportsUnconfirmedPageCount.toLocaleString(), caption: `${queueTotal} ca chờ trong hàng đợi`, icon: <FileText className="h-4 w-4" />, iconTone: 'amber' }} />
+      <div data-testid="reports-mobile-metrics" className="summary17 r29-summary grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
+        <article className="stat17">
+          <div>
+            <span>Tổng báo cáo theo bộ lọc</span>
+            <strong>{reportTotal.toLocaleString()}</strong>
+            <small>{filteredReports.length} bản ghi trang này</small>
+          </div>
+          <i className="flex items-center justify-center rounded-lg bg-[#eff4ff] text-[#2563eb]"><FileText className="h-4 w-4" /></i>
+        </article>
+        <article className="stat17">
+          <div>
+            <span>Doanh thu đã xác nhận · trang này</span>
+            <strong>{confirmed.length ? formatCurrency(totalRevenue) : '—'}</strong>
+            <small>{confirmed.length} báo cáo đã xác nhận</small>
+          </div>
+          <i className="flex items-center justify-center rounded-lg bg-[#ecfdf5] text-[#059669]"><DollarSign className="h-4 w-4" /></i>
+        </article>
+        <article className="stat17">
+          <div>
+            <span>Giá trị đơn trung bình · trang này</span>
+            <strong>{averageOrderValue === null ? '—' : formatCurrency(averageOrderValue)}</strong>
+            <small>{confirmedOrders > 0 ? `${confirmedOrders.toLocaleString()} đơn đã chốt` : 'Chưa có đơn xác nhận'}</small>
+          </div>
+          <i className="flex items-center justify-center rounded-lg bg-[#f5f3ff] text-[#7c3aed]"><TrendingUp className="h-4 w-4" /></i>
+        </article>
+        <article className="stat17">
+          <div>
+            <span>Báo cáo chưa xác nhận · trang này</span>
+            <strong>{reportsUnconfirmedPageCount.toLocaleString()}</strong>
+            <small>{queueTotal} ca chờ trong hàng đợi</small>
+          </div>
+          <i className="flex items-center justify-center rounded-lg bg-[#fffbeb] text-[#d97706]"><FileText className="h-4 w-4" /></i>
+        </article>
       </div>
 
-      <V40Panel
-        data-testid="reports-v40-insights"
-        title="Tiến độ xác nhận hồ sơ trang hiện tại"
-        subtitle={queueScope}
-        rightSlot={
+      <section className="pane17 p-4 space-y-2.5" data-testid="reports-v40-insights">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold">Tiến độ xác nhận hồ sơ trang hiện tại</h3>
+            <small className="block text-xs">{queueScope}</small>
+          </div>
           <span className="text-[12px] font-bold text-[#059669] tnum">
             {filteredReports.length > 0 ? Math.round((reportsConfirmedPageCount / filteredReports.length) * 100) : 0}% đã xác nhận ({reportsConfirmedPageCount}/{filteredReports.length})
           </span>
-        }
-      >
+        </div>
         <div className="space-y-2.5">
           <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
             <div
@@ -758,24 +784,16 @@ export function ReportsList() {
           </div>
           <div id="reports-queue-breakdown" className="scroll-mt-4 flex flex-wrap items-center gap-2 text-xs" data-testid="reports-queue-breakdown">
             <span className="font-semibold text-[#475569]">Trạng thái hàng đợi ({pagedQueue.length} ca trên trang này):</span>
-            <Badge variant="outline" className="border-slate-300 bg-slate-50 text-slate-800 font-medium">
-              Chưa có report: {loading ? '—' : queueNotStartedCount}
-            </Badge>
-            <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 font-medium">
-              Đang draft: {loading ? '—' : queueDraftCount}
-            </Badge>
-            <Badge variant="outline" className="border-blue-300 bg-blue-50 text-blue-800 font-medium">
-              Cần review: {loading ? '—' : queueNeedsReviewCount}
-            </Badge>
-            <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-800 font-medium">
-              Đã hoàn tất: {loading ? '—' : queueConfirmedCount}
-            </Badge>
+            <span className="badge planned">Chưa có report: {loading ? '—' : queueNotStartedCount}</span>
+            <span className="badge pending">Đang draft: {loading ? '—' : queueDraftCount}</span>
+            <span className="badge">Cần review: {loading ? '—' : queueNeedsReviewCount}</span>
+            <span className="badge done">Đã hoàn tất: {loading ? '—' : queueConfirmedCount}</span>
             <span className="text-[11px] text-[#64748b] ml-auto tnum">
               Tổng ca chờ xử lý mọi trang: {loading ? '—' : queueTotal}
             </span>
           </div>
         </div>
-      </V40Panel>
+      </section>
 
       {reportToolbar}
 
@@ -789,12 +807,12 @@ export function ReportsList() {
           </div>
           <Badge variant="secondary" aria-label="Tổng ca chờ xử lý theo bộ lọc">{queueTotal}</Badge>
         </div>
-        <Card className="overflow-hidden shadow-none">
+        <div className="pane17 overflow-hidden">
           {pagedQueue.length === 0 ? (
-            <CardContent className="space-y-3 py-8 text-center text-muted-foreground">
+            <div className="space-y-3 py-8 text-center text-muted-foreground">
               <p>{queueTotal === 0 && hasQueueFilters ? t('noReportsMatchFilters') : t('noReportsNeeded')}</p>
               {hasQueueFilters && <Button type="button" variant="outline" onClick={resetFilters}>{t('clearFilters')}</Button>}
-            </CardContent>
+            </div>
           ) : (
             <>
               <div className="hidden grid-cols-7 gap-3 border-b bg-muted/30 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:grid">
@@ -830,7 +848,7 @@ export function ReportsList() {
               }} />
             </>
           )}
-        </Card>
+        </div>
       </section>
 
       <section aria-labelledby="created-reports-heading" className="space-y-4">
@@ -901,7 +919,7 @@ export function ReportsList() {
             </Button>
           </div>
         </div>
-      {createdViewMode !== 'calendar' && filteredReports.length === 0 ? <Card><CardContent className="py-12 text-center text-muted-foreground">{t('noReports')}</CardContent></Card> : (
+      {createdViewMode !== 'calendar' && filteredReports.length === 0 ? <div className="pane17 py-12 text-center text-muted-foreground">{t('noReports')}</div> : (
         createdViewMode === 'calendar' ? (
           <div className="space-y-3" data-testid="reports-multiview-calendar">
             <div className="flex flex-wrap items-center gap-2" aria-label="Độ chi tiết lịch">
@@ -938,8 +956,9 @@ export function ReportsList() {
         ) : createdViewMode === 'table' ? (
           <>
             {/* Desktop and Tablet Responsive Table (>= md) */}
-            <div className="hidden md:block overflow-x-auto rounded-lg border bg-card shadow-sm">
-              <table className="w-full text-left text-xs">
+            <div className="hidden md:block r29-table">
+              <div className="tablebox">
+              <table className="data w-full text-left text-xs">
                 <thead className="bg-muted/50 text-muted-foreground border-b uppercase text-[10px] tracking-wider font-semibold">
                   <tr>
                     <th className="px-3.5 py-2.5">Thời gian</th>
@@ -1064,6 +1083,7 @@ export function ReportsList() {
                   })}
                 </tbody>
               </table>
+              </div>
             </div>
 
             {/* Mobile Adaptive Card View (< md) to Prevent Horizontal Page Overflow */}
@@ -1079,14 +1099,14 @@ export function ReportsList() {
 
                 if (!shift) {
                   return (
-                    <Card key={report.id} className="p-3 border-muted shadow-none">
+                    <div key={report.id} className="pane17 p-3">
                       <p className="text-xs text-muted-foreground">Báo cáo #{report.id}</p>
-                    </Card>
+                    </div>
                   )
                 }
 
                 return (
-                  <Card key={report.id} className="p-3.5 border-border shadow-xs space-y-2.5">
+                  <article key={report.id} className="card17 pane17 p-3.5 space-y-2.5">
                     <div className="flex items-center justify-between gap-2 border-b pb-2">
                       <div>
                         <span className="font-semibold text-sm text-foreground">{nameById(brands, shift.brand_id)}</span>
@@ -1146,7 +1166,7 @@ export function ReportsList() {
                         </DropdownMenu>
                       )}
                     </div>
-                  </Card>
+                  </article>
                 )
               })}
             </div>
@@ -1157,25 +1177,25 @@ export function ReportsList() {
             const shift = shiftById.get(report.shift_id)
             if (!shift) {
               const context = historicalContexts[report.id]
-              if (!context) return <Card key={report.id} className="border-amber-300 p-4" data-testid="report-history-context-missing">
+              if (!context) return <div key={report.id} className="pane17 border-amber-300 p-4" data-testid="report-history-context-missing">
                 <p className="text-sm font-medium">Không thể tải ngữ cảnh lịch sử cho báo cáo này</p>
                 <p className="mt-1 text-xs text-muted-foreground">Mã báo cáo: {report.id}. Vui lòng tải lại danh sách, không mở quyền chỉnh sửa ca.</p>
-              </Card>
+              </div>
               const historicalStatus = report.status || (report.metrics_confirmed ? 'confirmed' : 'draft')
               const historicalRevenue = reportRevenue(report)
-              return <Card key={report.id} className="flex flex-col border-muted shadow-none" data-testid="report-historical-read-only">
-                <CardHeader className="p-4 pb-2">
+              return <article key={report.id} className="card17 pane17 flex flex-col p-4" data-testid="report-historical-read-only">
+                <div className="pb-2">
                   <div className="flex items-center justify-between gap-2">
-                    <Badge variant="secondary">{context.date}</Badge>
-                    <Badge variant="outline">Lịch sử · Chỉ xem</Badge>
+                    <span className="badge">{context.date}</span>
+                    <span className="badge planned">Lịch sử · Chỉ xem</span>
                   </div>
-                  <CardTitle className="mt-2 text-base">{nameById(brands,context.brand_id)}</CardTitle>
+                  <h3 className="mt-2 text-base font-semibold">{nameById(brands,context.brand_id)}</h3>
                   <p className="text-xs text-muted-foreground">
                     {nameById(platforms,context.platform_id)} · {nameById(campaigns,context.campaign_id??undefined)}
                   </p>
                   <p className="text-xs text-muted-foreground">{context.start_time.slice(0,5)}–{context.end_time.slice(0,5)}</p>
-                </CardHeader>
-                <CardContent className="flex flex-1 flex-col gap-3 p-4 pt-2">
+                </div>
+                <div className="flex flex-1 flex-col gap-3 pt-2">
                   <div className="grid grid-cols-2 gap-2">
                     <Value label={t('revenue')} value={historicalRevenue==null?t('noData'):formatCurrency(historicalRevenue)} />
                     <Value label={t('orders')} value={report.orders==null?t('noData'):report.orders.toLocaleString()} />
@@ -1184,8 +1204,8 @@ export function ReportsList() {
                   <Button type="button" size="sm" variant="outline" onClick={()=>setSelectedHistoricalReport(report)}>
                     <FileText className="mr-2 h-4 w-4" />Xem chi tiết báo cáo lịch sử
                   </Button>
-                </CardContent>
-              </Card>
+                </div>
+              </article>
             }
             const reportStatus = report.status || (report.metrics_confirmed ? 'confirmed' : 'draft')
             const revenue = reportRevenue(report)
@@ -1197,8 +1217,8 @@ export function ReportsList() {
             const attentionItems = deriveReportAttention(report.id, reportStatus, shift.date, shift.id)
             
             return (
-              <Card key={report.id} className="flex flex-col shadow-none transition-shadow hover:shadow-sm">
-                <CardHeader className="p-4 pb-3">
+              <article key={report.id} className="card17 pane17 flex flex-col p-4 transition-shadow hover:shadow-sm">
+                <div className="pb-3">
                   <div className="flex items-center justify-between gap-2">
                     <Badge variant="secondary" className="font-mono text-micro">{shift.date}</Badge>
                     <Badge variant={report.metrics_confirmed ? 'default' : 'secondary'} className={report.metrics_confirmed ? 'bg-green-600/10 text-green-700 hover:bg-green-600/20 dark:text-green-400' : 'bg-amber-600/10 text-amber-700 hover:bg-amber-600/20 dark:text-amber-400'}>
@@ -1206,11 +1226,11 @@ export function ReportsList() {
                     </Badge>
                   </div>
                   <div className="mt-2.5">
-                    <CardTitle className="text-base font-semibold leading-none tracking-tight">{nameById(brands, shift.brand_id)}</CardTitle>
+                    <h3 className="text-base font-semibold leading-none tracking-tight">{nameById(brands, shift.brand_id)}</h3>
                     <p className="mt-1.5 text-xs text-muted-foreground line-clamp-1">{nameById(platforms, shift.platform_id)} · {nameById(campaigns, shift.campaign_id)}</p>
                   </div>
-                </CardHeader>
-                <CardContent className="flex flex-1 flex-col p-4 pt-0">
+                </div>
+                <div className="flex flex-1 flex-col">
                   <div className="grid grid-cols-2 gap-x-2 gap-y-3 mb-4 flex-1">
                     <Value label={t('revenue')} value={revenue == null ? t('noData') : formatCurrency(revenue)} />
                     <Value label={t('orders')} value={report.orders == null ? t('noData') : report.orders.toLocaleString()} />
@@ -1254,8 +1274,8 @@ export function ReportsList() {
                       }
                     )}
                   />
-                </CardContent>
-              </Card>
+                </div>
+              </article>
             )
           })}
         </div>

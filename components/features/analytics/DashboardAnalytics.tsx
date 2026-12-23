@@ -40,7 +40,6 @@ import { canExportReports } from '@/lib/permissions'
 import { downloadReportExport } from '@/lib/services/reportExportService'
 import { HistoryPagination } from '@/components/ui/history-pagination'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/components/ui/toast'
@@ -48,7 +47,6 @@ import { PageLoadError } from '@/components/ui/page-load-error'
 import { reportMetricValue, resolveAnalyticsDateRange } from '@/lib/utils/analytics'
 import { BI_CHART_CATALOG, biChartCompatibilityMessage, biChartCompatibilityReason, biMetricValue, biPersonalViewStorageKey, firstCompatibleBiChart, hasBiMetricObservation, hasNegativeBiMetric, parseBiPersonalView, analyticsPeriodBucket, analyticsMonthRange, type BiChartKey, type BiDimension, type BiMetricKey } from '@/lib/utils/bi01Catalog'
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter'
-import { V40KpiCard, V40PageHeader, V40Panel, V40PillToggle } from '@/components/ui/v40/V40Primitives'
 import { usePagedList } from '@/lib/hooks/usePagedList'
 import { getOperationalReferences } from '@/lib/services/operationalReferences'
 
@@ -376,24 +374,14 @@ export function DashboardAnalytics() {
   }
 
   return (
-    <div className="min-w-0 space-y-3 text-slate-900" data-testid="analytics-ready">
+    <div className="z min-w-0 space-y-3 text-slate-900" data-testid="analytics-ready">
       {/* Top Header & Range Actions */}
-      <V40PageHeader
-        title={t('analytics')}
-        subtitle={<span>{t('analyticsSubtitle')} · Asia/Ho_Chi_Minh (ICT)</span>}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <V40PillToggle<'all' | 'interactive' | 'heatmap' | 'table'>
-              size="xs"
-              value={biSection}
-              onChange={setBiSection}
-              options={[
-                { id: 'all', label: tr('all', 'Toàn bộ BI', 'All BI') },
-                { id: 'interactive', label: tr('interactive', 'Tương tác', 'Interactive') },
-                { id: 'heatmap', label: tr('heatmap', 'Khung giờ × Brand', 'Slot × Brand') },
-                { id: 'table', label: tr('reports', 'Ca đóng góp', 'Reports') },
-              ]}
-            />
+      <div className="zhead">
+        <div>
+          <h1>{t('analytics')}</h1>
+          <p className="text-xs text-[#64748b]">{t('analyticsSubtitle')} · Asia/Ho_Chi_Minh (ICT)</p>
+        </div>
+        <div className="zactions flex-wrap">
             <Select value={filters.range} onValueChange={updateRange}>
               <SelectTrigger className="w-36 text-xs h-8"><SelectValue placeholder={tr('filterRange', 'Khoảng thời gian', 'Range')} /></SelectTrigger>
               <SelectContent>
@@ -433,9 +421,25 @@ export function DashboardAnalytics() {
                 {tr('export', 'Xuất Excel', 'Export')}
               </Button>
             )}
-          </div>
-        }
-      />
+        </div>
+      </div>
+      <div id="topic" className="ztabs">
+        {[
+          { id: 'all', label: tr('all', 'Toàn bộ BI', 'All BI') },
+          { id: 'interactive', label: tr('interactive', 'Tương tác', 'Interactive') },
+          { id: 'heatmap', label: tr('heatmap', 'Khung giờ × Brand', 'Slot × Brand') },
+          { id: 'table', label: tr('reports', 'Ca đóng góp', 'Reports') },
+        ].map(opt => (
+          <button
+            key={opt.id}
+            type="button"
+            className={biSection === opt.id ? 'zb on' : 'zb'}
+            onClick={() => setBiSection(opt.id as 'all' | 'interactive' | 'heatmap' | 'table')}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
 
       {/* Filter Panel */}
       {showFilters && (
@@ -458,18 +462,13 @@ export function DashboardAnalytics() {
       )}
 
       {/* Primary Metrics Strip */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
-        {primaryMetrics.map((metric, idx) => (
-          <V40KpiCard
-            key={metric.key}
-            item={{
-              id: metric.key,
-              label: metric.key === 'revenue' ? t('confirmedRevenue') : metric.label,
-              value: display(biMetricValue(totals as unknown as Record<string, unknown>, metric.key), metric.unit),
-              caption: compare ? `${delta(metric.key)} ${t('previousPeriod')}` : metric.source,
-              iconTone: (['blue', 'green', 'purple', 'amber', 'slate', 'red'] as const)[idx % 6],
-            }}
-          />
+      <div className="zkpis grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+        {primaryMetrics.map(metric => (
+          <div key={metric.key} className="zk">
+            <span>{metric.key === 'revenue' ? t('confirmedRevenue') : metric.label}</span>
+            <strong>{display(biMetricValue(totals as unknown as Record<string, unknown>, metric.key), metric.unit)}</strong>
+            <small>{compare ? `${delta(metric.key)} ${t('previousPeriod')}` : metric.source}</small>
+          </div>
         ))}
       </div>
 
@@ -505,17 +504,17 @@ export function DashboardAnalytics() {
       )}
 
       {/* 1. Interactive Analytics Workspace Card (Always Visible) */}
-      <Card className="border border-slate-200 bg-white shadow-sm overflow-hidden" data-testid="analytics-workspace-card">
-        <CardHeader className="border-b bg-slate-50/70 px-4 py-3">
+      <section className="zp zcard overflow-hidden p-0" data-testid="analytics-workspace-card">
+        <div className="border-b bg-[#f8fafc] px-4 py-3">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-2">
               <div className="rounded-md bg-indigo-50 p-1.5 text-indigo-600 border border-indigo-100">
                 <TrendingUp className="h-4 w-4" />
               </div>
               <div>
-                <CardTitle className="text-sm font-semibold text-slate-900">
+                <h2 className="text-sm font-semibold text-slate-900">
                   {tr('interactiveWorkspace', 'Không gian Phân tích Tương tác (Interactive Workspace)', 'Interactive Analytics Workspace')}
-                </CardTitle>
+                </h2>
                 <p className="text-[11px] text-muted-foreground">
                   {tr('interactiveWorkspaceDesc', 'Tùy chỉnh chỉ số, chiều phân tích và dạng trực quan hóa', 'Customize metrics, dimensions, and visualization styles')}
                 </p>
@@ -600,9 +599,9 @@ export function DashboardAnalytics() {
               </div>
             </div>
           </div>
-        </CardHeader>
+        </div>
 
-        <CardContent className="space-y-3 p-4">
+        <div className="space-y-3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs text-slate-500">
               {activeChartReason || tr('confirmedOnlyNote', 'Chỉ dữ liệu báo cáo đã xác nhận được tổng hợp; dữ liệu thiếu không được đổi thành 0.', 'Only confirmed report data is aggregated; missing observations are not converted to zero.')}
@@ -706,8 +705,8 @@ export function DashboardAnalytics() {
               </ResponsiveContainer>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       {/* 2. Executive Overview Grid (Always Preserves Card Boundaries) */}
       <div className="grid gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -742,12 +741,11 @@ export function DashboardAnalytics() {
       </div>
 
       {(biSection === 'all' || biSection === 'heatmap') && (
-        <V40Panel
-          data-testid="analytics-v40-heatmap"
-          title="Heatmap Doanh thu theo Khung giờ × Thương hiệu (trang đã xác nhận)"
-          subtitle="Tổng hợp từ báo cáo đã xác nhận đang tải theo khung giờ bắt đầu ca (ICT). Không quy đổi giá trị thiếu thành 0."
-          bodyClassName="p-0"
-        >
+        <section className="zp p-0 overflow-hidden" data-testid="analytics-v40-heatmap">
+          <div className="border-b px-4 py-3">
+            <h3 className="text-sm font-semibold">Heatmap Doanh thu theo Khung giờ × Thương hiệu (trang đã xác nhận)</h3>
+            <p className="text-xs text-[#64748b]">Tổng hợp từ báo cáo đã xác nhận đang tải theo khung giờ bắt đầu ca (ICT). Không quy đổi giá trị thiếu thành 0.</p>
+          </div>
           {(() => {
             const slots = ['00–06h', '06–12h', '12–18h', '18–24h'] as const
             const slotIdx = (h: number) => (h < 6 ? 0 : h < 12 ? 1 : h < 18 ? 2 : 3)
@@ -798,7 +796,7 @@ export function DashboardAnalytics() {
               </div>
             )
           })()}
-        </V40Panel>
+        </section>
       )}
 
       {/* 3. Detailed Confirmed Reports Table */}
@@ -969,9 +967,9 @@ function ConfigurableChartCard({ title, data, fields, defaultChart, defaultMetri
   const localized = (vi: string, en: string) => language === 'vi' ? vi : en
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-3 py-2">
-        <CardTitle className="text-sm">{title}</CardTitle>
+    <article className="zp zcard">
+      <div className="zct mb-2">
+        <b className="text-sm">{title}</b>
         <div className="flex flex-wrap items-center gap-2">
           <label className="sr-only" htmlFor={`chart-metric-${title}`}>{localized('Chỉ số biểu đồ', 'Chart metric')}</label>
           <select id={`chart-metric-${title}`} aria-label={localized(`Chỉ số: ${title}`, `Metric: ${title}`)} className="max-w-40 rounded-md border bg-background px-2 py-1 text-[11px]" value={selectedField?.key ?? ''} onChange={event => setSelectedMetric(event.target.value)}>
@@ -987,8 +985,8 @@ function ConfigurableChartCard({ title, data, fields, defaultChart, defaultMetri
           </select>
           {onRemove && <Button type="button" size="icon-sm" variant="ghost" aria-label={language === 'vi' ? 'Xóa biểu đồ' : 'Remove chart'} title={language === 'vi' ? 'Xóa biểu đồ' : 'Remove chart'} onClick={onRemove}><Trash2 className="size-4" aria-hidden="true" /></Button>}
         </div>
-      </CardHeader>
-      <CardContent className="h-56 px-2 pb-2">
+      </div>
+      <div className="h-56 px-1 pb-1">
         {data.length && selectedField ? chartType === 'pie' || chartType === 'donut' ? (
           pieIsValid ? (
             <ResponsiveContainer width="100%" height="100%">
@@ -1020,7 +1018,7 @@ function ConfigurableChartCard({ title, data, fields, defaultChart, defaultMetri
         ) : (
           <div className="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground">{localized('Chưa có dữ liệu xác nhận cho bộ lọc này.', 'No confirmed observations for these filters.')}</div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </article>
   )
 }

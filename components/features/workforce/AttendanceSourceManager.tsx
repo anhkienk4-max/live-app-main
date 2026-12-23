@@ -15,7 +15,6 @@ import {
   FileCheck,
 } from 'lucide-react'
 import * as XLSX from 'xlsx'
-import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/components/ui/toast'
@@ -521,22 +520,22 @@ export function AttendanceSourceManager() {
       </nav>
       {error && <p role="alert" className="rounded border border-rose-700 bg-rose-950/40 p-3 text-sm text-rose-300">{error}</p>}
       {/* 1. SOURCE SELECTOR & COLUMN MAPPING CARD */}
-      {step <= 2 && <Card className="border-slate-800 bg-slate-900/60 shadow-xl">
-        <CardHeader className="border-b border-slate-800/80 pb-4">
+      {step <= 2 && <section className="zp border-slate-800 bg-slate-900/60 shadow-xl">
+        <div className="border-b border-slate-800/80 pb-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="h-5 w-5 text-indigo-400" />
-                <CardTitle className="text-lg font-semibold text-white">
+                <h3 className="text-lg font-semibold text-white">
                   {en ? 'Historical Attendance Import' : 'Nhập chấm công lịch sử'}
-                </CardTitle>
+                </h3>
                 <Badge variant="outline" className="border-indigo-500/30 bg-indigo-500/10 text-indigo-400 text-xs">
                   RC1.7C BOTH
                 </Badge>
               </div>
-              <CardDescription className="text-slate-400 text-xs">
+              <p className="text-slate-400 text-xs">
                 {en ? 'Review attendance from Google Sheets or Excel before creating DRAFT records.' : 'Rà soát dữ liệu Google Sheets / Excel trước khi tạo chấm công DRAFT.'}
-              </CardDescription>
+              </p>
             </div>
             {step === 2 && <div className="flex items-center gap-2">
               <Button
@@ -550,9 +549,9 @@ export function AttendanceSourceManager() {
               </Button>
             </div>}
           </div>
-        </CardHeader>
+        </div>
 
-        <CardContent className="pt-4 grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+        <div className="pt-4 grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
           {/* Profile Picker */}
           {step === 1 && <div className="space-y-1.5">
             <label className="text-slate-300 font-medium flex items-center gap-1.5">
@@ -663,7 +662,7 @@ export function AttendanceSourceManager() {
               </div>
             )}
           </div>}
-        </CardContent>
+        </div>
 
         {/* GOOGLE SHEETS API STATUS BANNER */}
         {step === 1 && importMethod === 'paste' && (
@@ -775,7 +774,7 @@ export function AttendanceSourceManager() {
             </div>
           </div>
         )}
-      </Card>}
+      </section>}
 
       {step === 2 && <div className="rounded border border-slate-700 bg-slate-900 p-4 text-sm text-slate-200">
         <p className="mb-2 font-medium">{en ? 'Read rows' : 'Dữ liệu đã đọc'}: {sourceRows.length}</p>
@@ -849,13 +848,13 @@ export function AttendanceSourceManager() {
 
       {/* 3. RECONCILIATION & EXCEPTION QUEUE TABLE */}
       {step >= 3 && step <= 4 && previewResults.length > 0 && (
-        <Card className="border-slate-800 bg-slate-900/60 shadow-xl">
-          <CardHeader className="border-b border-slate-800/80 pb-3 flex flex-wrap items-center justify-between gap-3">
+        <section className="zp border-slate-800 bg-slate-900/60 shadow-xl">
+          <div className="border-b border-slate-800/80 pb-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <Layers className="h-4 w-4 text-indigo-400" />
-              <CardTitle className="text-sm font-semibold text-white">
+              <h3 className="text-sm font-semibold text-white">
                 {en ? 'Matching results and exceptions' : 'Bảng đối soát & Hàng đợi ngoại lệ'}
-              </CardTitle>
+              </h3>
             </div>
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               <Button
@@ -883,9 +882,9 @@ export function AttendanceSourceManager() {
                 {en ? 'Exceptions' : 'Ngoại lệ'} ({previewSummary?.exceptionRows || 0})
               </Button>
             </div>
-          </CardHeader>
+          </div>
 
-          <CardContent className="p-0">
+          <div className="p-0">
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left border-collapse">
                 <thead className="bg-slate-950/80 text-slate-400 border-b border-slate-800">
@@ -970,29 +969,29 @@ export function AttendanceSourceManager() {
                 </tbody>
               </table>
             </div>
-          </CardContent>
+          </div>
 
-        </Card>
+        </section>
       )}
       {step === 4 && previewSummary && <p className="text-sm text-slate-300" role="status">
         {en ? 'Expected result' : 'Kết quả dự kiến'}: {previewSummary.matchedRows} DRAFT, {previewSummary.exceptionRows} {en ? 'exceptions require correction' : 'ngoại lệ cần xử lý'}.
       </p>}
       {step === 4 && previewSummary?.exceptionRows === 0 && <p className="rounded border border-emerald-800 p-3 text-sm text-emerald-300">{en ? 'No exceptions found.' : 'Không có dòng ngoại lệ.'}</p>}
-      {step === 5 && previewSummary && <Card className="border-slate-700 bg-slate-900 text-slate-200">
-        <CardContent className="space-y-3 pt-5 text-sm">
+      {step === 5 && previewSummary && <section className="zp border-slate-700 bg-slate-900 text-slate-200">
+        <div className="space-y-3 pt-5 text-sm">
           <p>{en ? 'Matched rows to create as DRAFT' : 'Dòng hợp lệ sẽ tạo DRAFT'}: <strong>{previewSummary.matchedRows}</strong></p>
           <p>{en ? 'Exceptions not imported' : 'Ngoại lệ không được nhập'}: <strong>{previewSummary.exceptionRows}</strong></p>
           <p>{en ? 'Batch' : 'Batch'}: <code>{previewSummary.batchId}</code></p>
           <p>{en ? 'An independent reviewer must approve DRAFT attendance before payroll.' : 'Reviewer độc lập phải duyệt chấm công DRAFT trước khi tính lương.'}</p>
           {confirmedCount !== null && <p role="status" className="text-emerald-400">{en ? 'Confirmed' : 'Đã xác nhận'}: {confirmedCount} DRAFT</p>}
-        </CardContent>
-        <CardFooter>
+        </div>
+        <div>
           <Button onClick={handleConfirmDrafts} disabled={confirming || loading || confirmedCount !== null || previewSummary.matchedRows === 0}>
             <FileCheck className="mr-2 h-4 w-4" />
             {confirming ? (en ? 'Confirming...' : 'Đang xác nhận...') : (en ? 'Confirm DRAFT attendance' : 'Xác nhận chấm công DRAFT')}
           </Button>
-        </CardFooter>
-      </Card>}
+        </div>
+      </section>}
       <div className="flex justify-between gap-3">
         <Button variant="outline" disabled={step === 1 || loading || confirming} onClick={() => { setStep(step - 1); setError('') }}>{en ? 'Back' : 'Quay lại'}</Button>
         {step < 5 && <Button disabled={loading || confirming} onClick={goNext}>{en ? 'Continue' : 'Tiếp tục'}</Button>}

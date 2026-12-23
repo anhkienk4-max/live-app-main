@@ -12,11 +12,10 @@ import {
   Users,
 } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n'
-import type { User } from '@/lib/types/database.types'
+import type { Brand, Platform, User } from '@/lib/types/database.types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Select,
   SelectContent,
@@ -112,8 +111,8 @@ function WorkforceIncidentSummaryPanelContent({
   React.useEffect(() => {
     let active = true
     void Promise.all([
-      brandService.getAll().catch(() => []),
-      platformService.getAll().catch(() => []),
+      brandService.getAll().catch((): Brand[] => []),
+      platformService.getAll().catch((): Platform[] => []),
     ]).then(([brands, platforms]) => {
       if (!active) return
       const allowedSet = allowedBrandIds ? new Set(allowedBrandIds) : null
@@ -459,123 +458,123 @@ function WorkforceIncidentSummaryPanelContent({
           {/* Key Metric Cards: 7 distinct operational breakdown cards */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5">
             {/* Card 1: Total Incidents */}
-            <Card className="shadow-2xs" data-testid="metric-total-incidents">
-              <CardHeader className="p-2.5 pb-1">
-                <CardTitle className="text-xs font-medium text-muted-foreground">
+            <section className="zp shadow-2xs" data-testid="metric-total-incidents">
+              <div className="p-2.5 pb-1">
+                <h3 className="text-xs font-medium text-muted-foreground">
                   {isVi ? 'Tổng sự cố' : 'Total Incidents'}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-2.5 pt-0">
+                </h3>
+              </div>
+              <div className="p-2.5 pt-0">
                 <div className="text-xl font-bold text-foreground">
                   {summary?.totalIncidents ?? 0}
                 </div>
                 <div className="text-[10px] text-amber-600 font-medium mt-0.5">
                   {summary?.pendingReviews ?? 0} {isVi ? 'chờ' : 'pending'} · {summary?.rejectedReviews ?? 0} {isVi ? 'hủy' : 'rejected'}
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
             {/* Card 2: Confirmed Violations (Skip / Absent) */}
-            <Card className="shadow-2xs" data-testid="metric-confirmed-violations">
-              <CardHeader className="p-2.5 pb-1">
-                <CardTitle className="text-xs font-medium text-rose-600">
+            <section className="zp shadow-2xs" data-testid="metric-confirmed-violations">
+              <div className="p-2.5 pb-1">
+                <h3 className="text-xs font-medium text-rose-600">
                   {isVi ? 'Vi phạm (Skip/Vắng)' : 'Violations'}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-2.5 pt-0">
+                </h3>
+              </div>
+              <div className="p-2.5 pt-0">
                 <div className="text-xl font-bold text-rose-700">
                   {summary?.confirmedViolations ?? ((summary?.confirmedSkips ?? 0) + (summary?.confirmedAbsents ?? 0))}
                 </div>
                 <div className="text-[10px] text-muted-foreground mt-0.5">
                   {summary?.confirmedSkips ?? 0} {isVi ? 'bỏ ca' : 'skips'} · {summary?.confirmedAbsents ?? 0} {isVi ? 'vắng' : 'absent'}
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
             {/* Card 3: Punctuality (Late / Early Leave) */}
-            <Card className="shadow-2xs" data-testid="metric-punctuality">
-              <CardHeader className="p-2.5 pb-1">
-                <CardTitle className="text-xs font-medium text-amber-600">
+            <section className="zp shadow-2xs" data-testid="metric-punctuality">
+              <div className="p-2.5 pb-1">
+                <h3 className="text-xs font-medium text-amber-600">
                   {isVi ? 'Đúng giờ (Trễ/Về sớm)' : 'Punctuality'}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-2.5 pt-0">
+                </h3>
+              </div>
+              <div className="p-2.5 pt-0">
                 <div className="text-xl font-bold text-amber-700">
                   {summary?.confirmedPunctuality ?? ((summary?.confirmedLates ?? 0) + (summary?.confirmedEarlyLeaves ?? 0))}
                 </div>
                 <div className="text-[10px] text-muted-foreground mt-0.5">
                   {summary?.confirmedLates ?? 0} {isVi ? 'trễ' : 'late'} · {summary?.confirmedEarlyLeaves ?? 0} {isVi ? 'sớm' : 'early'}
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
             {/* Card 4: Approved Adjustments (Pass / Swap / Reassignment) */}
-            <Card className="shadow-2xs" data-testid="metric-adjustments">
-              <CardHeader className="p-2.5 pb-1">
-                <CardTitle className="text-xs font-medium text-blue-600">
+            <section className="zp shadow-2xs" data-testid="metric-adjustments">
+              <div className="p-2.5 pb-1">
+                <h3 className="text-xs font-medium text-blue-600">
                   {isVi ? 'Điều chỉnh hợp lệ' : 'Adjustments'}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-2.5 pt-0">
+                </h3>
+              </div>
+              <div className="p-2.5 pt-0">
                 <div className="text-xl font-bold text-blue-700">
                   {summary?.approvedChanges ?? ((summary?.approvedPasses ?? 0) + (summary?.approvedSwaps ?? 0) + (summary?.plannedReassignments ?? 0))}
                 </div>
                 <div className="text-[10px] text-muted-foreground mt-0.5">
                   {summary?.approvedSwaps ?? 0} {isVi ? 'đổi' : 'swap'} · {summary?.approvedPasses ?? 0} {isVi ? 'chuyển' : 'pass'}
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
             {/* Card 5: Approved Leave (Authorized Absence) */}
-            <Card className="shadow-2xs" data-testid="metric-authorized-leave">
-              <CardHeader className="p-2.5 pb-1">
-                <CardTitle className="text-xs font-medium text-sky-600">
+            <section className="zp shadow-2xs" data-testid="metric-authorized-leave">
+              <div className="p-2.5 pb-1">
+                <h3 className="text-xs font-medium text-sky-600">
                   {isVi ? 'Nghỉ phép có phép' : 'Authorized Leave'}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-2.5 pt-0">
+                </h3>
+              </div>
+              <div className="p-2.5 pt-0">
                 <div className="text-xl font-bold text-sky-700">
                   {summary?.authorizedAbsences ?? 0}
                 </div>
                 <div className="text-[10px] text-muted-foreground mt-0.5">
                   {isVi ? 'nghỉ phép duyệt' : 'approved leave'}
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
             {/* Card 6: Verified Late Minutes */}
-            <Card className="shadow-2xs" data-testid="metric-late-minutes">
-              <CardHeader className="p-2.5 pb-1">
-                <CardTitle className="text-xs font-medium text-muted-foreground">
+            <section className="zp shadow-2xs" data-testid="metric-late-minutes">
+              <div className="p-2.5 pb-1">
+                <h3 className="text-xs font-medium text-muted-foreground">
                   {isVi ? 'Phút trễ xác minh' : 'Late Minutes'}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-2.5 pt-0">
+                </h3>
+              </div>
+              <div className="p-2.5 pt-0">
                 <div className="text-xl font-bold text-foreground">
                   {summary?.totalVerifiedLateMinutes ?? 0}m
                 </div>
                 <div className="text-[10px] text-muted-foreground mt-0.5">
                   {summary?.unknownDurationCount ?? 0} {isVi ? 'chưa rõ phút' : 'unknown'}
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
             {/* Card 7: Affected Staff & Shifts */}
-            <Card className="shadow-2xs" data-testid="metric-coverage">
-              <CardHeader className="p-2.5 pb-1">
-                <CardTitle className="text-xs font-medium text-muted-foreground">
+            <section className="zp shadow-2xs" data-testid="metric-coverage">
+              <div className="p-2.5 pb-1">
+                <h3 className="text-xs font-medium text-muted-foreground">
                   {isVi ? 'Độ phủ ca / NS' : 'Coverage'}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-2.5 pt-0">
+                </h3>
+              </div>
+              <div className="p-2.5 pt-0">
                 <div className="text-xl font-bold text-foreground">
                   {summary?.distinctAffectedStaff ?? summary?.staffSummaries?.length ?? 0} {isVi ? 'NV' : 'Staff'}
                 </div>
                 <div className="text-[10px] text-muted-foreground mt-0.5">
                   {summary?.distinctAffectedShifts ?? 0} {isVi ? 'ca trực' : 'shifts'}
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
           </div>
 
           {/* Employee Breakdown Table */}
