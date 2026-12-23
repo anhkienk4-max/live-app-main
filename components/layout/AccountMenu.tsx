@@ -27,7 +27,7 @@ type HeaderUser = {
   user_metadata?: { full_name?: string; avatar_url?: string }
 }
 
-export function AccountMenu({ placement, user }: { placement: 'header' | 'sidebar'; user?: HeaderUser }) {
+export function AccountMenu({ placement, user, collapsed = false }: { placement: 'header' | 'sidebar'; user?: HeaderUser; collapsed?: boolean }) {
   const { t } = useTranslation()
   const { toast } = useToast()
   const { currentUser, clearIdentity } = useCurrentUser()
@@ -94,13 +94,17 @@ export function AccountMenu({ placement, user }: { placement: 'header' | 'sideba
         </span>
       </DropdownMenuTrigger>
     ) : (
-      <DropdownMenuTrigger render={<button type="button" aria-label={t('profile')} data-testid="sidebar-account-trigger" className="flex min-h-14 w-full items-center gap-3 border-t border-white/10 px-4 py-3 text-left text-slate-200 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400" />}>
-        {avatar('large')}
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-semibold text-white">{name}</span>
-          <span data-testid="sidebar-system-permission" className="block truncate text-[11px] capitalize text-slate-400">{systemPermission}</span>
-        </span>
-        <MoreHorizontal className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+      <DropdownMenuTrigger render={<button type="button" aria-label={t('profile')} data-testid="sidebar-account-trigger" className={collapsed ? 'flex min-h-14 w-full items-center justify-center border-t border-[#2a435a] px-2 py-3 text-left text-[#dce8f3] transition-colors hover:bg-[#1d3c58] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400' : 'flex min-h-14 w-full items-center gap-2.5 border-t border-[#2a435a] px-3 py-3 text-left text-[#dce8f3] transition-colors hover:bg-[#1d3c58] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400'} />}>
+        {avatar('small')}
+        {!collapsed && (
+          <>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-semibold text-white">{name}</span>
+              <span data-testid="sidebar-system-permission" className="block truncate text-[11px] capitalize text-[#bacbdb]">{systemPermission}</span>
+            </span>
+            <MoreHorizontal className="h-4 w-4 shrink-0 text-[#bacbdb]" aria-hidden="true" />
+          </>
+        )}
       </DropdownMenuTrigger>
     )}
     <DropdownMenuContent className="w-56" align={placement === 'sidebar' ? 'start' : 'end'} side={placement === 'sidebar' ? 'top' : 'bottom'}>

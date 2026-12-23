@@ -158,9 +158,9 @@ export function GlobalSearch() {
 
   return <>
     <button onClick={() => setOpen(true)} type="button" aria-label={t('search')}
-      className="flex h-9 w-9 items-center justify-center gap-2 rounded-md text-[12px] text-slate-400 hover:bg-slate-50 lg:w-full lg:max-w-[440px] lg:justify-start lg:border lg:border-slate-200 lg:bg-slate-50 lg:px-3">
-      <Search className="h-4 w-4" /><span className="hidden lg:inline">{t('search')}...</span>
-      <kbd className="ml-auto hidden rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-400 lg:block">⌘K</kbd>
+      className="flex h-8 w-8 items-center justify-center gap-2 rounded-[6px] text-[13px] text-[#475569] hover:border-[#a4bce2] hover:bg-slate-50 lg:w-full lg:max-w-[490px] lg:justify-start lg:border lg:border-[#dce5f0] lg:bg-[#f8fafd] lg:px-2.5">
+      <Search className="h-[15px] w-[15px] shrink-0 text-[#475569]" /><span className="hidden truncate lg:inline">{t('search')}...</span>
+      <kbd className="ml-auto hidden rounded border border-[#dce5f0] bg-white px-1.5 py-0.5 text-[11px] font-medium text-[#475569] lg:block">Ctrl / ⌘ K</kbd>
     </button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent size="md" className="gap-0 p-0">

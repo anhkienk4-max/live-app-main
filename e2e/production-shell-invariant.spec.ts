@@ -57,10 +57,10 @@ test.describe('persistent production app frame', () => {
       await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
       const settled = await frameGeometry(page)
       await page.screenshot({ path: testInfo.outputPath(`${String(index + 1).padStart(2, '0')}-${slug}-settled.png`) })
-      expect(immediate.sidebar).toMatchObject({ x: 0, width: 248, background: 'rgb(8, 39, 67)' })
-      expect(immediate.brand?.height).toBe(56)
-      expect(immediate.topbar?.height).toBe(56)
-      expect(immediate.main?.x).toBe(248)
+      expect(immediate.sidebar).toMatchObject({ x: 0, width: 224, background: 'rgb(16, 42, 67)' })
+      expect(immediate.brand?.height).toBe(65)
+      expect(immediate.topbar?.height).toBe(49)
+      expect(immediate.main?.x).toBe(224)
       expect(await page.getByTestId('production-sidebar').count()).toBe(1)
       expect(await page.getByTestId('production-topbar').count()).toBe(1)
       expect(settled).toEqual(immediate)
@@ -98,13 +98,13 @@ test.describe('persistent production app frame', () => {
         const geometry = await frameGeometry(page)
         expect(geometry.documentWidth).toBeLessThanOrEqual(width)
         if (width >= 1024) {
-          expect(geometry.sidebar).toMatchObject({ x: 0, width: 248, background: 'rgb(8, 39, 67)' })
-          expect(geometry.brand?.height).toBe(56)
-          expect(geometry.topbar?.height).toBe(56)
-          expect(geometry.main?.x).toBe(248)
+          expect(geometry.sidebar).toMatchObject({ x: 0, width: 224, background: 'rgb(16, 42, 67)' })
+          expect(geometry.brand?.height).toBe(65)
+          expect(geometry.topbar?.height).toBe(49)
+          expect(geometry.main?.x).toBe(224)
         } else {
           expect(geometry.sidebar).toMatchObject({ x: 0, width: 0, height: 0 })
-          expect(geometry.topbar?.height).toBe(56)
+          expect(geometry.topbar?.height).toBe(49)
         }
         if (baseline) {
           expect(geometry.sidebar).toEqual(baseline.sidebar)
