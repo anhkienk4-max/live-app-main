@@ -88,11 +88,11 @@ export function calculateAggregate(reports: Array<Record<string, unknown>>, key:
   return numeric.reduce((acc, v) => acc + v, 0)
 }
 
-function DashboardRoleSkeleton() {
+function DashboardRoleSkeleton({ role }: { role: string }) {
   return (
     <div className="space-y-4 pt-4" data-testid="content-skeleton">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {Array.from({ length: 6 }).map((_, i) => (
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
+        {Array.from({ length: role === 'admin' ? 6 : 4 }).map((_, i) => (
           <div key={`kpi-${i}`} className="v40-card p-3 flex flex-col justify-center">
             <Skeleton className="h-3.5 w-20 mb-2" />
             <Skeleton className="h-7 w-16 mb-1.5" />
@@ -100,10 +100,21 @@ function DashboardRoleSkeleton() {
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <Skeleton className="h-72 w-full rounded-[9px]" />
-        <Skeleton className="h-72 w-full rounded-[9px]" />
-      </div>
+      {role === 'admin' && (
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <Skeleton className="h-72 w-full rounded-[9px]" />
+          <Skeleton className="h-72 w-full rounded-[9px]" />
+        </div>
+      )}
+      {role === 'leader' && (
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <Skeleton className="h-64 w-full rounded-[9px]" />
+          <Skeleton className="h-64 w-full rounded-[9px]" />
+        </div>
+      )}
+      {role === 'member' && (
+        <Skeleton className="h-56 w-full rounded-[9px]" />
+      )}
     </div>
   )
 }
@@ -127,7 +138,6 @@ function shiftStatusLabel(status: Shift['status']): string {
 
 export function DashboardOverview() {
   const { currentUser, capabilities, effectivePermissions, loading: capabilitiesLoading, error: capabilitiesError, reload: reloadCapabilities } = useWorkforceCapabilities()
-  const { t } = useTranslation()
   const [filters, setFilters] = React.useState<Filters | null>(null)
   const [data, setData] = React.useState<DashboardDataset | null>(null)
   const [loading, setLoading] = React.useState(true)
@@ -183,9 +193,9 @@ export function DashboardOverview() {
         const upcoming = (resolveSystemPermission(currentUser) === 'member'
           ? shiftService.getRegistrationPage('mine', { page: 1, pageSize: 20, filters: { from: today } }, signal)
           : shiftService.getCalendarPage({ page: 1, pageSize: 20, filters: { from: today } }, signal)
-        ).then(page => {
-          if (!signal.aborted && request === sequence.current) setEarly({ key: viewKey, items: page.items })
-          return page
+        ).then(visible => {
+          if (!signal.aborted && request === sequence.current) setEarly({key:viewKey, items:visible.items})
+          return visible
         })
 
         const [refs, future] = await Promise.all([
@@ -368,7 +378,7 @@ export function DashboardOverview() {
   if (loadError && completedViewKey !== viewKey) return <div data-route-readiness="error"><PageLoadError error={loadError} onRetry={() => void loadData()} /></div>
 
   if ((loading && !data) || !data || !currentUser) {
-    if (!currentUser) return <div className="space-y-3" data-testid="dashboard-progressive-shell" data-route-readiness="pending"><DashboardRoleSkeleton /></div>
+    if (!currentUser) return <div className="space-y-3" data-testid="dashboard-progressive-shell" data-route-readiness="pending"><DashboardRoleSkeleton role="admin" /></div>
     return (
       <div className="space-y-3" data-testid="dashboard-progressive-shell" data-route-readiness="pending">
         {early?.key === viewKey && (
@@ -387,7 +397,7 @@ export function DashboardOverview() {
             ) : <p className="mt-3 text-sm text-muted-foreground">Không có ca sắp tới trong trang đầu.</p>}
           </section>
         )}
-        <DashboardRoleSkeleton />
+        <DashboardRoleSkeleton role={currentUser ? resolveSystemPermission(currentUser) : 'admin'} />
       </div>
     )
   }
@@ -418,7 +428,7 @@ export function DashboardWorkspace({
   data,
   currentUser,
   workforceCapabilities,
-  effectivePermissions,
+  effectivePermissions: _effectivePermissions,
   onUpdate,
   filterState,
   onFilterChange,
@@ -908,7 +918,7 @@ function AdminDashboard(props: CommonProps) {
         userName={props.currentUser.full_name}
         liveCount={liveCount}
         todaysShiftsCount={todaysShifts.length}
-        missingStaffCount={missingStaffCount}
+        missingStaffCount={null}
         pendingCount={pendingCount}
         dqAttention={dqAttentionForView}
         liveShifts={liveShifts}

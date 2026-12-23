@@ -25,18 +25,21 @@ export function ShellPreferencesProvider({ children }: { children: React.ReactNo
   const [railCollapsed, setRailCollapsedState] = React.useState(false)
 
   React.useEffect(() => {
-    try {
-      const savedDensity = window.localStorage.getItem('ops.ui.density')
-      if (savedDensity === 'compact' || savedDensity === 'standard') {
-        setDensityState(savedDensity)
+    const frame = window.requestAnimationFrame(() => {
+      try {
+        const savedDensity = window.localStorage.getItem('ops.ui.density')
+        if (savedDensity === 'compact' || savedDensity === 'standard') {
+          setDensityState(savedDensity)
+        }
+        const savedCollapsed = window.localStorage.getItem('ops.ui.railCollapsed')
+        if (savedCollapsed === 'true') {
+          setRailCollapsedState(true)
+        }
+      } catch {
+        /* Layout preferences are optional */
       }
-      const savedCollapsed = window.localStorage.getItem('ops.ui.railCollapsed')
-      if (savedCollapsed === 'true') {
-        setRailCollapsedState(true)
-      }
-    } catch {
-      /* Layout preferences are optional */
-    }
+    })
+    return () => window.cancelAnimationFrame(frame)
   }, [])
 
   const setDensity = React.useCallback((next: ShellDensity) => {

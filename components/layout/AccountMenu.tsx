@@ -21,16 +21,19 @@ import { getAuthMode, getSupabasePublicConfig } from '@/lib/auth/authMode'
 import { clearLocalSession } from '@/lib/auth/session'
 import { createClient } from '@/lib/supabase/client'
 import { resolveSystemPermission } from '@/lib/permissions'
+import { useShellPreferences } from './ShellPreferencesContext'
 
 type HeaderUser = {
   email?: string
   user_metadata?: { full_name?: string; avatar_url?: string }
 }
 
-export function AccountMenu({ placement, user, collapsed = false }: { placement: 'header' | 'sidebar'; user?: HeaderUser; collapsed?: boolean }) {
+export function AccountMenu({ placement, user, collapsed }: { placement: 'header' | 'sidebar'; user?: HeaderUser; collapsed?: boolean }) {
   const { t } = useTranslation()
   const { toast } = useToast()
   const { currentUser, clearIdentity } = useCurrentUser()
+  const { railCollapsed } = useShellPreferences()
+  const isCollapsed = collapsed ?? (placement === 'sidebar' && railCollapsed)
   const [signingOut, setSigningOut] = useState(false)
   const displayUser: HeaderUser | undefined = currentUser ? {
     email: currentUser.email,
@@ -94,9 +97,9 @@ export function AccountMenu({ placement, user, collapsed = false }: { placement:
         </span>
       </DropdownMenuTrigger>
     ) : (
-      <DropdownMenuTrigger render={<button type="button" aria-label={t('profile')} data-testid="sidebar-account-trigger" className={collapsed ? 'flex min-h-14 w-full items-center justify-center border-t border-[#2a435a] px-2 py-3 text-left text-[#dce8f3] transition-colors hover:bg-[#1d3c58] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400' : 'flex min-h-14 w-full items-center gap-2.5 border-t border-[#2a435a] px-3 py-3 text-left text-[#dce8f3] transition-colors hover:bg-[#1d3c58] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400'} />}>
+      <DropdownMenuTrigger render={<button type="button" aria-label={t('profile')} data-testid="sidebar-account-trigger" className={isCollapsed ? 'flex min-h-14 w-full items-center justify-center border-t border-[#2a435a] px-2 py-3 text-left text-[#dce8f3] transition-colors hover:bg-[#1d3c58] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400' : 'flex min-h-14 w-full items-center gap-2.5 border-t border-[#2a435a] px-3 py-3 text-left text-[#dce8f3] transition-colors hover:bg-[#1d3c58] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400'} />}>
         {avatar('small')}
-        {!collapsed && (
+        {!isCollapsed && (
           <>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] font-semibold text-white">{name}</span>

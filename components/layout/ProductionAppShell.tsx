@@ -19,7 +19,7 @@ function ShellFrame({ children, user }: { children: ReactNode; user?: Parameters
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <Header user={user} />
-        <main data-testid="production-main-content" className="min-w-0 flex-1 overflow-y-auto px-3 pb-24 sm:px-[22px] md:pb-8">{children}</main>
+        <main data-testid="production-main-content" className="min-w-0 flex-1 overflow-y-auto pb-24 md:pb-4 px-3 sm:px-[22px]">{children}</main>
         <BottomNav />
       </div>
     </div>

@@ -147,7 +147,7 @@ export function Sidebar() {
         })}
       </nav>
       <div data-testid="production-sidebar-profile" className="shrink-0">
-        <AccountMenu placement="sidebar" collapsed={railCollapsed} />
+        <AccountMenu placement="sidebar" />
       </div>
     </aside>
   )

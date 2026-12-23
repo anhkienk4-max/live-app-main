@@ -757,7 +757,7 @@ export function ReportsList() {
             />
           </div>
           <div id="reports-queue-breakdown" className="scroll-mt-4 flex flex-wrap items-center gap-2 text-xs" data-testid="reports-queue-breakdown">
-            <span className="font-semibold text-[#475569]">Hàng đợi ({pagedQueue.length} ca trên trang này):</span>
+            <span className="font-semibold text-[#475569]">Trạng thái hàng đợi ({pagedQueue.length} ca trên trang này):</span>
             <Badge variant="outline" className="border-slate-300 bg-slate-50 text-slate-800 font-medium">
               Chưa có report: {loading ? '—' : queueNotStartedCount}
             </Badge>

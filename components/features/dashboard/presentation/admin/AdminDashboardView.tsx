@@ -1,13 +1,12 @@
 import React from 'react'
 import {
-  Radio, Users, Calendar, FileText, ShieldAlert, AlertTriangle,
+  Radio, Users, Calendar, FileText, AlertTriangle,
   Clock, CheckCircle, ArrowUpRight, Layers, Activity, ChevronLeft, ChevronRight, RefreshCw, SlidersHorizontal,
 } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import { OpsMobileHome } from '../OpsMobileHome'
 import type { DashboardRecentItem } from '@/lib/ui/dashboard-recent-items'
 import { BrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { V40PageHeader, V40KpiCard, V40Panel, V40PillToggle, type V40KpiItem } from '@/components/ui/v40/V40Primitives'
 import { V40OperationalTimeline, type V40TimelineShiftItem } from '@/components/ui/v40/V40OperationalTimeline'
 import type { Shift } from '@/lib/types/database.types'
