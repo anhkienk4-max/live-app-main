@@ -462,6 +462,7 @@ export function useProfileData() {
 
       cancelAvatarChange(inputRef)
       await reloadUser()
+      if (!supabaseMode) window.dispatchEvent(new CustomEvent('livestream-ops-current-user-change',{detail:currentUser.id}))
       const stamp = new Date().toLocaleTimeString(language === 'vi' ? 'vi-VN' : 'en-US', { hour: '2-digit', minute: '2-digit' })
       setSavedAt(stamp)
       logActivity(

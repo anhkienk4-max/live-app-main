@@ -1,0 +1,132 @@
+dialog.v40-shift.working-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  background: #fff;
+  border: 1px solid var(--line, #dce5ef);
+  padding: 0;
+  border-radius: 18px;
+  width: min(940px, 96vw);
+  height: fit-content;
+  max-height: 92dvh;
+  max-width: 96vw;
+  box-shadow: 0 30px 80px #14275033;
+  color: #142b4b;
+  font: inherit;
+  overflow: auto;
+}
+dialog.v40-shift:not([open]) {
+  display: none;
+}
+dialog.v40-shift[open] {
+  display: block;
+}
+dialog.v40-shift::backdrop {
+  background: #0c1d3d66;
+  backdrop-filter: blur(3px);
+}
+.v40-shift .v40-modal-head,
+.v40-shift .v40-modal-foot,
+.v40-shift .detail-meta,
+.v40-shift .detail-nav,
+.v40-shift .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.v40-shift .v40-modal-head {
+  justify-content: space-between;
+  background: #f5f8ff;
+  padding: 16px 20px;
+}
+.v40-shift h2 {
+  font-size: 20px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+.v40-shift .detail-meta,
+.v40-shift .detail-nav {
+  padding: 10px 18px;
+  border-bottom: 1px solid #e4ebf5;
+}
+.v40-shift .detail-nav button[aria-selected='true'] {
+  color: #134ecd;
+  background: #e6efff;
+  font-weight: 700;
+}
+.v40-shift .detail-panel,
+.v40-shift > form {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  min-height: 220px;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.v40-shift .v40-modal-foot {
+  position: sticky;
+  bottom: 0;
+  background: #fff;
+  border-top: 1px solid #e2e9f3;
+  padding: 12px 18px;
+  justify-content: flex-end;
+}
+.v40-shift dl,
+.v40-shift-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 12px;
+}
+.v40-shift dl div,
+.v40-staff-row {
+  border: 1px solid #e1e9f5;
+  border-radius: 12px;
+  padding: 12px;
+  background: #fafcff;
+}
+.v40-shift dt,
+.v40-shift small {
+  color: #546881;
+  font-size: 12px;
+}
+.v40-shift dd,
+.v40-shift h3 {
+  font-weight: 700;
+}
+.v40-shift label,
+.v40-staff-row {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.v40-shift :is(input, textarea, select) {
+  border: 1px solid #ccd9ed;
+  background: #fff;
+  border-radius: 8px;
+  min-height: 38px;
+  padding: 7px 10px;
+  max-width: 100%;
+  min-width: 0;
+}
+.v40-shift textarea {
+  width: 100%;
+}
+@media (max-width: 600px) {
+  .v40-shift .v40-modal-foot {
+    position: static;
+  }
+  .v40-shift .btn,
+  .v40-shift .tab {
+    min-height: 40px;
+    white-space: normal;
+  }
+  .v40-shift .detail-nav {
+    gap: 4px;
+    padding: 8px;
+  }
+  .v40-shift .detail-nav button {
+    flex: 1 1 42%;
+    white-space: normal;
+  }
+}

@@ -159,7 +159,7 @@ export function GlobalSearch() {
               type: 'shift' as const,
               title: s.title || `${s.date} ${formatShiftTimeRange(s)}`,
               subtitle: `${s.date} · ${formatShiftTimeRange(s)}`,
-              url: `/calendar?date=${s.date}`,
+              url: `/calendar?date=${s.date}&shift_id=${encodeURIComponent(s.id)}`,
               badge: language === 'vi' ? 'Ca trực' : 'Shift',
             })) : []),
             ...(canViewStaff ? collections.staff.map(u => ({

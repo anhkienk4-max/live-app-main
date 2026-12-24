@@ -27,7 +27,37 @@ import {
   type StudioTodaySummary,
 } from './dashboardMetrics'
 
-export function useDashboardData() {
+import { rangeForPreset } from './dashboardMetrics'
+import { detectStudioConflicts } from '@/lib/studio/v40StudioEngine'
+import type { StudioData } from '@/components/features/studio/useStudio'
+
+export async function readStudioToday(today: string, signal?: AbortSignal): Promise<StudioTodaySummary> {
+  const start = new Date(today + 'T00:00:00+07:00')
+  const query = new URLSearchParams({ from: today, to: today, bookingFrom: start.toISOString(),
+    bookingUntil: new Date(start.getTime() + 86400000).toISOString(), shiftsLimit: '500', bookingsLimit: '500' })
+  const shifts: StudioData['shifts'] = []
+  const bookings: StudioData['bookings'] = []
+  let data: StudioData
+  do {
+    query.set('shiftsOffset', String(shifts.length))
+    query.set('bookingsOffset', String(bookings.length))
+    const response = await fetch('/api/studio?' + query, {signal, credentials:'same-origin'})
+    if (!response.ok) throw Error('STUDIO_UNAVAILABLE')
+    const result = await response.json()
+    if (!result.ok || !result.data?.canManage) throw Error('STUDIO_UNAVAILABLE')
+    data = result.data
+    if ((!data.shifts.length && data.pagination?.shifts?.hasMore) ||
+        (!data.bookings.length && data.pagination?.bookings?.hasMore)) throw Error('STUDIO_INCOMPLETE')
+    shifts.push(...data.shifts)
+    bookings.push(...data.bookings)
+  } while (data.pagination?.shifts?.hasMore || data.pagination?.bookings?.hasMore)
+  const active = shifts.filter(s => s.date === today && !s.deleted_at && !s.archived_at && s.status !== 'cancelled')
+  const roomed = active.filter(s => s.studio?.trim()).length
+  return {totalTodayShifts: active.length, roomedShifts: roomed, unroomedShifts: active.length - roomed,
+    conflictPairs: detectStudioConflicts(active, data.rooms, bookings).length}
+}
+
+export function useDashboardData(startToday = false) {
   const {
     currentUser,
     capabilities,
@@ -55,9 +85,9 @@ export function useDashboardData() {
   }, [data])
 
   React.useEffect(() => {
-    const frame = requestAnimationFrame(() => setFilters(initialDashboardFilters()))
+    const frame = requestAnimationFrame(() => setFilters(startToday ? { ...initialDashboardFilters(),preset:"today",...rangeForPreset("today") } : initialDashboardFilters()))
     return () => cancelAnimationFrame(frame)
-  }, [])
+  }, [startToday])
 
   const identity = currentUser ? operationalReferenceIdentity(currentUser) : ''
   const filterKey = filters ? JSON.stringify({ preset: filters.preset, start: filters.start, end: filters.end }) : ''
@@ -124,35 +154,7 @@ export function useDashboardData() {
                 }
 
                 const studioPromise: Promise<StudioTodaySummary | null> = canViewStudio
-                  ? fetch(`/api/studio?date=${encodeURIComponent(today)}`, { credentials: 'same-origin' })
-                      .then(async res => {
-                        if (!res.ok) return null
-                        const payload = await res.json().catch(() => null)
-                        const todayShifts = (payload?.shifts ?? []) as Array<{ studio?: string | null; status?: string }>
-                        const bookings = (payload?.bookings ?? []) as Array<{ room_id: string; booking_date: string; start_minute: number; end_minute: number; status?: string }>
-                        const activeToday = todayShifts.filter(s => s.status !== 'cancelled')
-                        const roomed = activeToday.filter(s => Boolean(s.studio && String(s.studio).trim())).length
-                        let conflicts = 0
-                        const dayBookings = bookings.filter(b => b.booking_date === today && b.status !== 'cancelled')
-                        for (let i = 0; i < dayBookings.length; i++) {
-                          for (let j = i + 1; j < dayBookings.length; j++) {
-                            if (
-                              dayBookings[i].room_id === dayBookings[j].room_id &&
-                              dayBookings[i].start_minute < dayBookings[j].end_minute &&
-                              dayBookings[j].start_minute < dayBookings[i].end_minute
-                            ) {
-                              conflicts++
-                            }
-                          }
-                        }
-                        return {
-                          totalTodayShifts: activeToday.length,
-                          roomedShifts: roomed,
-                          unroomedShifts: Math.max(0, activeToday.length - roomed),
-                          conflictPairs: conflicts,
-                        }
-                      })
-                      .catch(() => null)
+                  ? readStudioToday(today, signal).catch(() => null)
                   : Promise.resolve(null)
 
                 const [rangeShifts, reportsResult, latestReportsResult, swapPageResult, scopeSwapsResult, studioSummary] =

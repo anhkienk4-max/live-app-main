@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { AlertTriangle, ArrowLeftRight, Bell, CalendarDays, CheckCheck, Clock, FileText, Inbox, List, RefreshCw, Search, Users } from 'lucide-react'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { useTranslation } from '@/lib/i18n'
-import { resolveNotificationDestination } from '@/lib/services/notificationRoutes'
+import { inboxDestination } from '@/lib/services/notificationRoutes'
 import type { AppNotification, NotificationSeverity, NotificationType } from '@/lib/types/database.types'
 import { getCurrentBusinessDate } from '@/lib/utils/shiftUtils'
 import { PAGE_SIZES } from '@/lib/utils/pagination'
@@ -43,14 +43,7 @@ const severityLabels: Record<NotificationSeverity, [string, string]> = {
   error: ['Lỗi', 'Error'], warning: ['Cảnh báo', 'Warning'], info: ['Thông tin', 'Information'], success: ['Thành công', 'Success'],
 }
 
-function inboxDestination(item: AppNotification) {
-  const route = resolveNotificationDestination(item)
-  const shiftId = item.related_entity_type === 'shift' ? item.related_entity_id : undefined
-  if (shiftId && /^[A-Za-z0-9_-]{1,128}$/.test(shiftId) && (route === '/calendar' || route === '/calendar?tab=mine')) {
-    return '/calendar?' + new URLSearchParams({ shift_id: shiftId })
-  }
-  return route
-}
+
 
 function NoticeIcon({ item }: { item: AppNotification }) {
   const Icon = item.type.startsWith('swap') ? ArrowLeftRight

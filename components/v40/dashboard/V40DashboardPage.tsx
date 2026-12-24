@@ -1,7 +1,6 @@
 'use client'
 
 import * as React from 'react'
-import { useRouter } from 'next/navigation'
 import { addDays, format } from 'date-fns'
 import type { Shift, User } from '@/lib/types/database.types'
 import { useCurrentTime } from '@/lib/hooks/useCurrentTime'
@@ -10,7 +9,7 @@ import { resolveSystemPermission } from '@/lib/permissions'
 import { filterNav, getNavigationForRole } from '@/lib/ui/role-ux'
 import { filterWorkforceNavigation } from '@/lib/ui/workforceNavigation'
 import type { useWorkforceCapabilities } from '@/lib/hooks/useWorkforceCapabilities'
-import { ShiftDetailModal } from '@/components/features/shifts/ShiftDetailModal'
+import { V40ShiftDetail } from './V40ShiftDetail'
 import { PageLoadError } from '@/components/ui/page-load-error'
 import {
   buildDashboardViewModel,
@@ -67,7 +66,6 @@ export function V40DashboardWorkspace({
   onFilterChange?: React.Dispatch<React.SetStateAction<DashboardFilters | null>>
   onRetryWidget?: (widget: 'reports' | 'swaps' | 'registrations') => void
 }) {
-  const router = useRouter()
   const now = useCurrentTime()
   const { language } = useTranslation()
   const [localFilters, setLocalFilters] = React.useState<DashboardFilters | null>(null)
@@ -184,32 +182,14 @@ export function V40DashboardWorkspace({
       />
 
       {selectedShift && (
-        <ShiftDetailModal
-          open
-          shift={selectedShift}
-          brands={data.brands}
-          platforms={data.platforms}
-          campaigns={data.campaigns}
-          users={data.users}
-          allRegistrations={data.registrations ?? []}
-          onOpenChange={open => !open && setSelectedShift(null)}
-          onUpdate={onUpdate}
-          onEdit={() => {
-            const shiftId = selectedShift.id
-            setSelectedShift(null)
-            router.push(`/shifts?edit_shift_id=${encodeURIComponent(shiftId)}`)
-          }}
-          onDelete={() => {
-            setSelectedShift(null)
-            void onUpdate()
-          }}
-        />
+        <V40ShiftDetail key={selectedShift.id} shift={selectedShift} data={data}
+          currentUser={currentUser} onClose={() => setSelectedShift(null)} onUpdate={onUpdate} />
       )}
     </div>
   )
 }
 
-export function V40DashboardPage() {
+export function V40DashboardPage({startToday=false}:{startToday?:boolean}) {
   const { language } = useTranslation()
   const {
     currentUser,
@@ -229,7 +209,7 @@ export function V40DashboardPage() {
     early,
     loadData,
     retryWidget,
-  } = useDashboardData()
+  } = useDashboardData(startToday)
 
   if (capabilitiesError) {
     return (

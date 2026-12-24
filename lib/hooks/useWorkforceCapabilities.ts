@@ -138,8 +138,11 @@ export function useWorkforceCapabilities() {
     return () => controller.abort()
   }, [identityKey, mockMode, systemPermission, userLoading, revision])
 
+  const fixtureDecisions = React.useMemo(() => mockMode && identityKey
+    ? Object.fromEntries(ROLE_DEFAULTS_CATALOG.map(({permission})=>[permission,permissionMatrix[systemPermission].has(permission)]))
+    : null, [mockMode,identityKey,systemPermission])
   const current = mockMode && identityKey
-    ? { identityKey, capabilities: MOCK_CAPABILITIES[systemPermission] ?? DENIED_MOCK_CAPABILITIES, effectivePermissions: null }
+    ? { identityKey, capabilities: MOCK_CAPABILITIES[systemPermission] ?? DENIED_MOCK_CAPABILITIES, effectivePermissions: fixtureDecisions,error:undefined }
     : result?.identityKey === identityKey ? result : null
   return {
     currentUser,

@@ -26,3 +26,16 @@ export function resolveNotificationDestination(n: AppNotification): string {
   if (n.type === 'account_request_submitted') return '/staff'
   return '/notifications'
 }
+
+export function inboxDestination(item: AppNotification) {
+  const route = resolveNotificationDestination(item)
+  const shiftId = item.related_entity_type === 'shift' ? item.related_entity_id : undefined
+  if (shiftId && /^[A-Za-z0-9_-]{1,128}$/.test(shiftId) && (route === '/calendar' || route === '/calendar?tab=mine')) {
+    return '/calendar?' + new URLSearchParams({ shift_id: shiftId })
+  }
+  if (route === '/swaps' && ['swap', 'swap_request'].includes(item.related_entity_type ?? '') &&
+    item.related_entity_id && /^[A-Za-z0-9_-]{1,128}$/.test(item.related_entity_id)) {
+    return '/swaps?' + new URLSearchParams({ swap_id: item.related_entity_id })
+  }
+  return route
+}

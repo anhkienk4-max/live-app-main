@@ -61,22 +61,22 @@ function RestrictedStudio() {
   </div>
 }
 
-export function StudioCoordinatorWorkspace() {
+export function StudioCoordinatorWorkspace({startToday=false}:{startToday?:boolean}) {
   const { currentUser, loading } = useCurrentUser()
   if (loading) return <StudioLoading />
   const permission = resolveSystemPermission(currentUser)
   if (!currentUser || !hasPermission(currentUser, 'shifts.assign_staff')) return <RestrictedStudio />
-  return <StudioPlanner key={currentUser.id} actor={currentUser.id} isAdmin={permission === 'admin'} exportAllowed={hasPermission(currentUser, 'shifts.export')} />
+  return <StudioPlanner startToday={startToday} key={currentUser.id} actor={currentUser.id} isAdmin={permission === 'admin'} exportAllowed={hasPermission(currentUser, 'shifts.export')} />
 }
 
-function StudioPlanner({ actor, isAdmin, exportAllowed }: { actor: string; isAdmin: boolean; exportAllowed: boolean }) {
+function StudioPlanner({ actor, isAdmin, exportAllowed, startToday }: { startToday:boolean; actor: string; isAdmin: boolean; exportAllowed: boolean }) {
   const router = useRouter()
   const params = useSearchParams()
   const tab = tabs.find(([id]) => id === params.get('tab'))?.[0] ?? 'overview'
   const [today] = useState(getToday)
-  const [period, setPeriod] = useState({ from: today, to: addDays(today, 6) })
+  const [period, setPeriod] = useState({ from: today, to: startToday ? today : addDays(today, 6) })
   const { from, to } = period
-  const [mode, setMode] = useState<DateMode>('week')
+  const [mode, setMode] = useState<DateMode>(startToday ? 'day' : 'week')
   const [now, setNow] = useState(Date.now)
   const [filters, setFilters] = useState(noFilters)
   const [draft, setDraft] = useState<Draft>(() => new Map())

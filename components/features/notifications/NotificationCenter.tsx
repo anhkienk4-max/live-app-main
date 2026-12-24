@@ -6,7 +6,7 @@ import { format } from 'date-fns'
 import { useRequestSequence } from '@/lib/hooks/useRequestSequence'
 import { currentUserService } from '@/lib/services/dataService'
 import { notificationService } from '@/lib/services/notificationService'
-import { resolveNotificationDestination } from '@/lib/services/notificationRoutes'
+import { inboxDestination, resolveNotificationDestination } from '@/lib/services/notificationRoutes'
 import type { AppNotification } from '@/lib/types/database.types'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { useTranslation } from '@/lib/i18n'
@@ -149,7 +149,7 @@ export function NotificationCenter() {
       setNotifications(prev => prev.map(n => (n.id === item.id ? { ...n, read_at: nowIso } : n)))
     }
     setOpen(false)
-    const destination = resolveNotificationDestination(item)
+    const destination = inboxDestination(item)
     router.push(destination)
   }
 

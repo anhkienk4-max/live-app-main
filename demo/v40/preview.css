@@ -1,0 +1,67 @@
+.demo-top {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  color: #435b80;
+  font-size: 12px;
+  margin: 0 0 12px;
+  padding: 7px 12px;
+  background: #edf4ff;
+  border: 1px solid #d6e4fc;
+  border-radius: 12px;
+}
+.demo-top span {
+  margin-right: auto;
+}
+.demo-top b {
+  color: #1758bc;
+}
+.demo-top select,
+.demo-shifts input {
+  max-width: 100%;
+  background: #fff;
+  border: 1px solid #d3def0;
+  border-radius: 8px;
+  padding: 6px 9px;
+}
+.demo-shifts {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  max-width: 100%;
+}
+.demo-shifts h1,
+.demo-shifts h2 {
+  font-size: 20px;
+  font-weight: 750;
+}
+.demo-shifts .x-row {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  text-align: left;
+  border-bottom: 1px solid #e0e7ef;
+  padding: 12px;
+  gap: 10px;
+}
+.demo-shifts .x-row:hover {
+  background: #f2f7ff;
+}
+@media (max-width: 650px) {
+  .demo-top {
+    gap: 5px;
+  }
+  .demo-top span {
+    width: 100%;
+  }
+  .demo-top select {
+    width: 58%;
+    flex: 1;
+    min-width: 0;
+  }
+  .demo-top .btn {
+    font-size: 11px;
+  }
+}

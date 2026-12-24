@@ -41,7 +41,7 @@ export function useSwapWorkspace() {
   const { currentUser, loading: userLoading } = useCurrentUser()
   const { t, language } = useTranslation()
   const { toast } = useToast()
-  const { page, pageSize, setPage, setPageSize, navigate } = useListPagination('swaps', 20)
+  const { page, pageSize, setPage, setPageSize, navigate, params } = useListPagination('swaps', 20)
   const [scope, setScope] = useState<SwapScope>('all')
   const [view, setView] = useState<SwapView>('list')
   const [filters, setFilters] = useState<ListFilters>({})
@@ -108,7 +108,9 @@ export function useSwapWorkspace() {
   const data = snapshot?.key === requestKey && !snapshot.error ? snapshot.data : null
   const catalog = snapshot?.data?.owner === owner ? snapshot.data : null
   const error = snapshot?.key === requestKey ? snapshot.error : null
-  const selection = dialog?.owner === owner ? data?.items.find(item => item.id === dialog.id) : undefined
+  const requested = params.get('swap_id')
+  const selection = dialog?.owner === owner ? data?.items.find(item => item.id === dialog.id)
+    : !dialog && requested && data?.owner === owner ? data.items.find(item => item.id === requested) : undefined
 
   function changeFilters(next: ListFilters) {
     setFilters(next)
@@ -177,7 +179,10 @@ export function useSwapWorkspace() {
   return {
     currentUser, userLoading, data, catalog, error, refresh, scope, selectScope, view, setView, selectStatus,
     filters, changeFilters, validRange, page, pageSize, setPage, setPageSize, language, t,
-    selection, select: (swap?: SwapRequest) => setDialog(swap ? { owner, id: swap.id } : null),
+    selection, select: (swap?: SwapRequest) => {
+      if (!swap && requested) navigate({swap_id:null},true)
+      setDialog(swap ? { owner, id: swap.id } : null)
+    },
     canCreate, creating: creating === owner && canCreate, setCreating: (open: boolean) => setCreating(open && canCreate ? owner : null),
     canExport, download, downloadTemplate: downloadSwapRequestTemplate, exporting, runAction, busy,
   }

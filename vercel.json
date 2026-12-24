@@ -4,6 +4,7 @@
   "git": {
     "deploymentEnabled": {
       "main": false,
+      "codex/v40-demo-integrated": false,
       "codex/maintenance-account-receipts": false,
       "codex/rc19-singapore-migration": false,
       "fix/rc19-w4-production-uat-empty-payslip-calendar": false,

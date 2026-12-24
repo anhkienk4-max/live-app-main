@@ -448,7 +448,7 @@ export function V40ProfileView({ ctrl }: { ctrl: ProfileController }) {
                     <div className="x-empty">{ctrl.t('loading')}</div>
                   ) : upcomingShifts.length > 0 ? (
                     upcomingShifts.slice(0, 5).map(s => (
-                      <Link key={s.id} href="/calendar?tab=mine" className="av5-shift-row">
+                      <Link key={s.id} href={`/calendar?tab=mine&shift_id=${encodeURIComponent(s.id)}`} className="av5-shift-row">
                         <span className="badge">{brandNameById.get(s.brand_id) || s.brand_id}</span>
                         <div>
                           <b>{s.title}</b>
@@ -744,7 +744,7 @@ export function V40ProfileView({ ctrl }: { ctrl: ProfileController }) {
                 <div className="x-body">
                   {periodShifts.length > 0 ? (
                     periodShifts.slice(0, 12).map(s => (
-                      <Link key={s.id} href="/calendar?tab=mine" className="av5-shift-row">
+                      <Link key={s.id} href={`/calendar?tab=mine&shift_id=${encodeURIComponent(s.id)}`} className="av5-shift-row">
                         <span className="badge">{brandNameById.get(s.brand_id) || s.brand_id}</span>
                         <div>
                           <b>{s.title}</b>
