@@ -1,276 +1,159 @@
-"use client";
+'use client'
 
-import * as React from "react";
-import Link from "next/link";
-import { Plus, Building2, Clock } from "lucide-react";
-import { CalendarView } from "@/components/features/calendar/CalendarView";
-import {
-  ImportHistoryPanel,
-  ScheduleImportPanel,
-} from "@/components/features/calendar/ScheduleImportPanel";
-import { ShiftRegistrationBoard } from "@/components/features/calendar/ShiftRegistrationBoard";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useTranslation } from "@/lib/i18n";
-import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
-import { hasPermission } from "@/lib/permissions";
-import { resolveSystemPermission } from "@/lib/permissions";
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import Link from 'next/link'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { Building2, CalendarDays, Check, Clock, FileText, History, Plus, Upload, Users } from 'lucide-react'
+import { useTranslation } from '@/lib/i18n'
+import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
+import { hasPermission, resolveSystemPermission } from '@/lib/permissions'
+import { CalendarView } from './CalendarView'
+import { CalendarButton, CalendarLoadError } from './CalendarControls'
+import { ScheduleImportPanel } from './ScheduleImportPanel'
+import { ImportHistoryPanel } from './ImportHistoryPanel'
+import { CalendarRegistrationBoard } from './CalendarRegistrationBoard'
+import styles from './calendarStyles'
 
-const VALID_CALENDAR_TABS = [
-  "calendar",
-  "open",
-  "mine",
-  "attendance",
-  "notes",
-  "import",
-  "history",
-];
+const tabs = [
+  { id: 'calendar', label: 'shiftCalendar', icon: CalendarDays },
+  { id: 'open', label: 'openShifts', icon: Users },
+  { id: 'mine', label: 'myShifts', icon: Clock },
+  { id: 'attendance', label: 'attendance', icon: Check },
+  { id: 'notes', label: 'shiftNotes', icon: FileText },
+  { id: 'import', label: 'importSchedule', icon: Upload },
+  { id: 'history', label: 'importHistory', icon: History },
+] as const
+type CalendarTab = typeof tabs[number]['id']
 
 export function CalendarWorkspace() {
-  const { currentUser } = useCurrentUser();
-  const identity = currentUser ? currentUser.id + ':' + resolveSystemPermission(currentUser) + ':' + currentUser.updated_at : '';
-  // Retain TTL-bound identity-scoped reference data when navigating away and back.
-  return <CalendarIdentityWorkspace key={identity} />;
+  const { currentUser, loading } = useCurrentUser()
+  const { t } = useTranslation()
+  if (loading) return <p className={styles.status} role="status" data-route-readiness="pending">{t('loading')}</p>
+  if (!currentUser) return <div className={styles.workspace} data-route-readiness="error"><CalendarLoadError error={new Error('AUTH_REQUIRED')} onRetry={() => window.location.reload()} /></div>
+  const key = [currentUser.id, resolveSystemPermission(currentUser), currentUser.updated_at].join(':')
+  return <CalendarIdentityWorkspace key={key} />
 }
 
 function CalendarIdentityWorkspace() {
-  const { t, language } = useTranslation();
-  const en = language === 'en';
-  const { currentUser } = useCurrentUser();
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const { t, language } = useTranslation()
+  const { currentUser } = useCurrentUser()
+  const pathname = usePathname()
+  const params = useSearchParams()
+  const [createRequest, setCreateRequest] = useState(0)
+  const root = useRef<HTMLDivElement>(null)
+  const navigation = useRef<HTMLDivElement>(null)
+  const tabScroll = useRef<Partial<Record<CalendarTab, number>>>({})
+  const canImport = hasPermission(currentUser, 'shifts.import')
+  const canCreate = hasPermission(currentUser, 'shifts.assign_staff')
+  const requestedTab = params.get('tab')
+  const action = params.get('action')
+  const defaultTab = currentUser?.role === 'staff' ? 'mine' : 'calendar'
+  const matchingTab = tabs.find(item => item.id === requestedTab)?.id
+  const tab = matchingTab ?? defaultTab
+  const visibleTabs = tabs.filter(item => (item.id !== 'notes' || tab === 'notes') && (canImport || !['import','history'].includes(item.id)))
+  const activeTab = visibleTabs.some(item => item.id === tab) ? tab : defaultTab
 
-  const initialTab = searchParams.get("tab");
-  const defaultTab = currentUser?.role === 'staff' ? 'mine' : 'calendar';
-  const [tab, setTab] = React.useState(
-    initialTab &&
-      VALID_CALENDAR_TABS.includes(initialTab)
-      ? initialTab
-      : defaultTab,
-  );
-  const [createRequest, setCreateRequest] = React.useState(0);
-  const [visitedTabs, setVisitedTabs] = React.useState(() => new Set([tab]));
-  const tabScroll = React.useRef<Record<string, number>>({});
-  const workspace = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    const handlePopState = () => {
-      const params = new URLSearchParams(window.location.search);
-      const currentTab = params.get("tab");
-      const nextTab = currentTab && VALID_CALENDAR_TABS.includes(currentTab) ? currentTab : defaultTab;
-      setTab(nextTab);
-      setVisitedTabs(current => current.has(nextTab) ? current : new Set(current).add(nextTab));
-    };
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, [defaultTab]);
-
-  React.useEffect(() => {
-    const root = workspace.current;
-    const main = root?.closest('main');
-    if (!root || !main) return;
-    const top = tabScroll.current[tab] ?? 0;
-    const observer = new ResizeObserver(() => {
-      main.scrollTo({ top });
-      if (main.scrollHeight - main.clientHeight >= top) observer.disconnect();
-    });
-    observer.observe(root);
-    const stop = () => observer.disconnect();
-    main.addEventListener('wheel', stop, { passive: true });
-    main.addEventListener('touchstart', stop, { passive: true });
-    main.addEventListener('keydown', stop);
-    return () => {
-      observer.disconnect();
-      main.removeEventListener('wheel', stop);
-      main.removeEventListener('touchstart', stop);
-      main.removeEventListener('keydown', stop);
-    };
-  }, [tab]);
-
-  React.useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      const action = searchParams.get("action");
-      const currentTab = searchParams.get("tab");
-      if (!action && !currentTab) return;
-      let nextTab = tab;
-      if (
-        action === "create" &&
-        hasPermission(currentUser, "shifts.assign_staff")
-      ) {
-        nextTab = "calendar";
-        setCreateRequest((v) => v + 1);
-      } else if (
-        action === "import" &&
-        hasPermission(currentUser, "shifts.import")
-      ) {
-        nextTab = "import";
+  useEffect(() => {
+    if (!action && (!requestedTab || matchingTab)) return
+    const frame = window.requestAnimationFrame(() => {
+      const search = new URLSearchParams(window.location.search)
+      search.delete('action')
+      if (requestedTab && !matchingTab) search.set('tab', defaultTab)
+      if (action === 'create' && canCreate) {
+        search.set('tab', 'calendar')
+        setCreateRequest(value => value + 1)
       }
-
-      if (
-        currentTab &&
-        VALID_CALENDAR_TABS.includes(currentTab)
-      ) {
-        nextTab = currentTab;
-      }
-
-      if (nextTab !== tab) {
-        tabScroll.current[tab] = workspace.current?.closest('main')?.scrollTop ?? 0;
-        setTab(nextTab);
-      }
-      setVisitedTabs((current) => current.has(nextTab) ? current : new Set(current).add(nextTab));
-
-      if (action) {
-        const next = new URLSearchParams(searchParams.toString());
-        next.delete("action");
-        const qs = next.toString();
-        router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-      }
+      if (action === 'import' && canImport) search.set('tab', 'import')
+      window.history.replaceState(null, '', search.size ? `${pathname}?${search}` : pathname)
     })
-    return () => cancelAnimationFrame(frame)
-  }, [searchParams, pathname, router, currentUser, tab]);
+    return () => window.cancelAnimationFrame(frame)
+  }, [action, canCreate, canImport, defaultTab, matchingTab, pathname, requestedTab])
 
-  const handleTabChange = (value: string) => {
-    tabScroll.current[tab] = workspace.current?.closest('main')?.scrollTop ?? 0;
-    setTab(value);
-    setVisitedTabs((current) => current.has(value) ? current : new Set(current).add(value));
-    const next = new URLSearchParams(window.location.search);
-    next.set("tab", value);
-    const qs = next.toString();
-    window.history.pushState(null, "", qs ? `${pathname}?${qs}` : pathname);
-    window.dispatchEvent(new Event("ada-calendar-tab-change"));
-  };
+  useEffect(() => {
+    const main = root.current?.closest('main')
+    if (!main) return
+    const last = tabScroll.current[activeTab] ?? 0
+    const frame = window.requestAnimationFrame(() => main.scrollTo({ top: last }))
+    return () => window.cancelAnimationFrame(frame)
+  }, [activeTab])
 
-  const v40Tabs: Array<{ value: string; label: string; testId?: string; hidden?: boolean }> = [
-    { value: "calendar", label: t("shiftCalendar") },
-    { value: "open", label: t("openShifts") },
-    { value: "mine", label: t("myShifts") },
-    { value: "attendance", label: t("attendance"), testId: "calendar-tab-attendance" },
-    { value: "notes", label: t("shiftNotes"), testId: "calendar-tab-notes", hidden: true },
-    { value: "import", label: t("importSchedule") },
-    { value: "history", label: t("importHistory") },
-  ];
+  function selectTab(nextTab: CalendarTab) {
+    if (nextTab === activeTab) return
+    tabScroll.current[activeTab] = root.current?.closest('main')?.scrollTop ?? 0
+    const next = new URLSearchParams(window.location.search)
+    next.set('tab', nextTab)
+    next.delete('action')
+    window.history.pushState(null, '', `${pathname}?${next}`)
+    window.dispatchEvent(new Event('ada-calendar-tab-change'))
+  }
+
+  function moveTab(event: KeyboardEvent<HTMLDivElement>) {
+    const index = visibleTabs.findIndex(item => item.id === activeTab)
+    const last = visibleTabs.length - 1
+    const nextIndex = { ArrowLeft: index ? index - 1 : last, ArrowRight: index < last ? index + 1 : 0, Home: 0, End: last }[event.key]
+    if (nextIndex === undefined) return
+    event.preventDefault()
+    const target = visibleTabs[nextIndex].id
+    selectTab(target)
+    navigation.current?.querySelector<HTMLButtonElement>(`#calendar-tab-${target}`)?.focus()
+  }
+
+  const vi = language === 'vi'
+  const scope = currentUser?.role === 'staff'
+    ? (vi ? 'Lịch và phân công của tôi' : 'My schedule and assignments')
+    : currentUser?.role === 'leader'
+      ? (vi ? 'Phạm vi nhóm' : 'Team scope')
+      : (vi ? 'Toàn hệ thống' : 'Organization scope')
 
   return (
-    <Tabs
-      ref={workspace}
-      value={tab}
-      data-calendar-active-tab={tab}
-      onValueChange={handleTabChange}
-      className="min-w-0 w-full"
-    >
-      <div className="heading" data-testid="calendar-stable-header">
+    <div ref={root} className={styles.workspace} data-calendar-active-tab={tab}>
+      <header className={styles.heading} data-testid="calendar-stable-header">
         <div>
-          <h1>{t("calendar")}</h1>
-          <p id="subtitle"><Clock aria-hidden="true" /> {t("calendarSubtitle")} · Asia/Ho_Chi_Minh (ICT)</p>
+          <h1>{t('calendar')}</h1>
+          <p className={styles.row}><Clock aria-hidden="true" />Asia/Ho_Chi_Minh (ICT) · {scope}</p>
         </div>
-        <div className="row" id="heading-actions" data-testid="calendar-tab-toolbar">
-          {hasPermission(currentUser, "shifts.assign_staff") && (
-            <Link href="/resources" className="btn small">
-              <Building2 aria-hidden="true" />
-              {t("studioCoordinator")}
-            </Link>
-          )}
-          {tab === "calendar" && hasPermission(currentUser, "shifts.assign_staff") && (
-            <button type="button" className="btn small primary" onClick={() => setCreateRequest(value => value + 1)}>
-              <Plus aria-hidden="true" />
-              {t("newShift")}
-            </button>
-          )}
+        <div className={styles.actions} data-testid="calendar-tab-toolbar">
+          {canCreate && <Link href="/resources" className={styles.button}><Building2 aria-hidden="true" />{t('studioCoordinator')}</Link>}
+          {canCreate && activeTab === 'calendar' && <CalendarButton kind="primary" onClick={() => setCreateRequest(value => value + 1)}><Plus aria-hidden="true" />{t('newShift')}</CalendarButton>}
         </div>
+      </header>
+      <div ref={navigation} className={styles.tabs} role="tablist" aria-label={t('calendar')} data-testid="calendar-stable-tabs" onKeyDown={moveTab}>
+        {visibleTabs.map(item => (
+          <button key={item.id} type="button" role="tab" id={`calendar-tab-${item.id}`} aria-controls={`calendar-panel-${item.id}`}
+            className={styles.tab} aria-selected={activeTab === item.id} tabIndex={activeTab === item.id ? 0 : -1}
+            data-testid={`calendar-tab-${item.id}`} onClick={() => selectTab(item.id)}>
+            <item.icon aria-hidden="true" />{t(item.label)}
+          </button>
+        ))}
       </div>
-
-      <div id="tabs" className="tabs" role="tablist" aria-label={t("calendar")} data-testid="calendar-stable-tabs">
-        {v40Tabs.map(item =>
-          item.value === "attendance" ? (
-            <button
-              key={item.value}
-              type="button"
-              role="tab"
-              className="tab"
-              aria-selected={tab === item.value}
-              tabIndex={tab === item.value ? 0 : -1}
-              data-testid="calendar-tab-attendance"
-              onClick={() => handleTabChange(item.value)}
-            >
-              {item.label}
-            </button>
-          ) : item.value === "notes" ? (
-            <button
-              key={item.value}
-              type="button"
-              role="tab"
-              className="hidden"
-              aria-selected={tab === item.value}
-              aria-hidden
-              tabIndex={-1}
-              data-testid="calendar-tab-notes"
-              onClick={() => handleTabChange(item.value)}
-            >
-              {item.label}
-            </button>
-          ) : (
-            <button
-              key={item.value}
-              type="button"
-              role="tab"
-              className={item.hidden ? "hidden" : "tab"}
-              aria-selected={tab === item.value}
-              aria-hidden={item.hidden || undefined}
-              tabIndex={item.hidden ? -1 : tab === item.value ? 0 : -1}
-              data-testid={item.testId}
-              onClick={() => handleTabChange(item.value)}
-            >
-              {item.label}
-            </button>
-          )
-        )}
-        <TabsList className="hidden" aria-hidden="true">
-          {v40Tabs.map(item => <TabsTrigger key={item.value} value={item.value}>{item.label}</TabsTrigger>)}
-        </TabsList>
-      </div>
-      <TabsContent className="min-w-0 w-full" value="calendar">
-        <CalendarView createRequest={createRequest} />
-      </TabsContent>
-      <TabsContent className="min-w-0 w-full" value="open">
-        {visitedTabs.has("open") && <ShiftRegistrationBoard mode="open" />}
-      </TabsContent>
-      <TabsContent className="min-w-0 w-full" value="mine">
-        {visitedTabs.has("mine") && <ShiftRegistrationBoard mode="mine" />}
-      </TabsContent>
-      <TabsContent className="min-w-0 w-full" value="attendance">
-        {visitedTabs.has("attendance") && (
-          <>
-            <p className="mb-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600" data-testid="attendance-scope-hint">
-              {en
-                ? 'Pick one of your shifts to check in / check out and track evidence. Registration, PASS/Swap and shift management stay in My Shifts.'
-                : 'Chọn ca của bạn để Check-in / Check-out và theo dõi minh chứng. Đăng ký, PASS/Đổi ca và quản lý ca nằm ở mục Ca của tôi.'}{' '}
-              <button type="button" className="font-medium text-indigo-700 underline" data-testid="attendance-scope-hint-link" onClick={() => handleTabChange("mine")}>
-                {en ? 'Open My Shifts' : 'Mở Ca của tôi'}
-              </button>
-            </p>
-            <ShiftRegistrationBoard mode="mine" defaultDetailTab="attendance" />
-          </>
-        )}
-      </TabsContent>
-      <TabsContent className="min-w-0 w-full" value="notes">
-        {visitedTabs.has("notes") && (
-          <>
-            <p className="mb-3 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900" data-testid="notes-moved-hint">
-              {en
-                ? 'Operational notes now live inside each shift. Open a shift below and use its Notes tab; history, category and author are preserved.'
-                : 'Ghi chú vận hành nay nằm trong từng ca. Mở một ca bên dưới và dùng tab Ghi chú; lịch sử, phân loại và người ghi được giữ nguyên.'}
-            </p>
-            <ShiftRegistrationBoard mode={currentUser?.role === 'staff' ? 'mine' : 'open'} defaultDetailTab="notes" />
-          </>
-        )}
-      </TabsContent>
-      <TabsContent className="min-w-0 w-full" value="import">
-        <ScheduleImportPanel />
-      </TabsContent>
-      <TabsContent className="min-w-0 w-full" value="history">
-        <ImportHistoryPanel />
-      </TabsContent>
-    </Tabs>
-  );
+      {activeTab !== tab ? (
+        <p className={`${styles.panel} ${styles.status}`} role="status" data-route-readiness="ready">{t('permissionDenied')}</p>
+      ) : (
+        <section key={activeTab} className={styles.tabPanel} role="tabpanel" id={`calendar-panel-${activeTab}`} aria-labelledby={`calendar-tab-${activeTab}`}>
+          {activeTab === 'calendar' && <CalendarView createRequest={createRequest} onCreateOpened={setCreateRequest} />}
+          {activeTab === 'open' && <CalendarRegistrationBoard mode="open" />}
+          {activeTab === 'mine' && <CalendarRegistrationBoard mode="mine" />}
+          {activeTab === 'attendance' && (
+            <div className={styles.stack}>
+              <div className={`${styles.panel} ${styles.status} ${styles.row}`} data-testid="attendance-scope-hint">
+                <span>{vi ? 'Chọn ca của bạn để check-in, check-out và theo dõi minh chứng.' : 'Select an assigned shift to check in, check out, and review evidence.'}</span>
+                <CalendarButton data-testid="attendance-scope-hint-link" onClick={() => selectTab('mine')}>{t('myShifts')}</CalendarButton>
+              </div>
+              <CalendarRegistrationBoard mode="mine" defaultDetailTab="attendance" />
+            </div>
+          )}
+          {activeTab === 'notes' && (
+            <div className={styles.stack}>
+              <p className={`${styles.panel} ${styles.status}`} data-testid="notes-moved-hint">
+                {vi ? 'Mở chi tiết ca và chọn Ghi chú để xem lịch sử hoặc ghi chú theo ca.' : 'Open a shift and select Notes to see or update its operational notes.'}
+              </p>
+              <CalendarRegistrationBoard mode={currentUser?.role === 'staff' ? 'mine' : 'open'} defaultDetailTab="notes" />
+            </div>
+          )}
+          {activeTab === 'import' && <ScheduleImportPanel />}
+          {activeTab === 'history' && <ImportHistoryPanel />}
+        </section>
+      )}
+    </div>
+  )
 }

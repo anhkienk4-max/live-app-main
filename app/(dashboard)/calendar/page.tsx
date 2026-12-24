@@ -1,12 +1,13 @@
-import * as React from 'react'
+import { Suspense } from 'react'
 import { CalendarWorkspace } from '@/components/features/calendar/CalendarWorkspace'
+import '@/components/features/calendar/calendar-v40.css'
 
 export default function CalendarPage() {
   return (
-    <div className="ada-calendar-page min-w-0" data-testid="calendar-page">
-      <React.Suspense fallback={<div className="p-4">Đang tải lịch...</div>}>
+    <div className="calV40-route" data-testid="calendar-page">
+      <Suspense fallback={<p role="status" className="calV40-status" data-route-readiness="pending">Đang tải lịch...</p>}>
         <CalendarWorkspace />
-      </React.Suspense>
+      </Suspense>
     </div>
   )
 }

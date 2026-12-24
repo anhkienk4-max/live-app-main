@@ -7,11 +7,9 @@ import {
   campaignService,
   currentUserService,
   platformService,
-  scheduleChangeService,
   shiftService,
-  userService,
 } from '@/lib/services/dataService'
-import { Brand, Campaign, DeletionImpact, Platform, ScheduleImportBatch, Shift, User, type SupplementalShiftFieldType } from '@/lib/types/database.types'
+import { Brand, Campaign, DeletionImpact, Platform, ScheduleImportBatch, Shift, type SupplementalShiftFieldType } from '@/lib/types/database.types'
 import { hasPermission, resolveSystemPermission } from '@/lib/permissions'
 import { getAuthMode } from '@/lib/auth/authMode'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
@@ -38,13 +36,10 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/components/ui/toast'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { LifecycleActionDialog } from '@/components/ui/lifecycle-action-dialog'
 import { HistoryPagination } from '@/components/ui/history-pagination'
-import { PageLoadError } from '@/components/ui/page-load-error'
-import { MultiSelectFilter } from '@/components/ui/multi-select-filter'
 import { DEFAULT_SHIFT_STAFFING } from '@/lib/utils/shiftUtils'
 import {
   buildScheduleImportPreviewSourceRow,
@@ -87,8 +82,7 @@ import {
 import { computeShiftStaffingMetrics } from '@/lib/utils/staffingSemantics'
 import { invalidatePageCache } from '@/lib/services/operationsPageCache'
 import { SHIFT_DATA_CHANGED_EVENT } from '@/lib/services/shiftChangeSubscription'
-import { usePagedList } from '@/lib/hooks/usePagedList'
-import { scheduleImportBatchPort, scheduleImportHistoryService } from '@/lib/services/scheduleImportBatchPort'
+import { scheduleImportBatchPort } from '@/lib/services/scheduleImportBatchPort'
 import { uploadScheduleSourceFile, verifyScheduleSourceFile } from '@/lib/services/scheduleSourceStorageService'
 import { planScheduleImportArchive, persistScheduleArchive, type ScheduleArchivePlan } from '@/lib/utils/scheduleImportArchive'
 import {
@@ -2322,16 +2316,6 @@ function ImportCompletionCard({
 }
 
 
-function batchStatusLabel(status: ScheduleImportBatch['status'], t: ImportTranslate) {
-  const key: Record<ScheduleImportBatch['status'], TranslationKey> = {
-    previewed: 'importHistoryStatusPreviewed',
-    confirmed: 'importHistoryStatusConfirmed',
-    failed: 'importHistoryStatusFailed',
-    cancelled: 'importHistoryStatusCancelled',
-  }
-  return t(key[status])
-}
-
 function PreviewEntitySelect({ value, onChange, options, optional = false, ariaLabel }: { value: string; onChange: (value: string) => void; options: Array<{ id: string; name: string }>; optional?: boolean; ariaLabel: string }) {
   const resolved = value
     ? options.find(option => normalizeLookup(option.name) === normalizeLookup(value))
@@ -2347,138 +2331,6 @@ function PreviewEntitySelect({ value, onChange, options, optional = false, ariaL
       </SelectContent>
     </Select>
   )
-}
-
-export function ImportHistoryPanel() {
-  const { t } = useTranslation()
-  const [shifts, setShifts] = React.useState<Shift[]>([])
-  const [users, setUsers] = React.useState<User[]>([])
-  const [brands, setBrands] = React.useState<Brand[]>([])
-  const [filters, setFilters] = React.useState({ date: '', actorIds: [] as string[], actionIds: [] as string[], shiftIds: [] as string[], brandIds: [] as string[], sources: [] as string[] })
-  const imports = usePagedList(scheduleImportHistoryService, 'import_history', {}, 20)
-  const journal = usePagedList(scheduleChangeService, 'schedule_history', {
-    from: filters.date || undefined, to: filters.date || undefined, actorIds: filters.actorIds, actionIds: filters.actionIds,
-    shiftIds: filters.shiftIds, brandIds: filters.brandIds, sources: filters.sources,
-  }, 20)
-  const history = imports.items
-  const changes = journal.items
-  const importPage = imports.page, importPageSize = imports.pageSize, setImportPage = imports.setPage, setImportPageSize = imports.setPageSize
-  const changePage = journal.page, changePageSize = journal.pageSize, setChangePage = journal.setPage, setChangePageSize = journal.setPageSize
-  const loading = imports.loading || journal.loading
-  const loadError = imports.error || journal.error
-  const loadHistory = async () => { await Promise.all([imports.reload(), journal.reload()]) }
-  const ids = changes.map(log => log.shift_id).filter(Boolean).join(',')
-  React.useEffect(() => {
-    let active = true
-    void Promise.all([shiftService.getByIds(ids ? ids.split(',') : []), userService.getAll(), brandService.getAll()]).then(([shifts,users,brands]) => {
-      if (active) { setShifts(shifts); setUsers(users); setBrands(brands) }
-    })
-    return () => { active = false }
-  }, [ids])
-  const updateChangeFilter = (key: keyof typeof filters, value: string | string[]) => {
-    setFilters(current => ({ ...current, [key]: value }))
-    setChangePage(1)
-  }
-  if (loading) return <div className="py-12 text-center" role="status" aria-live="polite" data-testid="schedule-import-history-loading" data-route-readiness="pending">{t('loading')}</div>
-  if (loadError) return <PageLoadError error={new Error(t('importLoadError'))} onRetry={() => void loadHistory()} />
-  const pagedImports = history
-  const pagedChanges = changes
-  const actions = [...new Set(changes.map(log => log.action))]
-  return (
-    <Tabs defaultValue="imports" data-route-readiness="ready">
-      <TabsList>
-        <TabsTrigger value="imports">{t('importHistory')}</TabsTrigger>
-        <TabsTrigger value="changes">{t('scheduleChangeHistory')}</TabsTrigger>
-      </TabsList>
-      <TabsContent value="imports">
-        {history.length === 0
-          ? <section className="zp"><div className="py-12 text-center text-muted-foreground">{t('noImportHistory')}</div></section>
-          : <section className="zp border-0 shadow-sm"><div className="p-0">
-              <div className="max-h-[600px] overflow-auto border rounded-t-xl">
-                <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-slate-50/95 backdrop-blur-sm shadow-sm z-10">
-                    <tr className="border-b text-left text-slate-500 font-medium">
-                      <th className="p-3 pl-4 whitespace-nowrap">{t('date')}</th>
-                      <th className="p-3 min-w-48">{t('source')}</th>
-                      <th className="p-3">{t('status')}</th>
-                      <th className="p-3 text-right">{t('totalRows')}</th>
-                      <th className="p-3 text-right">{t('validRows')}</th>
-                      <th className="p-3 text-right">{t('invalidRows')}</th>
-                      <th className="p-3 text-right">{t('warningRows')}</th>
-                      <th className="p-3 text-right">{t('importedResult')}</th>
-                      <th className="p-3 text-right pr-4">{t('importRetryable')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
-                    {pagedImports.map(batch => (
-                      <tr className="hover:bg-slate-50/50 transition-colors" key={batch.id}>
-                        <td className="p-3 pl-4 whitespace-nowrap text-slate-600">
-                          {new Date(batch.created_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'medium', timeStyle: 'short' })}
-                        </td>
-                        <td className="p-3">
-                          <p className="font-medium text-slate-900">{batch.source === 'google_sheets' ? t('importGoogleSheets') : t('importExcel')}</p>
-                          <p className="max-w-72 truncate text-xs text-muted-foreground" title={batch.source_name}>{batch.source_name}</p>
-                        </td>
-                        <td className="p-3">
-                          <Badge
-                            variant="outline"
-                            className={
-                              batch.status === 'confirmed' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' :
-                              batch.status === 'failed' ? 'border-red-200 bg-red-50 text-red-700' :
-                              'border-slate-200 bg-slate-50 text-slate-700'
-                            }
-                          >
-                            {batchStatusLabel(batch.status, t)}
-                          </Badge>
-                        </td>
-                        <td className="p-3 text-right tabular-nums text-slate-600">{batch.total_rows}</td>
-                        <td className="p-3 text-right tabular-nums text-emerald-600 font-medium">{batch.valid_rows}</td>
-                        <td className="p-3 text-right tabular-nums text-red-600 font-medium">{batch.invalid_rows}</td>
-                        <td className="p-3 text-right tabular-nums text-amber-600 font-medium">{batch.warning_rows}</td>
-                        <td className="p-3 text-right tabular-nums text-slate-900 font-medium">{batch.imported_rows ?? '—'}</td>
-                        <td className="p-3 text-right pr-4 tabular-nums text-orange-600 font-medium">{batch.retryable_rows ?? '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="border border-t-0 p-3 bg-slate-50/50 rounded-b-xl flex justify-between items-center">
-                <HistoryPagination page={importPage} pageSize={importPageSize} total={imports.total} onPageChange={setImportPage} onPageSizeChange={setImportPageSize} />
-              </div>
-            </div></section>}
-      </TabsContent>
-      <TabsContent value="changes">
-        <section className="zp">
-          <div className="space-y-4 pt-5">
-            <div className="grid gap-2 md:grid-cols-3 xl:grid-cols-6">
-              <Input type="date" value={filters.date} onChange={event => updateChangeFilter('date', event.target.value)} />
-              <HistorySelect value={filters.actorIds} onChange={value => updateChangeFilter('actorIds', value)} allLabel={t('actor')} options={users.map(user => ({ id: user.id, name: user.full_name }))} />
-              <HistorySelect value={filters.actionIds} onChange={value => updateChangeFilter('actionIds', value)} allLabel={t('action')} options={actions.map(action => ({ id: action, name: action }))} />
-              <HistorySelect value={filters.shiftIds} onChange={value => updateChangeFilter('shiftIds', value)} allLabel={t('shiftTitle')} options={shifts.map(shift => ({ id: shift.id, name: shift.title || `${shift.date} ${shift.start_time}` }))} />
-              <HistorySelect value={filters.brandIds} onChange={value => updateChangeFilter('brandIds', value)} allLabel={t('brand')} options={brands} />
-              <HistorySelect value={filters.sources} onChange={value => updateChangeFilter('sources', value)} allLabel={t('source')} options={['manual','excel_import','google_sheets','system'].map(source => ({ id: source, name: source.replaceAll('_', ' ') }))} />
-            </div>
-            <div className="max-h-[520px] overflow-auto">
-              <table className="min-w-[1100px] w-full text-sm">
-                <thead className="sticky top-0 bg-background"><tr className="border-b text-left"><th className="p-2">{t('date')}</th><th className="p-2">{t('actor')}</th><th className="p-2">{t('action')}</th><th className="p-2">{t('shiftTitle')}</th><th className="p-2">{t('before')}</th><th className="p-2">{t('after')}</th><th className="p-2">{t('source')}</th><th className="p-2">{t('reason')}</th><th className="p-2">{t('status')}</th></tr></thead>
-                <tbody>{pagedChanges.map(log => <tr key={log.id} className="border-b align-top"><td className="p-2 whitespace-nowrap">{new Date(log.timestamp).toLocaleString()}</td><td className="p-2">{users.find(user => user.id === log.actor_id)?.full_name || log.actor_id}</td><td className="p-2"><Badge variant="outline">{log.action}</Badge></td><td className="p-2">{shifts.find(shift => shift.id === log.shift_id)?.title || log.shift_id}</td><td className="max-w-64 p-2 text-xs"><ChangeValue value={log.before} /></td><td className="max-w-64 p-2 text-xs"><ChangeValue value={log.after} /></td><td className="p-2">{log.source.replaceAll('_', ' ')}</td><td className="p-2">{log.reason || '—'}</td><td className="p-2"><Badge>{log.status}</Badge></td></tr>)}</tbody>
-              </table>
-            </div>
-            <HistoryPagination page={changePage} pageSize={changePageSize} total={journal.total} onPageChange={setChangePage} onPageSizeChange={setChangePageSize} />
-          </div>
-        </section>
-      </TabsContent>
-    </Tabs>
-  )
-}
-
-function HistorySelect({ value, onChange, allLabel, options }: { value: string[]; onChange: (value: string[]) => void; allLabel: string; options: Array<{ id: string; name: string }> }) {
-  return <MultiSelectFilter label={allLabel} value={value} options={options.map(option => ({ value: option.id, label: option.name }))} onChange={onChange} />
-}
-
-function ChangeValue({ value }: { value?: Record<string, unknown> }) {
-  if (!value) return <>—</>
-  return <div className="space-y-0.5">{Object.entries(value).filter(([, item]) => item !== undefined).slice(0, 8).map(([key, item]) => <p key={key}><span className="font-medium">{key}:</span> {String(item)}</p>)}</div>
 }
 
 function displayDate(value?: string) {

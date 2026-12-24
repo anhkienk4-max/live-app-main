@@ -1,12 +1,12 @@
 'use client'
 
-import { format, startOfMonth, startOfWeek, addDays, endOfMonth, endOfWeek, isSameMonth, isToday } from 'date-fns'
+import { addDays, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameMonth, startOfMonth, startOfWeek } from 'date-fns'
 import { enUS, vi } from 'date-fns/locale'
-import { Brand, Platform, Shift, ShiftRegistration } from '@/lib/types/database.types'
-import { resolveShiftDateTime } from '@/lib/utils/shiftUtils'
+import type { Brand, Platform, Shift, ShiftRegistration } from '@/lib/types/database.types'
+import { businessLocalDate } from '@/lib/utils/shiftUtils'
 import { useTranslation } from '@/lib/i18n'
-import { ShiftCard } from '@/components/features/shifts/ShiftCard'
-import { CalendarFilterContext } from '@/lib/utils/calendarFilters'
+import { CalendarBrandMark } from './CalendarShiftDisplay'
+import styles from './calendarStyles'
 
 interface MonthViewProps {
   currentDate: Date
@@ -46,146 +46,55 @@ export function shiftsForCalendarDate(shifts: Shift[], date: Date) {
 }
 
 export function MonthView({
-  currentDate,
-  shifts,
-  brands,
-  platforms,
-  registrations = [],
-  onShiftClick,
-  onDayClick,
-  compact = false,
-  complete = true,
+  currentDate, shifts, brands, platforms, onShiftClick, onDayClick, compact = false, complete = true,
 }: MonthViewProps) {
-  const context: CalendarFilterContext = { currentDate: new Date(), brands, platforms, registrations }
   const { language, t } = useTranslation()
   const locale = language === 'vi' ? vi : enUS
   const monthStart = startOfMonth(currentDate)
-  const startDate = startOfWeek(monthStart)
-  const endDate = endOfWeek(endOfMonth(monthStart))
-  const calendarDays: Date[] = []
-
-  for (let day = startDate; day <= endDate; day = addDays(day, 1)) {
-    calendarDays.push(day)
-  }
-
-  if (compact) return (
-    <div className="min-w-0" data-testid="calendar-compact-month-grid" aria-busy={!complete}>
-      <div className="grid grid-cols-7 gap-px overflow-hidden rounded-t-lg border border-b-0 bg-border">
-        {Array.from({ length: 7 }, (_, index) => addDays(startDate, index)).map(day => (
-          <div className="min-w-0 bg-muted/60 px-0.5 py-1.5 text-center text-[10px] font-semibold text-muted-foreground sm:text-xs" key={format(day, 'yyyy-MM-dd')} aria-label={format(day, 'EEEE', { locale })}>
-            {format(day, 'EEE', { locale })}
-          </div>
-        ))}
-      </div>
-      <div className="grid grid-cols-7 gap-px overflow-hidden rounded-b-lg border bg-border">
-        {calendarDays.map(day => {
-          const date = format(day, 'yyyy-MM-dd')
-          const count = shiftsForCalendarDate(shifts, day).length
-          const currentDay = isToday(day)
-          return (
-            <button
-              type="button"
-              key={date}
-              data-testid={`calendar-compact-day-${date}`}
-              data-count={complete ? count : undefined}
-              aria-current={currentDay ? 'date' : undefined}
-              aria-label={`${t('openDaySessions', { date: format(day, 'PP', { locale }) })}, ${complete ? `${count} ${t('shifts')}` : t('loading')}`}
-              disabled={!complete}
-              onClick={() => onDayClick?.(day)}
-              className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 p-0.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-14 ${isSameMonth(day, monthStart) ? 'bg-background' : 'bg-muted/40 text-muted-foreground'} ${currentDay ? 'ring-2 ring-inset ring-primary' : ''}`}
-            >
-              <span className={`flex size-5 items-center justify-center rounded-full font-semibold ${currentDay ? 'bg-primary text-primary-foreground' : ''}`}>{format(day, 'd')}</span>
-              <span aria-hidden="true" className="text-[10px] leading-none">{complete ? count : '…'}</span>
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-
-  const brandColor = (brandId: string) =>
-    brands.find(brand => brand.id === brandId)?.color || '#2563EB'
-  const brandName = (brandId: string) =>
-    brands.find(brand => brand.id === brandId)?.name || ''
-
+  const days = eachDayOfInterval({ start: startOfWeek(monthStart), end: endOfWeek(endOfMonth(monthStart)) })
+  const today = businessLocalDate()
+  const byBrand = new Map(brands.map(brand => [brand.id, brand]))
+  const byPlatform = new Map(platforms.map(platform => [platform.id, platform]))
+  const limit = MONTH_VISIBLE_EVENT_LIMITS.large
   return (
-    <div className="min-w-0">
-      <div className="grid grid-cols-7 gap-px overflow-hidden rounded-t-lg border border-b-0 bg-border">
-        {Array.from({ length: 7 }, (_, index) => addDays(startDate, index)).map(day => (
-          <div className="min-w-0 bg-muted/60 px-1 py-2 text-center text-xs font-semibold text-muted-foreground sm:text-sm" key={day.toISOString()}>
-            {format(day, 'EEE', { locale })}
-          </div>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-7 gap-px rounded-b-lg border bg-border">
-        {calendarDays.map(day => {
-          const dayShifts = shiftsForCalendarDate(shifts, day)
-          const currentMonth = isSameMonth(day, monthStart)
-          const currentDay = isToday(day)
-          return (
-            <div
-              className={`scroll-mb-24 md:scroll-mb-0 min-h-36 min-w-0 bg-background p-1.5 sm:min-h-40 sm:p-2 lg:min-h-44 ${
-                currentMonth ? '' : 'bg-muted/40 text-muted-foreground'
-              } ${currentDay ? 'ring-2 ring-inset ring-primary' : ''}`}
-              data-testid={`calendar-day-${format(day, 'yyyy-MM-dd')}`}
-              key={day.toISOString()}
-              onClick={() => onDayClick?.(day)}
-            >
-              <button
-                aria-label={t('openDaySessions', { date: format(day, 'PP', { locale }) })}
-                className={`mb-1 inline-flex h-6 min-w-6 items-center justify-center rounded px-1 text-xs font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  currentDay ? 'bg-primary text-primary-foreground' : ''
-                }`}
-                data-testid={`calendar-day-open-${format(day, 'yyyy-MM-dd')}`}
-                onClick={event => {
-                  event.stopPropagation()
-                  onDayClick?.(day)
-                }}
-                type="button"
-              >
-                {format(day, 'd')}
+    <div className={`${styles.panel} ${styles.monthGrid} ${compact ? styles.monthCompact : styles.monthWide}`}
+      data-testid={compact ? 'calendar-compact-month-grid' : undefined} aria-busy={!complete}>
+      {days.slice(0, 7).map(day => <div className={styles.monthLabel} key={format(day, 'yyyy-MM-dd')}>{format(day, 'EEE', { locale })}</div>)}
+      {days.map(day => {
+        const date = format(day, 'yyyy-MM-dd')
+        const entries = shiftsForCalendarDate(shifts, day)
+        const count = entries.length
+        const todayCell = date === today
+        const label = t('openDaySessions', { date: format(day, 'PP', { locale }) })
+        return (
+          <div key={date} className={styles.monthCell} data-outside={!isSameMonth(day, monthStart)} data-today={todayCell}
+            data-testid={compact ? undefined : `calendar-day-${date}`}>
+            <button type="button" className={styles.monthCount} onClick={() => onDayClick?.(day)} disabled={!complete}
+              aria-current={todayCell ? 'date' : undefined} aria-label={`${label} · ${complete ? `${count} ${t('shifts')}` : t('loading')}`}
+              data-testid={compact ? `calendar-compact-day-${date}` : `calendar-day-open-${date}`} data-count={complete ? count : undefined}>
+              <strong>{format(day, 'd')}</strong>
+              {compact ? <span>{complete ? count : '…'}</span> : count > 0 && <span>{count} {t('shifts')}</span>}
+            </button>
+            {!compact && entries.slice(0, limit).map(shift => {
+              const brand = byBrand.get(shift.brand_id)
+              const platform = byPlatform.get(shift.platform_id)
+              const time = shift.date === date ? shift.start_time.slice(0, 5) : '00:00'
+              const title = [time, shift.title, brand?.name, platform?.name, t(shift.status === 'live' ? 'liveStatus' : shift.status)].filter(Boolean).join(' · ')
+              return (
+                <button type="button" className={styles.monthItem} key={shift.id} title={title} aria-label={title}
+                  onClick={() => onShiftClick ? onShiftClick(shift) : onDayClick?.(day)} data-testid={`calendar-event-${shift.id}`}>
+                  <CalendarBrandMark brand={brand} size={15} /><span>{time} · {brand?.name ?? shift.title ?? '—'}</span>
+                </button>
+              )
+            })}
+            {!compact && count > limit && (
+              <button type="button" className={styles.hint} onClick={() => onDayClick?.(day)} data-testid={`calendar-more-large-${date}`}>
+                {t('moreSessions', { count: count - limit })}
               </button>
-
-              <div className="min-w-0 space-y-1">
-                {dayShifts.slice(0, MONTH_VISIBLE_EVENT_LIMITS.large).map((shift) => {
-                  const crossesMidnight = resolveShiftDateTime(shift.date, shift.start_time, shift.end_time)?.crossesMidnight
-                  return (
-                      <ShiftCard
-                        key={shift.id}
-                        shift={shift}
-                        variant="month"
-                        className="shadow-sm hover:shadow"
-                        style={{ borderLeftColor: brandColor(shift.brand_id) }}
-                        onClick={event => {
-                          event.stopPropagation()
-                          onShiftClick?.(shift)
-                        }}
-                        context={context}
-                        title={`${shift.start_time}${crossesMidnight ? ' +1' : ''} - ${brandName(shift.brand_id)} - ${shift.title || ''} - ${platforms.find(platform => platform.id === shift.platform_id)?.name || ''} - ${shift.status}`}
-                        data-testid={'calendar-event-' + shift.id}
-                      />
-                    )
-                })}
-
-                {dayShifts.length > MONTH_VISIBLE_EVENT_LIMITS.large && (
-                  <button
-                    className="block w-full truncate rounded px-1 text-center text-mini text-muted-foreground hover:bg-muted"
-                    data-testid={`calendar-more-large-${format(day, 'yyyy-MM-dd')}`}
-                    onClick={event => {
-                      event.stopPropagation()
-                      onDayClick?.(day)
-                    }}
-                    type="button"
-                  >
-                    {t('moreSessions', { count: dayShifts.length - MONTH_VISIBLE_EVENT_LIMITS.large })}
-                  </button>
-                )}
-              </div>
-            </div>
-          )
-        })}
-      </div>
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }

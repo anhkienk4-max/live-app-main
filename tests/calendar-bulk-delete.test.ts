@@ -51,34 +51,28 @@ async function withMockEnvironment(run: () => Promise<void>) {
 
 const visibleShifts = [{ id: 'shift-a' }, { id: 'shift-b' }]
 const calendarSource = readFileSync(new URL('../components/features/calendar/CalendarView.tsx', import.meta.url), 'utf8')
-const exportActionsSource = calendarSource.slice(
-  calendarSource.indexOf("{hasPermission(currentUser, 'shifts.export') && ("),
-  calendarSource.indexOf('{canSelectListShifts && ('),
-)
-const deleteActionsSource = calendarSource.slice(
-  calendarSource.indexOf("{view === 'list' && currentUser && hasPermission(currentUser, 'shifts.delete') && ("),
-  calendarSource.indexOf("{currentUser && hasPermission(currentUser, 'shifts.approve_registration') && ("),
-)
+const calendarController = readFileSync(new URL('../components/features/calendar/useCalendarView.ts', import.meta.url), 'utf8')
+const exportAction = /hasPermission\(currentUser, 'shifts\.export'\) && <CalendarButton data-testid="export-schedule-dropdown-btn" onClick=\{\(\) => setExportOpen\(true\)\}/
+const deleteAction = /canDelete && <CalendarButton kind="danger" data-testid="open-bulk-delete-shifts" onClick=\{\(\) => setShowBulkDelete\(true\)\}/
 
 test('export-only users can bulk select and export without exposing delete', () => {
-  assert.match(calendarSource, /const canSelectListShifts = view === 'list' && !!currentUser && \([\s\S]{0,120}'shifts\.export'\) \|\| hasPermission\(currentUser, 'shifts\.delete'\)/)
-  assert.match(calendarSource, /\{canSelectListShifts && \([\s\S]{0,500}data-testid="toggle-all-visible-shifts"/)
-  assert.match(exportActionsSource, /onClick=\{\(\) => setExportOpen\(true\)\}/)
-  assert.doesNotMatch(exportActionsSource, /open-bulk-delete-shifts/)
-  assert.match(deleteActionsSource, /data-testid="open-bulk-delete-shifts"/)
+  assert.match(calendarController, /const canSelectListShifts = view === 'list' && !!currentUser && \([\s\S]{0,120}'shifts\.export'\) \|\| hasPermission\(currentUser, 'shifts\.delete'\)/)
+  assert.match(calendarSource, /\{canSelectListShifts && <div[\s\S]{0,500}data-testid="toggle-all-visible-shifts"/)
+  assert.match(calendarSource, exportAction)
+  assert.match(calendarSource, /const canDelete = hasPermission\(currentUser, 'shifts\.delete'\)/)
+  assert.match(calendarSource, deleteAction)
 })
 
 test('delete-only users can bulk select and delete without exposing export', () => {
-  assert.match(calendarSource, /const canSelectListShifts = view === 'list' && !!currentUser && \([\s\S]{0,120}'shifts\.delete'\)/)
-  assert.match(calendarSource, /\{canSelectListShifts && \([\s\S]{0,500}data-testid="toggle-all-visible-shifts"/)
-  assert.match(deleteActionsSource, /data-testid="open-bulk-delete-shifts"/)
-  assert.doesNotMatch(deleteActionsSource, /export-selected-(?:xlsx|csv)/)
-  assert.match(exportActionsSource, /onClick=\{\(\) => setExportOpen\(true\)\}/)
+  assert.match(calendarController, /const canSelectListShifts = view === 'list' && !!currentUser && \([\s\S]{0,120}'shifts\.delete'\)/)
+  assert.match(calendarSource, /\{canSelectListShifts && <div[\s\S]{0,500}data-testid="toggle-all-visible-shifts"/)
+  assert.match(calendarSource, deleteAction)
+  assert.match(calendarSource, exportAction)
 })
 
 test('users without export or delete do not receive list selection controls', () => {
   assert.match(calendarSource, /selectedShiftIds=\{canSelectListShifts \? selectedVisibleShiftIdSet : undefined\}/)
-  assert.match(calendarSource, /onToggleSelectShift=\{canSelectListShifts \? toggleSelectShift : undefined\}/)
+  assert.match(calendarSource, /onToggleSelectShift=\{canSelectListShifts \? calendar\.toggleSelectShift : undefined\}/)
 })
 
 test('select all selects only visible filtered shifts', () => {
