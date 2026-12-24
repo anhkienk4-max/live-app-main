@@ -24,5 +24,15 @@ for (const request of mockSwapRequests) {
   request.mode = 'replacement'
   request.source_shift_id = request.shift_id
   request.source_registration_id = 'legacy-' + request.shift_id + '-host'
-  request.version = 1
+  // Keep a history entry without reserving the assignment for a pending PASS.
+  request.status = 'cancelled'
+  request.version = 2
+  request.approval_history?.push({
+    action: 'cancelled',
+    actor_id: request.requester_id,
+    from_status: 'pending',
+    to_status: 'cancelled',
+    source_registration_id: request.source_registration_id,
+    at: request.updated_at,
+  })
 }
