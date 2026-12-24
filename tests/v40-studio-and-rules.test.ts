@@ -125,6 +125,22 @@ test('V40 Studio Engine handles opening hours (ICT & overnight), setup/clean ove
   assert.equal(cap[0].confirmedGmvVnd, null)
   assert.equal(cap[0].gmvPerHourVnd, null)
 
+  const maintenance: StudioBookingRecord = {
+    id: 'maintenance', room_id: 'r1', shift_id: null, brand_id: null, kind: 'maintenance',
+    title: 'Bảo trì trước giờ mở', start_at: '2026-12-22T07:30:00+07:00', end_at: '2026-12-22T08:30:00+07:00',
+    status: 'active', notes: null, version: 1,
+  }
+  const linked = {
+    ...maintenance, id: 'linked', kind: 'live' as const, shift_id: shifts[0].id,
+    start_at: shifts[0].start_at, end_at: shifts[0].end_at,
+  }
+  assert.deepEqual(detectStudioConflicts([shifts[0]], rooms, [linked]), [])
+  const capWithMaintenance = computeStudioCapacityMetrics({
+    rooms, shifts, bookings: [maintenance],
+    windowStartIso: '2026-12-22T00:00:00+07:00', windowEndIso: '2026-12-23T00:00:00+07:00',
+  })
+  assert.equal(capWithMaintenance[0].availableMinutes, cap[0].availableMinutes - 30)
+
   // Paste parser & normalization match canonical SQL normalize_shift_qualifier
   assert.equal(normalizeRoomName('  Studio\t\n 01 '), 'studio 01')
   const pasted = parseStudioPasteText('s1\tStudio 02\ns2\t', shifts)

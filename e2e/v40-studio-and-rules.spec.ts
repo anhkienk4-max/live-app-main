@@ -188,17 +188,15 @@ function buildStudioFixture(today: string) {
 }
 
 async function installUser(page: Page, userId: '1' | '2' | '3', language: 'vi' | 'en' = 'vi') {
-  await page.addInitScript(
-    ({ id, lang }) => {
-      localStorage.setItem('livestream-ops-current-user', id)
-      localStorage.setItem('livestream-ops-language', lang)
-    },
-    { id: userId, lang: language },
-  )
+  const install = ({ id, lang }: { id: string; lang: string }) => {
+    localStorage.setItem('livestream-ops-current-user', id)
+    localStorage.setItem('livestream-ops-language', lang)
+  }
+  await page.addInitScript(install, { id: userId, lang: language })
 }
 
 test.describe('V40 Studio Coordinator, Rules Center & Maintenance UX', () => {
-  test('Admin traverses 9 Studio Coordinator tabs, commits batch room assignment, and fits 1440px & 390px', async ({ page }) => {
+  test('Admin traverses 9 Studio Coordinator tabs, commits batch room assignment, and fits 1440px, 768px and 390px', async ({ page }) => {
     const today = getTodayIctDate()
     const fixture = buildStudioFixture(today)
     const batchPayloads: unknown[] = []
@@ -269,6 +267,12 @@ test.describe('V40 Studio Coordinator, Rules Center & Maintenance UX', () => {
     await selectSh2.selectOption('Studio B')
     await expect(page.getByTestId('studio-draft-badge')).toContainText('1 thay đổi nháp')
     await page.getByTestId('studio-commit-batch-btn').click()
+    expect(batchPayloads).toHaveLength(1)
+    const review = page.getByRole('dialog', { name: 'Xem trước lô phân bổ' })
+    await expect(review.getByRole('table')).toContainText('Studio B')
+    await review.getByLabel('Lý do thay đổi').fill('Điều phối ca chiều')
+    await review.getByLabel('Xác nhận thông báo và lưu lịch chính thức').check()
+    await review.getByRole('button', { name: 'Áp dụng lô' }).click()
 
     await expect.poll(() => batchPayloads.length).toBe(2)
     expect(batchPayloads[1]).toMatchObject({
@@ -286,12 +290,42 @@ test.describe('V40 Studio Coordinator, Rules Center & Maintenance UX', () => {
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
-    // Responsive check at 390px mobile
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.getByTestId('studio-tab-overview').click()
-    await expect(page.getByTestId('studio-coordinator-workspace')).toBeVisible()
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    // Check each tab at tablet and phone widths, including inner scrolling surfaces.
+    for (const width of [768, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      for (const tab of ['overview', 'schedule', 'bulk', 'conflicts', 'optimize', 'booking', 'analytics', 'history', 'catalog']) {
+        await page.getByTestId(`studio-tab-${tab}`).click()
+        await expect(page).toHaveURL(new RegExp(`tab=${tab}`))
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      }
+    }
     expect(pageErrors).toEqual([])
+  })
+
+  test('Leader sees a retryable Studio error and an empty workspace after reload', async ({ page }) => {
+    await installUser(page, '2')
+    let authorized = false
+    await page.route('**/api/studio**', async (route) => route.fulfill({
+      status: authorized ? 200 : 503,
+      json: authorized ? {
+        ok: true, data: { canManage: true, canExport: false, rooms: [], bookings: [], shifts: [], plans: [], events: [], brands: [], platforms: [] },
+      } : { ok: false, error: { code: 'STUDIO_SERVICE_UNAVAILABLE' } },
+    }))
+    await page.goto('/resources', { waitUntil: 'domcontentloaded' })
+    await expect(page.getByRole('alert').filter({ hasText: 'STUDIO_SERVICE_UNAVAILABLE' })).toBeVisible()
+    authorized = true
+    await page.getByRole('button', { name: 'Thử lại' }).click()
+    const workspace = page.getByTestId('studio-coordinator-workspace')
+    await expect(workspace.getByText('Không có phòng phù hợp')).toBeVisible()
+    await expect(workspace.getByRole('button', { name: 'Xuất lịch' })).toHaveCount(0)
+  })
+
+  test('Leader with an API permission denial sees the Studio restriction banner', async ({ page }) => {
+    await installUser(page, '2')
+    await page.route('**/api/studio**', (route) => route.fulfill({ status: 403, json: { ok: false, error: { code: 'STUDIO_PERMISSION_DENIED' } } }))
+    await page.goto('/resources', { waitUntil: 'domcontentloaded' })
+    await expect(page.getByTestId('studio-restricted-banner')).toBeVisible()
+    await expect(page.getByRole('button', { name: '+ Đặt phòng' })).toHaveCount(0)
   })
 
   test('Admin filters 71 rules and navigates 6 Rules Center tabs cleanly at 1440px & 390px', async ({ page }) => {
@@ -353,7 +387,7 @@ test.describe('V40 Studio Coordinator, Rules Center & Maintenance UX', () => {
     expect(pageErrors).toEqual([])
   })
 
-  test('Member sees restricted banners on /resources and /rules while Settings exposes V40 links to Admin', async ({ page }) => {
+  test('Member sees restricted banners on /resources and /rules', async ({ page }) => {
     const pageErrors: string[] = []
     page.on('pageerror', (err) => pageErrors.push(err.message))
 
@@ -365,10 +399,16 @@ test.describe('V40 Studio Coordinator, Rules Center & Maintenance UX', () => {
     await page.goto('/rules', { waitUntil: 'domcontentloaded' })
     await expect(page.getByTestId('rules-restricted-banner')).toBeVisible()
 
+    expect(pageErrors).toEqual([])
+  })
+
+  test('Admin can reach Studio from Settings and the Admin workspace', async ({ page }) => {
+    const pageErrors: string[] = []
+    page.on('pageerror', (err) => pageErrors.push(err.message))
     await installUser(page, '1', 'en')
     await page.goto('/settings', { waitUntil: 'domcontentloaded' })
     await expect(page.getByTestId('settings-page').locator('a[href="/rules"]')).toBeVisible()
-    await expect(page.getByTestId('settings-page').locator('a[href="/resources"]')).toBeVisible()
+    await expect(page.getByTestId('settings-page').getByRole('link', { name: 'Studio Coordinator', exact: true })).toBeVisible()
     await expect(page.getByTestId('settings-page').locator('a[href="/maintenance"]')).toBeVisible()
 
     await page.route('**/api/admin/workspace', (route) =>

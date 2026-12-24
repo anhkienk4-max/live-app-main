@@ -104,6 +104,8 @@ export async function handleStudioGet(request: Request, deps: StudioHandlerDeps 
     const url = new URL(request.url)
     const fromDate = url.searchParams.get('from')?.trim()
     const toDate = url.searchParams.get('to')?.trim()
+    const bookingFrom = url.searchParams.get('bookingFrom')
+    const bookingUntil = url.searchParams.get('bookingUntil')
     const shiftsLimit = clampPageLimit(url.searchParams.get('shiftsLimit'), 500, 1000)
     const shiftsOffset = clampPageOffset(url.searchParams.get('shiftsOffset'))
     const bookingsLimit = clampPageLimit(url.searchParams.get('bookingsLimit'), 500, 1000)
@@ -121,7 +123,7 @@ export async function handleStudioGet(request: Request, deps: StudioHandlerDeps 
       )
       .is('deleted_at', null)
       .is('archived_at', null)
-      .order('start_at', { ascending: true })
+      .order('start_at', { ascending: true }).order('id')
       .range(shiftsOffset, shiftsOffset + shiftsLimit - 1)
 
     if (fromDate && /^\d{4}-\d{2}-\d{2}$/.test(fromDate)) {
@@ -131,40 +133,50 @@ export async function handleStudioGet(request: Request, deps: StudioHandlerDeps 
       shiftsQuery = shiftsQuery.lte('date', toDate)
     }
 
-    const [roomsRes, bookingsRes, plansRes, eventsRes, shiftsRes, brandsRes, platformsRes, reportsRes] = await Promise.all([
+    let bookingsQuery = db.from('studio_bookings').select('*', { count: 'exact' })
+    if (url.searchParams.get('includeCancelled') !== 'true') bookingsQuery = bookingsQuery.eq('status', 'active')
+    if (bookingFrom && Number.isFinite(Date.parse(bookingFrom))) bookingsQuery = bookingsQuery.gt('end_at', bookingFrom)
+    if (bookingUntil && Number.isFinite(Date.parse(bookingUntil))) bookingsQuery = bookingsQuery.lt('start_at', bookingUntil)
+
+    const [roomsRes, bookingsRes, plansRes, eventsRes, shiftsRes, brandsRes, platformsRes, exportRes] = await Promise.all([
       db.from('studio_rooms').select('*').is('deleted_at', null).is('archived_at', null).order('name', { ascending: true }),
-      db
-        .from('studio_bookings')
-        .select('*', { count: 'exact' })
-        .eq('status', 'active')
-        .order('start_at', { ascending: true })
-        .range(bookingsOffset, bookingsOffset + bookingsLimit - 1),
+      bookingsQuery.order('start_at', { ascending: true }).order('id').range(bookingsOffset, bookingsOffset + bookingsLimit - 1),
       db
         .from('studio_allocation_plans')
         .select('*', { count: 'exact' })
         .is('archived_at', null)
-        .order('updated_at', { ascending: false })
+        .order('updated_at', { ascending: false }).order('id')
         .range(plansOffset, plansOffset + plansLimit - 1),
       db
         .from('studio_allocation_events')
         .select('*', { count: 'exact' })
-        .order('created_at', { ascending: false })
+        .order('created_at', { ascending: false }).order('id')
         .range(eventsOffset, eventsOffset + eventsLimit - 1),
       shiftsQuery,
       db.from('brands').select('id, name, status').is('deleted_at', null).is('archived_at', null).order('name', { ascending: true }),
       db.from('platforms').select('id, name, status').is('deleted_at', null).is('archived_at', null).order('name', { ascending: true }),
-      db.from('reports').select('shift_id, metrics_confirmed, metric_values').eq('metrics_confirmed', true).is('deleted_at', null).is('archived_at', null).limit(1000),
+      process.env.NEXT_PUBLIC_SUPABASE_URL
+        ? db.rpc('rbac01_effective_permission', { p_permission: 'shifts.export' })
+        : Promise.resolve({ data: resolveEffectivePermission({ role: actor.systemPermission, permission: 'shifts.export' }).allowed, error: null }),
     ])
 
-    for (const r of [roomsRes, bookingsRes, shiftsRes, brandsRes, platformsRes]) {
+    for (const r of [roomsRes, bookingsRes, plansRes, eventsRes, shiftsRes, brandsRes, platformsRes]) {
       if (r.error) mapStudioRpcError(r.error)
     }
 
     const confirmedGmvByShift = new Map<string, number>()
-    for (const rep of reportsRes.data ?? []) {
-      const gmv = Number((rep.metric_values as Record<string, unknown> | null)?.gmv)
-      if (rep.shift_id && Number.isFinite(gmv)) {
-        confirmedGmvByShift.set(rep.shift_id, (confirmedGmvByShift.get(rep.shift_id) ?? 0) + gmv)
+    const shiftIds = (shiftsRes.data ?? []).map((shift) => shift.id)
+    const reportPages = await Promise.all(Array.from({ length: Math.ceil(shiftIds.length / 30) }, (_, i) =>
+      db.from('reports').select('shift_id, metric_values').in('shift_id', shiftIds.slice(i * 30, (i + 1) * 30))
+        .eq('metrics_confirmed', true).is('deleted_at', null).is('archived_at', null).limit(1000),
+    ))
+    for (const page of reportPages) {
+      for (const rep of page.data ?? []) {
+        const raw = (rep.metric_values as Record<string, unknown> | null)?.gmv
+        const gmv = typeof raw === 'number' || (typeof raw === 'string' && raw.trim()) ? Number(raw) : NaN
+        if (rep.shift_id && Number.isFinite(gmv)) {
+          confirmedGmvByShift.set(rep.shift_id, (confirmedGmvByShift.get(rep.shift_id) ?? 0) + gmv)
+        }
       }
     }
 
@@ -190,6 +202,7 @@ export async function handleStudioGet(request: Request, deps: StudioHandlerDeps 
           brands: brandsRes.data ?? [],
           platforms: platformsRes.data ?? [],
           canManage,
+          canExport: !exportRes.error && exportRes.data === true,
           pagination: {
             shifts: buildPage(shiftsLimit, shiftsOffset, shiftsRes.count, shifts.length),
             bookings: buildPage(bookingsLimit, bookingsOffset, bookingsRes.count, (bookingsRes.data ?? []).length),
