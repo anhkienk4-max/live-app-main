@@ -36,44 +36,41 @@ test('large directories are bounded and missing owner assignments return empty',
   assert.equal(searchEligibleSwapShifts(many,all,'',brands,platforms,3).length,3)
 })
 
+const form = readFileSync(new URL('../components/features/swaps/SwapRequestFormModal.tsx', import.meta.url), 'utf8')
+const model = readFileSync(new URL('../lib/swaps/useSwapRequestForm.ts', import.meta.url), 'utf8')
+const list = readFileSync(new URL('../components/features/swaps/SwapRequestList.tsx', import.meta.url), 'utf8')
+const workspace = readFileSync(new URL('../lib/swaps/useSwapWorkspace.ts', import.meta.url), 'utf8')
+
 test('swap request opens immediately and source page errors are retried inside modal', () => {
-  const parent = readFileSync(fileURLToPath(new URL('../components/features/swaps/SwapRequestList.tsx', import.meta.url)), 'utf8')
-  const modal = readFileSync(fileURLToPath(new URL('../components/features/swaps/SwapRequestFormModal.tsx', import.meta.url)), 'utf8')
-  assert.match(parent, /setShowForm\(true\)/)
-  assert.doesNotMatch(parent, /getAllFiltered\(\{[\s\S]*?assignedUserIds/)
-  assert.match(modal, /getRegistrationPage\('mine'/)
-  assert.match(modal, /setSourceRevision\(n => n \+ 1\)/)
-  assert.match(modal, /disabled=\{busy \|\| !sourceRegistration \|\| !validCandidate/)
+  assert.match(list, /setCreating\(true\)/)
+  assert.doesNotMatch(workspace, /getAllFiltered\(\{[\s\S]*?assignedUserIds/)
+  assert.match(model, /getRegistrationPage\('mine'/)
+  assert.match(form, /setSourceRevision\(value => value \+ 1\)/)
+  assert.match(form, /disabled=\{s\.busy \|\| !s\.validCandidate/)
 })
 
 test('source picker pages only staffed registrations for current actor and filters on server', () => {
-  const modal = readFileSync(fileURLToPath(new URL('../components/features/swaps/SwapRequestFormModal.tsx', import.meta.url)), 'utf8')
-  assert.match(modal, /getRegistrationPage\('mine', \{ page: sourcePage, pageSize, filters:/)
-  assert.match(modal, /registrationStatuses: \['approved', 'manually_assigned'\], from/)
-  assert.match(modal, /brandIds: \[brandId\]/)
-  assert.match(modal, /platformIds: \[platformId\]/)
-  assert.match(modal, /reg\.user_id === owner && isStaffedRegistration\(reg\)/)
-  assert.match(modal, /sourceSnapshot\?\.key === sourceKey/)
-  assert.match(modal, /return \(\) => \{ active = false \}/)
-  assert.match(modal, /submitLock\.current/)
-  assert.match(modal, /If a shift only has a legacy name assignment without an official registration/)
+  assert.match(model, /getRegistrationPage\('mine', \{ page: sourcePage, pageSize, filters:/)
+  assert.match(model, /registrationStatuses: \['approved', 'manually_assigned'\], from/)
+  assert.match(model, /brandIds: \[brandId\]/)
+  assert.match(model, /platformIds: \[platformId\]/)
+  assert.match(model, /reg\.user_id === owner && isStaffedRegistration\(reg\)/)
+  assert.match(model, /sourceSnapshot\?\.key === sourceKey/)
+  assert.match(model, /return \(\) => \{ active = false \}/)
+  assert.match(model, /submitLock\.current/)
 })
 
-test('empty source state explains why recipient selection is conditional and preserves assignment rules', () => {
-  const modal = readFileSync(fileURLToPath(new URL('../components/features/swaps/SwapRequestFormModal.tsx', import.meta.url)), 'utf8')
-  assert.match(modal, /This step appears after you select a shift in step 1/)
-  assert.match(modal, /Approved registration or an Admin\/Leader assignment are eligible/)
-  assert.match(modal, /sourceRegistration && selectedSource/)
-  assert.match(modal, /disabled=\{busy \|\| !sourceRegistration \|\| !validCandidate/)
+test('empty source state explains the official assignment rule and blocks recipient selection', () => {
+  assert.match(form, /An approved registration or a manager assignment is required/)
+  assert.match(form, /s\.sourceRegistration && s\.timingValidation\?\.allowed/)
+  assert.match(form, /disabled=\{s\.busy \|\| !s\.validCandidate/)
 })
 
 test('PASS recipient is blocked when its conflict check is incomplete or fails', () => {
-  const modal = readFileSync(fileURLToPath(new URL('../components/features/swaps/SwapRequestFormModal.tsx', import.meta.url)), 'utf8')
-  assert.match(modal, /replacementCheckStatus === 'VERIFIED_CLEAR'/)
-  assert.match(modal, /replacementCheckStatus === 'UNKNOWN' \|\| replacementCheckStatus === 'FAILED'/)
-  assert.match(modal, /disabled=\{busy \|\| !sourceRegistration \|\| !validCandidate/)
+  assert.match(model, /replacementCheckStatus === 'VERIFIED_CLEAR'/)
+  assert.match(model, /!validCandidate \|\| !timingValidation\?\.allowed/)
+  assert.match(form, /disabled=\{s\.busy \|\| !s\.validCandidate/)
 })
-
 test('cancelled shifts do not create a client-side PASS conflict', () => {
   const persistence = readFileSync(fileURLToPath(new URL('../supabase/migrations/20260814085659_p1c_shift_persistence.sql', import.meta.url)), 'utf8')
   const preflight = readFileSync(fileURLToPath(new URL('../supabase/proposals/rc19-swap-conflict-preflight/20261030103157_rc19_swap_conflict_preflight.sql', import.meta.url)), 'utf8')
@@ -81,9 +78,8 @@ test('cancelled shifts do not create a client-side PASS conflict', () => {
   assert.match(persistence, /other_shift\.status <> 'cancelled'[\s\S]*?other_shift\.start_at < p_shift\.end_at/)
 })
 
-test('swap detail and cancel actions are rebound to the current actor page', () => {
-  const list = readFileSync(fileURLToPath(new URL('../components/features/swaps/SwapRequestList.tsx', import.meta.url)), 'utf8')
-  assert.match(list, /activeSelectedSwap = identity === loadedIdentity && selectedSwap \? swaps\.find/)
-  assert.match(list, /activeCancelTarget = identity === loadedIdentity && cancelTarget \? swaps\.find/)
-  assert.match(list, /!swaps\.some\(row => row\.id === swap\.id\)/)
+test('swap detail and cancel actions are rebound to the current actor page and revision', () => {
+  assert.match(workspace, /dialog\?\.owner === owner \? data\?\.items\.find/)
+  assert.match(workspace, /item\.id === swap\.id && item\.version === swap\.version/)
+  assert.match(workspace, /getSwapUiActions\(swap, currentUser\)\[permissions\[action\]\]/)
 })

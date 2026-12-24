@@ -1990,7 +1990,7 @@ export function exportSwapsToExcel(
       const shift = shifts.find(candidate => candidate.id === swap.shift_id)
       const resolved = shift ? resolveShiftDateTime(shift.date, shift.start_time, shift.end_time) : null
       const originalId = swap.original_staff_id || swap.requester_id
-      const replacementId = swap.replacement_staff_id || swap.new_host_id || swap.new_support_id || swap.new_technical_id
+      const replacementId = swap.replacement_staff_id || swap.counterpart_id || swap.new_host_id || swap.new_support_id || swap.new_technical_id
       return {
         'Request ID': swap.id,
         'Shift ID': swap.shift_id,
@@ -2010,6 +2010,13 @@ export function exportSwapsToExcel(
           .map(item => `${item.action} by ${users.get(item.actor_id) || item.actor_id} at ${item.at}${item.notes ? `: ${item.notes}` : ''}`)
           .join('\n'),
         'Created At': swap.created_at,
+        'Updated At': swap.updated_at,
+        Mode: swap.mode || 'replacement',
+        'Source Registration': swap.source_registration_id || '',
+        'Target Shift': swap.target_shift_id || '',
+        'Counterpart Registration': swap.counterpart_registration_id || '',
+        'Responded At': swap.responded_at || '',
+        'Completed At': swap.completed_at || '',
       }
     }),
   }])

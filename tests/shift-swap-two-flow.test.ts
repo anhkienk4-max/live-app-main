@@ -51,10 +51,13 @@ test('forward migration requires selected replacement acceptance and preserves a
 
 test('new swap dialog does not expose MOVE', async () => {
   const dialog = await readFile(new URL('../components/features/swaps/SwapRequestDialog.tsx', import.meta.url), 'utf8')
-  assert.match(dialog, /type CreatableSwapMode = 'replacement' \| 'exchange'/)
-  assert.match(dialog, /<SelectItem value="replacement">Thế ca<\/SelectItem>/)
-  assert.match(dialog, /<SelectItem value="exchange">Đổi chéo<\/SelectItem>/)
-  assert.doesNotMatch(dialog, /<SelectItem value="move">/)
+  const form = await readFile(new URL('../components/features/swaps/SwapRequestFormModal.tsx', import.meta.url), 'utf8')
+  const model = await readFile(new URL('../lib/swaps/useSwapRequestForm.ts', import.meta.url), 'utf8')
+  assert.match(dialog, /<SwapRequestForm/)
+  assert.match(model, /type Mode = 'replacement' \| 'exchange'/)
+  assert.match(form, /s\.changeMode\('replacement'\)/)
+  assert.match(form, /s\.changeMode\('exchange'\)/)
+  assert.doesNotMatch(form, /s\.changeMode\('move'\)/)
 })
 
 test('replacement requires the exact selected participant before Leader approval', async () => {

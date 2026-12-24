@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { formatSegmentCode, formatSegmentTimeRange } from '../lib/utils/swapUi.ts'
 import { formatShiftTimeRange } from '../lib/utils/shiftUtils.ts'
 
+const model = readFileSync(new URL('../lib/swaps/useSwapRequestForm.ts', import.meta.url), 'utf8')
+
 test('SWAP-01 Contract: SwapRequestFormModal binds active registration and segment indicators', () => {
   const formSource = readFileSync(new URL('../components/features/swaps/SwapRequestFormModal.tsx', import.meta.url), 'utf8')
 
@@ -11,12 +13,12 @@ test('SWAP-01 Contract: SwapRequestFormModal binds active registration and segme
   assert.ok(formSource.includes('data-shift-id={shift.id}'))
 
   // Segment indicator option and summary card testids
-  assert.ok(formSource.includes('data-testid={`source-segment-option-${reg.id}`}'))
-  assert.ok(formSource.includes('data-testid="pass-summary-card"'))
+  assert.ok(formSource.includes('data-testid={`source-segment-option-${registration.id}`}'))
+  assert.ok(formSource.includes("'pass-summary-card'"))
 
   // Segment code and time range formatting
-  assert.match(formSource, /formatSegmentCode\(seg\?\.segment_index\)/)
-  assert.match(formSource, /formatSegmentTimeRange\(seg\?\.start_at, seg\?\.end_at\)/)
+  assert.match(formSource, /formatSegmentCode\(segment\?\.segment_index\)/)
+  assert.match(formSource, /formatSegmentTimeRange\(segment\?\.start_at, segment\?\.end_at\)/)
 })
 
 test('SWAP-02 ICT Timezone: formatShiftTimeRange applies Asia/Ho_Chi_Minh (+07:00) walls', () => {
@@ -44,15 +46,15 @@ test('SWAP-03 Conflict Invalidation Contract: candidate changes invalidate confl
   const formSource = readFileSync(new URL('../components/features/swaps/SwapRequestFormModal.tsx', import.meta.url), 'utf8')
 
   // Candidate button data-candidate-id selector
-  assert.ok(formSource.includes('data-candidate-id={item.id}'))
+  assert.ok(formSource.includes('data-candidate-id={person.id}'))
 
   // Conflict status rendering
   assert.match(formSource, /role="alert"/)
-  assert.match(formSource, /replacementCheckStatus === 'CONFLICT'/)
+  assert.match(formSource, /status !== 'CONFLICT'/)
   assert.match(formSource, /Lịch trống - đủ điều kiện nhận ca/)
 
   // Cache key includes owner, sourceId, and replacementId for invalidation
-  assert.match(formSource, /const conflictKey = JSON\.stringify\(\[owner, sourceId, replacementId\]\)/)
+  assert.match(model, /const conflictKey = JSON\.stringify\(\[owner, effectiveSourceRegistrationId, replacementId, verificationRevision\]\)/)
 
   // Reset filters clears source and recipient selection
   assert.ok(formSource.includes('clearSource()'))
@@ -68,7 +70,7 @@ test('SWAP-04 Reciprocal Exchange Contract: before/after preview, counterpart op
   assert.ok(formSource.includes('data-testid={`counterpart-option-${item.registration_id}`}'))
 
   // Before & After preview card
-  assert.ok(formSource.includes('data-testid="swap-exchange-preview"'))
+  assert.ok(formSource.includes("'swap-exchange-preview'"))
   assert.match(formSource, /Trước khi đổi \(Before\)/)
   assert.match(formSource, /Sau khi duyệt \(After Approval\)/)
 

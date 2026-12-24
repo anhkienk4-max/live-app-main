@@ -1,287 +1,125 @@
 'use client'
 
-import { ShiftBrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
-import * as React from 'react'
-import { SwapRequest, Shift, User, UserDirectoryEntry, Brand, Platform } from '@/lib/types/database.types'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { format } from 'date-fns'
-import { CheckCircle, XCircle, Clock, User as UserIcon, Briefcase } from 'lucide-react'
-
+import { useId, useState } from 'react'
+import type { Shift, SwapRequest, User } from '@/lib/types/database.types'
+import { getSwapStatusPresentation, getSwapUiActions, isSwapExpiryEvent } from '@/lib/utils/swapUi'
 import { formatShiftTimeRange } from '@/lib/utils/shiftUtils'
 import { useTranslation } from '@/lib/i18n'
-import { getSwapStatusPresentation, isSwapExpiryEvent } from '@/lib/utils/swapUi'
+import { swapRole, type SwapAction } from '@/lib/swaps/useSwapWorkspace'
+import { SwapDialog } from './SwapPrimitives'
 
-interface SwapDetailModalProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  swap: SwapRequest
-  shift: Shift
-  requester: UserDirectoryEntry & Partial<Pick<User, 'email' | 'department'>>
-  newHost?: UserDirectoryEntry & Partial<Pick<User, 'email' | 'department'>>
-  brands: Brand[]
-  platforms: Platform[]
-  showParticipantActions?: boolean
-  showReviewerActions?: boolean
-  onAccept?: () => void
-  onParticipantReject?: () => void
-  onApprove: () => void
-  onReject: () => void
+export function formatSwapTimestamp(value?: string | null) {
+  if (!value || !Number.isFinite(Date.parse(value))) return '—'
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short',
+  }).format(new Date(value))
 }
 
-export function SwapDetailModal({ 
-  open, 
-  onOpenChange, 
-  swap, 
-  shift, 
-  requester, 
-  newHost,
-  brands, 
-  platforms,
-  showParticipantActions = false,
-  showReviewerActions = false,
-  onAccept,
-  onParticipantReject,
-  onApprove,
-  onReject
-}: SwapDetailModalProps) {
+export function SwapRequestStatus({ swap }: { swap: SwapRequest }) {
+  const { t, language } = useTranslation()
+  const status = getSwapStatusPresentation(swap.status, swap.approval_history)
+  const label = status.label === 'pending' ? (language === 'vi' ? 'Chờ người nhận' : 'Pending recipient')
+    : status.label === 'accepted' ? (language === 'vi' ? 'Chờ duyệt' : 'Pending review') : t(status.label)
+  return <span className="swap-status" data-tone={status.tone}>{label}</span>
+}
 
-  const { t } = useTranslation()
-  const statusPresentation = getSwapStatusPresentation(swap.status, swap.approval_history)
-  const getBrandName = (id: string) => brands.find(b => b.id === id)?.name || 'Unknown'
-  const getPlatformName = (id: string) => platforms.find(p => p.id === id)?.name || 'Unknown'
+export function SwapDetailModal({ swap, shift, targetShift, actor, requester, recipient, brand, platform, busy, onClose, onAction }: {
+  swap: SwapRequest
+  shift?: Shift
+  targetShift?: Shift
+  actor: User | null
+  requester: string
+  recipient: string
+  brand?: string
+  platform?: string
+  busy: boolean
+  onClose: () => void
+  onAction: (action: SwapAction, reason?: string) => Promise<boolean>
+}) {
+  const { t, language } = useTranslation()
+  const copy = (vi: string, en: string) => language === 'vi' ? vi : en
+  const [withdrawing, setWithdrawing] = useState(false)
+  const [reason, setReason] = useState('')
+  const formId = useId()
+  const rights = getSwapUiActions(swap, actor)
+  const exchange = swap.mode === 'exchange'
+  const actions = [
+    { id: 'accept', show: rights.showAccept, label: copy('Chấp nhận', 'Accept'), tone: 'swap-primary' },
+    { id: 'counterpart_reject', show: rights.showCounterpartReject, label: copy('Từ chối nhận', 'Reject request'), tone: 'swap-danger' },
+    { id: 'approve', show: rights.showApprove, label: copy('Duyệt phân công', 'Approve'), tone: 'swap-primary' },
+    { id: 'reject', show: rights.showReviewerReject, label: copy('Từ chối duyệt', 'Reject approval'), tone: 'swap-danger' },
+    { id: 'cancel', show: rights.showCancel, label: copy('Rút yêu cầu', 'Withdraw'), tone: 'swap-danger' },
+  ] as const
+  const chosen = actions.find(action => action.id === 'cancel' && withdrawing && action.show)
+  const shiftText = (item?: Shift, id?: string | null) => item ? `${item.title} · ${item.date} · ${formatShiftTimeRange(item)} ICT` : id ?? '—'
+  const title = exchange ? copy('Chi tiết đổi ca', 'Exchange request details')
+    : swap.mode === 'move' ? copy('Chi tiết chuyển lịch', 'Reschedule details') : copy('Chi tiết PASS', 'PASS request details')
 
-  const getStatusColor = () => {
-    switch (statusPresentation.tone) {
-      case 'warning': return 'bg-yellow-100 text-yellow-800'
-      case 'info': return 'bg-blue-100 text-blue-800'
-      case 'success': return 'bg-green-100 text-green-800'
-      case 'danger': return 'bg-red-100 text-red-800'
-      default: return 'bg-gray-100 text-gray-800'
-    }
-  }
-
-  const getStatusIcon = () => {
-    if (statusPresentation.tone === 'success') return <CheckCircle className="h-5 w-5" />
-    if (statusPresentation.tone === 'danger') return <XCircle className="h-5 w-5" />
-    if (statusPresentation.tone === 'warning' || statusPresentation.tone === 'info') return <Clock className="h-5 w-5" />
-    return null
-  }
-
-  const handleApprove = () => {
-    onApprove()
-    onOpenChange(false)
-  }
-
-  const handleReject = () => {
-    onReject()
-    onOpenChange(false)
-  }
-
-  const handleAccept = () => {
-    if (onAccept) onAccept()
-    onOpenChange(false)
-  }
-
-  const handleParticipantReject = () => {
-    if (onParticipantReject) onParticipantReject()
-    onOpenChange(false)
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="lg" className="overflow-y-auto max-w-2xl">
-        <DialogHeader>
-          <div className="flex items-center justify-between">
-            <DialogTitle className="text-base">Swap Request Details</DialogTitle>
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="font-bold tracking-wider text-micro uppercase">
-                {swap.mode || 'replacement'}
-              </Badge>
-              <Badge className={getStatusColor()}>
-                <span className="flex items-center gap-1.5">
-                  {getStatusIcon()}
-                  {t(statusPresentation.label)}
-                </span>
-              </Badge>
-            </div>
-          </div>
-        </DialogHeader>
-
-        <div className="space-y-4 text-sm">
-          {/* Shift Information */}
-          <div className="rounded-md border p-4 space-y-3 relative overflow-hidden shadow-none" style={shiftBrandStyle(shift.brand_id, brands.find(b => b.id === shift.brand_id))} data-shift-brand={shift.brand_id}>
-
-            <div className="flex items-center gap-2 font-semibold">
-              <ShiftBrandLogo brandId={shift.brand_id} brand={brands.find(b => b.id === shift.brand_id)} size={28} />
-              <span>{shift.title || getBrandName(shift.brand_id)} · {getPlatformName(shift.platform_id)}</span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4 ml-6">
-              <div>
-                <span className="text-muted-foreground block text-xs">Date & Time</span>
-                <span className="font-medium">{format(new Date(shift.date), 'MMMM d, yyyy')} · {formatShiftTimeRange(shift)}</span>
-              </div>
-              <div>
-                <span className="text-muted-foreground block text-xs">Shift Status</span>
-                <Badge variant="secondary" className="font-normal">{shift.status}</Badge>
-              </div>
-            </div>
-          </div>
-
-          {/* People Involved */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="rounded-md border p-4 shadow-none bg-muted/10">
-              <div className="flex items-center gap-2 font-semibold mb-3">
-                <UserIcon className="h-4 w-4 text-muted-foreground" />
-                <span>Requester</span>
-              </div>
-              <div className="ml-6 space-y-1">
-                <div className="font-medium">{requester.full_name}</div>
-                {requester.email && <div className="text-muted-foreground text-xs">{requester.email}</div>}
-                {requester.department && <div className="text-muted-foreground text-xs">{requester.department}</div>}
-              </div>
-            </div>
-
-            <div className="rounded-md border p-4 shadow-none bg-muted/10">
-              <div className="flex items-center gap-2 font-semibold mb-3">
-                <UserIcon className="h-4 w-4 text-muted-foreground" />
-                <span>{swap.mode === 'exchange' ? 'Exchange With' : 'Replacement Staff'}</span>
-              </div>
-              <div className="ml-6 space-y-1">
-                {newHost ? (
-                  <>
-                    <div className="font-medium">{newHost.full_name}</div>
-                    {newHost.email && <div className="text-muted-foreground text-xs">{newHost.email}</div>}
-                    {newHost.department && <div className="text-muted-foreground text-xs">{newHost.department}</div>}
-                  </>
-                ) : (
-                  <div className="text-muted-foreground text-xs italic">No replacement specified</div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Segment & Assignment Details */}
-          <div className="rounded-md border p-3 bg-muted/20 space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold">
-              <span className="flex items-center gap-1.5 text-foreground">
-                <Briefcase className="h-4 w-4 text-muted-foreground" />
-                {swap.mode === 'exchange' ? 'Exchange Assignment Mapping' : 'PASS Assignment Details'}
-              </span>
-              <Badge variant="outline" className="text-[10px] font-mono">
-                Role: {t(swap.operational_role || 'host')}
-              </Badge>
-            </div>
-            {swap.mode === 'exchange' ? (
-              <div data-testid="detail-exchange-mapping" className="grid gap-2 text-xs sm:grid-cols-2 pt-1">
-                <div className="rounded border bg-background/60 p-2 space-y-1">
-                  <span className="text-[11px] font-semibold text-muted-foreground block uppercase">
-                    Source Assignment
-                  </span>
-                  <p className="font-medium">{requester.full_name}</p>
-                  <p className="text-[10px] font-mono text-muted-foreground truncate">
-                    Reg ID: {swap.source_registration_id || '—'}
-                  </p>
-                  <p className="text-[10px] text-muted-foreground">
-                    Shift: {shift.title || shift.id}
-                  </p>
-                </div>
-                <div className="rounded border bg-background/60 p-2 space-y-1">
-                  <span className="text-[11px] font-semibold text-muted-foreground block uppercase">
-                    Counterpart Assignment
-                  </span>
-                  <p className="font-medium">{newHost?.full_name || 'Counterpart'}</p>
-                  <p className="text-[10px] font-mono text-muted-foreground truncate">
-                    Reg ID: {swap.counterpart_registration_id || '—'}
-                  </p>
-                  <p className="text-[10px] text-muted-foreground">
-                    Shift: {swap.target_shift_id || shift.id}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div data-testid="detail-pass-assignment" className="text-xs space-y-1 pt-1">
-                <p>
-                  <span className="text-muted-foreground">Source Registration: </span>
-                  <span className="font-mono font-medium">{swap.source_registration_id || '—'}</span>
-                </p>
-                <p>
-                  <span className="text-muted-foreground">Assigned Role: </span>
-                  <span className="font-medium">{t(swap.operational_role || 'host')}</span>
-                </p>
-                <p>
-                  <span className="text-muted-foreground">Recipient: </span>
-                  <span className="font-medium">{newHost?.full_name || '—'}</span>
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Reason */}
-          {swap.reason && (
-            <div className="rounded-md bg-muted/30 p-4 border shadow-none">
-              <div className="flex items-center gap-2 font-semibold mb-2">
-                <Briefcase className="h-4 w-4 text-muted-foreground" />
-                <span>Reason</span>
-              </div>
-              <p className="ml-6 text-muted-foreground italic text-sm">&quot;{swap.reason}&quot;</p>
-            </div>
-          )}
-
-          <section className="rounded-md border p-3">
-            <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold"><Clock className="h-4 w-4" />Timeline</h3>
-            {swap.approval_history?.length ? swap.approval_history.map((event, index) => (
-              <div key={index} className="border-l pl-3 pb-3 text-xs">
-                <p className="font-medium">{isSwapExpiryEvent(event) ? t('swapExpired') : event.action} / {event.from_status || '—'} / {event.to_status || '—'}</p>
-                <p className="mt-1 text-muted-foreground">{format(new Date(event.at), 'dd/MM/yyyy HH:mm')} / {event.actor_id === requester.id ? requester.full_name : event.actor_id === newHost?.id ? newHost.full_name : event.actor_id}</p>
-                {event.notes && <p className="mt-1 whitespace-pre-wrap">{event.notes}</p>}
-              </div>
-            )) : <p className="text-xs text-muted-foreground">Request submitted / {format(new Date(swap.created_at), 'dd/MM/yyyy HH:mm')}</p>}
-          </section>
-          <details className="rounded-md border p-3 text-xs">
-            <summary className="cursor-pointer font-medium">Request metadata</summary>
-            <dl className="mt-3 grid gap-2 sm:grid-cols-2">
-              {[
-                ['Request', swap.id], ['Version', swap.version], ['Source shift', swap.source_shift_id || swap.shift_id],
-                ['Target shift', swap.target_shift_id], ['Source registration', swap.source_registration_id],
-                ['Counterpart registration', swap.counterpart_registration_id], ['Responded', swap.responded_at], ['Completed', swap.completed_at],
-              ].map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="break-all">{value ?? '—'}</dd></div>)}
-            </dl>
-            {swap.notes && <p className="mt-3 whitespace-pre-wrap">{swap.notes}</p>}
-          </details>
-        </div>
-
-        {/* Actions */}
-        <DialogFooter className="mt-2 border-t pt-4 flex-row sm:justify-between items-center w-full">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Close
-          </Button>
-          <div className="flex gap-2">
-            {showParticipantActions && (
-              <>
-                <Button variant="outline" className="text-destructive border-destructive hover:bg-destructive hover:text-destructive-foreground" onClick={handleParticipantReject}>
-                  <XCircle className="h-4 w-4 mr-2" /> Reject
-                </Button>
-                <Button className="bg-green-600 hover:bg-green-700 text-white" onClick={handleAccept}>
-                  <CheckCircle className="h-4 w-4 mr-2" /> Accept
-                </Button>
-              </>
-            )}
-            {showReviewerActions && (
-              <>
-                <Button variant="outline" className="text-destructive border-destructive hover:bg-destructive hover:text-destructive-foreground" onClick={handleReject}>
-                  <XCircle className="h-4 w-4 mr-2" /> Reject
-                </Button>
-                <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={handleApprove}>
-                  <CheckCircle className="h-4 w-4 mr-2" /> Approve
-                </Button>
-              </>
-            )}
-          </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
+  return <SwapDialog title={title} subtitle={swap.id} busy={busy} onClose={onClose}
+    footer={<>
+      <button className="swap-button" type="button" disabled={busy} onClick={chosen ? () => setWithdrawing(false) : onClose}>{chosen ? copy('Quay lại', 'Back') : copy('Đóng', 'Close')}</button>
+      {chosen ? <button type="submit" form={formId} className={`swap-button ${chosen.tone}`} disabled={busy || reason.trim().length < 3}>
+        {busy ? copy('Đang xử lý…', 'Working…') : `${copy('Xác nhận', 'Confirm')} · ${chosen.label}`}
+      </button> : actions.filter(action => action.show).map(action => <button key={action.id} type="button"
+        disabled={busy} className={`swap-button ${action.tone}`} onClick={() => { if (action.id === 'cancel') setWithdrawing(true); else void onAction(action.id) }}>{action.label}</button>)}
+    </>}>
+    <div className="swap-stack">
+      <SwapRequestStatus swap={swap} />
+      <dl className="swap-facts">
+        <div><dt>{copy('Ca nguồn', 'Source shift')}</dt><dd>{shiftText(shift, swap.shift_id)}</dd></div>
+        <div><dt>{copy('Vai trò', 'Role')}</dt><dd>{t(swapRole(swap))}</dd></div>
+        <div><dt>{copy('Người gửi', 'Requester')}</dt><dd>{requester}</dd></div>
+        <div><dt>{copy('Người nhận', 'Recipient')}</dt><dd>{recipient}</dd></div>
+        <div><dt>{copy('Thương hiệu / Nền tảng', 'Brand / Platform')}</dt><dd>{[brand, platform, shift?.studio].filter(Boolean).join(' · ') || '—'}</dd></div>
+        {exchange && <div><dt>{copy('Ca đối ứng', 'Counterpart shift')}</dt><dd>{shiftText(targetShift, swap.target_shift_id)}</dd></div>}
+      </dl>
+      <section className="swap-stack" data-testid={exchange ? 'detail-exchange-assignment' : 'detail-pass-assignment'}>
+        <h3>{copy('Đối chiếu phân công', 'Assignment comparison')}</h3>
+        <div className="swap-table-wrap swap-panel"><table className="swap-table">
+          <thead><tr><th>{copy('Phân công', 'Assignment')}</th><th>{copy('Trước', 'Before')}</th><th>{copy('Sau khi duyệt', 'After approval')}</th></tr></thead>
+          <tbody>
+            <tr><td>{swap.source_registration_id || shift?.title || '—'}</td><td>{requester}</td><td>{recipient}</td></tr>
+            {exchange && <tr><td>{swap.counterpart_registration_id || targetShift?.title || '—'}</td><td>{recipient}</td><td>{requester}</td></tr>}
+          </tbody>
+        </table></div>
+      </section>
+      <section className="swap-notice"><h3>{copy('Lý do', 'Reason')}</h3><p>{swap.reason || '—'}</p></section>
+      <section className="swap-stack">
+        <h3>{copy('Lịch sử xử lý', 'Request history')}</h3>
+        <ol className="swap-history">
+          {swap.approval_history?.length ? swap.approval_history.map((event, index) => <li key={`${event.at}:${index}`}>
+            <strong>{isSwapExpiryEvent(event) ? t('swapExpired') : event.action === 'created' ? copy('Đã gửi', 'Submitted') : t(event.action)}</strong>
+            <span className="swap-secondary">{formatSwapTimestamp(event.at)} · {event.actor_id === swap.requester_id ? requester
+              : event.actor_id === (swap.replacement_staff_id || swap.counterpart_id) ? recipient : event.actor_id}</span>
+            {(event.notes || event.reason && event.action === 'cancelled' && !isSwapExpiryEvent(event)) && <p>{event.notes || event.reason}</p>}
+          </li>) : <li>{copy('Đã gửi yêu cầu', 'Request submitted')} · {formatSwapTimestamp(swap.created_at)}</li>}
+        </ol>
+      </section>
+      <details className="swap-form-section">
+        <summary>{copy('Thông tin yêu cầu', 'Request metadata')} · v{swap.version ?? '—'}</summary>
+        <dl className="swap-facts">
+          {[
+            [copy('Mã yêu cầu', 'Request ID'), swap.id],
+            [copy('Mã ca nguồn', 'Source shift ID'), swap.source_shift_id || swap.shift_id],
+            [copy('Phân công nguồn', 'Source registration'), swap.source_registration_id],
+            [copy('Phân công đối ứng', 'Counterpart registration'), swap.counterpart_registration_id],
+            [copy('Tạo yêu cầu', 'Created'), formatSwapTimestamp(swap.created_at)],
+            [copy('Cập nhật', 'Updated'), formatSwapTimestamp(swap.updated_at)],
+            [copy('Phản hồi', 'Responded'), formatSwapTimestamp(swap.responded_at)],
+            [copy('Hoàn tất', 'Completed'), formatSwapTimestamp(swap.completed_at)],
+          ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? '—'}</dd></div>)}
+        </dl>
+        {swap.notes && <p>{swap.notes}</p>}
+      </details>
+      {chosen && <form id={formId} className="swap-notice swap-stack" onSubmit={async event => {
+        event.preventDefault()
+        if (await onAction(chosen.id, reason.trim())) { setWithdrawing(false); setReason('') }
+      }}>
+        <h3>{chosen.label}</h3>
+        <label className="swap-field">{copy('Lý do rút', 'Reason for withdrawal')}
+          <textarea value={reason} onChange={event => setReason(event.target.value)} minLength={3} maxLength={500} required disabled={busy} />
+        </label>
+      </form>}
+    </div>
+  </SwapDialog>
 }

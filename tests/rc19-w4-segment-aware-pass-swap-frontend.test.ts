@@ -7,9 +7,9 @@ import type { ShiftRegistration, SwapExchangeCandidate } from '../lib/types/data
 import type { ShiftStaffingSegmentOption } from '../lib/services/supabaseShiftRegistrationService.ts'
 
 const modalSource = readFileSync(fileURLToPath(new URL('../components/features/swaps/SwapRequestFormModal.tsx', import.meta.url)), 'utf8')
+const modelSource = readFileSync(new URL('../lib/swaps/useSwapRequestForm.ts', import.meta.url), 'utf8')
 const dialogSource = readFileSync(fileURLToPath(new URL('../components/features/swaps/SwapRequestDialog.tsx', import.meta.url)), 'utf8')
 const detailSource = readFileSync(fileURLToPath(new URL('../components/features/swaps/SwapDetailModal.tsx', import.meta.url)), 'utf8')
-const listSource = readFileSync(fileURLToPath(new URL('../components/features/swaps/SwapRequestList.tsx', import.meta.url)), 'utf8')
 
 test('Scenario 1: Member has both K01 and K02 with role Host - separate selectable registration IDs', () => {
   const shiftId = 'shift-parent-1'
@@ -51,8 +51,8 @@ test('Scenario 1: Member has both K01 and K02 with role Host - separate selectab
   assert.equal(oldCollapsing?.id, 'reg-k01-host', 'Old behavior collapsed to K01')
 
   // Verify modal source now preserves sourceRegistrationId selection
-  assert.match(modalSource, /assigned\.find\(reg => reg\.id === sourceRegistrationId\)/)
-  assert.match(modalSource, /setSourceRegistrationId\(reg\.id\)/)
+  assert.match(modelSource, /assigned\.find\(reg => reg\.id === sourceRegistrationId\)/)
+  assert.match(modelSource, /setSourceRegistrationId\(registration\.id\)/)
 })
 
 test('Scenario 2: PASS separate K02 displays K02 segment hours instead of parent shift hours', () => {
@@ -86,8 +86,8 @@ test('Scenario 2: PASS separate K02 displays K02 segment hours instead of parent
   assert.notEqual(segTime, '07:00–16:00', 'Must not display parent shift hours')
 
   // Modal renders PASS Summary Card with segment hours
-  assert.match(modalSource, /data-testid="pass-summary-card"/)
-  assert.match(dialogSource, /data-testid="pass-summary-card"/)
+  assert.match(modalSource, /'pass-summary-card'/)
+  assert.match(dialogSource, /<SwapRequestForm/)
 })
 
 test('Scenario 3: Two hosts in K02 - candidate selection preserves exact registration ID', () => {
@@ -125,33 +125,33 @@ test('Scenario 3: Two hosts in K02 - candidate selection preserves exact registr
 
   // Verify counterpart rendering in modal and dialog includes registration ID
   assert.match(modalSource, /ID: \{item\.registration_id\}/)
-  assert.match(dialogSource, /ID: \{candidate\.registration_id/)
+  assert.match(modelSource, /counterpartRegistrationId: counterpartCandidate\.registration_id/)
 })
 
 test('Scenario 4: Swap K01/K03 same shift - permits same parent shift exchange and renders preview', () => {
   // Modal targetRows allows selectedSource in exchange mode
-  assert.match(modalSource, /targetRows = selectedSource && !rawTargetRows\.some\(shift => shift\.id === selectedSource\.id\)/)
-  assert.match(modalSource, /data-testid="swap-exchange-preview"/)
+  assert.match(modelSource, /targetRows = selectedSource && !rawTargetRows\.some\(shift => shift\.id === selectedSource\.id\)/)
+  assert.match(modalSource, /'swap-exchange-preview'/)
   assert.match(modalSource, /copy\('Đổi khung giờ trong cùng ca', 'Same-shift segment swap'\)/)
 
   // Dialog targetShifts also allows sourceShift in exchange mode
-  assert.match(dialogSource, /list = sourceShift && !base\.some\(s => s\.id === sourceShift\.id\)/)
-  assert.match(dialogSource, /data-testid="swap-exchange-preview"/)
+  assert.match(dialogSource, /fixedSource=\{\{ shift: sourceShift, registration: sourceRegistration \}\}/)
+  assert.match(dialogSource, /<SwapRequestForm/)
 })
 
 test('Scenario 5: Cross-shift swap - before and after preview displays projection between different shifts', () => {
-  assert.match(modalSource, /1\. Trước khi đổi \(Before\)/)
-  assert.match(modalSource, /2\. Sau khi duyệt \(After Approval\)/)
-  assert.match(dialogSource, /1\. Trước khi đổi \(Before\)/)
-  assert.match(dialogSource, /2\. Sau khi duyệt \(After Approval\)/)
+  assert.match(modalSource, /Trước khi đổi \(Before\)/)
+  assert.match(modalSource, /Sau khi duyệt \(After Approval\)/)
+  assert.match(modalSource, /\{sourceLabel\}/)
+  assert.match(modalSource, /\{targetLabel\}/)
 })
 
 test('Scenario 6: Non-overlapping vs overlapping denial - server preflight verification states preserved', () => {
-  assert.match(modalSource, /replacementCheckStatus === 'VERIFIED_CLEAR'/)
-  assert.match(modalSource, /exchangeCheckStatus === 'VERIFIED_CLEAR'/)
-  assert.match(modalSource, /exchangeCheckStatus === 'CONFLICT'/)
-  assert.match(dialogSource, /replacementCheckStatus === 'VERIFIED_CLEAR'/)
-  assert.match(dialogSource, /exchangeCheckStatus === 'VERIFIED_CLEAR'/)
+  assert.match(modelSource, /replacementCheckStatus === 'VERIFIED_CLEAR'/)
+  assert.match(modelSource, /exchangeCheckStatus === 'VERIFIED_CLEAR'/)
+  assert.match(modalSource, /status !== 'CONFLICT'/)
+  assert.match(modelSource, /replacementStaffId: replacementId/)
+  assert.match(modelSource, /counterpartRegistrationId: counterpartCandidate\.registration_id/)
 })
 
 test('Scenario 7: Overnight timestamps formatted correctly', () => {
@@ -173,17 +173,17 @@ test('Scenario 8: Legacy shift without segments falls back to Toàn ca (Legacy)'
 })
 
 test('Scenario 9: Retry, stale version, and errors handled with retry and error state', () => {
-  assert.match(modalSource, /setSourceRevision\(n => n \+ 1\)/)
-  assert.match(modalSource, /setTargetRevision\(n => n \+ 1\)/)
-  assert.match(modalSource, /setConflictSnapshot\(null\)/)
-  assert.match(modalSource, /setExchangeConflictSnapshot\(null\)/)
+  assert.match(modalSource, /setSourceRevision\(value => value \+ 1\)/)
+  assert.match(modalSource, /setTargetRevision\(value => value \+ 1\)/)
+  assert.match(modelSource, /setConflictSnapshot\(null\)/)
+  assert.match(modelSource, /setExchangeConflictSnapshot\(null\)/)
 })
 
 test('Scenario 10: Recipient and approver segment display in SwapDetailModal', () => {
-  assert.match(detailSource, /data-testid="detail-exchange-mapping"/)
-  assert.match(detailSource, /data-testid="detail-pass-assignment"/)
-  assert.match(detailSource, /Source Assignment/)
-  assert.match(detailSource, /Counterpart Assignment/)
-  assert.match(listSource, /Reg: \{swap\.source_registration_id/)
-  assert.match(listSource, /Target Reg: \{swap\.counterpart_registration_id/)
+  assert.match(detailSource, /'detail-exchange-assignment'/)
+  assert.match(detailSource, /'detail-pass-assignment'/)
+  assert.match(detailSource, /Source registration/)
+  assert.match(detailSource, /Counterpart registration/)
+  assert.match(detailSource, /swap\.source_registration_id/)
+  assert.match(detailSource, /swap\.counterpart_registration_id/)
 })
