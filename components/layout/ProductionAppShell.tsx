@@ -6,7 +6,6 @@ import { Sidebar } from './Sidebar'
 import { Header } from './Header'
 import { BottomNav } from './BottomNav'
 import { ShellPreferencesProvider, useShellPreferences } from './ShellPreferencesContext'
-import { cn } from '@/lib/utils'
 
 const ZACTIVE_SCREENS = new Set([
   'resources',
@@ -56,10 +55,10 @@ function ShellFrame({ children, user }: { children: ReactNode; user?: Parameters
       data-density={density}
       data-nav-collapsed={railCollapsed ? 'true' : 'false'}
       data-screen={screen}
-      className={cn('ada-v40-app ada-pwa-shell', railCollapsed && 'nav-collapsed')}
+      className={railCollapsed ? 'ada-v40-app nav-collapsed' : 'ada-v40-app'}
     >
       <Sidebar />
-      <div className="shell flex h-dvh min-w-0 flex-col overflow-hidden">
+      <div className="shell">
         <Header user={user} />
         <main id="main" data-testid="production-main-content" className="min-w-0 flex-1 overflow-y-auto pb-24 md:pb-4">
           <div id="content">{children}</div>

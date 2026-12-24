@@ -8,15 +8,14 @@ import type { Report } from '../lib/types/database.types.ts'
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
 test('dashboard does not manufacture unavailable performance aggregates; analytics is confirmed-only', () => {
-  const dashboard = read('../components/features/dashboard/DashboardOverview.tsx')
+  const metrics = read('../lib/dashboard/dashboardMetrics.ts')
   const analytics = read('../components/features/analytics/DashboardAnalytics.tsx')
   const migration = read('../supabase/migrations/20260912083056_report_draft_nullable_metrics.sql')
   const pagination = read('../supabase/migrations/20261012171503_rc16k_bounded_shift_lists.sql')
 
-  // The current production dashboard leaves this surface unavailable; its
-  // presentation workspace receives real records instead of loading QA fixtures.
-  assert.match(dashboard, /performance={null}/)
-  assert.doesNotMatch(dashboard, /visual-fixtures|const revenue = .*reduce|const previousRevenue = .*reduce/)
+  // The V40 dashboard computes confirmed-only GMV and never loads QA fixtures.
+  assert.match(metrics, /r\.metrics_confirmed \|\| r\.status === 'confirmed'/)
+  assert.doesNotMatch(metrics, /visual-fixtures|const previousRevenue = .*reduce/)
   assert.match(analytics, /reportService\.getAnalyticsSnapshot/)
   assert.match(pagination, /r\.status='confirmed' and r\.metrics_confirmed/)
   assert.match(pagination, /avg\(v\.ctr\) ctr,avg\(v\.cvr\) cvr/)

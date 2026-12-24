@@ -7,6 +7,7 @@ import "./styles/v40/v40-admin-master.css";
 import "./styles/v40/v40-z-workforce-payroll.css";
 import "./styles/v40/v40-storage-reports.css";
 import "./styles/v40/v40-governance-studio.css";
+import "./styles/v40-p01-foundation.css";
 import { ToastProvider } from "@/components/ui/toast";
 import { AdaNavigationTransition } from "@/components/branding/AdaNavigationTransition";
 import { LanguageProvider } from "@/lib/i18n";

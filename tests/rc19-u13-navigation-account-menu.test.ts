@@ -53,7 +53,7 @@ test('U13: header and sidebar have the same account actions; sidebar trigger is 
   assert.match(sidebar, /<AccountMenu placement="sidebar"\s*\/>/)
   assert.match(shared, /data-testid="sidebar-account-trigger"/)
   assert.match(shared, /data-testid="user-menu-btn"/)
-  assert.match(shared, /render={<button type="button"/)
+  assert.match(shared, /type="button"/)
   assert.match(shared, /href="\/profile"/)
   assert.match(shared, /href="\/settings"/)
   assert.match(shared, /data-testid="signout-btn"/)

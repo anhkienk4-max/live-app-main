@@ -27,7 +27,7 @@ test('P0 / BUG-PROD-001: AdaNavigationTransition waits for route-owned readiness
 
 test('C4 route-owned readiness is wired to the slow initial data routes', () => {
   const routes = [
-    ['components/features/dashboard/DashboardOverview.tsx', /data-route-readiness="pending"/, /data-route-readiness=\{capabilitiesLoading/],
+    ['components/v40/dashboard/V40DashboardPage.tsx', /data-route-readiness="pending"/, /data-route-readiness=\{capabilitiesLoading/],
     ['components/features/calendar/CalendarView.tsx', /data-route-readiness=\{loadError/],
     ['components/features/registration/RegistrationReviewWorkspace.tsx', /data-route-readiness="pending"/, /data-route-readiness="ready"/],
     ['components/features/reports/ReportsList.tsx', /data-route-readiness="pending"/, /data-route-readiness="ready"/],
@@ -41,7 +41,7 @@ test('C4 route-owned readiness is wired to the slow initial data routes', () => 
 
 test('C4 BrandLogo uses persisted Brand identity and neutral failure fallback', () => {
   const source = fromSource('components/features/brands/BrandLogo.tsx')
-  const dashboard = fromSource('components/features/dashboard/DashboardOverview.tsx')
+  const dashboard = fromSource('lib/dashboard/dashboardMetrics.ts')
   const brandList = fromSource('components/features/brands/BrandList.tsx')
   assert.match(source, /brandId: string/)
   assert.match(source, /logoUrl\?: string \| null/)
@@ -49,7 +49,7 @@ test('C4 BrandLogo uses persisted Brand identity and neutral failure fallback', 
   assert.doesNotMatch(source, /new URL\(value\)/)
   assert.match(source, /bg-slate-100 font-semibold text-slate-600/)
   assert.match(source, /onError=\{\(\) => setFailedUrl/)
-  assert.match(dashboard, /brandLogoUrl: brands\.find\(brand => brand\.id === s\.brand_id\)/)
+  assert.match(dashboard, /brandLogoUrl: brand\?\.logo_url/)
   assert.match(brandList, /<BrandLogo brandId=\{brand\.id\}/)
 })
 
@@ -74,9 +74,9 @@ test('P2 / BUG-PROD-003: Semantic Landmark Uniqueness across all dashboard featu
     'components/features/storage/StorageResourceRegistry.tsx',
     'components/features/brand-catalog/BrandCatalogWorkspace.tsx',
     'components/features/payroll/MyPayslipPanel.tsx',
-    'components/features/dashboard/presentation/admin/AdminDashboardView.tsx',
-    'components/features/dashboard/presentation/leader/LeaderDashboardView.tsx',
-    'components/features/dashboard/presentation/member/MemberDashboardView.tsx',
+    'components/v40/dashboard/V40DashboardPage.tsx',
+    'components/v40/dashboard/V40DashboardView.tsx',
+    'components/v40/dashboard/V40Timeline24h.tsx',
   ]
 
   for (const file of filesToCheck) {

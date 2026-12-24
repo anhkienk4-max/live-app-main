@@ -74,7 +74,7 @@ test('operational page loaders settle and expose a retryable error state', () =>
     'components/features/calendar/ScheduleImportPanel.tsx',
     'components/features/calendar/ShiftRegistrationBoard.tsx',
     'components/features/campaigns/CampaignList.tsx',
-    'components/features/dashboard/DashboardOverview.tsx',
+    'components/v40/dashboard/V40DashboardPage.tsx',
     'components/features/live/LiveMonitoringDashboard.tsx',
     'components/features/platforms/PlatformList.tsx',
     'components/features/reports/ReportsList.tsx',
@@ -82,7 +82,9 @@ test('operational page loaders settle and expose a retryable error state', () =>
   ]
 
   for (const file of files) {
-    const source = readFileSync(file, 'utf8')
+    const source = file.endsWith('V40DashboardPage.tsx')
+      ? readFileSync(file, 'utf8') + '\n' + readFileSync('lib/dashboard/useDashboardData.ts', 'utf8')
+      : readFileSync(file, 'utf8')
     assert.match(source, /PageLoadError/, `${file} must render an explicit load failure`)
     if (source.includes('usePagedList')) {
       assert.match(source, /\b\w+\.(?:error|loading)\b/, `${file} must consume paged loading/error state`)

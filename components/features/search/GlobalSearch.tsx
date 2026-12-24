@@ -3,17 +3,25 @@
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { format } from 'date-fns'
-import { Search, Calendar, User, Briefcase, Tag, FileText, Upload } from 'lucide-react'
-import { Dialog, DialogContent } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
 import { getCollectionPage } from '@/lib/services/operationsPageService'
 import type { Brand, Campaign, Report, Shift, User as StaffUser } from '@/lib/types/database.types'
 import { hasPermission, resolveSystemPermission } from '@/lib/permissions'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
-import { useTranslation } from '@/lib/i18n'
+import { useTranslation, type TranslationKey } from '@/lib/i18n'
 import { formatShiftTimeRange } from '@/lib/utils/shiftUtils'
-import { NAVIGATION_GROUPS, UNIFIED_NAVIGATION_CATALOG } from '@/lib/ui/role-ux'
+import { filterNav, NAVIGATION_GROUPS, UNIFIED_NAVIGATION_CATALOG } from '@/lib/ui/role-ux'
+import {
+  V40IconCalendar,
+  V40IconClose,
+  V40IconFileText,
+  V40IconLayers,
+  V40IconPlus,
+  V40IconSearch,
+  V40IconTag,
+  V40IconUpload,
+  V40IconUser,
+  V40RouteIcon,
+} from '@/components/v40/V40Icons'
 
 type SearchResult = {
   id: string
@@ -21,12 +29,16 @@ type SearchResult = {
   title: string
   subtitle: string
   url: string
-  icon: React.ReactNode
   badge?: string
 }
 
-const normalize = (value: string) => value.trim().toLowerCase().normalize('NFD')
-  .replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ')
+const normalize = (value: string) =>
+  value
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
 
 // Every request is filtered and capped by the authenticated collection endpoint.
 export async function searchCollections(query: string, role: 'admin' | 'leader' | 'member', signal?: AbortSignal) {
@@ -39,11 +51,17 @@ export async function searchCollections(query: string, role: 'admin' | 'leader' 
     getCollectionPage<Campaign>('campaigns', page, signal),
     getCollectionPage<Report>('reports', page, signal),
   ])
-  return { shifts: shifts.items, staff: staff?.items ?? [], brands: brands.items, campaigns: campaigns.items, reports: reports.items }
+  return {
+    shifts: shifts.items,
+    staff: staff?.items ?? [],
+    brands: brands.items,
+    campaigns: campaigns.items,
+    reports: reports.items,
+  }
 }
 
 export function GlobalSearch() {
-  const { t } = useTranslation()
+  const { language, t } = useTranslation()
   const router = useRouter()
   const { currentUser, loading: userLoading } = useCurrentUser()
   const [open, setOpen] = React.useState(false)
@@ -52,164 +70,265 @@ export function GlobalSearch() {
   const [resultsKey, setResultsKey] = React.useState('')
   const [loading, setLoading] = React.useState(false)
   const [error, setError] = React.useState(false)
+  const inputRef = React.useRef<HTMLInputElement>(null)
   const role = resolveSystemPermission(currentUser)
   const resultKey = `${currentUser?.id ?? ''}:${role}:${query}`
   const visibleResults = currentUser && !userLoading && resultsKey === resultKey ? results : []
 
   React.useEffect(() => {
-    const down = (event: KeyboardEvent) => {
-      if (event.key === 'k' && (event.metaKey || event.ctrlKey)) {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
         event.preventDefault()
-        setOpen(true)
+        setOpen(prev => !prev)
+      } else if (event.key === 'Escape') {
+        setOpen(false)
       }
     }
-    document.addEventListener('keydown', down)
-    return () => document.removeEventListener('keydown', down)
+    const onCustomOpen = () => setOpen(true)
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('v40:open-global-search', onCustomOpen)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('v40:open-global-search', onCustomOpen)
+    }
   }, [])
+
+  React.useEffect(() => {
+    if (open) {
+      window.requestAnimationFrame(() => inputRef.current?.focus())
+    }
+  }, [open])
 
   React.useEffect(() => {
     if (!open || userLoading || !currentUser) return
     const controller = new AbortController()
     let timer: number | undefined
+
     const frame = window.requestAnimationFrame(() => {
-    const canViewShifts = hasPermission(currentUser, 'shifts.view_open') || hasPermission(currentUser, 'shifts.view_assigned')
-    const canAssignStaff = hasPermission(currentUser, 'shifts.assign_staff')
-    const canImportShifts = hasPermission(currentUser, 'shifts.import')
-    const canViewStaff = hasPermission(currentUser, 'staff.manage')
-    const canViewReports = hasPermission(currentUser, 'reports.submit') || hasPermission(currentUser, 'reports.review')
-    const actions: SearchResult[] = []
-    const addAction = (id: string, title: string, subtitle: string, url: string, icon: React.ReactNode) => {
-      actions.push({ id, type: 'action', title, subtitle, url, icon })
-    }
-    for (const item of UNIFIED_NAVIGATION_CATALOG) {
-      const Icon = item.icon
-      const title = t((item.labelKey ?? item.name.toLowerCase()) as Parameters<typeof t>[0])
-      const group = NAVIGATION_GROUPS.find(value => value.id === item.group)
-      addAction(`nav:${item.href}`, title, group ? t(group.labelKey) : t('navMain'), item.href, <Icon className="h-4 w-4" />)
-    }
-    if (canImportShifts) addAction('import', t('openImportSchedule'), t('importShifts'), '/calendar?action=import', <Upload className="h-4 w-4" />)
-    if (canAssignStaff) addAction('create', t('createShift'), t('newShift'), '/calendar?action=create', <Calendar className="h-4 w-4" />)
-    const q = normalize(query)
-    if (!q) {
-      setResults(actions)
-      setResultsKey(resultKey)
-      setError(false)
-      setLoading(false)
-      return
-    }
-    const matchingActions = actions.filter(action => normalize(action.title).includes(q) || normalize(action.subtitle).includes(q))
-    if (query.trim().length > 256) {
-      setResults([])
-      setResultsKey(resultKey)
-      setError(true)
-      setLoading(false)
-      return
-    }
-    setLoading(true)
-    setError(false)
-    timer = window.setTimeout(() => {
-      void searchCollections(query, role, controller.signal).then(data => {
-        if (controller.signal.aborted) return
-        const found: SearchResult[] = []
-        if (canViewShifts) data.shifts.slice(0, 5).forEach(shift => found.push({
-          id: shift.id, type: 'shift', title: shift.title || 'Shift',
-          subtitle: `${shift.date} · ${formatShiftTimeRange(shift)}`, url: '/calendar',
-          icon: <Calendar className="h-4 w-4" />, badge: shift.status,
-        }))
-        if (canViewStaff) data.staff.slice(0, 5).forEach(staff => found.push({
-          id: staff.id, type: 'staff', title: staff.full_name, subtitle: staff.email,
-          url: '/staff', icon: <User className="h-4 w-4" />, badge: staff.role,
-        }))
-        data.brands.slice(0, 3).forEach(brand => found.push({
-          id: brand.id, type: 'brand', title: brand.name, subtitle: t('brand'),
-          url: '/brands', icon: <Briefcase className="h-4 w-4" />,
-        }))
-        data.campaigns.slice(0, 3).forEach(campaign => found.push({
-          id: campaign.id, type: 'campaign', title: campaign.name,
-          subtitle: `${format(new Date(campaign.start_date), 'MMM d')} - ${format(new Date(campaign.end_date), 'MMM d')}`,
-          url: '/campaigns', icon: <Tag className="h-4 w-4" />,
-        }))
-        if (canViewReports) data.reports.slice(0, 3).forEach(report => found.push({
-          id: report.id, type: 'report', title: `${t('report')} ${report.id.slice(0, 8)}`,
-          subtitle: t('report'), url: '/reports', icon: <FileText className="h-4 w-4" />,
-          badge: report.status || (report.metrics_confirmed ? t('confirmed') : t('draft')),
-        }))
-        setResults([...found, ...matchingActions].slice(0, 18))
+      const canViewShifts = hasPermission(currentUser, 'shifts.view_open') || hasPermission(currentUser, 'shifts.view_assigned')
+      const canImportShifts = hasPermission(currentUser, 'shifts.import')
+      const canCreateShift = hasPermission(currentUser, 'shifts.edit')
+      const canViewStaff = hasPermission(currentUser, 'staff.manage')
+      const canViewReports = hasPermission(currentUser, 'reports.submit') || hasPermission(currentUser, 'reports.review')
+
+      const q = normalize(query)
+      const navItems: SearchResult[] = filterNav(UNIFIED_NAVIGATION_CATALOG, currentUser)
+        .filter(item => item.accessStatus !== 'restricted' && item.accessStatus !== 'unavailable')
+        .map(item => {
+          const label = item.labelKey ? t(item.labelKey as TranslationKey) : item.name
+          const group = NAVIGATION_GROUPS.find(g => g.id === item.group)
+          const groupLabel = group ? t(group.labelKey) : ''
+          return {
+            id: `nav:${item.href}:${item.name}`,
+            type: 'action' as const,
+            title: label,
+            subtitle: groupLabel,
+            url: item.href,
+            badge: groupLabel,
+          }
+        })
+
+      const quickActions: SearchResult[] = [
+        ...(canCreateShift ? [{ id: 'act:create-shift', type: 'action' as const, title: language === 'vi' ? 'Tạo ca livestream mới' : 'Create new shift', subtitle: language === 'vi' ? 'Thao tác lịch' : 'Schedule action', url: '/shifts?create=1', badge: language === 'vi' ? 'Thao tác' : 'Action' }] : []),
+        ...(canImportShifts ? [{ id: 'act:import', type: 'action' as const, title: language === 'vi' ? 'Mở Lịch import' : 'Open Import Schedule', subtitle: language === 'vi' ? 'Thao tác lịch' : 'Schedule action', url: '/calendar?tab=import', badge: language === 'vi' ? 'Import' : 'Import' }] : []),
+      ]
+
+      const matchedStatic = [...quickActions, ...navItems].filter(item =>
+        !q || normalize(`${item.title} ${item.subtitle} ${item.url}`).includes(q)
+      )
+
+      if (!q || q.length < 2) {
+        setResults(matchedStatic.slice(0, 14))
         setResultsKey(resultKey)
         setLoading(false)
-      }).catch(() => {
-        if (!controller.signal.aborted) {
-          setResults([])
-          setResultsKey(resultKey)
-          setError(true)
-          setLoading(false)
-        }
-      })
-    }, 250)
-    })
-    return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer); controller.abort() }
-  }, [open, query, currentUser, userLoading, role, resultKey, t])
+        setError(false)
+        return
+      }
 
-  const handleSelect = (result: SearchResult) => {
+      setResults(matchedStatic.slice(0, 14))
+      setResultsKey(resultKey)
+      setLoading(true)
+      setError(false)
+      timer = window.setTimeout(async () => {
+        try {
+          const collections = await searchCollections(query, role, controller.signal)
+          if (controller.signal.aborted) return
+          const dynamic: SearchResult[] = [
+            ...(canViewShifts ? collections.shifts.map(s => ({
+              id: `shift:${s.id}`,
+              type: 'shift' as const,
+              title: s.title || `${s.date} ${formatShiftTimeRange(s)}`,
+              subtitle: `${s.date} · ${formatShiftTimeRange(s)}`,
+              url: `/calendar?date=${s.date}`,
+              badge: language === 'vi' ? 'Ca trực' : 'Shift',
+            })) : []),
+            ...(canViewStaff ? collections.staff.map(u => ({
+              id: `staff:${u.id}`,
+              type: 'staff' as const,
+              title: u.full_name || u.email,
+              subtitle: u.email,
+              url: '/staff',
+              badge: language === 'vi' ? 'Nhân sự' : 'Staff',
+            })) : []),
+            ...collections.brands.map(b => ({
+              id: `brand:${b.id}`,
+              type: 'brand' as const,
+              title: b.name,
+              subtitle: b.category || (language === 'vi' ? 'Thương hiệu' : 'Brand'),
+              url: '/brands',
+              badge: language === 'vi' ? 'Thương hiệu' : 'Brand',
+            })),
+            ...collections.campaigns.map(c => ({
+              id: `campaign:${c.id}`,
+              type: 'campaign' as const,
+              title: c.name,
+              subtitle: c.status || (language === 'vi' ? 'Chiến dịch' : 'Campaign'),
+              url: '/campaigns',
+              badge: language === 'vi' ? 'Chiến dịch' : 'Campaign',
+            })),
+            ...(canViewReports ? collections.reports.map(r => ({
+              id: `report:${r.id}`,
+              type: 'report' as const,
+              title: `${language === 'vi' ? 'Báo cáo' : 'Report'} #${r.id.slice(0, 8)}`,
+              subtitle: r.updated_at ? format(new Date(r.updated_at), 'dd/MM/yyyy') : '',
+              url: '/reports',
+              badge: language === 'vi' ? 'Báo cáo' : 'Report',
+            })) : []),
+          ]
+          setResults([...matchedStatic.slice(0, 6), ...dynamic].slice(0, 18))
+          setResultsKey(resultKey)
+          setLoading(false)
+        } catch {
+          if (controller.signal.aborted) return
+          setResults(matchedStatic.slice(0, 10))
+          setResultsKey(resultKey)
+          setLoading(false)
+          setError(true)
+        }
+      }, 220)
+    })
+
+    return () => {
+      window.cancelAnimationFrame(frame)
+      if (timer) window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [open, query, currentUser, userLoading, role, resultKey, language, t])
+
+  const selectResult = (item: SearchResult) => {
     setOpen(false)
     setQuery('')
-    router.push(result.url)
+    router.push(item.url)
   }
 
-  return <>
-    <button
-      onClick={() => setOpen(true)}
-      type="button"
-      className="top-search"
-      aria-label={t('search')}
-    >
-      <Search aria-hidden="true" />
-      <span className="search-text">{languageSearchPlaceholder(t)}</span>
-      <kbd>Ctrl / ⌘ K</kbd>
-    </button>
-    <button
-      onClick={() => setOpen(true)}
-      type="button"
-      className="btn icon ghost top-global"
-      aria-label={t('search')}
-    >
-      <Search aria-hidden="true" />
-    </button>
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent size="md" className="command-dialog gap-0 p-0 overflow-hidden">
-        <div className="p-3 border-b border-[#e2e8f0] bg-white">
-          <div className="command-input">
-            <Search aria-hidden="true" />
-            <Input
-              placeholder="Tìm ca, nhân sự, thương hiệu, chiến dịch…"
-              value={query}
-              onChange={event => setQuery(event.target.value)}
-              className="border-0 bg-transparent shadow-none focus-visible:ring-0"
-              autoFocus
-            />
+  const iconFor = (item: SearchResult) => {
+    if (item.id === 'act:create-shift') return <V40IconPlus />
+    if (item.id === 'act:import') return <V40IconUpload />
+    if (item.type === 'action') return <V40RouteIcon href={item.url} />
+    if (item.type === 'shift') return <V40IconCalendar />
+    if (item.type === 'staff') return <V40IconUser />
+    if (item.type === 'brand') return <V40IconTag />
+    if (item.type === 'campaign') return <V40IconLayers />
+    return <V40IconFileText />
+  }
+
+  const placeholder = language === 'vi'
+    ? 'Tìm ca, nhân sự, thương hiệu, chiến dịch…'
+    : 'Search shifts, staff, brands, campaigns…'
+
+  return (
+    <>
+      <button
+        type="button"
+        className="top-search"
+        aria-label={language === 'vi' ? 'Tìm kiếm toàn app' : 'Global search'}
+        data-testid="global-search-trigger"
+        onClick={() => setOpen(true)}
+      >
+        <V40IconSearch />
+        <span className="search-text">{placeholder}</span>
+        <kbd>Ctrl / ⌘ K</kbd>
+      </button>
+
+      <button
+        type="button"
+        className="btn icon ghost top-global"
+        aria-label={language === 'vi' ? 'Tìm kiếm toàn app' : 'Global search'}
+        title={language === 'vi' ? 'Tìm kiếm toàn app' : 'Global search'}
+        onClick={() => setOpen(true)}
+      >
+        <V40IconSearch />
+      </button>
+
+      {open && (
+        <div
+          className="v40-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={language === 'vi' ? 'Tìm kiếm toàn ứng dụng' : 'Global search'}
+          data-testid="global-search-dialog"
+          onClick={(e) => { if (e.target === e.currentTarget) setOpen(false) }}
+        >
+          <div className="v40-modal-card">
+            <div className="v40-cmd-input-wrap">
+              <V40IconSearch style={{ color: '#64748b' }} />
+              <input
+                ref={inputRef}
+                type="search"
+                className="v40-cmd-input"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={placeholder}
+                aria-label={placeholder}
+                data-testid="global-search-input"
+              />
+              <button
+                type="button"
+                className="btn icon ghost small"
+                aria-label={t('close')}
+                onClick={() => setOpen(false)}
+              >
+                <V40IconClose />
+              </button>
+            </div>
+
+            <div className="v40-modal-body" style={{ padding: '10px 12px', gap: 6 }}>
+              {loading && (
+                <div className="v40-empty-row">
+                  {language === 'vi' ? 'Đang tìm kiếm dữ liệu...' : 'Searching live data...'}
+                </div>
+              )}
+              {error && (
+                <div className="v40-warn-banner" style={{ marginBottom: 4 }}>
+                  <span>{language === 'vi' ? 'Không tải được một phần dữ liệu tìm kiếm, đang hiển thị điều hướng nhanh.' : 'Some search collections failed; showing quick navigation.'}</span>
+                </div>
+              )}
+              {!loading && visibleResults.length === 0 && (
+                <div className="v40-empty-row">
+                  {language === 'vi' ? 'Không tìm thấy kết quả phù hợp.' : 'No matching results.'}
+                </div>
+              )}
+              <div className="v40-cmd-group">
+                {visibleResults.map(item => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="v40-cmd-item"
+                    onClick={() => selectResult(item)}
+                  >
+                    <span style={{ color: '#2563eb' }}>{iconFor(item)}</span>
+                    <span className="v40-cmd-item-text">
+                      <b>{item.title}</b>
+                      <small>{item.subtitle}</small>
+                    </span>
+                    {item.badge && <span className="x-tag blue">{item.badge}</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
-        <div className="command-results p-2 bg-white" aria-live="polite">
-          {userLoading ? <div className="text-center py-8 text-slate-600">{t('loading')}</div>
-            : !currentUser ? <div className="text-center py-8 text-slate-600">Sign in to search.</div>
-            : loading ? <div className="text-center py-8 text-slate-600">{t('loading')}</div>
-            : error && resultsKey === resultKey ? <div role="alert" className="text-center py-8 text-red-700">Search failed. Please try again.</div>
-            : visibleResults.length === 0 && query ? <div className="text-center py-8 text-slate-600">No results found for &quot;{query}&quot;</div>
-            : visibleResults.length === 0 ? <div className="text-center py-8 text-slate-500">Start typing to search</div>
-            : <div className="space-y-1">{visibleResults.map(result => <button key={result.type + '-' + result.id}
-              onClick={() => handleSelect(result)} type="button"
-              className="command-item">
-              <span className="flex items-center justify-center w-8 h-8 bg-[#f1f5fa] rounded-lg">{result.icon}</span>
-              <span className="flex-1 min-w-0"><b>{result.title}</b>
-                <small>{result.subtitle}</small></span>
-              {result.badge && <Badge variant="secondary" className="text-xs">{result.badge}</Badge>}
-            </button>)}</div>}
-        </div>
-      </DialogContent>
-    </Dialog>
-  </>
-}
-
-function languageSearchPlaceholder(t: ReturnType<typeof useTranslation>['t']) {
-  return t('search') === 'Tìm kiếm' ? 'Tìm ca, nhân sự, thương hiệu, chiến dịch…' : 'Search shifts, staff, brands, campaigns…'
+      )}
+    </>
+  )
 }

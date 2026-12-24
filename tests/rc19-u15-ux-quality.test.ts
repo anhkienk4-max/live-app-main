@@ -37,10 +37,10 @@ test('U15 loading UX: Notifications and Profile pages render structured skeleton
 })
 
 test('Member dashboard uses shared navigation links, localized copy and the app-shell scroll container', () => {
-  const dashboard = readFileSync(new URL('../components/features/dashboard/presentation/member/MemberDashboardView.tsx', import.meta.url), 'utf8')
-  const overview = readFileSync(new URL('../components/features/dashboard/DashboardOverview.tsx', import.meta.url), 'utf8')
-  assert.match(dashboard, /dashboardFeatureLinks/)
-  assert.match(dashboard, /t\('myWorkspace'\)/)
+  const dashboard = readFileSync(new URL('../components/v40/dashboard/V40DashboardView.tsx', import.meta.url), 'utf8')
+  const page = readFileSync(new URL('../components/v40/dashboard/V40DashboardPage.tsx', import.meta.url), 'utf8')
+  assert.match(dashboard, /visibleFeatures/)
+  assert.match(dashboard, /v40-dashboard-\$\{vm\.role\}/)
   assert.doesNotMatch(dashboard, /<main[^>]*overflow-y-auto/)
-  assert.match(overview, /filterNav\(getNavigationForRole\(role\), currentUser\)/)
+  assert.match(page, /filterNav\(getNavigationForRole\(role\), currentUser\)/)
 })
