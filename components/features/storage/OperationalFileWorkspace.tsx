@@ -500,7 +500,7 @@ export function OperationalFileWorkspace() {
                 title={!hasCompleteScope ? "Chọn đủ Brand, Platform và Ngày trước khi chuẩn bị folder" : "Chuẩn bị folder hoặc gắn file đã upload"}
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>Gắn file</span>
+                <span>Chuẩn bị / Gắn link</span>
               </button>
               <button
                 type="button"
@@ -510,7 +510,7 @@ export function OperationalFileWorkspace() {
                 title={!hasCompleteScope ? "Chọn đủ Brand, Platform và Ngày trước khi upload" : "Tải file lên hệ thống"}
               >
                 <Upload className="h-3.5 w-3.5" />
-                <span>Tải lên</span>
+                <span>Tải file lên</span>
               </button>
             </>
           )}

@@ -87,3 +87,18 @@ Every screen was visually audited side-by-side against `ADA_OPS_Enterprise_V40.h
 | member | 390px | `/shifts` | 0px | 0px | 48px | 54px | 0 |
 | member | 390px | `/staffing` | 0px | 0px | 48px | 54px | 0 |
 | member | 390px | `/settings` | 0px | 0px | 48px | 54px | 0 |
+
+## Full 3-Role Interactive Functional, RBAC, Density & Locale Verification (Pass 3)
+
+Verified on isolated disposable UAT runtime (`127.0.0.1:58421`) + Storage mock browser (`playwright.rc19-storage.config.ts`) + isolated PGlite Storage contract suite:
+
+| Gate / Verification Scope | Result |
+| --- | --- |
+| Storage Mock Browser Regression (`e2e/rc19-storage-explorer.spec.ts`: `390px vi`, `768px en`, `1440px en`, Member RBAC, Resource Registry) | **7 / 7 PASS** |
+| PGlite Storage Contract & Preflight Regression (`rc15-operational-file-storage`, `rc15-storage-setup`, `operational-storage-placement`, `rc19-sto01-storage-seed-preflight`) | **74 / 74 PASS** |
+| Leader Full Allowed-Route Coverage (26 routes × `1440px` & `390px`, `0` overflow, `0` legacy) | **52 / 52 PASS** |
+| Member Full Allowed-Route Coverage (13 routes × `1440px` & `390px`, `0` overflow, `0` legacy) | **26 / 26 PASS** |
+| RBAC Negative Boundary Checks (Leader denied Admin `/payroll` & `/admin`, Leader `/settings` System locked; Member denied `/storage` & `/rules`, Member `/settings` System hidden) | **6 / 6 PASS** |
+| Interactive Workflows (Calendar filter drawer, Staffing → Registration tab, Studio 9 tabs, Swaps Kanban & Create modal, Attendance, Reports view toggles & Export Excel, Storage `Tải file lên` + upload modal + POST submit, Payroll 4 tabs + 10 KPIs, Member My Payslip, Rules 3-col inspector) | **13 / 13 PASS** |
+| Density Modes (`compact→small`, `standard→normal`, `comfortable→large`), `VI / EN` topbar toggle & Tablet `768×1024` dense routes (`0` overflow) | **11 / 11 PASS** |
+| HTTP 5xx Responses across all 108 checks | **0** |

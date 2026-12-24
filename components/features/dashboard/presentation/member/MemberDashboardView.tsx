@@ -116,6 +116,7 @@ export function MemberDashboardView({
             {nextShift && (
               <button
                 type="button"
+                aria-label="Xem chi tiết ca"
                 data-testid="member-next-shift-details-desktop"
                 disabled={!onOpenNextShift}
                 onClick={onOpenNextShift}
