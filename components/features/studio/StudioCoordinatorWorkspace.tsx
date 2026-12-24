@@ -16,7 +16,6 @@ import {
   FileSpreadsheet,
   GripVertical,
   History,
-  Layers,
   Lock,
   Pencil,
   Plus,
@@ -24,10 +23,8 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react'
-import { PageHeader, PageHeaderContent, PageShell } from '@/components/ui/archetypes'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -379,37 +376,37 @@ export function StudioCoordinatorWorkspace() {
 
   if (userLoading) {
     return (
-      <PageShell archetype="schedule">
-        <p className="text-sm text-muted-foreground">{language === 'vi' ? 'Đang tải Trung tâm điều phối Studio…' : 'Loading Studio Coordinator…'}</p>
-      </PageShell>
+      <div className="st40">
+        <p className="hint">{language === 'vi' ? 'Đang tải Trung tâm điều phối Studio…' : 'Loading Studio Coordinator…'}</p>
+      </div>
     )
   }
 
   if (!canManage) {
     return (
-      <PageShell archetype="schedule">
-        <Card data-testid="studio-restricted-banner" className="border-amber-200 bg-amber-50/40">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+      <div className="st40">
+        <section data-testid="studio-restricted-banner" className="zp border-amber-200 bg-amber-50/40">
+          <div>
+            <h3 className="flex items-center gap-2 text-base">
               <Lock className="h-4 w-4 text-amber-700" />
               {language === 'vi' ? 'Không có quyền điều phối Studio' : 'Studio Coordination Restricted'}
-            </CardTitle>
-            <CardDescription>
+            </h3>
+            <p>
               {language === 'vi'
                 ? 'Điều phối Studio dành cho Admin và Leader có phạm vi quản lý ca. Thành viên xem lịch ca của mình tại Lịch / Ca của tôi.'
                 : 'Studio Coordinator is limited to Admins and Leaders. Members can view assigned studios under Calendar / My Schedule.'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
             <Link href="/calendar?tab=mine" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
               {language === 'vi' ? 'Mở Lịch trình của tôi' : 'Open My Schedule'}
             </Link>
             <Link href="/" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
               {language === 'vi' ? 'Quay lại Tổng quan' : 'Return to Dashboard'}
             </Link>
-          </CardContent>
-        </Card>
-      </PageShell>
+          </div>
+        </section>
+      </div>
     )
   }
 
@@ -553,188 +550,280 @@ export function StudioCoordinatorWorkspace() {
   const timelineTrackPx = Math.round(timelineDayCount * 760 * (timelineZoom / 100))
 
   return (
-    <PageShell archetype="schedule" data-testid="studio-coordinator-workspace">
-      <PageHeader>
-        <PageHeaderContent>
-          <div className="flex items-center gap-2">
-            <Layers className="h-5 w-5 text-blue-600" />
-            <h1 className="text-xl font-semibold tracking-tight md:text-2xl">
-              {language === 'vi' ? 'Trung tâm điều phối Studio' : 'Studio Coordinator'}
-            </h1>
-            {loading && <Badge variant="outline">Đang đồng bộ…</Badge>}
-            {draftMap.size > 0 && (
-              <Badge data-testid="studio-draft-badge" variant={draftHasErrors ? 'destructive' : 'default'}>
-                {draftMap.size} thay đổi nháp {draftHasErrors ? '(có lỗi)' : ''}
-              </Badge>
-            )}
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {language === 'vi'
-              ? 'Quản lý danh mục phòng, timeline đa phòng, đặt chỗ, xung đột và tối ưu phân bổ có kiểm tra version & bảo trì.'
-              : 'Manage studio rooms, multi-room timelines, bookings, conflicts, and version-checked batch allocations.'}
-          </p>
-        </PageHeaderContent>
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="z long-exempt12" data-testid="studio-coordinator-workspace">
+      <div className="zhead">
+        <div className="flex items-center gap-2 flex-wrap">
+          <h1>{language === 'vi' ? 'Điều phối Studio' : 'Studio Coordinator'}</h1>
+          {loading && <span className="st40-chip">Đang đồng bộ…</span>}
+          {draftMap.size > 0 && (
+            <span data-testid="studio-draft-badge" className={draftHasErrors ? 'st40-chip danger' : 'st40-chip blue'}>
+              {draftMap.size} thay đổi nháp {draftHasErrors ? '(có lỗi)' : ''}
+            </span>
+          )}
+        </div>
+        <div className="zactions">
           {draftMap.size > 0 && (
             <>
-              <Button size="sm" variant="outline" onClick={() => setDraftMap(new Map())}>
+              <button type="button" className="zb" onClick={() => setDraftMap(new Map())}>
                 Hủy nháp ({draftMap.size})
-              </Button>
-              <Button
-                size="sm"
+              </button>
+              <button
+                type="button"
+                className="zb pri"
                 data-testid="studio-commit-batch-btn"
                 disabled={saving || draftHasErrors}
                 onClick={() => void commitDraftBatch()}
               >
-                <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                <CheckCircle2 aria-hidden="true" />
                 Áp dụng lô ({draftMap.size})
-              </Button>
+              </button>
             </>
           )}
-          <Link href="/calendar" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-            {language === 'vi' ? 'Mở Lịch ca' : 'Open Calendar'}
-          </Link>
-          <Link href="/staffing" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-            {language === 'vi' ? 'Điều phối nhân sự' : 'Staffing'}
-          </Link>
-          <Link href="/rules" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-            {language === 'vi' ? 'Quy tắc vận hành' : 'Rules Center'}
-          </Link>
-          {isAdmin && (
-            <Link href="/audit" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-              {language === 'vi' ? 'Kiểm toán' : 'Audit Log'}
-            </Link>
+          <Link href="/calendar" className="zb">{language === 'vi' ? 'Lịch ca' : 'Calendar'}</Link>
+          <button type="button" className="zb pri" onClick={() => setTab('booking')}>
+            <Plus aria-hidden="true" /> {language === 'vi' ? 'Đặt phòng' : 'Book room'}
+          </button>
+        </div>
+      </div>
+
+      <div className="r36-workspace">
+        <div className="st40">
+          {loadError && (
+            <section className="st40-panel" style={{ borderColor: '#fecaca', background: '#fef2f2' }}>
+              <div className="flex items-center justify-between gap-2 text-sm text-red-800">
+                <span>Không tải được dữ liệu Studio: {loadError}</span>
+                <button type="button" className="zb" onClick={() => void loadStudio()}>Thử lại</button>
+              </div>
+            </section>
           )}
-        </div>
-      </PageHeader>
 
-      {loadError && (
-        <Card className="mb-4 border-red-200 bg-red-50/40">
-          <CardContent className="flex items-center justify-between gap-2 py-3 text-sm text-red-800">
-            <span>Không tải được dữ liệu Studio: {loadError}</span>
-            <Button size="sm" variant="outline" onClick={() => void loadStudio()}>Thử lại</Button>
-          </CardContent>
-        </Card>
-      )}
+          <Tabs value={activeTab} onValueChange={(v) => setTab(v as StudioTab)} className="space-y-3">
+            <nav className="st40-tabs" aria-label="Điều hướng Studio">
+              {([
+                ['overview', 'Tổng quan'],
+                ['schedule', 'Lịch phòng'],
+                ['bulk', 'Phân bổ hàng loạt'],
+                ['conflicts', `Xung đột${conflicts.length ? ` (${conflicts.length})` : ''}`],
+                ['optimize', 'Tối ưu phân bổ'],
+                ['booking', `Đặt phòng${bookings.length ? ` (${bookings.length})` : ''}`],
+                ['analytics', 'Phân tích công suất'],
+                ['history', 'Lịch sử'],
+                ['catalog', `Danh mục & cấu hình (${rooms.length})`],
+              ] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  data-testid={`studio-tab-${id}`}
+                  className={activeTab === id ? 'zb on' : 'zb'}
+                  aria-current={activeTab === id ? 'page' : undefined}
+                  onClick={() => setTab(id)}
+                >
+                  {label}
+                </button>
+              ))}
+              <TabsList className="hidden" aria-hidden="true">
+                {VALID_STUDIO_TABS.map(id => <TabsTrigger key={id} value={id}>{id}</TabsTrigger>)}
+              </TabsList>
+            </nav>
 
-      {/* Shared filter bar across Studio Coordinator tabs */}
-      <Card className="mb-4">
-        <CardContent className="grid gap-2.5 pt-4 sm:grid-cols-2 lg:grid-cols-6">
-          <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} aria-label="Từ ngày" />
-          <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} aria-label="Đến ngày" />
-          <Select value={brandFilter} onValueChange={setBrandFilter}>
-            <SelectTrigger><SelectValue placeholder="Brand" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả Brand</SelectItem>
-              {brands.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={roomFilter} onValueChange={setRoomFilter}>
-            <SelectTrigger><SelectValue placeholder="Phòng" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả phòng</SelectItem>
-              <SelectItem value="__unassigned__">Chưa phân phòng</SelectItem>
-              {rooms.map((r) => <SelectItem key={r.id} value={r.name}>{r.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger><SelectValue placeholder="Trạng thái" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Mọi trạng thái ca</SelectItem>
-              <SelectItem value="scheduled">Đã lên lịch</SelectItem>
-              <SelectItem value="preparing">Chuẩn bị</SelectItem>
-              <SelectItem value="live">Đang live</SelectItem>
-              <SelectItem value="completed">Hoàn thành</SelectItem>
-            </SelectContent>
-          </Select>
-          <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Tìm ca, brand, phòng…" />
-        </CardContent>
-      </Card>
+            <div className="st40-tools">
+              <div className="zl">
+                <button type="button" className="zb" onClick={() => { setFromDate(addDaysIso(fromDate, -7)); setToDate(addDaysIso(toDate, -7)) }} aria-label="Tuần trước">‹</button>
+                <button type="button" className="zb" onClick={() => { setFromDate(todayIso); setToDate(addDaysIso(todayIso, 6)) }}>Hôm nay</button>
+                <button type="button" className="zb" onClick={() => { setFromDate(addDaysIso(fromDate, 7)); setToDate(addDaysIso(toDate, 7)) }} aria-label="Tuần sau">›</button>
+                <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} aria-label="Từ ngày" />
+                <span>–</span>
+                <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} aria-label="Đến ngày" />
+                <select value={brandFilter} onChange={(e) => setBrandFilter(e.target.value)} aria-label="Thương hiệu">
+                  <option value="all">Tất cả Brand</option>
+                  {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+                <select value={roomFilter} onChange={(e) => setRoomFilter(e.target.value)} aria-label="Phòng">
+                  <option value="all">Tất cả phòng</option>
+                  <option value="__unassigned__">Chưa phân phòng</option>
+                  {rooms.map((r) => <option key={r.id} value={r.name}>{r.name}</option>)}
+                </select>
+                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Trạng thái">
+                  <option value="all">Mọi trạng thái</option>
+                  <option value="scheduled">Đã lên lịch</option>
+                  <option value="preparing">Chuẩn bị</option>
+                  <option value="live">Đang live</option>
+                  <option value="completed">Hoàn thành</option>
+                </select>
+                <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Tìm ca, brand, phòng…" />
+              </div>
+              <div className="zl">
+                <button type="button" className="zb" onClick={() => void loadStudio()}>Làm mới</button>
+              </div>
+            </div>
 
-      <Tabs value={activeTab} onValueChange={(v) => setTab(v as StudioTab)} className="space-y-4">
-        <div className="max-w-full overflow-x-auto pb-1">
-          <TabsList className="inline-flex h-auto min-w-max gap-1">
-            <TabsTrigger value="overview" data-testid="studio-tab-overview">Tổng quan</TabsTrigger>
-            <TabsTrigger value="schedule" data-testid="studio-tab-schedule">Lịch phòng</TabsTrigger>
-            <TabsTrigger value="bulk" data-testid="studio-tab-bulk">Phân bổ hàng loạt</TabsTrigger>
-            <TabsTrigger value="conflicts" data-testid="studio-tab-conflicts">Xung đột ({conflicts.length})</TabsTrigger>
-            <TabsTrigger value="optimize" data-testid="studio-tab-optimize">Tối ưu phân bổ</TabsTrigger>
-            <TabsTrigger value="booking" data-testid="studio-tab-booking">Đặt phòng ({bookings.length})</TabsTrigger>
-            <TabsTrigger value="analytics" data-testid="studio-tab-analytics">Phân tích công suất</TabsTrigger>
-            <TabsTrigger value="history" data-testid="studio-tab-history">Lịch sử</TabsTrigger>
-            <TabsTrigger value="catalog" data-testid="studio-tab-catalog">Danh mục &amp; cấu hình ({rooms.length})</TabsTrigger>
-          </TabsList>
-        </div>
+            {/* 1. OVERVIEW TAB */}
+            <TabsContent value="overview" className="space-y-3">
+              <div className="st40-kpis">
+                <button type="button" className="st40-kpi" onClick={() => setTab('schedule')}>
+                  <span>Ca theo lịch</span>
+                  <strong>{filteredShifts.length}</strong>
+                  <small>{rooms.length} phòng trong phạm vi</small>
+                </button>
+                <button type="button" className="st40-kpi green" onClick={() => setTab('schedule')}>
+                  <span>Đã phân phòng</span>
+                  <strong>{assignedCount}</strong>
+                  <small>Ca có studio</small>
+                </button>
+                <button type="button" className="st40-kpi amber" onClick={() => setTab('bulk')}>
+                  <span>Chưa có phòng</span>
+                  <strong>{unassignedCount}</strong>
+                  <small>Cần phân bổ</small>
+                </button>
+                <button type="button" className="st40-kpi red" onClick={() => setTab('conflicts')}>
+                  <span>Cặp xung đột</span>
+                  <strong>{conflicts.length}</strong>
+                  <small>Kể cả đặt chỗ và setup</small>
+                </button>
+                <button type="button" className="st40-kpi blue" onClick={() => setTab('analytics')}>
+                  <span>Công suất dùng</span>
+                  <strong>{overallUtil}</strong>
+                  <small>Trong kỳ đang lọc</small>
+                </button>
+                <button type="button" className="st40-kpi" onClick={() => setTab('schedule')}>
+                  <span>Đang live</span>
+                  <strong>{liveCount}</strong>
+                  <small>Phiên đang phát sóng</small>
+                </button>
+              </div>
 
-        {/* 1. OVERVIEW TAB */}
-        <TabsContent value="overview" className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-            <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Ca theo lịch</div><div className="mt-1 text-2xl font-bold">{filteredShifts.length}</div></CardContent></Card>
-            <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Đã phân phòng</div><div className="mt-1 text-2xl font-bold text-emerald-700">{assignedCount}</div></CardContent></Card>
-            <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Chưa phân phòng</div><div className="mt-1 text-2xl font-bold text-amber-700">{unassignedCount}</div></CardContent></Card>
-            <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Xung đột</div><div className="mt-1 text-2xl font-bold text-red-700">{conflicts.length}</div></CardContent></Card>
-            <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Đang Live</div><div className="mt-1 text-2xl font-bold text-blue-700">{liveCount}</div></CardContent></Card>
-            <Card><CardContent className="pt-4"><div className="text-xs text-muted-foreground">Công suất sử dụng</div><div className="mt-1 text-2xl font-bold">{overallUtil}</div></CardContent></Card>
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="text-base">Công suất theo phòng</CardTitle>
-                <Button size="sm" variant="outline" onClick={() => setTab('analytics')}>Xem phân tích</Button>
-              </CardHeader>
-              <CardContent className="space-y-2 text-xs">
-                {capacityMetrics.map((m) => (
-                  <div key={m.roomId} className="flex items-center justify-between gap-3 rounded border p-2.5">
-                    <div>
-                      <div className="font-semibold text-slate-900">{m.roomName}</div>
-                      <div className="text-muted-foreground">{m.shiftCount} ca · {Math.round(m.busyMinutes / 60 * 10) / 10}h / {Math.round(m.availableMinutes / 60 * 10) / 10}h khả dụng</div>
-                    </div>
-                    <Badge variant={m.conflictCount > 0 ? 'destructive' : 'secondary'}>
-                      {m.utilizationPct != null ? `${m.utilizationPct}%` : 'Chưa mở'}
-                    </Badge>
+              <div className="st40-overview-grid">
+                <section className="st40-panel">
+                  <div className="zl justify-between" style={{ marginBottom: 8 }}>
+                    <h3>Công suất từng phòng</h3>
+                    <button type="button" className="zb" onClick={() => setTab('analytics')}>Xem phân tích</button>
                   </div>
-                ))}
-                {capacityMetrics.length === 0 && <p className="text-muted-foreground">Chưa có phòng trong danh mục. Mở tab Danh mục để thêm.</p>}
-              </CardContent>
-            </Card>
+                  <div className="ztable">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Studio</th>
+                          <th>Số ca</th>
+                          <th>Giờ chiếm</th>
+                          <th>Khả dụng</th>
+                          <th>Sử dụng</th>
+                          <th>Trùng</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {capacityMetrics.length > 0 ? capacityMetrics.map((m) => (
+                          <tr key={m.roomId} onClick={() => { setRoomFilter(m.roomName); setTab('schedule') }}>
+                            <td><span className="zb link">{m.roomName}</span></td>
+                            <td className="tnum">{m.shiftCount}</td>
+                            <td className="tnum">{Math.round(m.busyMinutes / 60 * 10) / 10} h</td>
+                            <td className="tnum">{Math.round(m.availableMinutes / 60 * 10) / 10} h</td>
+                            <td className="tnum">
+                              <div className="flex items-center gap-2">
+                                <div className="oc-meter" style={{ width: 64 }}><span className="green" style={{ width: `${Math.min(100, m.utilizationPct ?? 0)}%` }} /></div>
+                                <span>{m.utilizationPct != null ? `${m.utilizationPct}%` : '—'}</span>
+                              </div>
+                            </td>
+                            <td className="tnum">
+                              {m.conflictCount > 0 ? <span className="zt red">{m.conflictCount}</span> : '0'}
+                            </td>
+                          </tr>
+                        )) : (
+                          <tr><td colSpan={6} className="zempty">Chưa có phòng trong danh mục. Mở tab Danh mục để thêm.</td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="text-base">Cảnh báo cần xử lý</CardTitle>
-                <Button size="sm" variant="outline" onClick={() => setTab(conflicts.length > 0 ? 'conflicts' : 'bulk')}>Mở xử lý</Button>
-              </CardHeader>
-              <CardContent className="space-y-2 text-xs">
-                {conflicts.slice(0, 6).map((c, idx) => (
-                  <div key={idx} className="rounded border border-red-200 bg-red-50/40 p-2.5 text-red-900">
-                    <span className="font-semibold">{c.roomName}:</span> {c.firstLabel} ⇄ {c.secondLabel}
+                <section className="st40-panel">
+                  <div className="zl justify-between" style={{ marginBottom: 8 }}>
+                    <h3>Cần xử lý</h3>
+                    <button type="button" className="zb pri" onClick={() => setTab('optimize')}>Tự phân phòng</button>
                   </div>
-                ))}
-                {unassignedCount > 0 && (
-                  <div className="rounded border border-amber-200 bg-amber-50/40 p-2.5 text-amber-900">
-                    Còn {unassignedCount} ca chưa gán phòng trong khoảng ngày đang lọc.
+                  <div className="grid gap-1.5">
+                    <button type="button" className="zb justify-start" onClick={() => setTab('bulk')}>
+                      <span className={unassignedCount > 0 ? 'zt amber' : 'zt'}>{unassignedCount}</span>
+                      <span>Ca chưa phân phòng</span>
+                    </button>
+                    <button type="button" className="zb justify-start" onClick={() => setTab('conflicts')}>
+                      <span className={conflicts.length > 0 ? 'zt red' : 'zt'}>{conflicts.length}</span>
+                      <span>Xung đột lịch</span>
+                    </button>
+                    <button type="button" className="zb justify-start" onClick={() => setTab('catalog')}>
+                      <span className="zt">{rooms.filter(r => !r.ready).length}</span>
+                      <span>Phòng ngưng sử dụng</span>
+                    </button>
+                    <button type="button" className="zb justify-start" onClick={() => setTab('bulk')}>
+                      <span className={draftMap.size > 0 ? 'zt blue' : 'zt'}>{draftMap.size}</span>
+                      <span>Điều chỉnh chưa lưu</span>
+                    </button>
+                    <p className="zn" style={{ marginTop: 6 }}>Tất cả lịch lấy từ cùng dữ liệu ca trực và đặt phòng; không tạo bản sao ca.</p>
                   </div>
-                )}
-                {conflicts.length === 0 && unassignedCount === 0 && (
-                  <p className="py-4 text-center text-muted-foreground">Không có xung đột hoặc ca thiếu phòng trong kỳ đang chọn.</p>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
+                </section>
+              </div>
+
+              <section className="st40-panel">
+                <div className="zl justify-between" style={{ marginBottom: 8 }}>
+                  <h3>Timeline theo phòng</h3>
+                  <div className="zl">
+                    <span className="zt">Lịch</span>
+                    <span className="zt red">Đang live</span>
+                    <span className="zt green">Hoàn thành</span>
+                    <span className="zt amber">Đặt chỗ</span>
+                    <button type="button" className="zb" onClick={() => setTab('schedule')}>Mở lịch đầy đủ</button>
+                  </div>
+                </div>
+                <div className="ztable">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th style={{ width: 150 }}>Studio</th>
+                        <th>Lịch chiếm dụng trong kỳ ({fromDate} – {toDate})</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rooms.length > 0 ? rooms.map(r => {
+                        const roomOcc = occItems
+                          .filter((o) => normalizeRoomName(o.roomName) === normalizeRoomName(r.name))
+                          .sort((a, b) => a.startMs - b.startMs)
+                        return (
+                          <tr key={r.id} onClick={() => setTab('schedule')}>
+                            <td>
+                              <b>{r.name}</b>
+                              <div className="zn" style={{ margin: 0 }}>{roomOcc.length} lịch · {r.ready ? 'Khả dụng' : 'Tạm ngưng'}</div>
+                            </td>
+                            <td>
+                              <div className="flex flex-wrap gap-1.5 py-1">
+                                {roomOcc.length > 0 ? roomOcc.slice(0, 6).map(item => (
+                                  <span key={item.key} className={`zt ${conflictKeys.has(item.key) ? 'red' : item.shift?.status === 'completed' ? 'green' : item.shift?.status === 'live' ? 'red' : ''}`}>
+                                    {item.label}
+                                  </span>
+                                )) : <span className="zn" style={{ margin: 0 }}>Trống trong kỳ chọn</span>}
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      }) : (
+                        <tr><td colSpan={2} className="zempty">Chưa có phòng Studio</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </TabsContent>
 
         {/* 2. SCHEDULE TIMELINE TAB */}
         <TabsContent value="schedule" className="space-y-4">
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+          <section className="zp">
+            <div className="flex flex-row flex-wrap items-center justify-between gap-2">
               <div>
-                <CardTitle className="flex items-center gap-2 text-base">
+                <h3 className="flex items-center gap-2 text-base">
                   <CalendarClock className="h-4 w-4 text-blue-600" />
                   Lịch chiếm dụng theo phòng (giờ ICT)
-                </CardTitle>
-                <CardDescription>
+                </h3>
+                <p>
                   Hiển thị ca trực + đặt chỗ độc lập + bảo trì/khóa phòng, vạch giờ hiện tại ICT và kéo thả đổi phòng vào hàng nháp.
-                </CardDescription>
+                </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5" data-testid="studio-timeline-zoom-controls">
                 {([50, 100, 150, 200] as const).map((z) => (
@@ -749,8 +838,8 @@ export function StudioCoordinatorWorkspace() {
                   </Button>
                 ))}
               </div>
-            </CardHeader>
-            <CardContent className="space-y-3 overflow-x-auto">
+            </div>
+            <div className="space-y-3 overflow-x-auto">
               <div
                 onDragOver={(e) => { e.preventDefault(); setDropRoomTarget('__unassign__') }}
                 onDragLeave={() => setDropRoomTarget(null)}
@@ -865,20 +954,20 @@ export function StudioCoordinatorWorkspace() {
                   })}
                 </div>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
 
         {/* 3. BULK ALLOCATION TAB */}
         <TabsContent value="bulk" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Phân bổ phòng hàng loạt &amp; Phương án nháp</CardTitle>
-              <CardDescription>
+          <section className="zp">
+            <div>
+              <h3 className="text-base">Phân bổ phòng hàng loạt &amp; Phương án nháp</h3>
+              <p>
                 Chỉnh phòng từng dòng, gán cùng phòng, hoán đổi 2 ca, dán bảng 2 cột từ Sheet hoặc lưu phương án nháp vào cơ sở dữ liệu.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
+              </p>
+            </div>
+            <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Select value={sameRoomTarget || '__pick__'} onValueChange={(v) => setSameRoomTarget(v === '__pick__' ? '' : v)}>
                   <SelectTrigger className="w-44"><SelectValue placeholder="Chọn phòng gán…" /></SelectTrigger>
@@ -1118,23 +1207,23 @@ export function StudioCoordinatorWorkspace() {
                   </div>
                 </div>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
 
         {/* 4. CONFLICTS TAB */}
         <TabsContent value="conflicts" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
+          <section className="zp">
+            <div>
+              <h3 className="flex items-center gap-2 text-base">
                 <AlertTriangle className="h-4 w-4 text-red-600" />
                 Xung đột &amp; Vi phạm cấu hình phòng
-              </CardTitle>
-              <CardDescription>
+              </h3>
+              <p>
                 Bao gồm trùng ca, đặt chỗ độc lập, vi phạm giờ mở phòng / setup / dọn dẹp và cảnh báo xung đột ẩn khác phạm vi Brand.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2 text-xs">
+              </p>
+            </div>
+            <div className="space-y-2 text-xs">
               {conflicts.map((c, idx) => (
                 <div key={idx} className="flex flex-wrap items-center justify-between gap-2 rounded border border-red-200 bg-red-50/40 p-3">
                   <div>
@@ -1149,23 +1238,23 @@ export function StudioCoordinatorWorkspace() {
               {conflicts.length === 0 && (
                 <p className="py-6 text-center text-muted-foreground">Không phát hiện xung đột lịch phòng nào.</p>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
 
         {/* 5. OPTIMIZER TAB */}
         <TabsContent value="optimize" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
+          <section className="zp">
+            <div>
+              <h3 className="flex items-center gap-2 text-base">
                 <Sparkles className="h-4 w-4 text-indigo-600" />
                 Tối ưu phân bổ (Đề xuất Heuristic — không tự ghi)
-              </CardTitle>
-              <CardDescription>
+              </h3>
+              <p>
                 Đưa ra gợi ý phân phòng nháp theo ưu tiên đã chọn; không cam kết tối ưu toán học toàn cục và chỉ lưu khi bạn xác nhận lô.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
+              </p>
+            </div>
+            <div className="space-y-4">
               <div className="grid gap-3 md:grid-cols-3">
                 <Select value={optScope} onValueChange={(v) => setOptScope(v as 'missing' | 'selected' | 'all')}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -1212,27 +1301,27 @@ export function StudioCoordinatorWorkspace() {
                   {optUnplaced.slice(0, 8).map((u) => <div key={u.shiftId}>• {u.shiftId}: {u.reason}</div>)}
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
 
         {/* 6. BOOKING TAB */}
         <TabsContent value="booking" className="space-y-4">
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+          <section className="zp">
+            <div className="flex flex-row flex-wrap items-center justify-between gap-2">
               <div>
-                <CardTitle className="text-base">
+                <h3 className="text-base">
                   {editBookingId ? 'Cập nhật đặt phòng / khóa phòng' : 'Tạo đặt phòng / Bảo trì / Khóa phòng'}
-                </CardTitle>
-                <CardDescription>Kiểm tra trùng lịch thực tế với ca livestream, buffer setup/dọn và version trên máy chủ.</CardDescription>
+                </h3>
+                <p>Kiểm tra trùng lịch thực tế với ca livestream, buffer setup/dọn và version trên máy chủ.</p>
               </div>
               {isAdmin && (
                 <Link href="/maintenance" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
                   Đặt lịch bảo trì hệ thống
                 </Link>
               )}
-            </CardHeader>
-            <CardContent className="grid gap-3 md:grid-cols-5">
+            </div>
+            <div className="grid gap-3 md:grid-cols-5">
               <Select value={bkRoomId || '__none__'} onValueChange={(v) => setBkRoomId(v === '__none__' ? '' : v)}>
                 <SelectTrigger><SelectValue placeholder="Chọn phòng…" /></SelectTrigger>
                 <SelectContent>
@@ -1296,12 +1385,12 @@ export function StudioCoordinatorWorkspace() {
                   </Button>
                 )}
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
-          <Card>
-            <CardHeader><CardTitle className="text-base">Danh sách đặt phòng đang hiệu lực</CardTitle></CardHeader>
-            <CardContent className="space-y-2 text-xs">
+          <section className="zp">
+            <div><h3 className="text-base">Danh sách đặt phòng đang hiệu lực</h3></div>
+            <div className="space-y-2 text-xs">
               {bookings.map((b) => {
                 const roomName = rooms.find((r) => r.id === b.room_id)?.name ?? b.room_id
                 const toLocalInput = (iso: string) => {
@@ -1363,22 +1452,22 @@ export function StudioCoordinatorWorkspace() {
                 )
               })}
               {bookings.length === 0 && <p className="py-4 text-center text-muted-foreground">Chưa có đặt phòng nào.</p>}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
 
         {/* 7. ANALYTICS TAB */}
         <TabsContent value="analytics" className="space-y-4">
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+          <section className="zp">
+            <div className="flex flex-row flex-wrap items-center justify-between gap-2">
               <div>
-                <CardTitle className="flex items-center gap-2 text-base">
+                <h3 className="flex items-center gap-2 text-base">
                   <BarChart3 className="h-4 w-4 text-blue-600" />
                   Phân tích công suất &amp; Nhu cầu phòng
-                </CardTitle>
-                <CardDescription>
+                </h3>
+                <p>
                   Hợp nhất khoảng chiếm dụng tránh đếm đôi. Chỉ tính GMV/giờ trên báo cáo đã xác nhận (metrics_confirmed); thiếu dữ liệu hiển thị “—”.
-                </CardDescription>
+                </p>
               </div>
               <div className="flex gap-1">
                 {([7, 14, 30] as const).map((d) => (
@@ -1387,8 +1476,8 @@ export function StudioCoordinatorWorkspace() {
                   </Button>
                 ))}
               </div>
-            </CardHeader>
-            <CardContent className="overflow-x-auto">
+            </div>
+            <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-600">
                   <tr>
@@ -1415,21 +1504,21 @@ export function StudioCoordinatorWorkspace() {
                   ))}
                 </tbody>
               </table>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
 
         {/* 8. HISTORY TAB */}
         <TabsContent value="history" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
+          <section className="zp">
+            <div>
+              <h3 className="flex items-center gap-2 text-base">
                 <History className="h-4 w-4 text-slate-600" />
                 Lịch sử thao tác Studio &amp; Hoàn tác lô
-              </CardTitle>
-              <CardDescription>Hoàn tác lô gần nhất kiểm tra lại version và xung đột hiện hành trước khi khôi phục.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2 text-xs">
+              </h3>
+              <p>Hoàn tác lô gần nhất kiểm tra lại version và xung đột hiện hành trước khi khôi phục.</p>
+            </div>
+            <div className="space-y-2 text-xs">
               {(data?.events ?? []).map((e) => (
                 <div key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded border p-2.5">
                   <div>
@@ -1474,21 +1563,21 @@ export function StudioCoordinatorWorkspace() {
                 <Link href="/audit" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Mở Nhật ký kiểm toán</Link>
                 <Link href="/notifications" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Mở Thông báo</Link>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
 
         {/* 9. CATALOG TAB */}
         <TabsContent value="catalog" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
+          <section className="zp">
+            <div>
+              <h3 className="flex items-center gap-2 text-base">
                 <Building2 className="h-4 w-4 text-blue-600" />
                 {editRoomId ? 'Cập nhật phòng Studio' : 'Thêm phòng Studio vào danh mục chung'}
-              </CardTitle>
-              <CardDescription>Quản trị phòng vật lý, phạm vi Brand, layout, thiết bị, giờ mở/đóng, buffer và chi phí/giờ.</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-3 md:grid-cols-4 text-xs">
+              </h3>
+              <p>Quản trị phòng vật lý, phạm vi Brand, layout, thiết bị, giờ mở/đóng, buffer và chi phí/giờ.</p>
+            </div>
+            <div className="grid gap-3 md:grid-cols-4 text-xs">
               <Input value={rmName} onChange={(e) => setRmName(e.target.value)} placeholder="Tên phòng (VD: Studio 01)…" />
               <Select value={rmBrandId} onValueChange={setRmBrandId} disabled={!isAdmin && rmBrandId === '__all__'}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
@@ -1547,11 +1636,11 @@ export function StudioCoordinatorWorkspace() {
                 </Button>
                 {editRoomId && <Button size="sm" variant="ghost" onClick={() => setEditRoomId(undefined)}>Hủy</Button>}
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
-          <Card>
-            <CardContent className="space-y-2 pt-4 text-xs">
+          <section className="zp">
+            <div className="space-y-2 pt-4 text-xs">
               {rooms.map((r) => (
                 <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded border p-2.5">
                   <div>
@@ -1583,10 +1672,12 @@ export function StudioCoordinatorWorkspace() {
                   </Button>
                 </div>
               ))}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </TabsContent>
       </Tabs>
-    </PageShell>
+        </div>
+      </div>
+    </div>
   )
 }

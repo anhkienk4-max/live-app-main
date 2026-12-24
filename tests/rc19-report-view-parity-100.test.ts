@@ -60,7 +60,7 @@ test('TASK C (#100): ReportsList view mode parity in URL state (cards, table, li
   // 5. Empty state handles Table, Cards, List gracefully
   assert.match(
     source,
-    /createdViewMode !== 'calendar' && filteredReports\.length === 0 \? <Card><CardContent/
+    /createdViewMode !== 'calendar' && filteredReports\.length === 0 \? <div className="pane17/
   )
 })
 

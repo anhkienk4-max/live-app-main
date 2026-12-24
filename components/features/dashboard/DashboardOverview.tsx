@@ -542,14 +542,25 @@ function DashboardFeatureLinks({ items, role, t }: { items: ReturnType<typeof fi
     })
   }, [items, priorityList])
 
-  const displayedItems = expanded ? sortedItems : sortedItems.slice(0, 5)
-
   return (
-    <section aria-labelledby="dashboard-available-features" className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="dashboard-available-features" className="sr-only">{t('dashboardAvailableFeatures')}</h2>
-        <div id="dashboard-feature-grid" className="grid flex-1 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-          {displayedItems.map(item => {
+    <div className="relative">
+      <h2 id="dashboard-available-features" className="sr-only">{t('dashboardAvailableFeatures')}</h2>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls="dashboard-feature-grid"
+        onClick={() => setExpanded(prev => !prev)}
+        className="btn small ghost"
+      >
+        <span>{expanded ? 'Thu gọn chức năng' : `Tất cả chức năng (${sortedItems.length})`}</span>
+        {expanded ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+      </button>
+      {expanded && (
+        <div
+          id="dashboard-feature-grid"
+          className="panel absolute right-0 top-full z-30 mt-1 grid w-[min(560px,90vw)] grid-cols-2 gap-1.5 p-2.5 shadow-lg sm:grid-cols-3"
+        >
+          {sortedItems.map(item => {
             const Icon = item.icon
             const label = t((item.labelKey ?? item.name.toLowerCase()) as TranslationKey)
             const locked = item.accessStatus === 'restricted' || item.accessStatus === 'unavailable' || item.accessStatus === 'pending'
@@ -560,31 +571,17 @@ function DashboardFeatureLinks({ items, role, t }: { items: ReturnType<typeof fi
                 href={item.href}
                 title={`${label} (${accessLabel})`}
                 data-access-status={item.accessStatus || 'available'}
-                className="flex min-h-9 min-w-0 items-center justify-between gap-2 rounded-[7px] border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-[12.5px] font-medium text-[#0f172a] hover:border-[#93c5fd] hover:bg-[#f8fafc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                className="btn small ghost justify-start truncate"
               >
-                <span className="flex min-w-0 items-center gap-2">
-                  <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#2563eb]" />
-                  <span className="truncate">{label}</span>
-                </span>
-                {locked && <Lock aria-hidden="true" className="h-3 w-3 shrink-0 text-slate-400" />}
+                <Icon aria-hidden="true" />
+                <span className="truncate">{label}</span>
+                {locked && <Lock aria-hidden="true" className="ml-auto opacity-60" />}
               </Link>
             )
           })}
-          {sortedItems.length > 5 && (
-            <button
-              type="button"
-              aria-expanded={expanded}
-              aria-controls="dashboard-feature-grid"
-              onClick={() => setExpanded(prev => !prev)}
-              className="inline-flex min-h-9 items-center justify-center gap-1 rounded-[7px] border border-[#d6e0ec] bg-white px-2.5 py-1.5 text-[12px] font-semibold text-[#1d4ed8] hover:bg-[#eff6ff]"
-            >
-              <span>{expanded ? 'Thu gọn chức năng' : `Tất cả chức năng (${sortedItems.length})`}</span>
-              {expanded ? <ChevronUp className="size-3.5" aria-hidden="true" /> : <ChevronDown className="size-3.5" aria-hidden="true" />}
-            </button>
-          )}
         </div>
-      </div>
-    </section>
+      )}
+    </div>
   )
 }
 

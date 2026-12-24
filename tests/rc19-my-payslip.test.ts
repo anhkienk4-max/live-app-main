@@ -189,6 +189,6 @@ test('RC16 capability observer persists through admin/member identity switch and
   const page=readFileSync(new URL('../app/(dashboard)/payroll/page.tsx',import.meta.url),'utf8')
   assert.match(page,/useWorkforceCapabilities\(\)/)
   assert.doesNotMatch(page,/useCurrentUser\(\)/)
-  assert.match(page,/return <PageShell archetype="command" className="p-4 md:p-6"><p role="alert">\{translate\('Bạn không có quyền truy cập bảng lương \(403\)\.'\)\}/)
+  assert.match(page,/return <div className="z p27 p-4"><p role="alert">\{translate\('Bạn không có quyền truy cập bảng lương \(403\)\.'\)\}/)
   assert.match(page,/return <MyPayslipPanel key=\{identityKey/)
 })

@@ -3,7 +3,6 @@
 import Link from 'next/link'
 import * as React from 'react'
 import {
-  ArrowRight,
   BookOpenCheck,
   Boxes,
   Building2,
@@ -11,7 +10,6 @@ import {
   FileStack,
   Layers,
   Megaphone,
-  Search,
   ShieldCheck,
   UserCog,
   Users,
@@ -21,10 +19,7 @@ import {
 import { useTranslation, type TranslationKey } from '@/lib/i18n'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { Card, CardContent } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
-import { V40KpiCard, V40PageHeader } from '@/components/ui/v40/V40Primitives'
 
 type WorkspaceGroup = 'reference' | 'resources' | 'access'
 type WorkspaceItem = {
@@ -122,64 +117,106 @@ export function AdminWorkspace() {
     </section>
   }
 
-  return <section className="mx-auto max-w-6xl space-y-5 p-4 md:p-6" data-testid="admin-workspace" data-route-readiness="ready" aria-label={t('adminWorkspaceTitle')}>
-    <V40PageHeader
-      title={t('adminWorkspaceTitle')}
-      subtitle={t('adminWorkspaceDescription')}
-      badges={<span className="rounded-full bg-[#eff6ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#1d4ed8]">{t('adminWorkspaceEyebrow')}</span>}
-      actions={
-        <div className="flex flex-wrap gap-2">
-          <Link href="/maintenance" className={buttonVariants({ variant: 'outline', size: 'sm' })}>{t('adminSystemMaintenanceTitle')}</Link>
-          <Link href="/rules" className={buttonVariants({ variant: 'default', size: 'sm' })}>{t('adminOpsRulesTitle')}</Link>
-        </div>
-      }
-    />
-
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <V40KpiCard item={{ id: 'adm-total', label: t('adminWorkspaceTitle'), value: items.length, icon: <Layers className="h-4 w-4" />, iconTone: 'blue', caption: 'Admin control hubs' }} />
-      <V40KpiCard item={{ id: 'adm-ready', label: t('adminReferenceGroup'), value: items.filter(i => i.group === 'reference').length, icon: <Building2 className="h-4 w-4" />, iconTone: 'green', caption: 'Brands, Campaigns, Platforms, SKU' }} />
-      <V40KpiCard item={{ id: 'adm-res', label: t('adminResourcesGroup'), value: items.filter(i => i.group === 'resources').length, icon: <FileStack className="h-4 w-4" />, iconTone: 'amber', caption: 'Storage & Studio Coordinator' }} />
-      <V40KpiCard item={{ id: 'adm-access', label: t('adminAccessGroup'), value: items.filter(i => i.group === 'access').length, icon: <ShieldCheck className="h-4 w-4" />, iconTone: 'purple', caption: 'Staff, RBAC, Rules, Audit' }} />
+  return <section className="z long-exempt12" data-testid="admin-workspace" data-route-readiness="ready" aria-label={t('adminWorkspaceTitle')}>
+    <div className="zhead">
+      <h1>{t('adminWorkspaceTitle')}</h1>
+      <div className="zactions">
+        <Link href="/maintenance" className="zb">{t('adminSystemMaintenanceTitle')}</Link>
+        <Link href="/rules" className="zb pri">{t('adminOpsRulesTitle')}</Link>
+      </div>
     </div>
 
-    <section className="v40-card grid gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_220px_auto] sm:items-end" aria-label={t('filters')}>
-      <label className="grid gap-1 text-sm font-medium" htmlFor="admin-workspace-search">
-        {t('search')}
-        <span className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" /><Input id="admin-workspace-search" className="pl-9" value={search} onChange={event => setSearch(event.target.value)} placeholder={t('adminSearchPlaceholder')} /></span>
-      </label>
-      <label className="grid gap-1 text-sm font-medium" htmlFor="admin-workspace-group">{t('filters')}
-        <select id="admin-workspace-group" className="h-10 rounded-md border bg-background px-3 text-sm" value={group} onChange={event => setGroup(event.target.value as typeof group)}>
-          <option value="all">{t('all')}</option>
-          <option value="reference">{t('adminReferenceGroup')}</option>
-          <option value="resources">{t('adminResourcesGroup')}</option>
-          <option value="access">{t('adminAccessGroup')}</option>
-        </select>
-      </label>
-      <Button type="button" variant="outline" onClick={() => { setSearch(''); setGroup('all') }}>{t('resetFilters')}</Button>
-    </section>
+    <div className="admin-page31">
+      <div className="admin-filters31">
+        <input
+          id="admin-workspace-search"
+          type="search"
+          value={search}
+          onChange={event => setSearch(event.target.value)}
+          placeholder={t('adminSearchPlaceholder')}
+          aria-label={t('search')}
+        />
+        <button type="button" className="zb" onClick={() => { setSearch(''); setGroup('all') }}>{t('resetFilters')}</button>
+      </div>
 
-    {filteredItems.length === 0 ? <Card><CardContent className="p-6 text-sm text-muted-foreground" role="status">{t('adminNoResults')}</CardContent></Card>
-      : (['reference', 'resources', 'access'] as const).filter(section => group === 'all' || group === section).map(section => {
-        const sectionItems = filteredItems.filter(item => item.group === section)
-        if (!sectionItems.length) return null
-        return <section key={section} className="space-y-3" aria-labelledby={`admin-group-${section}`}>
-          <h2 id={`admin-group-${section}`} className="text-base font-semibold">{t(groupTitle[section])}</h2>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {sectionItems.map(item => {
-              const Icon = item.icon
-              const content = <CardContent className="flex h-full gap-3 p-4 sm:p-5">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700"><Icon className="h-5 w-5" aria-hidden="true" /></span>
-                <span className="min-w-0 flex-1 space-y-1">
-                  <span className="flex items-start justify-between gap-2"><span className="font-semibold text-foreground">{t(item.title)}</span>{item.state === 'pending' && <span className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] text-amber-900">{t('adminDependencyPending')}</span>}</span>
-                  <span className="block text-sm leading-5 text-muted-foreground">{t(item.description)}</span>
-                  {item.href && <span className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-blue-700">{t('openWorkspace')}<ArrowRight className="h-4 w-4" aria-hidden="true" /></span>}
-                </span>
-              </CardContent>
-              return item.href ? <Link key={item.id} href={item.href} className="block rounded-[9px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600" data-testid={`admin-link-${item.id}`}><Card className="v40-card h-full transition-colors hover:border-[#93c5fd] hover:bg-[#fafcff]">{content}</Card></Link>
-                : <Card key={item.id} className="h-full border-dashed" data-testid={`admin-pending-${item.id}`} aria-disabled="true">{content}</Card>
-            })}
-          </div>
-        </section>
-      })}
+      <div className="ztabs" role="group" aria-label={t('filters')}>
+        {([
+          ['all', t('all')],
+          ['reference', t('adminReferenceGroup')],
+          ['resources', t('adminResourcesGroup')],
+          ['access', t('adminAccessGroup')],
+        ] as const).map(([id, label]) => (
+          <button key={id} type="button" className={group === id ? 'zb on' : 'zb'} aria-pressed={group === id} onClick={() => setGroup(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="admin-kpi31">
+        <button type="button" className="admin-stat31" onClick={() => setGroup('all')}>
+          <span>{t('adminWorkspaceTitle')}</span>
+          <strong>{items.length}</strong>
+          <small>Không gian quản trị</small>
+        </button>
+        <button type="button" className="admin-stat31" onClick={() => setGroup('reference')}>
+          <span>{t('adminReferenceGroup')}</span>
+          <strong>{items.filter(i => i.group === 'reference').length}</strong>
+          <small>Thương hiệu, chiến dịch, sàn, SKU</small>
+        </button>
+        <button type="button" className="admin-stat31 amber" onClick={() => setGroup('resources')}>
+          <span>{t('adminResourcesGroup')}</span>
+          <strong>{items.filter(i => i.group === 'resources').length}</strong>
+          <small>Kho file & Điều phối Studio</small>
+        </button>
+        <button type="button" className="admin-stat31" onClick={() => setGroup('access')}>
+          <span>{t('adminAccessGroup')}</span>
+          <strong>{items.filter(i => i.group === 'access').length}</strong>
+          <small>Nhân sự, quyền, quy tắc, kiểm toán</small>
+        </button>
+      </div>
+
+      {filteredItems.length === 0 ? (
+        <section className="zp"><div className="zempty" role="status">{t('adminNoResults')}</div></section>
+      ) : (
+        (['reference', 'resources', 'access'] as const)
+          .filter(section => group === 'all' || group === section)
+          .map(section => {
+            const sectionItems = filteredItems.filter(item => item.group === section)
+            if (!sectionItems.length) return null
+            return (
+              <section key={section} className="admin-section31" aria-labelledby={`admin-group-${section}`}>
+                <h2 id={`admin-group-${section}`}>{t(groupTitle[section])}</h2>
+                <div className="admin-cards31">
+                  {sectionItems.map(item => {
+                    const Icon = item.icon
+                    return (
+                      <article key={item.id} className="zp flex flex-col justify-between gap-3" data-testid={item.href ? `admin-card-${item.id}` : `admin-pending-${item.id}`}>
+                        <div className="flex items-start gap-3">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eff6ff] text-[#2563eb]">
+                            <Icon className="h-4 w-4" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="font-semibold text-[13.5px] text-[#0f172a]">{t(item.title)}</div>
+                            <p className="zn" style={{ marginTop: 2 }}>{t(item.description)}</p>
+                          </div>
+                        </div>
+                        <div className="zl">
+                          {item.href ? (
+                            <Link href={item.href} className="zb pri" data-testid={`admin-link-${item.id}`}>
+                              {t('openWorkspace') || 'Mở không gian'}
+                            </Link>
+                          ) : (
+                            <span className="zt amber">{t('adminDependencyPending')}</span>
+                          )}
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              </section>
+            )
+          })
+      )}
+    </div>
   </section>
 }

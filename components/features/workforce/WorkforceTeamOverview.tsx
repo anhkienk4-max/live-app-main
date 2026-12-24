@@ -12,11 +12,9 @@ import {
   ArrowRight,
   ShieldCheck,
 } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { V40KpiCard, V40Panel } from '@/components/ui/v40/V40Primitives'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 import type {
@@ -84,10 +82,10 @@ export function WorkforceTeamOverview({
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
-            <Card key={i} className="animate-pulse border-slate-200 bg-white">
-              <CardHeader className="h-10 pb-0" />
-              <CardContent className="h-16" />
-            </Card>
+            <section key={i} className="zp animate-pulse border-slate-200 bg-white">
+              <div className="h-10 pb-0" />
+              <div className="h-16" />
+            </section>
           ))}
         </div>
       </div>
@@ -96,14 +94,14 @@ export function WorkforceTeamOverview({
 
   if (error) {
     return (
-      <Card className="border-rose-200 bg-rose-50/50 p-6 text-center">
+      <section className="zp border-rose-200 bg-rose-50/50 p-6 text-center">
         <AlertTriangle className="mx-auto h-8 w-8 text-rose-600" />
         <h3 className="mt-2 text-sm font-semibold text-rose-900">
           {en ? 'Could not load team performance' : 'Không thể tải tổng quan hiệu suất đội ngũ'}
         </h3>
         <p className="mt-1 text-xs text-rose-600">{error}</p>
         {onRetry && <Button className="mt-3" variant="outline" onClick={onRetry}>{en ? 'Retry' : 'Thử lại'}</Button>}
-      </Card>
+      </section>
     )
   }
 
@@ -122,48 +120,36 @@ export function WorkforceTeamOverview({
   return (
     <div className="space-y-6">
       {view === 'team' && <>
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-        <V40KpiCard item={{
-          id: 'coverage',
-          label: en ? 'Attendance coverage' : 'Bao phủ chấm công',
-          value: overview?.attendanceCoveragePct !== null && overview ? `${overview.attendanceCoveragePct}%` : (en ? 'No data' : 'Chưa có dữ liệu'),
-          caption: overview ? (en ? `${data.verifiedAssignments ?? data.verifiedShifts}/${data.assignedAssignments ?? data.assignedShifts} assignments verified` : `${data.verifiedAssignments ?? data.verifiedShifts}/${data.assignedAssignments ?? data.assignedShifts} phân công xác minh`) : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ'),
-          icon: <CheckCircle2 className="h-4 w-4" />,
-          iconTone: 'blue',
-        }} />
-        <V40KpiCard item={{
-          id: 'punctuality',
-          label: en ? 'Timeliness' : 'Tỷ lệ đúng giờ',
-          value: overview?.punctualityPct !== null && overview ? `${overview.punctualityPct}%` : (en ? 'No data' : 'Chưa có dữ liệu'),
-          caption: overview ? (en ? `${data.onTimeAssignments ?? data.onTimeShifts} on-time / ${data.lateAssignments ?? data.lateShifts} late` : `${data.onTimeAssignments ?? data.onTimeShifts} đúng giờ / ${data.lateAssignments ?? data.lateShifts} đi muộn`) : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ'),
-          icon: <Clock className="h-4 w-4" />,
-          iconTone: 'green',
-        }} />
-        <V40KpiCard item={{
-          id: 'actual',
-          label: en ? 'Approved actual time' : 'Tổng giờ thực tế',
-          value: overview ? ((data.verifiedAssignments ?? data.verifiedShifts) > 0 ? actualDuration : (en ? 'No approved data' : 'Chưa duyệt')) : '—',
-          caption: overview ? (en ? `${data.workedAssignments ?? data.workedShifts} worked assignments` : `${data.workedAssignments ?? data.workedShifts} phân công đã làm`) : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ'),
-          icon: <BarChart2 className="h-4 w-4" />,
-          iconTone: 'purple',
-        }} />
-        <V40KpiCard item={{
-          id: 'reliability',
-          label: en ? 'Verified reliability' : 'Độ tin cậy xác minh',
-          value: overview?.knownReliabilityPct !== null && overview ? `${overview.knownReliabilityPct}%` : (en ? 'No data' : 'Chưa có dữ liệu'),
-          caption: overview ? (en ? `${data.approvedNoShows} approved no-shows` : `${data.approvedNoShows} ca vắng xác minh (No-show)`) : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ'),
-          icon: <ShieldCheck className="h-4 w-4" />,
-          iconTone: 'amber',
-        }} />
+      {/* V40 KPI Cards */}
+      <div className="wf26kpis grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+        <div className="wf26kpi">
+          <div className="flex items-center justify-between"><span>{en ? 'Attendance coverage' : 'Bao phủ chấm công'}</span><CheckCircle2 className="h-4 w-4 text-blue-600" /></div>
+          <b>{overview?.attendanceCoveragePct !== null && overview ? `${overview.attendanceCoveragePct}%` : (en ? 'No data' : 'Chưa có dữ liệu')}</b>
+          <small>{overview ? (en ? `${data.verifiedAssignments ?? data.verifiedShifts}/${data.assignedAssignments ?? data.assignedShifts} assignments verified` : `${data.verifiedAssignments ?? data.verifiedShifts}/${data.assignedAssignments ?? data.assignedShifts} phân công xác minh`) : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ')}</small>
+        </div>
+        <div className="wf26kpi">
+          <div className="flex items-center justify-between"><span>{en ? 'Timeliness' : 'Tỷ lệ đúng giờ'}</span><Clock className="h-4 w-4 text-emerald-600" /></div>
+          <b>{overview?.punctualityPct !== null && overview ? `${overview.punctualityPct}%` : (en ? 'No data' : 'Chưa có dữ liệu')}</b>
+          <small>{overview ? (en ? `${data.onTimeAssignments ?? data.onTimeShifts} on-time / ${data.lateAssignments ?? data.lateShifts} late` : `${data.onTimeAssignments ?? data.onTimeShifts} đúng giờ / ${data.lateAssignments ?? data.lateShifts} đi muộn`) : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ')}</small>
+        </div>
+        <div className="wf26kpi">
+          <div className="flex items-center justify-between"><span>{en ? 'Approved actual time' : 'Tổng giờ thực tế'}</span><BarChart2 className="h-4 w-4 text-purple-600" /></div>
+          <b>{overview ? ((data.verifiedAssignments ?? data.verifiedShifts) > 0 ? actualDuration : (en ? 'No approved data' : 'Chưa duyệt')) : '—'}</b>
+          <small>{overview ? (en ? `${data.workedAssignments ?? data.workedShifts} worked assignments` : `${data.workedAssignments ?? data.workedShifts} phân công đã làm`) : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ')}</small>
+        </div>
+        <div className="wf26kpi">
+          <div className="flex items-center justify-between"><span>{en ? 'Verified reliability' : 'Độ tin cậy xác minh'}</span><ShieldCheck className="h-4 w-4 text-amber-600" /></div>
+          <b>{overview?.knownReliabilityPct !== null && overview ? `${overview.knownReliabilityPct}%` : (en ? 'No data' : 'Chưa có dữ liệu')}</b>
+          <small>{overview ? (en ? `${data.approvedNoShows} approved no-shows` : `${data.approvedNoShows} ca vắng xác minh (No-show)`) : (en ? 'No data for this period' : 'Chưa có dữ liệu trong kỳ')}</small>
+        </div>
       </div>
 
       {staffList.length > 0 && (
-        <V40Panel
-          data-testid="workforce-v40-chart"
-          title={en ? 'Workload & Verification by Staff (Top 10)' : 'Khối lượng phân công & xác minh theo nhân sự (Top 10)'}
-          subtitle={en ? 'Derived from scoped performance records' : 'Tổng hợp từ bảng hiệu suất thực tế theo kỳ đang chọn'}
-        >
+        <section className="zp wf26chart space-y-3" data-testid="workforce-v40-chart">
+          <div>
+            <h3 className="text-sm font-semibold">{en ? 'Workload & Verification by Staff (Top 10)' : 'Khối lượng phân công & xác minh theo nhân sự (Top 10)'}</h3>
+            <p className="text-xs text-[#64748b]">{en ? 'Derived from scoped performance records' : 'Tổng hợp từ bảng hiệu suất thực tế theo kỳ đang chọn'}</p>
+          </div>
           <div className="h-[220px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
@@ -184,7 +170,7 @@ export function WorkforceTeamOverview({
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </V40Panel>
+        </section>
       )}
 
       {/* Warnings & Integrity Strip */}
@@ -196,7 +182,7 @@ export function WorkforceTeamOverview({
           </span>
         </div>
       )}
-      {!overview && view === 'team' && <Card className="border-dashed border-slate-300 bg-slate-50/50 p-5 text-center" role="status"><p className="text-sm text-slate-600">{en ? `No team performance data for ${period} and this role.` : `Chưa có dữ liệu hiệu suất đội ngũ cho kỳ ${period} và vai trò được chọn.`}</p></Card>}
+      {!overview && view === 'team' && <section className="zp border-dashed border-slate-300 bg-slate-50/50 p-5 text-center" role="status"><p className="text-sm text-slate-600">{en ? `No team performance data for ${period} and this role.` : `Chưa có dữ liệu hiệu suất đội ngũ cho kỳ ${period} và vai trò được chọn.`}</p></section>}
       </>}
 
       {/* Staff Comparison Table */}
@@ -217,20 +203,20 @@ export function WorkforceTeamOverview({
         </select>
         <Button type="submit">{en ? 'Apply' : 'Áp dụng'}</Button>
       </form>}
-      {view === 'table' && <Card className="border-slate-200 bg-white shadow-sm">
-        <CardHeader className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+      {view === 'table' && <section className="zp border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle className="text-sm font-bold text-slate-900">
+            <h3 className="text-sm font-bold text-slate-900">
               {en ? 'Staff performance table' : 'Bảng so sánh hiệu suất từng nhân sự'} ({total})
-            </CardTitle>
+            </h3>
             <p className="mt-0.5 text-xs text-slate-500">
               {en ? 'Metrics use independently approved attendance evidence.' : 'Dữ liệu được tính toán dựa trên chứng từ đối soát độc lập đã được phê duyệt.'}
             </p>
           </div>
 
-        </CardHeader>
+        </div>
 
-        <CardContent className="p-4">
+        <div className="p-4">
           <div role="region" aria-label={en ? 'Scrollable staff table' : 'Bảng nhân sự có thể cuộn ngang'} tabIndex={0} className="max-w-full overflow-x-auto rounded-md border border-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <table className="w-full text-left text-xs">
               <thead className="border-b bg-slate-50 font-semibold text-slate-600">
@@ -339,11 +325,11 @@ export function WorkforceTeamOverview({
             </table>
           </div>
           <HistoryPagination page={staffPagination?.page ?? range.page} pageSize={pageSize} total={total} onPageChange={onPageChange || (() => undefined)} onPageSizeChange={onPageSizeChange} />
-        </CardContent>
-      </Card>}
+        </div>
+      </section>}
       {view === 'cards' && <div className="space-y-3">
-        {total === 0 ? <Card className="p-6 text-center text-sm text-slate-500">{en ? 'No staff match this period and filter.' : 'Không tìm thấy nhân sự phù hợp trong kỳ và bộ lọc này.'}</Card> :
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{pageRows.map(staff => <Card key={staff.staffId} className="border-slate-200 bg-white p-4">
+        {total === 0 ? <section className="zp p-6 text-center text-sm text-slate-500">{en ? 'No staff match this period and filter.' : 'Không tìm thấy nhân sự phù hợp trong kỳ và bộ lọc này.'}</section> :
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{pageRows.map(staff => <section key={staff.staffId} className="zp border-slate-200 bg-white p-4">
             <h3 className="font-semibold text-slate-900">{staff.name || staff.staffId}</h3>
             <p className="text-xs text-slate-500">{staff.staffId}</p>
             <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
@@ -353,7 +339,7 @@ export function WorkforceTeamOverview({
               <div><dt className="text-slate-500">{en ? 'Timeliness' : 'Đúng giờ'}</dt><dd>{staff.punctualityPct === null ? (en ? 'No data' : 'Chưa có dữ liệu') : `${staff.punctualityPct}%`}</dd></div>
             </dl>
             <Button className="mt-3" size="sm" variant="outline" onClick={() => onSelectStaff(staff.staffId)}>{en ? 'View individual' : 'Xem cá nhân'}</Button>
-          </Card>)}</div>}
+          </section>)}</div>}
         <HistoryPagination page={staffPagination?.page ?? range.page} pageSize={pageSize} total={total} onPageChange={onPageChange || (() => undefined)} onPageSizeChange={onPageSizeChange} />
       </div>}
     </div>

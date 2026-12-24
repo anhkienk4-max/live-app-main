@@ -2,7 +2,6 @@
 
 import * as React from 'react'
 import { ClipboardCheck, AlertTriangle, ShieldCheck, FileClock } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { formatCurrency } from '@/lib/utils/currency'
@@ -133,10 +132,10 @@ export function PayrollRoomRules({ period }: { period: PayrollPeriod | null }) {
     <PayrollAttendanceLink onUse={useAttendance} />
 
     <div id="room-rule-calculator" className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-      <Card className="border-slate-200">
-        <CardHeader><CardTitle className="text-sm">Thử tình huống / rà soát một case</CardTitle>
+      <section className="zp border-slate-200">
+        <div><h3 className="text-sm">Thử tình huống / rà soát một case</h3>
           <p className="text-xs text-slate-600">Mặc định chỉ là giả định. Liên kết ca chỉ cung cấp lịch và Actual đã duyệt; ngày, giờ group, loại ca, nhân sự hoặc trạng thái nhập tay chưa phải bằng chứng. Một kết quả chỉ dành cho case này, không áp dụng cho các ca khác.</p>
-        </CardHeader>
+        </div>
         {linked && <div className="mx-5 mb-2 rounded-md border border-blue-200 bg-blue-50 p-2 text-xs text-blue-900"
           data-testid="room-rule-linked-context">
           Ca đã liên kết: {linked.shiftId.slice(0,8)}… · Nhân sự {linked.staffId.slice(0,8)}… ·
@@ -144,7 +143,7 @@ export function PayrollRoomRules({ period }: { period: PayrollPeriod | null }) {
           Cần đối chiếu người, bằng chứng và mức tiền ca trước khi tính đề xuất.
           <button type="button" className="ml-2 underline" onClick={() => setLinked(null)}>Bỏ liên kết</button>
         </div>}
-        <CardContent>
+        <div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Loại vi phạm / thưởng">
               <select aria-label="Loại case" className={selectStyle} value={rule}
@@ -213,11 +212,11 @@ export function PayrollRoomRules({ period }: { period: PayrollPeriod | null }) {
             </label>
           </div>
           <Button className="mt-4" onClick={evaluate} data-testid="evaluate-ada-rule">Xem ước tính cho tình huống này</Button>
-        </CardContent>
-      </Card>
-      <Card className="border-slate-200">
-        <CardHeader><CardTitle className="text-sm">Kết quả và bằng chứng</CardTitle></CardHeader>
-        <CardContent className="space-y-3" data-testid="ada-rule-result">
+        </div>
+      </section>
+      <section className="zp border-slate-200">
+        <div><h3 className="text-sm">Kết quả và bằng chứng</h3></div>
+        <div className="space-y-3" data-testid="ada-rule-result">
           {proposal ? <>
             <p className="text-xs text-amber-800">Chưa xác minh chứng cứ cho case này. Số tiền dưới đây chỉ là tham khảo, không phải quyết định phạt, thưởng hoặc điều chỉnh lương.</p>
             <div className="rounded-md bg-slate-50 p-3">
@@ -241,14 +240,14 @@ export function PayrollRoomRules({ period }: { period: PayrollPeriod | null }) {
             Chọn loại case, nhập dữ liệu để thử tình huống hoặc đối chiếu chứng cứ của một ca cụ thể.
             Không có khoản trừ tự động, không tạo dữ liệu giả.
           </p>}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </div>
 
     <div className="grid gap-4 lg:grid-cols-2">
-      <Card className="border-slate-200">
-        <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><FileClock className="h-4 w-4" /> Kiểm tra tái phạm theo tháng</CardTitle></CardHeader>
-        <CardContent>
+      <section className="zp border-slate-200">
+        <div><h3 className="flex items-center gap-2 text-sm"><FileClock className="h-4 w-4" /> Kiểm tra tái phạm theo tháng</h3></div>
+        <div>
           <p className="mb-3 text-xs text-slate-600">Chỉ điền số case đã xác minh cho cùng nhân sự và tháng; đây là cảnh báo sắp lịch, không phải hành động tự động.</p>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Tổng lỗi đã xác minh"><Input aria-label="Tổng lỗi tháng" type="number" min="0" step="1" {...input(monthIncidents,setMonthIncidents)} /></Field>
@@ -259,19 +258,19 @@ export function PayrollRoomRules({ period }: { period: PayrollPeriod | null }) {
           {recurrence!==null&&<div className="mt-3 text-xs text-slate-700" role="status">
             {recurrence.length ? recurrence.map(t=><p key={t} className="mt-1">• {t}</p>) : 'Chưa đạt ngưỡng cảnh báo theo số liệu nhập.'}
           </div>}
-        </CardContent>
-      </Card>
-      <Card className="border-slate-200">
-        <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><ShieldCheck className="h-4 w-4" /> Nguyên tắc nghiệm thu & đối soát</CardTitle></CardHeader>
-        <CardContent className="space-y-2 text-xs text-slate-700">
+        </div>
+      </section>
+      <section className="zp border-slate-200">
+        <div><h3 className="flex items-center gap-2 text-sm"><ShieldCheck className="h-4 w-4" /> Nguyên tắc nghiệm thu & đối soát</h3></div>
+        <div className="space-y-2 text-xs text-slate-700">
           <p><strong>Check-in:</strong> dùng timestamp tin nhắn group và 01 ảnh outfit. Host sớm 15 phút; Trợ sớm 30 phút.</p>
           <p><strong>Check-out:</strong> gửi trong 15 phút sau ca; Trợ nộp dashboard, visibility và up Drive. Thiếu report cần xử lý nghiệm thu riêng.</p>
           <p><strong>Report:</strong> gửi riêng trong 24 giờ, có ảnh/video/timecode; vận hành phản hồi trong 3 ngày làm việc, giữ kín danh tính.</p>
           <p><strong>Thưởng report:</strong> 50% giá trị case được duyệt, tối đa 70.000đ, chỉ người gửi hợp lệ đầu tiên.</p>
           <p><strong>Không cộng trùng:</strong> làm việc riêng thay thế phạt chung/tác phong nếu cùng hành vi; phạt check-in/out có thể cộng với đi trễ theo nội quy.</p>
           <p><strong>Phân quyền:</strong> case cần bằng chứng, đối soát độc lập và duyệt pháp lý trước khi tác động thù lao. Không tự động khóa lịch hoặc chấm dứt hợp tác.</p>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </div>
   </div>
 }

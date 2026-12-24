@@ -1,5 +1,12 @@
 ﻿import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./styles/v40/v40-core.css";
+import "./styles/v40/v40-account-home-shifts.css";
+import "./styles/v40/v40-ops-live-dq.css";
+import "./styles/v40/v40-admin-master.css";
+import "./styles/v40/v40-z-workforce-payroll.css";
+import "./styles/v40/v40-storage-reports.css";
+import "./styles/v40/v40-governance-studio.css";
 import { ToastProvider } from "@/components/ui/toast";
 import { AdaNavigationTransition } from "@/components/branding/AdaNavigationTransition";
 import { LanguageProvider } from "@/lib/i18n";
@@ -27,7 +34,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi" className="h-full">
-      <body className="min-h-full bg-background font-sans antialiased">
+      <body className="ada-v40-body min-h-full bg-background font-sans antialiased">
         <QueryProvider>
         <LanguageProvider defaultLanguage="vi">
           <ToastProvider>

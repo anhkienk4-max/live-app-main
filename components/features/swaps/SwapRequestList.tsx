@@ -5,7 +5,6 @@ import * as React from 'react'
 import { useRequestSequence } from '@/lib/hooks/useRequestSequence'
 import { useListPagination } from '@/lib/hooks/useListPagination'
 import { AlertTriangle, BarChart3, Columns3, Download, FileSpreadsheet, List, Plus, RotateCcw, Search } from 'lucide-react'
-import { V40KpiCard, V40PageHeader, V40Panel, V40PillToggle } from '@/components/ui/v40/V40Primitives'
 import { format } from 'date-fns'
 import {
   brandService,
@@ -24,12 +23,10 @@ import { downloadSwapRequestTemplate, exportSwapsToExcel } from '@/lib/utils/exc
 import { getSwapUiActions, getSwapStatusPresentation, getSwapMutationRefreshCode } from '@/lib/utils/swapUi'
 import { deriveSwapAttention } from '@/lib/ui/operational-attention'
 import { formatShiftTimeRange } from '@/lib/utils/shiftUtils'
-import { MobileActionMenu } from '@/components/ui/mobile-action-menu'
 import { ActionBar } from '@/components/ui/action-bar'
 import { buildSwapActions } from '@/lib/ui/action-priority'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter'
 import { useToast } from '@/components/ui/toast'
@@ -66,6 +63,7 @@ export function SwapRequestList() {
   const [mineMode, setMineMode] = React.useState<'replacement' | 'exchange' | null>(null)
   const [reviewingId, setReviewingId] = React.useState<string | null>(null)
   const [query, setQuery] = React.useState('')
+  const [showAdvancedFilters, setShowAdvancedFilters] = React.useState(false)
   const [viewMode, setViewMode] = React.useState<'list' | 'kanban' | 'stats' | 'alerts'>('list')
   const pagination = useListPagination('swaps',20)
   const {page,pageSize,setPage,setPageSize,navigate}=pagination
@@ -206,95 +204,116 @@ export function SwapRequestList() {
     )
   }
   return <div className="space-y-3">
-    <V40PageHeader
-      title={t('swapsTitle') || 'Đổi ca & PASS'}
-      subtitle={<span>{copy('Quản lý chuyển nhượng ca, đổi ca hai chiều và theo dõi giới hạn PASS · Asia/Ho_Chi_Minh (ICT)', 'Manage PASS transfers, mutual swaps, and workload compliance · ICT')}</span>}
-      actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <V40PillToggle<'list' | 'kanban' | 'stats' | 'alerts'>
-            size="xs"
-            value={viewMode}
-            onChange={setViewMode}
-            options={[
-              { id: 'list', label: copy('Danh sách', 'List'), icon: <List className="h-3.5 w-3.5" /> },
-              { id: 'kanban', label: 'Kanban', icon: <Columns3 className="h-3.5 w-3.5" /> },
-              { id: 'stats', label: copy('Thống kê PASS', 'PASS stats'), icon: <BarChart3 className="h-3.5 w-3.5" /> },
-              { id: 'alerts', label: copy('Cảnh báo', 'Alerts'), icon: <AlertTriangle className="h-3.5 w-3.5" /> },
-            ]}
-          />
-          {currentUser && hasPermission(currentUser, 'swaps.request') && (
-            <Button size="sm" data-testid="create-swap-btn" className="shrink-0" onClick={openForm}>
-              <Plus className="mr-1.5 h-4 w-4" />{t('swapsTitle')}
-            </Button>
-          )}
-        </div>
-      }
-    />
-
-    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-      <V40KpiCard item={{ id: 'all', label: copy('Tổng yêu cầu', 'Total'), value: counts.all ?? total, caption: copy('Trong phạm vi hiện tại', 'In current scope'), iconTone: 'blue' }} />
-      <V40KpiCard item={{ id: 'pending', label: copy('Chờ người nhận', 'Pending recipient'), value: counts.pending ?? 0, caption: copy('Chờ xác nhận', 'Awaiting counterpart'), iconTone: 'amber' }} />
-      <V40KpiCard item={{ id: 'review', label: copy('Chờ duyệt', 'In review'), value: swaps.filter(s => s.status === 'accepted').length, caption: copy('Trang đang xem', 'Current page'), iconTone: 'purple' }} />
-      <V40KpiCard item={{ id: 'closed', label: copy('Từ chối / Hủy', 'Rejected / Cancelled'), value: (counts.rejected ?? 0) + (counts.cancelled ?? 0), caption: copy('Không thành công', 'Closed / declined'), iconTone: 'red' }} />
+    <div className="heading">
+      <div>
+        <h1>{language === 'vi' ? 'Đổi ca' : (t('swapsTitle') || 'Swaps & PASS')}</h1>
+        <p id="subtitle">{copy('PASS và hoán đổi phân công · Toàn hệ thống · Asia/Ho_Chi_Minh (ICT)', 'Manage PASS transfers, mutual swaps, and workload compliance · ICT')}</p>
+      </div>
+      <div id="heading-actions" className="row">
+        <a href="/staffing" className="btn">{copy('Điều phối ca', 'Staffing')}</a>
+        {currentUser && hasPermission(currentUser, 'swaps.request') && (
+          <button type="button" className="btn primary" data-testid="create-swap-btn" onClick={openForm}>
+            <Plus aria-hidden="true" /> {copy('Tạo yêu cầu', 'New request')}
+          </button>
+        )}
+      </div>
     </div>
 
-    <div className="flex items-center justify-between gap-2 border-b border-slate-200">
-      <nav aria-label={t('status')} className="flex min-w-0 flex-1 overflow-x-auto">
-        {[
-          { key: 'all', label: t('all'), count: counts.all??0 },
-          { key: 'pending', label: copy('Chờ người nhận', 'Pending Recipient'), count: counts.pending??0 },
-          { key: 'accepted', label: copy('Chờ duyệt', 'Pending Approval'), count: null },
-          { key: 'approved', label: t('approved'), count: null },
-          { key: 'rejected', label: t('rejected'), count: counts.rejected??0 },
-          { key: 'cancelled', label: t('cancelled'), count: counts.cancelled??0 },
-        ].map(item => {
-          const selected = item.key === 'all' ? filters.statuses.length === 0 : item.key === 'approved' ? filters.statuses.includes('approved') : filters.statuses.length === 1 && filters.statuses[0] === item.key
-          const active = scope === 'all' && !mineMode && selected
-          return <button type="button" key={item.key} aria-pressed={active} onClick={() => { setScope('all'); setMineMode(null); updateFilters(current => ({ ...current, statuses: item.key === 'all' ? [] : item.key === 'approved' ? ['approved', 'completed'] : [item.key] })) }} className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-xs ${active ? 'border-blue-600 font-semibold text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{item.label} {item.count !== null && <strong>{item.count}</strong>}</button>
-        })}
-        {(['replacement', 'exchange'] as const).map(value => <button type="button" key={value} aria-pressed={scope === 'mine' && mineMode === value} onClick={() => { setScope('mine'); setMineMode(value); setFilters(initialFilters); setPage(1) }} className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-xs ${scope === 'mine' && mineMode === value ? 'border-violet-600 font-semibold text-violet-700' : 'border-transparent text-slate-500'}`}>{value === 'replacement' ? copy('PASS của tôi', 'My Pass') : copy('Đổi ca của tôi', 'My Exchange')}</button>)}
-        <button type="button" aria-pressed={scope === 'forMe'} onClick={() => selectScope('forMe')} className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-xs ${scope === 'forMe' ? 'border-emerald-600 font-semibold text-emerald-700' : 'border-transparent text-slate-500'}`}>{copy('Gửi cho tôi', 'For me')} <strong>{counts.forMe??0}</strong></button>
-      </nav>
-    </div>
+    <div className="ops12 v13 normal14 root16">
+      <div className="nav13 panel">
+        <nav aria-label={t('status')}>
+          <button type="button" aria-pressed={scope === 'all' && !mineMode && filters.statuses.length === 0} onClick={() => selectScope('all')}>
+            {t('all')} {counts.all != null && <strong>{counts.all}</strong>}
+          </button>
+          {(['replacement', 'exchange'] as const).map(value => (
+            <button type="button" key={value} aria-pressed={scope === 'mine' && mineMode === value} onClick={() => { setScope('mine'); setMineMode(value); setFilters(initialFilters); setPage(1) }}>
+              {value === 'replacement' ? copy('PASS của tôi', 'My Pass') : copy('Đổi ca của tôi', 'My Exchange')}
+            </button>
+          ))}
+          <button type="button" aria-pressed={scope === 'forMe'} onClick={() => selectScope('forMe')}>
+            {copy('Gửi cho tôi', 'For me')} <strong>{counts.forMe ?? 0}</strong>
+          </button>
+        </nav>
+        {currentUser && hasPermission(currentUser, 'swaps.export') && (
+          <button type="button" className="btn small" onClick={downloadSwapRequestTemplate}>
+            <Download aria-hidden="true" /> {copy('Tải biểu mẫu', 'Template')}
+          </button>
+        )}
+      </div>
 
-    <section className="rounded-lg border border-slate-200 bg-white p-3">
-      <div className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_180px_180px] [&>div>span]:sr-only"><div className="relative"><Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" /><Input aria-label="Search swaps" className="h-9 pl-8 text-xs" placeholder="Search request, shift, or staff" value={query} onChange={event => { setQuery(event.target.value); setPage(1) }} /></div>
-        <MultiSelectFilter label={t('role')} value={filters.roles} options={(['host','support','technical'] as OperationalRole[]).map(role => ({ value: role, label: t(role) }))} onChange={value => updateFilters(current => ({ ...current, roles: value as OperationalRole[] }))} />
-        <MultiSelectFilter label={t('status')} value={filters.statuses} options={SWAP_REQUEST_STATUSES.map(status => ({ value: status, label: t(status) }))} onChange={value => updateFilters(current => ({ ...current, statuses: value }))} />
-      </div>
-      <div className="mt-3 border-t border-slate-100 pt-3">
-      <div className="mt-3 grid gap-3 md:grid-cols-4">
-        <label className="text-xs font-medium">{t('startDate')}<Input className="mt-1" type="date" value={filters.start} onChange={event => updateFilters(current => ({ ...current, start: event.target.value }))} /></label>
-        <label className="text-xs font-medium">{t('endDate')}<Input className="mt-1" type="date" value={filters.end} onChange={event => updateFilters(current => ({ ...current, end: event.target.value }))} /></label>
-        <EntityFilter label={t('requester')} value={filters.requesterIds} options={displayUsers.map(user => ({ id: user.id, name: user.full_name }))} onChange={value => updateFilters(current => ({ ...current, requesterIds: value }))} />
-        <EntityFilter label={t('brand')} value={filters.brandIds} options={brands} onChange={value => updateFilters(current => ({ ...current, brandIds: value }))} />
-        <EntityFilter label={t('campaign')} value={filters.campaignIds} options={campaigns} onChange={value => updateFilters(current => ({ ...current, campaignIds: value }))} />
-      </div>
-      <div className="flex gap-2">
-        <div className="hidden lg:flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => updateFilters(initialFilters)}><RotateCcw className="mr-2 h-4 w-4" />{t('resetFilters')}</Button>
-          {currentUser && hasPermission(currentUser, 'swaps.export') && <>
-            <Button variant="outline" disabled={!filtered.length} onClick={() => void exportComplete()}><FileSpreadsheet className="mr-2 h-4 w-4" />{t('exportFilteredSwaps')}</Button>
-            <Button variant="outline" disabled={!swaps.some(swap => swap.status !== 'pending')} onClick={() => void exportComplete(true)}><Download className="mr-2 h-4 w-4" />{t('exportSwapHistory')}</Button>
-            <Button variant="outline" onClick={downloadSwapRequestTemplate}><Download className="mr-2 h-4 w-4" />{t('downloadSwapTemplate')}</Button>
-          </>}
+      <div className="nav14">
+        <div className="flow14">
+          {([
+            ['list', copy('Danh sách', 'List')],
+            ['kanban', 'Kanban'],
+            ['stats', copy('Thống kê', 'Stats')],
+            ['alerts', copy('Cảnh báo', 'Alerts')],
+          ] as const).map(([id, label]) => (
+            <button key={id} type="button" className={`btn small ${viewMode === id ? 'on14' : 'ghost'}`} aria-pressed={viewMode === id} onClick={() => setViewMode(id)}>
+              {label}
+            </button>
+          ))}
         </div>
-        <div className="lg:hidden flex w-full gap-2">
-          <Button className="flex-1" variant="outline" onClick={() => updateFilters(initialFilters)}><RotateCcw className="mr-2 h-4 w-4" />{t('resetFilters')}</Button>
+        <div className="row14">
           {currentUser && hasPermission(currentUser, 'swaps.export') && (
-            <MobileActionMenu
-              breakpoint="lg"
-              actions={[
-                { key: 'export-filtered', label: t('exportFilteredSwaps'), icon: <FileSpreadsheet className="h-4 w-4" />, onClick: () => void exportComplete(), disabled: !filtered.length },
-                { key: 'export-history', label: t('exportSwapHistory'), icon: <Download className="h-4 w-4" />, onClick: () => void exportComplete(true), disabled: !swaps.some(swap => swap.status !== 'pending') },
-                { key: 'export-template', label: t('downloadSwapTemplate'), icon: <Download className="h-4 w-4" />, onClick: downloadSwapRequestTemplate }
-              ]}
-            />
+            <>
+              <button type="button" className="btn small" disabled={!filtered.length} onClick={() => void exportComplete()}>
+                <FileSpreadsheet aria-hidden="true" /> {copy('Xuất Excel', 'Export Excel')}
+              </button>
+              <button type="button" className="btn small" disabled={!swaps.some(swap => swap.status !== 'pending')} onClick={() => void exportComplete(true)}>
+                <Download aria-hidden="true" /> {copy('Xuất lịch sử', 'Export history')}
+              </button>
+            </>
           )}
         </div>
       </div>
+
+      <div className="metrics12">
+        <button type="button" className="panel metric12 blue" onClick={() => selectScope('all')}>
+          <i><List aria-hidden="true" /></i>
+          <span className="flex flex-col text-left"><span>{copy('Tất cả yêu cầu', 'Total requests')}</span><b className="tnum">{counts.all ?? total}</b></span>
+        </button>
+        <button type="button" className="panel metric12 orange" onClick={() => { setScope('all'); setMineMode(null); updateFilters(cur => ({ ...cur, statuses: ['pending'] })) }}>
+          <i><AlertTriangle aria-hidden="true" /></i>
+          <span className="flex flex-col text-left"><span>{copy('Chờ người nhận', 'Pending recipient')}</span><b className="tnum">{counts.pending ?? 0}</b></span>
+        </button>
+        <button type="button" className="panel metric12 purple" onClick={() => { setScope('all'); setMineMode(null); updateFilters(cur => ({ ...cur, statuses: ['accepted'] })) }}>
+          <i><Columns3 aria-hidden="true" /></i>
+          <span className="flex flex-col text-left"><span>{copy('Chờ duyệt', 'Pending review')}</span><b className="tnum">{swaps.filter(s => s.status === 'accepted').length}</b></span>
+        </button>
+        <button type="button" className="panel metric12 green" onClick={() => { setScope('all'); setMineMode(null); updateFilters(cur => ({ ...cur, statuses: ['approved', 'completed'] })) }}>
+          <i><BarChart3 aria-hidden="true" /></i>
+          <span className="flex flex-col text-left"><span>{copy('Đã duyệt', 'Approved')}</span><b className="tnum">{swaps.filter(s => s.status === 'approved' || s.status === 'completed').length}</b></span>
+        </button>
       </div>
-    </section>
+
+      <section className="panel board12">
+        <div className="bar13 mainBar13">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+            <Input aria-label="Search swaps" className="h-8 pl-8 text-xs" placeholder={copy('Tìm mã, người gửi, lý do…', 'Search request, shift, or staff')} value={query} onChange={event => { setQuery(event.target.value); setPage(1) }} />
+          </div>
+          <MultiSelectFilter label={t('role')} value={filters.roles} options={(['host','support','technical'] as OperationalRole[]).map(role => ({ value: role, label: t(role) }))} onChange={value => updateFilters(current => ({ ...current, roles: value as OperationalRole[] }))} />
+          <MultiSelectFilter label={t('status')} value={filters.statuses} options={SWAP_REQUEST_STATUSES.map(status => ({ value: status, label: t(status) }))} onChange={value => updateFilters(current => ({ ...current, statuses: value }))} />
+          <button type="button" className="btn small" aria-expanded={showAdvancedFilters} onClick={() => setShowAdvancedFilters(v => !v)}>
+            {copy('Bộ lọc', 'Filters')}
+          </button>
+          <button type="button" className="btn small" onClick={() => updateFilters(initialFilters)}>
+            <RotateCcw aria-hidden="true" /> {copy('Đặt lại', 'Reset')}
+          </button>
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="grid gap-2.5 border-t border-slate-100 p-3 md:grid-cols-5">
+            <label className="text-xs font-medium">{t('startDate')}<Input className="mt-1 h-8" type="date" value={filters.start} onChange={event => updateFilters(current => ({ ...current, start: event.target.value }))} /></label>
+            <label className="text-xs font-medium">{t('endDate')}<Input className="mt-1 h-8" type="date" value={filters.end} onChange={event => updateFilters(current => ({ ...current, end: event.target.value }))} /></label>
+            <EntityFilter label={t('requester')} value={filters.requesterIds} options={displayUsers.map(user => ({ id: user.id, name: user.full_name }))} onChange={value => updateFilters(current => ({ ...current, requesterIds: value }))} />
+            <EntityFilter label={t('brand')} value={filters.brandIds} options={brands} onChange={value => updateFilters(current => ({ ...current, brandIds: value }))} />
+            <EntityFilter label={t('campaign')} value={filters.campaignIds} options={campaigns} onChange={value => updateFilters(current => ({ ...current, campaignIds: value }))} />
+          </div>
+        )}
+      </section>
+    </div>
 
     {mineMode && <p className="text-xs text-muted-foreground">{copy('Yêu cầu của tôi', 'My requests')} · {page}/{Math.max(1, Math.ceil(total / pageSize))} · {copy('Lọc loại yêu cầu trên trang này', 'Request type filtered on this page')}</p>}
 
@@ -343,7 +362,13 @@ export function SwapRequestList() {
     )}
 
     {viewMode === 'stats' && (
-      <V40Panel title={copy('Thống kê tần suất PASS / Đổi ca', 'PASS & Swap Frequency Statistics')} subtitle={copy('Theo dõi số đơn và tỷ lệ duyệt trong phạm vi trang hiện tại', 'Tracks counts and approval outcomes in current page scope')} bodyClassName="p-0" data-testid="swaps-v40-stats">
+      <section className="zp p-0 overflow-hidden" data-testid="swaps-v40-stats">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e8f0] px-3.5 py-2.5">
+          <div>
+            <h3 className="text-[13.5px] font-bold text-[#0f172a]">{copy('Thống kê tần suất PASS / Đổi ca', 'PASS & Swap Frequency Statistics')}</h3>
+            <p className="text-[11.5px] text-[#64748b]">{copy('Theo dõi số đơn và tỷ lệ duyệt trong phạm vi trang hiện tại', 'Tracks counts and approval outcomes in current page scope')}</p>
+          </div>
+        </div>
         {(() => {
           const byUser = new Map<string, SwapRequest[]>()
           for (const s of visibleSwaps) {
@@ -393,11 +418,15 @@ export function SwapRequestList() {
             </div>
           )
         })()}
-      </V40Panel>
+      </section>
     )}
 
     {viewMode === 'alerts' && (
-      <V40Panel title={copy('Cảnh báo yêu cầu đang mở', 'Active Swap & PASS Deadline Alerts')} subtitle={copy('Các yêu cầu đang chờ phản hồi hoặc chờ duyệt cần xử lý sớm', 'Pending recipient or review items needing attention')} data-testid="swaps-v40-alerts">
+      <section className="zp space-y-3" data-testid="swaps-v40-alerts">
+        <div className="border-b border-[#e2e8f0] pb-2">
+          <h3 className="text-[13.5px] font-bold text-[#0f172a]">{copy('Cảnh báo yêu cầu đang mở', 'Active Swap & PASS Deadline Alerts')}</h3>
+          <p className="text-[11.5px] text-[#64748b]">{copy('Các yêu cầu đang chờ phản hồi hoặc chờ duyệt cần xử lý sớm', 'Pending recipient or review items needing attention')}</p>
+        </div>
         {(() => {
           const active = visibleSwaps.filter(s => s.status === 'pending' || s.status === 'accepted')
           if (!active.length) return <p className="py-6 text-center text-[13px] text-[#64748b]">{copy('Không có yêu cầu nào đang chờ xử lý trên trang này.', 'No active requests pending on this page.')}</p>
@@ -422,10 +451,10 @@ export function SwapRequestList() {
             </div>
           )
         })()}
-      </V40Panel>
+      </section>
     )}
 
-    <Card className={viewMode === 'list' ? 'overflow-hidden border-slate-200 shadow-none' : 'hidden'}><CardContent className="p-0"><div className="overflow-x-auto"><table className="w-full min-w-[980px] text-xs"><thead className="bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500"><tr>{[copy('Ca và yêu cầu','Shift & request'),copy('Người yêu cầu','Requester'),copy('Người nhận','Replacement'),copy('Vai trò / hình thức','Role / mode'),copy('Lý do','Reason'),t('status'),copy('Ngày tạo','Created'),t('actions')].map(label=><th key={label} className="px-3 py-2.5 font-semibold">{label}</th>)}</tr></thead><tbody>{filtered.length === 0 ? <tr><td colSpan={8} className="px-3 py-12 text-center text-sm text-muted-foreground">{t('noSwaps')}</td></tr> : visibleSwaps.map(swap => {
+    <section className={`zp ${viewMode === 'list' ? 'overflow-hidden border-slate-200 shadow-none' : 'hidden'}`}><div className="p-0"><div className="overflow-x-auto"><table className="w-full min-w-[980px] text-xs"><thead className="bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500"><tr>{[copy('Ca và yêu cầu','Shift & request'),copy('Người yêu cầu','Requester'),copy('Người nhận','Replacement'),copy('Vai trò / hình thức','Role / mode'),copy('Lý do','Reason'),t('status'),copy('Ngày tạo','Created'),t('actions')].map(label=><th key={label} className="px-3 py-2.5 font-semibold">{label}</th>)}</tr></thead><tbody>{filtered.length === 0 ? <tr><td colSpan={8} className="px-3 py-12 text-center text-sm text-muted-foreground">{t('noSwaps')}</td></tr> : visibleSwaps.map(swap => {
       const shift = shiftById.get(swap.shift_id)
       if (!shift) return null
       const actions = getSwapUiActions(swap, currentUser)
@@ -472,7 +501,7 @@ export function SwapRequestList() {
                     )}
                   /></td>
       </tr>
-    })}</tbody></table></div><HistoryPagination page={safePage} pageSize={pageSize} total={total} onPageChange={setPage} onPageSizeChange={setPageSize} /></CardContent></Card>
+    })}</tbody></table></div><HistoryPagination page={safePage} pageSize={pageSize} total={total} onPageChange={setPage} onPageSizeChange={setPageSize} /></div></section>
 
 
     {showForm && currentUser && <SwapRequestFormModal key={currentUser.id} open={showForm} onOpenChange={onFormOpenChange} brands={brands} platforms={platforms}

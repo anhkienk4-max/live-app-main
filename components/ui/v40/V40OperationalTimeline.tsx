@@ -2,9 +2,8 @@
 
 import * as React from 'react'
 import { BrandLogo } from '@/components/features/brands/BrandLogo'
-import { V40PillToggle } from './V40Primitives'
 import { cn } from '@/lib/utils'
-import type { Brand, Platform, Shift, User } from '@/lib/types/database.types'
+import type { Shift } from '@/lib/types/database.types'
 
 export type TimelineGrouping = 'brand' | 'staff' | 'studio' | 'platform'
 
@@ -112,48 +111,46 @@ export function V40OperationalTimeline({
   const nowPct = Math.min(100, Math.max(0, (ictNow.minute / 1440) * 100))
 
   return (
-    <section className={cn('v40-card overflow-hidden', className)}>
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e8f0] px-4 py-2.5">
-        <div className="flex items-center gap-2 min-w-0">
-          <h2 className="text-[14px] font-bold text-[#0f172a] truncate">{title}</h2>
-          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-[#475569] tnum">
-            {items.length} ca
-          </span>
+    <section className={cn('panel x-card x-timeline overflow-hidden', className)}>
+      <div className="x-head">
+        <div className="row">
+          <h3>{title}</h3>
+          <span className="badge planned tnum">{items.length} ca</span>
         </div>
-        <V40PillToggle<'timeline' | 'list'>
-          size="xs"
-          testIdPrefix="timeline-view"
-          value={viewMode}
-          onChange={(v) => setViewMode(v)}
-          options={[
+        <div className="group" role="group" aria-label="Chế độ xem timeline">
+          {([
             { id: 'timeline', label: 'Timeline' },
             { id: 'list', label: 'Danh sách' },
-          ]}
-        />
-      </header>
+          ] as const).map(opt => (
+            <button key={opt.id} type="button" aria-pressed={viewMode === opt.id} data-testid={`timeline-view-${opt.id}`} onClick={() => setViewMode(opt.id)}>
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
-      <div className="border-b border-[#e2e8f0] bg-[#fbfdff] px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div className="sd8-visual-head">
         {allowGrouping ? (
-          <V40PillToggle<TimelineGrouping>
-            size="xs"
-            testIdPrefix="timeline-group"
-            value={grouping}
-            onChange={(v) => setGrouping(v)}
-            options={[
+          <div className="group" role="group" aria-label="Nhóm theo">
+            {([
               { id: 'brand', label: 'Thương hiệu' },
               { id: 'staff', label: 'Nhân sự' },
               { id: 'studio', label: 'Studio' },
               { id: 'platform', label: 'Nền tảng' },
-            ]}
-          />
+            ] as const).map(opt => (
+              <button key={opt.id} type="button" aria-pressed={grouping === opt.id} data-testid={`timeline-group-${opt.id}`} onClick={() => setGrouping(opt.id)}>
+                {opt.label}
+              </button>
+            ))}
+          </div>
         ) : <span />}
 
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#475569]">
-          <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-[#2563eb]" />Đã lên lịch</span>
-          <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-[#d97706]" />Sắp bắt đầu</span>
-          <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-[#e11d48]" />Đang live</span>
-          <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-[#16a34a]" />Hoàn thành</span>
-          <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-[#ea580c]" />Thiếu người</span>
+        <div className="sd8-viz-legend">
+          <span><i className="sd-color-planned" />Đã lên lịch</span>
+          <span><i className="sd-color-preparing" />Sắp bắt đầu</span>
+          <span><i className="sd-color-live" />Đang live</span>
+          <span><i className="sd-color-done" />Hoàn thành</span>
+          <span><i className="sd8-gap-dot" />Thiếu người</span>
         </div>
       </div>
 

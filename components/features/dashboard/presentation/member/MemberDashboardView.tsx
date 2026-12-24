@@ -1,13 +1,9 @@
-import { BrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
+'use client'
+
 import React from 'react'
+import { Calendar, CheckCircle, Clock, MapPin, ArrowRight, Bell, ArrowLeftRight } from 'lucide-react'
+import { BrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
 import { useTranslation } from '@/lib/i18n'
-import { OpsMobileHome } from '../OpsMobileHome'
-import { getCurrentBusinessDate } from '@/lib/utils/shiftUtils'
-import {
-  Calendar, CheckCircle, Clock, MapPin, ArrowRight,
-  ArrowLeftRight, FileText, AlertTriangle, Radio,
-} from 'lucide-react'
-import { V40PageHeader, V40Panel } from '@/components/ui/v40/V40Primitives'
 
 export interface NextShiftData {
   startsIn: string | null
@@ -74,234 +70,190 @@ export interface MemberDashboardViewModel {
   dashboardFeatureLinks?: React.ReactNode
 }
 
-function ScheduleItem({ date, time, brand, brandId, brandLogoUrl, brandColor, platform, role, onView }: ScheduleEntry) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 p-2.5 rounded-[7px] border border-[#e2e8f0] hover:border-[#93c5fd] transition-colors bg-[#fbfdff]" style={shiftBrandStyle(brandId ?? brand, { color: brandColor })} data-shift-brand={brandId}>
-      <div className="flex items-center gap-3">
-        <BrandLogo brandId={brandId ?? brand} brandName={brand} logoUrl={brandLogoUrl} size={32} />
-        <div className="flex flex-col">
-          <span className="font-semibold text-[13px] text-[#0f172a]">{brand}</span>
-          <span className="text-[11.5px] text-[#64748b] tnum">{date} · {time} · {platform}</span>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[11.5px] font-semibold text-[#334155] bg-white border border-[#d6e0ec] px-2 py-0.5 rounded-full">{role}</span>
-        <button type="button" aria-label="Xem chi tiết ca" disabled={!onView} onClick={onView} className="inline-flex h-8 w-8 items-center justify-center rounded text-[#475569] hover:text-[#2563eb]">
-          <ArrowRight className="w-4 h-4" />
-        </button>
-      </div>
-    </div>
-  )
-}
-
-function ActionCard({ type, title, time, description }: ActionEntry) {
-  const isWarning = type === 'warning'
-  const isSwap = type === 'swap'
-  return (
-    <div className={`p-3 rounded-[7px] border flex flex-col gap-1.5 ${isWarning ? 'bg-[#fff1f2]/50 border-[#fecdd3]' : isSwap ? 'bg-[#fffbeb]/50 border-[#fde68a]' : 'bg-[#f8fafc] border-[#e2e8f0]'}`}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2">
-          {isWarning ? <AlertTriangle className="w-4 h-4 text-[#e11d48]" /> : isSwap ? <ArrowLeftRight className="w-4 h-4 text-[#d97706]" /> : <FileText className="w-4 h-4 text-[#2563eb]" />}
-          <span className="font-semibold text-[12.5px] text-[#0f172a]">{title}</span>
-        </div>
-        <span className="text-[11px] font-medium text-[#64748b] tnum">{time}</span>
-      </div>
-      <p className="text-[12px] text-[#475569] leading-relaxed">{description}</p>
-    </div>
-  )
-}
-
-function OpenShiftItem({ brand, brandId, brandLogoUrl, brandColor, time, platform, role }: OpenShiftEntry) {
-  return (
-    <div className="flex items-center justify-between p-2.5 rounded-[7px] border border-[#e2e8f0] hover:border-[#93c5fd] hover:bg-[#f0f7ff]/40 transition-colors" style={shiftBrandStyle(brandId ?? brand, { color: brandColor })} data-shift-brand={brandId}>
-      <div className="flex items-center gap-2.5">
-        <BrandLogo brandId={brandId ?? brand} brandName={brand} logoUrl={brandLogoUrl} size={28} />
-        <div className="flex flex-col">
-          <span className="font-semibold text-[12.5px] text-[#0f172a]">{brand}</span>
-          <span className="text-[11px] text-[#64748b] tnum">{time} · {platform}</span>
-        </div>
-      </div>
-      <a href="/calendar?tab=open" className="inline-flex min-h-8 items-center text-[11.5px] font-semibold text-[#1d4ed8] bg-[#eff6ff] border border-[#bfdbfe] px-2.5 py-1 rounded-[6px] hover:bg-[#dbeafe] transition-colors">
-        Đăng ký {role}
-      </a>
-    </div>
-  )
-}
-
-function RequestItem({ type, title, status }: RequestEntry) {
-  return (
-    <div className="flex items-center justify-between p-2.5 rounded-[7px] border border-[#e2e8f0]">
-      <div className="flex items-center gap-2.5">
-        <div className={`w-7 h-7 rounded-full flex items-center justify-center ${type === 'swap' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'}`}>
-          {type === 'swap' ? <ArrowLeftRight className="w-3.5 h-3.5" /> : <CheckCircle className="w-3.5 h-3.5" />}
-        </div>
-        <span className="font-semibold text-[12.5px] text-[#0f172a]">{title}</span>
-      </div>
-      <span className={`text-[10.5px] font-bold px-2 py-0.5 rounded uppercase ${status === 'approved' ? 'text-emerald-700 bg-emerald-50' : status === 'pending' ? 'text-amber-700 bg-amber-50' : 'text-slate-500 bg-slate-100'}`}>
-        {status}
-      </span>
-    </div>
-  )
-}
-
-function NotificationItem({ title, time, unread }: NotificationEntry) {
-  return (
-    <div className={`flex items-start justify-between gap-2 p-2.5 rounded-[7px] border ${unread ? 'bg-[#eff6ff]/40 border-[#bfdbfe]' : 'border-[#e2e8f0]'}`}>
-      <div className="flex items-center gap-2 min-w-0">
-        {unread && <div className="w-2 h-2 rounded-full bg-[#2563eb] shrink-0" />}
-        <span className={`truncate text-[12.5px] ${unread ? 'font-semibold text-[#0f172a]' : 'text-[#475569]'}`}>{title}</span>
-      </div>
-      <span className="text-[11px] text-[#64748b] shrink-0 tnum">{time}</span>
-    </div>
-  )
-}
-
 export function MemberDashboardView({
-  nextShift, onOpenNextShift, mySchedule, myActions, openShifts, myRequests, notifications, userName,
+  nextShift,
+  onOpenNextShift,
+  mySchedule,
+  myActions,
+  openShifts,
+  myRequests,
+  notifications,
+  userName,
   dashboardFeatureLinks,
 }: MemberDashboardViewModel) {
   const { t } = useTranslation()
-  const todayShiftCount = mySchedule.filter(item => item.date === getCurrentBusinessDate()).length
-  const attention = myActions?.map((item, index) => ({
-    key: item.type + index, title: item.title, description: item.description,
-    href: item.type === 'swap' ? '/swaps' : item.type === 'report' ? '/reports' : '/data-quality',
-    level: item.type === 'warning' ? 'critical' as const : 'info' as const,
-  })) ?? null
+  const unreadNotifications = notifications ? notifications.filter(n => n.unread).length : 0
 
   return (
-    <>
-      <OpsMobileHome
-        role="member" userName={userName} shiftCount={todayShiftCount} shiftLabel={t('assignedShiftsToday')}
-        liveCount={null} pendingCount={myRequests === null ? null : myRequests.filter(item => item.status === 'pending').length}
-        attention={attention}
-        shift={nextShift ? { key: nextShift.brand + nextShift.time, brand: nextShift.brand, brandId: nextShift.brandId, brandLogoUrl: nextShift.brandLogoUrl, brandColor: nextShift.brandColor, platform: nextShift.platform, time: nextShift.time, status: nextShift.role, onView: onOpenNextShift } : null}
-      />
+    <div data-testid="member-dashboard-view">
+      <div className="heading">
+        <div>
+          <h1>{t('myWorkspace')}</h1>
+          <p id="subtitle">{userName ? `${userName} · ${t('mySchedule')}` : t('mySchedule')}</p>
+        </div>
+        <div className="row">
+          <a href="/calendar?tab=attendance" className="btn small primary">{t('attendance')}</a>
+          <a href="/calendar?tab=open" className="btn small">{t('openShifts')}</a>
+        </div>
+      </div>
 
-      <div className="hidden min-w-0 flex-col gap-3 md:flex pb-6">
-        <V40PageHeader
-          title={t('myWorkspace')}
-          subtitle={<span>{t('memberDashboardWelcome')} · Asia/Ho_Chi_Minh (ICT)</span>}
-          actions={
-            <>
-              <a href="/calendar?tab=attendance" className="inline-flex h-9 items-center rounded-[7px] bg-[#2563eb] px-3 text-[12.5px] font-semibold text-white hover:bg-[#1d4ed8]">
-                {t('attendance')}
-              </a>
-              <a href="/calendar?tab=mine" className="inline-flex h-9 items-center rounded-[7px] border border-[#d6e0ec] bg-white px-3 text-[12.5px] font-semibold text-[#0f172a] hover:border-[#93c5fd]">
-                {t('mySchedule')}
-              </a>
-            </>
-          }
-        />
+      <div className="x-page">
+        <nav className="panel x-quick" aria-label={t('quickActions')}>
+          <div>
+            <a href="/calendar?tab=mine" className="btn ghost small">{t('mySchedule')}</a>
+            <a href="/calendar?tab=open" className="btn ghost small">{t('openShifts')}</a>
+            <a href="/calendar?tab=attendance" className="btn ghost small">{t('attendance')}</a>
+            <a href="/swaps" className="btn ghost small">{t('swaps')}</a>
+            <a href="/notifications" className="btn ghost small">{t('notifications')}</a>
+            <a href="/profile" className="btn ghost small">{t('profile')}</a>
+          </div>
+          {dashboardFeatureLinks && <div className="row">{dashboardFeatureLinks}</div>}
+        </nav>
 
-        {dashboardFeatureLinks}
-
-        {nextShift ? (
-          <div className="bg-[#102a43] rounded-[9px] border border-[#2a435a] p-4 flex flex-wrap justify-between items-center gap-4 text-white" style={shiftBrandStyle(nextShift.brandId ?? nextShift.brand, { color: nextShift.brandColor })} data-shift-brand={nextShift.brandId}>
-            <div className="flex flex-col gap-1.5 min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 bg-[#2563eb] text-white text-[11px] font-bold px-2 py-0.5 rounded uppercase">
-                  <Radio className="w-3 h-3" /> {t('nextAssignedShift')}
-                </span>
-                {nextShift.startsIn && (
-                  <span className="text-[12.5px] font-semibold text-[#bfdbfe] flex items-center gap-1 tnum">
-                    <Clock className="w-3.5 h-3.5" /> {nextShift.startsIn}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-3 mt-1">
-                <BrandLogo brandId={nextShift.brandId ?? nextShift.brand} brandName={nextShift.brand} logoUrl={nextShift.brandLogoUrl} size={36} />
-                <div className="min-w-0">
-                  <h2 className="text-[18px] font-bold text-white leading-tight">
-                    {nextShift.brand} · <span className="text-[#93c5fd]">{nextShift.platform}</span>
-                  </h2>
-                  <p className="text-[12px] text-[#bacbdb] flex flex-wrap items-center gap-3 mt-0.5 tnum">
-                    <span className="inline-flex items-center gap-1"><Calendar className="w-3.5 h-3.5" /> {nextShift.time}</span>
-                    <span>{nextShift.role}</span>
-                    <span className="inline-flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /> {nextShift.location ?? '—'}</span>
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
+        <section className="panel x-card" data-testid="member-next-shift-card">
+          <div className="x-head">
+            <h3>{t('nextAssignedShift')}</h3>
+            {nextShift && (
               <button
                 type="button"
+                aria-label="Xem chi tiết ca"
                 data-testid="member-next-shift-details-desktop"
                 disabled={!onOpenNextShift}
                 onClick={onOpenNextShift}
-                className="inline-flex h-9 items-center gap-1.5 rounded-[7px] bg-[#2563eb] px-3.5 text-[12.5px] font-semibold text-white hover:bg-[#1d4ed8]"
+                className="btn small primary"
               >
-                <ArrowRight className="w-3.5 h-3.5" /> {t('viewShiftDetails')}
+                {t('viewShiftDetails')} <ArrowRight aria-hidden="true" />
               </button>
-            </div>
-          </div>
-        ) : (
-          <div className="v40-card p-6 text-center text-[13px] text-[#64748b]">{t('noUpcomingShifts')}</div>
-        )}
-
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-          <div className="xl:col-span-7">
-            <V40Panel title={t('mySchedule')}>
-              <div className="space-y-2">
-                {mySchedule.length > 0 ? mySchedule.slice(0, 6).map((s, i) => <ScheduleItem key={i} {...s} />) : (
-                  <p className="py-4 text-center text-[12.5px] text-[#64748b]">{t('noMemberSchedule')}</p>
-                )}
-              </div>
-            </V40Panel>
-          </div>
-          <div className="xl:col-span-5">
-            <V40Panel title={t('myActions')}>
-              <div className="space-y-2">
-                {myActions === null ? (
-                  <p className="py-4 text-center text-[12.5px] text-[#64748b]">{t('dashboardDataUnavailable')}</p>
-                ) : myActions.length > 0 ? myActions.slice(0, 6).map((a, i) => <ActionCard key={i} {...a} />) : (
-                  <p className="py-4 text-center text-[12.5px] text-[#64748b]">{t('noMemberActions')}</p>
-                )}
-              </div>
-            </V40Panel>
-          </div>
-        </div>
-
-        <V40Panel title={t('openShifts')} rightSlot={<a href="/calendar?tab=open" className="text-[12px] font-semibold text-[#2563eb] hover:underline">{t('viewAll')}</a>}>
-          <div className="space-y-2">
-            {openShifts === null ? (
-              <p className="py-4 text-center text-[12.5px] text-[#64748b]">{t('dashboardDataUnavailable')}</p>
-            ) : openShifts.length > 0 ? openShifts.slice(0, 6).map((s, i) => <OpenShiftItem key={i} {...s} />) : (
-              <p className="py-4 text-center text-[12.5px] text-[#64748b]">{t('noOpenShifts')}</p>
             )}
           </div>
-        </V40Panel>
-
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-          <div className="xl:col-span-6">
-            <V40Panel title={t('myRequests')}>
-              <div className="space-y-2">
-                {myRequests === null ? (
-                  <p className="py-4 text-center text-[12.5px] text-[#64748b]">{t('dashboardDataUnavailable')}</p>
-                ) : myRequests.length > 0 ? myRequests.slice(0, 6).map((r, i) => <RequestItem key={i} {...r} />) : (
-                  <p className="py-4 text-center text-[12.5px] text-[#64748b]">{t('noMemberRequests')}</p>
-                )}
+          <div className="x-body">
+            {nextShift ? (
+              <div className="x-line" style={shiftBrandStyle(nextShift.brandId ?? nextShift.brand, { color: nextShift.brandColor })}>
+                <div className="row">
+                  <BrandLogo brandId={nextShift.brandId ?? nextShift.brand} brandName={nextShift.brand} logoUrl={nextShift.brandLogoUrl} size={32} />
+                  <div>
+                    <b>{nextShift.brand} · {nextShift.platform}</b>
+                    <span className="x-muted">
+                      <Calendar aria-hidden="true" /> {nextShift.time} · {nextShift.role} · <MapPin aria-hidden="true" /> {nextShift.location ?? '—'}
+                    </span>
+                  </div>
+                </div>
+                {nextShift.startsIn && <span className="badge preparing">{nextShift.startsIn}</span>}
               </div>
-            </V40Panel>
+            ) : (
+              <div className="x-empty">{t('noUpcomingShifts')}</div>
+            )}
           </div>
-          <div className="xl:col-span-6">
-            <V40Panel title={t('recentNotifications')} rightSlot={<a href="/notifications" className="text-[12px] font-semibold text-[#2563eb] hover:underline">{t('allNotifications')}</a>}>
-              <div className="space-y-2">
-                {notifications === null ? (
-                  <p className="py-4 text-center text-[12.5px] text-[#64748b]">{t('dashboardDataUnavailable')}</p>
-                ) : notifications.length > 0 ? notifications.slice(0, 6).map((n, i) => <NotificationItem key={i} {...n} />) : (
-                  <p className="py-4 text-center text-[12.5px] text-[#64748b]">{t('noNotifications')}</p>
-                )}
+        </section>
+
+        <div className="x-four">
+          <a href="/calendar?tab=mine" className="panel sd-kpi blue">
+            <div className="sd-kpi-icon blue"><Calendar aria-hidden="true" /></div>
+            <div className="sd-kpi-text"><span>{t('mySchedule')}</span><strong>{mySchedule.length}</strong><small>{t('upcomingShifts')}</small></div>
+          </a>
+          <a href="/calendar?tab=open" className="panel sd-kpi amber">
+            <div className="sd-kpi-icon amber"><Clock aria-hidden="true" /></div>
+            <div className="sd-kpi-text"><span>{t('openShifts')}</span><strong>{openShifts !== null ? openShifts.length : '—'}</strong><small>{t('register')}</small></div>
+          </a>
+          <a href="/swaps" className="panel sd-kpi green">
+            <div className="sd-kpi-icon green"><ArrowLeftRight aria-hidden="true" /></div>
+            <div className="sd-kpi-text"><span>{t('myRequests')}</span><strong>{myRequests !== null ? myRequests.length : '—'}</strong><small>{t('swaps')}</small></div>
+          </a>
+          <a href="/notifications" className="panel sd-kpi red">
+            <div className="sd-kpi-icon red"><Bell aria-hidden="true" /></div>
+            <div className="sd-kpi-text"><span>{t('notifications')}</span><strong>{notifications !== null ? unreadNotifications : '—'}</strong><small>{t('unread')}</small></div>
+          </a>
+        </div>
+
+        <div className="x-zone">
+          <div className="x-split">
+            <section className="panel x-card">
+              <div className="x-head">
+                <h3>{t('mySchedule')}</h3>
+                <a href="/calendar?tab=mine" className="btn small ghost">{t('viewAll')}</a>
               </div>
-            </V40Panel>
+              <div className="x-body">
+                {mySchedule.length > 0 ? mySchedule.slice(0, 6).map((s, i) => (
+                  <button key={i} type="button" className="x-row" style={shiftBrandStyle(s.brandId ?? s.brand, { color: s.brandColor })} onClick={s.onView}>
+                    <BrandLogo brandId={s.brandId ?? s.brand} brandName={s.brand} logoUrl={s.brandLogoUrl} size={20} />
+                    <span>
+                      <b>{s.brand} · {s.platform}</b>
+                      <span className="x-muted">{s.date} · {s.time}</span>
+                    </span>
+                    <span className="badge planned">{s.role}</span>
+                  </button>
+                )) : <div className="x-empty">{t('noMemberSchedule')}</div>}
+              </div>
+            </section>
+
+            <div className="x-right">
+              <section className="panel x-card">
+                <div className="x-head"><h3>{t('myActions')}</h3></div>
+                <div className="x-body">
+                  {myActions === null ? <div className="x-empty">{t('dashboardDataUnavailable')}</div>
+                    : myActions.length > 0 ? myActions.slice(0, 6).map((a, i) => (
+                      <div key={i} className="x-row">
+                        <CheckCircle aria-hidden="true" />
+                        <span><b>{a.title}</b><span className="x-muted">{a.description}</span></span>
+                        <span className="x-muted">{a.time}</span>
+                      </div>
+                    )) : <div className="x-empty">{t('noMemberActions')}</div>}
+                </div>
+              </section>
+
+              <section className="panel x-card">
+                <div className="x-head">
+                  <h3>{t('openShifts')}</h3>
+                  <a href="/calendar?tab=open" className="btn small ghost">{t('viewAll')}</a>
+                </div>
+                <div className="x-body">
+                  {openShifts === null ? <div className="x-empty">{t('dashboardDataUnavailable')}</div>
+                    : openShifts.length > 0 ? openShifts.slice(0, 6).map((s, i) => (
+                      <a key={i} href="/calendar?tab=open" className="x-row" style={shiftBrandStyle(s.brandId ?? s.brand, { color: s.brandColor })}>
+                        <BrandLogo brandId={s.brandId ?? s.brand} brandName={s.brand} logoUrl={s.brandLogoUrl} size={18} />
+                        <span><b>{s.brand}</b><span className="x-muted">{s.time} · {s.platform}</span></span>
+                        <span className="x-tag blue">{s.role}</span>
+                      </a>
+                    )) : <div className="x-empty">{t('noOpenShifts')}</div>}
+                </div>
+              </section>
+            </div>
           </div>
         </div>
 
-        <nav aria-label={t('viewAll')} className="flex flex-wrap gap-4 text-[12.5px]">
-          <a className="inline-flex min-h-9 items-center underline underline-offset-4" href="/calendar">{t('dashboardAllShifts')}</a>
-          <a className="inline-flex min-h-9 items-center underline underline-offset-4" href="/reports">{t('allReports')}</a>
-          <a className="inline-flex min-h-9 items-center underline underline-offset-4" href="/notifications">{t('allNotifications')}</a>
-        </nav>
+        <div className="x-zone">
+          <div className="x-two">
+            <section className="panel x-card">
+              <div className="x-head"><h3>{t('myRequests')}</h3></div>
+              <div className="x-body">
+                {myRequests === null ? <div className="x-empty">{t('dashboardDataUnavailable')}</div>
+                  : myRequests.length > 0 ? myRequests.slice(0, 6).map((r, i) => (
+                    <a key={i} href={r.type === 'swap' ? '/swaps' : '/calendar?tab=open'} className="x-row">
+                      <span><b>{r.title}</b></span>
+                      <span className={`badge ${r.status === 'approved' ? 'done' : r.status === 'rejected' ? 'error' : 'short'}`}>{r.status}</span>
+                    </a>
+                  )) : <div className="x-empty">{t('noMemberRequests')}</div>}
+              </div>
+            </section>
+
+            <section className="panel x-card">
+              <div className="x-head">
+                <h3>{t('recentNotifications')}</h3>
+                <a href="/notifications" className="btn small ghost">{t('allNotifications')}</a>
+              </div>
+              <div className="x-body">
+                {notifications === null ? <div className="x-empty">{t('dashboardDataUnavailable')}</div>
+                  : notifications.length > 0 ? notifications.slice(0, 6).map((n, i) => (
+                    <a key={i} href="/notifications" className="x-row">
+                      <span><b>{n.title}</b><span className="x-muted">{n.time}</span></span>
+                      {n.unread && <i className="unread-dot" />}
+                    </a>
+                  )) : <div className="x-empty">{t('noNotifications')}</div>}
+              </div>
+            </section>
+          </div>
+        </div>
       </div>
-    </>
+    </div>
   )
 }

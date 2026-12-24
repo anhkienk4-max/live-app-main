@@ -427,6 +427,8 @@ export function OperationalFileWorkspace() {
   const listReady = loadedKey===listKey
   const listFailure = listError?.key===listKey ? listError.message : null
   const hasCompleteScope = Boolean(shiftId.trim() || (brandId && platformId && periodDate))
+  const uploadDisabledReason = catalog?.active_route_count === 0 ? t('storageUploadRouteRequired')
+    : !hasCompleteScope ? t('storageUploadScopeRequired') : undefined
   const filtered = listReady?files:[]
   const applySearch = () => {setAppliedSearch(searchDraft.trim());pagination.reset()}
   const resetSearch = () => {setSearchDraft('');setAppliedSearch('');pagination.reset()}
@@ -464,84 +466,102 @@ export function OperationalFileWorkspace() {
   }
   if(currentUser&&!canView)return <p className="p-4 text-sm" role="alert">Bạn không có quyền truy cập kho file.</p>
   return (
-    <div className="min-w-0 space-y-4" data-testid="operational-file-workspace">
-      {/* 1. Header & Provider Connectivity Strip */}
-      <div className="v40-card flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-blue-50 text-[#2563eb] border border-blue-200 shrink-0">
-            <FolderArchive className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-[20px] font-bold tracking-tight text-[#0f172a]">{translate("Kho file vận hành")}</h1>
-            <p className="text-xs text-[#64748b]">{translate("File trên Google Drive/OneDrive · Supabase chỉ lưu metadata. Dành cho Leader/Admin.")}</p>
+    <div className="z long-exempt12" data-testid="operational-file-workspace">
+      <div id="s29-root" className="s29">
+      {/* 1. V40 s29 Header & Actions */}
+      <header className="s29header">
+        <div>
+          <h1 className="flex items-center gap-2">
+            <FolderArchive className="h-5 w-5 text-[#2563eb]" />
+            {translate("Kho file vận hành")}
+          </h1>
+          <div className="s29header-sub">
+            <small>{translate("File trên Google Drive/OneDrive · Supabase chỉ lưu metadata. Dành cho Leader/Admin.")}</small>
           </div>
         </div>
 
-        <Link href="/storage/resources" className="inline-flex min-h-11 items-center rounded-md border px-3 py-2 text-sm">Resource registry</Link>
+        <div className="s29actions">
+          {canExport && catalog?.categories.some(item => item.id === 'system_export') && (
+            <button
+              type="button"
+              onClick={() => setShowExportModal(true)}
+              disabled={catalog?.active_route_count === 0 || Boolean(shiftId.trim()) || Boolean(campaignId) || !brandId || !platformId}
+              className="zb s29btn"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-purple-600" />
+              <span>System Export</span>
+            </button>
+          )}
+          {canWrite && (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowAttachModal(true)}
+                disabled={catalog?.active_route_count === 0 || !hasCompleteScope}
+                className="zb s29btn"
+                title={!hasCompleteScope ? "Chọn đủ Brand, Platform và Ngày trước khi chuẩn bị folder" : "Chuẩn bị folder hoặc gắn file đã upload"}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Chuẩn bị / Gắn link</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowUploadModal(true)}
+                disabled={catalog?.active_route_count === 0 || !hasCompleteScope}
+                className="zb s29btn pri"
+                title={uploadDisabledReason ?? t('storageUploadTitle')}
+              >
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('storageUploadAction')}</span>
+              </button>
+            </>
+          )}
+        </div>
+      </header>
 
-        {/* Provider Connectivity Status Pills & Actions */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Provider Connectivity Status Pills: Distinct status for each provider */}
-          <div
-            className={cn(
-              "flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-              catalog?.provider_availability?.google_drive
-                ? "bg-slate-50 text-slate-800 border-slate-300"
-                : "bg-muted/30 text-muted-foreground border-border"
-            )}
+      <nav className="s29tabs" aria-label="Phân khu kho file">
+        <span className="zb s29btn on">Tệp vận hành</span>
+        <Link href="/storage/resources" className="zb s29btn no-underline">Tài nguyên (Resource registry)</Link>
+        {permission === 'admin' && catalog?.categories.some(item => item.id === 'system_export') && (
+          <Link href="/storage/setup" className="zb s29btn no-underline">
+            Thiết lập Storage Routes
+          </Link>
+        )}
+      </nav>
+
+      <div className="s29strip">
+        <div className="s29line">
+          <span
+            className={cn("s29badge", catalog?.provider_availability?.google_drive ? "good" : "")}
             title={
               catalog?.provider_availability?.google_drive
                 ? "Google Drive: Cấp độ Configured (Credentials đã cấu hình trong biến môi trường. Chưa kết nối/ghi thực tế)."
                 : "Google Drive: Chưa cấu hình thông tin xác thực (cần GOOGLE_DRIVE_*)."
             }
           >
-            <span
-              className={cn(
-                "h-2 w-2 rounded-full",
-                catalog?.provider_availability?.google_drive ? "bg-blue-500" : "bg-slate-400"
-              )}
-            />
-            <HardDrive className={cn("h-3.5 w-3.5", catalog?.provider_availability?.google_drive ? "text-blue-600" : "text-slate-500")} />
-            <span>Google Drive: {catalog?.provider_availability?.google_drive ? "Đã cấu hình credentials" : "Chưa cấu hình"}</span>
-          </div>
-          <div
-            className={cn(
-              "flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-              catalog?.provider_availability?.onedrive
-                ? "bg-slate-50 text-slate-800 border-slate-300"
-                : "bg-muted/30 text-muted-foreground border-border"
-            )}
+            <HardDrive className="h-3 w-3" />
+            Google Drive: {catalog?.provider_availability?.google_drive ? "Đã cấu hình credentials" : "Chưa cấu hình"}
+          </span>
+          <span
+            className={cn("s29badge", catalog?.provider_availability?.onedrive ? "good" : "")}
             title={
               catalog?.provider_availability?.onedrive
                 ? "OneDrive: Cấp độ Configured (Credentials đã cấu hình trong biến môi trường. Chưa kết nối/ghi thực tế)."
                 : "OneDrive: Chưa cấu hình (cần thông tin ONEDRIVE_*)."
             }
           >
-            <span
-              className={cn(
-                "h-2 w-2 rounded-full",
-                catalog?.provider_availability?.onedrive ? "bg-blue-500" : "bg-slate-400"
-              )}
-            />
-            <Cloud className={cn("h-3.5 w-3.5", catalog?.provider_availability?.onedrive ? "text-blue-600" : "text-slate-500")} />
-            <span>OneDrive: {catalog?.provider_availability?.onedrive ? "Đã cấu hình credentials" : "Chưa cấu hình"}</span>
-          </div>
+            <Cloud className="h-3 w-3" />
+            OneDrive: {catalog?.provider_availability?.onedrive ? "Đã cấu hình credentials" : "Chưa cấu hình"}
+          </span>
           {catalog?.active_route_count != null && (
-            <div className={cn("flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium", catalog.active_route_count > 0 ? "bg-slate-50 text-slate-700 border-slate-200" : "bg-amber-50 text-amber-800 border-amber-200")} title="Tổng số Storage Routes kích hoạt trong CSDL toàn hệ thống">
-              <Layers className="h-3.5 w-3.5" />
-              <span>Routes hệ thống: {catalog.active_route_count} route CSDL</span>
-            </div>
+            <span className={cn("s29badge", catalog.active_route_count > 0 ? "" : "warn")} title="Tổng số Storage Routes kích hoạt trong CSDL toàn hệ thống">
+              <Layers className="h-3 w-3" />
+              Routes hệ thống: {catalog.active_route_count} route CSDL
+            </span>
           )}
           {hasCompleteScope ? (
-            <div
-              className={cn(
-                "flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium",
-                folderPath
-                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                  : files[0]?.folder_path
-                    ? "bg-blue-50 text-blue-800 border-blue-200"
-                    : "bg-amber-50 text-amber-800 border-amber-200"
-              )}
+            <span
+              className={cn("s29badge", folderPath ? "good" : files[0]?.folder_path ? "" : "warn")}
               title={
                 folderPath
                   ? "Cấp độ: Verified physical path · Thư mục vật lý đã được xác nhận/tạo qua API metadata của provider."
@@ -550,67 +570,23 @@ export function OperationalFileWorkspace() {
                     : "Cấp độ: Chưa xác thực folder vật lý (Fail-closed). Backend RPC là nguồn quyết định cuối cùng."
               }
             >
-              <FolderTree className="h-3.5 w-3.5" />
-              <span>
-                Route scope: {
-                  folderPath
-                    ? "Đã xác minh folder vật lý"
-                    : files[0]?.folder_path
-                      ? "Metadata CSDL"
-                      : "Chưa xác minh vật lý (Fail-closed)"
-                }
-              </span>
-            </div>
+              <FolderTree className="h-3 w-3" />
+              Route scope: {
+                folderPath
+                  ? "Đã xác minh folder vật lý"
+                  : files[0]?.folder_path
+                    ? "Metadata CSDL"
+                    : "Chưa xác minh vật lý (Fail-closed)"
+              }
+            </span>
           ) : (
-            <div className="flex items-center gap-1.5 rounded-full border bg-muted/30 px-3 py-1 text-xs font-medium text-muted-foreground" title="Cần chọn đủ Brand, Platform và Ngày để xác định route">
-              <FolderTree className="h-3.5 w-3.5" />
-              <span>Route scope: Chưa đủ ngữ cảnh</span>
-            </div>
-          )}
-
-          {canWrite && (
-            <>
-              <button
-                type="button"
-                onClick={() => setShowUploadModal(true)}
-                disabled={catalog?.active_route_count === 0 || !hasCompleteScope}
-                className="rounded-md bg-primary text-primary-foreground px-3 py-1.5 text-xs font-medium shadow-sm hover:bg-primary/90 disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors"
-                title={!hasCompleteScope ? "Chọn đủ Brand, Platform và Ngày trước khi upload" : "Tải file lên hệ thống"}
-              >
-                <Upload className="h-3.5 w-3.5" />
-                <span>Tải file lên</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowAttachModal(true)}
-                disabled={catalog?.active_route_count === 0 || !hasCompleteScope}
-                className="rounded-md border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors"
-                title={!hasCompleteScope ? "Chọn đủ Brand, Platform và Ngày trước khi chuẩn bị folder" : "Chuẩn bị folder hoặc gắn file đã upload"}
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Chuẩn bị / Gắn link</span>
-              </button>
-            </>
-          )}
-
-          {canExport && catalog?.categories.some(item => item.id === 'system_export') && (
-            <button
-              type="button"
-              onClick={() => setShowExportModal(true)}
-              disabled={catalog?.active_route_count === 0 || Boolean(shiftId.trim()) || Boolean(campaignId) || !brandId || !platformId}
-              className="rounded-md border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-purple-600" />
-              <span>System Export</span>
-            </button>
-          )}
-
-          {permission === 'admin' && catalog?.categories.some(item => item.id === 'system_export') && (
-            <Link href="/storage/setup" className="inline-flex min-h-8 items-center rounded-md border px-2.5 py-1 text-xs hover:bg-muted text-muted-foreground hover:text-foreground">
-              {translate("Admin: Kiểm tra và cấu hình Storage Routes")}
-            </Link>
+            <span className="s29badge">
+              <FolderTree className="h-3 w-3" />
+              Route scope: Chưa đủ ngữ cảnh
+            </span>
           )}
         </div>
+        <span>{listReady ? `${total} tệp trong ngữ cảnh` : 'Đang đồng bộ…'}</span>
       </div>
 
       {/* Safety Alerts */}
@@ -1252,21 +1228,21 @@ export function OperationalFileWorkspace() {
 
       {/* Modal B: Upload Modal */}
       {showUploadModal && canWrite && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="storage-upload-title">
           <div className="max-w-lg w-full rounded-2xl border bg-background p-6 shadow-2xl space-y-4 animate-in fade-in-50 zoom-in-95">
             <div className="flex items-center justify-between border-b pb-3">
               <div className="flex items-center gap-2">
                 <Upload className="h-5 w-5 text-primary" />
-                <h3 className="font-bold text-base text-foreground">{translate("Upload file")}</h3>
+                <h3 id="storage-upload-title" className="font-bold text-base text-foreground">{t('storageUploadTitle')}</h3>
               </div>
-              <button type="button" onClick={() => setShowUploadModal(false)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
-                <X className="h-4 w-4" />
+              <button type="button" onClick={() => setShowUploadModal(false)} aria-label={t('close')} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
             {catalog?.active_route_count === 0 ? (
               <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                Chưa có Storage Route đang hoạt động. Không thể thực hiện tải file.
+                {t('storageUploadRouteRequired')}
               </p>
             ) : (
               <div className="space-y-3 text-xs">
@@ -1306,7 +1282,7 @@ export function OperationalFileWorkspace() {
                     onChange={event => setFile(event.target.files?.[0] || null)} />
                   <label htmlFor="operational-file-input" className="cursor-pointer block space-y-1">
                     <Upload className="mx-auto h-7 w-7 text-muted-foreground/60" />
-                    <span className="font-semibold text-primary block">Chọn file từ thiết bị</span>
+                    <span className="font-semibold text-primary block">{t('storageUploadChooseFile')}</span>
                     <span className="text-[11px] text-muted-foreground block">Hỗ trợ MP4, XLSX, CSV, PDF, hình ảnh, tài liệu</span>
                   </label>
                   {file && (
@@ -1331,7 +1307,7 @@ export function OperationalFileWorkspace() {
 
             <div className="flex items-center justify-end gap-2 pt-3 border-t">
               <button type="button" onClick={() => setShowUploadModal(false)} className="rounded-md border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted">
-                Hủy
+                {t('cancel')}
               </button>
               <button
                 type="button"
@@ -1340,7 +1316,7 @@ export function OperationalFileWorkspace() {
                 onClick={() => void upload()}
               >
                 {busy && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
-                <span>{translate("Tải lên ngay")}</span>
+                <span>{t('storageUploadSubmit')}</span>
               </button>
             </div>
           </div>
@@ -1484,6 +1460,7 @@ export function OperationalFileWorkspace() {
           </div>
         </div>
       )}
+      </div>
     </div>
   )
 }

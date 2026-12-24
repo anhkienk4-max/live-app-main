@@ -223,18 +223,22 @@ export function OperationalStorageSetupWorkspace() {
     )
   }
   if(!canManage)return <p className="p-6" role="alert">Bạn không có quyền thiết lập lưu trữ.</p>
-  return <div className="mx-auto max-w-6xl space-y-5" data-testid="storage-setup">
-    <div className="flex items-center gap-3">
-      <FolderCog className="h-8 w-8 text-primary" />
-      <div>
-        <h1 className="text-2xl font-semibold">{translate('Thiết lập Storage — Admin')}</h1>
-        <p className="text-sm text-muted-foreground">{translate('Kiểm tra cấu hình, phân loại có phê duyệt; không tự tạo route hay backfill ca.')}</p>
+  return <div className="z s29 s29setup min-w-0 space-y-4" data-testid="storage-setup">
+    <div className="zhead">
+      <div className="flex items-center gap-3">
+        <FolderCog className="h-6 w-6 text-[#2563eb]" />
+        <div>
+          <h1>{translate('Thiết lập Storage — Admin')}</h1>
+          <p className="text-xs text-[#64748b]">{translate('Kiểm tra cấu hình, phân loại có phê duyệt; không tự tạo route hay backfill ca.')}</p>
+        </div>
+      </div>
+      <div className="zactions">
+        <Link href="/storage" className="zb inline-flex items-center gap-1.5 no-underline">← Kho file</Link>
       </div>
     </div>
-    <Link href="/storage" className="inline-flex min-h-11 items-center text-sm underline">← Kho file</Link>
     {error && <p role="alert" className="rounded-md border border-red-300 p-3 text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="rounded-md border p-3 text-sm">{notice}</p>}
-    <section className="rounded-xl border p-4 space-y-3" aria-label="Storage readiness">
+    <section className="zp space-y-3" aria-label="Storage readiness">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">{translate('Schema & Route Readiness')}</h2>
         <button type="button" className={action} disabled={busy} onClick={() => void refresh()}>
@@ -251,7 +255,7 @@ export function OperationalStorageSetupWorkspace() {
     </section>
     {!data?.schema_ready && <p className="rounded-md border p-3 text-sm"><ShieldAlert className="inline h-4 w-4 mr-2" />Production thiếu prerequisite. Chờ migration được review và áp dụng theo release gate; trang này không chạy migration.</p>}
     {data?.schema_ready && <>
-      <section className="rounded-xl border p-4 space-y-3" aria-label="Brand profile confirmation">
+      <section className="zp space-y-3" aria-label="Brand profile confirmation">
         <h2 className="font-semibold">1. Xác nhận cấu trúc thư mục của brand</h2>
         <p className="text-sm text-muted-foreground">Chỉ chọn profile đã đối chiếu đúng trên Drive; không đổi brand legacy sang canonical chỉ để upload.</p>
         <select className={control} aria-label="Chọn Brand" value={brandId}
@@ -286,7 +290,7 @@ export function OperationalStorageSetupWorkspace() {
         </button>
       </section>
 
-      <section className="rounded-xl border p-4 space-y-3" aria-label="Exact route mapping">
+      <section className="zp space-y-3" aria-label="Exact route mapping">
         <h2 className="font-semibold">2. Đăng ký route Google Drive chính xác</h2>
         <p className="text-sm text-muted-foreground">Không dùng wildcard. Với ASM/Male AI, chọn profile Folder Brand có sẵn, dùng chính Folder ID hiện hữu; không tạo ADA/Brand thứ hai.</p>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -434,7 +438,7 @@ export function OperationalStorageSetupWorkspace() {
         </button>
       </section>
 
-      <section className="rounded-xl border p-4 space-y-3" aria-label="Shift source classification">
+      <section className="zp space-y-3" aria-label="Shift source classification">
         <h2 className="font-semibold">3. Phân loại từng ca cũ</h2>
         <p className="text-sm text-muted-foreground">Không bulk update và không tự gán Internal. Ghi qua RPC với phiên bản ca để bảo toàn audit/lifecycle.</p>
         <div className="flex items-center gap-3 text-sm">

@@ -14,7 +14,6 @@ import { formatCurrency } from '@/lib/utils/currency'
 import { LifecycleActionDialog } from '@/components/ui/lifecycle-action-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Column, DataTable } from '@/components/ui/data-table'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -27,7 +26,6 @@ import { PageLoadError } from '@/components/ui/page-load-error'
 import { withReadDeadline } from '@/lib/services/boundedReadQueue'
 import { operationalReferenceIdentity } from '@/lib/services/operationalReferences'
 import { ScopedResourceLinks } from '@/components/features/storage/ScopedResourceLinks'
-import { V40PageHeader } from '@/components/ui/v40/V40Primitives'
 
 type CampaignForm = { name: string; brand_id: string; start_date: string; end_date: string; type: string; notes: string; campaign_url: string; website_title: string; website_preview_image: string; website_embed_enabled: boolean; platform_source: string; status: CampaignStatus; owner_id: string }
 type ImportRow = CampaignForm & { row: number; errors: string[] }
@@ -227,15 +225,32 @@ export function CampaignList() {
 
   if (loadError || list.error) return <PageLoadError error={loadError || list.error} onRetry={() => { void loadData(); void list.reload() }} />
   if (loading || !referenceKey || loadedReferenceKey !== referenceKey) return <ContentSkeleton />
-  return <>
-    <V40PageHeader
-      title={t('campaigns')}
-      subtitle={t('campaignPreviewHelp')}
-      actions={canManage ? <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => fileRef.current?.click()}><FileSpreadsheet className="mr-2 h-4 w-4" />{t('importExcel')}</Button><input ref={fileRef} className="sr-only" type="file" accept=".xlsx,.xls" onChange={parseImport} /><Button onClick={() => openForm()}><Plus className="mr-2 h-4 w-4" />{t('create')} {t('campaign')}</Button></div> : undefined}
-    />
-    <div className="v40-card p-3">
-      <DataTable data={campaigns} columns={columns} pagination={{ loading: list.refreshing, page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: list.setPage, onPageSizeChange: list.setPageSize }} search={search} onSearch={value => { setSearch(value); list.reset() }} searchPlaceholder={`${t('search')} ${t('campaigns')}`} />
+  return <div className="z long-exempt12">
+    <div className="zhead">
+      <h1>{t('campaigns') || 'Chiến dịch'}</h1>
+      {canManage ? (
+        <div className="zactions">
+          <button type="button" className="zb pri" onClick={() => openForm()}><Plus aria-hidden="true" /> {t('create')} {t('campaign')}</button>
+          <button type="button" className="zb" onClick={() => fileRef.current?.click()}><FileSpreadsheet aria-hidden="true" /> {t('importExcel')}</button>
+          <input ref={fileRef} className="sr-only" type="file" accept=".xlsx,.xls" onChange={parseImport} />
+        </div>
+      ) : null}
     </div>
+    <section className="p33 c34">
+      <div className="ztabs"><button type="button" className="zb on">Danh sách</button></div>
+      <div className="p33-summary c34-summary">
+        <button type="button"><span>Bản nháp</span><strong>{campaigns.filter(c => c.status === 'draft').length}</strong></button>
+        <button type="button"><span>Hoạt động</span><strong>{campaigns.filter(c => c.status === 'active').length}</strong></button>
+        <button type="button"><span>Hoàn thành</span><strong>{campaigns.filter(c => c.status === 'completed').length}</strong></button>
+        <button type="button"><span>Đã hủy</span><strong>{campaigns.filter(c => c.status === 'cancelled').length}</strong></button>
+        <button type="button"><span>Tổng chiến dịch</span><strong>{list.total}</strong></button>
+      </div>
+      <div className="p33-work">
+        <div className="p33-list">
+          <DataTable data={campaigns} columns={columns} pagination={{ loading: list.refreshing, page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: list.setPage, onPageSizeChange: list.setPageSize }} search={search} onSearch={value => { setSearch(value); list.reset() }} searchPlaceholder={`${t('search')} ${t('campaigns')}`} />
+        </div>
+      </div>
+    </section>
 
     <Dialog open={formOpen} onOpenChange={setFormOpen}><DialogContent size="xl" className="overflow-y-auto"><DialogHeader><DialogTitle>{selected ? t('edit') : t('create')} {t('campaign')}</DialogTitle><DialogDescription>{t('campaignPreviewHelp')}</DialogDescription></DialogHeader><form onSubmit={submit} className="space-y-5">
       <div className="grid gap-4 md:grid-cols-2"><Field label={`${t('campaign')} *`} value={form.name} required disabled={Boolean(selected && !canManage)} onChange={value => setForm(current => ({ ...current, name: value }))} /><label className="text-sm font-medium">{t('brand')}<Select disabled={Boolean(selected && !canManage)} value={form.brand_id} onValueChange={value => setForm(current => ({ ...current, brand_id: value }))}><SelectTrigger className="mt-1 w-full"><SelectValue /></SelectTrigger><SelectContent>{brands.map(brand => <SelectItem key={brand.id} value={brand.id}>{brand.name}</SelectItem>)}</SelectContent></Select></label><Field label={t('startDate')} value={form.start_date} required disabled={Boolean(selected && !canManage)} type="date" onChange={value => setForm(current => ({ ...current, start_date: value }))} /><Field label={t('endDate')} value={form.end_date} required disabled={Boolean(selected && !canManage)} type="date" onChange={value => setForm(current => ({ ...current, end_date: value }))} /><Field label={t('type')} value={form.type} onChange={value => setForm(current => ({ ...current, type: value }))} /><Field label={t('platform')} value={form.platform_source} onChange={value => setForm(current => ({ ...current, platform_source: value }))} /><label className="text-sm font-medium">{t('status')}<Select value={form.status} onValueChange={value => setForm(current => ({ ...current, status: value as CampaignStatus }))}><SelectTrigger className="mt-1 w-full"><SelectValue /></SelectTrigger><SelectContent>{(['draft','active','completed','cancelled'] as CampaignStatus[]).map(status => <SelectItem key={status} value={status}>{t(status)}</SelectItem>)}</SelectContent></Select></label><label className="text-sm font-medium">{t('owner')}<Select value={form.owner_id || 'none'} onValueChange={value => setForm(current => ({ ...current, owner_id: value === 'none' ? '' : value }))}><SelectTrigger className="mt-1 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">—</SelectItem>{users.map(user => <SelectItem key={user.id} value={user.id}>{user.full_name}</SelectItem>)}</SelectContent></Select></label>
@@ -255,7 +270,7 @@ export function CampaignList() {
     {detail && <CampaignDetail open campaign={detail} brands={brands} platforms={platforms} shifts={shifts} reports={reports} users={users} canManage={canEdit} canStore={Boolean(currentUser && ['leader', 'admin'].includes(currentUser.system_permission ?? ''))} onOpenChange={open => !open && setDetail(null)} onEdit={() => { openForm(detail); setDetail(null) }} />}
     <Dialog open={importOpen} onOpenChange={setImportOpen}><DialogContent size="xl"><DialogHeader><DialogTitle>{t('importPreview')}</DialogTitle><DialogDescription>{t('correctRows')}</DialogDescription></DialogHeader><div className="max-h-96 overflow-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="p-2">#</th><th className="p-2">{t('campaign')}</th><th className="p-2">{t('brand')}</th><th className="p-2">{t('dateRange')}</th><th className="p-2">{t('status')}</th></tr></thead><tbody>{importRows.map(row => <tr className="border-b align-top" key={row.row}><td className="p-2">{row.row}</td><td className="p-2">{row.name}</td><td className="p-2">{brands.find(brand => brand.id === row.brand_id)?.name || '—'}</td><td className="p-2">{row.start_date} → {row.end_date}</td><td className="p-2">{row.errors.length ? row.errors.map(error => <p className="text-xs text-red-700" key={error}>{error}</p>) : <Badge className="bg-green-100 text-green-800">{t('confirmed')}</Badge>}</td></tr>)}</tbody></table></div><DialogFooter><Button variant="outline" onClick={() => setImportOpen(false)}>{t('cancel')}</Button><Button onClick={confirmImport} disabled={!importRows.length || importRows.some(row => row.errors.length > 0)}>{t('confirmImport')} ({importRows.length})</Button></DialogFooter></DialogContent></Dialog>
     <LifecycleActionDialog open={Boolean(deleteId)} onOpenChange={open => { if (!open) { setDeleteId(null); setDeleteImpact(null) } }} title="Archive campaign" impact={deleteImpact} confirmText="Archive" onConfirm={archive} />
-  </>
+  </div>
 }
 
 function CampaignDetail({ open, onOpenChange, campaign, brands, platforms, shifts, reports, users, canManage, canStore, onEdit }: { open: boolean; onOpenChange: (open: boolean) => void; campaign: Campaign; brands: Brand[]; platforms: Platform[]; shifts: Shift[]; reports: Report[]; users: User[]; canManage: boolean; canStore: boolean; onEdit: () => void }) {
@@ -334,7 +349,7 @@ function CampaignUrlPreview({ url, title, previewImage, embedEnabled = false }: 
 }
 
 function Field({ label, value, onChange, required = false, type = 'text', disabled = false }: { label: string; value: string; onChange: (value: string) => void; required?: boolean; type?: string; disabled?: boolean }) { return <label className="text-sm font-medium">{label}<Input className="mt-1" value={value} required={required} disabled={disabled} type={type} onChange={event => onChange(event.target.value)} /></label> }
-function Section({ title, children }: { title: string; children: React.ReactNode }) { return <Card><CardContent className="pt-5"><h3 className="mb-2 font-semibold">{title}</h3>{children}</CardContent></Card> }
+function Section({ title, children }: { title: string; children: React.ReactNode }) { return <section className="zp"><div className="pt-5"><h3 className="mb-2 font-semibold">{title}</h3>{children}</div></section> }
 function normalizeDate(value: unknown) { if (value instanceof Date) return value.toISOString().slice(0, 10); if (typeof value === 'number') { const parsed = XLSX.SSF.parse_date_code(value); return parsed ? `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}` : '' } return String(value || '').trim() }
 function safeWebUrl(value: string): string | null { try { const parsed = new URL(value); return ['http:', 'https:'].includes(parsed.protocol) ? parsed.toString() : null } catch { return null } }
 function safeDomain(value: string): string { try { return new URL(value).hostname } catch { return '' } }

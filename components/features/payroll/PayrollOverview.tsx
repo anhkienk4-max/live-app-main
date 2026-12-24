@@ -14,10 +14,8 @@ import {
   Calendar,
   Info,
 } from 'lucide-react'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { formatCurrency } from '@/lib/utils/currency'
-import { V40KpiCard, V40Panel } from '@/components/ui/v40/V40Primitives'
 import type { PayrollPeriod, PayrollLine, PayrollAdjustment } from '@/lib/services/workforceService'
 
 interface PayrollOverviewProps {
@@ -66,16 +64,16 @@ export function PayrollOverview({ period, lines, compensationAdjustments = [], l
     return (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[1, 2, 3, 4].map((i) => (
-          <Card key={i} className="animate-pulse border-slate-200 bg-white">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
+          <section key={i} className="zp animate-pulse border-slate-200 bg-white">
+            <div className="flex flex-row items-center justify-between pb-2">
               <div className="h-4 w-24 rounded bg-slate-200" />
               <div className="h-6 w-6 rounded-full bg-slate-200" />
-            </CardHeader>
-            <CardContent>
+            </div>
+            <div>
               <div className="h-8 w-32 rounded bg-slate-200" />
               <div className="mt-2 h-3 w-40 rounded bg-slate-200" />
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         ))}
       </div>
     )
@@ -83,7 +81,7 @@ export function PayrollOverview({ period, lines, compensationAdjustments = [], l
 
   if (!period) {
     return (
-      <Card className="border-dashed border-slate-300 bg-slate-50/50 p-8 text-center">
+      <section className="zp border-dashed border-slate-300 bg-slate-50/50 p-8 text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-600">
           <Calendar className="h-6 w-6" />
         </div>
@@ -91,7 +89,7 @@ export function PayrollOverview({ period, lines, compensationAdjustments = [], l
         <p className="mt-1 text-sm text-slate-500">
           Vui lòng chọn một chu kỳ lương từ danh sách bên dưới hoặc tạo chu kỳ mới để quản lý.
         </p>
-      </Card>
+      </section>
     )
   }
 
@@ -187,47 +185,35 @@ export function PayrollOverview({ period, lines, compensationAdjustments = [], l
       </div>
 
       {/* V40 KPI Cards */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <V40KpiCard item={{
-          id: 'hours',
-          label: 'Thời lượng tính lương',
-          value: `${totals.hours}h ${totals.minutes}p ${totals.seconds}s`,
-          caption: `${activeLines.length} phân đoạn ca đã đối soát (${totals.totalSeconds.toLocaleString()} giây)`,
-          icon: <Clock className="h-4 w-4" />,
-          iconTone: 'blue',
-        }} />
-        <V40KpiCard item={{
-          id: 'gross',
-          label: 'Tổng lương gộp',
-          value: formatCurrency(totals.totalGross),
-          caption: 'Đơn giá theo giờ + hệ số tăng ca được duyệt',
-          icon: <DollarSign className="h-4 w-4" />,
-          iconTone: 'purple',
-        }} />
-        <V40KpiCard item={{
-          id: 'adj',
-          label: 'Điều chỉnh có lý do',
-          value: `${totals.totalAdjustment > 0 ? '+' : ''}${formatCurrency(totals.totalAdjustment)}`,
-          caption: 'Kèm lý do giải trình & phê duyệt độc lập',
-          icon: <SlidersHorizontal className="h-4 w-4" />,
-          iconTone: 'amber',
-        }} />
-        <V40KpiCard item={{
-          id: 'net',
-          label: 'Tổng thực lĩnh (Net)',
-          value: formatCurrency(totals.totalNet),
-          caption: 'Lương gộp + Điều chỉnh sau thẩm định',
-          icon: <Banknote className="h-4 w-4" />,
-          iconTone: 'green',
-        }} />
+      <div className="p27kpis grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="p27kpi">
+          <div className="flex items-center justify-between"><span>Thời lượng tính lương</span><Clock className="h-4 w-4 text-blue-600" /></div>
+          <b>{`${totals.hours}h ${totals.minutes}p ${totals.seconds}s`}</b>
+          <small>{`${activeLines.length} phân đoạn ca đã đối soát (${totals.totalSeconds.toLocaleString()} giây)`}</small>
+        </div>
+        <div className="p27kpi">
+          <div className="flex items-center justify-between"><span>Tổng lương gộp</span><DollarSign className="h-4 w-4 text-purple-600" /></div>
+          <b>{formatCurrency(totals.totalGross)}</b>
+          <small>Đơn giá theo giờ + hệ số tăng ca được duyệt</small>
+        </div>
+        <div className="p27kpi">
+          <div className="flex items-center justify-between"><span>Điều chỉnh có lý do</span><SlidersHorizontal className="h-4 w-4 text-amber-600" /></div>
+          <b>{`${totals.totalAdjustment > 0 ? '+' : ''}${formatCurrency(totals.totalAdjustment)}`}</b>
+          <small>Kèm lý do giải trình & phê duyệt độc lập</small>
+        </div>
+        <div className="p27kpi green">
+          <div className="flex items-center justify-between"><span>Tổng thực lĩnh (Net)</span><Banknote className="h-4 w-4 text-emerald-600" /></div>
+          <b>{formatCurrency(totals.totalNet)}</b>
+          <small>Lương gộp + Điều chỉnh sau thẩm định</small>
+        </div>
       </div>
 
       {activeLines.length > 0 && (
-        <V40Panel
-          data-testid="payroll-v40-role-breakdown"
-          title="Cơ cấu chi phí theo vai trò vận hành"
-          subtitle="Tổng hợp theo dòng lương hợp lệ (chưa voided) trong chu kỳ đang chọn"
-        >
+        <section className="zp space-y-3" data-testid="payroll-v40-role-breakdown">
+          <div>
+            <h3 className="text-sm font-semibold">Cơ cấu chi phí theo vai trò vận hành</h3>
+            <p className="text-xs text-[#64748b]">Tổng hợp theo dòng lương hợp lệ (chưa voided) trong chu kỳ đang chọn</p>
+          </div>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             {([
               { role: 'host', label: 'Host Livestream' },
@@ -252,7 +238,7 @@ export function PayrollOverview({ period, lines, compensationAdjustments = [], l
               )
             })}
           </div>
-        </V40Panel>
+        </section>
       )}
 
       {/* Warnings & Notices */}

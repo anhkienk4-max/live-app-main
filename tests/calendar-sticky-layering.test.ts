@@ -8,7 +8,7 @@ test('calendar command toolbar stays above an isolated week card with an opaque 
 
   assert.match(calendar, /sticky top-0 z-40 flex flex-col bg-background pb-2/)
   assert.match(calendar, /md:sticky md:top-0 md:z-40/)
-  assert.match(calendar, /Card className="min-w-0 isolate overflow-hidden/)
+  assert.match(calendar, /(?:Card|section) className="(?:zp )?min-w-0 isolate overflow-hidden/)
   assert.match(week, /sticky top-0 z-30 bg-background flex flex-col/)
   assert.match(week, /isToday \? "border-primary\/40" : "border-border"/)
   assert.doesNotMatch(week, /sticky top-0 z-30 bg-background flex flex-col[^\n]*bg-primary\/\[0\.04\]/)

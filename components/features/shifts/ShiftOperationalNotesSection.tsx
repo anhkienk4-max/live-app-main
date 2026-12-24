@@ -14,7 +14,6 @@ import { createShiftNoteRequestGuard } from '@/lib/utils/shiftNoteRequestGuard'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/components/ui/toast'
 import { format } from 'date-fns'
@@ -874,9 +873,9 @@ function ShiftOperationalNotesEditor({
       ) : (
         <>
           {canAddNote ? (
-            <Card className="border border-slate-200 shadow-xs">
-          <CardHeader className="p-3 pb-2">
-            <CardTitle className="text-sm font-semibold flex items-center justify-between">
+            <section className="zp border border-slate-200 shadow-xs">
+          <div className="p-3 pb-2">
+            <h3 className="text-sm font-semibold flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <MessageSquarePlus className="h-4 w-4 text-primary" />
                 {editingNoteId
@@ -908,9 +907,9 @@ function ShiftOperationalNotesEditor({
                   {isVi ? 'Gắn với ca trực' : 'Attached to shift'} #{shift.id}
                 </span>
               </div>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-3 pt-0 space-y-3">
+            </h3>
+          </div>
+          <div className="p-3 pt-0 space-y-3">
             {/* Quick templates chips */}
             <div>
               <p className="text-xs font-medium text-muted-foreground mb-1.5">
@@ -1060,8 +1059,8 @@ function ShiftOperationalNotesEditor({
                 </Button>
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       ) : (
         <div className="rounded-lg border border-slate-200 bg-muted/30 p-3 text-xs text-muted-foreground">
           {isVi

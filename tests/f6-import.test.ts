@@ -161,7 +161,7 @@ test('F6 retains native tab semantics, filter pressed state, and live completion
   assert.match(history, /<TabsList>/)
   assert.match(history, /<TabsTrigger value="imports">/)
   assert.match(panel, /aria-pressed=\{previewFilter === filter\}/)
-  assert.match(panel, /<Card data-testid="schedule-import-result" role="status" aria-live="polite"/)
+  assert.match(panel, /data-testid="schedule-import-result" role="status" aria-live="polite"/)
   assert.match(panel, /completedImportRef\.current\?\.focus\(\)/)
   assert.match(panel, /ref=\{completedImportRef\} tabIndex=\{-1\}/)
   assert.match(panel, /role="status" aria-live="polite" data-testid="schedule-import-processing"/)

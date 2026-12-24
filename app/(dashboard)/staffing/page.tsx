@@ -4,8 +4,6 @@ import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { Users, UserCheck, FileSpreadsheet, Layers } from 'lucide-react'
-import { PageShell, PageHeader, PageHeaderContent } from '@/components/ui/archetypes'
-import { buttonVariants } from '@/components/ui/button'
 import { StaffingWorkspace } from '@/components/features/calendar/StaffingWorkspace'
 import { ShiftRegistrationBoard } from '@/components/features/calendar/ShiftRegistrationBoard'
 import { RegistrationReviewWorkspace } from '@/components/features/registration'
@@ -41,34 +39,30 @@ function StaffingContent() {
   }
 
   return (
-    <PageShell archetype="schedule" className="p-4 md:p-6 space-y-6" data-testid="staffing-page">
-      <PageHeader>
-        <PageHeaderContent>
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h1 className="text-2xl font-semibold">{t('staffing')}</h1>
-              <p className="text-sm text-muted-foreground">{translate('Manage shift requirements, gaps, and assignments.')}</p>
-            </div>
-            {canReview && (
-              <Link href="/resources" data-testid="staffing-studio-coordinator-link" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-                <Layers className="mr-1.5 h-3.5 w-3.5" />
-                {t('studioCoordinator')}
-              </Link>
-            )}
+    <div className="ops12 root16" data-testid="staffing-page">
+      <div className="heading">
+        <div>
+          <h1>{t('staffing')}</h1>
+          <p id="subtitle">{translate('Manage shift requirements, gaps, and assignments.')} · Asia/Ho_Chi_Minh (ICT)</p>
+        </div>
+        <div className="row">
+          {canReview && (
+            <Link href="/resources" data-testid="staffing-studio-coordinator-link" className="btn small">
+              <Layers aria-hidden="true" />
+              {t('studioCoordinator')}
+            </Link>
+          )}
+        </div>
+      </div>
 
-            {/* TAB SELECTOR */}
-            {canReview && (
-              <div className={`grid w-full min-w-0 grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs sm:w-auto ${canImportAttendance ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+      {canReview && (
+        <div className={`tabs grid grid-cols-2 sm:flex w-full min-w-0 ${canImportAttendance ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`} role="tablist">
                 <button
                   type="button"
                   data-testid="staffing-tab-staffing"
                   aria-pressed={activeTab === 'staffing'}
                   onClick={() => handleTabChange('staffing')}
-                  className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-md px-3 py-2 font-medium transition-colors duration-[160ms] motion-reduce:transition-none ${
-                    activeTab === 'staffing'
-                      ? 'bg-white text-slate-900 shadow-2xs font-semibold'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  className="tab" role="tab"
                 >
                   <Users className="h-3.5 w-3.5" />
                   <span className="min-w-0 text-center leading-tight">Định biên ca trực (Staffing)</span>
@@ -78,11 +72,7 @@ function StaffingContent() {
                   data-testid="staffing-tab-registration"
                   aria-pressed={activeTab === 'registration'}
                   onClick={() => handleTabChange('registration')}
-                  className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-md px-3 py-2 font-medium transition-colors duration-[160ms] motion-reduce:transition-none ${
-                    activeTab === 'registration'
-                      ? 'bg-blue-600 text-white shadow-2xs font-semibold'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  className="tab" role="tab"
                 >
                   <UserCheck className="h-3.5 w-3.5" />
                   <span className="min-w-0 text-center leading-tight">Xét duyệt đăng ký (Registration)</span>
@@ -101,11 +91,8 @@ function StaffingContent() {
                   <FileSpreadsheet className="h-3.5 w-3.5" />
                   <span className="min-w-0 text-center leading-tight">Nhập chấm công (Attendance)</span>
                 </button>}
-              </div>
-            )}
-          </div>
-        </PageHeaderContent>
-      </PageHeader>
+        </div>
+      )}
 
       {activeTab === 'registration' ? (
         <RegistrationReviewWorkspace />
@@ -114,7 +101,7 @@ function StaffingContent() {
       ) : (
         canReview ? <StaffingWorkspace /> : <ShiftRegistrationBoard mode="open" />
       )}
-    </PageShell>
+        </div>
   )
 }
 

@@ -2,21 +2,16 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { Bell, Briefcase, CalendarDays, Camera, Mail, Phone, ShieldCheck, Trash2, User as UserIcon, X, Settings } from 'lucide-react'
+import { Bell, CalendarDays, Camera, Check, ChevronRight, Mail, ShieldCheck, Trash2, User as UserIcon, X, Settings } from 'lucide-react'
 import { userService, shiftService } from '@/lib/services/dataService'
 import { notificationService } from '@/lib/services/notificationService'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { hasPermission, resolveSystemPermission } from '@/lib/permissions'
 import { useTranslation } from '@/lib/i18n'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/toast'
 import { getAuthMode } from '@/lib/auth/authMode'
 import { removeProfileAvatar, uploadProfileAvatar } from '@/lib/services/profileAvatarStorageService'
 import { PwaInstallControl } from '@/components/pwa/PwaInstallControl'
-import { V40PageHeader, V40UnderlineTabs, V40KpiCard, V40Panel } from '@/components/ui/v40/V40Primitives'
 import type { Shift } from '@/lib/types/database.types'
 import { getCurrentBusinessDate } from '@/lib/utils/shiftUtils'
 
@@ -66,25 +61,23 @@ export default function ProfilePage() {
 
   if (loading || !currentUser) {
     return (
-      <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 animate-pulse" data-testid="profile-loading-shell">
-        <div className="flex items-center gap-4">
-          <div className="h-16 w-16 rounded-full bg-slate-200" />
-          <div className="space-y-2">
-            <div className="h-6 w-40 rounded bg-slate-200" />
-            <div className="h-4 w-60 rounded bg-slate-100" />
-          </div>
+      <div className="account-page av5-page animate-pulse" data-testid="profile-loading-shell">
+        <div className="av5-profile-hero" style={{ minHeight: 140 }} />
+        <div className="av5-kpis">
+          <div className="av5-stat" style={{ minHeight: 84 }} />
+          <div className="av5-stat" style={{ minHeight: 84 }} />
+          <div className="av5-stat" style={{ minHeight: 84 }} />
+          <div className="av5-stat" style={{ minHeight: 84 }} />
         </div>
-        <div className="h-72 rounded-lg border border-slate-200 bg-white p-6" />
       </div>
     )
   }
 
   const canEdit = hasPermission(currentUser, 'profile.edit_own')
-  const initials = currentUser.full_name.split(' ').filter(Boolean).map(part => part[0]).join('').slice(0, 2).toUpperCase()
+  const initials = currentUser.full_name.split(' ').filter(Boolean).map(part => part[0]).join('').slice(0, 2).toUpperCase() || 'AD'
   const displayedAvatar = avatarPreview || (!removeAvatar ? currentUser.avatar_url : undefined)
   const avatarDirty = Boolean(avatarFile || removeAvatar)
 
-  // Real profile completeness calculation
   const checks = [
     { label: t('fullName'), done: Boolean(form.full_name.trim()) },
     { label: t('email'), done: Boolean(currentUser.email) },
@@ -104,7 +97,7 @@ export default function ProfilePage() {
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
-  const selectAvatar = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarSelected = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (!file) return
     if (!acceptedAvatarTypes.has(file.type)) {
@@ -190,226 +183,293 @@ export default function ProfilePage() {
   const authProviderLabel = currentUser.auth_provider === 'google' ? 'Google' : 'Email'
   const permRole = resolveSystemPermission(currentUser)
 
+  const profileTabs = [
+    { id: 'overview', label: 'Tổng quan' },
+    { id: 'personal', label: 'Thông tin cá nhân' },
+    { id: 'jobs', label: 'Công việc' },
+    { id: 'hours', label: 'Chấm công' },
+    { id: 'ability', label: 'Năng lực' },
+    { id: 'permissions', label: 'Tài khoản & quyền' },
+    { id: 'preferences', label: 'Tùy chọn' },
+  ]
+
   return (
-    <div className="min-w-0 space-y-3 pb-8" data-testid="profile-page">
-      <V40PageHeader
-        title={t('profile')}
-        subtitle={t('accountDetails')}
-        actions={
-          <>
-            <Link href="/settings" className="inline-flex h-9 items-center gap-1.5 rounded-[7px] border border-[#d6e0ec] bg-white px-3 text-[12.5px] font-semibold text-[#0f172a] hover:border-[#93c5fd]">
-              <Settings className="h-3.5 w-3.5" /> {t('settings')}
-            </Link>
-            <Link href="/calendar" className="inline-flex h-9 items-center gap-1.5 rounded-[7px] border border-[#d6e0ec] bg-white px-3 text-[12.5px] font-semibold text-[#0f172a] hover:border-[#93c5fd]">
-              <CalendarDays className="h-3.5 w-3.5" /> Về Lịch
-            </Link>
-          </>
-        }
-        v26Ribbon={
-          <>
-            <div className="flex flex-wrap items-center gap-3 text-[12.5px]">
-              <span className="rounded bg-[#eff6ff] px-2 py-0.5 text-[11px] font-bold text-[#1d4ed8]">V26</span>
-              <Link href="/my-payslip" className="font-medium text-[#334155] hover:text-[#1d4ed8]">Tải & Thu nhập</Link>
-              <Link href="/workforce" className="font-medium text-[#334155] hover:text-[#1d4ed8]">Năng lực & Hiệu suất</Link>
-              <Link href="/calendar?tab=mine" className="font-medium text-[#334155] hover:text-[#1d4ed8]">Lịch trình của tôi</Link>
-            </div>
-            <span className="text-[12px] text-[#64748b] capitalize">{permRole}</span>
-          </>
-        }
-      />
-
-      {/* Navy V40 Profile Hero Banner */}
-      <section className="rounded-[9px] bg-[#102a43] p-5 text-white border border-[#2a435a]">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4 min-w-0">
-            <Avatar className="h-16 w-16 border-2 border-white/25 bg-[#eaf1f9] text-[#102a43]">
-              <AvatarImage src={displayedAvatar} />
-              <AvatarFallback className="text-lg font-bold">{initials}</AvatarFallback>
-            </Avatar>
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded bg-white/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide">{permRole}</span>
-                <span className="rounded bg-[#ecfdf5] px-2 py-0.5 text-[11px] font-semibold text-[#047857]">{accountStatusLabel}</span>
-              </div>
-              <h2 className="truncate text-[20px] font-bold">{currentUser.full_name}</h2>
-              <p className="truncate text-[12.5px] text-[#bacbdb]">
-                {currentUser.email}{currentUser.department ? ` · ${currentUser.department}` : ''}
-              </p>
-              <div className="flex flex-wrap gap-1.5 pt-0.5">
-                {currentUser.operational_roles?.map(r => (
-                  <span key={r} className="rounded border border-white/20 bg-white/10 px-2 py-0.5 text-[11px] font-medium">{t(r)}</span>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2 min-w-[230px]">
-            <div className="flex items-center justify-between text-[12.5px]">
-              <span className="text-[#dce8f3]">Hoàn thiện hồ sơ</span>
-              <strong className="text-[16px] tnum">{completenessPct}%</strong>
-            </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-white/15">
-              <div className="h-full rounded-full bg-[#3b82f6]" style={{ width: `${completenessPct}%` }} />
-            </div>
-            <div className="text-[11px] text-[#bacbdb]">
-              {doneCount}/{checks.length} mục {missingLabels.length ? `· Còn thiếu ${missingLabels.join(', ')}` : '· Đã bổ sung đủ'}
-            </div>
-          </div>
-
-          <div>
-            <Button type="button" onClick={() => setActiveTab('personal')} disabled={!canEdit} className="bg-[#2563eb] text-white hover:bg-[#1d4ed8]">
-              <UserIcon className="mr-1.5 h-4 w-4" /> Chỉnh sửa hồ sơ
-            </Button>
-          </div>
+    <div data-testid="profile-page">
+      <div className="heading">
+        <div>
+          <h1>{t('profile')}</h1>
+          <p id="subtitle">{t('accountDetails')}</p>
         </div>
-      </section>
-
-      <V40UnderlineTabs
-        testIdPrefix="profile-tab"
-        activeId={activeTab}
-        onSelect={setActiveTab}
-        tabs={[
-          { id: 'overview', label: 'Tổng quan' },
-          { id: 'personal', label: 'Thông tin cá nhân' },
-          { id: 'jobs', label: 'Công việc', count: myShifts.length },
-          { id: 'hours', label: 'Chấm công' },
-          { id: 'ability', label: 'Năng lực' },
-          { id: 'permissions', label: 'Tài khoản & quyền' },
-          { id: 'preferences', label: 'Tùy chọn' },
-        ]}
-      />
-
-      {activeTab === 'overview' && (
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <V40KpiCard item={{ id: 'assigned', label: 'Ca sắp tới', value: myShifts.length, caption: 'Trong lịch trình của bạn', icon: <CalendarDays className="h-4 w-4" />, iconTone: 'blue', href: '/calendar?tab=mine' }} />
-            <V40KpiCard item={{ id: 'roles', label: 'Vai trò vận hành', value: currentUser.operational_roles?.length ?? 0, caption: 'Phạm vi chuyên môn', icon: <ShieldCheck className="h-4 w-4" />, iconTone: 'purple' }} />
-            <V40KpiCard item={{ id: 'unread', label: 'Thông báo chưa đọc', value: unreadCount !== null ? unreadCount : '—', caption: 'Hộp thư tài khoản', icon: <Bell className="h-4 w-4" />, iconTone: 'amber', href: '/notifications' }} />
-            <V40KpiCard item={{ id: 'status', label: 'Xác thực email', value: currentUser.email_verified ? 'Đã xác minh' : 'Chưa', caption: authProviderLabel, icon: <Mail className="h-4 w-4" />, iconTone: 'green' }} />
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            <V40Panel title={t('profileInformation')} rightSlot={<Button size="sm" variant="outline" onClick={() => setActiveTab('personal')}>Chỉnh sửa</Button>}>
-              <dl className="divide-y divide-[#f1f5f9] text-[13px]">
-                <div className="flex justify-between py-2"><dt className="text-[#64748b]">{t('fullName')}</dt><dd className="font-semibold">{currentUser.full_name}</dd></div>
-                <div className="flex justify-between py-2"><dt className="text-[#64748b]">{t('email')}</dt><dd className="font-semibold">{currentUser.email}</dd></div>
-                <div className="flex justify-between py-2"><dt className="text-[#64748b]">{t('phone')}</dt><dd className="font-semibold">{currentUser.phone || 'Chưa bổ sung'}</dd></div>
-                <div className="flex justify-between py-2"><dt className="text-[#64748b]">{t('department')}</dt><dd className="font-semibold">{currentUser.department || 'Chưa bổ sung'}</dd></div>
-              </dl>
-            </V40Panel>
-
-            <V40Panel title={t('accountStatusLabel')}>
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                <ProfileInfo icon={<ShieldCheck className="h-4 w-4" />} label={t('accountStatusLabel')} value={accountStatusLabel} />
-                <ProfileInfo icon={<CalendarDays className="h-4 w-4" />} label={t('memberSinceLabel')} value={joinedDateLabel} />
-                <ProfileInfo icon={<Mail className="h-4 w-4" />} label={t('emailVerificationLabel')} value={currentUser.email_verified ? t('emailVerifiedStatus') : t('emailNotVerifiedStatus')} />
-                <ProfileInfo icon={<UserIcon className="h-4 w-4" />} label={t('authenticationProviderLabel')} value={authProviderLabel} />
-              </div>
-            </V40Panel>
-          </div>
+        <div className="row">
+          <Link href="/settings" className="btn small"><Settings aria-hidden="true" /> {t('settings')}</Link>
+          <Link href="/calendar" className="btn small"><CalendarDays aria-hidden="true" /> Về Lịch</Link>
         </div>
-      )}
+      </div>
 
-      {activeTab === 'personal' && (
-        <form onSubmit={save}>
-          <div className="grid gap-4 lg:grid-cols-3">
-            <V40Panel title="Ảnh đại diện">
-              <div className="flex flex-col items-center gap-3">
-                <Avatar className="h-24 w-24"><AvatarImage src={displayedAvatar} /><AvatarFallback>{initials}</AvatarFallback></Avatar>
-                <input ref={fileInputRef} className="sr-only" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" onChange={selectAvatar} />
-                <Button className="w-full" type="button" variant="outline" disabled={!canEdit || saving} onClick={() => fileInputRef.current?.click()}><Camera className="mr-2 h-4 w-4" />{t('changeAvatar')}</Button>
-                {(displayedAvatar || avatarDirty) && <Button className="w-full" type="button" variant="outline" disabled={!canEdit || saving} onClick={() => { revokePreview(); setAvatarPreview(null); setAvatarFile(null); setRemoveAvatar(true) }}><Trash2 className="mr-2 h-4 w-4" />{t('removeAvatar')}</Button>}
-                {avatarDirty && <Button className="w-full" type="button" variant="ghost" disabled={saving} onClick={cancelAvatarChange}><X className="mr-2 h-4 w-4" />{t('cancelAvatarChange')}</Button>}
-                <p className="text-center text-xs text-muted-foreground">{t('avatarRequirements')}</p>
+      <div className="account-page av5-page">
+        <section className="av5-profile-hero">
+          <div className="av5-id">
+            {displayedAvatar ? (
+              <img className="av5-avatar large" src={displayedAvatar} alt={currentUser.full_name} />
+            ) : (
+              <span className="av5-avatar large">{initials}</span>
+            )}
+            <div className="av5-id-text">
+              <div className="av5-roleline">
+                <span className="badge planned capitalize">{permRole}</span>
+                <span className={`badge ${accountStatus === 'active' ? 'done' : 'short'}`}>{accountStatusLabel}</span>
               </div>
-            </V40Panel>
-
-            <V40Panel title={t('profileInformation')} subtitle={t('accountDetails')} className="lg:col-span-2">
-              <div className="space-y-4">
-                <div className="grid gap-4 md:grid-cols-2">
-                  <Field required icon={<UserIcon className="h-4 w-4" />} label={t('fullName')} value={form.full_name} disabled={!canEdit} onChange={value => setForm(current => ({ ...current, full_name: value }))} />
-                  <div><Field icon={<Mail className="h-4 w-4" />} label={t('email')} value={currentUser.email} disabled /><p className="mt-1 text-xs text-muted-foreground">{t('emailReadOnlyHelp')}</p></div>
-                  <Field icon={<Phone className="h-4 w-4" />} label={t('phone')} value={form.phone} disabled={!canEdit} onChange={value => setForm(current => ({ ...current, phone: value }))} />
-                  <Field icon={<Briefcase className="h-4 w-4" />} label={t('department')} value={form.department} disabled={!canEdit} onChange={value => setForm(current => ({ ...current, department: value }))} />
+              <h2>{currentUser.full_name}</h2>
+              <p>{currentUser.email} <span>·</span> {currentUser.department || 'Chưa có bộ phận'}</p>
+              {currentUser.operational_roles && currentUser.operational_roles.length > 0 && (
+                <div className="av5-hero-roles">
+                  {currentUser.operational_roles.map(r => <span key={r}>{t(r)}</span>)}
                 </div>
-                <div className="flex justify-end"><Button type="submit" disabled={!canEdit || saving}>{saving ? t('loading') : t('save')}</Button></div>
-              </div>
-            </V40Panel>
+              )}
+            </div>
           </div>
-        </form>
-      )}
 
-      {(activeTab === 'jobs' || activeTab === 'hours') && (
-        <V40Panel title={activeTab === 'jobs' ? 'Ca làm việc được phân công' : 'Chấm công & Giờ làm'} rightSlot={<Link href={activeTab === 'jobs' ? '/calendar?tab=mine' : '/calendar?tab=attendance'} className="text-[12px] font-semibold text-[#2563eb] hover:underline">Mở bảng đầy đủ →</Link>}>
-          {myShifts.length === 0 ? (
-            <p className="py-6 text-center text-[13px] text-[#64748b]">Chưa có ca sắp tới trong lịch trình của bạn.</p>
-          ) : (
-            <div className="divide-y divide-[#f1f5f9]">
-              {myShifts.slice(0, 12).map(s => (
-                <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[13px]">
-                  <div>
-                    <div className="font-semibold text-[#0f172a]">{s.title}</div>
-                    <div className="text-[12px] text-[#64748b] tnum">{s.date} · {s.start_time.slice(0, 5)}–{s.end_time.slice(0, 5)}</div>
+          <div className="av5-completion">
+            <div>
+              <span>Hoàn thiện hồ sơ</span>
+              <strong>{completenessPct}%</strong>
+            </div>
+            <div className="av5-progress"><i style={{ width: `${completenessPct}%` }} /></div>
+            <small>{doneCount}/{checks.length} mục · {missingLabels.length > 0 ? `Còn thiếu ${missingLabels.join(', ')}` : 'Đã bổ sung đủ'}</small>
+          </div>
+
+          <div className="av5-hero-action">
+            <button type="button" className="btn primary" disabled={!canEdit} onClick={() => setActiveTab('personal')}>
+              <UserIcon aria-hidden="true" /> Chỉnh sửa hồ sơ
+            </button>
+          </div>
+        </section>
+
+        <nav className="av5-profile-tabs" aria-label="Các mục hồ sơ">
+          {profileTabs.map(tab => (
+            <button
+              key={tab.id}
+              type="button"
+              className={activeTab === tab.id ? 'active' : ''}
+              aria-current={activeTab === tab.id ? 'page' : 'false'}
+              onClick={() => setActiveTab(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </nav>
+
+        {activeTab === 'overview' && (
+          <>
+            <div className="av5-kpis">
+              <Link href="/calendar?tab=mine" className="av5-stat blue">
+                <div className="av5-stat-icon"><CalendarDays aria-hidden="true" /></div>
+                <div className="av5-stat-text"><span>Ca được giao</span><strong>{myShifts.length}</strong><small>Từ hôm nay trở đi</small></div>
+              </Link>
+              <Link href="/calendar?tab=mine" className="av5-stat indigo">
+                <div className="av5-stat-icon"><UserIcon aria-hidden="true" /></div>
+                <div className="av5-stat-text"><span>Vai trò vận hành</span><strong>{currentUser.operational_roles?.length ?? 0}</strong><small>{permRole}</small></div>
+              </Link>
+              <Link href="/calendar?tab=attendance" className="av5-stat green">
+                <div className="av5-stat-icon"><Check aria-hidden="true" /></div>
+                <div className="av5-stat-text"><span>Trạng thái tài khoản</span><strong>{completenessPct}%</strong><small>{accountStatusLabel}</small></div>
+              </Link>
+              <Link href="/notifications" className="av5-stat amber">
+                <div className="av5-stat-icon"><Bell aria-hidden="true" /></div>
+                <div className="av5-stat-text"><span>Thông báo chưa đọc</span><strong>{unreadCount !== null ? unreadCount : '—'}</strong><small>Hộp thư tài khoản</small></div>
+              </Link>
+            </div>
+
+            <div className="av5-profile-grid">
+              <div className="av5-stack">
+                <section className="panel av5-card">
+                  <div className="av5-card-heading">
+                    <h2>Thông tin cá nhân</h2>
+                    <button type="button" className="btn small" disabled={!canEdit} onClick={() => setActiveTab('personal')}>
+                      <UserIcon aria-hidden="true" /> Chỉnh sửa
+                    </button>
                   </div>
-                  <Badge variant="outline">{s.status}</Badge>
+                  <dl className="av5-facts">
+                    <div><dt>Họ và tên</dt><dd>{currentUser.full_name}</dd></div>
+                    <div><dt>Email đăng nhập</dt><dd>{currentUser.email}</dd></div>
+                    <div><dt>Điện thoại</dt><dd>{currentUser.phone || <span className="av5-missing">Chưa bổ sung</span>}</dd></div>
+                    <div><dt>Bộ phận</dt><dd>{currentUser.department || '—'}</dd></div>
+                  </dl>
+                  {missingLabels.length > 0 && (
+                    <div className="av5-callout amber">
+                      <span>Bổ sung {missingLabels.join(' và ')} để hoàn thiện hồ sơ.</span>
+                      <button type="button" className="btn small ghost" onClick={() => setActiveTab('personal')}>Cập nhật</button>
+                    </div>
+                  )}
+                </section>
+
+                <section className="panel av5-card">
+                  <div className="av5-card-heading">
+                    <h2>Ca làm việc sắp tới</h2>
+                    <Link href="/calendar?tab=mine" className="btn small ghost">Mở lịch của tôi</Link>
+                  </div>
+                  {myShifts.length > 0 ? myShifts.slice(0, 5).map(s => (
+                    <Link key={s.id} href="/calendar?tab=mine" className="av5-shift-row">
+                      <CalendarDays aria-hidden="true" />
+                      <div>
+                        <b>{s.title}</b>
+                        <small>{s.date} · {s.start_time.slice(0, 5)}–{s.end_time.slice(0, 5)}</small>
+                      </div>
+                      <span className="badge planned">{s.status}</span>
+                      <ChevronRight aria-hidden="true" />
+                    </Link>
+                  )) : (
+                    <div className="x-empty">Chưa có ca sắp tới trong lịch trình của bạn.</div>
+                  )}
+                </section>
+              </div>
+
+              <aside className="av5-stack">
+                <section className="panel av5-card">
+                  <div className="av5-card-heading">
+                    <h2>Thông tin tài khoản</h2>
+                    <button type="button" className="btn small ghost" onClick={() => setActiveTab('permissions')}>Xem quyền</button>
+                  </div>
+                  <dl className="av5-facts">
+                    <div><dt>Trạng thái</dt><dd><span className={`badge ${accountStatus === 'active' ? 'done' : 'short'}`}>{accountStatusLabel}</span></dd></div>
+                    <div><dt>Email</dt><dd>{currentUser.email_verified ? <span className="badge done">Đã xác minh</span> : <span className="badge short">Chưa xác minh</span>}</dd></div>
+                    <div><dt>Đăng nhập</dt><dd>{authProviderLabel}</dd></div>
+                    <div><dt>Ngày tham gia</dt><dd>{joinedDateLabel}</dd></div>
+                    <div><dt>Vai trò</dt><dd className="capitalize">{permRole}</dd></div>
+                  </dl>
+                </section>
+
+                <section className="panel av5-card">
+                  <div className="av5-card-heading"><h2>Ứng dụng & thiết bị</h2></div>
+                  <PwaInstallControl />
+                </section>
+              </aside>
+            </div>
+          </>
+        )}
+
+        {activeTab === 'personal' && (
+          <form onSubmit={save} className="av5-profile-grid personal">
+            <section className="panel av5-card">
+              <div className="av5-card-heading"><h2>Thông tin cá nhân</h2></div>
+              <div className="form-grid">
+                <label className="field">
+                  <span>{t('fullName')} *</span>
+                  <input value={form.full_name} required disabled={!canEdit} onChange={e => setForm(c => ({ ...c, full_name: e.target.value }))} />
+                </label>
+                <label className="field">
+                  <span>{t('email')}</span>
+                  <input value={currentUser.email} readOnly disabled />
+                </label>
+                <label className="field">
+                  <span>{t('phone')}</span>
+                  <input value={form.phone} disabled={!canEdit} onChange={e => setForm(c => ({ ...c, phone: e.target.value }))} />
+                </label>
+                <label className="field">
+                  <span>{t('department')}</span>
+                  <input value={form.department} disabled={!canEdit} onChange={e => setForm(c => ({ ...c, department: e.target.value }))} />
+                </label>
+              </div>
+              <div className="av5-edit-footer">
+                <button type="submit" className="btn primary" disabled={!canEdit || saving}>
+                  {saving ? t('loading') : t('save')}
+                </button>
+              </div>
+            </section>
+
+            <section className="panel av5-card">
+              <div className="av5-card-heading"><h2>{language === 'vi' ? 'Ảnh đại diện' : 'Avatar'}</h2></div>
+              <div className="av5-photo-preview">
+                {displayedAvatar ? (
+                  <img className="av5-avatar edit" src={displayedAvatar} alt={currentUser.full_name} />
+                ) : (
+                  <span className="av5-avatar edit">{initials}</span>
+                )}
+                <b>{form.full_name || currentUser.full_name}</b>
+                <small>{t('avatarRequirements')}</small>
+              </div>
+              <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" aria-label={language === 'vi' ? 'Tải ảnh đại diện' : 'Upload avatar'} onChange={handleAvatarSelected} />
+              <div className="av5-stack compact">
+                <button type="button" className="btn" disabled={!canEdit || saving} onClick={() => fileInputRef.current?.click()}>
+                  <Camera aria-hidden="true" /> {language === 'vi' ? 'Đổi ảnh đại diện' : 'Change avatar'}
+                </button>
+                {displayedAvatar && (
+                  <button type="button" className="btn danger-button" disabled={!canEdit || saving} onClick={() => { revokePreview(); setAvatarPreview(null); setAvatarFile(null); setRemoveAvatar(true) }}>
+                    <Trash2 aria-hidden="true" /> {language === 'vi' ? 'Xóa ảnh đại diện' : 'Remove avatar'}
+                  </button>
+                )}
+                {avatarDirty && (
+                  <button type="button" className="btn ghost" disabled={saving} onClick={cancelAvatarChange}>
+                    <X aria-hidden="true" /> {t('cancel')}
+                  </button>
+                )}
+              </div>
+            </section>
+          </form>
+        )}
+
+        {(activeTab === 'jobs' || activeTab === 'hours') && (
+          <section className="panel av5-card">
+            <div className="av5-card-heading">
+              <h2>{activeTab === 'jobs' ? 'Ca làm việc được phân công' : 'Chấm công & Giờ làm'}</h2>
+              <Link href={activeTab === 'jobs' ? '/calendar?tab=mine' : '/calendar?tab=attendance'} className="btn small ghost">Mở bảng đầy đủ →</Link>
+            </div>
+            {myShifts.length === 0 ? (
+              <div className="x-empty">Chưa có ca sắp tới trong lịch trình của bạn.</div>
+            ) : (
+              myShifts.slice(0, 12).map(s => (
+                <div key={s.id} className="av5-shift-row">
+                  <CalendarDays aria-hidden="true" />
+                  <div>
+                    <b>{s.title}</b>
+                    <small>{s.date} · {s.start_time.slice(0, 5)}–{s.end_time.slice(0, 5)}</small>
+                  </div>
+                  <span className="badge planned">{s.status}</span>
                 </div>
-              ))}
+              ))
+            )}
+          </section>
+        )}
+
+        {activeTab === 'ability' && (
+          <section className="panel av5-card">
+            <div className="av5-card-heading"><h2>{t('profileOperationalRoles')}</h2></div>
+            <div className="row" style={{ marginTop: 10 }}>
+              {currentUser.operational_roles?.length ? currentUser.operational_roles.map(role => <span key={role} className="badge planned">{t(role)}</span>) : <span className="x-muted">—</span>}
             </div>
-          )}
-        </V40Panel>
-      )}
+          </section>
+        )}
 
-      {activeTab === 'ability' && (
-        <V40Panel title={t('profileOperationalRoles')}>
-          <div className="flex flex-wrap gap-2">
-            {currentUser.operational_roles?.length ? currentUser.operational_roles.map(role => <Badge key={role} variant="outline">{t(role)}</Badge>) : <span className="text-sm text-muted-foreground">—</span>}
+        {activeTab === 'permissions' && (
+          <section className="panel av5-card">
+            <div className="av5-card-heading"><h2>{t('accountStatusLabel')}</h2></div>
+            <dl className="av5-facts">
+              <div><dt><ShieldCheck aria-hidden="true" /> Vai trò hệ thống</dt><dd className="capitalize">{permRole}</dd></div>
+              <div><dt><ShieldCheck aria-hidden="true" /> {t('accountStatusLabel')}</dt><dd>{accountStatusLabel}</dd></div>
+              <div><dt><CalendarDays aria-hidden="true" /> {t('memberSinceLabel')}</dt><dd>{joinedDateLabel}</dd></div>
+              <div><dt><Mail aria-hidden="true" /> {t('emailVerificationLabel')}</dt><dd>{currentUser.email_verified ? t('emailVerifiedStatus') : t('emailNotVerifiedStatus')}</dd></div>
+            </dl>
+          </section>
+        )}
+
+        {activeTab === 'preferences' && (
+          <div className="av5-profile-grid">
+            <section className="panel av5-card">
+              <div className="av5-card-heading"><h2>{t('profilePreferencesTitle')}</h2></div>
+              <p className="x-muted" style={{ marginBottom: 12 }}>{t('profilePreferencesDescription')}</p>
+              <div className="row">
+                <Link href="/settings" className="btn primary"><Bell aria-hidden="true" /> {t('profileSettingsLink')}</Link>
+                <Link href="/notifications" className="btn">{t('allNotifications')}</Link>
+              </div>
+            </section>
+            <section className="panel av5-card">
+              <div className="av5-card-heading"><h2>Ứng dụng & Thiết bị</h2></div>
+              <PwaInstallControl />
+            </section>
           </div>
-        </V40Panel>
-      )}
-
-      {activeTab === 'permissions' && (
-        <V40Panel title={t('accountStatusLabel')}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <ProfileInfo icon={<ShieldCheck className="h-4 w-4" />} label="Vai trò hệ thống" value={permRole} />
-            <ProfileInfo icon={<ShieldCheck className="h-4 w-4" />} label={t('accountStatusLabel')} value={accountStatusLabel} />
-            <ProfileInfo icon={<CalendarDays className="h-4 w-4" />} label={t('memberSinceLabel')} value={joinedDateLabel} />
-            <ProfileInfo icon={<Mail className="h-4 w-4" />} label={t('emailVerificationLabel')} value={currentUser.email_verified ? t('emailVerifiedStatus') : t('emailNotVerifiedStatus')} />
-          </div>
-        </V40Panel>
-      )}
-
-      {activeTab === 'preferences' && (
-        <div className="grid gap-3 lg:grid-cols-2">
-          <V40Panel title={t('profilePreferencesTitle')} subtitle={t('profilePreferencesDescription')}>
-            <div className="space-y-3">
-              <Link href="/settings" className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-[7px] bg-[#2563eb] px-4 text-sm font-medium text-white hover:bg-[#1d4ed8]"><Bell className="h-4 w-4" />{t('profileSettingsLink')}</Link>
-              <Link href="/notifications" className="inline-flex min-h-10 w-full items-center justify-center rounded-[7px] border border-[#d6e0ec] bg-white px-4 text-sm font-medium hover:bg-slate-50">{t('allNotifications')}</Link>
-            </div>
-          </V40Panel>
-          <V40Panel title="Ứng dụng & Thiết bị">
-            <PwaInstallControl />
-          </V40Panel>
-        </div>
-      )}
+        )}
+      </div>
     </div>
-  )
-}
-
-function ProfileInfo({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
-  return (
-    <div className="min-w-0 rounded-[7px] border border-[#e2e8f0] bg-[#f8fafc] p-3">
-      <p className="flex items-center gap-2 text-xs font-medium text-[#64748b]">{icon}{label}</p>
-      <p className="mt-1.5 break-words text-sm font-semibold text-[#0f172a]">{value}</p>
-    </div>
-  )
-}
-
-function Field({ icon, label, value, onChange, disabled = false, required = false }: { icon: React.ReactNode; label: string; value: string; onChange?: (value: string) => void; disabled?: boolean; required?: boolean }) {
-  return (
-    <label className="space-y-1.5 text-sm font-medium block">
-      <span className="flex items-center gap-2 text-[#334155]">{icon}{label}</span>
-      <Input value={value} disabled={disabled} required={required} onChange={event => onChange?.(event.target.value)} />
-    </label>
   )
 }
 

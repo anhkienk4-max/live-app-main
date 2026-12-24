@@ -13,7 +13,6 @@ import { calculateLivePreview } from '@/lib/workforce/payrollCalculation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -209,12 +208,12 @@ export function PayrollRateManager() {
   }
 
   return (
-    <Card className="border-slate-200 bg-white shadow-sm">
-      <CardHeader className="flex flex-col gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between w-full min-w-0">
+    <section className="zp border-slate-200 bg-white shadow-sm">
+      <div className="flex flex-col gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between w-full min-w-0">
         <div>
-          <CardTitle className="text-base font-bold text-slate-900">
+          <h3 className="text-base font-bold text-slate-900">
             Khung lương & Đơn giá được phê duyệt
-          </CardTitle>
+          </h3>
           <p className="mt-0.5 text-xs text-slate-500">
             Quản lý đơn giá theo giờ và hệ số tăng ca được duyệt cho từng vai trò hoặc nhân sự cụ thể.
           </p>
@@ -239,9 +238,9 @@ export function PayrollRateManager() {
             Đăng ký khung lương
           </Button>
         </div>
-      </CardHeader>
+      </div>
 
-      <CardContent className="p-4 space-y-4">
+      <div className="p-4 space-y-4">
         {/* Filters */}
         <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-4 w-full min-w-0">
           <div>
@@ -384,7 +383,7 @@ export function PayrollRateManager() {
             onPageSizeChange={(ps) => { setPageSize(ps); setPage(1); }}
           />
         )}
-      </CardContent>
+      </div>
 
       {/* Register Rate Modal */}
       <Dialog open={isRegisterOpen} onOpenChange={setIsRegisterOpen}>
@@ -584,6 +583,6 @@ export function PayrollRateManager() {
           </form>
         </DialogContent>
       </Dialog>
-    </Card>
+    </section>
   )
 }

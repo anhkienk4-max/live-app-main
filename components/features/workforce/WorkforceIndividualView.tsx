@@ -11,7 +11,6 @@ import {
   Info,
   RefreshCw,
   } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -115,7 +114,7 @@ export function WorkforceIndividualView({
   return (
     <div className="space-y-6" data-route-readiness={loading ? 'pending' : error ? 'error' : 'ready'}>
       {/* Filter / Scope Toolbar */}
-      <Card className="border-slate-200 bg-white p-4 shadow-sm">
+      <section className="zp border-slate-200 bg-white p-4 shadow-sm">
         <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4 items-end">
           {canSelectOtherStaff && (
             <div>
@@ -210,31 +209,31 @@ export function WorkforceIndividualView({
             </Button>
           </div>
         </div>
-      </Card>
+      </section>
 
       {/* Main Scorecard */}
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
-            <Card key={i} className="animate-pulse border-slate-200 bg-white">
-              <CardHeader className="h-10 pb-0" />
-              <CardContent className="h-16" />
-            </Card>
+            <section key={i} className="zp animate-pulse border-slate-200 bg-white">
+              <div className="h-10 pb-0" />
+              <div className="h-16" />
+            </section>
           ))}
         </div>
       ) : error ? (
-        <Card className="border-rose-200 bg-rose-50/50 p-6 text-center">
+        <section className="zp border-rose-200 bg-rose-50/50 p-6 text-center">
           <AlertTriangle className="mx-auto h-8 w-8 text-rose-600" />
           <h3 className="mt-2 text-sm font-semibold text-rose-900">
             {en ? 'Could not show performance data' : 'Không thể hiển thị dữ liệu hiệu suất'}
           </h3>
           <p className="mt-1 text-xs text-rose-600">{error}</p>
           <Button className="mt-3" variant="outline" onClick={() => loadPerformance()}>{en ? 'Retry' : 'Thử lại'}</Button>
-        </Card>
+        </section>
       ) : summary && !summary.warning && summary.isComplete && summary.assignedShifts === 0 && summary.verifiedShifts === 0 ? (
-        <Card className="border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600" role="status">
+        <section className="zp border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600" role="status">
           {en ? 'No assigned shifts or approved attendance for this period.' : 'Chưa có ca phân công hoặc chấm công đã duyệt trong kỳ này.'}
-        </Card>
+        </section>
       ) : summary ? (
         <div className="space-y-6">
           {/* Header Profile Badge */}
@@ -275,16 +274,16 @@ export function WorkforceIndividualView({
           {/* 4 Primary KPI Cards */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {/* Card 1: Punctuality */}
-            <Card className="border-slate-200 bg-white shadow-sm">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <section className="zp border-slate-200 bg-white shadow-sm">
+              <div className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   {en ? 'Timeliness' : 'Tỷ lệ đúng giờ'}
-                </CardTitle>
+                </h3>
                 <div className="flex h-8 w-8 items-center justify-center rounded-md bg-emerald-50 text-emerald-600">
                   <Clock className="h-4 w-4" />
                 </div>
-              </CardHeader>
-              <CardContent>
+              </div>
+              <div>
                 <div className="text-2xl font-bold tracking-tight text-emerald-700">
                   {summary.punctualityPct !== null
                     ? `${summary.punctualityPct}%`
@@ -295,20 +294,20 @@ export function WorkforceIndividualView({
                     ? `${summary.onTimeAssignments ?? summary.onTimeShifts} on-time assignments / ${summary.lateAssignments ?? summary.lateShifts} late assignments`
                     : `${summary.onTimeAssignments ?? summary.onTimeShifts} phân công đúng giờ / ${summary.lateAssignments ?? summary.lateShifts} phân công đi muộn`}
                 </p>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
             {/* Card 2: Attendance Coverage */}
-            <Card className="border-slate-200 bg-white shadow-sm">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <section className="zp border-slate-200 bg-white shadow-sm">
+              <div className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   {en ? 'Attendance coverage' : 'Bao phủ chấm công'}
-                </CardTitle>
+                </h3>
                 <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-50 text-blue-600">
                   <CheckCircle2 className="h-4 w-4" />
                 </div>
-              </CardHeader>
-              <CardContent>
+              </div>
+              <div>
                 <div className="text-2xl font-bold tracking-tight text-blue-900">
                   {summary.attendanceCoveragePct !== null
                     ? `${summary.attendanceCoveragePct}%`
@@ -319,20 +318,20 @@ export function WorkforceIndividualView({
                     ? `${summary.verifiedAssignments ?? summary.verifiedShifts}/${summary.assignedAssignments ?? summary.assignedShifts} assignments verified`
                     : `${summary.verifiedAssignments ?? summary.verifiedShifts}/${summary.assignedAssignments ?? summary.assignedShifts} phân công đã xác minh`}
                 </p>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
             {/* Card 3: Actual Hours */}
-            <Card className="border-slate-200 bg-white shadow-sm">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <section className="zp border-slate-200 bg-white shadow-sm">
+              <div className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   {en ? 'Approved actual time' : 'Thời lượng làm thực tế'}
-                </CardTitle>
+                </h3>
                 <div className="flex h-8 w-8 items-center justify-center rounded-md bg-indigo-50 text-indigo-600">
                   <BarChart2 className="h-4 w-4" />
                 </div>
-              </CardHeader>
-              <CardContent>
+              </div>
+              <div>
                 <div className="text-2xl font-bold tracking-tight text-slate-900">
                   {(summary.verifiedAssignments ?? summary.verifiedShifts) > 0 ? actualDuration : (en ? 'No approved data' : 'Chưa có dữ liệu duyệt')}
                 </div>
@@ -341,20 +340,20 @@ export function WorkforceIndividualView({
                     ? `${summary.approvedWorkedAssignments ?? summary.approvedWorkedShifts} approved worked assignments (${summary.approvedActualSeconds ?? Math.round(summary.approvedActualMinutes * 60)} seconds)`
                     : `${summary.approvedWorkedAssignments ?? summary.approvedWorkedShifts} phân công đã làm (${summary.approvedActualSeconds ?? Math.round(summary.approvedActualMinutes * 60)} giây)`}
                 </p>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
             {/* Card 4: Known Reliability */}
-            <Card className="border-slate-200 bg-white shadow-sm">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <section className="zp border-slate-200 bg-white shadow-sm">
+              <div className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   {en ? 'Verified reliability' : 'Độ tin cậy xác minh'}
-                </CardTitle>
+                </h3>
                 <div className="flex h-8 w-8 items-center justify-center rounded-md bg-purple-50 text-purple-600">
                   <ShieldCheck className="h-4 w-4" />
                 </div>
-              </CardHeader>
-              <CardContent>
+              </div>
+              <div>
                 <div className="text-2xl font-bold tracking-tight text-purple-900">
                   {summary.knownReliabilityPct !== null
                     ? `${summary.knownReliabilityPct}%`
@@ -363,8 +362,8 @@ export function WorkforceIndividualView({
                 <p className="mt-1 text-xs text-slate-500">
                   {en ? `${summary.approvedNoShows} approved no-shows` : `${summary.approvedNoShows} ca xác nhận vắng (No-show)`}
                 </p>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
           </div>
 
           {/* Evidence Integrity Notice */}
@@ -378,7 +377,7 @@ export function WorkforceIndividualView({
           )}
 
           {/* Revenue Attribution Gating (Scientific & Honesty rule) */}
-          <Card className="border-slate-200 bg-slate-50/60 p-4">
+          <section className="zp border-slate-200 bg-slate-50/60 p-4">
             <div className="flex items-start gap-3">
               <Info className="h-5 w-5 shrink-0 text-slate-400 mt-0.5" />
               <div className="space-y-1">
@@ -390,7 +389,7 @@ export function WorkforceIndividualView({
                 </p>
               </div>
             </div>
-          </Card>
+          </section>
         </div>
       ) : null}
     </div>

@@ -11,11 +11,8 @@ import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { useTranslation } from '@/lib/i18n'
 import { useToast } from '@/components/ui/toast'
 import { resolveNotificationDestination } from '@/lib/services/notificationRoutes'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { PageLoadError } from '@/components/ui/page-load-error'
 import { HistoryPagination } from '@/components/ui/history-pagination'
-import { V40PageHeader, V40KpiCard, V40PillToggle } from '@/components/ui/v40/V40Primitives'
 import { format } from 'date-fns'
 
 function NotificationIcon({ item, className }: { item: AppNotification; className: string }) {
@@ -41,13 +38,6 @@ function notificationTypeLabel(type: AppNotification['type'], language: 'en' | '
     import_warning: 'Import warning', import_failure: 'Import failed', system: 'System',
   }
   return labels[type]
-}
-
-function notificationSeverityClass(severity: AppNotification['severity']) {
-  if (severity === 'success') return 'border-emerald-200 bg-emerald-50 text-emerald-700'
-  if (severity === 'warning') return 'border-amber-200 bg-amber-50 text-amber-700'
-  if (severity === 'error') return 'border-rose-200 bg-rose-50 text-rose-700'
-  return 'border-blue-200 bg-blue-50 text-blue-700'
 }
 
 function notificationSeverityLabel(severity: AppNotification['severity'], language: 'en' | 'vi') {
@@ -161,201 +151,214 @@ export default function NotificationsPage() {
 
   if (loading || userLoading) {
     return (
-      <div className="ada-workspace-page min-w-0 space-y-3 p-4 md:p-6 animate-pulse" data-testid="notifications-loading-shell">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="space-y-1">
-            <div className="h-6 w-36 rounded bg-slate-200" />
-            <div className="h-3 w-48 rounded bg-slate-100" />
-          </div>
-          <div className="flex gap-2">
-            <div className="h-8 w-24 rounded bg-slate-200" />
-            <div className="h-8 w-28 rounded bg-slate-200" />
-          </div>
+      <div className="account-page av5-page animate-pulse" data-testid="notifications-loading-shell">
+        <div className="av5-kpis">
+          <div className="av5-stat" style={{ minHeight: 82 }} />
+          <div className="av5-stat" style={{ minHeight: 82 }} />
+          <div className="av5-stat" style={{ minHeight: 82 }} />
+          <div className="av5-stat" style={{ minHeight: 82 }} />
         </div>
-        <div className="grid gap-4 lg:grid-cols-[24rem_1fr]">
-          <div className="h-96 rounded-lg border border-slate-200 bg-white" />
-          <div className="h-96 rounded-lg border border-slate-200 bg-white" />
+        <div className="av5-inbox-layout">
+          <div className="panel av5-inbox-nav" style={{ minHeight: 300 }} />
+          <div className="panel av5-inbox-list" style={{ minHeight: 360 }} />
+          <div className="panel av5-notify-detail" style={{ minHeight: 300 }} />
         </div>
       </div>
     )
   }
   if (error) return <PageLoadError error={error} onRetry={load} />
 
-  return (
-    <div className="min-w-0 space-y-3 pb-8">
-      <V40PageHeader
-        title={t('allNotifications')}
-        subtitle="Quản lý cập nhật và yêu cầu vận hành"
-        actions={
-          <>
-            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void load()}>
-              <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> {t('refresh')}
-            </Button>
-            {counts.unread > 0 && (
-              <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void markRead()}>
-                <CheckCheck className="mr-1.5 h-3.5 w-3.5" /> {t('markAllRead')}
-              </Button>
-            )}
-            <Link href="/settings" className="inline-flex h-8 items-center rounded-[7px] bg-[#2563eb] px-3 text-[12.5px] font-semibold text-white hover:bg-[#1d4ed8]">
-              {t('settings')}
-            </Link>
-          </>
-        }
-        v26Ribbon={
-          <>
-            <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-              <span className="rounded bg-[#eff6ff] px-2 py-0.5 text-[11px] font-bold text-[#1d4ed8]">V26</span>
-              <V40PillToggle<'list' | 'kanban'>
-                size="xs"
-                value={viewMode}
-                onChange={(v) => setViewMode(v)}
-                options={[
-                  { id: 'list', label: 'Danh sách' },
-                  { id: 'kanban', label: 'Kanban' },
-                ]}
-              />
-            </div>
-            <div className="text-[12px] text-[#64748b] tnum">{counts.all} bản ghi · {counts.unread} chưa đọc</div>
-          </>
-        }
-      />
+  const severityTone = (severity: AppNotification['severity']) => {
+    if (severity === 'error') return 'error'
+    if (severity === 'warning') return 'short'
+    if (severity === 'success') return 'done'
+    return 'planned'
+  }
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <V40KpiCard item={{ id: 'unread', label: 'Cần xử lý', value: counts.unread, caption: 'Thông báo chưa đọc', icon: <Bell className="h-4 w-4" />, iconTone: 'blue', onClick: () => { setTab('unread'); setPage(1) } }} />
-        <V40KpiCard item={{ id: 'urgent', label: 'Cảnh báo / Lỗi', value: urgentCount, caption: 'Trên trang hiện tại', icon: <AlertTriangle className="h-4 w-4" />, iconTone: 'red', onClick: () => { setTab('unread'); setPage(1) } }} />
-        <V40KpiCard item={{ id: 'read', label: 'Đã hoàn tất', value: counts.read, caption: 'Đã đánh dấu đã đọc', icon: <CheckCheck className="h-4 w-4" />, iconTone: 'green', onClick: () => { setTab('read'); setPage(1) } }} />
-        <V40KpiCard item={{ id: 'all', label: 'Hộp thư tổng', value: counts.all, caption: 'Trong phạm vi quyền', icon: <Inbox className="h-4 w-4" />, iconTone: 'slate', onClick: () => { setTab('all'); setPage(1) } }} />
+  return (
+    <div>
+      <div className="heading">
+        <div>
+          <h1>{language === 'vi' ? 'Trung tâm thông báo' : t('allNotifications')}</h1>
+          <p id="subtitle">Quản lý cập nhật và yêu cầu vận hành</p>
+        </div>
+        <div id="heading-actions" className="row">
+          <button type="button" className="btn" disabled={busy} onClick={() => void load()}>
+            <RefreshCw aria-hidden="true" /> {t('refresh')}
+          </button>
+          <button type="button" className="btn" disabled={busy || counts.unread === 0} onClick={() => void markRead()}>
+            <CheckCheck aria-hidden="true" /> {t('markAllRead')}
+          </button>
+          <Link href="/settings" className="btn primary">{t('settings')}</Link>
+        </div>
       </div>
 
-      <div className="v40-card p-2.5 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(['all', 'unread', 'read'] as const).map(value => (
-              <button
-                type="button"
-                key={value}
-                aria-pressed={tab === value}
-                onClick={() => { setTab(value); setPage(1) }}
-                className={`rounded-full px-3 py-1 text-[12px] font-semibold transition-colors ${tab === value ? 'bg-[#2563eb] text-white' : 'bg-slate-100 text-[#475569] hover:bg-slate-200'}`}
-              >
-                {value === 'read' ? t('notificationReadStatus') : t(value)} ({counts[value]})
-              </button>
-            ))}
-          </div>
-          <Input aria-label={t('search')} placeholder={t('search')} value={query} onChange={e => { setQuery(e.target.value); setPage(1) }} className="h-8 w-56 text-[12.5px]" />
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#f1f5f9]">
-          <button type="button" onClick={() => { setTypeFilter(null); setPage(1) }} className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${!typeFilter ? 'border-[#2563eb] bg-[#eff6ff] text-[#1d4ed8]' : 'border-[#d6e0ec] text-[#64748b]'}`}>
-            {t('notificationAllTypes')}
+      <div className="x-page">
+        <div className="x-four">
+          <button type="button" className="panel sd-kpi" onClick={() => { setTab('unread'); setPage(1) }}>
+            <span className="sd-kpi-icon blue"><Bell aria-hidden="true" /></span>
+            <div><span>Chưa đọc</span><strong>{counts.unread}</strong><small>Trong phạm vi quyền</small></div>
           </button>
-          {typeOptions.map(type => (
-            <button type="button" key={type} onClick={() => { setTypeFilter(type); setPage(1) }} className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${typeFilter === type ? 'border-[#2563eb] bg-[#eff6ff] text-[#1d4ed8]' : 'border-[#d6e0ec] text-[#64748b]'}`}>
-              {notificationTypeLabel(type, language)}
+          <button type="button" className="panel sd-kpi" onClick={() => { setTab('unread'); setPage(1) }}>
+            <span className="sd-kpi-icon red"><AlertTriangle aria-hidden="true" /></span>
+            <div><span>Cần chú ý</span><strong>{urgentCount}</strong><small>Cảnh báo & lỗi</small></div>
+          </button>
+          <button type="button" className="panel sd-kpi" onClick={() => { setTab('all'); setPage(1) }}>
+            <span className="sd-kpi-icon blue"><Inbox aria-hidden="true" /></span>
+            <div><span>Tất cả</span><strong>{counts.all}</strong><small>Toàn hộp thư</small></div>
+          </button>
+          <button type="button" className="panel sd-kpi" onClick={() => { setTab('read'); setPage(1) }}>
+            <span className="sd-kpi-icon green"><CheckCheck aria-hidden="true" /></span>
+            <div><span>Đã xử lý</span><strong>{counts.all ? `${Math.round((counts.read / counts.all) * 100)}%` : '0%'}</strong><small>{counts.read} đã đọc</small></div>
+          </button>
+        </div>
+
+        <div className="x-tabs panel">
+          {(['all', 'unread', 'read'] as const).map(k => (
+            <button
+              key={k}
+              type="button"
+              className={`btn small ${tab === k ? 'primary' : 'ghost'}`}
+              aria-pressed={tab === k}
+              onClick={() => { setTab(k); setPage(1) }}
+            >
+              {k === 'all' ? `${t('all')} ${counts.all}` : k === 'unread' ? `${t('unread')} ${counts.unread}` : `${language === 'vi' ? 'Đã đọc' : 'Read'} ${counts.read}`}
             </button>
           ))}
         </div>
-      </div>
 
-      {viewMode === 'kanban' ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          {[
-            { id: 'urgent', title: `Cảnh báo / Lỗi (${items.filter(i => !i.read_at && (i.severity === 'error' || i.severity === 'warning')).length})`, rows: items.filter(i => !i.read_at && (i.severity === 'error' || i.severity === 'warning')) },
-            { id: 'unread', title: `Chưa đọc (${items.filter(i => !i.read_at && i.severity !== 'error' && i.severity !== 'warning').length})`, rows: items.filter(i => !i.read_at && i.severity !== 'error' && i.severity !== 'warning') },
-            { id: 'done', title: `Đã đọc (${items.filter(i => Boolean(i.read_at)).length})`, rows: items.filter(i => Boolean(i.read_at)) },
-          ].map(col => (
-            <div key={col.id} className="v40-card p-3 space-y-2">
-              <div className="text-[13px] font-bold text-[#0f172a] border-b border-[#e2e8f0] pb-2">{col.title}</div>
-              <div className="space-y-2 max-h-[520px] overflow-y-auto">
-                {col.rows.length === 0 ? <p className="py-6 text-center text-[12px] text-[#64748b]">Trống</p> : col.rows.map(item => {
-                  const copy = notificationCopy(item, language)
-                  return (
-                    <button key={item.id} type="button" onClick={() => setSelectedId(item.id)} className="w-full rounded-[7px] border border-[#e2e8f0] bg-[#fbfdff] p-2.5 text-left hover:border-[#93c5fd]">
-                      <div className="text-[12.5px] font-semibold text-[#0f172a]">{copy.title}</div>
-                      <p className="mt-1 line-clamp-2 text-[11.5px] text-[#64748b]">{copy.message}</p>
-                    </button>
-                  )
-                })}
-              </div>
+        <div className="notify-layout">
+          <section className="panel x-card">
+            <div className="x-head">
+              <h2>Công việc & Hộp thư vận hành</h2>
+              <small className="x-muted">{total} thông báo</small>
             </div>
-          ))}
-        </div>
-      ) : (
-        <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-          <section className="v40-card min-w-0 overflow-hidden">
-            <div className="max-h-[600px] divide-y overflow-y-auto [scrollbar-width:thin]">
-              {!items.length ? (
-                <p className="p-8 text-center text-sm text-muted-foreground">{counts.all ? t('noMatchingNotifications') : t('noNotifications')}</p>
+            <div className="x-body">
+              <div className="x-line">
+                <input
+                  type="search"
+                  className="control flex-1 min-w-[180px] h-8 px-2.5 rounded-[6px] border border-[#d6e0ec] bg-white text-[13px]"
+                  value={query}
+                  onChange={e => { setQuery(e.target.value); setPage(1) }}
+                  placeholder="Tìm tiêu đề, nội dung, mã bản ghi…"
+                  aria-label={t('search')}
+                />
+                <select
+                  className="control h-8 px-2 rounded-[6px] border border-[#d6e0ec] bg-white text-[13px]"
+                  value={typeFilter ?? ''}
+                  onChange={e => { setTypeFilter((e.target.value || null) as AppNotification['type'] | null); setPage(1) }}
+                  aria-label="Loại thông báo"
+                >
+                  <option value="">Tất cả loại ({typeOptions.length})</option>
+                  {typeOptions.map(type => (
+                    <option key={type} value={type}>{notificationTypeLabel(type, language)}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => setViewMode(v => v === 'list' ? 'kanban' : 'list')}
+                >
+                  {viewMode === 'list' ? (language === 'vi' ? 'Kanban' : 'Board') : t('list')}
+                </button>
+              </div>
+
+              {items.length === 0 ? (
+                <div className="x-empty">{t('noNotifications')}</div>
               ) : (
-                Array.from(notificationGroups, ([day, group]) => (
-                  <div key={day}>
-                    <h3 className="bg-[#f8fafc] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#475569] border-b border-[#e2e8f0]">
+                [...notificationGroups.entries()].map(([day, group]) => (
+                  <section key={day} className="x-task-set">
+                    <h3 className="notify-day">
                       {new Date(`${day}T00:00:00`).toLocaleDateString(locale, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                     </h3>
                     {group.map(item => {
                       const copy = notificationCopy(item, language)
+                      const isSel = selectedId === item.id
                       return (
                         <button
                           key={item.id}
                           type="button"
-                          className={`flex w-full gap-2.5 border-l-4 p-2.5 text-left hover:bg-[#f8fafc] ${selectedId === item.id ? 'border-l-[#2563eb] bg-[#eff6ff]/40' : 'border-l-transparent'}`}
+                          className={`notify-row ${isSel ? 'selected ' : ''}${item.read_at ? '' : 'unread'}`}
                           onClick={() => setSelectedId(item.id)}
-                          aria-pressed={selectedId === item.id}
+                          aria-pressed={isSel}
                         >
-                          <NotificationIcon item={item} className="mt-1 h-4 w-4 shrink-0 text-[#475569]" />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <h2 className={`text-[13px] ${!item.read_at ? 'font-bold text-[#0f172a]' : 'font-medium text-[#334155]'}`}>{copy.title}</h2>
-                              {!item.read_at && <span aria-label={t('unread')} className="h-2 w-2 shrink-0 rounded-full bg-[#2563eb]" />}
-                            </div>
-                            <p className="mt-0.5 line-clamp-2 text-[12px] text-[#64748b]">{copy.message}</p>
-                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                              <span className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${notificationSeverityClass(item.severity)}`}>{notificationSeverityLabel(item.severity, language)}</span>
-                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-[#475569]">{notificationTypeLabel(item.type, language)}</span>
-                              {item.related_entity_id && <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] text-[#1d4ed8] tnum">{item.related_entity_id}</span>}
-                              <span className="ml-auto text-[11px] text-[#64748b] tnum">{new Date(item.created_at).toLocaleString(locale)}</span>
-                            </div>
-                          </div>
+                          <span className={`notify-symbol ${severityTone(item.severity)}`}>
+                            <NotificationIcon item={item} className="h-4 w-4" />
+                          </span>
+                          <span className="notify-row-main">
+                            <span className="notify-row-title">
+                              <span>{copy.title}</span>
+                              {!item.read_at && <i className="unread-dot" aria-label={t('unread')} />}
+                            </span>
+                            <span className="notify-preview">{copy.message}</span>
+                            <span className="row wrap">
+                              <span className={`badge ${severityTone(item.severity)}`}>{notificationSeverityLabel(item.severity, language)}</span>
+                              <span className="badge">{notificationTypeLabel(item.type, language)}</span>
+                              <small className="x-muted">{new Date(item.created_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</small>
+                            </span>
+                          </span>
                         </button>
                       )
                     })}
-                  </div>
+                  </section>
                 ))
               )}
+
+              <div className="pager">
+                <HistoryPagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} onPageSizeChange={setPageSize} />
+              </div>
             </div>
-            <HistoryPagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} onPageSizeChange={setPageSize} />
           </section>
 
-          <section className="v40-card min-w-0 p-4 xl:sticky xl:top-4">
+          <section className="panel notify-detail account-card">
             {selected && selectedCopy ? (
               <>
-                <div className="flex items-start gap-2">
-                  <NotificationIcon item={selected} className="h-4 w-4 shrink-0 text-[#2563eb] mt-0.5" />
-                  <div>
-                    <h2 className="text-[14px] font-bold text-[#0f172a]">{selectedCopy.title}</h2>
-                    <p className="mt-0.5 text-[11.5px] text-[#64748b] tnum">
-                      {new Date(selected.created_at).toLocaleString(locale)} · {selected.read_at ? t('notificationReadStatus') : t('unread')}
-                    </p>
+                <div className="notify-detail-header">
+                  <span className={`notify-symbol ${severityTone(selected.severity)}`}>
+                    <NotificationIcon item={selected} className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <span className={`badge ${severityTone(selected.severity)}`}>{notificationSeverityLabel(selected.severity, language)}</span>
+                    <h2>{selectedCopy.title}</h2>
+                    <p className="x-muted">{new Date(selected.created_at).toLocaleString(locale)}</p>
                   </div>
                 </div>
-                <p className="my-4 whitespace-pre-wrap text-[13px] leading-relaxed text-[#334155]">{selectedCopy.message}</p>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 border-t border-[#e2e8f0] pt-3 text-[12px]">
-                  <dt className="text-[#64748b]">ID</dt><dd className="break-all tnum">{selected.id}</dd>
-                  {selected.related_entity_id && <><dt className="text-[#64748b]">{t('notificationRelatedRecord')}</dt><dd className="tnum">{selected.related_entity_id}</dd></>}
-                  {selected.read_at && <><dt className="text-[#64748b]">{t('notificationReadStatus')}</dt><dd className="tnum">{new Date(selected.read_at).toLocaleString(locale)}</dd></>}
+                <div className="notify-message">{selectedCopy.message}</div>
+                <dl className="av5-facts" style={{ marginTop: 12 }}>
+                  <div><dt>ID</dt><dd className="tnum">{selected.id}</dd></div>
+                  {selected.related_entity_id && <div><dt>{t('notificationRelatedRecord')}</dt><dd className="tnum">{selected.related_entity_id}</dd></div>}
+                  <div><dt>{t('notificationReadStatus')}</dt><dd>{selected.read_at ? new Date(selected.read_at).toLocaleString(locale) : t('unread')}</dd></div>
                 </dl>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {!selected.read_at && <Button size="sm" disabled={busy} onClick={() => void markRead(selected.id)}>{t('markRead')}</Button>}
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => { void (async () => { if (!selected.read_at) await markRead(selected.id); router.push(resolveNotificationDestination(selected)) })() }}>
+                <div className="row notify-detail-actions" style={{ marginTop: 14 }}>
+                  {!selected.read_at && (
+                    <button type="button" className="btn small" disabled={busy} onClick={() => void markRead(selected.id)}>
+                      {t('markRead')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn small primary"
+                    disabled={busy}
+                    onClick={() => {
+                      void (async () => {
+                        if (!selected.read_at) await markRead(selected.id)
+                        router.push(resolveNotificationDestination(selected))
+                      })()
+                    }}
+                  >
                     {t('viewDetails')}
-                  </Button>
+                  </button>
                 </div>
               </>
             ) : (
-              <p className="p-6 text-center text-[13px] text-[#64748b]">{t('notificationSelectPrompt')}</p>
+              <div className="notify-placeholder">
+                <Inbox aria-hidden="true" />
+                <p>{t('notificationSelectPrompt')}</p>
+              </div>
             )}
           </section>
         </div>
-      )}
+      </div>
     </div>
   )
 }

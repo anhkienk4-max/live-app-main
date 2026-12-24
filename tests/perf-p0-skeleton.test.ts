@@ -10,7 +10,7 @@ import RootLoading from '../app/loading.tsx'
 import { ContentSkeleton } from '../components/ui/content-skeleton.tsx'
 import { AdminDashboardView } from '../components/features/dashboard/presentation/admin/AdminDashboardView.tsx'
 import { LeaderDashboardView } from '../components/features/dashboard/presentation/leader/LeaderDashboardView.tsx'
-import { OpsMobileHome } from '../components/features/dashboard/presentation/OpsMobileHome.tsx'
+import { MemberDashboardView } from '../components/features/dashboard/presentation/member/MemberDashboardView.tsx'
 import { LanguageProvider } from '../lib/i18n.tsx'
 
 test('dashboard route fallback leaves the single global ADA transition visible', () => {
@@ -126,19 +126,27 @@ test('leader dashboard renders Vietnamese labels instead of English fallback cop
   assert.doesNotMatch(markup, /Leader Dashboard|Decision Queue|Upcoming Live|Staffing Health|Activity Log|TEAM SHIFTS|MISSING STAFF/)
 })
 
-test('mobile operations dashboard follows the selected English locale', () => {
-  const markup = renderToStaticMarkup(createElement(LanguageProvider, { defaultLanguage: 'en' }, createElement(OpsMobileHome, {
-    role: 'admin',
-    shiftCount: 0,
-    liveCount: null,
-    pendingCount: null,
-    shift: null,
-    attention: [],
+test('dashboard role views eliminate OpsMobileHome and MemberDashboardView follows selected English locale', () => {
+  for (const rel of [
+    '../components/features/dashboard/presentation/admin/AdminDashboardView.tsx',
+    '../components/features/dashboard/presentation/leader/LeaderDashboardView.tsx',
+    '../components/features/dashboard/presentation/member/MemberDashboardView.tsx',
+  ]) {
+    const src = readFileSync(new URL(rel, import.meta.url), 'utf8')
+    assert.doesNotMatch(src, /OpsMobileHome/, rel + ' must not import or render legacy OpsMobileHome')
+  }
+  const markup = renderToStaticMarkup(createElement(LanguageProvider, { defaultLanguage: 'en' }, createElement(MemberDashboardView, {
+    nextShift: null,
+    mySchedule: [],
+    myActions: [],
+    openShifts: [],
+    myRequests: [],
+    notifications: [],
+    userName: 'Member One',
   })))
 
-  assert.match(markup, /Welcome,/)
-  assert.match(markup, /Quick access/)
-  assert.doesNotMatch(markup, /Truy cập nhanh|Quản trị vận hành|Không có ca phù hợp trong phạm vi đã tải/)
+  assert.match(markup, /My Workspace|My Schedule/)
+  assert.doesNotMatch(markup, /Không có ca phù hợp trong phạm vi đã tải/)
 })
 
 test('ContentSkeleton renders stat cards and list rows without text flash', () => {

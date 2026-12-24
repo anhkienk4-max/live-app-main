@@ -16,7 +16,6 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Column, DataTable } from '@/components/ui/data-table'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -53,7 +52,7 @@ export function StaffList() {
   const [filters, setFilters] = React.useState<StaffFilters>(initialFilters)
   const { toast } = useToast()
   const { currentUser } = useCurrentUser()
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   const canManage = Boolean(currentUser && hasPermission(currentUser, 'staff.manage'))
 
   const handleTabChange = (nextTab: 'staff' | 'requests') => {
@@ -241,18 +240,50 @@ export function StaffList() {
     )
   }
 
-  return <>
-    <div className="v40-card mb-3 flex min-w-0 flex-col gap-3 p-3.5 xl:flex-row xl:items-center xl:justify-between">
-      <div className="min-w-0"><h1 className="text-[20px] font-bold tracking-tight text-[#0f172a]">{t('staffManagement')}</h1><p className="mt-0.5 text-[12.5px] text-[#64748b]">{t('staffManagementSubtitle')}</p></div>
-      {canManage && <div className="grid w-full grid-cols-2 gap-2 xl:flex xl:w-auto">
-        <Button className="h-auto min-h-10 w-full whitespace-normal px-3 py-1.5 text-[12.5px] leading-snug xl:w-auto" variant="outline" onClick={() => setShowArchived(value => !value)} data-testid="toggle-archived-staff"><Archive className="mr-2 h-4 w-4" />{t(showArchived ? 'active' : 'archivedRecords')}</Button>
-        {!showArchived && <Button className="h-auto min-h-10 w-full whitespace-normal px-3 py-1.5 text-[12.5px] leading-snug xl:w-auto" onClick={() => { setSelectedStaff(null); setIsFormOpen(true) }} data-testid="add-staff-btn"><UserPlus className="mr-2 h-4 w-4" />{t('addStaff')}</Button>}
-      </div>}
+  return <div className="z long-exempt12 hr25">
+    <div className="zhead">
+      <h1>{language === 'vi' ? 'Danh bạ nhân sự' : t('staffManagement')}</h1>
+      <div className="zactions">
+        <a href="/workforce" className="zb">Hiệu suất</a>
+        {canManage && (
+          <>
+            <button type="button" className="zb" onClick={() => setShowArchived(value => !value)} data-testid="toggle-archived-staff">
+              <Archive aria-hidden="true" /> {t(showArchived ? 'active' : 'archivedRecords')}
+            </button>
+            {!showArchived && (
+              <button type="button" className="zb pri" onClick={() => { setSelectedStaff(null); setIsFormOpen(true) }} data-testid="add-staff-btn">
+                <UserPlus aria-hidden="true" /> ＋ {t('addStaff')}
+              </button>
+            )}
+          </>
+        )}
+      </div>
     </div>
-    <p className="mb-2 text-xs text-muted-foreground">{t('currentPage')}</p>
-    <div data-testid="staff-summary-grid" className="mb-3 grid min-w-0 grid-cols-2 gap-2.5 md:grid-cols-4">{[[t('staff'),list.total],[t('active'),visibleStaff.filter(user=>user.status==='active').length],[t('inactive'),visibleStaff.filter(user=>user.status==='inactive').length],[t('pendingAccounts'),visibleStaff.filter(user=>user.account_status==='pending_approval').length]].map(([label,value],idx)=><div key={String(label)} className="v40-card min-w-0 p-3"><p className="text-[11.5px] font-medium text-[#64748b]">{label}</p><p className={`mt-1 text-[20px] font-bold tracking-tight tnum ${idx === 1 ? 'text-[#059669]' : idx === 3 ? 'text-[#d97706]' : 'text-[#0f172a]'}`}>{value}</p></div>)}</div>
 
-    <nav className="mb-4 flex min-w-0 gap-1 overflow-x-auto border-b pb-2 [scrollbar-width:thin] [&_button]:min-h-11 [&_button]:shrink-0 [&_button]:whitespace-nowrap [&_button]:text-xs" aria-label={t('staff')}><Button size="sm" variant={tab === 'staff' && !showArchived ? 'default' : 'ghost'} onClick={() => {handleTabChange('staff');setShowArchived(false)}}>{t('staff')} ({list.total})</Button>{canManage && <><Button size="sm" data-testid="staff-tab-accounts" variant={tab === 'requests' ? 'default' : 'ghost'} onClick={() => handleTabChange('requests')}>{t('accountManagement') || 'Quản lý tài khoản'}</Button><Button size="sm" variant={showArchived ? 'default' : 'ghost'} onClick={() => {handleTabChange('staff');setShowArchived(true)}}>{t('archivedRecords')}</Button></>}</nav>
+    <div className="tbar25">
+      <nav className="ztabs" aria-label={t('staff')}>
+        <button type="button" className={tab === 'staff' && !showArchived ? 'zb on' : 'zb'} onClick={() => {handleTabChange('staff');setShowArchived(false)}}>
+          Danh bạ ({list.total})
+        </button>
+        {canManage && (
+          <>
+            <button type="button" data-testid="staff-tab-accounts" className={tab === 'requests' ? 'zb on' : 'zb'} onClick={() => handleTabChange('requests')}>
+              {t('accountManagement') || 'Yêu cầu tài khoản'}
+            </button>
+            <button type="button" className={showArchived ? 'zb on' : 'zb'} onClick={() => {handleTabChange('staff');setShowArchived(true)}}>
+              {t('archivedRecords')}
+            </button>
+          </>
+        )}
+      </nav>
+    </div>
+
+    <div data-testid="staff-summary-grid" className="flow24">
+      <span className="zt">{list.total} hồ sơ</span>
+      <span className="zt green">{visibleStaff.filter(user=>user.status==='active').length} hoạt động (trang)</span>
+      <span className="zt">{visibleStaff.filter(user=>user.status==='inactive').length} tạm ngưng</span>
+      <span className="zt amber">{visibleStaff.filter(user=>user.account_status==='pending_approval').length} chờ duyệt</span>
+    </div>
     {tab === 'requests' ? (
       canManage ? (
         <AccountRequestPanel />
@@ -378,11 +409,11 @@ export function StaffList() {
       onConfirm={restoreStaff}
       confirmText={t('restore')}
     />
-  </>
+  </div>
 }
 
 function StaffFilterControls({ filters, onChange }: { filters: StaffFilters; onChange: (filters: StaffFilters) => void }) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   return <div className="grid min-w-0 grid-cols-2 gap-3 md:flex md:flex-wrap md:items-center md:gap-2">
     <Filter value={filters.permissionIds} onChange={value => onChange({ ...filters, permissionIds: value as SystemPermission[] })} label={t('systemPermissions')} options={['admin', 'leader', 'member']} />
     <Filter value={filters.roleIds} onChange={value => onChange({ ...filters, roleIds: value as OperationalRole[] })} label={t('operationalRoles')} options={operationalRoles} />
@@ -396,7 +427,7 @@ function Filter({ value, onChange, label, options }: { value: string[]; onChange
 }
 
 function StaffDetail({ user, workload, onClose, onEdit, inline = false }: { inline?: boolean; user: User; workload: (role: OperationalRole) => number; onClose: () => void; onEdit?: () => void }) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   const { currentUser } = useCurrentUser()
   const incidentHistory = currentUser ? <StaffIncidentHistoryPanel key={JSON.stringify([currentUser.id, user.id])} targetUserId={user.id} targetUserName={user.full_name} currentUser={currentUser} className="mt-2" /> : null
   const assigned = usePagedList(shiftService, 'staff_detail_' + user.id, { assignedUserIds: [user.id] }, 10)
@@ -404,14 +435,14 @@ function StaffDetail({ user, workload, onClose, onEdit, inline = false }: { inli
 
   const content = <><DialogHeader className="border-b pb-4 mb-2"><div className="flex items-start justify-between gap-3"><div><DialogTitle>{user.full_name}</DialogTitle><p className="mt-1 text-sm text-muted-foreground">{user.email}</p></div>{onEdit && <Button onClick={onEdit} size="sm"><Pencil className="mr-2 h-4 w-4" />{t('edit')}</Button>}</div></DialogHeader>
     <div className="grid gap-3 sm:grid-cols-5 mb-4">
-      <Card className="shadow-none sm:col-span-2"><CardContent className="p-4"><p className="text-xs font-medium text-muted-foreground">{t('systemPermissions')}</p><Badge className="mt-1.5">{t(resolveSystemPermission(user))}</Badge></CardContent></Card>
-      <Card className="shadow-none sm:col-span-3"><CardContent className="p-4"><p className="text-xs font-medium text-muted-foreground">{t('operationalRoles')}</p><div className="mt-1.5 flex flex-wrap gap-1.5">{user.operational_roles?.length ? user.operational_roles.map(role => <Badge variant="outline" key={role}>{t(role)}</Badge>) : '—'}</div></CardContent></Card>
-      {operationalRoles.map(role => <Card key={role} className="shadow-none sm:col-span-1"><CardContent className="p-4"><p className="text-xs font-medium text-muted-foreground truncate">{t(role)}</p><p className="mt-1 text-xl font-bold">{workload(role)}</p></CardContent></Card>)}
+      <section className="zp shadow-none sm:col-span-2"><div className="p-4"><p className="text-xs font-medium text-muted-foreground">{t('systemPermissions')}</p><Badge className="mt-1.5">{t(resolveSystemPermission(user))}</Badge></div></section>
+      <section className="zp shadow-none sm:col-span-3"><div className="p-4"><p className="text-xs font-medium text-muted-foreground">{t('operationalRoles')}</p><div className="mt-1.5 flex flex-wrap gap-1.5">{user.operational_roles?.length ? user.operational_roles.map(role => <Badge variant="outline" key={role}>{t(role)}</Badge>) : '—'}</div></div></section>
+      {operationalRoles.map(role => <section key={role} className="zp shadow-none sm:col-span-1"><div className="p-4"><p className="text-xs font-medium text-muted-foreground truncate">{t(role)}</p><p className="mt-1 text-xl font-bold">{workload(role)}</p></div></section>)}
     </div>
     {assigned.error && <PageLoadError error={assigned.error} onRetry={() => void assigned.reload()} />}
     <div className="rounded-md border"><div className="bg-muted/30 px-4 py-2 border-b"><h3 className="font-semibold text-sm">{t('assignedShifts')} ({assigned.total})</h3></div><div className="p-0">{shifts.length ? <div className="divide-y max-h-[300px] overflow-y-auto">{shifts.map(shift => <div className="flex items-center justify-between gap-4 p-3 hover:bg-muted/10 transition-colors" key={shift.id}><div className="min-w-0 flex-1"><p className="font-medium truncate">{shift.title || shift.id}</p><div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground"><span>{shift.date}</span><span className="w-1 h-1 rounded-full bg-muted-foreground/40" /><span>{formatShiftTimeRange(shift)}</span></div></div><Badge variant="secondary" className="shrink-0">{t(shift.status)}</Badge></div>)}</div> : <div className="p-4"><p className="text-sm text-muted-foreground">{assigned.loading ? t('loading') : t('noData')}</p></div>}</div></div>
     <HistoryPagination page={assigned.page} pageSize={assigned.pageSize} total={assigned.total} onPageChange={assigned.setPage} onPageSizeChange={assigned.setPageSize} />
     {incidentHistory}
   </>
-  return inline ? <section className="min-w-0 rounded-lg border bg-white p-3 [&_h2]:text-base" role="region" aria-label={user.full_name}><div className="mb-3 flex items-start gap-2 border-b pb-3"><Avatar className="h-9 w-9 shrink-0"><AvatarImage src={user.avatar_url} /><AvatarFallback className="bg-blue-100 text-xs text-blue-700">{user.full_name.split(' ').map(part=>part[0]).join('').slice(0,2).toUpperCase()}</AvatarFallback></Avatar><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{user.full_name}</p><p className="truncate text-xs text-slate-500">{user.email}</p><div className="mt-1 flex flex-wrap gap-1"><Badge variant={user.status === 'active' ? 'default' : 'secondary'}>{t(user.status)}</Badge>{user.account_status && <Badge variant="outline">{t(user.account_status === 'active' ? 'active' : user.account_status === 'rejected' ? 'rejected' : 'pending')}</Badge>}</div></div><Button variant="ghost" size="sm" onClick={onClose}>{t('close')}</Button></div><section className="rounded-md border p-2.5"><h3 className="mb-2 text-xs font-semibold">{t('systemPermissions')} · {t('operationalRoles')}</h3><div className="flex flex-wrap items-center gap-1"><Badge variant={resolveSystemPermission(user) === 'admin' ? 'default' : 'secondary'}>{t(resolveSystemPermission(user))}</Badge>{user.operational_roles?.length ? user.operational_roles.map(role=><Badge variant="outline" key={role}>{t(role)}</Badge>) : <span className="text-xs text-muted-foreground">—</span>}</div></section><section className="mt-2 rounded-md border p-2.5"><h3 className="mb-2 text-xs font-semibold">{t('staff')}</h3><dl className="space-y-1.5 text-xs">{[['Department',user.department],['Join date',user.join_date],['Updated',user.updated_at]].map(([label,value])=><div key={label} className="grid grid-cols-[72px_1fr] gap-2"><dt className="text-slate-500">{label}</dt><dd className="break-words">{value || '—'}</dd></div>)}</dl></section><section className="mt-2 rounded-md border p-2.5"><h3 className="mb-2 text-xs font-semibold">{t('workload')}</h3><div className="grid grid-cols-3 gap-1">{operationalRoles.map(role=><div key={role} className="rounded bg-slate-50 px-1.5 py-1 text-center"><p className="truncate text-[10px] text-slate-500">{t(role)}</p><p className="text-sm font-semibold">{workload(role)}</p></div>)}</div></section>{onEdit && <Button className="mt-2" size="sm" variant="outline" onClick={onEdit}>{t('edit')}</Button>}<section className="mt-2 rounded-md border p-2.5"><h3 className="mb-2 text-xs font-semibold">{t('assignedShifts')} ({assigned.total})</h3><div className="divide-y text-xs">{shifts.length ? shifts.map(shift=><div key={shift.id} className="py-2"><p className="truncate font-medium">{shift.title || shift.id}</p><p className="mt-1 text-slate-500">{shift.date} · {formatShiftTimeRange(shift)}</p></div>) : <p className="py-2 text-slate-500">{t('noData')}</p>}</div><HistoryPagination page={assigned.page} pageSize={assigned.pageSize} total={assigned.total} onPageChange={assigned.setPage} onPageSizeChange={assigned.setPageSize} /></section>{incidentHistory}</section> : <Dialog open onOpenChange={open => !open && onClose()}><DialogContent size="xl" className="overflow-y-auto">{content}</DialogContent></Dialog>
+  return inline ? <section className="min-w-0 rounded-lg border bg-white p-3 [&_h2]:text-base" role="region" aria-label={user.full_name}><div className="mb-3 flex items-start gap-2 border-b pb-3"><Avatar className="h-9 w-9 shrink-0"><AvatarImage src={user.avatar_url} /><AvatarFallback className="bg-blue-100 text-xs text-blue-700">{user.full_name.split(' ').map(part=>part[0]).join('').slice(0,2).toUpperCase()}</AvatarFallback></Avatar><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{user.full_name}</p><p className="truncate text-xs text-slate-500">{user.email}</p><div className="mt-1 flex flex-wrap gap-1"><Badge variant={user.status === 'active' ? 'default' : 'secondary'}>{t(user.status)}</Badge>{user.account_status && <Badge variant="outline">{t(user.account_status === 'active' ? 'active' : user.account_status === 'rejected' ? 'rejected' : 'pending')}</Badge>}</div></div><Button variant="ghost" size="sm" onClick={onClose}>{t('close')}</Button></div><section className="rounded-md border p-2.5"><h3 className="mb-2 text-xs font-semibold">{t('systemPermissions')} · {t('operationalRoles')}</h3><div className="flex flex-wrap items-center gap-1"><Badge variant={resolveSystemPermission(user) === 'admin' ? 'default' : 'secondary'}>{t(resolveSystemPermission(user))}</Badge>{user.operational_roles?.length ? user.operational_roles.map(role=><Badge variant="outline" key={role}>{t(role)}</Badge>) : <span className="text-xs text-muted-foreground">—</span>}</div></section><section className="mt-2 rounded-md border p-2.5"><h3 className="mb-2 text-xs font-semibold">{t('staff')}</h3><dl className="space-y-1.5 text-xs">{[['Department',user.department],['Join date',user.join_date],['Updated',user.updated_at]].map(([label,value])=><div key={label} className="grid grid-cols-[72px_1fr] gap-2"><dt className="text-slate-500">{label}</dt><dd className="break-words">{value || '—'}</dd></div>)}</dl></section><section className="mt-2 rounded-md border p-2.5"><h3 className="mb-2 text-xs font-semibold">{t('workload')}</h3><div className="grid grid-cols-3 gap-1">{operationalRoles.map(role=><div key={role} className="rounded bg-slate-50 px-1.5 py-1 text-center"><p className="truncate text-[10px] text-slate-500">{t(role)}</p><p className="text-sm font-semibold">{workload(role)}</p></div>)}</div></section>{onEdit && <Button className="mt-2" size="sm" variant="outline" onClick={onEdit}>{t('edit')}</Button>}<section className="mt-2 rounded-md border p-2.5"><h3 className="mb-2 text-xs font-semibold">{t('assignedShifts')} ({assigned.total})</h3><div className="divide-y text-xs">{shifts.length ? shifts.map(shift=><div key={shift.id} className="py-2"><p className="truncate font-medium">{shift.title || shift.id}</p><p className="mt-1 text-slate-500">{shift.date} · {formatShiftTimeRange(shift)}</p></div>) : <p className="py-2 text-slate-500">{t('noData')}</p>}</div>{assigned.total > 0 && <HistoryPagination page={assigned.page} pageSize={assigned.pageSize} total={assigned.total} onPageChange={assigned.setPage} onPageSizeChange={assigned.setPageSize} />}</section>{incidentHistory}</section> : <Dialog open onOpenChange={open => !open && onClose()}><DialogContent size="xl" className="overflow-y-auto">{content}</DialogContent></Dialog>
 }
