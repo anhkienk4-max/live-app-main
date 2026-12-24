@@ -387,7 +387,7 @@ test.describe('V40 Studio Coordinator, Rules Center & Maintenance UX', () => {
     expect(pageErrors).toEqual([])
   })
 
-  test('Member sees restricted banners on /resources and /rules while Settings exposes V40 links to Admin', async ({ page }) => {
+  test('Member sees restricted banners on /resources and /rules', async ({ page }) => {
     const pageErrors: string[] = []
     page.on('pageerror', (err) => pageErrors.push(err.message))
 
@@ -399,21 +399,25 @@ test.describe('V40 Studio Coordinator, Rules Center & Maintenance UX', () => {
     await page.goto('/rules', { waitUntil: 'domcontentloaded' })
     await expect(page.getByTestId('rules-restricted-banner')).toBeVisible()
 
-    const admin = await page.context().newPage()
-    admin.on('pageerror', (err) => pageErrors.push(err.message))
-    await installUser(admin, '1', 'en')
-    await admin.goto('/settings', { waitUntil: 'domcontentloaded' })
-    await expect(admin.getByTestId('settings-page').locator('a[href="/rules"]')).toBeVisible()
-    await expect(admin.getByTestId('settings-page').getByRole('link', { name: 'Studio Coordinator', exact: true })).toBeVisible()
-    await expect(admin.getByTestId('settings-page').locator('a[href="/maintenance"]')).toBeVisible()
+    expect(pageErrors).toEqual([])
+  })
 
-    await admin.route('**/api/admin/workspace', (route) =>
+  test('Admin can reach Studio from Settings and the Admin workspace', async ({ page }) => {
+    const pageErrors: string[] = []
+    page.on('pageerror', (err) => pageErrors.push(err.message))
+    await installUser(page, '1', 'en')
+    await page.goto('/settings', { waitUntil: 'domcontentloaded' })
+    await expect(page.getByTestId('settings-page').locator('a[href="/rules"]')).toBeVisible()
+    await expect(page.getByTestId('settings-page').getByRole('link', { name: 'Studio Coordinator', exact: true })).toBeVisible()
+    await expect(page.getByTestId('settings-page').locator('a[href="/maintenance"]')).toBeVisible()
+
+    await page.route('**/api/admin/workspace', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) }),
     )
-    await admin.goto('/admin', { waitUntil: 'domcontentloaded' })
-    await expect(admin.getByTestId('admin-link-studio-coordinator')).toHaveAttribute('href', '/resources')
-    await expect(admin.getByTestId('admin-link-ops-rules')).toHaveAttribute('href', '/rules')
-    await expect(admin.getByTestId('admin-link-system-maintenance')).toHaveAttribute('href', '/maintenance')
+    await page.goto('/admin', { waitUntil: 'domcontentloaded' })
+    await expect(page.getByTestId('admin-link-studio-coordinator')).toHaveAttribute('href', '/resources')
+    await expect(page.getByTestId('admin-link-ops-rules')).toHaveAttribute('href', '/rules')
+    await expect(page.getByTestId('admin-link-system-maintenance')).toHaveAttribute('href', '/maintenance')
     expect(pageErrors).toEqual([])
   })
 })
