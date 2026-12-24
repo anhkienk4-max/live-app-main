@@ -14,11 +14,10 @@ import { MonthView } from './MonthView'
 import { WeekView } from './WeekView'
 import { DaySessionsDialog } from './DaySessionsDialog'
 import { BulkDeleteShiftsDialog } from './BulkDeleteShiftsDialog'
-import { BulkStaffingApprovalDialog } from './BulkStaffingApprovalDialog'
+import { CalendarStaffingReviewDialog } from './CalendarStaffingReviewDialog'
 import { BulkStaffingAssignDialog } from './BulkStaffingAssignDialog'
 import { ShiftDetailModal } from '../shifts/ShiftDetailModal'
-import { ShiftFormDialog } from '../shifts/ShiftFormDialog'
-import { ShiftFormModal } from '../shifts/ShiftFormModal'
+import { CalendarShiftEditor } from './CalendarShiftEditor'
 import { hasPermission } from '@/lib/permissions'
 import { shiftService } from '@/lib/services/dataService'
 import styles from './calendarStyles'
@@ -158,9 +157,9 @@ export function CalendarView({ createRequest = 0, onCreateOpened }: { createRequ
         </>}
       </section>
       <CalendarV40Export open={calendar.exportOpen} onOpenChange={setExportOpen} selectedIds={[...selectedVisibleShiftIdSet]} filters={JSON.parse(listQuery)} />
-      {showForm && canAssign && <ShiftFormModal open onOpenChange={setShowForm} brands={brands} platforms={platforms}
+      {showForm && canAssign && <CalendarShiftEditor open shift={null} duplicateFrom={null} templates={[]} onOpenChange={setShowForm} brands={brands} platforms={platforms}
         campaigns={campaigns} users={users} registrations={registrations} onSuccess={() => { void loadData(); setShowForm(false) }} />}
-      {editingShift && canEdit && <ShiftFormDialog open onOpenChange={open => { if (!open) setEditingShift(null) }}
+      {editingShift && canEdit && <CalendarShiftEditor open onOpenChange={open => { if (!open) setEditingShift(null) }}
         shift={editingShift} duplicateFrom={null} brands={brands} platforms={platforms} campaigns={campaigns} users={users}
         registrations={registrations} templates={[]} onSuccess={async updated => {
           await loadData()
@@ -184,7 +183,7 @@ export function CalendarView({ createRequest = 0, onCreateOpened }: { createRequ
           void loadData()
           setSelectedShiftIds(new Set())
         }} />}
-      {canApprove && currentUser && <BulkStaffingApprovalDialog open={calendar.showBulkStaffingApproval} onOpenChange={setShowBulkStaffingApproval}
+      {canApprove && currentUser && <CalendarStaffingReviewDialog open={calendar.showBulkStaffingApproval} onOpenChange={setShowBulkStaffingApproval}
         registrations={calendar.pendingStaffingRegistrations} shifts={calendar.calendarScopeShifts} users={users} currentUser={currentUser}
         onChanged={loadData} onOpenShift={shift => { setShowBulkStaffingApproval(false); setPreviewShift(shift) }} />}
       {previewShift && <CalendarShiftPreview open={!selectedShift && !editingShift} onOpenChange={open => { if (!open) setPreviewShift(null) }}

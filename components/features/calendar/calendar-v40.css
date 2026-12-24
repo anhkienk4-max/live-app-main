@@ -107,6 +107,15 @@
 .calV40-search input { padding-inline-start: 29px; }
 .calV40-field { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--calendar-sub); }
 .calV40-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: 12px; }
+.calV40-importAttachment {
+  justify-items: center;
+  padding: 15px;
+  border: 1px dashed #9fb5d0;
+  border-radius: 7px;
+  background: var(--calendar-canvas);
+  text-align: center;
+}
+.calV40-importAttachment input { max-width: 28rem; }
 
 .calV40-filterOption { display: flex; align-items: center; gap: 6px; color: var(--calendar-ink); padding: 5px; cursor: pointer; }
 .calV40-filterOption:hover { background: #edf4ff; }

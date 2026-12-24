@@ -1,7 +1,6 @@
 'use client'
 
 import * as React from 'react'
-import { useRouter } from 'next/navigation'
 import { addMonths, endOfMonth, format, startOfMonth, subMonths } from 'date-fns'
 import { enUS, vi } from 'date-fns/locale'
 import { Camera, ChevronLeft, ChevronRight, Download, FileText, Filter, Lock, LockOpen, Search } from 'lucide-react'
@@ -23,7 +22,7 @@ import { getVisibleOperationalRoles, getVisibleRoleCapacities, matchesRoleFilter
 import { useToast } from '@/components/ui/toast'
 import { ShiftDetailModal } from '@/components/features/shifts/ShiftDetailModal'
 import { canSelfCancelRegistration, formatRegistrationErrorMessage } from '@/lib/utils/shiftRegistration'
-import { withReturnTo } from '@/lib/utils/returnContext'
+import { CalendarShiftEditor } from './CalendarShiftEditor'
 import { readCalendarWindow } from '@/lib/services/calendarWindow'
 import { buildStudioFilterOptions, calendarTimeScope, type CalendarTimeFilter, UNASSIGNED_STUDIO_FILTER } from '@/lib/utils/calendarFilters'
 import { CalendarButton, CalendarDialog, CalendarLoadError, CalendarPager } from './CalendarControls'
@@ -99,7 +98,6 @@ export function CalendarRegistrationBoard({
 }) {
   const attendanceOnly = defaultDetailTab === 'attendance'
   const scope = attendanceOnly ? 'attendance' : defaultDetailTab === 'notes' ? 'notes' : mode
-  const router = useRouter()
   const { currentUser, loading: userLoading } = useCurrentUser()
   const { language, t } = useTranslation()
   const { toast } = useToast()
@@ -189,6 +187,7 @@ export function CalendarRegistrationBoard({
   const calendarError = currentCalendarResult && 'error' in currentCalendarResult ? currentCalendarResult.error : null
   const calendarLoading = !calendarRangeInvalid && !currentCalendarResult
   const [detailShift, setDetailShift] = React.useState<Shift | null>(null)
+  const [editingShift, setEditingShift] = React.useState<Shift | null>(null)
   const [detailInitialTab, setDetailInitialTab] = React.useState<string | undefined>(undefined)
 
   const handleOpenDetail = (shift: Shift, initialTab?: string) => {
@@ -612,7 +611,7 @@ export function CalendarRegistrationBoard({
       </CalendarDialog>
       <CalendarV40Export open={exportOpen} onOpenChange={setExportOpen} shiftId={exportShiftId ?? undefined}
         selectedIds={exportShiftId ? [exportShiftId] : []} filters={JSON.parse(queryFilters)} listScope={mode} />
-      {detailShift && loadedKey === requestKey && <ShiftDetailModal open shift={detailShift} initialTab={detailInitialTab}
+      {detailShift && loadedKey === requestKey && <ShiftDetailModal open={!editingShift} shift={detailShift} initialTab={detailInitialTab}
         onOpenChange={open => { if (!open) { setDetailShift(null); setDetailInitialTab(undefined) } }}
         brands={brands} platforms={platforms} campaigns={campaigns} users={users}
         allShifts={viewMode === 'calendar' ? calendarData?.shifts ?? [] : shifts}
@@ -622,13 +621,18 @@ export function CalendarRegistrationBoard({
           if (shift) setDetailShift(current => current?.id === shift.id ? shift : current)
           if (viewMode === 'calendar') setCalendarRetry(value => value + 1)
         }) }}
-        onEdit={() => {
-          setDetailShift(null)
-          router.push(withReturnTo(`/shifts?edit_shift_id=${encodeURIComponent(detailShift.id)}`, window.location.pathname + window.location.search))
-        }}
+        onEdit={() => setEditingShift(detailShift)}
         onDelete={() => {
           setDetailShift(null)
           void loadRegistrationOperationalData()
+          if (viewMode === 'calendar') setCalendarRetry(value => value + 1)
+        }} />}
+      {editingShift && hasPermission(actor, 'shifts.edit') && <CalendarShiftEditor open shift={editingShift} duplicateFrom={null} templates={[]}
+        brands={brands} platforms={platforms} campaigns={campaigns} users={users} registrations={registrations}
+        onOpenChange={next => { if (!next) setEditingShift(null) }}
+        onSuccess={async saved => {
+          if (saved) setDetailShift(saved)
+          await loadRegistrationOperationalData()
           if (viewMode === 'calendar') setCalendarRetry(value => value + 1)
         }} />}
       <CalendarDialog open={!!removalTarget} onOpenChange={open => { if (!open && !busyId) setRemovalTarget(null) }}

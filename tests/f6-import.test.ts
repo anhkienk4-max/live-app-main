@@ -21,7 +21,7 @@ const read = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8'
 const panel = read('components/features/calendar/ScheduleImportPanel.tsx')
 const excelUtils = read('lib/utils/excelUtils.ts')
 const scheduleExport = read('lib/utils/scheduleExportUtils.ts')
-const history = panel.slice(panel.indexOf('export function ImportHistoryPanel'))
+const history = read('components/features/calendar/ImportHistoryPanel.tsx')
 
 function preview(overrides: Partial<ImportPreviewRow> = {}): ImportPreviewRow {
   return {
@@ -142,8 +142,8 @@ test('F6 prevents duplicate submit and keeps loading/error/empty states accessib
   assert.match(panel, /importSearchRows/)
   assert.match(panel, /previewSearch\.trim\(\)\.toLocaleLowerCase\(\)/)
   assert.match(history, /data-testid="schedule-import-history-loading"/)
-  assert.match(history, /new Error\(t\('importLoadError'\)\)/)
-  assert.match(history, /batchStatusLabel\(batch\.status, t\)/)
+  assert.match(history, /error \? <CalendarLoadError error=\{error\} onRetry=\{onRetry\}/)
+  assert.match(history, /batchStatusLabel\(row\.status, t\)/)
   assert.match(history, /Asia\/Ho_Chi_Minh/)
 })
 
@@ -156,10 +156,11 @@ test('F6 gives import actions and editable rows unique accessible names', () => 
   assert.doesNotMatch(panel, /tabIndex=\{?\d/)
 })
 
-test('F6 retains native tab semantics, filter pressed state, and live completion status', () => {
-  assert.match(history, /<Tabs\b(?=[^>]*\bdefaultValue="imports")(?=[^>]*\bdata-route-readiness="ready")[^>]*>/)
-  assert.match(history, /<TabsList>/)
-  assert.match(history, /<TabsTrigger value="imports">/)
+test('F6 exposes history view selection, filter pressed state, and live completion status', () => {
+  assert.match(history, /useState<HistoryTab>\('imports'\)/)
+  assert.match(history, /role="group" aria-label=\{t\('importHistory'\)\}/)
+  assert.match(history, /aria-pressed=\{tab === 'imports'\}/)
+  assert.match(history, /aria-pressed=\{tab === 'changes'\}/)
   assert.match(panel, /aria-pressed=\{previewFilter === filter\}/)
   assert.match(panel, /data-testid="schedule-import-result" role="status" aria-live="polite"/)
   assert.match(panel, /completedImportRef\.current\?\.focus\(\)/)
@@ -180,9 +181,9 @@ test('F6 retains E/F architecture integration points', () => {
   const workspace = read('components/features/calendar/CalendarWorkspace.tsx')
   const reports = read('components/features/reports/ReportFormModal.tsx')
   const live = read('components/features/live/LiveMonitoringDashboard.tsx')
-  assert.match(workspace, /<ScheduleImportPanel\s*\/>/)
+  assert.match(workspace, /<ScheduleImportPanel\b/)
+  assert.match(workspace, /<ImportHistoryPanel\s*\/>/)
   assert.match(panel, /FileSpreadsheet/)
-  assert.match(panel, /ImportHistoryPanel/)
   assert.match(reports, /useTranslation|hasPermission/)
   assert.match(live, /shiftService\.getLivePage\(/)
   assert.match(live, /getOperationalReferences\(currentUser\)/)

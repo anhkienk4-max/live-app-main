@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { AlertTriangle, Check, Download, Edit3, FileSpreadsheet, Filter, Link2, Moon, Plus, RotateCcw, Trash2, Upload, X } from 'lucide-react'
+import { AlertTriangle, Check, Download, Edit3, FileSpreadsheet, Filter, Moon, Plus, RotateCcw, Trash2, Upload, X } from 'lucide-react'
 import {
   brandService,
   campaignService,
@@ -39,6 +39,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/components/ui/toast'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { LifecycleActionDialog } from '@/components/ui/lifecycle-action-dialog'
+import { CalendarButton } from './CalendarControls'
+import styles from './calendarStyles'
 import { HistoryPagination } from '@/components/ui/history-pagination'
 import { DEFAULT_SHIFT_STAFFING } from '@/lib/utils/shiftUtils'
 import {
@@ -74,6 +76,7 @@ import {
   type ImportResultPresentationStatus,
 } from '@/lib/utils/scheduleImportUx'
 import { scheduleArchiveFailureMessage } from '@/lib/utils/scheduleArchiveMessage'
+import { withReadDeadline } from '@/lib/services/boundedReadQueue'
 import {
   hasExactScheduleImportIdentity,
   reconcileScheduleImportRows,
@@ -163,11 +166,10 @@ export function ScheduleImportStaffingInput({
   )
 }
 
-export function ScheduleImportPanel({ onImported }: { onImported?: () => void }) {
+export function ScheduleImportPanel({ onImported, onShowHistory }: { onImported?: () => void; onShowHistory?: () => void }) {
   const { currentUser, loading: userLoading } = useCurrentUser()
   const { t, translate, language } = useTranslation()
   const { toast } = useToast()
-  const fileInputRef = React.useRef<HTMLInputElement>(null)
   const originalImportFileRef = React.useRef<File | null>(null)
   const incompleteArchiveRef = React.useRef<ScheduleArchivePlan | null>(null)
   const completedImportRef = React.useRef<HTMLDivElement>(null)
@@ -176,6 +178,8 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
   const [campaigns, setCampaigns] = React.useState<Campaign[]>([])
   const [existingShifts, setExistingShifts] = React.useState<Shift[]>([])
   const [googleUrl, setGoogleUrl] = React.useState('')
+  const [sourceKind, setSourceKind] = React.useState<Source['type']>('excel')
+  const [showSourceForm, setShowSourceForm] = React.useState(false)
   const [result, setResult] = React.useState<ImportResult | null>(null)
   const [source, setSource] = React.useState<Source | null>(null)
   const [batch, setBatch] = React.useState<ScheduleImportBatch | null>(null)
@@ -183,6 +187,7 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
   const [sourceFileStatus, setSourceFileStatus] = React.useState<'not_required' | 'saving' | 'saved' | 'failed'>('not_required')
   const [busy, setBusy] = React.useState(false)
   const [masterState, setMasterState] = React.useState<MasterDataState>('loading')
+  const [masterReadAttempt, setMasterReadAttempt] = React.useState(0)
   const [previewFilter, setPreviewFilter] = React.useState<PreviewFilter>('all')
   const [previewSearch, setPreviewSearch] = React.useState('')
   const [previewPage, setPreviewPage] = React.useState(1)
@@ -239,21 +244,24 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
   }, [completedImport])
 
   React.useEffect(() => {
-    void Promise.all([
+    const controller = new AbortController()
+    void withReadDeadline(() => Promise.all([
       brandService.getAll(),
       platformService.getAll(),
       campaignService.getAll(),
       shiftService.getAll(),
-    ]).then(([loadedBrands, loadedPlatforms, loadedCampaigns, loadedShifts]) => {
+    ]), 30_000, controller.signal).then(([loadedBrands, loadedPlatforms, loadedCampaigns, loadedShifts]) => {
+      if (controller.signal.aborted) return
       setBrands(loadedBrands)
       setPlatforms(loadedPlatforms)
       setCampaigns(loadedCampaigns)
       setExistingShifts(loadedShifts)
       setMasterState('ready')
     }).catch(() => {
-      setMasterState('error')
+      if (!controller.signal.aborted) setMasterState('error')
     })
-  }, [])
+    return () => controller.abort()
+  }, [masterReadAttempt])
 
   const maps = React.useMemo(() => ({
     brands: new Map(brands.map(item => [item.name, item.id])),
@@ -290,6 +298,7 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
   }
 
   const clearPreviewForNewImport = () => {
+    setShowSourceForm(false)
     setCompletedImport(null)
     setResult(null)
     setSource(null)
@@ -939,79 +948,93 @@ export function ScheduleImportPanel({ onImported }: { onImported?: () => void })
     return visiblePreviews.slice(start, start + previewPageSize)
   }, [visiblePreviews, previewPage, previewPageSize])
 
-  if (userLoading || !currentUser) return <div className="py-12 text-center" data-route-readiness="pending">{t('loading')}</div>
+  if (userLoading) return <p className={styles.status} role="status" data-route-readiness="pending">{t('loading')}</p>
   if (!hasPermission(currentUser, 'shifts.import')) {
-    return <section className="zp" data-route-readiness="ready"><div className="py-12 text-center text-muted-foreground">{t('permissionDenied')}</div></section>
+    return <p className={`${styles.panel} ${styles.status}`} role="status" data-route-readiness="ready">{t('permissionDenied')}</p>
   }
 
+  const vi = language === 'vi'
+  const importStep = completedImport ? 2 : result ? 1 : 0
+  const steps = vi ? ['Chọn nguồn', 'Kiểm tra dòng', 'Kết quả'] : ['Choose source', 'Review rows', 'Results']
+  const activeStep = showSourceForm ? 0 : importStep
+  const defaultAgency = vi ? 'Gán Agency mặc định' : 'Default Agency'
+
   return (
-    <div className="space-y-5" data-route-readiness="ready">
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="zp border-2 border-dashed border-slate-200 hover:border-slate-300 transition-colors bg-slate-50/40 shadow-none">
-          <div className="pb-3">
-            <h3 className="flex items-center gap-2 text-base text-slate-800">
-              <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
-              {t('importInput')}: {t('importExcel')}
-            </h3>
+    <div className={styles.stack} data-route-readiness="ready">
+      <section className={styles.panel} aria-labelledby="calendar-import-heading">
+        <header className={styles.subhead}>
+          <div>
+            <h2 id="calendar-import-heading">{vi ? 'Nhập lịch' : 'Import schedule'}</h2>
+            <p>{vi ? 'Chọn nguồn, kiểm tra từng dòng và xác nhận các dòng hợp lệ.' : 'Choose a source, review its rows, and confirm the valid rows.'}</p>
           </div>
-          <div className="space-y-4">
-            <div className="space-y-1">
-              <p className="text-sm text-slate-600">{t('importFormatExcel')}</p>
-              <p className="text-xs text-slate-500">{t('importDateTimeHelp')}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button onClick={() => fileInputRef.current?.click()} disabled={busy || !masterGate.allowed} className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">
-                <Upload className="mr-2 h-4 w-4" />{t('importExcel')}
-              </Button>
-              <input ref={fileInputRef} type="file" accept=".xlsx,.xls" className="sr-only" aria-label={t('importFormatExcel')} onChange={handleFile} />
-              <Button variant="outline" onClick={downloadExcelTemplate} className="text-slate-600 bg-white">
-                <Download className="mr-2 h-4 w-4" />{t('downloadTemplate')}
-              </Button>
-            </div>
-            <div className="flex items-center gap-2 pt-1 text-xs">
-              <span className="font-medium text-slate-700">{language === 'vi' ? 'Gán Agency mặc định:' : 'Default Agency:'}</span>
-              <select
-                aria-label={language === 'vi' ? 'Gán Agency mặc định' : 'Default Agency'}
-                className="h-8 rounded border border-slate-300 bg-white px-2 text-xs"
-                value={batchAgency ?? ''}
-                onChange={e => setBatchAgency((e.target.value as AgencyCode) || null)}
-              >
-                <option value="">{language === 'vi' ? '— Không —' : '— None —'}</option>
-                <option value="ada">ADA</option>
-                <option value="snap">SNAP</option>
-                <option value="live_ai">Live AI</option>
-              </select>
+          <CalendarButton onClick={downloadExcelTemplate}><Download aria-hidden="true" />{t('downloadTemplate')}</CalendarButton>
+        </header>
+        <div className={`${styles.dialogBody} ${styles.stack}`}>
+          <div className={styles.toolbar}>
+            <ol className={styles.row} aria-label={vi ? 'Các bước nhập lịch' : 'Schedule import steps'}>
+              {steps.map((label, index) => (
+                <li key={label} className={styles.badge} data-tone={index === activeStep ? 'planned' : index < activeStep ? 'completed' : undefined} aria-current={index === activeStep ? 'step' : undefined}>
+                  {label}
+                </li>
+              ))}
+            </ol>
+            <div className={styles.actions}>
+              {importStep === 2 && onShowHistory && <CalendarButton onClick={onShowHistory}>{t('importHistory')}</CalendarButton>}
+              {importStep > 0 && <CalendarButton onClick={() => setShowSourceForm(value => !value)} disabled={busy}>
+                {showSourceForm ? steps[importStep] : vi ? 'Chọn nguồn mới' : 'Choose a new source'}
+              </CalendarButton>}
             </div>
           </div>
-        </section>
-
-        <section className="zp border shadow-sm">
-          <div className="pb-3">
-            <h3 className="flex items-center gap-2 text-base text-slate-800">
-              <Link2 className="h-5 w-5 text-blue-600" />
-              {t('importInput')}: {t('importGoogleSheets')}
-            </h3>
-          </div>
-          <div className="space-y-4">
-            <div className="space-y-1">
-              <p className="text-sm text-slate-600">{t('importFormatGoogle')}. {t('googleSheetsHelp')}</p>
-              <p className="text-xs text-slate-500">{t('importDateTimeHelp')}</p>
+          {activeStep === 0 && <>
+            <div className={styles.row}>
+              <span className={styles.hint}>{vi ? 'Nguồn lịch' : 'Schedule source'}</span>
+              <div className={styles.group} role="group" aria-label={vi ? 'Nguồn lịch' : 'Schedule source'}>
+                <CalendarButton disabled={busy} aria-pressed={sourceKind === 'excel'} onClick={() => setSourceKind('excel')}><FileSpreadsheet aria-hidden="true" />{t('importExcel')}</CalendarButton>
+                <CalendarButton disabled={busy} aria-pressed={sourceKind === 'google_sheets'} onClick={() => setSourceKind('google_sheets')}>Google Sheets</CalendarButton>
+              </div>
             </div>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Input className="min-w-0 bg-slate-50 focus-visible:ring-blue-500" value={googleUrl} onChange={event => setGoogleUrl(event.target.value)} aria-label={t('importFormatGoogle')} placeholder="https://docs.google.com/spreadsheets/d/..." />
-              <Button className="shrink-0 bg-blue-600 hover:bg-blue-700 text-white shadow-sm" onClick={handleGoogle} disabled={busy || !masterGate.allowed || !googleUrl}>
-                {t('importGoogleSheets')}
-              </Button>
+            {sourceKind === 'excel' ? (
+              <label className={`${styles.field} calV40-importAttachment`}>
+                <Upload aria-hidden="true" />
+                <strong>{t('importFormatExcel')}</strong>
+                <input type="file" accept=".xlsx,.xls" aria-label={t('importFormatExcel')} className={styles.control} disabled={busy || !masterGate.allowed} onChange={handleFile} />
+                <small>{t('importDateTimeHelp')}</small>
+              </label>
+            ) : (
+              <form className={styles.stack} onSubmit={event => { event.preventDefault(); void handleGoogle() }}>
+                <label className={styles.field}>
+                  {t('importFormatGoogle')}
+                  <input type="url" value={googleUrl} onChange={event => setGoogleUrl(event.target.value)} aria-label={t('importFormatGoogle')} required className={styles.control} placeholder="https://docs.google.com/spreadsheets/d/…" />
+                  <small>{t('googleSheetsHelp')} {t('importDateTimeHelp')}</small>
+                </label>
+                <div className={styles.row}>
+                  <CalendarButton type="submit" kind="primary" disabled={busy || !masterGate.allowed || !googleUrl.trim()}>{t('importGoogleSheets')}</CalendarButton>
+                </div>
+              </form>
+            )}
+            <div className={styles.fields}>
+              <label className={styles.field}>
+                {defaultAgency}
+                <select className={styles.control} disabled={busy} value={batchAgency ?? ''} onChange={event => setBatchAgency((event.target.value as AgencyCode) || null)}>
+                  <option value="">{vi ? 'Để trống' : 'None'}</option>
+                  <option value="ada">ADA</option>
+                  <option value="snap">SNAP</option>
+                  <option value="live_ai">Live AI</option>
+                </select>
+              </label>
             </div>
-          </div>
-        </section>
-      </div>
-
-      {busy && <p className="text-sm font-medium text-blue-700" role="status" aria-live="polite" data-testid="schedule-import-processing">{t('importProcessing')}</p>}
-
-      {masterGate.message && (
-        <p className="text-sm font-medium text-red-700" role="alert" data-testid="schedule-import-master-error">{translate(masterGate.message)}</p>
-      )}
+          </>}
+          {busy && <p className={styles.hint} role="status" aria-live="polite" data-testid="schedule-import-processing">{t('importProcessing')}</p>}
+          {masterGate.message && activeStep === 0 && (masterState === 'loading' ? (
+            <p className={styles.hint} role="status">{translate(masterGate.message)}</p>
+          ) : (
+            <div className={`${styles.status} ${styles.error} ${styles.toolbar}`} role="alert" data-testid="schedule-import-master-error">
+              <span>{translate(masterGate.message)}</span>
+              <CalendarButton onClick={() => { setMasterState('loading'); setMasterReadAttempt(attempt => attempt + 1) }}>{t('tryAgain')}</CalendarButton>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {result && source && (
         <section className="zp">

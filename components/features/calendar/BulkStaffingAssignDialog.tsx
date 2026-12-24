@@ -1,17 +1,9 @@
 'use client'
 
 import * as React from 'react'
+import { CalendarButton, CalendarDialog } from './CalendarControls'
+import styles from './calendarStyles'
 import { Shift, User, OperationalRole } from '@/lib/types/database.types'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import { UserCheck, AlertCircle } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { getAuthMode } from '@/lib/auth/authMode'
@@ -177,166 +169,62 @@ export function BulkStaffingAssignDialog({
     return shifts.filter(s => selectedShiftIds.includes(s.id))
   }, [shifts, selectedShiftIds])
 
+  const vi = language === 'vi'
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg" data-testid="bulk-staffing-assign-dialog">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <UserCheck className="h-5 w-5 text-blue-600" />
-            {language === 'vi' ? 'Phân bổ nhân sự hàng loạt' : 'Bulk Staffing Assignment'}
-          </DialogTitle>
-          <DialogDescription>
-            {language === 'vi'
-              ? `Chỉ định nhân viên và vai trò cho ${selectedShiftIds.length} ca trực đã chọn.`
-              : `Assign a staff member and operational role across ${selectedShiftIds.length} selected shifts.`}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4 py-2">
-          <div className="rounded-md border bg-slate-50 p-3 text-xs text-slate-700">
-            <span className="font-semibold">{selectedShiftIds.length} ca trực được chọn:</span>
-            <div className="mt-1 max-h-24 overflow-y-auto space-y-0.5 font-mono text-[11px]">
-              {selectedShiftsSummary.slice(0, 5).map(s => (
-                <div key={s.id} className="truncate">
-                  • {s.date} ({s.start_time}–{s.end_time}) {s.title || (s as unknown as { brand_name?: string }).brand_name || ''}
-                </div>
-              ))}
-              {selectedShiftsSummary.length > 5 && (
-                <div className="text-muted-foreground italic">
-                  ...+{selectedShiftsSummary.length - 5} ca khác
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">
-              {t('role')}
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {(['host', 'support', 'technical'] as const).map(role => (
-                <Button
-                  key={role}
-                  type="button"
-                  variant={selectedRole === role ? 'default' : 'outline'}
-                  size="sm"
-                  className="h-9 capitalize"
-                  onClick={() => {
-                    setSelectedRole(role)
-                    setSelectedUserId('')
-                  }}
-                >
-                  {t(role)}
-                </Button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">
-              {language === 'vi' ? 'Chọn nhân sự' : 'Select Staff Member'}
-            </label>
-            <input
-              type="search"
-              value={candidateSearch}
-              onChange={event => {
-                setCandidateSearch(event.target.value)
-                setSelectedUserId('')
-              }}
-              maxLength={100}
-              placeholder={language === 'vi' ? 'Tìm theo tên nhân sự' : 'Search staff by name'}
-              aria-label={language === 'vi' ? 'Tìm nhân sự' : 'Search staff'}
-              className="h-9 w-full rounded-md border border-slate-300 bg-background px-3 text-sm"
-              data-testid="bulk-staffing-candidate-search"
-            />
-            <select
-              className="h-10 w-full rounded-md border border-slate-300 bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              value={selectedUserId}
-              onChange={e => setSelectedUserId(e.target.value)}
-              aria-label="Select Staff Member"
-              data-testid="bulk-staffing-user-select"
-            >
-              <option value="">{language === 'vi' ? '— Chọn nhân sự —' : '— Select staff —'}</option>
-              {eligibleUsers.map(user => (
-                <option key={user.id} value={user.id}>
-                  {user.full_name}
-                  {duplicateNames.get(user.full_name)! > 1 ? ` · ${user.id.slice(-6)}` : ''}
-                  {user.email ? ` (${user.email})` : ''}
-                </option>
-              ))}
-            </select>
-            {candidatesLoading && (
-              <p className="text-xs text-muted-foreground">
-                {language === 'vi' ? 'Đang tải nhân sự đúng phạm vi...' : 'Loading in-scope staff...'}
-              </p>
-            )}
-            {candidateLoadFailed && (
-              <p role="alert" className="text-xs text-destructive">
-                {language === 'vi'
-                  ? 'Không thể tải đầy đủ danh sách nhân sự trong phạm vi. Vui lòng thu hẹp tìm kiếm hoặc thử lại.'
-                  : 'Could not load the complete in-scope staff list. Narrow the search or try again.'}
-              </p>
-            )}
-            {!candidatesLoading && !candidateLoadFailed && eligibleUsers.length === 0 && (
-              <p className="text-xs text-amber-600">
-                {language === 'vi'
-                  ? `Không tìm thấy nhân sự phù hợp với vai trò ${t(selectedRole)}.`
-                  : `No active staff found eligible for ${t(selectedRole)}.`}
-              </p>
-            )}
-          </div>
-
-          {progress && busy && (
-            <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">
-              <div className="flex items-center justify-between font-medium">
-                <span>{language === 'vi' ? 'Đang phân bổ...' : 'Assigning...'}</span>
-                <span>{progress.current}/{progress.total}</span>
-              </div>
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-blue-200">
-                <div
-                  className="h-full bg-blue-600 transition-all duration-200"
-                  style={{ width: `${(progress.current / progress.total) * 100}%` }}
-                />
-              </div>
-            </div>
-          )}
-
-          {result && result.failed.length > 0 && (
-            <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-              <p className="font-semibold flex items-center gap-1">
-                <AlertCircle className="h-3.5 w-3.5" />
-                {result.succeeded.length} thành công, {result.failed.length} thất bại:
-              </p>
-              <ul className="mt-1 max-h-24 overflow-y-auto space-y-0.5 list-disc pl-4">
-                {result.failed.map((f, idx) => (
-                  <li key={idx}>
-                    Ca {f.shiftId}: {f.error}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-
-        <DialogFooter className="flex gap-2 sm:justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={busy}
-          >
-            {t('cancel')}
-          </Button>
-          <Button
-            type="button"
-            onClick={handleAssign}
-            disabled={busy || candidatesLoading || candidateLoadFailed || !eligibleUsers.some(user => user.id === selectedUserId) || selectedShiftIds.length === 0}
-            data-testid="bulk-staffing-assign-confirm"
-          >
-            {busy ? t('loading') : (language === 'vi' ? 'Xác nhận phân bổ' : 'Confirm Assignment')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <CalendarDialog open={open} onOpenChange={value => { if (!busy) onOpenChange(value) }}
+      title={vi ? 'Phân bổ nhân sự hàng loạt' : 'Bulk staffing assignment'} testId="bulk-staffing-assign-dialog"
+      footer={<>
+        <CalendarButton disabled={busy} onClick={() => onOpenChange(false)}>{t('cancel')}</CalendarButton>
+        <CalendarButton kind="primary" onClick={() => void handleAssign()}
+          disabled={busy || candidatesLoading || candidateLoadFailed || !eligibleUsers.some(user => user.id === selectedUserId) || !selectedShiftIds.length}
+          data-testid="bulk-staffing-assign-confirm">
+          {busy ? t('loading') : vi ? 'Xác nhận phân bổ' : 'Confirm assignment'}
+        </CalendarButton>
+      </>}>
+      <div className={styles.stack}>
+        <details className={styles.panel}>
+          <summary className={styles.subhead}>{t('selectedCount', { count: selectedShiftIds.length })}</summary>
+          {selectedShiftsSummary.map(shift => <div className={styles.agendaItem} key={shift.id}>
+            <strong>{shift.title || shift.id}</strong><span>{shift.date} · {shift.start_time.slice(0, 5)}–{shift.end_time.slice(0, 5)}</span>
+          </div>)}
+        </details>
+        <fieldset className={styles.field}>
+          <legend>{t('role')}</legend>
+          <div className={styles.group}>{(['host', 'support', 'technical'] as const).map(role => (
+            <CalendarButton key={role} aria-pressed={selectedRole === role} disabled={busy}
+              onClick={() => { setSelectedRole(role); setSelectedUserId('') }}>{t(role)}</CalendarButton>
+          ))}</div>
+        </fieldset>
+        <label className={styles.field}>{vi ? 'Tìm nhân sự' : 'Search staff'}
+          <input className={styles.control} type="search" value={candidateSearch}
+            onChange={event => { setCandidateSearch(event.target.value); setSelectedUserId('') }}
+            maxLength={100} disabled={busy} data-testid="bulk-staffing-candidate-search" />
+        </label>
+        <label className={styles.field}>{vi ? 'Chọn nhân sự' : 'Select staff member'}
+          <select className={styles.control} value={selectedUserId} onChange={event => setSelectedUserId(event.target.value)}
+            disabled={busy || candidatesLoading || candidateLoadFailed} data-testid="bulk-staffing-user-select">
+            <option value="">—</option>
+            {eligibleUsers.map(user => <option key={user.id} value={user.id}>
+              {user.full_name}{(duplicateNames.get(user.full_name) ?? 0) > 1 ? ` · ${user.id.slice(-6)}` : ''}{user.email ? ` (${user.email})` : ''}
+            </option>)}
+          </select>
+        </label>
+        {candidatesLoading && <p role="status" className={styles.hint}>{t('loading')}</p>}
+        {candidateLoadFailed && <p role="alert" className={styles.error}>
+          {vi ? 'Không thể tải danh sách nhân sự trong phạm vi. Hãy điều chỉnh tìm kiếm.' : 'Unable to load in-scope staff. Adjust the search.'}
+        </p>}
+        {!candidatesLoading && !candidateLoadFailed && !eligibleUsers.length && <p role="status" className={styles.hint}>
+          {vi ? `Không có nhân sự phù hợp với vai trò ${t(selectedRole)}.` : `No eligible staff for ${t(selectedRole)}.`}
+        </p>}
+        {progress && busy && <div className={styles.field} role="status">
+          <span>{progress.current}/{progress.total}</span>
+          <progress aria-label={t('loading')} value={progress.current} max={progress.total} />
+        </div>}
+        {result && result.failed.length > 0 && <div className={styles.error} role="status">
+          <strong>{vi ? `${result.succeeded.length} thành công, ${result.failed.length} thất bại` : `${result.succeeded.length} succeeded, ${result.failed.length} failed`}</strong>
+          <ul>{result.failed.map(failure => <li key={failure.shiftId}>{failure.shiftId} · {failure.error}</li>)}</ul>
+        </div>}
+      </div>
+    </CalendarDialog>
   )
 }

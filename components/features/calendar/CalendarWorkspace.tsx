@@ -78,7 +78,7 @@ function CalendarIdentityWorkspace() {
   }, [activeTab])
 
   function selectTab(nextTab: CalendarTab) {
-    if (nextTab === activeTab) return
+    if (nextTab === tab) return
     tabScroll.current[activeTab] = root.current?.closest('main')?.scrollTop ?? 0
     const next = new URLSearchParams(window.location.search)
     next.set('tab', nextTab)
@@ -150,7 +150,7 @@ function CalendarIdentityWorkspace() {
               <CalendarRegistrationBoard mode={currentUser?.role === 'staff' ? 'mine' : 'open'} defaultDetailTab="notes" />
             </div>
           )}
-          {activeTab === 'import' && <ScheduleImportPanel />}
+          {activeTab === 'import' && <ScheduleImportPanel onShowHistory={() => selectTab('history')} />}
           {activeTab === 'history' && <ImportHistoryPanel />}
         </section>
       )}

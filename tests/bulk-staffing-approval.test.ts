@@ -29,8 +29,12 @@ const calendarSource = readFileSync(
   new URL('../components/features/calendar/CalendarView.tsx', import.meta.url),
   'utf8',
 )
+const calendarController = readFileSync(
+  new URL('../components/features/calendar/useCalendarView.ts', import.meta.url),
+  'utf8',
+)
 const dialogSource = readFileSync(
-  new URL('../components/features/calendar/BulkStaffingApprovalDialog.tsx', import.meta.url),
+  new URL('../components/features/calendar/CalendarStaffingReviewDialog.tsx', import.meta.url),
   'utf8',
 )
 const dataServiceSource = readFileSync(
@@ -108,14 +112,14 @@ test('Calendar pending count follows the active month/week/day/list scope', () =
 })
 
 test('bulk approval modal contract renders pending request columns, filters and actions', () => {
-  assert.match(calendarSource, /const pendingStaffingCount = calendarScopeShifts\.reduce/)
-  assert.match(calendarSource, /t\('bulkStaffingApproval'\)\s*\}\s*\(\{pendingStaffingCount\}\)/)
-  assert.match(calendarSource, /registrations=\{pendingStaffingRegistrations\}/)
+  assert.match(calendarController, /const pendingStaffingCount = calendarScopeShifts\.reduce/)
+  assert.match(calendarSource, /t\('bulkStaffingApproval'\)\s*\}\s*\(\{calendar\.pendingStaffingCount\}\)/)
+  assert.match(calendarSource, /registrations=\{calendar\.pendingStaffingRegistrations\}/)
   assert.match(calendarSource, /data-testid="open-bulk-staffing-approval"/)
-  assert.match(dialogSource, /data-testid="bulk-staffing-approval-dialog"/)
+  assert.match(dialogSource, /testId="bulk-staffing-approval-dialog"/)
   assert.match(dialogSource, /bulk-staffing-date-filter/)
-  assert.match(dialogSource, /bulk-staffing-role-filter/)
-  assert.match(dialogSource, /bulk-staffing-shift-filter/)
+  assert.match(dialogSource, /id: 'role', label: t\('operationalRoles'\)/)
+  assert.match(dialogSource, /id: 'shift', label: t\('allShifts'\)/)
   assert.match(dialogSource, /bulk-approve-selected/)
   assert.match(dialogSource, /bulk-reject-selected/)
 
