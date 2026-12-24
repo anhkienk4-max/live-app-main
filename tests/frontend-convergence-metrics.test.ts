@@ -83,12 +83,14 @@ test('production wave entrypoints have no visual-QA imports or business fixture 
 
 test('one frontend realtime owner updates both notification surfaces without duplicate toasts',()=>{
   const page=readFileSync(new URL('../app/(dashboard)/notifications/page.tsx',import.meta.url),'utf8')
+  const inbox=readFileSync(new URL('../app/(dashboard)/notifications/_components/useInbox.ts',import.meta.url),'utf8')
   const header=readFileSync(new URL('../components/features/notifications/NotificationCenter.tsx',import.meta.url),'utf8')
   assert.doesNotMatch(page,/_subscribeRealtime/)
+  assert.doesNotMatch(inbox,/_subscribeRealtime/)
   assert.match(header,/_subscribeRealtime/)
   assert.match(header,/dispatchEvent\(new CustomEvent\('livestream-ops-notifications-changed'/)
-  assert.match(page,/addEventListener\('livestream-ops-notifications-changed'/)
-  assert.match(page,/dispatchEvent\(new CustomEvent\('livestream-ops-notification-read-changed'/)
+  assert.match(inbox,/addEventListener\('livestream-ops-notifications-changed'/)
+  assert.match(inbox,/dispatchEvent\(new CustomEvent\('livestream-ops-notification-read-changed'/)
   assert.match(header,/addEventListener\('livestream-ops-notification-read-changed'/)
-  assert.match(page,/setSelectedId\(id => id \?\? records\[0\]\?\.id \?\? null\)/)
+  assert.match(inbox,/data\?\.items\.find\(item => item\.id === selectedId\) \?\? data\?\.items\[0\] \?\? null/)
 })
