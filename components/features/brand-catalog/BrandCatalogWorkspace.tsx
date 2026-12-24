@@ -266,7 +266,7 @@ export function BrandCatalogWorkspace() {
   const [platformId, setPlatformId] = React.useState('')
   const [kind, setKind] = React.useState('all')
   const [sortBy, setSortBy] = React.useState<SortField>('name_asc')
-  const [viewMode, setViewMode] = React.useState<'grid' | 'list'>('grid')
+  const [viewMode, setViewMode] = React.useState<'grid' | 'list'>('list')
   const [workspaceView, setWorkspaceView] = React.useState<'catalog' | 'visuals'>('catalog')
   const [productPage, setProductPage] = React.useState(1)
   const [activeInspectorTab, setActiveInspectorTab] = React.useState<InspectorTab>('skus')
@@ -512,59 +512,16 @@ export function BrandCatalogWorkspace() {
   return (
     <section className="z cat30 space-y-4" data-testid="brand-catalog" aria-label="Danh mục sản phẩm và SKU">
       {/* Context Path & Brand Selector Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-3 text-xs text-muted-foreground">
-        <div className="flex items-center gap-2">
-          <span>Dữ liệu &amp; Báo cáo</span>
-          <span>/</span>
-          <span className="font-semibold text-foreground">Danh mục sản phẩm &amp; SKU</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="font-medium text-slate-700">Thương hiệu:</span>
-          <select
-            aria-label="Select Brand Scope"
-            className="h-8 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 text-xs font-semibold text-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            value={brandId}
-            onChange={e => {
-              setProductPage(1)
-              setBrandId(e.target.value)
-              setCampaignId('')
-              setProductId('')
-            }}
-          >
-            <option value="">Tất cả Brand</option>
-            {brands.map(b => (
-              <option key={b.id} value={b.id}>{b.name}</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Main Title & Action Bar */}
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-              Product &amp; SKU Catalog
-            </h1>
-            <Badge variant="outline" className="border-blue-300 bg-blue-50 text-[10px] font-bold tracking-wider text-blue-700">
-              ENTERPRISE SAAS
-            </Badge>
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-            Quản lý tập trung sản phẩm, biến thể SKU, sơ đồ mapping sàn (Shopee, TikTok, Lazada) và pháp lý kịch bản live.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-border bg-muted/40 p-0.5" role="group" aria-label="Catalog workspace view">
-            <Button variant={workspaceView === 'catalog' ? 'secondary' : 'ghost'} size="sm" className="h-8 px-2.5 text-xs" onClick={() => setWorkspaceView('catalog')}>Danh mục</Button>
-            <Button variant={workspaceView === 'visuals' ? 'secondary' : 'ghost'} size="sm" className="h-8 px-2.5 text-xs" onClick={() => setWorkspaceView('visuals')}>Visual Manager</Button>
-          </div>
-          <Button variant="outline" size="sm" onClick={exportFilteredCatalog} className="h-9 gap-1.5 text-xs font-semibold">
-            <Download className="h-3.5 w-3.5" /> Xuất Danh Mục
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => void load()} className="h-9 gap-1.5 text-xs font-semibold">
-            <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} /> Làm mới dữ liệu
-          </Button>
+      <div className="zhead">
+        <h1>Danh mục sản phẩm &amp; SKU<span className="sr-only"> Product &amp; SKU Catalog · ENTERPRISE SAAS</span></h1>
+        <div className="zactions">
+          <Link href="/brands" className="zb">Hồ sơ thương hiệu</Link>
+          <button type="button" onClick={exportFilteredCatalog} className="zb">
+            <Download aria-hidden="true" /> Xuất CSV
+          </button>
+          <button type="button" onClick={() => void load()} className="zb">
+            <RefreshCw className={busy ? 'animate-spin' : ''} aria-hidden="true" /> Làm mới dữ liệu
+          </button>
           {isAdmin && (
             <Button
               size="sm"
@@ -581,13 +538,35 @@ export function BrandCatalogWorkspace() {
                   lifecycle_status: 'draft',
                 })
               }}
-              className="h-9 gap-1.5 bg-[#0f172a] text-xs font-semibold text-white hover:bg-slate-800"
+              className="zb pri"
             >
               <Plus className="h-4 w-4" /> Thêm Sản Phẩm Mới
             </Button>
           )}
         </div>
-      </header>
+      </div>
+
+      <div className="ztabs" role="tablist" aria-label="Catalog workspace view">
+        <button type="button" className={workspaceView === 'catalog' ? 'zb on' : 'zb'} onClick={() => setWorkspaceView('catalog')}>Danh mục</button>
+        <button type="button" className={workspaceView === 'visuals' ? 'zb on' : 'zb'} onClick={() => setWorkspaceView('visuals')}>Tài nguyên hình ảnh</button>
+        <div className="ml-auto flex items-center gap-2">
+          <select
+            aria-label="Select Brand Scope"
+            value={brandId}
+            onChange={e => {
+              setProductPage(1)
+              setBrandId(e.target.value)
+              setCampaignId('')
+              setProductId('')
+            }}
+          >
+            <option value="">Tất cả Brand</option>
+            {brands.map(b => (
+              <option key={b.id} value={b.id}>{b.name}</option>
+            ))}
+          </select>
+        </div>
+      </div>
 
       {/* 4 V40 KPI Cards with REAL calculated counts */}
       <section className="zkpis catKpi30 grid grid-cols-2 gap-3 lg:grid-cols-4">

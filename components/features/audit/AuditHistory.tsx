@@ -97,6 +97,15 @@ export function AuditHistory() {
   const [loading, setLoading] = React.useState(true)
   const [loadError, setLoadError] = React.useState<unknown>(null)
   const [teamCapabilityDenied, setTeamCapabilityDenied] = React.useState(false)
+  const [activeAuditTab, setActiveAuditTab] = React.useState<'logs' | 'archived'>('logs')
+  const moduleCounts = React.useMemo(() => {
+    const map = new Map<string, number>()
+    for (const entry of logs) {
+      const mod = normalizeAuditModule(entry.module)
+      map.set(mod, (map.get(mod) ?? 0) + 1)
+    }
+    return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6)
+  }, [logs])
   const controllerRef = React.useRef<AbortController | null>(null)
   const lastWrittenSearch = React.useRef<string | null>(null)
   const returnRefreshScheduled = React.useRef(false)
@@ -328,42 +337,247 @@ export function AuditHistory() {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="z long-exempt12">
       <div className="zhead">
-        <div>
-          <h1 className="flex items-center gap-2"><History className="h-5 w-5 text-[#2563eb]" />{t('auditHistoryTitle')}</h1>
-          <p className="text-xs text-[#64748b]">{t('auditHistoryDescription')}</p>
-        </div>
+        <h1>
+          <History className="inline-block mr-1.5 h-5 w-5 text-[#2563eb] align-text-bottom" />
+          {t('auditHistoryTitle')}
+        </h1>
+        <span>{range ? `${range.from} – ${range.to} · ${resolveSystemPermission(currentUser).toUpperCase()}` : t('auditHistoryDescription')}</span>
         <div className="zactions">
-          <Button size="sm" variant="outline" onClick={() => { setCursor(null); setCursorHistory([]); setNextCursor(null); setActors([]); writeUrl(filters, sort, pageSize, null, 'push') }}>{t('refresh')}</Button>
+          <button
+            type="button"
+            className="zb"
+            onClick={() => { setCursor(null); setCursorHistory([]); setNextCursor(null); setActors([]); writeUrl(filters, sort, pageSize, null, 'push') }}
+          >
+            {t('refresh')}
+          </button>
+          <Link href="/admin" className="zb admin-link31 no-underline">Không gian quản trị</Link>
         </div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3"><Meta label="Events on this page" value={String(logs.length)} /><Meta label="Date scope" value={range ? `${range.from} – ${range.to}` : '—'} /><Meta label={t('systemPermissions')} value={resolveSystemPermission(currentUser)} /></div>
-      <div className={`grid min-w-0 items-start gap-3 ${selected ? 'xl:grid-cols-[minmax(0,1.5fr)_minmax(360px,1fr)]' : 'grid-cols-1'}`}><div className="min-w-0 space-y-3"><section className="zp v40-card"><div className="flex flex-row items-center justify-between space-y-0 px-3 py-2"><div className="flex min-w-0 flex-1 flex-wrap items-center gap-2"><Input className="w-full sm:w-64" aria-label="Search entity name" placeholder="Search entity name" value={filters.query} onChange={event => updateFilters({ query: event.target.value })} /><FilterSelect value={filters.modules} onChange={value => updateFilters({ modules: value })} items={modules.map(value => ({ value, label: value }))} placeholder={t('auditModule')} /><FilterSelect value={filters.actions} onChange={value => updateFilters({ actions: value })} items={actions.map(value => ({ value, label: value.replaceAll('_', ' ') }))} placeholder={t('action')} /></div><Button size="sm" variant={showFilters ? 'default' : 'outline'} onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters} aria-controls="audit-filter-panel"><Filter className="mr-2 h-4 w-4" />{t('filters')}</Button></div>{showFilters && <div id="audit-filter-panel" className="grid gap-3 px-3 pb-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="text-xs font-medium">From date<Input aria-label="Audit history from date" type="date" value={filters.from} onChange={event => updateFilters({ from: event.target.value })} /></label>
-        <label className="text-xs font-medium">To date<Input aria-label="Audit history to date" type="date" value={filters.to} onChange={event => updateFilters({ to: event.target.value })} /></label>
-         <FilterSelect value={filters.actorIds} onChange={value => updateFilters({ actorIds: value })} items={actors.map(actor => ({ value: actor.id, label: actor.name }))} placeholder={t('actor')} />
-         {!brandLoadFailed && <FilterSelect value={filters.brandIds} onChange={value => updateFilters({ brandIds: value })} items={brands.filter(brand => !brand.deleted_at && !brand.archived_at).map(brand => ({ value: brand.id, label: brand.name }))} placeholder={t('brand')} />}
-         <FilterSelect value={filters.roles} onChange={value => updateFilters({ roles: value })} items={['member','leader','admin'].map(value => ({ value, label: value }))} placeholder={t('role')} />
-         <FilterSelect value={filters.statuses} onChange={value => updateFilters({ statuses: value })} items={['success','failed'].map(value => ({ value, label: value }))} placeholder={t('status')} />
-         <FilterSelect value={filters.sources} onChange={value => updateFilters({ sources: value })} items={['manual','excel_import','google_sheets','system','ocr','upload'].map(value => ({ value, label: value }))} placeholder={t('source')} />
-         {brandLoadFailed && <p role="status" className="text-xs text-muted-foreground">Brand options are unavailable; the Brand filter is disabled.</p>}
-         <label className="text-xs font-medium">{t('auditSort')}<Select value={sort} onValueChange={value => { const updatedSort = value as 'newest' | 'oldest'; setSort(updatedSort); setCursor(null); setCursorHistory([]); setNextCursor(null); setActors([]); writeUrl(filters, updatedSort, pageSize, null, 'push') }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="newest">{t('newestFirst')}</SelectItem><SelectItem value="oldest">{t('oldestFirst')}</SelectItem></SelectContent></Select></label>
-      </div>}</section>
 
-      <section className="zp v40-card overflow-hidden"><div className="p-0"><div className="v40-table-scroll max-h-[60vh] overflow-auto"><table className="w-full min-w-[680px] text-xs"><thead className="sticky top-0 z-10 bg-card shadow-sm"><tr className="border-b text-left"><th className="p-2">{t('time')}</th><th className="p-2">{t('actor')}</th><th className="p-2">{t('auditModule')} / {t('action')}</th><th className="p-2">{t('auditEntity')}</th><th className="p-2">{t('status')} / {t('source')}</th><th className="p-2">Correlation</th><th className="p-2">{t('auditDetails')}</th></tr></thead><tbody>{logs.map(entry => {
-        const actor = normalizeAuditActor(entry)
-        const time = normalizeTimestamp(entry.timestamp).display
-        const opStatus = classifyOperationStatus(entry)
-        const badge = statusBadgeClass(opStatus)
-        const safeModule = normalizeAuditModule(entry.module)
-        const safeAction = normalizeAuditAction(entry.action)
-        return <tr className="cursor-pointer border-b hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" key={entry.id} tabIndex={0} aria-selected={selected?.id === entry.id} onClick={() => setSelected(entry)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(entry) } }}><td className="px-2 py-1.5 whitespace-nowrap">{time}</td><td className="px-2 py-1.5">{actor.name}<p className="text-[10px] text-muted-foreground">{actor.role}</p></td><td className="p-2"><Badge variant="outline">{safeModule}</Badge><p className="mt-1 text-xs">{safeAction.replaceAll('_', ' ')}</p></td><td className="max-w-64 p-2"><p className="truncate font-medium" title={entry.entity_name}>{entry.entity_name}</p><p className="truncate text-[10px] text-muted-foreground" title={entry.entity_id}>{entry.entity_type} · {entry.entity_id}</p></td><td className="p-2"><Badge className={badge} variant="outline">{opStatus}</Badge><p className="mt-1 text-[10px] text-muted-foreground">{entry.source}</p></td><td className="max-w-32 truncate p-2 text-[10px] text-muted-foreground" title={entry.correlation_id}>{entry.correlation_id || '—'}</td><td className="p-2"><Button size="icon" variant="ghost" aria-label={t('viewAuditDetails')} onClick={event => { event.stopPropagation(); setSelected(entry) }}><Eye className="h-4 w-4" /></Button></td></tr>
-      })}</tbody></table>{logs.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{t('noAuditEvents')}</p>}</div><div data-testid="audit-keyset-pagination" className="flex flex-wrap items-center justify-between gap-3 border-t p-3"><p className="text-xs text-muted-foreground">{logs.length} events on this page{hasMore ? ' · More events available' : ''}</p><div className="flex items-center gap-2"><label className="text-xs">Rows<Select value={String(pageSize)} onValueChange={value => { const size = Number(value); setPageSize(size); setCursor(null); setCursorHistory([]); setNextCursor(null); setActors([]); window.localStorage.setItem('livestream-ops-audit-page-size', String(size)); writeUrl(filters, sort, size, null, 'push') }}><SelectTrigger className="h-9 w-20"><SelectValue /></SelectTrigger><SelectContent>{[10,20,50].map(size => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}</SelectContent></Select></label><Button variant="outline" size="sm" disabled={!cursorHistory.length} onClick={() => { const previous = cursorHistory.at(-1) ?? null; const history = cursorHistory.slice(0, -1); window.sessionStorage.setItem(auditCursorHistoryKey(identity, filters, sort, pageSize, previous), JSON.stringify(history)); setCursorHistory(history); setCursor(previous); writeUrl(filters, sort, pageSize, previous, 'push') }}>Previous</Button><Button variant="outline" size="sm" disabled={!hasMore || !nextCursor} onClick={() => { const history = [...cursorHistory, cursor]; window.sessionStorage.setItem(auditCursorHistoryKey(identity, filters, sort, pageSize, nextCursor), JSON.stringify(history)); setCursorHistory(history); setCursor(nextCursor); writeUrl(filters, sort, pageSize, nextCursor, 'push') }}>Next</Button></div></div></div></section>
+      <div className="audit35">
+        <div className="audit35-toolbar">
+          <div className="audit35-tabs">
+            <button type="button" className={activeAuditTab === 'logs' ? 'zb on' : 'zb'} onClick={() => setActiveAuditTab('logs')}>
+              Nhật ký ({logs.length}{hasMore ? '+' : ''})
+            </button>
+            {isAdmin && (
+              <button type="button" className={activeAuditTab === 'archived' ? 'zb on' : 'zb'} onClick={() => setActiveAuditTab('archived')}>
+                Bản ghi lưu trữ ({archivedTotal})
+              </button>
+            )}
+          </div>
+          <div className="zl">
+            <button type="button" className="zb" onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters} aria-controls="audit-filter-panel">
+              <Filter className="h-3.5 w-3.5" /> {t('filters')}
+            </button>
+          </div>
+        </div>
 
-      </div>{selected && <aside className="min-w-0"><AuditDetail key={selected.id} entry={selected} currentUser={currentUser} onClose={() => setSelected(null)} onUpdated={async () => { await load() }} /></aside>}</div>
+        {activeAuditTab === 'logs' ? (
+          <>
+            <section className="audit35-controls">
+              <div className="audit35-search">
+                <input
+                  type="search"
+                  aria-label="Search entity name"
+                  placeholder="Tìm đối tượng, mã thực thể..."
+                  value={filters.query}
+                  onChange={event => updateFilters({ query: event.target.value })}
+                />
+                <FilterSelect value={filters.modules} onChange={value => updateFilters({ modules: value })} items={modules.map(value => ({ value, label: value }))} placeholder={t('auditModule')} />
+                <FilterSelect value={filters.actions} onChange={value => updateFilters({ actions: value })} items={actions.map(value => ({ value, label: value.replaceAll('_', ' ') }))} placeholder={t('action')} />
+                <button
+                  type="button"
+                  className="zb"
+                  onClick={() => updateFilters({ query: '', from: '', to: '', actorIds: [], brandIds: [], roles: [], modules: [], actions: [], statuses: [], sources: [] })}
+                >
+                  Đặt lại
+                </button>
+              </div>
+              {showFilters && (
+                <div id="audit-filter-panel" className="mt-3 grid gap-3 border-t border-[#e2e8f0] pt-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <label className="text-xs font-medium">From date<Input aria-label="Audit history from date" type="date" value={filters.from} onChange={event => updateFilters({ from: event.target.value })} /></label>
+                  <label className="text-xs font-medium">To date<Input aria-label="Audit history to date" type="date" value={filters.to} onChange={event => updateFilters({ to: event.target.value })} /></label>
+                  <FilterSelect value={filters.actorIds} onChange={value => updateFilters({ actorIds: value })} items={actors.map(actor => ({ value: actor.id, label: actor.name }))} placeholder={t('actor')} />
+                  {!brandLoadFailed && <FilterSelect value={filters.brandIds} onChange={value => updateFilters({ brandIds: value })} items={brands.filter(brand => !brand.deleted_at && !brand.archived_at).map(brand => ({ value: brand.id, label: brand.name }))} placeholder={t('brand')} />}
+                  <FilterSelect value={filters.roles} onChange={value => updateFilters({ roles: value })} items={['member','leader','admin'].map(value => ({ value, label: value }))} placeholder={t('role')} />
+                  <FilterSelect value={filters.statuses} onChange={value => updateFilters({ statuses: value })} items={['success','failed'].map(value => ({ value, label: value }))} placeholder={t('status')} />
+                  <FilterSelect value={filters.sources} onChange={value => updateFilters({ sources: value })} items={['manual','excel_import','google_sheets','system','ocr','upload'].map(value => ({ value, label: value }))} placeholder={t('source')} />
+                  {brandLoadFailed && <p role="status" className="text-xs text-muted-foreground">Brand options are unavailable; the Brand filter is disabled.</p>}
+                  <label className="text-xs font-medium">{t('auditSort')}<Select value={sort} onValueChange={value => { const updatedSort = value as 'newest' | 'oldest'; setSort(updatedSort); setCursor(null); setCursorHistory([]); setNextCursor(null); setActors([]); writeUrl(filters, updatedSort, pageSize, null, 'push') }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="newest">{t('newestFirst')}</SelectItem><SelectItem value="oldest">{t('oldestFirst')}</SelectItem></SelectContent></Select></label>
+                </div>
+              )}
+              {moduleCounts.length > 0 && (
+                <div className="audit35-chips">
+                  {moduleCounts.map(([mod, cnt]) => {
+                    const active = filters.modules.includes(mod)
+                    return (
+                      <button
+                        key={mod}
+                        type="button"
+                        className="zb audit35-chip"
+                        aria-pressed={active}
+                        onClick={() => updateFilters({ modules: active ? filters.modules.filter(m => m !== mod) : [...filters.modules, mod] })}
+                      >
+                        {mod} <b>{cnt}</b>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </section>
 
-      {isAdmin && <section className="zp overflow-hidden"><div><h3 className="text-base">{t('archivedRecords')}</h3></div><div className="p-0"><div className="max-h-[420px] space-y-2 overflow-auto px-6 pb-4">{visibleArchived.map(item => <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3" key={`${item.entity_type}-${item.entity_id}`}><div><p className="font-medium">{item.entity_name}</p><p className="text-xs text-muted-foreground">{item.entity_type} · {new Date(item.archived_at).toLocaleString()} · {item.reason || t('noReasonSupplied')}</p></div><Button variant="outline" size="sm" onClick={() => setRestoreTarget(item)}><RotateCcw className="mr-2 h-4 w-4" />{t('restore')}</Button></div>)}{archived.length === 0 && <p className="text-sm text-muted-foreground">{t('noArchivedRecords')}</p>}</div><HistoryPagination page={safeArchivedPage} pageSize={archivedPageSize} total={archivedTotal} onPageChange={setArchivedPage} onPageSizeChange={size => { setArchivedPageSize(size); setArchivedPage(1) }} /></div></section>}
+            <details className="audit35-summary">
+              <summary>
+                <strong>Tóm tắt trang kiểm toán</strong>
+                <span>{logs.length} sự kiện trang này · Phạm vi {range ? `${range.from} – ${range.to}` : '—'} · Quyền {resolveSystemPermission(currentUser)}</span>
+              </summary>
+              <div className="audit35-summary-groups">
+                <Meta label="Events on this page" value={String(logs.length)} />
+                <Meta label="Date scope" value={range ? `${range.from} – ${range.to}` : '—'} />
+                <Meta label={t('systemPermissions')} value={resolveSystemPermission(currentUser)} />
+              </div>
+            </details>
+
+            <div className={`audit35-workspace ${selected ? 'with-detail' : ''}`}>
+              <div className="audit35-list">
+                <div className="audit35-table">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>{t('time')}</th>
+                        <th>{t('actor')}</th>
+                        <th>{t('auditModule')} / {t('action')}</th>
+                        <th>{t('auditEntity')}</th>
+                        <th>{t('status')} / {t('source')}</th>
+                        <th>{t('auditDetails')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {logs.map(entry => {
+                        const actor = normalizeAuditActor(entry)
+                        const time = normalizeTimestamp(entry.timestamp).display
+                        const opStatus = classifyOperationStatus(entry)
+                        const badge = statusBadgeClass(opStatus)
+                        const safeModule = normalizeAuditModule(entry.module)
+                        const safeAction = normalizeAuditAction(entry.action)
+                        return (
+                          <tr
+                            key={entry.id}
+                            data-z="1"
+                            className={selected?.id === entry.id ? 'selected' : ''}
+                            tabIndex={0}
+                            aria-selected={selected?.id === entry.id}
+                            onClick={() => setSelected(entry)}
+                            onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(entry) } }}
+                          >
+                            <td className="audit35-time">{time}</td>
+                            <td>
+                              <strong>{actor.name}</strong>
+                              <small>{actor.role}</small>
+                            </td>
+                            <td>
+                              <button type="button" className="zb link" onClick={e => { e.stopPropagation(); setSelected(entry) }}>
+                                {safeAction.replaceAll('_', ' ')}
+                              </button>
+                              <small>{safeModule}</small>
+                            </td>
+                            <td>
+                              <strong title={entry.entity_name}>{entry.entity_name}</strong>
+                              <small title={entry.entity_id}>{entry.entity_type} · {entry.entity_id}</small>
+                            </td>
+                            <td>
+                              <Badge className={badge} variant="outline">{opStatus}</Badge>
+                              <small>{entry.source}</small>
+                            </td>
+                            <td>
+                              <Button size="icon" variant="ghost" aria-label={t('viewAuditDetails')} onClick={event => { event.stopPropagation(); setSelected(entry) }}>
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                  {logs.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{t('noAuditEvents')}</p>}
+                </div>
+
+                <div className="audit35-cards">
+                  {logs.map(entry => {
+                    const actor = normalizeAuditActor(entry)
+                    const time = normalizeTimestamp(entry.timestamp).display
+                    const opStatus = classifyOperationStatus(entry)
+                    const safeModule = normalizeAuditModule(entry.module)
+                    const safeAction = normalizeAuditAction(entry.action)
+                    return (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        className={selected?.id === entry.id ? 'selected' : ''}
+                        onClick={() => setSelected(entry)}
+                      >
+                        <span>
+                          <strong>{safeAction.replaceAll('_', ' ')}</strong>
+                          <small>{entry.entity_name} · {actor.name}</small>
+                        </span>
+                        <span>
+                          <span className="zt audit35-blue">{safeModule} · {opStatus}</span>
+                          <small>{time}</small>
+                        </span>
+                      </button>
+                    )
+                  })}
+                  {logs.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t('noAuditEvents')}</p>}
+                </div>
+
+                <div data-testid="audit-keyset-pagination" className="audit35-foot border-t border-[#e2e8f0]">
+                  <span>{logs.length} events on this page{hasMore ? ' · More events available' : ''}</span>
+                  <label className="flex items-center gap-1.5 text-xs">Rows
+                    <Select value={String(pageSize)} onValueChange={value => { const size = Number(value); setPageSize(size); setCursor(null); setCursorHistory([]); setNextCursor(null); setActors([]); window.localStorage.setItem('livestream-ops-audit-page-size', String(size)); writeUrl(filters, sort, size, null, 'push') }}>
+                      <SelectTrigger className="h-8 w-20"><SelectValue /></SelectTrigger>
+                      <SelectContent>{[10,20,50].map(size => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </label>
+                  <button type="button" className="zb" disabled={!cursorHistory.length} onClick={() => { const previous = cursorHistory.at(-1) ?? null; const history = cursorHistory.slice(0, -1); window.sessionStorage.setItem(auditCursorHistoryKey(identity, filters, sort, pageSize, previous), JSON.stringify(history)); setCursorHistory(history); setCursor(previous); writeUrl(filters, sort, pageSize, previous, 'push') }}>Previous</button>
+                  <button type="button" className="zb" disabled={!hasMore || !nextCursor} onClick={() => { const history = [...cursorHistory, cursor]; window.sessionStorage.setItem(auditCursorHistoryKey(identity, filters, sort, pageSize, nextCursor), JSON.stringify(history)); setCursorHistory(history); setCursor(nextCursor); writeUrl(filters, sort, pageSize, nextCursor, 'push') }}>Next</button>
+                </div>
+              </div>
+
+              {selected && (
+                <aside className="audit35-detail">
+                  <AuditDetail key={selected.id} entry={selected} currentUser={currentUser} onClose={() => setSelected(null)} onUpdated={async () => { await load() }} />
+                </aside>
+              )}
+            </div>
+          </>
+        ) : (
+          isAdmin && (
+            <section className="audit35-list p-3">
+              <h3 className="mb-3 text-sm font-semibold">{t('archivedRecords')}</h3>
+              <div className="max-h-[420px] space-y-2 overflow-auto">
+                {visibleArchived.map(item => (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3" key={`${item.entity_type}-${item.entity_id}`}>
+                    <div>
+                      <p className="font-medium text-sm">{item.entity_name}</p>
+                      <p className="text-xs text-muted-foreground">{item.entity_type} · {new Date(item.archived_at).toLocaleString()} · {item.reason || t('noReasonSupplied')}</p>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => setRestoreTarget(item)}>
+                      <RotateCcw className="mr-2 h-4 w-4" />{t('restore')}
+                    </Button>
+                  </div>
+                ))}
+                {archived.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t('noArchivedRecords')}</p>}
+              </div>
+              {archivedTotal > 0 && (
+                <HistoryPagination page={safeArchivedPage} pageSize={archivedPageSize} total={archivedTotal} onPageChange={setArchivedPage} onPageSizeChange={size => { setArchivedPageSize(size); setArchivedPage(1) }} />
+              )}
+            </section>
+          )
+        )}
+      </div>
 
       <LifecycleActionDialog open={Boolean(restoreTarget)} onOpenChange={open => !open && setRestoreTarget(null)} title={t('restoreRecord')} impact={restoreImpact} confirmText={t('restore')} variant="default" onConfirm={restore} />
     </div>

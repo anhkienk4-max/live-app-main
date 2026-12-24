@@ -5,7 +5,6 @@ import { pageRange } from '@/lib/utils/pagination'
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react'
 import { MultiSelectFilter } from '@/components/ui/multi-select-filter'
 import type { DataQualityIssue, DataQualitySeverity, DataQualitySource } from '@/lib/types/dataQuality'
 import { recoveryActionFor } from '@/lib/utils/dataQuality'
@@ -29,66 +28,106 @@ export function DataQualityPanel({ issues,remote,filters,onFiltersChange }: { is
   const range=pageRange(filtered.length,page,pageSize)
   const visible=remote?issues:filtered.slice((range.page-1)*pageSize,range.page*pageSize)
   return (
-    <div className="space-y-4">
-      <div className="zkpis grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="zk">
-          <div className="flex items-center justify-between"><span>Total in scope</span><CheckCircle2 className="h-4 w-4 text-slate-600" /></div>
+    <div className="space-y-3">
+      <div className="cards24">
+        <button type="button" className="box24" onClick={() => { setSeverity([]); setPage(1); onFiltersChange?.({ severity: [], source }) }}>
+          <span>Tất cả</span>
           <strong>{remote?.totalIssues ?? issues.length}</strong>
-          <small>Full authorized scope</small>
-        </div>
-        <div className="zk">
-          <div className="flex items-center justify-between"><span>Error</span><AlertCircle className="h-4 w-4 text-red-600" /></div>
+        </button>
+        <button type="button" className="box24 red" onClick={() => { setSeverity(['error']); setPage(1); onFiltersChange?.({ severity: ['error'], source }) }}>
+          <span>Lỗi</span>
           <strong>{counts.error}</strong>
-          <small>Requires immediate action</small>
-        </div>
-        <div className="zk">
-          <div className="flex items-center justify-between"><span>Warning</span><AlertTriangle className="h-4 w-4 text-amber-600" /></div>
+        </button>
+        <button type="button" className="box24 amber" onClick={() => { setSeverity(['warning']); setPage(1); onFiltersChange?.({ severity: ['warning'], source }) }}>
+          <span>Cảnh báo</span>
           <strong>{counts.warning}</strong>
-          <small>Needs verification</small>
-        </div>
-        <div className="zk">
-          <div className="flex items-center justify-between"><span>Info</span><Info className="h-4 w-4 text-blue-600" /></div>
+        </button>
+        <button type="button" className="box24" onClick={() => { setSeverity(['info']); setPage(1); onFiltersChange?.({ severity: ['info'], source }) }}>
+          <span>Thông tin</span>
           <strong>{counts.info}</strong>
-          <small>Advisory notices</small>
+        </button>
+      </div>
+
+      <div className="filters25">
+        <MultiSelectFilter label="Mức độ" value={severity} onChange={value=> {const next=value.filter(item=>['error','warning','info'].includes(item)) as DataQualitySeverity[];setSeverity(next);setPage(1);onFiltersChange?.({severity:next,source})}} options={(['error','warning','info'] as DataQualitySeverity[]).map(value=>({value,label:value === 'error' ? 'Lỗi' : value === 'warning' ? 'Cảnh báo' : 'Thông tin'}))} placeholder={t('all')} testId="data-quality-severity-filter" />
+        <MultiSelectFilter label="Nguồn" value={source} onChange={value=> {const next=value.filter(item=>['schedule_import','report','staffing'].includes(item)) as DataQualitySource[];setSource(next);setPage(1);onFiltersChange?.({severity,source:next})}} options={(['schedule_import','report','staffing'] as DataQualitySource[]).map(value=>({value,label:value==='schedule_import'?'Nhập lịch':value==='report'?'Báo cáo':'Điều phối'}))} placeholder={t('all')} testId="data-quality-source-filter" />
+        <button type="button" className="zb" onClick={() => { setSeverity([]); setSource([]); setPage(1); onFiltersChange?.({ severity: [], source: [] }) }}>Đặt lại</button>
+        <div className="ml-auto flex items-center gap-1">
+          <button type="button" className={view === 'list' ? 'zb on' : 'zb'} aria-pressed={view==='list'} onClick={()=>setView('list')}>Bảng</button>
+          <button type="button" className={view === 'card' ? 'zb on' : 'zb'} aria-pressed={view==='card'} onClick={()=>setView('card')}>Thẻ</button>
         </div>
       </div>
-      <section className="zp v40-card">
-        <div className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-center sm:justify-between">
-          <h3 className="text-base">Issues</h3>
-          <div className="flex min-w-0 flex-wrap gap-2">
-            <MultiSelectFilter label="Severity" value={severity} onChange={value=> {const next=value.filter(item=>['error','warning','info'].includes(item)) as DataQualitySeverity[];setSeverity(next);setPage(1);onFiltersChange?.({severity:next,source})}} options={(['error','warning','info'] as DataQualitySeverity[]).map(value=>({value,label:value}))} placeholder={t('all')} testId="data-quality-severity-filter" />
-            <MultiSelectFilter label="Source" value={source} onChange={value=> {const next=value.filter(item=>['schedule_import','report','staffing'].includes(item)) as DataQualitySource[];setSource(next);setPage(1);onFiltersChange?.({severity,source:next})}} options={(['schedule_import','report','staffing'] as DataQualitySource[]).map(value=>({value,label:value==='schedule_import'?'import':value}))} placeholder={t('all')} testId="data-quality-source-filter" />
-            <Button type="button" size="sm" variant={view==='list'?'secondary':'outline'} aria-pressed={view==='list'} onClick={()=>setView('list')}>List</Button>
-            <Button type="button" size="sm" variant={view==='card'?'secondary':'outline'} aria-pressed={view==='card'} onClick={()=>setView('card')}>Card</Button>
-          </div>
-        </div>
-        <div className="space-y-3">
-          <p className="text-xs text-muted-foreground">Filtered results: {remote?.total??filtered.length}. Severity totals above cover the full authorized scope.</p>
-          <p className="text-xs text-muted-foreground">Search, export and 100-row pages are not available yet.</p>
-          <div className={view==='card'?'grid gap-3 md:grid-cols-2':'space-y-3'}>
-          {filtered.length===0 ? <p className="py-8 text-center text-sm text-muted-foreground">No issues</p> : visible.map(issue=> {
-            const action = recoveryActionFor(issue)
-            return (
-              <div key={issue.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border p-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Badge variant={issue.severity==='error'?'destructive': issue.severity==='warning'?'secondary':'outline'}>{issue.severity}</Badge>
-                    <Badge variant="outline">{issue.source}</Badge>
-                    <span className="text-xs text-muted-foreground">{issue.issue_code}</span>
-                  </div>
-                  <p className="font-medium text-sm mt-1">{issue.title}</p>
-                  <p className="text-xs text-muted-foreground">{issue.message}</p>
-                  {issue.related_entity_id && <p className="text-xs text-muted-foreground mt-1">{issue.related_entity_type}: {issue.related_entity_id}</p>}
-                  {issue.suggested_action && <p className="text-xs mt-1">Suggested: {issue.suggested_action}</p>}
-                </div>
-                <Button size="sm" variant="outline" render={<Link href={action.url} />} nativeButton={false}>{action.label}</Button>
+
+      <div className="split25">
+        <div className="left25">
+          <section className="list24 list25 hascards25">
+            {filtered.length === 0 ? (
+              <div className="zempty">Không có vấn đề dữ liệu trong phạm vi</div>
+            ) : view === 'list' ? (
+              <div className="ztable">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Vấn đề</th>
+                      <th>Mức độ</th>
+                      <th>Nguồn</th>
+                      <th>Đối tượng</th>
+                      <th>Mã lỗi</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visible.map(issue => {
+                      const action = recoveryActionFor(issue)
+                      const sevTone = issue.severity === 'error' ? 'red' : issue.severity === 'warning' ? 'amber' : ''
+                      const sevLabel = issue.severity === 'error' ? 'Lỗi' : issue.severity === 'warning' ? 'Cảnh báo' : 'Thông tin'
+                      return (
+                        <tr key={issue.id}>
+                          <td>
+                            <Link href={action.url} className="zb link">{issue.title}</Link>
+                            <div className="zn" style={{ margin: 0 }}>{issue.message}</div>
+                          </td>
+                          <td><span className={`zt ${sevTone}`}>{sevLabel}</span></td>
+                          <td>{issue.source === 'schedule_import' ? 'Nhập lịch' : issue.source === 'report' ? 'Báo cáo' : 'Điều phối'}</td>
+                          <td className="tnum">{issue.related_entity_id ? issue.related_entity_id.slice(0, 12) : '—'}</td>
+                          <td className="tnum">{issue.issue_code}</td>
+                          <td>
+                            <Link href={action.url} className="zb mini">{action.label}</Link>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
               </div>
-            )
-          })}
-          </div>
+            ) : (
+              <div className="grid gap-3 p-3 md:grid-cols-2">
+                {visible.map(issue => {
+                  const action = recoveryActionFor(issue)
+                  return (
+                    <div key={issue.id} className="zp flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Badge variant={issue.severity==='error'?'destructive': issue.severity==='warning'?'secondary':'outline'}>{issue.severity}</Badge>
+                          <Badge variant="outline">{issue.source}</Badge>
+                          <span className="text-xs text-muted-foreground">{issue.issue_code}</span>
+                        </div>
+                        <p className="font-medium text-sm mt-1">{issue.title}</p>
+                        <p className="text-xs text-muted-foreground">{issue.message}</p>
+                      </div>
+                      <Button size="sm" variant="outline" render={<Link href={action.url} />} nativeButton={false}>{action.label}</Button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+            <div className="zfoot">
+              <span>{remote?.total ?? filtered.length} dòng</span>
+              <HistoryPagination page={remote?.page??range.page} pageSize={remote?.pageSize??pageSize} total={remote?.total??filtered.length} onPageChange={remote?.setPage??setPage} onPageSizeChange={remote?.setPageSize??(size=>{setPageSize(size);setPage(1)})} />
+            </div>
+          </section>
         </div>
-        <HistoryPagination page={remote?.page??range.page} pageSize={remote?.pageSize??pageSize} total={remote?.total??filtered.length} onPageChange={remote?.setPage??setPage} onPageSizeChange={remote?.setPageSize??(size=>{setPageSize(size);setPage(1)})} />
-      </section>
+      </div>
     </div>
   )
 }

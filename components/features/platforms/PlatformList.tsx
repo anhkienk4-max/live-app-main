@@ -133,18 +133,26 @@ export function PlatformList() {
 
   if (loadError || list.error) return <PageLoadError error={loadError || list.error} onRetry={() => { void loadData(); void list.reload() }} />
   if (loading || !referenceKey || loadedReferenceKey !== referenceKey) return <ContentSkeleton />
-  return <>
+  return <div className="z long-exempt12">
     <div className="zhead">
-      <div>
-        <h1>{t('platformKnowledge')}</h1>
-        <p className="text-xs text-[#64748b]">{t('credentialsSafe')}</p>
-      </div>
+      <h1>{t('platforms') || 'Nền tảng'}</h1>
       <div className="zactions">
-        {canManage ? <Button onClick={() => openForm()}><Plus className="mr-2 h-4 w-4" />{t('create')} {t('platform')}</Button> : null}
+        {canManage ? <button type="button" className="zb pri" onClick={() => openForm()}><Plus aria-hidden="true" /> {t('create')} {t('platform')}</button> : null}
       </div>
     </div>
-    <section className="zp">
-      <DataTable data={platforms} columns={columns} pagination={{ loading: list.refreshing, page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: list.setPage, onPageSizeChange: list.setPageSize }} search={search} onSearch={value => { setSearch(value); list.reset() }} searchPlaceholder={`${t('search')} ${t('platforms')}`} />
+    <section className="p33">
+      <div className="ztabs"><button type="button" className="zb on">Danh sách</button></div>
+      <div className="p33-summary">
+        <button type="button"><span>Tất cả</span><strong>{list.total}</strong></button>
+        <button type="button"><span>Hoạt động</span><strong>{platforms.filter(p => (p.status || 'active') === 'active').length}</strong></button>
+        <button type="button"><span>Tạm ngưng</span><strong>{platforms.filter(p => p.status === 'inactive').length}</strong></button>
+        <button type="button"><span>Bản nháp</span><strong>{platforms.filter(p => p.status === 'draft').length}</strong></button>
+      </div>
+      <div className="p33-work">
+        <div className="p33-list">
+          <DataTable data={platforms} columns={columns} pagination={{ loading: list.refreshing, page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: list.setPage, onPageSizeChange: list.setPageSize }} search={search} onSearch={value => { setSearch(value); list.reset() }} searchPlaceholder={`${t('search')} ${t('platforms')}`} />
+        </div>
+      </div>
     </section>
 
     <Dialog open={formOpen} onOpenChange={setFormOpen}><DialogContent size="xl" className="overflow-y-auto"><DialogHeader><DialogTitle>{selected ? t('edit') : t('create')} {t('platform')}</DialogTitle><DialogDescription>{t('credentialsSafe')}</DialogDescription></DialogHeader><form onSubmit={submit} className="space-y-5">
@@ -155,7 +163,7 @@ export function PlatformList() {
 
     {detail && <PlatformDetail open platform={detail} campaigns={campaigns} brands={brands} users={users} canManage={canManage} onOpenChange={open => !open && setDetail(null)} onEdit={() => { openForm(detail); setDetail(null) }} />}
     <AlertDialog open={Boolean(statusTarget)} onOpenChange={open => !open && setStatusTarget(null)} title={`${t(statusTarget?.status === 'inactive' ? 'activate' : 'deactivate')} ${t('platform')}`} description={statusTarget?.name || ''} onConfirm={toggleStatus} confirmText={t(statusTarget?.status === 'inactive' ? 'activate' : 'deactivate')} variant={statusTarget?.status === 'inactive' ? 'default' : 'destructive'} />
-  </>
+  </div>
 }
 
 function PlatformDetail({ open, onOpenChange, platform, campaigns, brands, users, canManage, onEdit }: { open: boolean; onOpenChange: (open: boolean) => void; platform: Platform; campaigns: Campaign[]; brands: Brand[]; users: User[]; canManage: boolean; onEdit: () => void }) {

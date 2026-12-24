@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 
-export type ShellDensity = 'standard' | 'compact'
+export type ShellDensity = 'standard' | 'compact' | 'comfortable'
 
 type ShellPreferencesContextValue = {
   density: ShellDensity
@@ -28,7 +28,7 @@ export function ShellPreferencesProvider({ children }: { children: React.ReactNo
     const frame = window.requestAnimationFrame(() => {
       try {
         const savedDensity = window.localStorage.getItem('ops.ui.density')
-        if (savedDensity === 'compact' || savedDensity === 'standard') {
+        if (savedDensity === 'compact' || savedDensity === 'standard' || savedDensity === 'comfortable') {
           setDensityState(savedDensity)
         }
         const savedCollapsed = window.localStorage.getItem('ops.ui.railCollapsed')

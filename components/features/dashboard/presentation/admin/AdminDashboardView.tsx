@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import type { DashboardRecentItem } from '@/lib/ui/dashboard-recent-items'
 import { BrandLogo, shiftBrandStyle } from '@/components/features/brands/BrandLogo'
-import type { V40TimelineShiftItem } from '@/components/ui/v40/V40OperationalTimeline'
+import { V40OperationalTimeline, type V40TimelineShiftItem } from '@/components/ui/v40/V40OperationalTimeline'
 import type { Shift } from '@/lib/types/database.types'
 
 // Preserved View-Model exports
@@ -212,7 +212,6 @@ export function AdminDashboardView({
   pendingCount,
   dqAttention,
   liveShifts,
-  todaysOperations,
   activityLog,
   t,
   applicationOverview,
@@ -230,6 +229,7 @@ export function AdminDashboardView({
   periodShiftCount,
   startingSoonCount,
   completedCount,
+  confirmedGmvVnd,
   periodLabel,
   activePreset = '30d',
   onSelectPreset,
@@ -355,37 +355,14 @@ export function AdminDashboardView({
     <div data-testid="admin-dashboard-view">
       <div className="heading">
         <div>
-          <h1>{t('dashboardTitle') || 'Tổng quan'}</h1>
-          <p id="subtitle">{periodLabel ? `Số liệu theo kỳ ${periodLabel}` : t('applicationDashboardSubtitle')}</p>
+          <h1>{t('dashboardTitle') || 'Tổng quan vận hành'}</h1>
+          <p id="subtitle">{periodLabel ? `Toàn hệ thống · ${periodLabel}` : t('applicationDashboardSubtitle')}</p>
         </div>
-        <div className="row">
-          {onStepDate && (
-            <div className="group" role="group" aria-label="Chuyển kỳ">
-              <button type="button" onClick={() => onStepDate(-7)} aria-label="Kỳ trước"><ChevronLeft aria-hidden="true" /></button>
-              <button type="button" onClick={() => onStepDate(7)} aria-label="Kỳ sau"><ChevronRight aria-hidden="true" /></button>
-            </div>
-          )}
-          {onSelectPreset && (
-            <div className="group" role="group" aria-label="Khoảng thời gian">
-              {(['today', '7d', '30d'] as const).map(p => (
-                <button key={p} type="button" aria-pressed={activePreset === p} onClick={() => onSelectPreset(p)}>
-                  {p === 'today' ? 'Hôm nay' : p === '7d' ? '7 ngày' : '30 ngày'}
-                </button>
-              ))}
-            </div>
-          )}
-          {onToggleFilters && (
-            <button type="button" className="btn small" onClick={onToggleFilters}>
-              <SlidersHorizontal aria-hidden="true" />
-              Bộ lọc{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
-            </button>
-          )}
-          {onRefresh && (
-            <button type="button" className="btn small" onClick={onRefresh} aria-label="Làm mới dữ liệu">
-              <RefreshCw aria-hidden="true" />
-              Làm mới
-            </button>
-          )}
+        <div id="heading-actions" className="row">
+          <a href="/brands" className="zb">Thương hiệu</a>
+          <a href="/analytics" className="zb tnum">
+            GMV · {confirmedGmvVnd !== null && confirmedGmvVnd !== undefined ? `${confirmedGmvVnd.toLocaleString('vi-VN')} ₫` : '—'}
+          </a>
           <button
             type="button"
             className="btn small"
@@ -394,8 +371,21 @@ export function AdminDashboardView({
           >
             Tùy chỉnh
           </button>
+          <a href="/live" className="btn small">Giám sát</a>
+          <a href="/calendar" className="btn primary">Xem lịch</a>
+          <a href="/resources" className="zb mini">Điều phối Studio</a>
         </div>
       </div>
+
+      {studioSummary && (
+        <div className="st40-home" style={{ marginBottom: 10 }}>
+          <b>Studio hôm nay</b>
+          <span className="st40-chip blue">{studioSummary.roomedShifts}/{studioSummary.totalTodayShifts} ca đã có phòng</span>
+          <span className="st40-chip amber">{studioSummary.unroomedShifts} chưa phòng</span>
+          <span className="st40-chip danger">{studioSummary.conflictPairs} cặp trùng</span>
+          <a href="/resources" className="zb mini">Điều phối</a>
+        </div>
+      )}
 
       <div className="x-page">
         <nav className="panel x-quick" aria-label="Truy cập nhanh">
@@ -407,11 +397,46 @@ export function AdminDashboardView({
             ))}
           </div>
           {dashboardFeatureLinks ? (
-            <div className="row">{dashboardFeatureLinks}</div>
+            dashboardFeatureLinks
           ) : (
             <a href="/shifts" className="btn ghost small">Tất cả chức năng</a>
           )}
         </nav>
+
+        <div className="x-line x-filter">
+          <div className="x-actions">
+            {onStepDate && (
+              <>
+                <button type="button" className="btn small icon" onClick={() => onStepDate(-7)} aria-label="Kỳ trước"><ChevronLeft aria-hidden="true" /></button>
+                <button type="button" className="btn small" onClick={() => onSelectPreset?.('today')}>Hôm nay</button>
+                <button type="button" className="btn small icon" onClick={() => onStepDate(7)} aria-label="Kỳ sau"><ChevronRight aria-hidden="true" /></button>
+              </>
+            )}
+            {onSelectPreset && (
+              <div className="group" role="group" aria-label="Khoảng thời gian">
+                {(['today', '7d', '30d'] as const).map(p => (
+                  <button key={p} type="button" aria-pressed={activePreset === p} onClick={() => onSelectPreset(p)}>
+                    {p === 'today' ? 'Ngày' : p === '7d' ? 'Tuần' : '30 ngày'}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="x-actions">
+            {onToggleFilters && (
+              <button type="button" className="btn small" onClick={onToggleFilters}>
+                <SlidersHorizontal aria-hidden="true" />
+                Bộ lọc{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+              </button>
+            )}
+            {onRefresh && (
+              <button type="button" className="btn small" onClick={onRefresh} aria-label="Làm mới dữ liệu">
+                <RefreshCw aria-hidden="true" />
+                Làm mới
+              </button>
+            )}
+          </div>
+        </div>
 
         {filterPanel && <div className="panel x-body">{filterPanel}</div>}
 
@@ -436,7 +461,7 @@ export function AdminDashboardView({
 
         <div className="sd-kpis oc-kpis x-kpis">
           {kpis.map(k => (
-            <a key={k.id} href={k.href} className={`sd-kpi ${k.tone}`}>
+            <a key={k.id} href={k.href} className={`panel sd-kpi ${k.tone}`}>
               <div className={`sd-kpi-icon ${k.tone}`}>{k.icon}</div>
               <div className="sd-kpi-text">
                 <span>{k.label}</span>
@@ -455,47 +480,12 @@ export function AdminDashboardView({
         {!hiddenBlocks.includes('plan') && (
           <div className="x-zone">
             <div className="x-split">
-              <section className="panel x-card">
-                <div className="x-head">
-                  <h3>{t('todaysOperationsTitle')}</h3>
-                  <a href="/calendar" className="btn small ghost">Mở Lịch ca</a>
-                </div>
-                <div className="x-body">
-                  {timelineItems.length > 0 ? (
-                    timelineItems.slice(0, 8).map(item => (
-                      <button
-                        key={item.shift.id}
-                        type="button"
-                        className="x-row"
-                        style={shiftBrandStyle(item.shift.brand_id, { color: item.brandColor })}
-                        onClick={() => onSelectShift?.(item.shift)}
-                      >
-                        <BrandLogo brandId={item.shift.brand_id} brandName={item.brandName} logoUrl={item.brandLogoUrl} size={20} />
-                        <span>
-                          <b>{item.brandName} · {item.platformName}</b>
-                          <span className="x-muted">{item.shift.start_time.slice(0, 5)}–{item.shift.end_time.slice(0, 5)}{item.studioName ? ` · ${item.studioName}` : ''}</span>
-                        </span>
-                        <span className={`badge ${item.isUnderstaffed ? 'short' : item.shift.status === 'completed' ? 'done' : item.shift.status === 'live' ? 'live' : 'planned'}`}>
-                          {item.isUnderstaffed ? 'Thiếu người' : item.shift.status === 'live' ? 'Đang live' : item.shift.status === 'completed' ? 'Hoàn thành' : 'Đã lên lịch'}
-                        </span>
-                      </button>
-                    ))
-                  ) : todaysOperations.length > 0 ? (
-                    todaysOperations.slice(0, 8).map((op, i) => (
-                      <div key={i} className="x-row" style={shiftBrandStyle(op.brandId, { color: op.brandColor })}>
-                        <BrandLogo brandId={op.brandId} brandName={op.brand} logoUrl={op.brandLogoUrl} size={20} />
-                        <span>
-                          <b>{op.brand} · {op.platform}</b>
-                          <span className="x-muted">{op.shiftTime} · {op.manager}</span>
-                        </span>
-                        <span className="badge planned">{op.status}</span>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="x-empty">{t('noTodayOperations')}</div>
-                  )}
-                </div>
-              </section>
+              <V40OperationalTimeline
+                title={t('todaysOperationsTitle') || 'Lịch vận hành'}
+                items={timelineItems}
+                onSelectShift={onSelectShift}
+                emptyLabel={t('noTodayOperations')}
+              />
 
               <div className="x-right">
                 <section className="panel x-card">

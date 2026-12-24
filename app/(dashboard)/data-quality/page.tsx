@@ -18,15 +18,13 @@ export default function DataQualityPage() {
     return <PageLoadError error={new Error('Data quality totals are unavailable.')} onRetry={() => void list.reload()} />
   }
   return (
-    <div className="z long-exempt12 space-y-4">
+    <div className="z long-exempt12 hr25">
       <div className="zhead">
-        <div>
-          <h1>Data Quality</h1>
-          <p className="text-xs text-[#64748b]">Operational issues and recovery actions</p>
-        </div>
+        <h1>Chất lượng dữ liệu</h1>
         <div className="zactions">
-          <Link href="/workforce" className="zb inline-flex items-center no-underline">Hiệu suất</Link>
-          <Link href="/shifts" className="zb inline-flex items-center no-underline">Ca trực</Link>
+          <Link href="/workforce" className="zb">Hiệu suất</Link>
+          <Link href="/shifts" className="zb">Ca trực</Link>
+          <button type="button" className="zb pri" onClick={() => void list.reload()}>Kiểm tra lại</button>
         </div>
       </div>
       <DataQualityPanel

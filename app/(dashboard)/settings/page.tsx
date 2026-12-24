@@ -235,59 +235,79 @@ export default function SettingsPage() {
     : false
 
   return (
-    <div className="z cfg-page long-exempt12 min-w-0 space-y-4" data-testid="settings-page">
-      <div className="zhead">
+    <div className="min-w-0 space-y-3" data-testid="settings-page">
+      <div className="heading">
         <div>
           <h1>{t('settings')}</h1>
-          <p className="text-xs text-[#64748b]">{t('settingsSubtitle')}</p>
+          <p id="subtitle">{t('settingsSubtitle')}</p>
         </div>
-        <div className="zactions flex-wrap">
+        <div id="heading-actions" className="row">
+          <Link href="/calendar" className="btn no-underline">Về Lịch</Link>
           {isLeader && (
-            <Link href="/rules" className="zb pri inline-flex items-center no-underline">
-              {t('rulesCenter')}
-            </Link>
-          )}
-          {isLeader && (
-            <Link href="/resources" className="zb inline-flex items-center no-underline">
-              {t('studioCoordinator')}
-            </Link>
-          )}
-          {isAdmin && (
-            <Link href="/maintenance" className="zb inline-flex items-center no-underline">
-              {t('systemMaintenance')}
-            </Link>
+            <Link href="/resources" className="zb mini no-underline">Cấu hình studio</Link>
           )}
         </div>
       </div>
 
-      <div className="zkpis grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="settings-v40-context">
-        <div className="zk">
-          <span>Phạm vi tài khoản</span>
-          <strong>{resolveSystemPermission(currentUser).toUpperCase()}</strong>
+      <div className="cfg-page">
+        <div className="r36-settings-entry">
+          <div className="zl">
+            {isLeader && (
+              <Link href="/rules" className="zb pri no-underline">
+                {t('rulesCenter')}
+              </Link>
+            )}
+            {isLeader && (
+              <Link href="/calendar?tab=import" className="zb no-underline">
+                Nguồn lịch
+              </Link>
+            )}
+            {isLeader && (
+              <Link href="/resources" className="zb no-underline">
+                {t('studioCoordinator')}
+              </Link>
+            )}
+            {isAdmin && (
+              <Link href="/maintenance" className="zb no-underline">
+                {t('systemMaintenance')}
+              </Link>
+            )}
+          </div>
         </div>
-        <div className="zk">
-          <span>Tab khả dụng</span>
-          <strong className="tnum">{isAdmin ? (accountOverridesUiEnabled ? 6 : 5) : isLeader ? 4 : 1}</strong>
+
+        <div className="cfg-overview panel" data-testid="settings-v40-context">
+          <div className="cfg-overview-title">
+            <span className="cfg-icon"><SlidersHorizontal /></span>
+            <div>
+              <b>Cấu hình vận hành &amp; hệ thống</b>
+              <small>Phạm vi tài khoản: {resolveSystemPermission(currentUser).toUpperCase()} · {currentUser.email}</small>
+            </div>
+          </div>
+          <div className="cfg-overview-stat">
+            <small>Tab khả dụng</small>
+            <b className="tnum">{isAdmin ? (accountOverridesUiEnabled ? '6 / 6' : '5 / 5') : isLeader ? '4 / 6' : '1 / 6'}</b>
+          </div>
+          <div className="cfg-overview-stat">
+            <small>Cấu hình</small>
+            <span id="cfg-global-status" className="badge planned">
+              {operationalDirty || systemDirty || personalDirty ? 'Có thay đổi chưa lưu' : 'Đã đồng bộ'}
+            </span>
+          </div>
+          <div className="cfg-overview-stat">
+            <small>Quyền chỉnh sửa</small>
+            <b>{isAdmin ? 'Admin' : isLeader ? 'Leader' : 'Member'}</b>
+          </div>
         </div>
-        <div className="zk">
-          <span>Trạng thái cấu hình</span>
-          <strong>
-            {operationalDirty || systemDirty || personalDirty ? 'Có thay đổi chưa lưu' : 'Đã đồng bộ'}
-          </strong>
-        </div>
-        <div className="zk">
-          <span>Quyền chỉnh sửa hệ thống</span>
-          <strong>{isAdmin ? 'Admin (Đầy đủ)' : isLeader ? 'Leader (Khóa System)' : 'Member (Cá nhân)'}</strong>
-        </div>
-      </div>
 
       {showMockSwitcher && (
-        <section className="zp border-dashed">
-          <div>
-            <h3 className="text-base">{t('developerTools')}</h3>
-            <p>{t('mockMode')}</p>
+        <section className="panel cfg-card border-dashed">
+          <div className="cfg-card-head">
+            <div>
+              <h2>{t('developerTools')}</h2>
+              <p>{t('mockMode')}</p>
+            </div>
           </div>
-          <div>
+          <div className="cfg-body py-3">
             <label className="text-sm font-medium">
               {t('currentProfile')}
               <Select value={currentUser.id} onValueChange={value => void setCurrentUser(value)}>
@@ -307,13 +327,13 @@ export default function SettingsPage() {
         </section>
       )}
 
-      <Tabs value={activeTab} onValueChange={value => changeTab(value as SettingsTab)} className="min-w-0">
-        <div className="max-w-full overflow-x-auto pb-1">
-          <TabsList className="h-auto w-max flex-nowrap rounded-none border-b bg-transparent p-0">
+      <Tabs value={activeTab} onValueChange={value => changeTab(value as SettingsTab)} className="min-w-0 space-y-3">
+        <div className="max-w-full overflow-x-auto">
+          <TabsList className="panel cfg-tabs h-auto w-full justify-start rounded-[12px] bg-white px-2 py-0">
             {isLeader && (
               <TabsTrigger
                 data-testid="settings-team-tab"
-                className="flex-none rounded-none border-b-2 border-transparent px-3 py-2 text-xs font-medium data-[state=active]:border-blue-600 data-[state=active]:bg-transparent data-[state=active]:text-blue-700 data-[state=active]:shadow-none"
+                className="flex-none rounded-none border-b-[3px] border-transparent bg-transparent px-3 py-2.5 text-[13px] font-semibold text-[#56677b] shadow-none data-[state=active]:border-[#2563e9] data-[state=active]:bg-[#f4f8ff] data-[state=active]:text-[#175bc9] data-[state=active]:shadow-none"
                 value="team"
               >
                 {t('teamSettings')}{operationalDirty ? ' \u2022' : ''}
@@ -324,7 +344,7 @@ export default function SettingsPage() {
                 data-testid="settings-system-tab"
                 disabled={!isAdmin}
                 title={!isAdmin ? t('permissionDenied') : undefined}
-                className="flex-none rounded-none border-b-2 border-transparent px-3 py-2 text-xs font-medium data-[state=active]:border-blue-600 data-[state=active]:bg-transparent data-[state=active]:text-blue-700 data-[state=active]:shadow-none disabled:opacity-50"
+                className="flex-none rounded-none border-b-[3px] border-transparent bg-transparent px-3 py-2.5 text-[13px] font-semibold text-[#56677b] shadow-none data-[state=active]:border-[#2563e9] data-[state=active]:bg-[#f4f8ff] data-[state=active]:text-[#175bc9] data-[state=active]:shadow-none disabled:opacity-45"
                 value="system"
               >
                 {t('systemSettings')}{systemDirty ? ' \u2022' : ''}
@@ -335,7 +355,7 @@ export default function SettingsPage() {
                 data-testid="settings-integrations-tab"
                 disabled={!isAdmin}
                 title={!isAdmin ? t('permissionDenied') : undefined}
-                className="flex-none rounded-none border-b-2 border-transparent px-3 py-2 text-xs font-medium data-[state=active]:border-blue-600 data-[state=active]:bg-transparent data-[state=active]:text-blue-700 data-[state=active]:shadow-none disabled:opacity-50"
+                className="flex-none rounded-none border-b-[3px] border-transparent bg-transparent px-3 py-2.5 text-[13px] font-semibold text-[#56677b] shadow-none data-[state=active]:border-[#2563e9] data-[state=active]:bg-[#f4f8ff] data-[state=active]:text-[#175bc9] data-[state=active]:shadow-none disabled:opacity-45"
                 value="integrations"
               >
                 {t('integrations')}
@@ -343,7 +363,7 @@ export default function SettingsPage() {
             )}
             <TabsTrigger
               data-testid="settings-personal-tab"
-              className="flex-none rounded-none border-b-2 border-transparent px-3 py-2 text-xs font-medium data-[state=active]:border-blue-600 data-[state=active]:bg-transparent data-[state=active]:text-blue-700 data-[state=active]:shadow-none"
+              className="flex-none rounded-none border-b-[3px] border-transparent bg-transparent px-3 py-2.5 text-[13px] font-semibold text-[#56677b] shadow-none data-[state=active]:border-[#2563e9] data-[state=active]:bg-[#f4f8ff] data-[state=active]:text-[#175bc9] data-[state=active]:shadow-none"
               value="personal"
             >
               {t('personalSettings')}{personalDirty ? ' \u2022' : ''}
@@ -351,7 +371,7 @@ export default function SettingsPage() {
             {isAdmin && (
               <TabsTrigger
                 data-testid="settings-audit-tab"
-                className="flex-none rounded-none border-b-2 border-transparent px-3 py-2 text-xs font-medium data-[state=active]:border-blue-600 data-[state=active]:bg-transparent data-[state=active]:text-blue-700 data-[state=active]:shadow-none"
+                className="flex-none rounded-none border-b-[3px] border-transparent bg-transparent px-3 py-2.5 text-[13px] font-semibold text-[#56677b] shadow-none data-[state=active]:border-[#2563e9] data-[state=active]:bg-[#f4f8ff] data-[state=active]:text-[#175bc9] data-[state=active]:shadow-none"
                 value="audit"
               >
                 {t('audit')}
@@ -360,17 +380,17 @@ export default function SettingsPage() {
             {isAdmin && accountOverridesUiEnabled && (
               <TabsTrigger
                 data-testid="settings-account-permissions-tab"
-                className="flex-none rounded-none border-b-2 border-transparent px-3 py-2 text-xs font-medium data-[state=active]:border-blue-600 data-[state=active]:bg-transparent data-[state=active]:text-blue-700 data-[state=active]:shadow-none"
+                className="flex-none rounded-none border-b-[3px] border-transparent bg-transparent px-3 py-2.5 text-[13px] font-semibold text-[#56677b] shadow-none data-[state=active]:border-[#2563e9] data-[state=active]:bg-[#f4f8ff] data-[state=active]:text-[#175bc9] data-[state=active]:shadow-none"
                 value="accountPermissions"
               >
-                Quyền tài khoản
+                Quyền theo tài khoản
               </TabsTrigger>
             )}
           </TabsList>
         </div>
 
         {activeTab !== 'team' && (
-          <p className="mt-2 rounded-md border bg-slate-50 p-2.5 text-xs text-muted-foreground" role="note">
+          <p className="cfg-note" role="note">
             These preferences are stored in this browser session. They do not change server configuration or report integration health.
           </p>
         )}
@@ -469,23 +489,25 @@ export default function SettingsPage() {
         </TabsContent>
 
         {isLeader && (
-          <TabsContent value="team" className="mt-3">
-            <form onSubmit={saveOperational} className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-muted-foreground">
-                  {t('teamSettings')} / {t('approvalPreferences')}
-                </p>
-                <Actions dirty={operationalDirty} saving={savingTab === 'team'} onReset={() => setOperational(savedOperational)} />
+          <TabsContent value="team" className="mt-0 space-y-3">
+            <div className="cfg-head">
+              <div>
+                <h2>{t('teamSettings')}</h2>
+                <p>Quy tắc phân công, đăng ký và định biên ca.</p>
               </div>
-              <div className="grid items-start gap-4 lg:grid-cols-2">
-                <section className="zp">
-                  <div className="border-b p-4">
-                    <h3 className="flex items-center gap-2 text-sm">
-                      <SlidersHorizontal className="h-4 w-4 text-blue-600" />
-                      {t('approvalPreferences')}
-                    </h3>
+              <span className="badge planned">{operationalDirty ? 'Có thay đổi chưa lưu' : 'Đang xem cấu hình'}</span>
+            </div>
+            <form onSubmit={saveOperational} className="cfg-form">
+              <div className="cfg-grid">
+                <section className="panel cfg-card">
+                  <div className="cfg-card-head">
+                    <span className="cfg-icon"><SlidersHorizontal /></span>
+                    <div>
+                      <h2>{t('approvalPreferences')}</h2>
+                      <p>Thời hạn chốt đăng ký và cơ chế duyệt tự động.</p>
+                    </div>
                   </div>
-                  <div className="space-y-4 p-4">
+                  <div className="cfg-body space-y-3 py-3">
                     <NumberSetting
                       label={`${t('registrationCutoff')} (hours)`}
                       value={operational.registration_cutoff_hours}
@@ -503,14 +525,15 @@ export default function SettingsPage() {
                     />
                   </div>
                 </section>
-                <section className="zp">
-                  <div className="border-b p-4">
-                    <h3 className="flex items-center gap-2 text-sm">
-                      <UserCog className="h-4 w-4 text-purple-600" />
-                      {t('staffingDefaults')}
-                    </h3>
+                <section className="panel cfg-card">
+                  <div className="cfg-card-head">
+                    <span className="cfg-icon"><UserCog /></span>
+                    <div>
+                      <h2>{t('staffingDefaults')}</h2>
+                      <p>Định biên nhân sự mặc định và ràng buộc vai trò.</p>
+                    </div>
                   </div>
-                  <div className="space-y-4 p-4">
+                  <div className="cfg-body space-y-3 py-3">
                     <div className="grid gap-3 sm:grid-cols-3">
                       <CountInput
                         label={t('host')}
@@ -539,14 +562,15 @@ export default function SettingsPage() {
                     />
                   </div>
                 </section>
-                <section className="zp">
-                  <div className="border-b p-4">
-                    <h3 className="flex items-center gap-2 text-sm">
-                      <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                      {t('swapRules')}
-                    </h3>
+                <section className="panel cfg-card">
+                  <div className="cfg-card-head">
+                    <span className="cfg-icon"><ShieldCheck /></span>
+                    <div>
+                      <h2>{t('swapRules')}</h2>
+                      <p>Kiểm tra sức chứa và chống trùng giờ thực thi tại server.</p>
+                    </div>
                   </div>
-                  <div className="space-y-3 p-4">
+                  <div className="cfg-body space-y-3 py-3">
                     <ReadOnlySetting label={t('swapRules')} value={t('visionOcrUnavailable')} />
                     <ReadOnlySetting
                       label="Capacity validation (read only)"
@@ -558,14 +582,15 @@ export default function SettingsPage() {
                     />
                   </div>
                 </section>
-                <section className="zp">
-                  <div className="border-b p-4">
-                    <h3 className="flex items-center gap-2 text-sm">
-                      <Bell className="h-4 w-4 text-orange-600" />
-                      {t('reportReminders')}
-                    </h3>
+                <section className="panel cfg-card">
+                  <div className="cfg-card-head">
+                    <span className="cfg-icon"><Bell /></span>
+                    <div>
+                      <h2>{t('reportReminders')}</h2>
+                      <p>Nhắc báo cáo, OCR và thông báo đội vận hành.</p>
+                    </div>
                   </div>
-                  <div className="space-y-3 p-4">
+                  <div className="cfg-body space-y-3 py-3">
                     <ReadOnlySetting label={t('reportOcrReview')} value={t('visionOcrUnavailable')} />
                     <ReadOnlySetting label={t('reportReminders')} value={t('visionOcrUnavailable')} />
                     <ReadOnlySetting
@@ -576,8 +601,14 @@ export default function SettingsPage() {
                   </div>
                 </section>
               </div>
-              <div className="flex justify-end pt-2">
-                <Actions dirty={operationalDirty} saving={savingTab === 'team'} onReset={() => setOperational(savedOperational)} />
+              <div className="panel cfg-actions">
+                <div>
+                  <b>{operationalDirty ? 'Có thay đổi chưa lưu' : 'Đã đồng bộ với máy chủ'}</b>
+                  <small>{t('teamSettings')} · {t('approvalPreferences')}</small>
+                </div>
+                <div className="row wrap">
+                  <Actions dirty={operationalDirty} saving={savingTab === 'team'} onReset={() => setOperational(savedOperational)} />
+                </div>
               </div>
             </form>
           </TabsContent>
@@ -890,6 +921,7 @@ export default function SettingsPage() {
           <AccountPermissionOverridesPanel key={currentUser.id} />
         </TabsContent>}
       </Tabs>
+      </div>
     </div>
   )
 }

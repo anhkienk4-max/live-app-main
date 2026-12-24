@@ -373,67 +373,92 @@ export function LiveMonitoringDashboard() {
   }, [lastSuccessTime])
 
   return (
-    <div className="space-y-4">
+    <div className="d17 app20 long-exempt12 density-normal">
       {/* 1. V40 Header / Control Strip */}
-      <div className="heading flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="inline-flex items-center gap-2">{t('liveMonitor')}
-            {!isOnline && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-                <WifiOff className="h-3 w-3" /> Ngoại tuyến
-              </span>
-            )}
-            {isRevalidating && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600">
-                <RefreshCw className="h-3 w-3 animate-spin" /> Đang đồng bộ...
-              </span>
-            )}
-            {isStale && !isRevalidating && isOnline && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-                <Clock className="h-3 w-3" /> Dữ liệu quá hạn
-              </span>
-            )}
-          </h1>
-          <p id="subtitle">
-            {t('todaysDate')}: {format(new Date(), 'dd/MM/yyyy')}
-            {total > 0 && <span> · {total} {t('shifts') || 'phiên'}</span>} · Asia/Ho_Chi_Minh (ICT)
-          </p>
+      <div className="heading">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div>
+            <h1 className="inline-flex flex-wrap items-center gap-2">{t('liveMonitor') || 'Trực tiếp'}
+              {!isOnline && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                  <WifiOff className="h-3 w-3" /> Ngoại tuyến
+                </span>
+              )}
+              {isRevalidating && <span className="badge planned"><RefreshCw className="animate-spin" aria-hidden="true" /> Đang đồng bộ…</span>}
+              {isStale && !isRevalidating && isOnline && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                  <Clock className="h-3 w-3" /> Dữ liệu quá hạn
+                </span>
+              )}
+            </h1>
+            <p id="subtitle">
+              {format(new Date(), 'dd/MM/yyyy')}{total > 0 ? ` · ${total} phiên` : ''} · Chỉ số tính trong trang hiện tại · Asia/Ho_Chi_Minh (ICT)
+            </p>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void loadData()}
-            disabled={isRevalidating || !isOnline}
-            title={t('refresh')}
-            className="h-8"
-          >
-            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isRevalidating ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">{t('refresh') || 'Làm mới'}</span>
-          </Button>
-          <Button
-            variant={showFilters ? 'default' : 'outline'}
-            size="sm"
+        <div id="heading-actions" className="row">
+          <button type="button" className="btn" onClick={() => void loadData()} disabled={isRevalidating || !isOnline}>
+            <RefreshCw className={isRevalidating ? 'animate-spin' : ''} aria-hidden="true" />
+            {t('refresh') || 'Làm mới'}
+          </button>
+          <a href="/reports" className="btn primary">{t('reports') || 'Báo cáo'}</a>
+          <a href="/resources" className="zb mini">Điều phối Studio</a>
+        </div>
+      </div>
+
+      <div className="rail18">
+        <div className="group" role="group" aria-label="Chế độ giám sát">
+          {([
+            ['console', 'Phiên live'],
+            ['timeline', 'Timeline 24h'],
+            ['wall', 'Bảng TV'],
+            ['analysis', 'Hiệu suất'],
+          ] as const).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={liveView === id} onClick={() => setLiveView(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="pair17">
+          <button
+            type="button"
+            className={`btn small ${showFilters ? 'primary' : ''}`}
             onClick={() => setShowFilters(!showFilters)}
             aria-expanded={showFilters}
             aria-controls="live-filter-panel"
             data-testid="live-filter-toggle"
-            className="h-8"
           >
-            <Filter className="mr-1.5 h-3.5 w-3.5" />
+            <Filter aria-hidden="true" />
             {t('filters')}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setFilters(initialFilters())}
-            className="h-8"
-          >
-            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{t('resetFilters')}</span>
-          </Button>
+          </button>
+          <button type="button" className="btn small" onClick={() => setFilters(initialFilters())}>
+            <RotateCcw aria-hidden="true" />
+            {t('resetFilters')}
+          </button>
         </div>
       </div>
+
+      {filters && (
+        <div className="pane17 filters18">
+          <div className="line17">
+            <div className="pair17">
+              <input
+                type="date"
+                aria-label={t('date')}
+                className="h-8 rounded-[6px] border border-[#d6e0ec] bg-white px-2 text-[13px]"
+                value={filters.date}
+                onChange={event => setFilters(current => current ? { ...current, date: event.target.value } : current)}
+              />
+              <button type="button" className="btn small" onClick={() => setFilters(cur => cur ? { ...cur, date: todayValue() } : cur)}>
+                Hôm nay
+              </button>
+            </div>
+            <div className="pair17 text-[12px] text-[#475569]">
+              <span>Trang hiện tại: {filtered.length} phiên · Tổng {total} phiên</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 2. Filter Experience */}
       {showFilters && filters ? (
@@ -490,56 +515,19 @@ export function LiveMonitoringDashboard() {
       ) : (
         /* Loaded Content */
         <div className="space-y-4">
-          {/* 3. Metric / Status Strip */}
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-muted-foreground px-0.5">
-              <span>Chỉ số tính trong trang hiện tại ({filtered.length} phiên · tổng {total} phiên toàn hệ thống)</span>
-              {total > pageSize && (
-                <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-blue-700 font-medium">
-                  Trang {page} / {Math.max(1, Math.ceil(total / pageSize))}
-                </span>
-              )}
-            </div>
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-5">
-              <Metric
-                title={t('liveInProgress')}
-                value={filtered.filter(shift => shift.status === 'live').length.toString()}
-                icon={<Radio className="h-5 w-5 text-red-600" />}
-                intent="danger"
-                scope="Trong trang hiện tại"
-              />
-              <Metric
-                title={t('updatesMissing')}
-                value={filtered.filter(shift => shift.status === 'live' && !latestUpdate(shift.id)).length.toString()}
-                icon={<AlertCircle className="h-5 w-5 text-amber-600" />}
-                intent="warning"
-                scope="Trong trang hiện tại"
-              />
-              <Metric
-                title={t('revenue')}
-                value={totalRevenue === null ? '—' : formatCurrency(totalRevenue)}
-                icon={<DollarSign className="h-5 w-5 text-green-600" />}
-                scope="Trong trang hiện tại"
-              />
-              <Metric
-                title={t('orders')}
-                value={totalOrders === null ? '—' : totalOrders.toLocaleString()}
-                icon={<TrendingUp className="h-5 w-5 text-blue-600" />}
-                scope="Trong trang hiện tại"
-              />
-              <Metric
-                title={t('needsReview')}
-                value={filtered.filter(shift => shift.status === 'completed').length.toString()}
-                icon={<FileText className="h-5 w-5 text-muted-foreground" />}
-                scope="Trong trang hiện tại"
-              />
-            </div>
+          {/* 3. V40 Metric / Status Strip */}
+          <div className="summary17">
+            <Metric title={t('liveInProgress')} value={filtered.filter(shift => shift.status === 'live').length} scope="Trong trang hiện tại" tone="red17" icon={<Radio aria-hidden="true" />} onClick={() => setFocusStatus('live')} />
+            <Metric title={t('updatesMissing')} value={filtered.filter(shift => shift.status === 'live' && !latestUpdate(shift.id)).length} scope="Trong trang hiện tại" tone="gold17" icon={<AlertCircle aria-hidden="true" />} onClick={() => setFocusStatus('paused')} />
+            <Metric title={t('revenue')} value={totalRevenue === null ? '—' : formatCurrency(totalRevenue)} scope="Trong trang hiện tại" tone="green17" icon={<DollarSign aria-hidden="true" />} onClick={() => setFocusStatus('all')} />
+            <Metric title={t('orders')} value={totalOrders === null ? '—' : totalOrders.toLocaleString()} scope="Trong trang hiện tại" tone="17" icon={<TrendingUp aria-hidden="true" />} onClick={() => setFocusStatus('all')} />
+            <Metric title={t('needsReview')} value={filtered.filter(shift => shift.status === 'completed').length} scope="Trong trang hiện tại" tone="gold17" icon={<FileText aria-hidden="true" />} onClick={() => setFocusStatus('completed')} />
           </div>
 
           {/* V40 View Mode & Status Focus Bar */}
           {filtered.length > 0 && (
             <div className="zp flex flex-wrap items-center justify-between gap-2 p-2.5" data-testid="live-v40-mode-bar">
-              <div className="seg flex-wrap">
+              <div className="seg flex flex-wrap gap-1">
                 {([
                   { id: 'all', label: `Tất cả (${filtered.length})` },
                   { id: 'live', label: `Đang live (${filtered.filter(s => s.status === 'live').length})` },
@@ -552,7 +540,7 @@ export function LiveMonitoringDashboard() {
                   </button>
                 ))}
               </div>
-              <div className="seg flex-wrap">
+              <div className="seg flex flex-wrap gap-1">
                 {([
                   { id: 'console', label: 'Bảng & Điều hành', icon: <Radio className="h-3.5 w-3.5" /> },
                   { id: 'timeline', label: 'Timeline 24h ICT', icon: <Calendar className="h-3.5 w-3.5" /> },
@@ -779,26 +767,15 @@ export function LiveMonitoringDashboard() {
   )
 }
 
-function FilterSelect({ label, value, options, onChange }: { label: string; value: string[]; options: Array<{ id: string; name: string }>; onChange: (value: string[]) => void }) {
-  return <MultiSelectFilter label={label} value={value} onChange={onChange} options={options.map(option => ({ value: option.id, label: option.name }))} />
+function Metric({ title, value, scope, tone, icon, onClick }: { title: string; value: string | number; scope: string; tone: string; icon: React.ReactNode; onClick: () => void }) {
+  return (
+    <button type="button" className={`stat17 ${tone}`} onClick={onClick} title={scope}>
+      <i>{icon}</i>
+      <span className="flex flex-col text-left"><span>{title}</span><b className="tnum">{value}</b></span>
+    </button>
+  )
 }
 
-function Metric({ title, value, icon, intent = 'default', scope }: { title: string; value: string; icon: React.ReactNode; intent?: 'default' | 'danger' | 'warning'; scope?: string }) {
-  const intentStyles = {
-    default: 'bg-card',
-    danger: 'bg-red-50/50 border-red-200 dark:bg-red-950/20 dark:border-red-900',
-    warning: 'bg-amber-50/50 border-amber-200 dark:bg-amber-950/20 dark:border-amber-900',
-  }
-  return (
-    <div className={`flex flex-col justify-between rounded-md border px-3 py-2 ${intentStyles[intent]}`}>
-      <div className="flex items-center justify-between gap-1">
-        <p className="text-[10px] font-semibold uppercase text-muted-foreground truncate">{title}</p>
-        {scope && <span className="text-[9px] text-slate-400 font-normal shrink-0">({scope})</span>}
-      </div>
-      <div className="mt-1 flex items-center justify-between gap-2">
-        <span className="text-sm font-bold">{value}</span>
-        {icon}
-      </div>
-    </div>
-  )
+function FilterSelect({ label, value, options, onChange }: { label: string; value: string[]; options: Array<{ id: string; name: string }>; onChange: (value: string[]) => void }) {
+  return <MultiSelectFilter label={label} value={value} onChange={onChange} options={options.map(option => ({ value: option.id, label: option.name }))} />
 }

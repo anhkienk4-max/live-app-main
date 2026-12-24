@@ -23,7 +23,6 @@ import { downloadSwapRequestTemplate, exportSwapsToExcel } from '@/lib/utils/exc
 import { getSwapUiActions, getSwapStatusPresentation, getSwapMutationRefreshCode } from '@/lib/utils/swapUi'
 import { deriveSwapAttention } from '@/lib/ui/operational-attention'
 import { formatShiftTimeRange } from '@/lib/utils/shiftUtils'
-import { MobileActionMenu } from '@/components/ui/mobile-action-menu'
 import { ActionBar } from '@/components/ui/action-bar'
 import { buildSwapActions } from '@/lib/ui/action-priority'
 import { Badge } from '@/components/ui/badge'
@@ -64,6 +63,7 @@ export function SwapRequestList() {
   const [mineMode, setMineMode] = React.useState<'replacement' | 'exchange' | null>(null)
   const [reviewingId, setReviewingId] = React.useState<string | null>(null)
   const [query, setQuery] = React.useState('')
+  const [showAdvancedFilters, setShowAdvancedFilters] = React.useState(false)
   const [viewMode, setViewMode] = React.useState<'list' | 'kanban' | 'stats' | 'alerts'>('list')
   const pagination = useListPagination('swaps',20)
   const {page,pageSize,setPage,setPageSize,navigate}=pagination
@@ -206,92 +206,114 @@ export function SwapRequestList() {
   return <div className="space-y-3">
     <div className="heading">
       <div>
-        <h1>{t('swapsTitle') || 'Đổi ca & PASS'}</h1>
-        <p id="subtitle">{copy('Quản lý chuyển nhượng ca, đổi ca hai chiều và theo dõi giới hạn PASS · Asia/Ho_Chi_Minh (ICT)', 'Manage PASS transfers, mutual swaps, and workload compliance · ICT')}</p>
+        <h1>{language === 'vi' ? 'Đổi ca' : (t('swapsTitle') || 'Swaps & PASS')}</h1>
+        <p id="subtitle">{copy('PASS và hoán đổi phân công · Toàn hệ thống · Asia/Ho_Chi_Minh (ICT)', 'Manage PASS transfers, mutual swaps, and workload compliance · ICT')}</p>
       </div>
-      <div className="row">
-        <div className="group" role="group" aria-label="Chế độ xem đổi ca">
-          {([
-            ['list', copy('Danh sách', 'List')],
-            ['kanban', 'Kanban'],
-            ['stats', copy('Thống kê PASS', 'PASS stats')],
-            ['alerts', copy('Cảnh báo', 'Alerts')],
-          ] as const).map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={viewMode === id} onClick={() => setViewMode(id)}>{label}</button>
-          ))}
-        </div>
+      <div id="heading-actions" className="row">
+        <a href="/staffing" className="btn">{copy('Điều phối ca', 'Staffing')}</a>
         {currentUser && hasPermission(currentUser, 'swaps.request') && (
-          <button type="button" className="btn small primary" data-testid="create-swap-btn" onClick={openForm}>
-            <Plus aria-hidden="true" /> {t('swapsTitle')}
+          <button type="button" className="btn primary" data-testid="create-swap-btn" onClick={openForm}>
+            <Plus aria-hidden="true" /> {copy('Tạo yêu cầu', 'New request')}
           </button>
         )}
       </div>
     </div>
 
-    <div className="sd-kpis" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
-      <div className="sd-kpi blue"><div className="sd-kpi-icon blue"><List aria-hidden="true" /></div><div className="sd-kpi-text"><span>{copy('Tổng yêu cầu', 'Total')}</span><strong>{counts.all ?? total}</strong><small>{copy('Trong phạm vi hiện tại', 'In current scope')}</small></div></div>
-      <div className="sd-kpi amber"><div className="sd-kpi-icon amber"><AlertTriangle aria-hidden="true" /></div><div className="sd-kpi-text"><span>{copy('Chờ người nhận', 'Pending recipient')}</span><strong>{counts.pending ?? 0}</strong><small>{copy('Chờ xác nhận', 'Awaiting counterpart')}</small></div></div>
-      <div className="sd-kpi blue"><div className="sd-kpi-icon blue"><Columns3 aria-hidden="true" /></div><div className="sd-kpi-text"><span>{copy('Chờ duyệt', 'In review')}</span><strong>{swaps.filter(s => s.status === 'accepted').length}</strong><small>{copy('Trang đang xem', 'Current page')}</small></div></div>
-      <div className="sd-kpi red"><div className="sd-kpi-icon red"><AlertTriangle aria-hidden="true" /></div><div className="sd-kpi-text"><span>{copy('Từ chối / Hủy', 'Rejected / Cancelled')}</span><strong>{(counts.rejected ?? 0) + (counts.cancelled ?? 0)}</strong><small>{copy('Không thành công', 'Closed / declined')}</small></div></div>
-    </div>
-
-    <div className="flex items-center justify-between gap-2 border-b border-slate-200">
-      <nav aria-label={t('status')} className="flex min-w-0 flex-1 overflow-x-auto">
-        {[
-          { key: 'all', label: t('all'), count: counts.all??0 },
-          { key: 'pending', label: copy('Chờ người nhận', 'Pending Recipient'), count: counts.pending??0 },
-          { key: 'accepted', label: copy('Chờ duyệt', 'Pending Approval'), count: null },
-          { key: 'approved', label: t('approved'), count: null },
-          { key: 'rejected', label: t('rejected'), count: counts.rejected??0 },
-          { key: 'cancelled', label: t('cancelled'), count: counts.cancelled??0 },
-        ].map(item => {
-          const selected = item.key === 'all' ? filters.statuses.length === 0 : item.key === 'approved' ? filters.statuses.includes('approved') : filters.statuses.length === 1 && filters.statuses[0] === item.key
-          const active = scope === 'all' && !mineMode && selected
-          return <button type="button" key={item.key} aria-pressed={active} onClick={() => { setScope('all'); setMineMode(null); updateFilters(current => ({ ...current, statuses: item.key === 'all' ? [] : item.key === 'approved' ? ['approved', 'completed'] : [item.key] })) }} className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-xs ${active ? 'border-blue-600 font-semibold text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{item.label} {item.count !== null && <strong>{item.count}</strong>}</button>
-        })}
-        {(['replacement', 'exchange'] as const).map(value => <button type="button" key={value} aria-pressed={scope === 'mine' && mineMode === value} onClick={() => { setScope('mine'); setMineMode(value); setFilters(initialFilters); setPage(1) }} className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-xs ${scope === 'mine' && mineMode === value ? 'border-violet-600 font-semibold text-violet-700' : 'border-transparent text-slate-500'}`}>{value === 'replacement' ? copy('PASS của tôi', 'My Pass') : copy('Đổi ca của tôi', 'My Exchange')}</button>)}
-        <button type="button" aria-pressed={scope === 'forMe'} onClick={() => selectScope('forMe')} className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-xs ${scope === 'forMe' ? 'border-emerald-600 font-semibold text-emerald-700' : 'border-transparent text-slate-500'}`}>{copy('Gửi cho tôi', 'For me')} <strong>{counts.forMe??0}</strong></button>
-      </nav>
-    </div>
-
-    <section className="rounded-lg border border-slate-200 bg-white p-3">
-      <div className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_180px_180px] [&>div>span]:sr-only"><div className="relative"><Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" /><Input aria-label="Search swaps" className="h-9 pl-8 text-xs" placeholder="Search request, shift, or staff" value={query} onChange={event => { setQuery(event.target.value); setPage(1) }} /></div>
-        <MultiSelectFilter label={t('role')} value={filters.roles} options={(['host','support','technical'] as OperationalRole[]).map(role => ({ value: role, label: t(role) }))} onChange={value => updateFilters(current => ({ ...current, roles: value as OperationalRole[] }))} />
-        <MultiSelectFilter label={t('status')} value={filters.statuses} options={SWAP_REQUEST_STATUSES.map(status => ({ value: status, label: t(status) }))} onChange={value => updateFilters(current => ({ ...current, statuses: value }))} />
+    <div className="ops12 v13 normal14 root16">
+      <div className="nav13 panel">
+        <nav aria-label={t('status')}>
+          <button type="button" aria-pressed={scope === 'all' && !mineMode && filters.statuses.length === 0} onClick={() => selectScope('all')}>
+            {t('all')} {counts.all != null && <strong>{counts.all}</strong>}
+          </button>
+          {(['replacement', 'exchange'] as const).map(value => (
+            <button type="button" key={value} aria-pressed={scope === 'mine' && mineMode === value} onClick={() => { setScope('mine'); setMineMode(value); setFilters(initialFilters); setPage(1) }}>
+              {value === 'replacement' ? copy('PASS của tôi', 'My Pass') : copy('Đổi ca của tôi', 'My Exchange')}
+            </button>
+          ))}
+          <button type="button" aria-pressed={scope === 'forMe'} onClick={() => selectScope('forMe')}>
+            {copy('Gửi cho tôi', 'For me')} <strong>{counts.forMe ?? 0}</strong>
+          </button>
+        </nav>
+        {currentUser && hasPermission(currentUser, 'swaps.export') && (
+          <button type="button" className="btn small" onClick={downloadSwapRequestTemplate}>
+            <Download aria-hidden="true" /> {copy('Tải biểu mẫu', 'Template')}
+          </button>
+        )}
       </div>
-      <div className="mt-3 border-t border-slate-100 pt-3">
-      <div className="mt-3 grid gap-3 md:grid-cols-4">
-        <label className="text-xs font-medium">{t('startDate')}<Input className="mt-1" type="date" value={filters.start} onChange={event => updateFilters(current => ({ ...current, start: event.target.value }))} /></label>
-        <label className="text-xs font-medium">{t('endDate')}<Input className="mt-1" type="date" value={filters.end} onChange={event => updateFilters(current => ({ ...current, end: event.target.value }))} /></label>
-        <EntityFilter label={t('requester')} value={filters.requesterIds} options={displayUsers.map(user => ({ id: user.id, name: user.full_name }))} onChange={value => updateFilters(current => ({ ...current, requesterIds: value }))} />
-        <EntityFilter label={t('brand')} value={filters.brandIds} options={brands} onChange={value => updateFilters(current => ({ ...current, brandIds: value }))} />
-        <EntityFilter label={t('campaign')} value={filters.campaignIds} options={campaigns} onChange={value => updateFilters(current => ({ ...current, campaignIds: value }))} />
-      </div>
-      <div className="flex gap-2">
-        <div className="hidden lg:flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => updateFilters(initialFilters)}><RotateCcw className="mr-2 h-4 w-4" />{t('resetFilters')}</Button>
-          {currentUser && hasPermission(currentUser, 'swaps.export') && <>
-            <Button variant="outline" disabled={!filtered.length} onClick={() => void exportComplete()}><FileSpreadsheet className="mr-2 h-4 w-4" />{t('exportFilteredSwaps')}</Button>
-            <Button variant="outline" disabled={!swaps.some(swap => swap.status !== 'pending')} onClick={() => void exportComplete(true)}><Download className="mr-2 h-4 w-4" />{t('exportSwapHistory')}</Button>
-            <Button variant="outline" onClick={downloadSwapRequestTemplate}><Download className="mr-2 h-4 w-4" />{t('downloadSwapTemplate')}</Button>
-          </>}
+
+      <div className="nav14">
+        <div className="flow14">
+          {([
+            ['list', copy('Danh sách', 'List')],
+            ['kanban', 'Kanban'],
+            ['stats', copy('Thống kê', 'Stats')],
+            ['alerts', copy('Cảnh báo', 'Alerts')],
+          ] as const).map(([id, label]) => (
+            <button key={id} type="button" className={`btn small ${viewMode === id ? 'on14' : 'ghost'}`} aria-pressed={viewMode === id} onClick={() => setViewMode(id)}>
+              {label}
+            </button>
+          ))}
         </div>
-        <div className="lg:hidden flex w-full gap-2">
-          <Button className="flex-1" variant="outline" onClick={() => updateFilters(initialFilters)}><RotateCcw className="mr-2 h-4 w-4" />{t('resetFilters')}</Button>
+        <div className="row14">
           {currentUser && hasPermission(currentUser, 'swaps.export') && (
-            <MobileActionMenu
-              breakpoint="lg"
-              actions={[
-                { key: 'export-filtered', label: t('exportFilteredSwaps'), icon: <FileSpreadsheet className="h-4 w-4" />, onClick: () => void exportComplete(), disabled: !filtered.length },
-                { key: 'export-history', label: t('exportSwapHistory'), icon: <Download className="h-4 w-4" />, onClick: () => void exportComplete(true), disabled: !swaps.some(swap => swap.status !== 'pending') },
-                { key: 'export-template', label: t('downloadSwapTemplate'), icon: <Download className="h-4 w-4" />, onClick: downloadSwapRequestTemplate }
-              ]}
-            />
+            <>
+              <button type="button" className="btn small" disabled={!filtered.length} onClick={() => void exportComplete()}>
+                <FileSpreadsheet aria-hidden="true" /> {copy('Xuất Excel', 'Export Excel')}
+              </button>
+              <button type="button" className="btn small" disabled={!swaps.some(swap => swap.status !== 'pending')} onClick={() => void exportComplete(true)}>
+                <Download aria-hidden="true" /> {copy('Xuất lịch sử', 'Export history')}
+              </button>
+            </>
           )}
         </div>
       </div>
+
+      <div className="metrics12">
+        <button type="button" className="panel metric12 blue" onClick={() => selectScope('all')}>
+          <i><List aria-hidden="true" /></i>
+          <span className="flex flex-col text-left"><span>{copy('Tất cả yêu cầu', 'Total requests')}</span><b className="tnum">{counts.all ?? total}</b></span>
+        </button>
+        <button type="button" className="panel metric12 orange" onClick={() => { setScope('all'); setMineMode(null); updateFilters(cur => ({ ...cur, statuses: ['pending'] })) }}>
+          <i><AlertTriangle aria-hidden="true" /></i>
+          <span className="flex flex-col text-left"><span>{copy('Chờ người nhận', 'Pending recipient')}</span><b className="tnum">{counts.pending ?? 0}</b></span>
+        </button>
+        <button type="button" className="panel metric12 purple" onClick={() => { setScope('all'); setMineMode(null); updateFilters(cur => ({ ...cur, statuses: ['accepted'] })) }}>
+          <i><Columns3 aria-hidden="true" /></i>
+          <span className="flex flex-col text-left"><span>{copy('Chờ duyệt', 'Pending review')}</span><b className="tnum">{swaps.filter(s => s.status === 'accepted').length}</b></span>
+        </button>
+        <button type="button" className="panel metric12 green" onClick={() => { setScope('all'); setMineMode(null); updateFilters(cur => ({ ...cur, statuses: ['approved', 'completed'] })) }}>
+          <i><BarChart3 aria-hidden="true" /></i>
+          <span className="flex flex-col text-left"><span>{copy('Đã duyệt', 'Approved')}</span><b className="tnum">{swaps.filter(s => s.status === 'approved' || s.status === 'completed').length}</b></span>
+        </button>
       </div>
-    </section>
+
+      <section className="panel board12">
+        <div className="bar13 mainBar13">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+            <Input aria-label="Search swaps" className="h-8 pl-8 text-xs" placeholder={copy('Tìm mã, người gửi, lý do…', 'Search request, shift, or staff')} value={query} onChange={event => { setQuery(event.target.value); setPage(1) }} />
+          </div>
+          <MultiSelectFilter label={t('role')} value={filters.roles} options={(['host','support','technical'] as OperationalRole[]).map(role => ({ value: role, label: t(role) }))} onChange={value => updateFilters(current => ({ ...current, roles: value as OperationalRole[] }))} />
+          <MultiSelectFilter label={t('status')} value={filters.statuses} options={SWAP_REQUEST_STATUSES.map(status => ({ value: status, label: t(status) }))} onChange={value => updateFilters(current => ({ ...current, statuses: value }))} />
+          <button type="button" className="btn small" aria-expanded={showAdvancedFilters} onClick={() => setShowAdvancedFilters(v => !v)}>
+            {copy('Bộ lọc', 'Filters')}
+          </button>
+          <button type="button" className="btn small" onClick={() => updateFilters(initialFilters)}>
+            <RotateCcw aria-hidden="true" /> {copy('Đặt lại', 'Reset')}
+          </button>
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="grid gap-2.5 border-t border-slate-100 p-3 md:grid-cols-5">
+            <label className="text-xs font-medium">{t('startDate')}<Input className="mt-1 h-8" type="date" value={filters.start} onChange={event => updateFilters(current => ({ ...current, start: event.target.value }))} /></label>
+            <label className="text-xs font-medium">{t('endDate')}<Input className="mt-1 h-8" type="date" value={filters.end} onChange={event => updateFilters(current => ({ ...current, end: event.target.value }))} /></label>
+            <EntityFilter label={t('requester')} value={filters.requesterIds} options={displayUsers.map(user => ({ id: user.id, name: user.full_name }))} onChange={value => updateFilters(current => ({ ...current, requesterIds: value }))} />
+            <EntityFilter label={t('brand')} value={filters.brandIds} options={brands} onChange={value => updateFilters(current => ({ ...current, brandIds: value }))} />
+            <EntityFilter label={t('campaign')} value={filters.campaignIds} options={campaigns} onChange={value => updateFilters(current => ({ ...current, campaignIds: value }))} />
+          </div>
+        )}
+      </section>
+    </div>
 
     {mineMode && <p className="text-xs text-muted-foreground">{copy('Yêu cầu của tôi', 'My requests')} · {page}/{Math.max(1, Math.ceil(total / pageSize))} · {copy('Lọc loại yêu cầu trên trang này', 'Request type filtered on this page')}</p>}
 

@@ -3,7 +3,6 @@
 import * as React from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
-  Banknote,
   Calendar,
   ShieldAlert,
   ArrowLeft,
@@ -174,67 +173,82 @@ function PayrollWorkspace({ currentUser }: { currentUser: BusinessUser }) {
     )
   }
 
+  const activeLines = lines.filter(l => !l.voided_at)
+  const grossTotal = activeLines.reduce((sum, l) => sum + (Number(l.gross_vnd ?? 0) || 0), 0)
+  const netTotal = activeLines.reduce((sum, l) => sum + (Number(l.net_vnd ?? 0) || 0), 0)
+  const otMinTotal = activeLines.reduce((sum, l) => sum + (Number(l.overtime_minutes ?? 0) || 0), 0)
+  const adjTotal = activeLines.reduce((sum, l) => sum + (Number(l.adjustment_vnd ?? 0) || 0), 0)
+  const compTotal = compensationAdjustments.reduce((sum, a) => sum + (Number(a.amount_vnd ?? 0) || 0), 0)
+  const uniqueStaff = new Set(activeLines.map(l => l.staff_id)).size
+  const totalActualMin = activeLines.reduce((sum, l) => sum + (Number(l.actual_minutes ?? 0) || 0), 0)
+  const totalPayableMin = activeLines.reduce((sum, l) => sum + (Number(l.payable_minutes ?? 0) || 0), 0)
+  const holdCount = compensationCases.filter(c => c.state === 'pending_admin_confirmation').length
+  const fmtVnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')} ₫`
+  const fmtHours = (min: number) => `${Math.floor(min / 60)}g ${String(Math.round(min % 60)).padStart(2, '0')}p`
+
   return (
-    <div className="z p27 ada-payroll-page min-w-0 space-y-4">
-      {/* Page Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-blue-600 text-white">
-              <Banknote className="h-4 w-4" />
-            </span>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">
-              Quản lý Bảng lương & Quyết toán
-            </h1>
+    <div className="z long-exempt12 hr25 ada-payroll-page min-w-0">
+      <div className="p27">
+        <div className="zhead">
+          <h1>Bảng lương</h1>
+          <div className="zactions">
+            <button type="button" className="zb" onClick={() => setActiveTab('workspace')}>Đối soát lương</button>
+            <button type="button" className="zb pri" onClick={() => setActiveTab('periods')}>＋ Kỳ lương</button>
+            {selectedPeriod?.status === 'locked' && (
+              <button
+                type="button"
+                className="zb"
+                onClick={() => void workforceService.downloadCsv(selectedPeriod.id).catch(err => toast({ title: 'Không thể tải CSV', description: workforceErrorMessage(err), variant: 'destructive' }))}
+              >
+                <Download aria-hidden="true" /> Xuất CSV
+              </button>
+            )}
+            <a href="/payroll?tab=personal" className="zb">Phiếu lương của tôi</a>
+            {selectedPeriod && (
+              <button type="button" className="zb" onClick={() => loadPeriodDetails(selectedPeriod.id)} disabled={loadingDetails}>
+                <RefreshCw className={loadingDetails ? 'animate-spin' : ''} aria-hidden="true" /> Làm mới
+              </button>
+            )}
           </div>
-          <p className="mt-1 text-xs text-slate-500">
-            Đối soát chi phí ca làm việc, áp dụng khung lương đã duyệt và vận hành quy trình phê duyệt độc lập.
-          </p>
         </div>
 
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {selectedPeriod && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => loadPeriodDetails(selectedPeriod.id)}
-              disabled={loadingDetails}
-              className="text-xs"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loadingDetails ? 'animate-spin' : ''}`} />
-              Cập nhật dữ liệu
-            </Button>
-          )}
+        {readError && <p role="alert" className="zn text-red-700">{readError}</p>}
 
-          {selectedPeriod?.status === 'locked' && (
-            <Button
-              onClick={() => void workforceService.downloadCsv(selectedPeriod.id).catch(err => toast({ title: 'Không thể tải CSV', description: workforceErrorMessage(err), variant: 'destructive' }))}
-              className="inline-flex h-8 items-center rounded-md bg-emerald-600 px-3 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
-            >
-              <Download className="h-3.5 w-3.5 mr-1.5" />
-              Tải CSV khóa sổ
-            </Button>
-          )}
-        </div>
-      </div>
+        <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as typeof activeTab)} className="w-full min-w-0 max-w-full space-y-4">
+          <div className="p27tabs">
+            <div className="ztabs" role="tablist">
+              <button type="button" className={activeTab === 'periods' ? 'zb on' : 'zb'} onClick={() => setActiveTab('periods')}>Kỳ lương</button>
+              <button type="button" className={activeTab === 'workspace' ? 'zb on' : 'zb'} onClick={() => setActiveTab('workspace')}>Đối soát & tính lương</button>
+              <button type="button" className={activeTab === 'rates' ? 'zb on' : 'zb'} onClick={() => setActiveTab('rates')}>Đơn giá nhân sự</button>
+              <button type="button" className={activeTab === 'room_rules' ? 'zb on' : 'zb'} onClick={() => setActiveTab('room_rules')}>Nội quy & Case</button>
+            </div>
+            <TabsList className="hidden" aria-hidden="true">
+              <TabsTrigger value="workspace">Không gian đối soát</TabsTrigger>
+              <TabsTrigger value="periods">Danh sách chu kỳ lương</TabsTrigger>
+              <TabsTrigger value="rates">Khung lương & Đơn giá</TabsTrigger>
+              <TabsTrigger value="room_rules">Nội quy & Case vi phạm</TabsTrigger>
+            </TabsList>
+          </div>
 
-      {readError && <p role="alert">{readError}</p>}
-      {/* Main Tabs */}
-      <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as typeof activeTab)} className="w-full min-w-0 max-w-full space-y-4">
-        <TabsList className="grid group-data-[orientation=horizontal]/tabs:h-auto w-full grid-cols-2 sm:grid-cols-4 bg-slate-100 p-1 rounded-lg">
-          <TabsTrigger value="workspace" className="min-h-11 min-w-0 whitespace-normal px-2 py-1.5 text-xs font-medium data-[state=active]:bg-white data-[state=active]:shadow-sm">
-            Không gian đối soát
-          </TabsTrigger>
-          <TabsTrigger value="periods" className="min-h-11 min-w-0 whitespace-normal px-2 py-1.5 text-xs font-medium data-[state=active]:bg-white data-[state=active]:shadow-sm">
-            Danh sách chu kỳ lương
-          </TabsTrigger>
-          <TabsTrigger value="rates" className="min-h-11 min-w-0 whitespace-normal px-2 py-1.5 text-xs font-medium data-[state=active]:bg-white data-[state=active]:shadow-sm">
-            Khung lương & Đơn giá
-          </TabsTrigger>
-          <TabsTrigger value="room_rules" className="min-h-11 min-w-0 whitespace-normal px-2 py-1.5 text-xs font-medium data-[state=active]:bg-white data-[state=active]:shadow-sm">
-            Nội quy & Case vi phạm
-          </TabsTrigger>
-        </TabsList>
+          <div className="p27stamp">
+            <span className={`zt ${selectedPeriod?.status === 'locked' ? 'green' : 'amber'}`}>
+              {selectedPeriod ? `${selectedPeriod.period_start} – ${selectedPeriod.period_end} (${selectedPeriod.status})` : 'Xem trước'}
+            </span>
+            <span>{selectedPeriod ? 'Dữ liệu tính từ kỳ lương đang chọn trên máy chủ.' : 'Chọn hoặc tạo kỳ để lưu và phê duyệt bảng lương.'}</span>
+          </div>
+
+          <div className="p27kpis">
+            <button type="button" className="p27kpi" onClick={() => setActiveTab('workspace')}><span>Lương gộp</span><strong>{fmtVnd(grossTotal)}</strong><small>Dòng còn hiệu lực</small></button>
+            <button type="button" className="p27kpi green" onClick={() => setActiveTab('workspace')}><span>Thực lĩnh</span><strong>{fmtVnd(netTotal)}</strong><small>Tạm tính theo dòng hiện có</small></button>
+            <button type="button" className="p27kpi" onClick={() => setActiveTab('workspace')}><span>Giờ OT</span><strong>{fmtHours(otMinTotal)}</strong><small>OT đã duyệt</small></button>
+            <button type="button" className="p27kpi" onClick={() => setActiveTab('workspace')}><span>Điều chỉnh</span><strong>{fmtVnd(adjTotal)}</strong><small>Có căn cứ riêng</small></button>
+            <button type="button" className="p27kpi" onClick={() => setActiveTab('workspace')}><span>Hỗ trợ hủy ca</span><strong>{fmtVnd(compTotal)}</strong><small>Admin đã xác nhận</small></button>
+            <button type="button" className="p27kpi" onClick={() => setActiveTab('workspace')}><span>Nhân sự</span><strong>{uniqueStaff}</strong><small>{lines.length} dòng lương</small></button>
+            <button type="button" className="p27kpi" onClick={() => setActiveTab('workspace')}><span>Giờ thực tế</span><strong>{fmtHours(totalActualMin)}</strong><small>Đã đưa vào dòng</small></button>
+            <button type="button" className="p27kpi" onClick={() => setActiveTab('workspace')}><span>Giờ tính lương</span><strong>{fmtHours(totalPayableMin)}</strong><small>Không lấy giờ lịch</small></button>
+            <button type="button" className="p27kpi" onClick={() => setActiveTab('periods')}><span>Trạng thái kỳ</span><strong>{selectedPeriod ? selectedPeriod.status : '—'}</strong><small>Chu kỳ đang chọn</small></button>
+            <button type="button" className="p27kpi amber" onClick={() => setActiveTab('room_rules')}><span>Ngoại lệ / Hold</span><strong>{holdCount}</strong><small>{compensationCases.length} hồ sơ hỗ trợ</small></button>
+          </div>
 
         {/* WORKSPACE TAB */}
         <TabsContent value="workspace" className="w-full min-w-0 max-w-full space-y-6 mt-0">
@@ -298,6 +312,7 @@ function PayrollWorkspace({ currentUser }: { currentUser: BusinessUser }) {
           <PayrollRoomRules period={selectedPeriod} />
         </TabsContent>
       </Tabs>
+      </div>
     </div>
   )
 }

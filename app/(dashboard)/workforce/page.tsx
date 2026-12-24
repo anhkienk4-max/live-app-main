@@ -3,25 +3,11 @@
 import * as React from 'react'
 import {
   Activity,
-  Users,
-  User,
-  Trophy,
   RefreshCw,
-  Table2,
-  LayoutGrid,
-  Banknote,
 } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { useWorkforceCapabilities } from '@/lib/hooks/useWorkforceCapabilities'
 import { useTranslation } from '@/lib/i18n'
 import type { User as BusinessUser } from '@/lib/types/database.types'
@@ -74,8 +60,6 @@ function WorkforceWorkspace({ currentUser, canViewTeam }: { currentUser: Busines
   const viewParam = params.get('workforce_view')
   const canReviewAttendanceEvidence = process.env.NEXT_PUBLIC_FEATURE_SELF_ATTENDANCE_REVIEW === 'true'
   const canReviewCancellationCases = permission === 'leader'
-  const tabGridClass = canReviewAttendanceEvidence && canReviewCancellationCases ? 'md:grid-cols-7'
-    : canReviewAttendanceEvidence || canReviewCancellationCases ? 'md:grid-cols-6' : 'md:grid-cols-5'
   const activeTab = viewParam === 'table' || viewParam === 'cards' || viewParam === 'individual' || viewParam === 'leaderboard'
     || (canReviewAttendanceEvidence && viewParam === 'attendance_reviews')
     || (canReviewCancellationCases && viewParam === 'cancellation_compensation') ? viewParam : 'team'
@@ -195,57 +179,41 @@ function WorkforceWorkspace({ currentUser, canViewTeam }: { currentUser: Busines
     )
   }
 
-  // Admin & Leader workspace with tabs
+  // Admin & Leader workspace with V40 wf26 chrome
   return (
-    <div data-route-readiness={routeReadiness} className="z wf26 ada-workforce-page min-w-0 space-y-4">
-      {/* Page Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-blue-600 text-white">
-              <Activity className="h-4 w-4" />
-            </span>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">
-              {en ? 'Workforce Performance' : 'Quản lý Hiệu suất Nhân sự'}
-            </h1>
+    <div data-route-readiness={routeReadiness} className="z long-exempt12 hr25 ada-workforce-page min-w-0">
+      <div className="wf26">
+        <div className="zhead">
+          <h1>{en ? 'Workforce Performance' : 'Hiệu suất nhân sự'}</h1>
+          <div className="zactions">
+            <a href="/my-payslip" className="zb">Phiếu lương của tôi</a>
+            <a href="/data-quality" className="zb">Chất lượng dữ liệu</a>
+            <a href="/payroll" className="zb">Bảng lương</a>
+            <a href="/calendar?tab=attendance" className="zb">Chấm công</a>
           </div>
-          <p className="mt-1 text-xs text-slate-500">
-            {en ? 'Track verified attendance, approved time and team performance.' : 'Theo dõi kỷ luật thời gian, mức độ bao phủ chứng minh chấm công và độ tin cậy vận hành của đội ngũ.'}
-          </p>
         </div>
 
-        {/* Global period and role controls for Team/Leaderboard */}
         {activeTab !== 'individual' && activeTab !== 'attendance_reviews' && (
-          <div className="grid w-full grid-cols-2 gap-2 md:flex md:w-auto md:flex-wrap md:items-center">
-            <div className="min-w-0 md:w-36">
-              <Select value={role} onValueChange={(val: WorkforceRole) => updateRole(val)}>
-                <SelectTrigger aria-label={en ? 'Operational role' : 'Vai trò vận hành'} className="h-8 text-xs bg-white">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="host">Host Livestream</SelectItem>
-                  <SelectItem value="support">{en ? 'Support' : 'Trợ lý phiên Live'}</SelectItem>
-                  <SelectItem value="technical">{en ? 'Technical' : 'Kỹ thuật viên'}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="min-w-0 md:w-36">
-              <Select value={period.length === 4 ? 'year' : 'month'} onValueChange={(mode) =>
-                updatePeriod(mode === 'year' ? period.slice(0, 4) : `${period.slice(0, 4)}-01`)
-              }>
-                <SelectTrigger aria-label={en ? 'Period mode' : 'Chế độ thời gian'} className="h-8 text-xs bg-white">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="month">{en ? 'Monthly' : 'Theo tháng'}</SelectItem>
-                  <SelectItem value="year">{en ? 'Yearly' : 'Theo năm'}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="min-w-0 md:w-36">
-              <Input
+          <div className="wf26tools">
+            <div className="zl">
+              <select
+                aria-label={en ? 'Operational role' : 'Vai trò vận hành'}
+                value={role}
+                onChange={e => updateRole(e.target.value as WorkforceRole)}
+              >
+                <option value="host">Host Livestream</option>
+                <option value="support">{en ? 'Support' : 'Trợ lý phiên Live'}</option>
+                <option value="technical">{en ? 'Technical' : 'Kỹ thuật viên'}</option>
+              </select>
+              <select
+                aria-label={en ? 'Period mode' : 'Chế độ thời gian'}
+                value={period.length === 4 ? 'year' : 'month'}
+                onChange={e => updatePeriod(e.target.value === 'year' ? period.slice(0, 4) : `${period.slice(0, 4)}-01`)}
+              >
+                <option value="month">{en ? 'Monthly' : 'Theo tháng'}</option>
+                <option value="year">{en ? 'Yearly' : 'Theo năm'}</option>
+              </select>
+              <input
                 type={period.length === 4 ? 'number' : 'month'}
                 aria-label={en ? 'Performance period' : 'Kỳ hiệu suất'}
                 min={period.length === 4 ? 1900 : undefined}
@@ -267,58 +235,54 @@ function WorkforceWorkspace({ currentUser, canViewTeam }: { currentUser: Busines
                 onBlur={() => {
                   if (!/^\d{4}$/u.test(yearDraft)) setYearDraft(period.slice(0, 4))
                 }}
-                className="h-8 text-xs bg-white"
               />
+              <button type="button" className="zb" onClick={() => loadOverview()} disabled={loadingOverview}>
+                <RefreshCw className={loadingOverview ? 'animate-spin' : ''} aria-hidden="true" />
+                {en ? 'Refresh' : 'Làm mới'}
+              </button>
             </div>
-
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => loadOverview()}
-              disabled={loadingOverview}
-              className="h-8 text-xs"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loadingOverview ? 'animate-spin' : ''}`} />
-              {en ? 'Refresh' : 'Làm mới'}
-            </Button>
           </div>
         )}
-      </div>
 
-      {/* Workforce Incident Summary Panel */}
-      <WorkforceIncidentSummaryPanel
-        currentUser={currentUser}
-        initialPeriod={period}
-        initialRole={roleParam ?? 'all'}
-        onSelectStaff={handleDrilldownStaff}
-      />
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-3">
+          <div className="tbar25">
+            <div className="ztabs" role="tablist">
+              <button type="button" className={activeTab === 'team' ? 'zb on' : 'zb'} onClick={() => setActiveTab('team')}>{en ? 'Overview' : 'Tổng quan'}</button>
+              <button type="button" className={activeTab === 'table' ? 'zb on' : 'zb'} onClick={() => setActiveTab('table')}>{en ? 'Table' : 'Bảng'}</button>
+              <button type="button" className={activeTab === 'cards' ? 'zb on' : 'zb'} onClick={() => setActiveTab('cards')}>{en ? 'Cards' : 'Thẻ'}</button>
+              <button type="button" className={activeTab === 'individual' ? 'zb on' : 'zb'} onClick={() => setActiveTab('individual')}>{en ? 'Individual' : 'Cá nhân'}</button>
+              <button type="button" className={activeTab === 'leaderboard' ? 'zb on' : 'zb'} onClick={() => setActiveTab('leaderboard')}>{en ? 'Ranking' : 'Xếp hạng'}</button>
+              {canReviewAttendanceEvidence && (
+                <button type="button" data-testid="attendance-evidence-review-tab" className={activeTab === 'attendance_reviews' ? 'zb on' : 'zb'} onClick={() => setActiveTab('attendance_reviews')}>Minh chứng</button>
+              )}
+              {canReviewCancellationCases && (
+                <button type="button" data-testid="cancellation-compensation-tab" className={activeTab === 'cancellation_compensation' ? 'zb on' : 'zb'} onClick={() => setActiveTab('cancellation_compensation')}>Hủy ca</button>
+              )}
+            </div>
+            <TabsList className="hidden" aria-hidden="true">
+              <TabsTrigger value="team">team</TabsTrigger>
+              <TabsTrigger value="table">table</TabsTrigger>
+              <TabsTrigger value="cards">cards</TabsTrigger>
+              <TabsTrigger value="individual">individual</TabsTrigger>
+              <TabsTrigger value="leaderboard">leaderboard</TabsTrigger>
+              {canReviewAttendanceEvidence ? <TabsTrigger value="attendance_reviews">Photo review</TabsTrigger> : null}
+              {canReviewCancellationCases ? <TabsTrigger value="cancellation_compensation">Hủy ca</TabsTrigger> : null}
+            </TabsList>
+          </div>
 
-      {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className={`flex group-data-[orientation=horizontal]/tabs:h-auto w-full max-w-full justify-start gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1 [scrollbar-width:thin] md:grid ${tabGridClass}`}>
-          <TabsTrigger value="team" className="min-h-11 min-w-[98px] shrink-0 whitespace-normal px-2 py-1.5 text-xs font-medium md:min-w-0 data-[state=active]:bg-white data-[state=active]:shadow-sm">
-            <Users className="h-3.5 w-3.5 mr-1.5" />
-            {en ? 'Overview' : 'Tổng quan'}
-          </TabsTrigger>
-          <TabsTrigger value="table" className="min-h-11 min-w-[98px] shrink-0 whitespace-normal px-2 py-1.5 text-xs font-medium md:min-w-0 data-[state=active]:bg-white data-[state=active]:shadow-sm">
-            <Table2 className="h-3.5 w-3.5 mr-1.5" />
-            {en ? 'Table' : 'Bảng'}
-          </TabsTrigger>
-          <TabsTrigger value="cards" className="min-h-11 min-w-[98px] shrink-0 whitespace-normal px-2 py-1.5 text-xs font-medium md:min-w-0 data-[state=active]:bg-white data-[state=active]:shadow-sm">
-            <LayoutGrid className="h-3.5 w-3.5 mr-1.5" />
-            {en ? 'Cards' : 'Thẻ'}
-          </TabsTrigger>
-          <TabsTrigger value="individual" className="min-h-11 min-w-[98px] shrink-0 whitespace-normal px-2 py-1.5 text-xs font-medium md:min-w-0 data-[state=active]:bg-white data-[state=active]:shadow-sm">
-            <User className="h-3.5 w-3.5 mr-1.5" />
-            {en ? 'Individual' : 'Cá nhân'}
-          </TabsTrigger>
-          <TabsTrigger value="leaderboard" className="min-h-11 min-w-[98px] shrink-0 whitespace-normal px-2 py-1.5 text-xs font-medium md:min-w-0 data-[state=active]:bg-white data-[state=active]:shadow-sm">
-            <Trophy className="h-3.5 w-3.5 mr-1.5" />
-            {en ? 'Ranking' : 'Xếp hạng'}
-          </TabsTrigger>
-          {canReviewAttendanceEvidence ? <TabsTrigger value="attendance_reviews" data-testid="attendance-evidence-review-tab">Photo review</TabsTrigger> : null}
-          {canReviewCancellationCases ? <TabsTrigger value="cancellation_compensation" data-testid="cancellation-compensation-tab"><Banknote className="mr-1.5 h-3.5 w-3.5"/>Hủy ca</TabsTrigger> : null}
-        </TabsList>
+          <div className="wf26period">
+            <span>{period}</span>
+            <span>Phạm vi {permission === 'admin' ? 'Admin' : 'Leader'}</span>
+            <span>Vai trò: {role}</span>
+          </div>
+
+          {/* Workforce Incident Summary Panel */}
+          <WorkforceIncidentSummaryPanel
+            currentUser={currentUser}
+            initialPeriod={period}
+            initialRole={roleParam ?? 'all'}
+            onSelectStaff={handleDrilldownStaff}
+          />
 
         {(['team', 'table', 'cards'] as const).map(view => <TabsContent key={view} value={view} className="mt-0">
           <WorkforceTeamOverview view={view} overview={overviewData?.team || null}
@@ -365,6 +329,7 @@ function WorkforceWorkspace({ currentUser, canViewTeam }: { currentUser: Busines
           />
         </TabsContent>
       </Tabs>
+      </div>
     </div>
   )
 }

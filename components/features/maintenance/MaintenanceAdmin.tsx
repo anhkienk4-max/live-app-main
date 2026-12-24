@@ -7,7 +7,6 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { maintenanceActions, maintenanceIctInput, maintenanceIctTimestamp, maintenanceTime, type MaintenanceAction, type MaintenanceCommand, type MaintenanceNotice, type MaintenanceReceipt } from '@/lib/opsMaintenance'
 import { maintenanceRequest } from './MaintenanceNotices'
-import { AlertTriangle, CalendarClock, Wrench } from 'lucide-react'
 
 type Window = Pick<MaintenanceNotice, 'id' | 'title' | 'message' | 'starts_at' | 'ends_at' | 'cancelled_at' | 'blocked_actions'> & {
   brand_id: string | null
@@ -122,32 +121,69 @@ export function MaintenanceAdmin() {
     })
   }
 
-  return <section className="space-y-4">
-    {error && <p role="alert" className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{error}</p>}
-    {saved && <p role="status" className="text-sm text-emerald-700">{saved}</p>}
-    {!data && !error && <p className="text-sm text-muted-foreground">Đang tải cấu hình bảo trì…</p>}
+  const activeCount = data ? data.windows.filter(w => !w.cancelled_at && Date.parse(w.starts_at) <= now && Date.parse(w.ends_at) > now).length : 0
+  const scheduledCount = data ? data.windows.filter(w => !w.cancelled_at && Date.parse(w.starts_at) > now).length : 0
+  const blockingCount = data ? data.windows.filter(w => !w.cancelled_at && w.blocked_actions.length > 0 && Date.parse(w.ends_at) > now).length : 0
+
+  return <div className="m39-stack">
+    {error && <div role="alert" className="m39-card m39-danger border-red-200 bg-red-50/40 text-sm">{error}</div>}
+    {saved && <div role="status" className="m39-card border-emerald-200 bg-emerald-50/40 text-sm text-emerald-700">{saved}</div>}
+    {!data && !error && <div className="m39-card"><p className="m39-empty">Đang tải cấu hình bảo trì…</p></div>}
     {data && <>
-      <div className="zkpis grid gap-3 sm:grid-cols-3">
-        <div className="zk">
-          <div className="flex items-center justify-between"><span>Đang bảo trì</span><AlertTriangle className="h-4 w-4 text-red-600" /></div>
-          <strong>{data.windows.filter(w => !w.cancelled_at && Date.parse(w.starts_at) <= now && Date.parse(w.ends_at) > now).length}</strong>
-          <small>Cửa sổ đang chặn ghi / cảnh báo</small>
-        </div>
-        <div className="zk">
-          <div className="flex items-center justify-between"><span>Đợt cần theo dõi</span><CalendarClock className="h-4 w-4 text-amber-600" /></div>
-          <strong>{data.windows.filter(w => !w.cancelled_at && Date.parse(w.starts_at) > now).length}</strong>
-          <small>Đã lên lịch sắp tới</small>
-        </div>
-        <div className="zk">
-          <div className="flex items-center justify-between"><span>Dịch vụ và sao lưu</span><Wrench className="h-4 w-4 text-blue-600" /></div>
+      <div className="m39-kpis">
+        <button type="button" className="m39-kpi amber">
+          <span>Đang bảo trì</span>
+          <strong>{activeCount}</strong>
+          <span>Cửa sổ đang hiệu lực</span>
+        </button>
+        <button type="button" className="m39-kpi">
+          <span>Đã lên lịch</span>
+          <strong>{scheduledCount}</strong>
+          <span>Cửa sổ sắp diễn ra</span>
+        </button>
+        <button type="button" className="m39-kpi">
+          <span>Phạm vi hoạt động</span>
           <strong>{data.windows.length}</strong>
-          <small>{`${data.brands.length} thương hiệu · ${data.accounts.length} tài khoản`}</small>
-        </div>
+          <span>{`${data.brands.length} thương hiệu · ${data.accounts.length} tài khoản`}</span>
+        </button>
+        <button type="button" className="m39-kpi red">
+          <span>Khóa ghi server</span>
+          <strong>{blockingCount}</strong>
+          <span>Đợt có phạm vi chặn ghi</span>
+        </button>
       </div>
-      <section className="zp v40-card">
-        <div><h3 className="text-base">Lên lịch bảo trì</h3></div>
-        <div>
-          <form onSubmit={create} className="grid gap-4">
+
+      <div className="m39-split">
+        <section className="m39-card">
+          <header>
+            <h2>Các đợt bảo trì ({data.windows.length})</h2>
+            <button type="button" className="zb mini" onClick={() => void reload()}>Làm mới</button>
+          </header>
+          {data.windows.length === 0 ? (
+            <p className="m39-empty">Chưa có đợt bảo trì nào được lập lịch.</p>
+          ) : (
+            <div>
+              {data.windows.map(window => (
+                <div key={window.id} className="m39-item">
+                  <div>
+                    <strong>{window.title}</strong>
+                    <small>{timestamp(window.starts_at)} – {timestamp(window.ends_at)} ICT · {window.blocked_actions.length ? `${window.blocked_actions.length} nhóm chặn ghi` : 'Chỉ thông báo'}</small>
+                  </div>
+                  <div className="m39-inline">
+                    <Badge variant="outline">{state(window, now)}</Badge>
+                    <button type="button" className="zb mini" onClick={() => { setDetail(null); setCurrent({ id: window.id, page: 0 }) }}>Biên nhận &amp; ngoại lệ</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="m39-card">
+          <header>
+            <h2>Lên lịch bảo trì</h2>
+          </header>
+          <form onSubmit={create} className="grid gap-3">
             <label className={labelClass}>Tiêu đề<Input required name="title" maxLength={150} /></label>
             <label className={labelClass}>Nội dung popup<Textarea required name="message" maxLength={2000} /></label>
             <div className="grid gap-3 sm:grid-cols-3">
@@ -155,18 +191,18 @@ export function MaintenanceAdmin() {
               <label className={labelClass}>Kết thúc (ICT)<Input required type="datetime-local" name="ends" defaultValue={maintenanceIctInput(new Date(now + 7200000))} /></label>
               <label className={labelClass}>Nhắc trước (phút)<Input required type="number" name="reminder" min={0} max={1440} defaultValue={30} /></label>
             </div>
-            <fieldset className="grid gap-2 rounded-md border p-3">
-              <legend className="px-1 text-sm font-medium">Người nhận popup</legend>
+            <fieldset className="m39-fields">
+              <legend>Người nhận popup</legend>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={all} onChange={event => setAll(event.target.checked)} /> Tất cả tài khoản đang hoạt động</label>
               {!all && <label className={labelClass}>Chọn tài khoản
                 <select name="accounts" multiple required className="h-36 rounded-md border bg-background p-2 text-sm">
                   {data.accounts.map(account => <option key={account.id} value={account.id}>{account.name} · {account.email}</option>)}
                 </select>
               </label>}
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="requiresAck" /> Yêu cầu xác nhận khi bảo trì bắt đầu</label>
+              <label className="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" name="requiresAck" /> Yêu cầu xác nhận khi bảo trì bắt đầu</label>
             </fieldset>
-            <fieldset className="grid gap-2 rounded-md border p-3">
-              <legend className="px-1 text-sm font-medium">Phạm vi chặn ghi</legend>
+            <fieldset className="m39-fields">
+              <legend>Phạm vi chặn ghi</legend>
               <label className={labelClass}>Thương hiệu
                 <select className={selectClass} value={brand} onChange={event => {
                   setBrand(event.target.value)
@@ -176,34 +212,21 @@ export function MaintenanceAdmin() {
                   {data.brands.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
                 </select>
               </label>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="m39-choices mt-2">
                 {actionEntries.map(([action, label]) => <label key={action} className="flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={actions.includes(action)} disabled={Boolean(brand) && (action === 'payroll' || action === 'attendance')}
                     onChange={event => setActions(previous => event.target.checked ? [...previous, action] : previous.filter(item => item !== action))} />
                   {label}
                 </label>)}
               </div>
-              <p className="text-xs text-muted-foreground">Bỏ trống để chỉ gửi thông báo. Phạm vi chặn ghi áp dụng cho mọi tài khoản trừ ngoại lệ do Admin cấp. Check-in/out, thay người khẩn cấp do Admin xác nhận, ghi mốc ca đang chạy và lưu nháp báo cáo vẫn hoạt động.</p>
+              <small className="mt-2 block">Bỏ trống để chỉ gửi thông báo. Phạm vi chặn ghi áp dụng cho mọi tài khoản trừ ngoại lệ do Admin cấp. Check-in/out, thay người khẩn cấp do Admin xác nhận, ghi mốc ca đang chạy và lưu nháp báo cáo vẫn hoạt động.</small>
             </fieldset>
-            <Button type="submit" disabled={pending} className="w-fit">Lưu lịch bảo trì</Button>
+            <button type="submit" disabled={pending} className="zb pri w-fit">Lưu lịch bảo trì</button>
           </form>
-        </div>
-      </section>
-      <section className="zp v40-card">
-        <div><h3 className="text-base">Các đợt bảo trì</h3></div>
-        <div className="space-y-3">
-          {data.windows.length === 0 && <p className="text-sm text-muted-foreground">Chưa có đợt bảo trì.</p>}
-          {data.windows.map(window => <div key={window.id} className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-sm">
-            <div><div className="font-medium">{window.title}</div><div className="text-xs text-muted-foreground">{timestamp(window.starts_at)} – {timestamp(window.ends_at)} ICT</div></div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline">{state(window, now)}</Badge>
-              <Button size="sm" variant="outline" onClick={() => { setDetail(null); setCurrent({ id: window.id, page: 0 }) }}>Biên nhận và ngoại lệ</Button>
-            </div>
-          </div>)}
-        </div>
-      </section>
-      {selected && current && <section className="zp">
-        <div><h3 className="text-base">{selected.title}</h3></div>
+        </section>
+      </div>
+      {selected && current && <section className="m39-card">
+        <header><h2>{selected.title}</h2></header>
         <div className="space-y-4">
           <div className="space-y-1 text-sm">
             <p className="whitespace-pre-wrap break-words">{selected.message}</p>
@@ -273,5 +296,5 @@ export function MaintenanceAdmin() {
         </div>
       </section>}
     </>}
-  </section>
+  </div>
 }

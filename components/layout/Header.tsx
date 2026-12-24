@@ -70,16 +70,6 @@ export function Header({ user }: HeaderProps) {
       </div>
 
       <div className="top-right">
-        <button
-          type="button"
-          onClick={() => setLanguage(language === 'en' ? 'vi' : 'en')}
-          aria-label={t('language')}
-          data-testid="language-toggle"
-          className="btn ghost lang36"
-        >
-          {language === 'en' ? 'EN / VI' : 'VI / EN'}
-        </button>
-
         <label className="sr-only" htmlFor="v40-density-select">{language === 'vi' ? 'Mật độ hiển thị' : 'Display density'}</label>
         <select
           id="v40-density-select"
@@ -89,9 +79,20 @@ export function Header({ user }: HeaderProps) {
           aria-label={language === 'vi' ? 'Mật độ hiển thị' : 'Display density'}
           className="zdensity"
         >
-          <option value="standard">Standard</option>
-          <option value="compact">{language === 'vi' ? 'Gọn (Compact)' : 'Compact'}</option>
+          <option value="compact">{language === 'vi' ? 'Gọn (Small)' : 'Small'}</option>
+          <option value="standard">{language === 'vi' ? 'Mặc định (Normal)' : 'Normal'}</option>
+          <option value="comfortable">{language === 'vi' ? 'Rộng (Large)' : 'Large'}</option>
         </select>
+
+        <button
+          type="button"
+          onClick={() => setLanguage(language === 'en' ? 'vi' : 'en')}
+          aria-label={t('language')}
+          data-testid="language-toggle"
+          className="btn ghost lang36"
+        >
+          {language === 'en' ? 'EN / VI' : 'VI / EN'}
+        </button>
 
         <NotificationCenter />
 

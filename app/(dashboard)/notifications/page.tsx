@@ -40,13 +40,6 @@ function notificationTypeLabel(type: AppNotification['type'], language: 'en' | '
   return labels[type]
 }
 
-function notificationSeverityClass(severity: AppNotification['severity']) {
-  if (severity === 'success') return 'border-emerald-200 bg-emerald-50 text-emerald-700'
-  if (severity === 'warning') return 'border-amber-200 bg-amber-50 text-amber-700'
-  if (severity === 'error') return 'border-rose-200 bg-rose-50 text-rose-700'
-  return 'border-blue-200 bg-blue-50 text-blue-700'
-}
-
 function notificationSeverityLabel(severity: AppNotification['severity'], language: 'en' | 'vi') {
   if (language === 'en') return severity
   return { success: 'Thành công', warning: 'Cảnh báo', error: 'Lỗi', info: 'Thông tin' }[severity]
@@ -186,95 +179,72 @@ export default function NotificationsPage() {
     <div>
       <div className="heading">
         <div>
-          <h1>{t('allNotifications')}</h1>
-          <p id="subtitle">Quản lý cập nhật, cảnh báo và yêu cầu vận hành</p>
+          <h1>{language === 'vi' ? 'Trung tâm thông báo' : t('allNotifications')}</h1>
+          <p id="subtitle">Quản lý cập nhật và yêu cầu vận hành</p>
         </div>
-        <div className="row">
-          <button type="button" className="btn small" disabled={busy} onClick={() => void load()}>
+        <div id="heading-actions" className="row">
+          <button type="button" className="btn" disabled={busy} onClick={() => void load()}>
             <RefreshCw aria-hidden="true" /> {t('refresh')}
           </button>
-          {counts.unread > 0 && (
-            <button type="button" className="btn small primary" disabled={busy} onClick={() => void markRead()}>
-              <CheckCheck aria-hidden="true" /> {t('markAllRead')}
-            </button>
-          )}
+          <button type="button" className="btn" disabled={busy || counts.unread === 0} onClick={() => void markRead()}>
+            <CheckCheck aria-hidden="true" /> {t('markAllRead')}
+          </button>
+          <Link href="/settings" className="btn primary">{t('settings')}</Link>
         </div>
       </div>
 
-      <div className="account-page av5-page">
-        <div className="av5-kpis">
-          <button type="button" className="av5-stat blue" onClick={() => { setTab('unread'); setPage(1) }}>
-            <div className="av5-stat-icon"><Bell aria-hidden="true" /></div>
-            <div className="av5-stat-text"><span>Chưa đọc</span><strong>{counts.unread}</strong><small>{counts.all ? `${Math.round((counts.unread / counts.all) * 100)}% tổng` : 'Không có thông báo'}</small></div>
+      <div className="x-page">
+        <div className="x-four">
+          <button type="button" className="panel sd-kpi" onClick={() => { setTab('unread'); setPage(1) }}>
+            <span className="sd-kpi-icon blue"><Bell aria-hidden="true" /></span>
+            <div><span>Chưa đọc</span><strong>{counts.unread}</strong><small>Trong phạm vi quyền</small></div>
           </button>
-          <button type="button" className="av5-stat red" onClick={() => { setTab('unread'); setPage(1) }}>
-            <div className="av5-stat-icon"><AlertTriangle aria-hidden="true" /></div>
-            <div className="av5-stat-text"><span>Cần chú ý</span><strong>{urgentCount}</strong><small>Cảnh báo / lỗi trang hiện tại</small></div>
+          <button type="button" className="panel sd-kpi" onClick={() => { setTab('unread'); setPage(1) }}>
+            <span className="sd-kpi-icon red"><AlertTriangle aria-hidden="true" /></span>
+            <div><span>Cần chú ý</span><strong>{urgentCount}</strong><small>Cảnh báo & lỗi</small></div>
           </button>
-          <button type="button" className="av5-stat indigo" onClick={() => { setTab('all'); setPage(1) }}>
-            <div className="av5-stat-icon"><Inbox aria-hidden="true" /></div>
-            <div className="av5-stat-text"><span>Tất cả</span><strong>{counts.all}</strong><small>Toàn hộp thư</small></div>
+          <button type="button" className="panel sd-kpi" onClick={() => { setTab('all'); setPage(1) }}>
+            <span className="sd-kpi-icon blue"><Inbox aria-hidden="true" /></span>
+            <div><span>Tất cả</span><strong>{counts.all}</strong><small>Toàn hộp thư</small></div>
           </button>
-          <button type="button" className="av5-stat green" onClick={() => { setTab('read'); setPage(1) }}>
-            <div className="av5-stat-icon"><CheckCheck aria-hidden="true" /></div>
-            <div className="av5-stat-text"><span>Đã đọc</span><strong>{counts.read}</strong><small>Đã xử lý</small></div>
+          <button type="button" className="panel sd-kpi" onClick={() => { setTab('read'); setPage(1) }}>
+            <span className="sd-kpi-icon green"><CheckCheck aria-hidden="true" /></span>
+            <div><span>Đã xử lý</span><strong>{counts.all ? `${Math.round((counts.read / counts.all) * 100)}%` : '0%'}</strong><small>{counts.read} đã đọc</small></div>
           </button>
         </div>
 
-        <div className="av5-inbox-layout">
-          <aside className="panel av5-inbox-nav">
-            <div className="av5-inbox-nav-title">Trạng thái</div>
-            {(['all', 'unread', 'read'] as const).map(k => (
-              <button
-                key={k}
-                type="button"
-                className={`av5-inbox-cat ${tab === k ? 'active' : ''}`}
-                aria-pressed={tab === k}
-                onClick={() => { setTab(k); setPage(1) }}
-              >
-                <Bell aria-hidden="true" />
-                <span>{k === 'all' ? t('all') : k === 'unread' ? t('unread') : (language === 'vi' ? 'Đã đọc' : 'Read')}</span>
-                <small>{counts[k]}</small>
-              </button>
-            ))}
-            <div className="av5-inbox-nav-foot">
-              <span><i className="unread-dot" /> Chưa đọc: {counts.unread}</span>
-              <Link href="/settings" className="btn small ghost">Tùy chọn</Link>
-            </div>
-          </aside>
+        <div className="x-tabs panel">
+          {(['all', 'unread', 'read'] as const).map(k => (
+            <button
+              key={k}
+              type="button"
+              className={`btn small ${tab === k ? 'primary' : 'ghost'}`}
+              aria-pressed={tab === k}
+              onClick={() => { setTab(k); setPage(1) }}
+            >
+              {k === 'all' ? `${t('all')} ${counts.all}` : k === 'unread' ? `${t('unread')} ${counts.unread}` : `${language === 'vi' ? 'Đã đọc' : 'Read'} ${counts.read}`}
+            </button>
+          ))}
+        </div>
 
-          <section className="panel av5-inbox-list">
-            <div className="av5-inbox-head">
-              <div>
-                <h2>Hộp thư</h2>
-                <span className="hint">{total} kết quả</span>
-              </div>
-              <div className="row inline">
-                <button
-                  type="button"
-                  className="btn small ghost"
-                  onClick={() => setViewMode(v => v === 'list' ? 'kanban' : 'list')}
-                >
-                  {viewMode === 'list' ? (language === 'vi' ? 'Dạng bảng' : 'Board view') : t('list')}
-                </button>
-                <button type="button" className="btn icon small ghost" disabled={busy} onClick={() => void load()} aria-label={t('refresh')}>
-                  <RefreshCw aria-hidden="true" />
-                </button>
-              </div>
+        <div className="notify-layout">
+          <section className="panel x-card">
+            <div className="x-head">
+              <h2>Công việc & Hộp thư vận hành</h2>
+              <small className="x-muted">{total} thông báo</small>
             </div>
-
-            <div className="av5-inbox-filters">
-              <div className="av5-notify-filters">
+            <div className="x-body">
+              <div className="x-line">
                 <input
                   type="search"
-                  className="control"
+                  className="control flex-1 min-w-[180px] h-8 px-2.5 rounded-[6px] border border-[#d6e0ec] bg-white text-[13px]"
                   value={query}
                   onChange={e => { setQuery(e.target.value); setPage(1) }}
                   placeholder="Tìm tiêu đề, nội dung, mã bản ghi…"
                   aria-label={t('search')}
                 />
                 <select
-                  className="control"
+                  className="control h-8 px-2 rounded-[6px] border border-[#d6e0ec] bg-white text-[13px]"
                   value={typeFilter ?? ''}
                   onChange={e => { setTypeFilter((e.target.value || null) as AppNotification['type'] | null); setPage(1) }}
                   aria-label="Loại thông báo"
@@ -284,106 +254,106 @@ export default function NotificationsPage() {
                     <option key={type} value={type}>{notificationTypeLabel(type, language)}</option>
                   ))}
                 </select>
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => setViewMode(v => v === 'list' ? 'kanban' : 'list')}
+                >
+                  {viewMode === 'list' ? (language === 'vi' ? 'Kanban' : 'Board') : t('list')}
+                </button>
               </div>
-            </div>
 
-            <div className="av5-inbox-scroll">
               {items.length === 0 ? (
                 <div className="x-empty">{t('noNotifications')}</div>
               ) : (
                 [...notificationGroups.entries()].map(([day, group]) => (
-                  <div key={day}>
-                    <h3 className="av5-notify-day">
+                  <section key={day} className="x-task-set">
+                    <h3 className="notify-day">
                       {new Date(`${day}T00:00:00`).toLocaleDateString(locale, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                     </h3>
                     {group.map(item => {
                       const copy = notificationCopy(item, language)
                       const isSel = selectedId === item.id
                       return (
-                        <div key={item.id} className={`av5-notify-entry ${isSel ? 'selected ' : ''}${item.read_at ? '' : 'unread'}`}>
-                          <button
-                            type="button"
-                            className="av5-notify-row"
-                            onClick={() => setSelectedId(item.id)}
-                            aria-pressed={isSel}
-                          >
-                            <span className={`av5-notify-icon ${severityTone(item.severity)}`}>
-                              <NotificationIcon item={item} className="h-4 w-4" />
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`notify-row ${isSel ? 'selected ' : ''}${item.read_at ? '' : 'unread'}`}
+                          onClick={() => setSelectedId(item.id)}
+                          aria-pressed={isSel}
+                        >
+                          <span className={`notify-symbol ${severityTone(item.severity)}`}>
+                            <NotificationIcon item={item} className="h-4 w-4" />
+                          </span>
+                          <span className="notify-row-main">
+                            <span className="notify-row-title">
+                              <span>{copy.title}</span>
+                              {!item.read_at && <i className="unread-dot" aria-label={t('unread')} />}
                             </span>
-                            <span className="av5-notify-main">
-                              <span className="av5-notify-title">
-                                <b>{copy.title}</b>
-                                {!item.read_at && <i className="unread-dot" aria-label={t('unread')} />}
-                              </span>
-                              <span className="av5-notify-preview">{copy.message}</span>
-                              <span className="av5-notify-meta">
-                                <span className={`badge ${severityTone(item.severity)}`}>{notificationSeverityLabel(item.severity, language)}</span>
-                                <span className="badge">{notificationTypeLabel(item.type, language)}</span>
-                                {item.related_entity_id && <code>{item.related_entity_id}</code>}
-                              </span>
+                            <span className="notify-preview">{copy.message}</span>
+                            <span className="row wrap">
+                              <span className={`badge ${severityTone(item.severity)}`}>{notificationSeverityLabel(item.severity, language)}</span>
+                              <span className="badge">{notificationTypeLabel(item.type, language)}</span>
+                              <small className="x-muted">{new Date(item.created_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</small>
                             </span>
-                            <span className="av5-notify-time">{new Date(item.created_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span>
-                          </button>
-                        </div>
+                          </span>
+                        </button>
                       )
                     })}
-                  </div>
+                  </section>
                 ))
               )}
-            </div>
 
-            <div className="av5-pagination">
-              <HistoryPagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} onPageSizeChange={setPageSize} />
+              <div className="pager">
+                <HistoryPagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} onPageSizeChange={setPageSize} />
+              </div>
             </div>
           </section>
 
-          <section className="panel av5-notify-detail">
+          <section className="panel notify-detail account-card">
             {selected && selectedCopy ? (
               <>
-                <div className="av5-detail-head">
-                  <div className="row">
-                    <span className={`av5-notify-icon ${severityTone(selected.severity)}`}>
-                      <NotificationIcon item={selected} className="h-4 w-4" />
-                    </span>
-                    <div>
-                      <h2>{selectedCopy.title}</h2>
-                      <small className="x-muted">{new Date(selected.created_at).toLocaleString(locale)}</small>
-                    </div>
+                <div className="notify-detail-header">
+                  <span className={`notify-symbol ${severityTone(selected.severity)}`}>
+                    <NotificationIcon item={selected} className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <span className={`badge ${severityTone(selected.severity)}`}>{notificationSeverityLabel(selected.severity, language)}</span>
+                    <h2>{selectedCopy.title}</h2>
+                    <p className="x-muted">{new Date(selected.created_at).toLocaleString(locale)}</p>
                   </div>
-                  <span className={`badge ${severityTone(selected.severity)}`}>{notificationSeverityLabel(selected.severity, language)}</span>
                 </div>
-                <div className="av5-detail-content">
-                  <p>{selectedCopy.message}</p>
-                  <dl className="av5-facts">
-                    <div><dt>ID</dt><dd className="tnum">{selected.id}</dd></div>
-                    {selected.related_entity_id && <div><dt>{t('notificationRelatedRecord')}</dt><dd className="tnum">{selected.related_entity_id}</dd></div>}
-                    <div><dt>{t('notificationReadStatus')}</dt><dd>{selected.read_at ? new Date(selected.read_at).toLocaleString(locale) : t('unread')}</dd></div>
-                  </dl>
-                  <div className="av5-detail-buttons">
-                    {!selected.read_at && (
-                      <button type="button" className="btn small" disabled={busy} onClick={() => void markRead(selected.id)}>
-                        {t('markRead')}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="btn small primary"
-                      disabled={busy}
-                      onClick={() => {
-                        void (async () => {
-                          if (!selected.read_at) await markRead(selected.id)
-                          router.push(resolveNotificationDestination(selected))
-                        })()
-                      }}
-                    >
-                      {t('viewDetails')}
+                <div className="notify-message">{selectedCopy.message}</div>
+                <dl className="av5-facts" style={{ marginTop: 12 }}>
+                  <div><dt>ID</dt><dd className="tnum">{selected.id}</dd></div>
+                  {selected.related_entity_id && <div><dt>{t('notificationRelatedRecord')}</dt><dd className="tnum">{selected.related_entity_id}</dd></div>}
+                  <div><dt>{t('notificationReadStatus')}</dt><dd>{selected.read_at ? new Date(selected.read_at).toLocaleString(locale) : t('unread')}</dd></div>
+                </dl>
+                <div className="row notify-detail-actions" style={{ marginTop: 14 }}>
+                  {!selected.read_at && (
+                    <button type="button" className="btn small" disabled={busy} onClick={() => void markRead(selected.id)}>
+                      {t('markRead')}
                     </button>
-                  </div>
+                  )}
+                  <button
+                    type="button"
+                    className="btn small primary"
+                    disabled={busy}
+                    onClick={() => {
+                      void (async () => {
+                        if (!selected.read_at) await markRead(selected.id)
+                        router.push(resolveNotificationDestination(selected))
+                      })()
+                    }}
+                  >
+                    {t('viewDetails')}
+                  </button>
                 </div>
               </>
             ) : (
-              <div className="av5-detail-content">
-                <div className="x-empty">{t('notificationSelectPrompt')}</div>
+              <div className="notify-placeholder">
+                <Inbox aria-hidden="true" />
+                <p>{t('notificationSelectPrompt')}</p>
               </div>
             )}
           </section>

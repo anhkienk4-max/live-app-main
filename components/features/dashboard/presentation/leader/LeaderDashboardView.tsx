@@ -123,9 +123,9 @@ export function LeaderDashboardView({
           {dashboardFeatureLinks && <div className="row">{dashboardFeatureLinks}</div>}
         </nav>
 
-        <div className="sd-kpis oc-kpis x-kpis">
+        <div className="x-four">
           {kpis.map(k => (
-            <a key={k.id} href={k.href} className={`sd-kpi ${k.tone}`}>
+            <a key={k.id} href={k.href} className={`panel sd-kpi ${k.tone}`}>
               <div className={`sd-kpi-icon ${k.tone}`}>{k.icon}</div>
               <div className="sd-kpi-text">
                 <span>{k.label}</span>

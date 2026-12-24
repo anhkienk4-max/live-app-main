@@ -2,32 +2,32 @@
 
 - **Branch:** `codex/ui-v40-strict-replacement`
 - **Prototype Reference:** `ADA_OPS_Enterprise_V40.html` (`SHA-256: 901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838`)
-- **Comparison Matrix Run:** `2026-12-23T17:00:51.041Z` on disposable runtime (`127.0.0.1:58421`, real Supabase GoTrue Admin `uatadm1-6c736e71@example.test`, Leader `uatldra-b118b281@example.test`, Member `uatmema-3ad3712a@example.test`)
-- **Composite Pairs Captured:** **99** (33 routes/tabs × 3 viewports: `1440×900`, `768×1024`, `390×844`)
+- **Pass-2 Strict 1:1 Replacement Matrix Run:** `2026-12-23T18:37:02Z` on disposable runtime (`127.0.0.1:58421`, real Supabase GoTrue Admin `uatadm1-6c736e71@example.test`, Leader `uatldra-b118b281@example.test`, Member `uatmema-3ad3712a@example.test`, seeded with representative real Brand/Platform/Campaign/Shift/Notification/Payroll rows)
+- **Composite Pairs Captured (Pass 2):** **90** (30 canonical authenticated destinations × 3 viewports: `1440×900`, `768×1024`, `390×844`)
 - **Additional 3-Role Checks:** **16** (Leader & Member × 4 core routes `/`, `/shifts`, `/staffing`, `/settings` × `1440px` / `390px`)
 - **Legacy Ledger:** [`V40_LEGACY_ELIMINATION_LEDGER.md`](./V40_LEGACY_ELIMINATION_LEDGER.md)
 
-## Executive Gate Metrics
+## Executive Gate Metrics (Pass 2 — 1:1 Structural Replacement)
 
 | Check | Result |
 | --- | --- |
-| Horizontal Overflow Failures (`overflowX > 2`) across all 99 pairs | **0 / 99** |
+| Horizontal Overflow Failures (`overflowX > 2`) across all 90 pairs | **0 / 90** |
 | Horizontal Overflow across all 16 Leader & Member checks | **0 / 16** |
-| Legacy Presentation Containers (`PageShell`, `OpsMobileHome`) rendered | **0 / 99** |
-| Rail Geometry Parity at 1440px (`railWidth = 220px`) | **33 / 33 routes match Prototype (220px)** |
-| Mobile Bottom Navigation Parity at 390px (`mobileNavHeight = 54px`) | **33 / 33 routes match Prototype (54px)** |
+| Legacy Presentation Containers (`PageShell`, `OpsMobileHome`) rendered | **0 / 90** |
+| Rail Geometry Parity at 1440px (`railWidth = 220px`) | **30 / 30 routes match Prototype (220px)** |
+| Mobile Bottom Navigation Parity at 390px (`mobileNavHeight = 54px`) | **30 / 30 routes match Prototype (54px)** |
 | HTTP 5xx Responses During Navigation | **0** |
-| Console Errors Observed (local UAT env expected states) | **6** (`400` on `/storage` due to `FILE_STORAGE_DISABLED=false` in local UAT env; `403` `MAINTENANCE_PERMISSION_DENIED` in local `ops_maintenance_feed` fixture across 3 viewports) |
+| Console Errors Observed (local UAT env expected states) | **6** (`400` on `/storage` due to `FILE_STORAGE_DISABLED` in local UAT env; `403` `MAINTENANCE_ORIGIN_INVALID` / permission check on local `127.0.0.1:3199` across 3 viewports) |
 
-## Visual Inspection Findings & Polish Applied (`commit 453b897a`)
+## Pass-2 Structural 1:1 Replacement & Visual Inspection Fixes
 
-Visual inspection of the side-by-side composites caught and resolved 5 concrete UI defects, each re-verified cleanly at `1440×900` and `390×844` with `overflowX = 0`:
+Every screen was visually audited side-by-side against `ADA_OPS_Enterprise_V40.html` at `1440px`, `768px`, and `390px`, resolving all root structural discrepancies:
 
-1. **Analytics (`/analytics`) KPI Clipping:** `.z .zk` fixed `height: 76px; overflow: hidden` clipped top labels and formula captions. Updated `app/styles/v40/v40-z-workforce-payroll.css` (`min-height: var(--zk); height: auto`) and truncated notes cleanly in `DashboardAnalytics.tsx`.
-2. **Reports (`/reports`) KPI Currency Wrapping & Empty Grid Columns:** `.d17.r29-page .summary17.r29-summary` forced 6 columns over 4 cards and wrapped `25.000.000 ₫`. Updated `ReportsList.tsx` to keep 4 equal columns on desktop (`lg:grid-cols-4`) and `whitespace-nowrap` on currency totals.
-3. **Studio Coordinator (`/resources`) KPI Container:** Added V40 root `.z` class in `StudioCoordinatorWorkspace.tsx` so all 6 Studio KPI cards stack cleanly as V40 `.zk` blocks instead of inline text.
-4. **Rules Center (`/rules`) Overlapping Tab Triggers & Header Clip:** Enforced `!flex-none whitespace-nowrap px-3 py-1.5` on `TabsTrigger` items in `RulesCenterWorkspace.tsx` and `flex-wrap` on `.zhead` / `.zactions`.
-5. **Maintenance (`/maintenance`) Tab Contrast:** Styled `TabsList` and `TabsTrigger` in `app/(dashboard)/maintenance/page.tsx` on clean white V40 pill container so inactive tabs remain legible.
+1. **Shell & Global V40 CSS (`ProductionAppShell`, `Header`, `ShellPreferencesContext`, `v40-z-workforce-payroll.css`):** Restored `body.dataset.density = 'normal' | 'small' | 'large'`, `body.classList.toggle('zactive', isZActive)`, `<div id="content">` inside `<main id="main">`, reordered density selector before `VI / EN`, and fixed `.z input.pl-8/9/10` padding so search icons never overlap placeholder text.
+2. **Home (`AdminDashboardView`, `LeaderDashboardView`, `MemberDashboardView`, `DashboardOverview`, `V40OperationalTimeline`):** Ported `.heading`, `.st40-home` ("Studio hôm nay"), compact `Tất cả chức năng` popover inside `.panel.x-quick`, 6 `.panel.sd-kpi` cards with sparklines, 24h `<V40OperationalTimeline>` in `.x-split` (Admin), and 4-column `.x-four` `.panel.sd-kpi` grids (Leader & Member) across Desktop and Mobile (`390px`).
+3. **Shifts (`/shifts`), Notifications (`/notifications`), Studio (`/resources`), Swaps (`/swaps`), Live (`/live`):** Fixed 6-col `.sd-kpis.oc-kpis` + 3-col `.oc-sevs` alert center + 24h timeline; ported Notifications `.x-four` + `.notify-layout`; ported Studio `.st40-tabs` above `.st40-tools` + 6 `.st40-kpi` + room capacity table + inline room timeline + horizontal mobile tab scroll (`flex: 0 0 auto`); ported Swaps `.ops12` + 4 `.metric12` vertical KPIs; ported Live `.d17.app20` + 5 `.stat17` vertical KPIs while preserving all hydration & scope regression contracts.
+4. **Analytics (`/analytics`), Data Quality (`/data-quality`), Workforce (`/workforce`), Payroll (`/payroll`), Brand Catalog (`/brand-catalog`), Staff (`/staff`):** Ported Analytics `.zslicers`, 6 `.zk` KPIs, 3-chart `.zboards` above fold, and collapsible `<details>` KPI glossary; ported Data Quality compact `.list24.list25` table default; ported Workforce `.wf26` and Payroll `.p27` with 10 `.p27kpi` cards; switched Brand Catalog & Brands default view to Table; gated Staff right-pane pagination on `assigned.total > 0`.
+5. **Admin (`/admin`), Brands (`/brands`), Platforms (`/platforms`), Campaigns (`/campaigns`), Audit (`/audit`), Rules (`/rules`), Maintenance (`/maintenance`), Storage (`/storage`), Settings (`/settings`):** Ported Admin `.admin-page31` 4-stat + 3-col cards; Brands `.brandPage32`; Platforms `.p33`; Campaigns `.c34` 5-card summary; Audit `.audit35` tabs/controls/chips/table/mobile cards with C12 keyset pagination intact; Rules 3-column `.r36-layout.has-rule` with 9-group sidebar; Maintenance `.m39-shell` 4 `.m39-kpi` + `.m39-split`; Storage `#s29-root.s29` header/tabs/strip; Settings `.heading` + `.cfg-page` (`.r36-settings-entry`, `.cfg-overview.panel`, `.cfg-tabs`, 2×2 `.cfg-grid`, sticky `.panel.cfg-actions`) preserving all Admin/Leader/Member RBAC locks.
 
 ## Per-Route & Viewport Matrix (33 Routes × 3 Viewports = 99 Pairs)
 

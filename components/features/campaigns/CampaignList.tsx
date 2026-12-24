@@ -225,16 +225,31 @@ export function CampaignList() {
 
   if (loadError || list.error) return <PageLoadError error={loadError || list.error} onRetry={() => { void loadData(); void list.reload() }} />
   if (loading || !referenceKey || loadedReferenceKey !== referenceKey) return <ContentSkeleton />
-  return <>
+  return <div className="z long-exempt12">
     <div className="zhead">
-      <div>
-        <h1>{t('campaigns')}</h1>
-        <p className="text-xs text-[#64748b]">{t('campaignPreviewHelp')}</p>
-      </div>
-      {canManage ? <div className="zactions flex-wrap"><Button variant="outline" onClick={() => fileRef.current?.click()}><FileSpreadsheet className="mr-2 h-4 w-4" />{t('importExcel')}</Button><input ref={fileRef} className="sr-only" type="file" accept=".xlsx,.xls" onChange={parseImport} /><Button onClick={() => openForm()}><Plus className="mr-2 h-4 w-4" />{t('create')} {t('campaign')}</Button></div> : null}
+      <h1>{t('campaigns') || 'Chiến dịch'}</h1>
+      {canManage ? (
+        <div className="zactions">
+          <button type="button" className="zb pri" onClick={() => openForm()}><Plus aria-hidden="true" /> {t('create')} {t('campaign')}</button>
+          <button type="button" className="zb" onClick={() => fileRef.current?.click()}><FileSpreadsheet aria-hidden="true" /> {t('importExcel')}</button>
+          <input ref={fileRef} className="sr-only" type="file" accept=".xlsx,.xls" onChange={parseImport} />
+        </div>
+      ) : null}
     </div>
-    <section className="zp">
-      <DataTable data={campaigns} columns={columns} pagination={{ loading: list.refreshing, page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: list.setPage, onPageSizeChange: list.setPageSize }} search={search} onSearch={value => { setSearch(value); list.reset() }} searchPlaceholder={`${t('search')} ${t('campaigns')}`} />
+    <section className="p33 c34">
+      <div className="ztabs"><button type="button" className="zb on">Danh sách</button></div>
+      <div className="p33-summary c34-summary">
+        <button type="button"><span>Bản nháp</span><strong>{campaigns.filter(c => c.status === 'draft').length}</strong></button>
+        <button type="button"><span>Hoạt động</span><strong>{campaigns.filter(c => c.status === 'active').length}</strong></button>
+        <button type="button"><span>Hoàn thành</span><strong>{campaigns.filter(c => c.status === 'completed').length}</strong></button>
+        <button type="button"><span>Đã hủy</span><strong>{campaigns.filter(c => c.status === 'cancelled').length}</strong></button>
+        <button type="button"><span>Tổng chiến dịch</span><strong>{list.total}</strong></button>
+      </div>
+      <div className="p33-work">
+        <div className="p33-list">
+          <DataTable data={campaigns} columns={columns} pagination={{ loading: list.refreshing, page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: list.setPage, onPageSizeChange: list.setPageSize }} search={search} onSearch={value => { setSearch(value); list.reset() }} searchPlaceholder={`${t('search')} ${t('campaigns')}`} />
+        </div>
+      </div>
     </section>
 
     <Dialog open={formOpen} onOpenChange={setFormOpen}><DialogContent size="xl" className="overflow-y-auto"><DialogHeader><DialogTitle>{selected ? t('edit') : t('create')} {t('campaign')}</DialogTitle><DialogDescription>{t('campaignPreviewHelp')}</DialogDescription></DialogHeader><form onSubmit={submit} className="space-y-5">
@@ -255,7 +270,7 @@ export function CampaignList() {
     {detail && <CampaignDetail open campaign={detail} brands={brands} platforms={platforms} shifts={shifts} reports={reports} users={users} canManage={canEdit} canStore={Boolean(currentUser && ['leader', 'admin'].includes(currentUser.system_permission ?? ''))} onOpenChange={open => !open && setDetail(null)} onEdit={() => { openForm(detail); setDetail(null) }} />}
     <Dialog open={importOpen} onOpenChange={setImportOpen}><DialogContent size="xl"><DialogHeader><DialogTitle>{t('importPreview')}</DialogTitle><DialogDescription>{t('correctRows')}</DialogDescription></DialogHeader><div className="max-h-96 overflow-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="p-2">#</th><th className="p-2">{t('campaign')}</th><th className="p-2">{t('brand')}</th><th className="p-2">{t('dateRange')}</th><th className="p-2">{t('status')}</th></tr></thead><tbody>{importRows.map(row => <tr className="border-b align-top" key={row.row}><td className="p-2">{row.row}</td><td className="p-2">{row.name}</td><td className="p-2">{brands.find(brand => brand.id === row.brand_id)?.name || '—'}</td><td className="p-2">{row.start_date} → {row.end_date}</td><td className="p-2">{row.errors.length ? row.errors.map(error => <p className="text-xs text-red-700" key={error}>{error}</p>) : <Badge className="bg-green-100 text-green-800">{t('confirmed')}</Badge>}</td></tr>)}</tbody></table></div><DialogFooter><Button variant="outline" onClick={() => setImportOpen(false)}>{t('cancel')}</Button><Button onClick={confirmImport} disabled={!importRows.length || importRows.some(row => row.errors.length > 0)}>{t('confirmImport')} ({importRows.length})</Button></DialogFooter></DialogContent></Dialog>
     <LifecycleActionDialog open={Boolean(deleteId)} onOpenChange={open => { if (!open) { setDeleteId(null); setDeleteImpact(null) } }} title="Archive campaign" impact={deleteImpact} confirmText="Archive" onConfirm={archive} />
-  </>
+  </div>
 }
 
 function CampaignDetail({ open, onOpenChange, campaign, brands, platforms, shifts, reports, users, canManage, canStore, onEdit }: { open: boolean; onOpenChange: (open: boolean) => void; campaign: Campaign; brands: Brand[]; platforms: Platform[]; shifts: Shift[]; reports: Report[]; users: User[]; canManage: boolean; canStore: boolean; onEdit: () => void }) {

@@ -26,6 +26,7 @@ body[data-screen=analytics] #content>.z{height:auto}
 .zactions>*,.zslicers>*,.ztabs>*,.zpath>*,.zopt>*{flex:none}
 .z select,.zdensity,.z input:not([type=checkbox],[type=radio]),.z textarea,.zb{border:1px solid #d4deeb;background:var(--zbg);color:var(--zink);border-radius:6px;font-size:var(--fz);min-height:var(--zh);padding:3px 9px;outline-offset:1px;max-width:100%}
 .z select,.zdensity,.z input:not([type=checkbox],[type=radio]){height:var(--zh);padding:3px 6px}
+.z input.pl-8{padding-left:30px}.z input.pl-9{padding-left:34px}.z input.pl-10{padding-left:38px}
 .z select:not([multiple]){text-overflow:ellipsis}
 .z .zdemo{background:#fff6e5;color:#975212;border-color:#f5dca9;font-weight:600}
 .z input[type=checkbox]{accent-color:#2563eb;margin:0 5px 0 0;vertical-align:middle}

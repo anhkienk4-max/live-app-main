@@ -16,7 +16,6 @@ import {
   FileSpreadsheet,
   GripVertical,
   History,
-  Layers,
   Lock,
   Pencil,
   Plus,
@@ -551,33 +550,26 @@ export function StudioCoordinatorWorkspace() {
   const timelineTrackPx = Math.round(timelineDayCount * 760 * (timelineZoom / 100))
 
   return (
-    <div className="z" data-testid="studio-coordinator-workspace">
-      <div className="heading">
-        <div>
-          <h1 className="inline-flex items-center gap-2">
-            {language === 'vi' ? 'Trung tâm điều phối Studio' : 'Studio Coordinator'}
-            {loading && <span className="st40-chip">Đang đồng bộ…</span>}
-            {draftMap.size > 0 && (
-              <span data-testid="studio-draft-badge" className={draftHasErrors ? 'st40-chip red' : 'st40-chip blue'}>
-                {draftMap.size} thay đổi nháp {draftHasErrors ? '(có lỗi)' : ''}
-              </span>
-            )}
-          </h1>
-          <p id="subtitle">
-            {language === 'vi'
-              ? 'Quản lý danh mục phòng, timeline đa phòng, đặt chỗ, xung đột và tối ưu phân bổ · Asia/Ho_Chi_Minh (ICT)'
-              : 'Manage studio rooms, multi-room timelines, bookings, conflicts, and version-checked batch allocations · ICT'}
-          </p>
+    <div className="z long-exempt12" data-testid="studio-coordinator-workspace">
+      <div className="zhead">
+        <div className="flex items-center gap-2 flex-wrap">
+          <h1>{language === 'vi' ? 'Điều phối Studio' : 'Studio Coordinator'}</h1>
+          {loading && <span className="st40-chip">Đang đồng bộ…</span>}
+          {draftMap.size > 0 && (
+            <span data-testid="studio-draft-badge" className={draftHasErrors ? 'st40-chip danger' : 'st40-chip blue'}>
+              {draftMap.size} thay đổi nháp {draftHasErrors ? '(có lỗi)' : ''}
+            </span>
+          )}
         </div>
-        <div className="row">
+        <div className="zactions">
           {draftMap.size > 0 && (
             <>
-              <button type="button" className="btn small" onClick={() => setDraftMap(new Map())}>
+              <button type="button" className="zb" onClick={() => setDraftMap(new Map())}>
                 Hủy nháp ({draftMap.size})
               </button>
               <button
                 type="button"
-                className="btn small primary"
+                className="zb pri"
                 data-testid="studio-commit-batch-btn"
                 disabled={saving || draftHasErrors}
                 onClick={() => void commitDraftBatch()}
@@ -587,138 +579,238 @@ export function StudioCoordinatorWorkspace() {
               </button>
             </>
           )}
-          <Link href="/calendar" className="btn small">
-            {language === 'vi' ? 'Mở Lịch ca' : 'Open Calendar'}
-          </Link>
-          <Link href="/staffing" className="btn small">
-            {language === 'vi' ? 'Điều phối nhân sự' : 'Staffing'}
-          </Link>
-          <Link href="/rules" className="btn small">
-            {language === 'vi' ? 'Quy tắc vận hành' : 'Rules Center'}
-          </Link>
-          {isAdmin && (
-            <Link href="/audit" className="btn small">
-              {language === 'vi' ? 'Kiểm toán' : 'Audit Log'}
-            </Link>
-          )}
+          <Link href="/calendar" className="zb">{language === 'vi' ? 'Lịch ca' : 'Calendar'}</Link>
+          <button type="button" className="zb pri" onClick={() => setTab('booking')}>
+            <Plus aria-hidden="true" /> {language === 'vi' ? 'Đặt phòng' : 'Book room'}
+          </button>
         </div>
       </div>
-      <div className="st40">
 
-      {loadError && (
-        <section className="zp mb-4 border-red-200 bg-red-50/40">
-          <div className="flex items-center justify-between gap-2 py-3 text-sm text-red-800">
-            <span>Không tải được dữ liệu Studio: {loadError}</span>
-            <Button size="sm" variant="outline" onClick={() => void loadStudio()}>Thử lại</Button>
-          </div>
-        </section>
-      )}
-
-      {/* Shared filter bar across Studio Coordinator tabs */}
-      <section className="zp mb-4">
-        <div className="grid gap-2.5 pt-4 sm:grid-cols-2 lg:grid-cols-6">
-          <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} aria-label="Từ ngày" />
-          <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} aria-label="Đến ngày" />
-          <Select value={brandFilter} onValueChange={setBrandFilter}>
-            <SelectTrigger><SelectValue placeholder="Brand" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả Brand</SelectItem>
-              {brands.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={roomFilter} onValueChange={setRoomFilter}>
-            <SelectTrigger><SelectValue placeholder="Phòng" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả phòng</SelectItem>
-              <SelectItem value="__unassigned__">Chưa phân phòng</SelectItem>
-              {rooms.map((r) => <SelectItem key={r.id} value={r.name}>{r.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger><SelectValue placeholder="Trạng thái" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Mọi trạng thái ca</SelectItem>
-              <SelectItem value="scheduled">Đã lên lịch</SelectItem>
-              <SelectItem value="preparing">Chuẩn bị</SelectItem>
-              <SelectItem value="live">Đang live</SelectItem>
-              <SelectItem value="completed">Hoàn thành</SelectItem>
-            </SelectContent>
-          </Select>
-          <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Tìm ca, brand, phòng…" />
-        </div>
-      </section>
-
-      <Tabs value={activeTab} onValueChange={(v) => setTab(v as StudioTab)} className="space-y-4">
-        <div className="max-w-full overflow-x-auto pb-1">
-          <TabsList className="st40-tabs !bg-white !h-auto !w-max">
-            <TabsTrigger value="overview" data-testid="studio-tab-overview">Tổng quan</TabsTrigger>
-            <TabsTrigger value="schedule" data-testid="studio-tab-schedule">Lịch phòng</TabsTrigger>
-            <TabsTrigger value="bulk" data-testid="studio-tab-bulk">Phân bổ hàng loạt</TabsTrigger>
-            <TabsTrigger value="conflicts" data-testid="studio-tab-conflicts">Xung đột ({conflicts.length})</TabsTrigger>
-            <TabsTrigger value="optimize" data-testid="studio-tab-optimize">Tối ưu phân bổ</TabsTrigger>
-            <TabsTrigger value="booking" data-testid="studio-tab-booking">Đặt phòng ({bookings.length})</TabsTrigger>
-            <TabsTrigger value="analytics" data-testid="studio-tab-analytics">Phân tích công suất</TabsTrigger>
-            <TabsTrigger value="history" data-testid="studio-tab-history">Lịch sử</TabsTrigger>
-            <TabsTrigger value="catalog" data-testid="studio-tab-catalog">Danh mục &amp; cấu hình ({rooms.length})</TabsTrigger>
-          </TabsList>
-        </div>
-
-        {/* 1. OVERVIEW TAB */}
-        <TabsContent value="overview" className="space-y-4">
-          <div className="zkpis grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-            <div className="zk"><span>Ca theo lịch</span><strong>{filteredShifts.length}</strong></div>
-            <div className="zk"><span>Đã phân phòng</span><strong className="text-emerald-700">{assignedCount}</strong></div>
-            <div className="zk"><span>Chưa phân phòng</span><strong className="text-amber-700">{unassignedCount}</strong></div>
-            <div className="zk"><span>Xung đột</span><strong className="text-red-700">{conflicts.length}</strong></div>
-            <div className="zk"><span>Đang Live</span><strong className="text-blue-700">{liveCount}</strong></div>
-            <div className="zk"><span>Công suất sử dụng</span><strong>{overallUtil}</strong></div>
-          </div>
-
-          <div className="st40-overview-grid">
-            <section className="zp">
-              <div className="flex flex-row items-center justify-between">
-                <h3 className="text-base">Công suất theo phòng</h3>
-                <Button size="sm" variant="outline" onClick={() => setTab('analytics')}>Xem phân tích</Button>
-              </div>
-              <div className="space-y-2 text-xs">
-                {capacityMetrics.map((m) => (
-                  <div key={m.roomId} className="flex items-center justify-between gap-3 rounded border p-2.5">
-                    <div>
-                      <div className="font-semibold text-slate-900">{m.roomName}</div>
-                      <div className="text-muted-foreground">{m.shiftCount} ca · {Math.round(m.busyMinutes / 60 * 10) / 10}h / {Math.round(m.availableMinutes / 60 * 10) / 10}h khả dụng</div>
-                    </div>
-                    <Badge variant={m.conflictCount > 0 ? 'destructive' : 'secondary'}>
-                      {m.utilizationPct != null ? `${m.utilizationPct}%` : 'Chưa mở'}
-                    </Badge>
-                  </div>
-                ))}
-                {capacityMetrics.length === 0 && <p className="text-muted-foreground">Chưa có phòng trong danh mục. Mở tab Danh mục để thêm.</p>}
+      <div className="r36-workspace">
+        <div className="st40">
+          {loadError && (
+            <section className="st40-panel" style={{ borderColor: '#fecaca', background: '#fef2f2' }}>
+              <div className="flex items-center justify-between gap-2 text-sm text-red-800">
+                <span>Không tải được dữ liệu Studio: {loadError}</span>
+                <button type="button" className="zb" onClick={() => void loadStudio()}>Thử lại</button>
               </div>
             </section>
+          )}
 
-            <section className="zp">
-              <div className="flex flex-row items-center justify-between">
-                <h3 className="text-base">Cảnh báo cần xử lý</h3>
-                <Button size="sm" variant="outline" onClick={() => setTab(conflicts.length > 0 ? 'conflicts' : 'bulk')}>Mở xử lý</Button>
+          <Tabs value={activeTab} onValueChange={(v) => setTab(v as StudioTab)} className="space-y-3">
+            <nav className="st40-tabs" aria-label="Điều hướng Studio">
+              {([
+                ['overview', 'Tổng quan'],
+                ['schedule', 'Lịch phòng'],
+                ['bulk', 'Phân bổ hàng loạt'],
+                ['conflicts', `Xung đột${conflicts.length ? ` (${conflicts.length})` : ''}`],
+                ['optimize', 'Tối ưu phân bổ'],
+                ['booking', `Đặt phòng${bookings.length ? ` (${bookings.length})` : ''}`],
+                ['analytics', 'Phân tích công suất'],
+                ['history', 'Lịch sử'],
+                ['catalog', `Danh mục & cấu hình (${rooms.length})`],
+              ] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  data-testid={`studio-tab-${id}`}
+                  className={activeTab === id ? 'zb on' : 'zb'}
+                  aria-current={activeTab === id ? 'page' : undefined}
+                  onClick={() => setTab(id)}
+                >
+                  {label}
+                </button>
+              ))}
+              <TabsList className="hidden" aria-hidden="true">
+                {VALID_STUDIO_TABS.map(id => <TabsTrigger key={id} value={id}>{id}</TabsTrigger>)}
+              </TabsList>
+            </nav>
+
+            <div className="st40-tools">
+              <div className="zl">
+                <button type="button" className="zb" onClick={() => { setFromDate(addDaysIso(fromDate, -7)); setToDate(addDaysIso(toDate, -7)) }} aria-label="Tuần trước">‹</button>
+                <button type="button" className="zb" onClick={() => { setFromDate(todayIso); setToDate(addDaysIso(todayIso, 6)) }}>Hôm nay</button>
+                <button type="button" className="zb" onClick={() => { setFromDate(addDaysIso(fromDate, 7)); setToDate(addDaysIso(toDate, 7)) }} aria-label="Tuần sau">›</button>
+                <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} aria-label="Từ ngày" />
+                <span>–</span>
+                <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} aria-label="Đến ngày" />
+                <select value={brandFilter} onChange={(e) => setBrandFilter(e.target.value)} aria-label="Thương hiệu">
+                  <option value="all">Tất cả Brand</option>
+                  {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+                <select value={roomFilter} onChange={(e) => setRoomFilter(e.target.value)} aria-label="Phòng">
+                  <option value="all">Tất cả phòng</option>
+                  <option value="__unassigned__">Chưa phân phòng</option>
+                  {rooms.map((r) => <option key={r.id} value={r.name}>{r.name}</option>)}
+                </select>
+                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Trạng thái">
+                  <option value="all">Mọi trạng thái</option>
+                  <option value="scheduled">Đã lên lịch</option>
+                  <option value="preparing">Chuẩn bị</option>
+                  <option value="live">Đang live</option>
+                  <option value="completed">Hoàn thành</option>
+                </select>
+                <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Tìm ca, brand, phòng…" />
               </div>
-              <div className="space-y-2 text-xs">
-                {conflicts.slice(0, 6).map((c, idx) => (
-                  <div key={idx} className="rounded border border-red-200 bg-red-50/40 p-2.5 text-red-900">
-                    <span className="font-semibold">{c.roomName}:</span> {c.firstLabel} ⇄ {c.secondLabel}
-                  </div>
-                ))}
-                {unassignedCount > 0 && (
-                  <div className="rounded border border-amber-200 bg-amber-50/40 p-2.5 text-amber-900">
-                    Còn {unassignedCount} ca chưa gán phòng trong khoảng ngày đang lọc.
-                  </div>
-                )}
-                {conflicts.length === 0 && unassignedCount === 0 && (
-                  <p className="py-4 text-center text-muted-foreground">Không có xung đột hoặc ca thiếu phòng trong kỳ đang chọn.</p>
-                )}
+              <div className="zl">
+                <button type="button" className="zb" onClick={() => void loadStudio()}>Làm mới</button>
               </div>
-            </section>
-          </div>
-        </TabsContent>
+            </div>
+
+            {/* 1. OVERVIEW TAB */}
+            <TabsContent value="overview" className="space-y-3">
+              <div className="st40-kpis">
+                <button type="button" className="st40-kpi" onClick={() => setTab('schedule')}>
+                  <span>Ca theo lịch</span>
+                  <strong>{filteredShifts.length}</strong>
+                  <small>{rooms.length} phòng trong phạm vi</small>
+                </button>
+                <button type="button" className="st40-kpi green" onClick={() => setTab('schedule')}>
+                  <span>Đã phân phòng</span>
+                  <strong>{assignedCount}</strong>
+                  <small>Ca có studio</small>
+                </button>
+                <button type="button" className="st40-kpi amber" onClick={() => setTab('bulk')}>
+                  <span>Chưa có phòng</span>
+                  <strong>{unassignedCount}</strong>
+                  <small>Cần phân bổ</small>
+                </button>
+                <button type="button" className="st40-kpi red" onClick={() => setTab('conflicts')}>
+                  <span>Cặp xung đột</span>
+                  <strong>{conflicts.length}</strong>
+                  <small>Kể cả đặt chỗ và setup</small>
+                </button>
+                <button type="button" className="st40-kpi blue" onClick={() => setTab('analytics')}>
+                  <span>Công suất dùng</span>
+                  <strong>{overallUtil}</strong>
+                  <small>Trong kỳ đang lọc</small>
+                </button>
+                <button type="button" className="st40-kpi" onClick={() => setTab('schedule')}>
+                  <span>Đang live</span>
+                  <strong>{liveCount}</strong>
+                  <small>Phiên đang phát sóng</small>
+                </button>
+              </div>
+
+              <div className="st40-overview-grid">
+                <section className="st40-panel">
+                  <div className="zl justify-between" style={{ marginBottom: 8 }}>
+                    <h3>Công suất từng phòng</h3>
+                    <button type="button" className="zb" onClick={() => setTab('analytics')}>Xem phân tích</button>
+                  </div>
+                  <div className="ztable">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Studio</th>
+                          <th>Số ca</th>
+                          <th>Giờ chiếm</th>
+                          <th>Khả dụng</th>
+                          <th>Sử dụng</th>
+                          <th>Trùng</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {capacityMetrics.length > 0 ? capacityMetrics.map((m) => (
+                          <tr key={m.roomId} onClick={() => { setRoomFilter(m.roomName); setTab('schedule') }}>
+                            <td><span className="zb link">{m.roomName}</span></td>
+                            <td className="tnum">{m.shiftCount}</td>
+                            <td className="tnum">{Math.round(m.busyMinutes / 60 * 10) / 10} h</td>
+                            <td className="tnum">{Math.round(m.availableMinutes / 60 * 10) / 10} h</td>
+                            <td className="tnum">
+                              <div className="flex items-center gap-2">
+                                <div className="oc-meter" style={{ width: 64 }}><span className="green" style={{ width: `${Math.min(100, m.utilizationPct ?? 0)}%` }} /></div>
+                                <span>{m.utilizationPct != null ? `${m.utilizationPct}%` : '—'}</span>
+                              </div>
+                            </td>
+                            <td className="tnum">
+                              {m.conflictCount > 0 ? <span className="zt red">{m.conflictCount}</span> : '0'}
+                            </td>
+                          </tr>
+                        )) : (
+                          <tr><td colSpan={6} className="zempty">Chưa có phòng trong danh mục. Mở tab Danh mục để thêm.</td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+
+                <section className="st40-panel">
+                  <div className="zl justify-between" style={{ marginBottom: 8 }}>
+                    <h3>Cần xử lý</h3>
+                    <button type="button" className="zb pri" onClick={() => setTab('optimize')}>Tự phân phòng</button>
+                  </div>
+                  <div className="grid gap-1.5">
+                    <button type="button" className="zb justify-start" onClick={() => setTab('bulk')}>
+                      <span className={unassignedCount > 0 ? 'zt amber' : 'zt'}>{unassignedCount}</span>
+                      <span>Ca chưa phân phòng</span>
+                    </button>
+                    <button type="button" className="zb justify-start" onClick={() => setTab('conflicts')}>
+                      <span className={conflicts.length > 0 ? 'zt red' : 'zt'}>{conflicts.length}</span>
+                      <span>Xung đột lịch</span>
+                    </button>
+                    <button type="button" className="zb justify-start" onClick={() => setTab('catalog')}>
+                      <span className="zt">{rooms.filter(r => !r.ready).length}</span>
+                      <span>Phòng ngưng sử dụng</span>
+                    </button>
+                    <button type="button" className="zb justify-start" onClick={() => setTab('bulk')}>
+                      <span className={draftMap.size > 0 ? 'zt blue' : 'zt'}>{draftMap.size}</span>
+                      <span>Điều chỉnh chưa lưu</span>
+                    </button>
+                    <p className="zn" style={{ marginTop: 6 }}>Tất cả lịch lấy từ cùng dữ liệu ca trực và đặt phòng; không tạo bản sao ca.</p>
+                  </div>
+                </section>
+              </div>
+
+              <section className="st40-panel">
+                <div className="zl justify-between" style={{ marginBottom: 8 }}>
+                  <h3>Timeline theo phòng</h3>
+                  <div className="zl">
+                    <span className="zt">Lịch</span>
+                    <span className="zt red">Đang live</span>
+                    <span className="zt green">Hoàn thành</span>
+                    <span className="zt amber">Đặt chỗ</span>
+                    <button type="button" className="zb" onClick={() => setTab('schedule')}>Mở lịch đầy đủ</button>
+                  </div>
+                </div>
+                <div className="ztable">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th style={{ width: 150 }}>Studio</th>
+                        <th>Lịch chiếm dụng trong kỳ ({fromDate} – {toDate})</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rooms.length > 0 ? rooms.map(r => {
+                        const roomOcc = occItems
+                          .filter((o) => normalizeRoomName(o.roomName) === normalizeRoomName(r.name))
+                          .sort((a, b) => a.startMs - b.startMs)
+                        return (
+                          <tr key={r.id} onClick={() => setTab('schedule')}>
+                            <td>
+                              <b>{r.name}</b>
+                              <div className="zn" style={{ margin: 0 }}>{roomOcc.length} lịch · {r.ready ? 'Khả dụng' : 'Tạm ngưng'}</div>
+                            </td>
+                            <td>
+                              <div className="flex flex-wrap gap-1.5 py-1">
+                                {roomOcc.length > 0 ? roomOcc.slice(0, 6).map(item => (
+                                  <span key={item.key} className={`zt ${conflictKeys.has(item.key) ? 'red' : item.shift?.status === 'completed' ? 'green' : item.shift?.status === 'live' ? 'red' : ''}`}>
+                                    {item.label}
+                                  </span>
+                                )) : <span className="zn" style={{ margin: 0 }}>Trống trong kỳ chọn</span>}
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      }) : (
+                        <tr><td colSpan={2} className="zempty">Chưa có phòng Studio</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </TabsContent>
 
         {/* 2. SCHEDULE TIMELINE TAB */}
         <TabsContent value="schedule" className="space-y-4">
@@ -1584,7 +1676,8 @@ export function StudioCoordinatorWorkspace() {
           </section>
         </TabsContent>
       </Tabs>
-          </div>
+        </div>
+      </div>
     </div>
   )
 }

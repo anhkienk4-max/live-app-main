@@ -461,49 +461,126 @@ export function DashboardAnalytics() {
         </section>
       )}
 
+      {/* V40 Slicers Bar */}
+      <div className="zslicers">
+        <button type="button" className="zb" onClick={() => setShowFilters(v => !v)}>
+          {filters.start.slice(5).split('-').reverse().join('/')} – {filters.end.slice(5).split('-').reverse().join('/')}
+        </button>
+        <select
+          aria-label={t('brand')}
+          value={filters.brandIds[0] ?? ''}
+          onChange={e => setFilters(c => c ? { ...c, brandIds: e.target.value ? [e.target.value] : [] } : c)}
+        >
+          <option value="">{t('brand')}</option>
+          {brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </select>
+        <select
+          aria-label={t('platform')}
+          value={filters.platformIds[0] ?? ''}
+          onChange={e => setFilters(c => c ? { ...c, platformIds: e.target.value ? [e.target.value] : [] } : c)}
+        >
+          <option value="">{t('platform')}</option>
+          {platforms.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+        <select
+          aria-label={t('campaign')}
+          value={filters.campaignIds[0] ?? ''}
+          onChange={e => setFilters(c => c ? { ...c, campaignIds: e.target.value ? [e.target.value] : [] } : c)}
+        >
+          <option value="">{t('campaign')}</option>
+          {campaigns.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        <button type="button" className="zb" onClick={() => setFilters(initialFilters())}>
+          {tr('reset', 'Đặt lại', 'Reset')}
+        </button>
+      </div>
+
       {/* Primary Metrics Strip */}
-      <div className="zkpis grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+      <div className="zkpis">
         {primaryMetrics.map(metric => {
-          const noteText = compare ? `${delta(metric.key)} ${t('previousPeriod')}` : metric.source
+          const noteText = compare ? `${delta(metric.key)} ${t('previousPeriod')}` : `${currentCount} báo cáo`
           return (
-            <div key={metric.key} className="zk" title={`${metric.key === 'revenue' ? t('confirmedRevenue') : metric.label} — ${noteText}`}>
+            <button
+              key={metric.key}
+              type="button"
+              className="zb zk"
+              onClick={() => setSelectedMetric(metric.key)}
+              title={`${metric.key === 'revenue' ? t('confirmedRevenue') : metric.label} — ${metric.source}`}
+            >
               <span className="truncate w-full">{metric.key === 'revenue' ? t('confirmedRevenue') : metric.label}</span>
               <strong className="whitespace-nowrap">{display(biMetricValue(totals as unknown as Record<string, unknown>, metric.key), metric.unit)}</strong>
               <small className="truncate w-full">{noteText}</small>
-            </div>
+            </button>
           )
         })}
       </div>
 
-      {/* Secondary Metrics & Formula Transparency */}
-      {secondaryMetrics.length > 0 && (
-        <section className="rounded-lg border border-slate-200 bg-white p-3">
-          <div className="mb-2 text-xs font-semibold text-slate-700">{t('additionalMetricsAndFormulas')}</div>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            {secondaryMetrics.map(metric => (
-              <Metric
-                key={metric.key}
-                title={metric.label}
-                value={display(biMetricValue(totals as unknown as Record<string, unknown>, metric.key), metric.unit)}
-                note={compare ? delta(metric.key) + ' ' + t('previousPeriod') : metric.source}
-              />
-            ))}
+      {/* V40 12-col Multi-Chart BI Board */}
+      {(biSection === 'all' || biSection === 'interactive') && (
+        <div className="zboards">
+          <div style={{ gridColumn: 'span 4' }} className="min-w-0">
+            <LineChartCard
+              title={t('revenueTrend')}
+              data={trend}
+              fields={chartMetricFields}
+              defaultMetric="revenue"
+            />
           </div>
-          <section className="mt-2 border-t pt-2 text-xs text-slate-500">
-            <h3 className="font-medium text-slate-700">{tr('kpiDefinitionsBusinessRules', 'Định nghĩa KPI và quy tắc nghiệp vụ', 'KPI definitions & business rules')}</h3>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-              {metricDefinitions.map(metric => (
-                <div key={metric.key}>
-                  <strong className="text-slate-700">{metric.label}</strong>
-                  <p className="text-[11px] text-slate-500">{metric.source}</p>
-                </div>
+          <div style={{ gridColumn: 'span 4' }} className="min-w-0">
+            <BarChartCard
+              title={t('revenueByBrand')}
+              data={currentCount > 0 ? dimensionData('brand') : []}
+              fields={[{ key: 'revenue', name: t('revenue'), color: '#2563eb', currency: true }, { key: 'count', name: t('reportCount'), color: '#0ea5e9' }]}
+            />
+          </div>
+          <div style={{ gridColumn: 'span 4' }} className="min-w-0">
+            <BarChartCard
+              title={t('platform')}
+              data={currentCount > 0 ? platformData.map(item => ({ ...item, count: item.count })) : []}
+              fields={[
+                { key: 'revenue', name: t('revenue'), color: '#10b981', currency: true },
+                { key: 'count', name: t('reportCount'), color: '#0ea5e9' },
+              ]}
+              defaultChart="pie"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Secondary Metrics & Formula Glossary (Collapsible Chú giải matching V40) */}
+      {secondaryMetrics.length > 0 && (
+        <details className="zp" style={{ padding: '8px 12px' }}>
+          <summary className="cursor-pointer text-xs font-semibold text-[#1d4ed8]">
+            {tr('glossaryAndFormulas', 'Chú giải & Định nghĩa KPI (Chỉ tính báo cáo đã xác nhận)', 'Glossary & KPI definitions (Confirmed reports only)')}
+          </summary>
+          <div className="mt-3 space-y-2">
+            <div className="text-xs font-semibold text-slate-700">{t('additionalMetricsAndFormulas')}</div>
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              {secondaryMetrics.map(metric => (
+                <Metric
+                  key={metric.key}
+                  title={metric.label}
+                  value={display(biMetricValue(totals as unknown as Record<string, unknown>, metric.key), metric.unit)}
+                  note={compare ? delta(metric.key) + ' ' + t('previousPeriod') : metric.source}
+                />
               ))}
             </div>
-            <p className="mt-2 text-[11px] text-slate-400">
-              * Dữ liệu chỉ tính từ báo cáo ca đã xác nhận (confirmed). Giá trị chưa phát sinh hiển thị là &quot;—&quot;; số 0 hợp lệ được giữ nguyên.
-            </p>
-          </section>
-        </section>
+            <section className="mt-2 border-t pt-2 text-xs text-slate-500">
+              <h3 className="font-medium text-slate-700">{tr('kpiDefinitionsBusinessRules', 'Định nghĩa KPI và quy tắc nghiệp vụ', 'KPI definitions & business rules')}</h3>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                {metricDefinitions.map(metric => (
+                  <div key={metric.key}>
+                    <strong className="text-slate-700">{metric.label}</strong>
+                    <p className="text-[11px] text-slate-500">{metric.source}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-[11px] text-slate-400">
+                * Dữ liệu chỉ tính từ báo cáo ca đã xác nhận (confirmed). Giá trị chưa phát sinh hiển thị là &quot;—&quot;; số 0 hợp lệ được giữ nguyên.
+              </p>
+            </section>
+          </div>
+        </details>
       )}
 
       {/* 1. Interactive Analytics Workspace Card (Always Visible) */}
