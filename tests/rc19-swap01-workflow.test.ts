@@ -7,6 +7,7 @@ import { isStaffedRegistration } from '../lib/services/dataService.ts'
 import type { Shift, ShiftRegistration } from '../lib/types/database.types.ts'
 
 const modalSource = readFileSync(fileURLToPath(new URL('../components/features/swaps/SwapRequestFormModal.tsx', import.meta.url)), 'utf8')
+const modelSource = readFileSync(new URL('../lib/swaps/useSwapRequestForm.ts', import.meta.url), 'utf8')
 const dialogSource = readFileSync(fileURLToPath(new URL('../components/features/swaps/SwapRequestDialog.tsx', import.meta.url)), 'utf8')
 
 test('SWAP-01: Modal renders rich shift cards with Brand, Platform, Status, Timezone, and Overnight badge', () => {
@@ -23,49 +24,39 @@ test('SWAP-01: Modal renders rich shift cards with Brand, Platform, Status, Time
   assert.match(modalSource, /shift\.crosses_midnight/)
   assert.match(modalSource, /copy\('Qua đêm', 'Overnight'\)/)
   // Assigned role badges
-  assert.match(modalSource, /t\(reg\.operational_role\)/)
+  assert.match(modalSource, /t\(registration\.operational_role\)/)
 })
 
 test('SWAP-01: Modal auto-selects operational role when single role is assigned', () => {
-  assert.match(modalSource, /shiftAssigned\.length === 1/)
-  assert.match(modalSource, /setRole\(shiftAssigned\[0\]\.operational_role\)/)
+  assert.match(modelSource, /shiftAssigned\.length === 1/)
+  assert.match(modelSource, /setRole\(shiftAssigned\[0\]\.operational_role\)/)
   assert.match(modalSource, /copy\('Tự động chọn vai trò duy nhất', 'Auto-selected single role'\)/)
 })
 
-test('SWAP-01: Zero-results explains why no shifts match and provides legacy sync guidance', () => {
-  assert.match(modalSource, /source && !source\.error && sourceRows\.length === 0/)
-  assert.match(modalSource, /copy\('Không có ca được phân công phù hợp trong khoảng thời gian này'/)
-  assert.match(modalSource, /Chỉ ca có trạng thái Được duyệt \(Approved\) hoặc Phân công \(Manually Assigned\)/)
-  // Explains legacy assignment without approved registration and points to Staffing page
-  assert.match(modalSource, /Nếu ca chỉ mới được gán tên trực tiếp \(Host\/Trợ trì\) mà chưa có phiếu phân công chính thức/)
-  assert.match(modalSource, /Điều phối ca \(Staffing\)/)
-  assert.match(modalSource, /Đặt lại bộ lọc/)
+test('SWAP-01: Zero-results explains the official assignment rule', () => {
+  assert.match(modalSource, /!s\.sourceRows\.length/)
+  assert.match(modalSource, /Không có ca được phân công phù hợp/)
+  assert.match(modalSource, /An approved registration or a manager assignment is required/)
+  assert.match(modalSource, /href="\/staffing"/)
   assert.match(modalSource, /resetFilters/)
 })
 
 test('SWAP-01: preflight has explicit fail-closed states and uses server-side verification', () => {
-  const statusType = /'idle' \| 'PENDING' \| 'VERIFIED_CLEAR' \| 'CONFLICT' \| 'UNKNOWN' \| 'FAILED'/
-  assert.match(modalSource, statusType)
-  assert.match(dialogSource, statusType)
-  for (const source of [modalSource, dialogSource]) {
-    assert.match(source, /swapRequestService\.verifyConflict/)
-    assert.match(source, /replacementCheckStatus (?:===|!==) 'VERIFIED_CLEAR'/)
-    assert.match(source, /exchangeCheckStatus (?:===|!==) 'VERIFIED_CLEAR'/)
-    assert.match(source, /(?:replacement|exchange)CheckStatus === 'PENDING'/)
-    assert.match(source, /(?:replacement|exchange)CheckStatus === 'CONFLICT'/)
-    assert.match(source, /(?:replacement|exchange)CheckStatus === 'UNKNOWN' \|\| (?:replacement|exchange)CheckStatus === 'FAILED'/)
-    assert.doesNotMatch(source, /collectAndVerifyAllShifts/)
-    assert.doesNotMatch(source, /assignedUserIds: \[counterpartCandidate\.user_id\]/)
-  }
+  assert.match(dialogSource, /<SwapRequestForm/)
+  assert.match(modelSource, /'idle' \| 'PENDING' \| 'VERIFIED_CLEAR' \| 'CONFLICT' \| 'UNKNOWN' \| 'FAILED'/)
+  assert.match(modelSource, /swapRequestService\.verifyConflict/)
+  assert.match(modelSource, /replacementCheckStatus === 'VERIFIED_CLEAR'/)
+  assert.match(modelSource, /exchangeCheckStatus === 'VERIFIED_CLEAR'/)
+  assert.match(modalSource, /status === 'PENDING'/)
+  assert.match(modalSource, /status !== 'CONFLICT'/)
+  assert.doesNotMatch(modelSource, /collectAndVerifyAllShifts|assignedUserIds: \[counterpartCandidate\.user_id\]/)
 })
 
-test('SWAP-01: stale actor and selection responses cannot update current conflict state', () => {
-  assert.match(modalSource, /const conflictKey = JSON\.stringify\(\[owner, sourceId, replacementId\]\)/)
-  assert.match(modalSource, /const exchangeConflictKey = JSON\.stringify\(\[owner, sourceId, targetId, counterpartId\]\)/)
-  assert.match(modalSource, /let active = true[\s\S]*?if \(active\) setConflictSnapshot/)
-  assert.match(dialogSource, /const replacementConflictKey = \[currentUser\.id, sourceShift\.id, replacementId\]/)
-  assert.match(dialogSource, /const exchangeConflictKey = \[currentUser\.id, sourceShift\.id, targetShiftId, counterpartId\]/)
-  assert.match(dialogSource, /let active = true[\s\S]*?if \(active\) setExchangeConflictSnapshot/)
+test('SWAP-01: stale actor and registration responses cannot update current conflict state', () => {
+  assert.match(modelSource, /const conflictKey = JSON\.stringify\(\[owner, effectiveSourceRegistrationId, replacementId, verificationRevision\]\)/)
+  assert.match(modelSource, /const exchangeConflictKey = JSON\.stringify\(\[owner, effectiveSourceRegistrationId, targetId, counterpartId, verificationRevision\]\)/)
+  assert.match(modelSource, /if \(active\) setConflictSnapshot/)
+  assert.match(modelSource, /if \(active\) setExchangeConflictSnapshot/)
 })
 
 test('SWAP-01: review proposal remains immutable and the approved forward migration installs preflight guards', () => {
@@ -94,12 +85,10 @@ test('SWAP-01: review proposal remains immutable and the approved forward migrat
 })
 
 test('SWAP-01: Account switch invalidates previous actor state', () => {
-  // Key includes owner / currentUser.id
-  assert.match(modalSource, /const sourceKey = JSON\.stringify\(\[owner/)
-  assert.match(modalSource, /const conflictKey = JSON\.stringify\(\[owner, sourceId, replacementId\]\)/)
-  assert.match(modalSource, /const exchangeConflictKey = JSON\.stringify\(\[owner, sourceId, targetId, counterpartId\]\)/)
-  assert.match(dialogSource, /const replacementConflictKey = \[currentUser\.id, sourceShift\.id, replacementId\]\.join\(':'\)/)
-  assert.match(dialogSource, /const exchangeConflictKey = \[currentUser\.id, sourceShift\.id, targetShiftId, counterpartId\]\.join\(':'\)/)
+  assert.match(modelSource, /const sourceKey = JSON\.stringify\(\[owner/)
+  assert.match(modalSource, /key=\{currentUser\.id\}/)
+  assert.match(dialogSource, /currentUser\.id\}:\$\{sourceRegistration\.id/)
+  assert.match(modelSource, /directorySnapshot\?\.owner === owner/)
 })
 
 test('SWAP-01: Member with approved registration is eligible; legacy unapproved is rejected', () => {
@@ -111,8 +100,8 @@ test('SWAP-01: Member with approved registration is eligible; legacy unapproved 
   assert.equal(isStaffedRegistration({ status: 'cancelled' as never }), false)
 
   // Modal enforces staffed registrations
-  assert.match(modalSource, /registrationStatuses: \['approved', 'manually_assigned'\]/)
-  assert.match(modalSource, /reg\.user_id === owner && isStaffedRegistration\(reg\)/)
+  assert.match(modelSource, /registrationStatuses: \['approved', 'manually_assigned'\]/)
+  assert.match(modelSource, /reg\.user_id === owner && isStaffedRegistration\(reg\)/)
 })
 
 test('SWAP-01: Overnight shift timing resolution handles midnight transitions correctly', () => {
@@ -144,10 +133,10 @@ test('SWAP-01: submit remains disabled until the current server verification is 
   const canSubmit = (status: string) => status === 'VERIFIED_CLEAR'
   for (const status of statuses) assert.equal(canSubmit(status), false)
   assert.equal(canSubmit('VERIFIED_CLEAR'), true)
-  assert.match(modalSource, /replacementCheckStatus === 'VERIFIED_CLEAR'/)
-  assert.match(modalSource, /exchangeCheckStatus === 'VERIFIED_CLEAR'/)
-  assert.match(dialogSource, /replacementCheckStatus !== 'VERIFIED_CLEAR'/)
-  assert.match(dialogSource, /exchangeCheckStatus !== 'VERIFIED_CLEAR'/)
+  assert.match(modelSource, /replacementCheckStatus === 'VERIFIED_CLEAR'/)
+  assert.match(modelSource, /exchangeCheckStatus === 'VERIFIED_CLEAR'/)
+  assert.match(modalSource, /disabled=\{s\.busy \|\| !s\.validCandidate/)
+  assert.match(modelSource, /!validCandidate \|\| !timingValidation\?\.allowed/)
 })
 
 test('BEHAVIORAL: Account switching invalidates cached verification snapshots and candidates', () => {

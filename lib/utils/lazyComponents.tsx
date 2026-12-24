@@ -56,11 +56,3 @@ export const LazyLiveMonitoringDashboard = dynamic(
     loading: () => <PageLoader />,
   }
 )
-
-// Swaps list with lazy loading
-export const LazySwapRequestList = dynamic(
-  () => import('@/components/features/swaps/SwapRequestList').then((mod) => ({ default: mod.SwapRequestList })),
-  {
-    loading: () => <PageLoader />,
-  }
-)

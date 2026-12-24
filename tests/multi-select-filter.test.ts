@@ -50,7 +50,6 @@ test('requested operational surfaces use the shared categorical filter foundatio
     'components/features/calendar/CalendarView.tsx',
     'components/features/calendar/ShiftRegistrationBoard.tsx',
     'components/features/calendar/ScheduleImportPanel.tsx',
-    'components/features/swaps/SwapRequestList.tsx',
     'components/features/staff/StaffList.tsx',
     'components/features/reports/ReportsList.tsx',
     'components/features/live/LiveMonitoringDashboard.tsx',
@@ -65,6 +64,17 @@ test('requested operational surfaces use the shared categorical filter foundatio
     const surface = readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
     assert.match(surface, /MultiSelectFilter/)
   }
+})
+
+test('V40 swaps exposes accessible multi-selection for every categorical filter', () => {
+  const view = readFileSync(new URL('../components/features/swaps/SwapRequestList.tsx', import.meta.url), 'utf8')
+  const control = readFileSync(new URL('../components/features/swaps/SwapPrimitives.tsx', import.meta.url), 'utf8')
+  for (const field of ['roles', 'statuses', 'requesterIds', 'brandIds', 'campaignIds']) {
+    assert.ok(view.includes(`values={s.filters.${field}`))
+  }
+  assert.match(control, /type="checkbox"/)
+  assert.match(control, /values\.includes\(option\.value\)/)
+  assert.match(control, /onChange\(\[\]\)/)
 })
 
 test('Calendar carries every categorical dimension as an array', () => {

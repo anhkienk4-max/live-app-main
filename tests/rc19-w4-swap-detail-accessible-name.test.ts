@@ -9,16 +9,16 @@ test('swap detail button names the shift and excludes the decorative brand logo'
   const matches: ts.JsxElement[] = []
   function visit(node: ts.Node) {
     if (ts.isJsxElement(node) && node.openingElement.tagName.getText(tree) === 'button' &&
-      node.openingElement.attributes.properties.some(prop => ts.isJsxAttribute(prop) && prop.name.getText(tree) === 'onClick' && prop.getText(tree).includes('setSelectedSwap(swap)'))) matches.push(node)
+      node.openingElement.attributes.properties.some(prop => ts.isJsxAttribute(prop) && prop.name.getText(tree) === 'onClick' && prop.getText(tree).includes('select(swap)') && node.openingElement.attributes.properties.some(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(tree) === 'aria-label'))) matches.push(node)
     ts.forEachChild(node, visit)
   }
   visit(tree)
   assert.equal(matches.length, 1)
   const button = matches[0]
   const attrs = button.openingElement.attributes.properties
-  assert.ok(attrs.some(prop => ts.isJsxAttribute(prop) && prop.name.getText(tree) === 'aria-label' && prop.initializer?.getText(tree) === '{shift.title}'))
+  assert.ok(attrs.some(prop => ts.isJsxAttribute(prop) && prop.name.getText(tree) === 'aria-label' && prop.initializer?.getText(tree) === '{title}'))
   const hiddenLogo = button.children.some(child => ts.isJsxElement(child) &&
     child.openingElement.attributes.properties.some(prop => ts.isJsxAttribute(prop) && prop.name.getText(tree) === 'aria-hidden' && prop.initializer?.getText(tree) === '"true"') &&
-    child.getText(tree).includes('<ShiftBrandLogo'))
+    child.getText(tree).includes('{initials}'))
   assert.ok(hiddenLogo)
 })

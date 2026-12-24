@@ -67,6 +67,10 @@ function resolve(specifier, context, nextResolve) {
 }
 
 function load(url, context, nextLoad) {
+  // Node renders component markup in contract tests; Next.js handles the CSS in the application.
+  if (url.startsWith('file:') && url.endsWith('.css') && fileURLToPath(url).startsWith(projectRoot)) {
+    return { format: 'module', source: 'export {}', shortCircuit: true }
+  }
   if (url.startsWith('file:') && url.endsWith('.json')) {
     const filename = fileURLToPath(url)
     if (!filename.startsWith(projectRoot) || /[/\\]node_modules[/\\]/u.test(filename)) return nextLoad(url, context)

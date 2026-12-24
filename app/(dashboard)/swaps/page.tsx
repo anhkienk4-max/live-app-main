@@ -1,9 +1,8 @@
-import { LazySwapRequestList } from '@/lib/utils/lazyComponents'
+import { Suspense } from 'react'
+import { SwapRequestList } from '@/components/features/swaps/SwapRequestList'
 
 export default function SwapsPage() {
-  return (
-    <div className="ops12 root16 min-w-0">
-      <LazySwapRequestList />
-    </div>
-  )
+  return <Suspense fallback={<p role="status">Đang tải yêu cầu đổi ca…</p>}>
+    <SwapRequestList />
+  </Suspense>
 }

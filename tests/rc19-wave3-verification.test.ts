@@ -60,24 +60,16 @@ test('TASK D (#75): Swap searchable eligible-shift picker source and contract ve
     'utf8'
   )
 
-  // Step 1 Source shift search
   assert.match(swapModalSource, /sourceSearchDraft/)
-  assert.match(swapModalSource, /sourceSearch/)
-  assert.match(swapModalSource, /Search shift, brand, platform or studio\.\.\./)
-
-  // Step 2 Staff eligibility search
+  assert.match(swapModalSource, /setSourceSearch/)
+  assert.match(swapModalSource, /Search for shift, brand, platform or studio/)
   assert.match(swapModalSource, /staffSearch/)
   assert.match(swapModalSource, /staffOnlyEligible/)
   assert.match(swapModalSource, /Lịch trống - đủ điều kiện nhận ca|Schedule available - recipient is eligible/)
-
-  // Step 3 Target exchange shift search
   assert.match(swapModalSource, /targetSearchDraft/)
-  assert.match(swapModalSource, /targetSearch/)
-  assert.match(swapModalSource, /Search exchange shift by title, studio\.\.\./)
-
-  // Fallback dialog also supports target and staff search
-  assert.match(swapDialogSource, /targetSearchDraft/)
-  assert.match(swapDialogSource, /staffSearch/)
+  assert.match(swapModalSource, /setTargetSearch/)
+  assert.match(swapDialogSource, /<SwapRequestForm/)
+  assert.match(swapDialogSource, /providedTargets=\{shifts\}/)
 })
 
 // ==========================================
