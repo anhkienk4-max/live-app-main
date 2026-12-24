@@ -244,7 +244,9 @@ export function detectStudioConflicts(
       for (const prev of active) {
         const overlapStartMs = Math.max(prev.startMs, cur.startMs)
         const overlapEndMs = Math.min(prev.endMs, cur.endMs)
-        if (overlapEndMs > overlapStartMs) {
+        const linkedToSameShift = (prev.shift && cur.booking?.shift_id === prev.shift.id)
+          || (cur.shift && prev.booking?.shift_id === cur.shift.id)
+        if (overlapEndMs > overlapStartMs && !linkedToSameShift) {
           const prevHidden = Boolean(visibleBrandIds && prev.shift && !visibleBrandIds.has(prev.shift.brand_id))
           const curHidden = Boolean(visibleBrandIds && cur.shift && !visibleBrandIds.has(cur.shift.brand_id))
           conflicts.push({
@@ -265,18 +267,12 @@ export function detectStudioConflicts(
   return conflicts.sort((a, b) => a.overlapStartMs - b.overlapStartMs)
 }
 
-export function validateDraftAssignment(
+export function validateStudioRoomRules(
   shift: StudioShiftSummary,
   targetStudio: string | null,
   rooms: readonly StudioRoomRecord[],
-  allShifts: readonly StudioShiftSummary[],
-  bookings: readonly StudioBookingRecord[],
-  draftAssignments: ReadonlyMap<string, string | null>,
 ): string[] {
   const errors: string[] = []
-  if (!isShiftRoomEditable(shift)) {
-    errors.push('Ca đã khóa, đang diễn ra hoặc đã hoàn tất/hủy.')
-  }
   if (!targetStudio) return errors
 
   const room = rooms.find((r) => normalizeRoomName(r.name) === normalizeRoomName(targetStudio))
@@ -303,6 +299,23 @@ export function validateDraftAssignment(
     errors.push(`Ngoài khung giờ mở phòng (${formatClockMinute(room.open_minute)}–${formatClockMinute(room.close_minute)}).`)
   }
 
+  return errors
+}
+
+export function validateDraftAssignment(
+  shift: StudioShiftSummary,
+  targetStudio: string | null,
+  rooms: readonly StudioRoomRecord[],
+  allShifts: readonly StudioShiftSummary[],
+  bookings: readonly StudioBookingRecord[],
+  draftAssignments: ReadonlyMap<string, string | null>,
+): string[] {
+  const errors = validateStudioRoomRules(shift, targetStudio, rooms)
+  if (!isShiftRoomEditable(shift)) errors.unshift('Ca đã khóa, đang diễn ra hoặc đã hoàn tất/hủy.')
+  if (!targetStudio) return errors
+  const room = rooms.find((item) => normalizeRoomName(item.name) === normalizeRoomName(targetStudio))
+  if (!room) return errors
+
   const merged = new Map(draftAssignments)
   merged.set(shift.id, room.name)
   const roomConflicts = detectStudioConflicts(allShifts, rooms, bookings, merged).filter(
@@ -326,12 +339,14 @@ export function suggestStudioAllocations(options: {
   rooms: readonly StudioRoomRecord[]
   allShifts: readonly StudioShiftSummary[]
   bookings: readonly StudioBookingRecord[]
+  existingDraft?: ReadonlyMap<string, string | null>
+  candidateRoomNames?: ReadonlySet<string>
 }): {
   proposed: Map<string, string>
   unplacedReasons: Array<{ shiftId: string; reason: string }>
 } {
   const { shifts, targetShiftIds, onlyMissingOrConflicted = true, strategy, rooms, allShifts, bookings } = options
-  const draft = new Map<string, string | null>()
+  const draft = new Map(options.existingDraft)
   const proposed = new Map<string, string>()
   const unplacedReasons: Array<{ shiftId: string; reason: string }> = []
 
@@ -355,7 +370,8 @@ export function suggestStudioAllocations(options: {
   }
 
   for (const s of candidates) {
-    const validRooms = rooms.filter((r) => validateDraftAssignment(s, r.name, rooms, allShifts, bookings, draft).length === 0)
+    const validRooms = rooms.filter((r) => (!options.candidateRoomNames || options.candidateRoomNames.has(r.name))
+      && validateDraftAssignment(s, r.name, rooms, allShifts, bookings, draft).length === 0)
     if (validRooms.length === 0) {
       unplacedReasons.push({ shiftId: s.id, reason: 'Không có phòng khả dụng hợp lệ trong khung giờ & cấu hình.' })
       continue
@@ -404,9 +420,8 @@ export function computeStudioCapacityMetrics(options: {
   const endDayIct = Math.floor((winEndMs - 1 + ICT_OFFSET_MS) / DAY_MS)
 
   return options.rooms.map((r) => {
-    let availableMs = 0
+    const openIntervals: Array<readonly [number, number]> = []
     if (r.ready) {
-      const openIntervals: Array<readonly [number, number]> = []
       const closeMin = r.close_minute <= r.open_minute ? r.close_minute + 1440 : r.close_minute
       for (let d = startDayIct - 1; d <= endDayIct; d++) {
         const dayUtc = d * DAY_MS - ICT_OFFSET_MS
@@ -414,7 +429,6 @@ export function computeStudioCapacityMetrics(options: {
         const hi = Math.min(winEndMs, dayUtc + closeMin * 60_000)
         if (hi > lo) openIntervals.push([lo, hi])
       }
-      availableMs = mergeIntervalUnionMs(openIntervals)
     }
 
     const norm = normalizeRoomName(r.name)
@@ -422,9 +436,9 @@ export function computeStudioCapacityMetrics(options: {
     const offlineMs = mergeIntervalUnionMs(
       roomOcc
         .filter((o) => o.kind === 'maintenance' || o.kind === 'blocked')
-        .map((o) => [Math.max(winStartMs, o.startMs), Math.min(winEndMs, o.endMs)] as const),
+        .flatMap((o) => openIntervals.map(([a, b]) => [Math.max(a, o.startMs), Math.min(b, o.endMs)] as const)),
     )
-    availableMs = Math.max(0, availableMs - offlineMs)
+    const availableMs = Math.max(0, mergeIntervalUnionMs(openIntervals) - offlineMs)
 
     const activeOcc = roomOcc.filter((o) => o.kind !== 'maintenance' && o.kind !== 'blocked')
     const busyMs = mergeIntervalUnionMs(

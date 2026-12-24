@@ -1,1683 +1,759 @@
 'use client'
 
-import * as React from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import * as XLSX from 'xlsx'
-import {
-  AlertTriangle,
-  ArrowLeftRight,
-  BarChart3,
-  Building2,
-  CalendarClock,
-  CheckCircle2,
-  ClipboardPaste,
-  Download,
-  FileSpreadsheet,
-  GripVertical,
-  History,
-  Lock,
-  Pencil,
-  Plus,
-  RotateCcw,
-  Sparkles,
-  Upload,
-} from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Textarea } from '@/components/ui/textarea'
-import { useToast } from '@/components/ui/toast'
+import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
-import { useTranslation } from '@/lib/i18n'
-import { resolveSystemPermission } from '@/lib/permissions'
+import { hasPermission, resolveSystemPermission } from '@/lib/permissions'
 import {
-  computeOccupancyIntervals,
-  computeStudioCapacityMetrics,
-  detectStudioConflicts,
-  formatClockMinute,
-  isShiftRoomEditable,
-  normalizeRoomName,
-  parseStudioImportRows,
-  parseStudioPasteText,
-  suggestStudioAllocations,
-  validateDraftAssignment,
-  type StudioBookingRecord,
-  type StudioRoomRecord,
-  type StudioShiftSummary,
+  computeOccupancyIntervals, computeStudioCapacityMetrics, detectStudioConflicts, formatClockMinute,
+  isShiftRoomEditable, normalizeRoomName, suggestStudioAllocations, validateStudioRoomRules,
+  type StudioBookingRecord, type StudioRoomRecord, type StudioShiftSummary,
 } from '@/lib/studio/v40StudioEngine'
-import { STUDIO_BOOKING_KINDS, type StudioBookingKind } from '@/lib/studio/v40StudioSchemas'
-import { cn } from '@/lib/utils'
+import { type StudioBookingKind, type StudioCommand } from '@/lib/studio/v40StudioSchemas'
+import { StudioAnalytics, StudioCapacityTable, hours, money } from './StudioCapacity'
+import { bookingLabels, StudioBookingEditor, StudioRoomEditor, StudioShiftDetail } from './StudioEditors'
+import { StudioButton, StudioChip, StudioDialog, StudioPanel, StudioTable } from './StudioPrimitives'
+import { StudioTimeline, type Occupancy } from './StudioTimeline'
+import { exportStudioFile, importStudioFile, parseStudioText, prepareStudioImport } from './studioFiles'
+import { addDays, getToday, ict, localInput, useStudio, type StudioEvent, type StudioPlan } from './useStudio'
+import './studio-v40.css'
 
-interface AllocationPlanRow {
-  id: string
-  name: string
-  assignments: Array<{ shift_id: string; studio: string | null }>
-  notes: string | null
-  created_at: string
+const tabs = [
+  ['overview', 'Tổng quan'], ['schedule', 'Lịch phòng'], ['bulk', 'Phân bổ hàng loạt'], ['conflicts', 'Xung đột'],
+  ['optimize', 'Tối ưu phân bổ'], ['booking', 'Đặt phòng'], ['analytics', 'Phân tích công suất'],
+  ['history', 'Lịch sử'], ['catalog', 'Danh mục & cấu hình'],
+] as const
+type Tab = (typeof tabs)[number][0]
+type DateMode = 'day' | 'week' | 'range'
+type Group = 'all' | 'assigned' | 'missing' | 'conflict'
+type Draft = Map<string, { room: string | null; version?: number; shift: StudioShiftSummary }>
+type Filters = { brand: string; room: string; platform: string; status: string; kind: string; query: string }
+const noFilters: Filters = { brand: '', room: '', platform: '', status: '', kind: '', query: '' }
+const statusLabels: Record<string, string> = {
+  scheduled: 'Theo lịch', preparing: 'Chuẩn bị', live: 'Đang live', paused: 'Tạm dừng', completed: 'Hoàn thành', cancelled: 'Đã hủy',
+}
+type Modal =
+  | { type: 'filter' | 'views' | 'review' | 'discard' | 'paste' | 'savePlan' | 'same' | 'swap' }
+  | { type: 'bookingEdit'; item?: StudioBookingRecord; kind?: StudioBookingKind; roomId?: string }
+  | { type: 'bookingDetail' | 'cancelBooking'; item: StudioBookingRecord }
+  | { type: 'room'; item?: StudioRoomRecord }
+  | { type: 'shift'; item: StudioShiftSummary }
+  | { type: 'event' | 'undo'; item: StudioEvent }
+  | { type: 'loadPlan' | 'archivePlan'; item: StudioPlan }
+
+type SavedView = { name: string; filters: Filters; from: string; to: string; tab: Tab }
+
+function PageLink({ children, href }: { children: ReactNode; href: string }) {
+  return <Link href={href} className="sv40-button">{children}</Link>
 }
 
-interface AllocationEventRow {
-  id: string
-  actor_id: string
-  action: string
-  reason: string
-  before_state: unknown
-  after_state: unknown
-  undone_at: string | null
-  created_at: string
+export function StudioLoading() {
+  return <section className="studio-v40" role="status"><p className="sv40-empty">Đang tải Điều phối Studio…</p></section>
 }
 
-interface StudioPaginationMeta {
-  limit: number
-  offset: number
-  total: number
-  hasMore: boolean
-}
-
-interface StudioApiPayload {
-  rooms: StudioRoomRecord[]
-  bookings: StudioBookingRecord[]
-  plans: AllocationPlanRow[]
-  events: AllocationEventRow[]
-  shifts: StudioShiftSummary[]
-  brands: Array<{ id: string; name: string }>
-  platforms: Array<{ id: string; name: string }>
-  canManage: boolean
-  pagination?: {
-    shifts?: StudioPaginationMeta
-    bookings?: StudioPaginationMeta
-    plans?: StudioPaginationMeta
-    events?: StudioPaginationMeta
-  }
-}
-
-type StudioTab =
-  | 'overview'
-  | 'schedule'
-  | 'bulk'
-  | 'conflicts'
-  | 'optimize'
-  | 'booking'
-  | 'analytics'
-  | 'history'
-  | 'catalog'
-
-const VALID_STUDIO_TABS: readonly StudioTab[] = [
-  'overview',
-  'schedule',
-  'bulk',
-  'conflicts',
-  'optimize',
-  'booking',
-  'analytics',
-  'history',
-  'catalog',
-]
-
-const BOOKING_KIND_LABEL: Record<StudioBookingKind, string> = {
-  live: 'Livestream',
-  production: 'Quay video',
-  livecut: 'Livecut',
-  prep: 'Chuẩn bị',
-  training: 'Đào tạo',
-  maintenance: 'Bảo trì phòng',
-  blocked: 'Khóa phòng',
-}
-
-function getTodayIctDate(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
-}
-
-function addDaysIso(isoDate: string, days: number): string {
-  const dt = new Date(`${isoDate}T12:00:00Z`)
-  dt.setUTCDate(dt.getUTCDate() + days)
-  return dt.toISOString().slice(0, 10)
+function RestrictedStudio() {
+  return <div className="studio-v40" data-testid="studio-restricted-banner">
+    <StudioPanel title="Không có quyền điều phối Studio">
+      <p>Điều phối Studio dành cho Admin và Leader có quyền quản lý ca.</p>
+      <div className="sv40-actions"><PageLink href="/calendar?tab=mine">Mở Lịch trình của tôi</PageLink><PageLink href="/">Quay lại Tổng quan</PageLink></div>
+    </StudioPanel>
+  </div>
 }
 
 export function StudioCoordinatorWorkspace() {
-  const router = useRouter()
-  const searchParams = useSearchParams()
-  const { currentUser, loading: userLoading } = useCurrentUser()
-  const { language } = useTranslation()
-  const { toast } = useToast()
-
+  const { currentUser, loading } = useCurrentUser()
+  if (loading) return <StudioLoading />
   const permission = resolveSystemPermission(currentUser)
-  const canManage = permission === 'admin' || permission === 'leader'
-  const isAdmin = permission === 'admin'
+  if (!currentUser || !hasPermission(currentUser, 'shifts.assign_staff')) return <RestrictedStudio />
+  return <StudioPlanner key={currentUser.id} actor={currentUser.id} isAdmin={permission === 'admin'} exportAllowed={hasPermission(currentUser, 'shifts.export')} />
+}
 
-  const urlTab = searchParams.get('tab') as StudioTab | null
-  const activeTab: StudioTab = urlTab && VALID_STUDIO_TABS.includes(urlTab) ? urlTab : 'overview'
+function StudioPlanner({ actor, isAdmin, exportAllowed }: { actor: string; isAdmin: boolean; exportAllowed: boolean }) {
+  const router = useRouter()
+  const params = useSearchParams()
+  const tab = tabs.find(([id]) => id === params.get('tab'))?.[0] ?? 'overview'
+  const [today] = useState(getToday)
+  const [period, setPeriod] = useState({ from: today, to: addDays(today, 6) })
+  const { from, to } = period
+  const [mode, setMode] = useState<DateMode>('week')
+  const [now, setNow] = useState(Date.now)
+  const [filters, setFilters] = useState(noFilters)
+  const [draft, setDraft] = useState<Draft>(() => new Map())
+  const [selected, setSelected] = useState<Set<string>>(() => new Set())
+  const [group, setGroup] = useState<Group>('all')
+  const [page, setPage] = useState(0)
+  const [size, setSize] = useState(25)
+  const [eventPage, setEventPage] = useState(0)
+  const [planPage, setPlanPage] = useState(0)
+  const [horizon, setHorizon] = useState(7)
+  const [strategy, setStrategy] = useState<'layout' | 'balance' | 'cost'>('layout')
+  const [scope, setScope] = useState<'missing' | 'selected' | 'all'>('missing')
+  const [closingRoom, setClosingRoom] = useState('')
+  const [unplaced, setUnplaced] = useState<{ shiftId: string; reason: string }[]>([])
+  const [modal, setModal] = useState<Modal | null>(null)
+  const [notice, setNotice] = useState('')
+  const [dateError, setDateError] = useState('')
+  const [paste, setPaste] = useState('')
+  const [importIssues, setImportIssues] = useState<string[]>([])
+  const [views, setViews] = useState<SavedView[]>([])
+  const [importBusy, setImportBusy] = useState(false)
+  const studio = useStudio(from, to, eventPage, planPage)
 
-  const [todayIso] = React.useState(getTodayIctDate)
-  const [fromDate, setFromDate] = React.useState(todayIso)
-  const [toDate, setToDate] = React.useState(() => addDaysIso(todayIso, 6))
-  const [brandFilter, setBrandFilter] = React.useState('all')
-  const [roomFilter, setRoomFilter] = React.useState('all')
-  const [statusFilter, setStatusFilter] = React.useState('all')
-  const [searchQuery, setSearchQuery] = React.useState('')
-
-  const [data, setData] = React.useState<StudioApiPayload | null>(null)
-  const [loading, setLoading] = React.useState(true)
-  const [loadError, setLoadError] = React.useState<string | null>(null)
-  const [saving, setSaving] = React.useState(false)
-
-  // Unsaved draft assignment map: shiftId -> targetStudio (null = unassign)
-  const [draftMap, setDraftMap] = React.useState<Map<string, string | null>>(() => new Map())
-  const [selectedShiftIds, setSelectedShiftIds] = React.useState<Set<string>>(() => new Set())
-  const [batchReason, setBatchReason] = React.useState('')
-  const [sameRoomTarget, setSameRoomTarget] = React.useState('')
-  const [pasteText, setPasteText] = React.useState('')
-  const [planName, setPlanName] = React.useState('')
-
-  // Heuristic optimizer state
-  const [optStrategy, setOptStrategy] = React.useState<'layout' | 'balance' | 'cost'>('layout')
-  const [optScope, setOptScope] = React.useState<'missing' | 'selected' | 'all'>('missing')
-  const [optUnplaced, setOptUnplaced] = React.useState<Array<{ shiftId: string; reason: string }>>([])
-
-  // Booking form state
-  const [editBookingId, setEditBookingId] = React.useState<string | undefined>(undefined)
-  const [editBookingVersion, setEditBookingVersion] = React.useState<number | undefined>(undefined)
-  const [bkRoomId, setBkRoomId] = React.useState('')
-  const [bkKind, setBkKind] = React.useState<StudioBookingKind>('prep')
-  const [bkTitle, setBkTitle] = React.useState('')
-  const [bkStart, setBkStart] = React.useState(() => `${todayIso}T09:00`)
-  const [bkEnd, setBkEnd] = React.useState(() => `${todayIso}T11:00`)
-  const [bkNotes, setBkNotes] = React.useState('')
-
-  // Timeline zoom, live ICT clock & drag-drop state
-  const [timelineZoom, setTimelineZoom] = React.useState<50 | 100 | 150 | 200>(100)
-  const [nowMs, setNowMs] = React.useState(() => Date.now())
-  const [dragShiftId, setDragShiftId] = React.useState<string | null>(null)
-  const [dropRoomTarget, setDropRoomTarget] = React.useState<string | null>(null)
-
-  // Pagination & file import feedback
-  const [shiftsOffset, setShiftsOffset] = React.useState(0)
-  const [eventsOffset, setEventsOffset] = React.useState(0)
-  const [importIssues, setImportIssues] = React.useState<string[]>([])
-
-  React.useEffect(() => {
-    const id = window.setInterval(() => setNowMs(Date.now()), 60_000)
-    return () => window.clearInterval(id)
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
   }, [])
 
-  // Room catalog editor state
-  const [editRoomId, setEditRoomId] = React.useState<string | undefined>(undefined)
-  const [rmName, setRmName] = React.useState('')
-  const [rmBrandId, setRmBrandId] = React.useState('__all__')
-  const [rmLocation, setRmLocation] = React.useState('')
-  const [rmLayout, setRmLayout] = React.useState('')
-  const [rmEquipment, setRmEquipment] = React.useState('')
-  const [rmOpenMin, setRmOpenMin] = React.useState('0')
-  const [rmCloseMin, setRmCloseMin] = React.useState('1440')
-  const [rmSetupMin, setRmSetupMin] = React.useState('0')
-  const [rmCleanMin, setRmCleanMin] = React.useState('0')
-  const [rmCostVnd, setRmCostVnd] = React.useState('')
-  const [rmReady, setRmReady] = React.useState(true)
+  function openTab(next: Tab) {
+    const search = new URLSearchParams(params.toString())
+    search.set('tab', next)
+    router.replace(`/resources?${search}`, { scroll: false })
+  }
 
-  // Analytics horizon
-  const [horizonDays, setHorizonDays] = React.useState<7 | 14 | 30>(7)
-
-  const loadStudio = React.useCallback(async () => {
-    if (!canManage) {
-      setLoading(false)
+  function changePeriod(start: string, end: string, nextMode: DateMode) {
+    const distance = Date.parse(ict(end)) - Date.parse(ict(start))
+    if (!Number.isFinite(distance) || distance < 0 || distance > 30 * 86_400_000) {
+      setDateError('Chọn khoảng ngày hợp lệ, tối đa 31 ngày.')
       return
     }
-    setLoading(true)
-    setLoadError(null)
+    setDateError('')
+    setPeriod({ from: start, to: end })
+    setMode(nextMode)
+    setPage(0)
+  }
+
+  function move(step: number) {
+    const span = (Date.parse(ict(to)) - Date.parse(ict(from))) / 86_400_000 + 1
+    changePeriod(addDays(from, step * span), addDays(to, step * span), mode)
+  }
+
+  function changeMode(next: DateMode) {
+    const end = next === 'day' ? from : next === 'week' ? addDays(from, 6) : to
+    changePeriod(from, end, next)
+  }
+
+  function filter(next: Filters) {
+    setFilters(next)
+    setPage(0)
+  }
+
+  function openBulk(next: Group) {
+    setGroup(next)
+    setPage(0)
+    openTab('bulk')
+  }
+
+  function openDay(date: string) {
+    changePeriod(date, date, 'day')
+    openTab('schedule')
+  }
+
+  function focusRoom(name: string) {
+    filter({ ...filters, room: name })
+    openTab('schedule')
+  }
+
+  function readViews() {
+    try { setViews(JSON.parse(window.localStorage.getItem(`ada-v40-studio-views:${actor}`) ?? '[]') as SavedView[]) }
+    catch { setViews([]) }
+    setModal({ type: 'views' })
+  }
+
+  function saveViews(next: SavedView[]) {
     try {
-      const qs = new URLSearchParams({
-        from: addDaysIso(fromDate, -1),
-        to: addDaysIso(toDate, 31),
-        shiftsLimit: '250',
-        shiftsOffset: String(shiftsOffset),
-        eventsLimit: '25',
-        eventsOffset: String(eventsOffset),
-      })
-      const res = await fetch(`/api/studio?${qs.toString()}`, { cache: 'no-store' })
-      const json = await res.json().catch(() => null)
-      if (!res.ok || !json?.ok) throw new Error(json?.error?.code || `HTTP_${res.status}`)
-      setData(json.data as StudioApiPayload)
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'STUDIO_LOAD_FAILED')
-    } finally {
-      setLoading(false)
-    }
-  }, [canManage, fromDate, toDate, shiftsOffset, eventsOffset])
-
-  React.useEffect(() => {
-    if (userLoading) return
-    const frame = requestAnimationFrame(() => { void loadStudio() })
-    return () => cancelAnimationFrame(frame)
-  }, [userLoading, loadStudio])
-
-  const setTab = (tab: StudioTab) => {
-    const next = new URLSearchParams(searchParams.toString())
-    next.set('tab', tab)
-    router.replace(`/resources?${next.toString()}`, { scroll: false })
+      window.localStorage.setItem(`ada-v40-studio-views:${actor}`, JSON.stringify(next))
+      setViews(next)
+    } catch { setNotice('Không lưu được bộ lọc trên trình duyệt này.') }
   }
 
-  async function postStudioCommand(body: { operation: string; payload: Record<string, unknown> }, okMsg: string): Promise<boolean> {
-    setSaving(true)
-    try {
-      const idempotencyKey =
-        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-          ? crypto.randomUUID()
-          : `v40-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
-      const payload =
-        body.operation === 'archive_plan'
-          ? body.payload
-          : { ...body.payload, idempotency_key: idempotencyKey }
-      const res = await fetch('/api/studio', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ operation: body.operation, payload }),
-      })
-      const json = await res.json().catch(() => null)
-      if (!res.ok || !json?.ok) throw new Error(json?.error?.code || `HTTP_${res.status}`)
-      toast({ title: okMsg })
-      await loadStudio()
-      return true
-    } catch (err) {
-      toast({
-        title: language === 'vi' ? 'Thao tác Studio thất bại' : 'Studio action failed',
-        description: err instanceof Error ? err.message : 'UNKNOWN_ERROR',
-        variant: 'destructive',
-      })
-      return false
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const rooms = React.useMemo(() => data?.rooms ?? [], [data?.rooms])
-  const bookings = React.useMemo(() => data?.bookings ?? [], [data?.bookings])
-  const shifts = React.useMemo(() => data?.shifts ?? [], [data?.shifts])
-  const brands = React.useMemo(() => data?.brands ?? [], [data?.brands])
-  const platforms = React.useMemo(() => data?.platforms ?? [], [data?.platforms])
-
-  const brandName = React.useCallback(
-    (id: string | null | undefined) => (!id ? 'Toàn hệ thống' : brands.find((b) => b.id === id)?.name ?? id),
-    [brands],
-  )
-  const platformName = (id: string) => platforms.find((p) => p.id === id)?.name ?? id
-
-  const filteredShifts = React.useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
-    return shifts.filter((s) => {
-      if (s.date < fromDate || s.date > toDate) return false
-      if (brandFilter !== 'all' && s.brand_id !== brandFilter) return false
-      if (statusFilter !== 'all' && s.status !== statusFilter) return false
-      const effRoom = draftMap.has(s.id) ? draftMap.get(s.id) : (s.studio || null)
-      if (roomFilter === '__unassigned__' && effRoom) return false
-      if (roomFilter !== 'all' && roomFilter !== '__unassigned__' && effRoom !== roomFilter) return false
-      if (q) {
-        const hay = `${s.id} ${s.title ?? ''} ${brandName(s.brand_id)} ${effRoom ?? ''}`.toLowerCase()
-        if (!hay.includes(q)) return false
+  function updateDraft(changes: { shift: StudioShiftSummary; room: string | null }[], replace = false) {
+    setDraft((current) => {
+      const next = replace ? new Map() as Draft : new Map(current)
+      for (const { shift, room } of changes) {
+        if ((shift.studio || null) === room) next.delete(shift.id)
+        else next.set(shift.id, { room, version: next.get(shift.id)?.version ?? shift.version, shift })
       }
-      return true
-    })
-  }, [shifts, fromDate, toDate, brandFilter, statusFilter, roomFilter, searchQuery, draftMap, brandName])
-
-  const windowStartIso = `${fromDate}T00:00:00+07:00`
-  const windowEndIso = `${addDaysIso(toDate, 1)}T00:00:00+07:00`
-
-  const conflicts = React.useMemo(
-    () =>
-      detectStudioConflicts(shifts, rooms, bookings, draftMap).filter((c) => {
-        const ws = Date.parse(windowStartIso)
-        const we = Date.parse(windowEndIso)
-        return c.overlapEndMs > ws && c.overlapStartMs < we
-      }),
-    [shifts, rooms, bookings, draftMap, windowStartIso, windowEndIso],
-  )
-
-  const draftValidation = React.useMemo(() => {
-    const byId = new Map(shifts.map((s) => [s.id, s]))
-    const rows: Array<{ shiftId: string; targetStudio: string | null; errors: string[] }> = []
-    for (const [shiftId, studio] of draftMap.entries()) {
-      const s = byId.get(shiftId)
-      if (!s) {
-        rows.push({ shiftId, targetStudio: studio, errors: ['Ca không tồn tại trong phạm vi.'] })
-      } else {
-        rows.push({
-          shiftId,
-          targetStudio: studio,
-          errors: validateDraftAssignment(s, studio, rooms, shifts, bookings, draftMap),
-        })
-      }
-    }
-    return rows
-  }, [draftMap, shifts, rooms, bookings])
-
-  const draftHasErrors = draftValidation.some((r) => r.errors.length > 0)
-
-  const capacityMetrics = React.useMemo(
-    () =>
-      computeStudioCapacityMetrics({
-        rooms,
-        shifts: filteredShifts,
-        bookings,
-        windowStartIso,
-        windowEndIso,
-        draftAssignments: draftMap,
-      }),
-    [rooms, filteredShifts, bookings, windowStartIso, windowEndIso, draftMap],
-  )
-
-  const horizonShifts = React.useMemo(() => {
-    const end = addDaysIso(todayIso, horizonDays - 1)
-    return shifts.filter((s) => s.date >= todayIso && s.date <= end && s.status !== 'cancelled')
-  }, [shifts, todayIso, horizonDays])
-
-  if (userLoading) {
-    return (
-      <div className="st40">
-        <p className="hint">{language === 'vi' ? 'Đang tải Trung tâm điều phối Studio…' : 'Loading Studio Coordinator…'}</p>
-      </div>
-    )
-  }
-
-  if (!canManage) {
-    return (
-      <div className="st40">
-        <section data-testid="studio-restricted-banner" className="zp border-amber-200 bg-amber-50/40">
-          <div>
-            <h3 className="flex items-center gap-2 text-base">
-              <Lock className="h-4 w-4 text-amber-700" />
-              {language === 'vi' ? 'Không có quyền điều phối Studio' : 'Studio Coordination Restricted'}
-            </h3>
-            <p>
-              {language === 'vi'
-                ? 'Điều phối Studio dành cho Admin và Leader có phạm vi quản lý ca. Thành viên xem lịch ca của mình tại Lịch / Ca của tôi.'
-                : 'Studio Coordinator is limited to Admins and Leaders. Members can view assigned studios under Calendar / My Schedule.'}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link href="/calendar?tab=mine" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-              {language === 'vi' ? 'Mở Lịch trình của tôi' : 'Open My Schedule'}
-            </Link>
-            <Link href="/" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-              {language === 'vi' ? 'Quay lại Tổng quan' : 'Return to Dashboard'}
-            </Link>
-          </div>
-        </section>
-      </div>
-    )
-  }
-
-  const assignedCount = filteredShifts.filter((s) => (draftMap.has(s.id) ? draftMap.get(s.id) : s.studio)).length
-  const unassignedCount = filteredShifts.length - assignedCount
-  const liveCount = filteredShifts.filter((s) => s.status === 'live' || s.status === 'paused').length
-  const totalAvail = capacityMetrics.reduce((a, m) => a + m.availableMinutes, 0)
-  const totalBusy = capacityMetrics.reduce((a, m) => a + m.busyMinutes, 0)
-  const overallUtil = totalAvail > 0 ? `${Math.round((totalBusy / totalAvail) * 1000) / 10}%` : '—'
-
-  const setDraftForShift = (shift: StudioShiftSummary, targetStudio: string | null) => {
-    if (!isShiftRoomEditable(shift)) {
-      toast({ title: 'Ca đã khóa, đang diễn ra hoặc đã hoàn tất/hủy — không thể đổi phòng.', variant: 'destructive' })
-      return
-    }
-    setDraftMap((prev) => {
-      const next = new Map(prev)
-      if ((targetStudio || null) === (shift.studio || null)) next.delete(shift.id)
-      else next.set(shift.id, targetStudio || null)
       return next
     })
   }
 
-  const commitDraftBatch = async () => {
-    if (draftMap.size === 0 || draftHasErrors) return
-    const byId = new Map(shifts.map((s) => [s.id, s]))
-    const assignments: Array<{ shift_id: string; studio: string | null }> = []
-    const expected_versions: Record<string, number> = {}
-    for (const [shiftId, studio] of draftMap.entries()) {
-      const s = byId.get(shiftId)
-      if (!s || typeof s.version !== 'number') {
-        toast({ title: `Thiếu version máy chủ cho ca ${shiftId}. Hãy tải lại dữ liệu.`, variant: 'destructive' })
-        return
-      }
-      assignments.push({ shift_id: shiftId, studio })
-      expected_versions[shiftId] = s.version
+  if (studio.restricted) return <RestrictedStudio />
+  if (!studio.data) {
+    return studio.error ? <div className="studio-v40">
+      <StudioPanel title="Điều phối Studio" actions={<StudioButton onClick={studio.reload}>Thử lại</StudioButton>}>
+        <p className="sv40-error" role="alert">{studio.error}</p>
+      </StudioPanel>
+    </div> : <StudioLoading />
+  }
+  const data = studio.data
+  const controlsDisabled = studio.loading || studio.saving || Boolean(studio.error)
+  const canExport = data.canExport ?? exportAllowed
+  const brandName = (id: string | null) => id ? data.brands.find((item) => item.id === id)?.name ?? id : 'Dùng chung'
+  const platformName = (id: string) => data.platforms.find((item) => item.id === id)?.name ?? id
+  const startIso = ict(from)
+  const endIso = ict(addDays(to, 1))
+  const start = Date.parse(startIso)
+  const end = Date.parse(endIso)
+  const matchesRoom = (value: string | null | undefined) => !filters.room || (filters.room === '__none__' ? !value : normalizeRoomName(value) === normalizeRoomName(filters.room))
+  const matchesQuery = (value: string) => value.toLocaleLowerCase('vi').includes(filters.query.trim().toLocaleLowerCase('vi'))
+  const roomFor = (shift: StudioShiftSummary) => draft.has(shift.id) ? draft.get(shift.id)!.room : shift.studio || null
+  const matchesShift = (shift: StudioShiftSummary) => (!filters.brand || shift.brand_id === filters.brand)
+    && (!filters.platform || shift.platform_id === filters.platform) && (!filters.status || shift.status === filters.status)
+    && (!filters.kind || filters.kind === 'live') && matchesRoom(roomFor(shift))
+    && matchesQuery([shift.id, shift.title, brandName(shift.brand_id), platformName(shift.platform_id), roomFor(shift)].join(' '))
+  const rows = data.shifts.filter((shift) => Date.parse(shift.start_at) < end && Date.parse(shift.end_at) > start && matchesShift(shift))
+  const activeRows = rows.filter((shift) => shift.status !== 'cancelled')
+  const waiting = activeRows.filter((shift) => !roomFor(shift))
+  const activeKeys = new Set(activeRows.map((shift) => `shift:${shift.id}`))
+  const rooms = data.rooms.filter((room) => (filters.room === '__none__' || matchesRoom(room.name))
+    && (!filters.brand || !room.brand_id || filters.brand === room.brand_id))
+  const roomName = (id: string) => data.rooms.find((room) => room.id === id)?.name ?? id
+  const bookings = data.bookings.filter((item) => Date.parse(item.start_at) < end && Date.parse(item.end_at) > start
+    && matchesRoom(roomName(item.room_id)) && (!filters.brand || !item.brand_id || filters.brand === item.brand_id)
+    && (!filters.kind || filters.kind === item.kind) && matchesQuery(`${item.title} ${roomName(item.room_id)} ${item.notes ?? ''}`))
+  const capacityBlocks = data.bookings.filter((item) => item.kind === 'maintenance' || item.kind === 'blocked')
+  const draftRooms = new Map([...draft].map(([id, value]) => [id, value.room]))
+  const allIntervals = computeOccupancyIntervals(data.shifts, data.rooms, data.bookings, draftRooms)
+  const visibleKeys = new Set([...activeKeys, ...bookings.map((item) => `booking:${item.id}`)])
+  const intervals = allIntervals.filter((item) => visibleKeys.has(item.key))
+  const byKey = new Map(allIntervals.map((item) => [item.key, item]))
+  const timelineRooms = [...rooms, ...[...new Set(intervals.map((item) => item.roomName))]
+    .filter((name) => !data.rooms.some((room) => normalizeRoomName(room.name) === normalizeRoomName(name)))
+    .map((name) => ({ id: `unlisted:${name}`, name, ready: false }))]
+  const allConflicts = detectStudioConflicts(data.shifts, data.rooms, data.bookings, draftRooms)
+  const overlaps = allConflicts.filter((pair) => pair.overlapStartMs < end && pair.overlapEndMs > start && (visibleKeys.has(pair.firstKey) || visibleKeys.has(pair.secondKey)))
+  const draftConflicts = new Map<string, string>()
+  for (const pair of allConflicts) {
+    draftConflicts.set(pair.firstKey, pair.secondLabel)
+    draftConflicts.set(pair.secondKey, pair.firstLabel)
+  }
+  const conflictKeys = new Set(overlaps.flatMap((pair) => [pair.firstKey, pair.secondKey]))
+  const validationBookings = data.bookings
+  const violations = activeRows.filter((shift) => isShiftRoomEditable(shift) && roomFor(shift)).flatMap((shift) => {
+    const errors = validateStudioRoomRules(shift, roomFor(shift), data.rooms)
+    return errors.length ? [{ shift, errors }] : []
+  })
+  const draftReview = [...draft].map(([id, value]) => {
+    const shift = data.shifts.find((item) => item.id === id)
+    let errors: string[]
+    if (!shift) errors = ['Ca không có trong dữ liệu hiện tại. Chọn lại kỳ của ca.']
+    else if (value.version === undefined || value.version !== shift.version) errors = ['Phiên bản ca đã thay đổi. Bỏ dòng nháp và chọn lại phòng.']
+    else if (!isShiftRoomEditable(shift)) errors = ['Ca không còn ở trạng thái cho phép phân phòng.']
+    else {
+      errors = validateStudioRoomRules(shift, value.room, data.rooms)
+      const conflict = draftConflicts.get(`shift:${id}`)
+      if (conflict) errors.push(`Trùng lịch phòng (${conflict}).`)
     }
-    const ok = await postStudioCommand(
-      {
-        operation: 'batch_assign',
-        payload: {
-          assignments,
-          expected_versions,
-          reason: batchReason.trim() || `Điều phối ${assignments.length} ca qua Studio Coordinator`,
-        },
+    return { id, ...value, errors }
+  })
+  const hasDraftErrors = draftReview.some((item) => item.errors.length)
+  const metrics = computeStudioCapacityMetrics({
+    rooms, shifts: activeRows, bookings: [...new Map([...bookings, ...capacityBlocks].map((item) => [item.id, item])).values()],
+    windowStartIso: startIso, windowEndIso: endIso, draftAssignments: draftRooms,
+  })
+  const availableMinutes = metrics.reduce((sum, item) => sum + item.availableMinutes, 0)
+  const busyMinutes = metrics.reduce((sum, item) => sum + item.busyMinutes, 0)
+  const closedCount = rooms.filter((room) => !room.ready).length
+  const recordRows = activeRows.filter((shift) => group === 'all' || (group === 'assigned' && shift.studio)
+    || (group === 'missing' && !shift.studio) || (group === 'conflict' && (conflictKeys.has(`shift:${shift.id}`) || violations.some((item) => item.shift.id === shift.id))))
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(recordRows.length / size) - 1))
+  const pageRows = recordRows.slice(currentPage * size, (currentPage + 1) * size)
+  const selectedRows = [...selected].map((id) => data.shifts.find((item) => item.id === id)).filter((item): item is StudioShiftSummary => Boolean(item && isShiftRoomEditable(item)))
+  const eligible = recordRows.filter((shift) => isShiftRoomEditable(shift))
+  const validDraft = draft.size > 0 && draft.size <= 500 && !hasDraftErrors
+  const compare = tab === 'optimize' && draft.size > 0 ? {
+    overlaps: detectStudioConflicts(data.shifts, data.rooms, data.bookings).filter((pair) => pair.overlapStartMs < end
+      && pair.overlapEndMs > start && (visibleKeys.has(pair.firstKey) || visibleKeys.has(pair.secondKey))).length,
+    minutes: computeStudioCapacityMetrics({
+      rooms, shifts: activeRows, bookings: [...new Map([...bookings, ...capacityBlocks].map((item) => [item.id, item])).values()],
+      windowStartIso: startIso, windowEndIso: endIso,
+    }).reduce((sum, item) => sum + item.busyMinutes, 0),
+  } : null
+
+  const close = () => setModal(null)
+  const open = (next: Modal) => { setNotice(''); setModal(next) }
+  const openShift = (item: StudioShiftSummary) => open({ type: 'shift', item })
+  const openItem = (item: Occupancy) => {
+    if (item.shift) openShift(item.shift)
+    if (item.booking) open({ type: 'bookingDetail', item: item.booking })
+  }
+  const assign = (id: string, room: string | null) => {
+    if (controlsDisabled) return
+    const shift = data.shifts.find((item) => item.id === id)
+    if (!shift || !isShiftRoomEditable(shift)) return
+    updateDraft([{ shift, room }])
+  }
+  const setSelectedId = (id: string, value: boolean) => setSelected((current) => {
+    const next = new Set(current)
+    if (value) next.add(id)
+    else next.delete(id)
+    return next
+  })
+
+  async function execute(command: StudioCommand, message: string) {
+    if (!controlsDisabled && await studio.run(command, message)) { close(); return true }
+    return false
+  }
+
+  async function commit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    const reason = String(fields.get('reason') ?? '').trim()
+    if (!validDraft || !fields.has('confirm')) return
+    if (reason.length < 4) { setNotice('Nhập ít nhất 4 ký tự cho lý do thay đổi.'); return }
+    if (await execute({
+      operation: 'batch_assign',
+      payload: {
+        assignments: draftReview.map((item) => ({ shift_id: item.id, studio: item.room })),
+        expected_versions: Object.fromEntries(draftReview.map((item) => [item.id, item.version!])),
+        reason,
       },
-      `Đã lưu phân bổ ${assignments.length} ca thành công.`,
-    )
-    if (ok) {
-      setDraftMap(new Map())
-      setBatchReason('')
-      setSelectedShiftIds(new Set())
+    }, `Đã lưu phân bổ ${draft.size} ca.`)) {
+      setDraft(new Map())
+      setSelected(new Set())
     }
   }
 
-  const downloadBulkTemplateCsv = () => {
-    const header = 'shift_id,studio,date,brand,status\n'
-    const lines = filteredShifts.map((s) => `${s.id},${s.studio ?? ''},${s.date},"${brandName(s.brand_id)}",${s.status}`).join('\n')
-    const blob = new Blob([header + lines], { type: 'text/csv;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `studio-allocation-${fromDate}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
+  function suggest() {
+    const occurrences = new Set([
+      ...conflictKeys, ...violations.map(({ shift }) => `shift:${shift.id}`),
+    ])
+    const targets = activeRows.filter((shift) => scope === 'all' || (scope === 'selected' && selected.has(shift.id))
+      || (scope === 'missing' && (!roomFor(shift) || occurrences.has(`shift:${shift.id}`) || (closingRoom && roomFor(shift) === closingRoom))))
+    const result = suggestStudioAllocations({
+      shifts: targets, strategy, onlyMissingOrConflicted: false,
+      rooms: data.rooms, candidateRoomNames: new Set(data.rooms.filter((room) => room.name !== closingRoom).map((room) => room.name)),
+      allShifts: data.shifts, bookings: validationBookings, existingDraft: draftRooms,
+    })
+    updateDraft(targets.flatMap((shift) => result.proposed.has(shift.id) ? [{ shift, room: result.proposed.get(shift.id)! }] : []))
+    setUnplaced(result.unplacedReasons)
+    setNotice(targets.length ? `Đề xuất cho ${result.proposed.size} ca · ${result.unplacedReasons.length} ca chưa có phương án.` : 'Không có ca phù hợp với phạm vi đã chọn.')
   }
 
-  const downloadBulkTemplateXlsx = () => {
-    const rows = filteredShifts.map((s) => ({
-      shift_id: s.id,
-      studio: draftMap.has(s.id) ? (draftMap.get(s.id) ?? '') : (s.studio ?? ''),
-      date: s.date,
-      time: `${s.start_time.slice(0, 5)}-${s.end_time.slice(0, 5)}`,
-      brand: brandName(s.brand_id),
-      platform: platformName(s.platform_id),
-      status: s.status,
-    }))
-    const ws = XLSX.utils.json_to_sheet(rows)
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, ws, 'StudioAllocation')
-    XLSX.writeFile(wb, `studio-allocation-${fromDate}.xlsx`)
-  }
-
-  const handleImportStudioFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
+  async function importRows(read: () => Promise<unknown[][]>) {
+    setImportBusy(true)
     try {
-      const buf = await file.arrayBuffer()
-      const wb = XLSX.read(buf, { type: 'array' })
-      const sheetName = wb.SheetNames[0]
-      if (!sheetName) return
-      const aoa = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[sheetName], { header: 1 })
-      const tuples = aoa.map((r): [unknown, unknown] => [r?.[0] ?? '', r?.[1] ?? ''])
-      const parsed = parseStudioImportRows(tuples, shifts)
-      const issues = parsed.filter((p) => p.error).map((p) => `Dòng ${p.rowNumber}: ${p.error} (${p.shiftId || 'trống'})`)
+      const { changes, issues } = prepareStudioImport(await read(), data.shifts, selectedRows, data.rooms)
       setImportIssues(issues)
-      const byId = new Map(shifts.map((s) => [s.id, s]))
-      let staged = 0
-      for (const row of parsed) {
-        if (row.error) continue
-        const s = byId.get(row.shiftId)
-        if (s && isShiftRoomEditable(s)) {
-          setDraftForShift(s, row.studio)
-          staged++
-        } else if (s) {
-          issues.push(`Dòng ${row.rowNumber}: Ca ${s.id} đã khóa/live/hoàn tất.`)
-        }
-      }
-      setImportIssues([...issues])
-      toast({
-        title: staged > 0 ? `Đã nạp ${staged} ca vào bản nháp (chưa ghi DB).` : 'Không có dòng hợp lệ được nạp.',
-        variant: issues.length > 0 ? 'destructive' : 'default',
+      if (changes.length) updateDraft(changes)
+      setNotice(changes.length ? `Đã đưa ${changes.length} ca hợp lệ vào bản nháp.` : 'Chưa có dòng hợp lệ được nạp.')
+      return changes.length > 0 && !issues.length
+    } catch (error) {
+      setImportIssues([error instanceof Error ? error.message : 'Không đọc được dữ liệu.'])
+      return false
+    } finally { setImportBusy(false) }
+  }
+
+  async function download(csv: boolean, template = false) {
+    try {
+      const schedule = [
+        ['shift_id', 'studio', 'Ngày', 'Thương hiệu', 'Nền tảng', 'Bắt đầu', 'Kết thúc', 'Trạng thái'],
+        ...rows.map((shift) => [shift.id, roomFor(shift), shift.date, brandName(shift.brand_id), platformName(shift.platform_id), shift.start_time, shift.end_time, statusLabels[shift.status] ?? shift.status]),
+      ]
+      await exportStudioFile({
+        'Lịch ca': schedule,
+        ...(!template ? {
+          'Công suất': [['Studio', 'Ca', 'Giờ chiếm', 'Giờ khả dụng', 'Sử dụng %'], ...metrics.map((item) => [item.roomName, item.shiftCount, item.busyMinutes / 60, item.availableMinutes / 60, item.utilizationPct])],
+          'Xung đột': [['Studio', 'Từ ICT', 'Đến ICT', 'Lịch A', 'Lịch B'], ...overlaps.map((item) => [item.roomName, localInput(new Date(item.overlapStartMs).toISOString()), localInput(new Date(item.overlapEndMs).toISOString()), item.firstLabel, item.secondLabel])],
+        } : {}),
+      }, `studio-${template ? 'phan-bo' : 'lich'}-${from}`, csv)
+    } catch { setNotice('Không xuất được tệp Studio. Vui lòng thử lại.') }
+  }
+
+  const reviewButton = (id?: string) => <StudioButton className="pri" data-testid={id} disabled={!draft.size || controlsDisabled} onClick={() => open({ type: 'review' })}>Kiểm tra & áp dụng ({draft.size})</StudioButton>
+  const shiftLink = (shift: StudioShiftSummary) => <StudioButton className="link" onClick={() => openShift(shift)}>{shift.title || brandName(shift.brand_id)}</StudioButton>
+  const roomSelect = (shift: StudioShiftSummary) => {
+    const name = roomFor(shift)
+    return <select aria-label={`Chọn phòng cho ca ${shift.id}`} value={name ?? ''} disabled={controlsDisabled} onChange={(event) => assign(shift.id, event.target.value || null)}>
+      <option value="">Chưa phân phòng</option>
+      {name && !data.rooms.some((room) => room.name === name) && <option value={name}>{name}</option>}
+      {data.rooms.map((room) => <option key={room.id} value={room.name} disabled={!room.ready || Boolean(room.brand_id && room.brand_id !== shift.brand_id)}>{room.name}</option>)}
+    </select>
+  }
+  const conflictTable = <StudioTable label="Xung đột trong kỳ" columns={['Studio', 'Khoảng trùng ICT', 'Lịch A', 'Lịch B', 'Thời lượng', 'Xử lý']}
+    rows={overlaps.map((item) => {
+      const keys = [item.firstKey, item.secondKey]
+      const links = keys.map((key, i) => {
+        const interval = byKey.get(key)
+        const label = i === 0 ? item.firstLabel : item.secondLabel
+        return interval ? <StudioButton className="link" onClick={() => openItem(interval)}>{label}</StudioButton> : label
       })
-    } catch {
-      toast({ title: 'Không đọc được tệp CSV/XLSX.', variant: 'destructive' })
-    }
-  }
+      return { id: `${item.firstKey}/${item.secondKey}`, cells: [
+        <StudioButton key="room" className="link" onClick={() => focusRoom(item.roomName)}>{item.roomName}</StudioButton>,
+        `${localInput(new Date(item.overlapStartMs).toISOString()).replace('T', ' ')} – ${localInput(new Date(item.overlapEndMs).toISOString()).replace('T', ' ')}`,
+        ...links, <StudioChip key="duration" tone="danger">{Math.ceil((item.overlapEndMs - item.overlapStartMs) / 60_000)} phút</StudioChip>,
+        <div key="actions" className="sv40-actions">{keys.map((key) => {
+          const shift = byKey.get(key)?.shift
+          return shift && isShiftRoomEditable(shift) ? <StudioButton key={key} onClick={() => openShift(shift)}>Đổi phòng · {shift.id}</StudioButton> : null
+        })}</div>,
+      ] }
+    })} />
+  const timeline = (compact: boolean) => <StudioTimeline {...{ from, to, now, intervals, conflictKeys, waiting, compact }}
+    rooms={timelineRooms} dateMode={mode} onMode={changeMode} onDetail={openItem} onShift={openShift} onAssign={assign} onBulk={() => openBulk('missing')} review={reviewButton()} />
+  const savedPlans = <StudioPanel title="Phương án đã lưu">
+    <StudioTable label="Phương án đã lưu" columns={['Tên', 'Tạo lúc ICT', 'Số ca', 'Thao tác']}
+      rows={data.plans.map((item) => ({ id: item.id, cells: [item.name, localInput(item.created_at).replace('T', ' '), item.assignments.length,
+        <div key="actions" className="sv40-actions"><StudioButton onClick={() => open({ type: 'loadPlan', item })}>Mở</StudioButton>
+          {(isAdmin || !item.created_by || item.created_by === actor) && <StudioButton disabled={controlsDisabled} onClick={() => open({ type: 'archivePlan', item })}>Lưu trữ</StudioButton>}
+        </div>,
+      ] }))} />
+    <div className="sv40-pager"><StudioButton disabled={!planPage || studio.loading} onClick={() => setPlanPage(planPage - 1)}>Trang trước</StudioButton>
+      <StudioButton disabled={!data.pagination?.plans?.hasMore || studio.loading} onClick={() => setPlanPage(planPage + 1)}>Trang sau</StudioButton></div>
+  </StudioPanel>
+  const filterOptions = [
+    ['brand', 'Thương hiệu', data.brands.map((item) => [item.id, item.name])],
+    ['room', 'Studio', [['__none__', 'Chưa có phòng'], ...data.rooms.map((item) => [item.name, item.name]), ...timelineRooms.filter((room) => room.id.startsWith('unlisted:')).map((room) => [room.name, room.name])]],
+    ['platform', 'Nền tảng', data.platforms.map((item) => [item.id, item.name])],
+    ['status', 'Trạng thái ca', Object.entries(statusLabels)],
+    ['kind', 'Hoạt động', Object.entries(bookingLabels)],
+  ] as const
+  const filterLabels = filterOptions.flatMap(([key, label, options]) => filters[key] ? [`${label}: ${options.find(([value]) => value === filters[key])?.[1] ?? filters[key]}`] : [])
+  if (filters.query) filterLabels.push(`Tìm: ${filters.query}`)
 
-  const handleDropOnRoom = (targetStudio: string | null) => {
-    if (!dragShiftId) return
-    const draggedShift = shifts.find((s) => s.id === dragShiftId)
-    setDragShiftId(null)
-    setDropRoomTarget(null)
-    if (draggedShift) setDraftForShift(draggedShift, targetStudio)
-  }
-
-  const occItems = computeOccupancyIntervals(filteredShifts, rooms, bookings, draftMap)
-  const timelineWindowStartMs = Date.parse(windowStartIso)
-  const timelineWindowEndMs = Date.parse(windowEndIso)
-  const timelineSpanMs = Math.max(1, timelineWindowEndMs - timelineWindowStartMs)
-  const nowIndicatorPct =
-    nowMs >= timelineWindowStartMs && nowMs <= timelineWindowEndMs
-      ? ((nowMs - timelineWindowStartMs) / timelineSpanMs) * 100
-      : null
-  const conflictKeys = new Set(conflicts.flatMap((c) => [c.firstKey, c.secondKey]))
-  const timelineDayCount = Math.max(
-    1,
-    Math.round((Date.parse(`${toDate}T00:00:00Z`) - Date.parse(`${fromDate}T00:00:00Z`)) / 86_400_000) + 1,
-  )
-  const timelineTrackPx = Math.round(timelineDayCount * 760 * (timelineZoom / 100))
-
-  return (
-    <div className="z long-exempt12" data-testid="studio-coordinator-workspace">
-      <div className="zhead">
-        <div className="flex items-center gap-2 flex-wrap">
-          <h1>{language === 'vi' ? 'Điều phối Studio' : 'Studio Coordinator'}</h1>
-          {loading && <span className="st40-chip">Đang đồng bộ…</span>}
-          {draftMap.size > 0 && (
-            <span data-testid="studio-draft-badge" className={draftHasErrors ? 'st40-chip danger' : 'st40-chip blue'}>
-              {draftMap.size} thay đổi nháp {draftHasErrors ? '(có lỗi)' : ''}
-            </span>
-          )}
-        </div>
-        <div className="zactions">
-          {draftMap.size > 0 && (
-            <>
-              <button type="button" className="zb" onClick={() => setDraftMap(new Map())}>
-                Hủy nháp ({draftMap.size})
-              </button>
-              <button
-                type="button"
-                className="zb pri"
-                data-testid="studio-commit-batch-btn"
-                disabled={saving || draftHasErrors}
-                onClick={() => void commitDraftBatch()}
-              >
-                <CheckCircle2 aria-hidden="true" />
-                Áp dụng lô ({draftMap.size})
-              </button>
-            </>
-          )}
-          <Link href="/calendar" className="zb">{language === 'vi' ? 'Lịch ca' : 'Calendar'}</Link>
-          <button type="button" className="zb pri" onClick={() => setTab('booking')}>
-            <Plus aria-hidden="true" /> {language === 'vi' ? 'Đặt phòng' : 'Book room'}
-          </button>
-        </div>
+  return <div className="studio-v40" data-testid="studio-coordinator-workspace" aria-busy={studio.loading}>
+    <div className="sv40-heading"><h1>Điều phối Studio</h1><div className="sv40-actions">
+      <PageLink href="/calendar">Lịch ca</PageLink><StudioButton className="pri" disabled={controlsDisabled} onClick={() => open({ type: 'bookingEdit' })}>+ Đặt phòng</StudioButton>
+    </div></div>
+    <nav className="sv40-tabs" aria-label="Điều phối Studio">{tabs.map(([key, label]) => <StudioButton key={key} className={tab === key ? 'on' : ''}
+      aria-current={tab === key ? 'page' : undefined} data-testid={`studio-tab-${key}`} onClick={() => openTab(key)}>{label}</StudioButton>)}</nav>
+    <div className="sv40-tools">
+      <div className="sv40-actions">
+        <StudioButton aria-label="Kỳ trước" onClick={() => move(-1)}>‹</StudioButton><StudioButton onClick={() => openDay(getToday())}>Hôm nay</StudioButton>
+        <StudioButton aria-label="Kỳ sau" onClick={() => move(1)}>›</StudioButton>
+        <input aria-label="Từ ngày" type="date" value={from} onChange={(e) => changePeriod(e.target.value, e.target.value > to ? e.target.value : to, 'range')} />
+        <span>–</span><input aria-label="Đến ngày" type="date" value={to} onChange={(e) => changePeriod(from, e.target.value, 'range')} />
+        <StudioButton onClick={() => open({ type: 'filter' })}>Bộ lọc{filterLabels.length ? ` (${filterLabels.length})` : ''}</StudioButton><StudioButton onClick={readViews}>Chế độ đã lưu</StudioButton>
       </div>
-
-      <div className="r36-workspace">
-        <div className="st40">
-          {loadError && (
-            <section className="st40-panel" style={{ borderColor: '#fecaca', background: '#fef2f2' }}>
-              <div className="flex items-center justify-between gap-2 text-sm text-red-800">
-                <span>Không tải được dữ liệu Studio: {loadError}</span>
-                <button type="button" className="zb" onClick={() => void loadStudio()}>Thử lại</button>
-              </div>
-            </section>
-          )}
-
-          <Tabs value={activeTab} onValueChange={(v) => setTab(v as StudioTab)} className="space-y-3">
-            <nav className="st40-tabs" aria-label="Điều hướng Studio">
-              {([
-                ['overview', 'Tổng quan'],
-                ['schedule', 'Lịch phòng'],
-                ['bulk', 'Phân bổ hàng loạt'],
-                ['conflicts', `Xung đột${conflicts.length ? ` (${conflicts.length})` : ''}`],
-                ['optimize', 'Tối ưu phân bổ'],
-                ['booking', `Đặt phòng${bookings.length ? ` (${bookings.length})` : ''}`],
-                ['analytics', 'Phân tích công suất'],
-                ['history', 'Lịch sử'],
-                ['catalog', `Danh mục & cấu hình (${rooms.length})`],
-              ] as const).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  data-testid={`studio-tab-${id}`}
-                  className={activeTab === id ? 'zb on' : 'zb'}
-                  aria-current={activeTab === id ? 'page' : undefined}
-                  onClick={() => setTab(id)}
-                >
-                  {label}
-                </button>
-              ))}
-              <TabsList className="hidden" aria-hidden="true">
-                {VALID_STUDIO_TABS.map(id => <TabsTrigger key={id} value={id}>{id}</TabsTrigger>)}
-              </TabsList>
-            </nav>
-
-            <div className="st40-tools">
-              <div className="zl">
-                <button type="button" className="zb" onClick={() => { setFromDate(addDaysIso(fromDate, -7)); setToDate(addDaysIso(toDate, -7)) }} aria-label="Tuần trước">‹</button>
-                <button type="button" className="zb" onClick={() => { setFromDate(todayIso); setToDate(addDaysIso(todayIso, 6)) }}>Hôm nay</button>
-                <button type="button" className="zb" onClick={() => { setFromDate(addDaysIso(fromDate, 7)); setToDate(addDaysIso(toDate, 7)) }} aria-label="Tuần sau">›</button>
-                <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} aria-label="Từ ngày" />
-                <span>–</span>
-                <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} aria-label="Đến ngày" />
-                <select value={brandFilter} onChange={(e) => setBrandFilter(e.target.value)} aria-label="Thương hiệu">
-                  <option value="all">Tất cả Brand</option>
-                  {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                </select>
-                <select value={roomFilter} onChange={(e) => setRoomFilter(e.target.value)} aria-label="Phòng">
-                  <option value="all">Tất cả phòng</option>
-                  <option value="__unassigned__">Chưa phân phòng</option>
-                  {rooms.map((r) => <option key={r.id} value={r.name}>{r.name}</option>)}
-                </select>
-                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Trạng thái">
-                  <option value="all">Mọi trạng thái</option>
-                  <option value="scheduled">Đã lên lịch</option>
-                  <option value="preparing">Chuẩn bị</option>
-                  <option value="live">Đang live</option>
-                  <option value="completed">Hoàn thành</option>
-                </select>
-                <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Tìm ca, brand, phòng…" />
-              </div>
-              <div className="zl">
-                <button type="button" className="zb" onClick={() => void loadStudio()}>Làm mới</button>
-              </div>
-            </div>
-
-            {/* 1. OVERVIEW TAB */}
-            <TabsContent value="overview" className="space-y-3">
-              <div className="st40-kpis">
-                <button type="button" className="st40-kpi" onClick={() => setTab('schedule')}>
-                  <span>Ca theo lịch</span>
-                  <strong>{filteredShifts.length}</strong>
-                  <small>{rooms.length} phòng trong phạm vi</small>
-                </button>
-                <button type="button" className="st40-kpi green" onClick={() => setTab('schedule')}>
-                  <span>Đã phân phòng</span>
-                  <strong>{assignedCount}</strong>
-                  <small>Ca có studio</small>
-                </button>
-                <button type="button" className="st40-kpi amber" onClick={() => setTab('bulk')}>
-                  <span>Chưa có phòng</span>
-                  <strong>{unassignedCount}</strong>
-                  <small>Cần phân bổ</small>
-                </button>
-                <button type="button" className="st40-kpi red" onClick={() => setTab('conflicts')}>
-                  <span>Cặp xung đột</span>
-                  <strong>{conflicts.length}</strong>
-                  <small>Kể cả đặt chỗ và setup</small>
-                </button>
-                <button type="button" className="st40-kpi blue" onClick={() => setTab('analytics')}>
-                  <span>Công suất dùng</span>
-                  <strong>{overallUtil}</strong>
-                  <small>Trong kỳ đang lọc</small>
-                </button>
-                <button type="button" className="st40-kpi" onClick={() => setTab('schedule')}>
-                  <span>Đang live</span>
-                  <strong>{liveCount}</strong>
-                  <small>Phiên đang phát sóng</small>
-                </button>
-              </div>
-
-              <div className="st40-overview-grid">
-                <section className="st40-panel">
-                  <div className="zl justify-between" style={{ marginBottom: 8 }}>
-                    <h3>Công suất từng phòng</h3>
-                    <button type="button" className="zb" onClick={() => setTab('analytics')}>Xem phân tích</button>
-                  </div>
-                  <div className="ztable">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Studio</th>
-                          <th>Số ca</th>
-                          <th>Giờ chiếm</th>
-                          <th>Khả dụng</th>
-                          <th>Sử dụng</th>
-                          <th>Trùng</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {capacityMetrics.length > 0 ? capacityMetrics.map((m) => (
-                          <tr key={m.roomId} onClick={() => { setRoomFilter(m.roomName); setTab('schedule') }}>
-                            <td><span className="zb link">{m.roomName}</span></td>
-                            <td className="tnum">{m.shiftCount}</td>
-                            <td className="tnum">{Math.round(m.busyMinutes / 60 * 10) / 10} h</td>
-                            <td className="tnum">{Math.round(m.availableMinutes / 60 * 10) / 10} h</td>
-                            <td className="tnum">
-                              <div className="flex items-center gap-2">
-                                <div className="oc-meter" style={{ width: 64 }}><span className="green" style={{ width: `${Math.min(100, m.utilizationPct ?? 0)}%` }} /></div>
-                                <span>{m.utilizationPct != null ? `${m.utilizationPct}%` : '—'}</span>
-                              </div>
-                            </td>
-                            <td className="tnum">
-                              {m.conflictCount > 0 ? <span className="zt red">{m.conflictCount}</span> : '0'}
-                            </td>
-                          </tr>
-                        )) : (
-                          <tr><td colSpan={6} className="zempty">Chưa có phòng trong danh mục. Mở tab Danh mục để thêm.</td></tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-
-                <section className="st40-panel">
-                  <div className="zl justify-between" style={{ marginBottom: 8 }}>
-                    <h3>Cần xử lý</h3>
-                    <button type="button" className="zb pri" onClick={() => setTab('optimize')}>Tự phân phòng</button>
-                  </div>
-                  <div className="grid gap-1.5">
-                    <button type="button" className="zb justify-start" onClick={() => setTab('bulk')}>
-                      <span className={unassignedCount > 0 ? 'zt amber' : 'zt'}>{unassignedCount}</span>
-                      <span>Ca chưa phân phòng</span>
-                    </button>
-                    <button type="button" className="zb justify-start" onClick={() => setTab('conflicts')}>
-                      <span className={conflicts.length > 0 ? 'zt red' : 'zt'}>{conflicts.length}</span>
-                      <span>Xung đột lịch</span>
-                    </button>
-                    <button type="button" className="zb justify-start" onClick={() => setTab('catalog')}>
-                      <span className="zt">{rooms.filter(r => !r.ready).length}</span>
-                      <span>Phòng ngưng sử dụng</span>
-                    </button>
-                    <button type="button" className="zb justify-start" onClick={() => setTab('bulk')}>
-                      <span className={draftMap.size > 0 ? 'zt blue' : 'zt'}>{draftMap.size}</span>
-                      <span>Điều chỉnh chưa lưu</span>
-                    </button>
-                    <p className="zn" style={{ marginTop: 6 }}>Tất cả lịch lấy từ cùng dữ liệu ca trực và đặt phòng; không tạo bản sao ca.</p>
-                  </div>
-                </section>
-              </div>
-
-              <section className="st40-panel">
-                <div className="zl justify-between" style={{ marginBottom: 8 }}>
-                  <h3>Timeline theo phòng</h3>
-                  <div className="zl">
-                    <span className="zt">Lịch</span>
-                    <span className="zt red">Đang live</span>
-                    <span className="zt green">Hoàn thành</span>
-                    <span className="zt amber">Đặt chỗ</span>
-                    <button type="button" className="zb" onClick={() => setTab('schedule')}>Mở lịch đầy đủ</button>
-                  </div>
-                </div>
-                <div className="ztable">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th style={{ width: 150 }}>Studio</th>
-                        <th>Lịch chiếm dụng trong kỳ ({fromDate} – {toDate})</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rooms.length > 0 ? rooms.map(r => {
-                        const roomOcc = occItems
-                          .filter((o) => normalizeRoomName(o.roomName) === normalizeRoomName(r.name))
-                          .sort((a, b) => a.startMs - b.startMs)
-                        return (
-                          <tr key={r.id} onClick={() => setTab('schedule')}>
-                            <td>
-                              <b>{r.name}</b>
-                              <div className="zn" style={{ margin: 0 }}>{roomOcc.length} lịch · {r.ready ? 'Khả dụng' : 'Tạm ngưng'}</div>
-                            </td>
-                            <td>
-                              <div className="flex flex-wrap gap-1.5 py-1">
-                                {roomOcc.length > 0 ? roomOcc.slice(0, 6).map(item => (
-                                  <span key={item.key} className={`zt ${conflictKeys.has(item.key) ? 'red' : item.shift?.status === 'completed' ? 'green' : item.shift?.status === 'live' ? 'red' : ''}`}>
-                                    {item.label}
-                                  </span>
-                                )) : <span className="zn" style={{ margin: 0 }}>Trống trong kỳ chọn</span>}
-                              </div>
-                            </td>
-                          </tr>
-                        )
-                      }) : (
-                        <tr><td colSpan={2} className="zempty">Chưa có phòng Studio</td></tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            </TabsContent>
-
-        {/* 2. SCHEDULE TIMELINE TAB */}
-        <TabsContent value="schedule" className="space-y-4">
-          <section className="zp">
-            <div className="flex flex-row flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="flex items-center gap-2 text-base">
-                  <CalendarClock className="h-4 w-4 text-blue-600" />
-                  Lịch chiếm dụng theo phòng (giờ ICT)
-                </h3>
-                <p>
-                  Hiển thị ca trực + đặt chỗ độc lập + bảo trì/khóa phòng, vạch giờ hiện tại ICT và kéo thả đổi phòng vào hàng nháp.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5" data-testid="studio-timeline-zoom-controls">
-                {([50, 100, 150, 200] as const).map((z) => (
-                  <Button
-                    key={z}
-                    size="sm"
-                    variant={timelineZoom === z ? 'default' : 'outline'}
-                    onClick={() => setTimelineZoom(z)}
-                    data-testid={`studio-timeline-zoom-${z}`}
-                  >
-                    {z}%
-                  </Button>
-                ))}
-              </div>
-            </div>
-            <div className="space-y-3 overflow-x-auto">
-              <div
-                onDragOver={(e) => { e.preventDefault(); setDropRoomTarget('__unassign__') }}
-                onDragLeave={() => setDropRoomTarget(null)}
-                onDrop={() => handleDropOnRoom(null)}
-                data-testid="studio-timeline-unassign-drop"
-                className={cn(
-                  'rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground transition-colors',
-                  dropRoomTarget === '__unassign__' ? 'border-amber-500 bg-amber-50 text-amber-900' : 'border-slate-300 bg-slate-50/50',
-                )}
-              >
-                Kéo ca có thể chỉnh từ timeline vào đây để đưa thao tác bỏ gán phòng vào bản nháp (hoặc chọn trực tiếp ở từng thẻ ca).
-              </div>
-
-              <div className="min-w-0 overflow-x-auto rounded-md border bg-white p-2">
-                <div style={{ minWidth: `${Math.max(760, timelineTrackPx)}px` }} className="relative space-y-3">
-                  {nowIndicatorPct !== null && (
-                    <div
-                      data-testid="studio-timeline-now-line"
-                      className="pointer-events-none absolute top-0 bottom-0 z-10 w-0.5 bg-red-600/80"
-                      style={{ left: `${Math.max(0, Math.min(100, nowIndicatorPct))}%` }}
-                      title={`Giờ hiện tại ICT: ${new Date(nowMs).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`}
-                    >
-                      <span className=" -translate-x-1/2 rounded bg-red-600 px-1 py-0.5 text-[10px] font-semibold text-white">
-                        ICT
-                      </span>
-                    </div>
-                  )}
-                  {rooms.map((r) => {
-                    const roomOcc = occItems
-                      .filter((o) => normalizeRoomName(o.roomName) === normalizeRoomName(r.name))
-                      .sort((a, b) => a.startMs - b.startMs)
-                    return (
-                      <div
-                        key={r.id}
-                        onDragOver={(e) => { e.preventDefault(); setDropRoomTarget(r.name) }}
-                        onDragLeave={() => setDropRoomTarget(null)}
-                        onDrop={() => handleDropOnRoom(r.name)}
-                        data-testid={`studio-timeline-lane-${r.id}`}
-                        className={cn(
-                          'rounded-md border p-3 transition-colors',
-                          dropRoomTarget === r.name ? 'border-blue-500 bg-blue-50/30' : '',
-                        )}
-                      >
-                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-sm">{r.name}</span>
-                            <Badge variant={r.ready ? 'outline' : 'destructive'}>{r.ready ? 'Sẵn sàng' : 'Tạm ngưng'}</Badge>
-                            <span className="text-xs text-muted-foreground">
-                              {formatClockMinute(r.open_minute)}–{formatClockMinute(r.close_minute)} · setup {r.setup_minutes}p · dọn {r.clean_minutes}p
-                            </span>
-                          </div>
-                          <span className="text-xs text-muted-foreground">{roomOcc.length} lượt chiếm dụng</span>
-                        </div>
-                        <div className="relative min-h-[56px] rounded border border-slate-100 bg-slate-50/60 p-1.5">
-                          <div className="relative h-14 w-full">
-                            {roomOcc.map((item) => {
-                              const clampedA = Math.max(timelineWindowStartMs, item.startMs)
-                              const clampedB = Math.min(timelineWindowEndMs, item.endMs)
-                              const leftPct = ((clampedA - timelineWindowStartMs) / timelineSpanMs) * 100
-                              const widthPct = Math.max(8, ((clampedB - clampedA) / timelineSpanMs) * 100)
-                              const isBad = conflictKeys.has(item.key)
-                              const editable = Boolean(item.shift && isShiftRoomEditable(item.shift))
-                              const timeLabel = `${new Date(item.startMs).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' })}–${new Date(item.endMs).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' })}`
-                              return (
-                                <div
-                                  key={item.key}
-                                  draggable={editable}
-                                  onDragStart={() => { if (item.shift && editable) setDragShiftId(item.shift.id) }}
-                                  onDragEnd={() => { setDragShiftId(null); setDropRoomTarget(null) }}
-                                  style={{ left: `${Math.max(0, Math.min(92, leftPct))}%`, width: `${Math.min(100 - leftPct, widthPct)}%` }}
-                                  className={cn(
-                                    'absolute top-1 bottom-1 flex items-center justify-between gap-1 overflow-hidden rounded border px-2 py-1 text-[11px]',
-                                    isBad
-                                      ? 'border-red-400 bg-red-100 text-red-950'
-                                      : item.kind === 'shift'
-                                        ? 'border-blue-300 bg-blue-50 text-blue-950'
-                                        : item.kind === 'maintenance' || item.kind === 'blocked'
-                                          ? 'border-amber-300 bg-amber-50 text-amber-950'
-                                          : 'border-slate-300 bg-white text-slate-900',
-                                    editable ? 'cursor-grab' : '',
-                                  )}
-                                  title={`${item.label} · ${timeLabel}`}
-                                >
-                                  <div className="min-w-0 truncate">
-                                    <div className="flex items-center gap-1 font-medium truncate">
-                                      {editable && <GripVertical className="h-3 w-3 shrink-0 opacity-60" />}
-                                      <span className="truncate">{item.label}</span>
-                                    </div>
-                                    <div className="truncate text-[10px] opacity-80">{timeLabel}</div>
-                                  </div>
-                                  {item.shift && editable && (
-                                    <select
-                                      aria-label={`Đổi phòng cho ${item.label}`}
-                                      className="h-6 shrink-0 rounded border bg-white px-1 text-[10px]"
-                                      value={draftMap.has(item.shift.id) ? (draftMap.get(item.shift.id) ?? '') : (item.shift.studio ?? '')}
-                                      onChange={(e) => setDraftForShift(item.shift!, e.target.value || null)}
-                                    >
-                                      <option value="">Bỏ phòng</option>
-                                      {rooms.filter((x) => x.ready).map((x) => <option key={x.id} value={x.name}>{x.name}</option>)}
-                                    </select>
-                                  )}
-                                </div>
-                              )
-                            })}
-                            {roomOcc.length === 0 && (
-                              <span className="flex h-full items-center px-2 text-xs text-muted-foreground">Trống trong kỳ chọn</span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            </div>
-          </section>
-        </TabsContent>
-
-        {/* 3. BULK ALLOCATION TAB */}
-        <TabsContent value="bulk" className="space-y-4">
-          <section className="zp">
-            <div>
-              <h3 className="text-base">Phân bổ phòng hàng loạt &amp; Phương án nháp</h3>
-              <p>
-                Chỉnh phòng từng dòng, gán cùng phòng, hoán đổi 2 ca, dán bảng 2 cột từ Sheet hoặc lưu phương án nháp vào cơ sở dữ liệu.
-              </p>
-            </div>
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <Select value={sameRoomTarget || '__pick__'} onValueChange={(v) => setSameRoomTarget(v === '__pick__' ? '' : v)}>
-                  <SelectTrigger className="w-44"><SelectValue placeholder="Chọn phòng gán…" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__pick__">Chọn phòng…</SelectItem>
-                    {rooms.filter((r) => r.ready).map((r) => <SelectItem key={r.id} value={r.name}>{r.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={!sameRoomTarget || selectedShiftIds.size === 0}
-                  onClick={() => {
-                    for (const s of filteredShifts) {
-                      if (selectedShiftIds.has(s.id)) setDraftForShift(s, sameRoomTarget)
-                    }
-                  }}
-                >
-                  Gán cùng phòng ({selectedShiftIds.size})
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={selectedShiftIds.size !== 2}
-                  onClick={() => {
-                    const [idA, idB] = [...selectedShiftIds]
-                    const a = filteredShifts.find((x) => x.id === idA)
-                    const b = filteredShifts.find((x) => x.id === idB)
-                    if (!a || !b) return
-                    const rA = draftMap.has(a.id) ? (draftMap.get(a.id) ?? null) : (a.studio ?? null)
-                    const rB = draftMap.has(b.id) ? (draftMap.get(b.id) ?? null) : (b.studio ?? null)
-                    setDraftForShift(a, rB)
-                    setDraftForShift(b, rA)
-                  }}
-                >
-                  <ArrowLeftRight className="mr-1.5 h-3.5 w-3.5" />
-                  Hoán đổi 2 ca
-                </Button>
-                <Button size="sm" variant="outline" onClick={downloadBulkTemplateCsv}>
-                  <Download className="mr-1.5 h-3.5 w-3.5" />
-                  Xuất mẫu CSV
-                </Button>
-                <Button size="sm" variant="outline" onClick={downloadBulkTemplateXlsx} data-testid="studio-export-xlsx-btn">
-                  <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5" />
-                  Xuất XLSX
-                </Button>
-                <label className={buttonVariants({ variant: 'outline', size: 'sm', className: 'cursor-pointer' })}>
-                  <Upload className="mr-1.5 h-3.5 w-3.5" />
-                  Nhập CSV/XLSX
-                  <input
-                    type="file"
-                    accept=".csv,.xlsx,.xls"
-                    data-testid="studio-import-file-input"
-                    className="sr-only"
-                    onChange={(e) => void handleImportStudioFile(e)}
-                  />
-                </label>
-              </div>
-
-              {importIssues.length > 0 && (
-                <div className="rounded-md border border-amber-200 bg-amber-50/40 p-2.5 text-xs text-amber-900 space-y-1">
-                  <div className="font-semibold">Lưu ý từ tệp CSV/XLSX vừa nhập:</div>
-                  {importIssues.slice(0, 6).map((msg, i) => <div key={i}>• {msg}</div>)}
-                </div>
-              )}
-
-              {draftValidation.length > 0 && (
-                <div className={cn('rounded-md border p-3 text-xs space-y-1', draftHasErrors ? 'border-red-200 bg-red-50/50 text-red-900' : 'border-emerald-200 bg-emerald-50/50 text-emerald-900')}>
-                  <div className="font-semibold">
-                    {draftHasErrors ? 'Nháp đang có lỗi xung đột / điều kiện phòng:' : `Nháp hợp lệ (${draftValidation.length} ca sẵn sàng áp dụng):`}
-                  </div>
-                  {draftValidation.filter((d) => d.errors.length > 0).map((d) => (
-                    <div key={d.shiftId}>• {d.shiftId} → {d.targetStudio ?? '(bỏ phòng)'}: {d.errors.join(' ')}</div>
-                  ))}
-                  <div className="flex flex-wrap items-center gap-2 pt-2">
-                    <Input className="max-w-md bg-white" value={batchReason} onChange={(e) => setBatchReason(e.target.value)} placeholder="Lý do điều phối lô…" />
-                    <Button size="sm" disabled={saving || draftHasErrors} onClick={() => void commitDraftBatch()}>
-                      Áp dụng lô vào DB
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              <div className="overflow-x-auto rounded-md border">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-600">
-                    <tr>
-                      <th className="p-2 w-8">Chọn</th>
-                      <th className="p-2">Ngày &amp; Giờ</th>
-                      <th className="p-2">Brand / Nền tảng</th>
-                      <th className="p-2">Trạng thái</th>
-                      <th className="p-2">Phòng hiện tại</th>
-                      <th className="p-2">Phòng đích (nháp)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredShifts.map((s) => {
-                      const curDraft = draftMap.has(s.id) ? (draftMap.get(s.id) ?? '') : (s.studio ?? '')
-                      const editable = isShiftRoomEditable(s)
-                      return (
-                        <tr key={s.id} className="border-t">
-                          <td className="p-2">
-                            <Checkbox
-                              checked={selectedShiftIds.has(s.id)}
-                              onCheckedChange={(chk) => {
-                                setSelectedShiftIds((prev) => {
-                                  const next = new Set(prev)
-                                  if (chk) next.add(s.id)
-                                  else next.delete(s.id)
-                                  return next
-                                })
-                              }}
-                            />
-                          </td>
-                          <td className="p-2 whitespace-nowrap">{s.date} · {s.start_time.slice(0, 5)}–{s.end_time.slice(0, 5)}</td>
-                          <td className="p-2">{brandName(s.brand_id)} · {platformName(s.platform_id)}</td>
-                          <td className="p-2"><Badge variant="outline">{s.status}{s.registration_locked ? ' · khóa' : ''}</Badge></td>
-                          <td className="p-2">{s.studio || '—'}</td>
-                          <td className="p-2">
-                            <select
-                              aria-label={`Chọn phòng cho ca ${s.id}`}
-                              disabled={!editable}
-                              className="h-8 rounded border bg-white px-2 text-xs disabled:bg-slate-100"
-                              value={curDraft}
-                              onChange={(e) => setDraftForShift(s, e.target.value || null)}
-                            >
-                              <option value="">Chưa phân phòng</option>
-                              {rooms.map((r) => <option key={r.id} value={r.name}>{r.name}{!r.ready ? ' (tạm ngưng)' : ''}</option>)}
-                            </select>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                    {filteredShifts.length === 0 && (
-                      <tr><td colSpan={6} className="p-4 text-center text-muted-foreground">Không có ca phù hợp bộ lọc.</td></tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              {data?.pagination?.shifts && (data.pagination.shifts.total > data.pagination.shifts.limit || shiftsOffset > 0) && (
-                <div className="flex items-center justify-between text-xs text-muted-foreground" data-testid="studio-shifts-pagination">
-                  <span>
-                    Hiển thị {shiftsOffset + 1}–{Math.min(shiftsOffset + data.pagination.shifts.limit, data.pagination.shifts.total)} / {data.pagination.shifts.total} ca
-                  </span>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="outline" disabled={shiftsOffset === 0 || loading} onClick={() => setShiftsOffset((o) => Math.max(0, o - 250))}>
-                      Trang trước
-                    </Button>
-                    <Button size="sm" variant="outline" disabled={!data.pagination.shifts.hasMore || loading} onClick={() => setShiftsOffset((o) => o + 250)}>
-                      Trang sau
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              <div className="grid gap-4 pt-2 lg:grid-cols-2">
-                <div className="space-y-2 rounded-md border p-3">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold">
-                    <ClipboardPaste className="h-3.5 w-3.5" /> Dán bảng 2 cột (`shift_id[Tab/phẩy]studio`)
-                  </div>
-                  <Textarea
-                    rows={3}
-                    value={pasteText}
-                    onChange={(e) => setPasteText(e.target.value)}
-                    placeholder="shift-id-1&#9;Studio 01&#10;shift-id-2&#9;"
-                  />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={!pasteText.trim()}
-                    onClick={() => {
-                      const parsed = parseStudioPasteText(pasteText, shifts)
-                      const invalid = parsed.filter((p) => p.error)
-                      if (invalid.length > 0) {
-                        toast({ title: `${invalid.length} dòng không hợp lệ (${invalid[0].shiftId})`, variant: 'destructive' })
-                      }
-                      const byId = new Map(shifts.map((s) => [s.id, s]))
-                      for (const row of parsed) {
-                        const s = byId.get(row.shiftId)
-                        if (s) setDraftForShift(s, row.studio)
-                      }
-                      setPasteText('')
-                    }}
-                  >
-                    Nạp vào nháp
-                  </Button>
-                </div>
-
-                <div className="space-y-2 rounded-md border p-3">
-                  <div className="text-xs font-semibold">Lưu / Mở phương án phân bổ (PostgreSQL)</div>
-                  <div className="flex gap-2">
-                    <Input value={planName} onChange={(e) => setPlanName(e.target.value)} placeholder="Tên phương án nháp…" />
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={saving || !planName.trim() || draftMap.size === 0}
-                      onClick={async () => {
-                        const assignments = [...draftMap.entries()].map(([shift_id, studio]) => ({ shift_id, studio }))
-                        const ok = await postStudioCommand(
-                          { operation: 'save_plan', payload: { name: planName.trim(), assignments } },
-                          'Đã lưu phương án phân bổ vào CSDL.',
-                        )
-                        if (ok) setPlanName('')
-                      }}
-                    >
-                      Lưu phương án
-                    </Button>
-                  </div>
-                  <div className="space-y-1">
-                    {(data?.plans ?? []).map((p) => (
-                      <div key={p.id} className="flex items-center justify-between gap-2 rounded bg-slate-50 px-2.5 py-1.5 text-xs">
-                        <span>{p.name} ({p.assignments.length} ca)</span>
-                        <div className="flex gap-1">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => {
-                              const next = new Map(draftMap)
-                              for (const item of p.assignments) next.set(item.shift_id, item.studio)
-                              setDraftMap(next)
-                              toast({ title: `Đã nạp phương án "${p.name}" vào nháp.` })
-                            }}
-                          >
-                            Nạp
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => void postStudioCommand({ operation: 'archive_plan', payload: { plan_id: p.id } }, 'Đã lưu trữ phương án.')}
-                          >
-                            Xóa
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-        </TabsContent>
-
-        {/* 4. CONFLICTS TAB */}
-        <TabsContent value="conflicts" className="space-y-4">
-          <section className="zp">
-            <div>
-              <h3 className="flex items-center gap-2 text-base">
-                <AlertTriangle className="h-4 w-4 text-red-600" />
-                Xung đột &amp; Vi phạm cấu hình phòng
-              </h3>
-              <p>
-                Bao gồm trùng ca, đặt chỗ độc lập, vi phạm giờ mở phòng / setup / dọn dẹp và cảnh báo xung đột ẩn khác phạm vi Brand.
-              </p>
-            </div>
-            <div className="space-y-2 text-xs">
-              {conflicts.map((c, idx) => (
-                <div key={idx} className="flex flex-wrap items-center justify-between gap-2 rounded border border-red-200 bg-red-50/40 p-3">
-                  <div>
-                    <div className="font-semibold text-red-900">{c.roomName}: {c.firstLabel} ⇄ {c.secondLabel}</div>
-                    <div className="text-red-800">
-                      Trùng khoảng: {new Date(c.overlapStartMs).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} – {new Date(c.overlapEndMs).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
-                    </div>
-                  </div>
-                  <Button size="sm" variant="outline" onClick={() => setTab('bulk')}>Điều chỉnh tại Phân bổ</Button>
-                </div>
-              ))}
-              {conflicts.length === 0 && (
-                <p className="py-6 text-center text-muted-foreground">Không phát hiện xung đột lịch phòng nào.</p>
-              )}
-            </div>
-          </section>
-        </TabsContent>
-
-        {/* 5. OPTIMIZER TAB */}
-        <TabsContent value="optimize" className="space-y-4">
-          <section className="zp">
-            <div>
-              <h3 className="flex items-center gap-2 text-base">
-                <Sparkles className="h-4 w-4 text-indigo-600" />
-                Tối ưu phân bổ (Đề xuất Heuristic — không tự ghi)
-              </h3>
-              <p>
-                Đưa ra gợi ý phân phòng nháp theo ưu tiên đã chọn; không cam kết tối ưu toán học toàn cục và chỉ lưu khi bạn xác nhận lô.
-              </p>
-            </div>
-            <div className="space-y-4">
-              <div className="grid gap-3 md:grid-cols-3">
-                <Select value={optScope} onValueChange={(v) => setOptScope(v as 'missing' | 'selected' | 'all')}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="missing">Chỉ ca thiếu phòng hoặc đang xung đột</SelectItem>
-                    <SelectItem value="selected">Chỉ các ca đang chọn ({selectedShiftIds.size})</SelectItem>
-                    <SelectItem value="all">Toàn bộ ca có thể chỉnh trong kỳ</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Select value={optStrategy} onValueChange={(v) => setOptStrategy(v as 'layout' | 'balance' | 'cost')}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="layout">Ưu tiên đúng layout / giữ phòng cũ</SelectItem>
-                    <SelectItem value="balance">Cân bằng số ca giữa các phòng</SelectItem>
-                    <SelectItem value="cost">Ưu tiên phòng chi phí/giờ thấp</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button
-                  onClick={() => {
-                    const res = suggestStudioAllocations({
-                      shifts: filteredShifts,
-                      targetShiftIds: optScope === 'selected' ? selectedShiftIds : undefined,
-                      onlyMissingOrConflicted: optScope === 'missing',
-                      strategy: optStrategy,
-                      rooms,
-                      allShifts: shifts,
-                      bookings,
-                    })
-                    setDraftMap((prev) => {
-                      const next = new Map(prev)
-                      for (const [sid, rName] of res.proposed.entries()) next.set(sid, rName)
-                      return next
-                    })
-                    setOptUnplaced(res.unplacedReasons)
-                    toast({ title: `Đã tạo ${res.proposed.size} đề xuất nháp (chưa ghi DB).` })
-                  }}
-                >
-                  Chạy gợi ý nháp
-                </Button>
-              </div>
-              {optUnplaced.length > 0 && (
-                <div className="rounded-md border border-amber-200 bg-amber-50/40 p-3 text-xs text-amber-900 space-y-1">
-                  <div className="font-semibold">Không thể gợi ý cho {optUnplaced.length} ca:</div>
-                  {optUnplaced.slice(0, 8).map((u) => <div key={u.shiftId}>• {u.shiftId}: {u.reason}</div>)}
-                </div>
-              )}
-            </div>
-          </section>
-        </TabsContent>
-
-        {/* 6. BOOKING TAB */}
-        <TabsContent value="booking" className="space-y-4">
-          <section className="zp">
-            <div className="flex flex-row flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-base">
-                  {editBookingId ? 'Cập nhật đặt phòng / khóa phòng' : 'Tạo đặt phòng / Bảo trì / Khóa phòng'}
-                </h3>
-                <p>Kiểm tra trùng lịch thực tế với ca livestream, buffer setup/dọn và version trên máy chủ.</p>
-              </div>
-              {isAdmin && (
-                <Link href="/maintenance" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-                  Đặt lịch bảo trì hệ thống
-                </Link>
-              )}
-            </div>
-            <div className="grid gap-3 md:grid-cols-5">
-              <Select value={bkRoomId || '__none__'} onValueChange={(v) => setBkRoomId(v === '__none__' ? '' : v)}>
-                <SelectTrigger><SelectValue placeholder="Chọn phòng…" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__">Chọn phòng…</SelectItem>
-                  {rooms.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Select value={bkKind} onValueChange={(v) => setBkKind(v as StudioBookingKind)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {STUDIO_BOOKING_KINDS.map((k) => <SelectItem key={k} value={k}>{BOOKING_KIND_LABEL[k]}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Input value={bkTitle} onChange={(e) => setBkTitle(e.target.value)} placeholder="Tiêu đề đặt chỗ…" />
-              <Input type="datetime-local" value={bkStart} onChange={(e) => setBkStart(e.target.value)} aria-label="Bắt đầu" />
-              <Input type="datetime-local" value={bkEnd} onChange={(e) => setBkEnd(e.target.value)} aria-label="Kết thúc" />
-              <Input className="md:col-span-5" value={bkNotes} onChange={(e) => setBkNotes(e.target.value)} placeholder="Ghi chú đặt chỗ (tùy chọn)…" />
-              <div className="flex flex-wrap gap-2 md:col-span-5">
-                <Button
-                  size="sm"
-                  data-testid="studio-save-booking-btn"
-                  disabled={saving || !bkRoomId || !bkTitle.trim()}
-                  onClick={async () => {
-                    const ok = await postStudioCommand(
-                      {
-                        operation: 'upsert_booking',
-                        payload: {
-                          ...(editBookingId ? { id: editBookingId, expected_version: editBookingVersion } : {}),
-                          room_id: bkRoomId,
-                          kind: bkKind,
-                          title: bkTitle.trim(),
-                          notes: bkNotes.trim() || null,
-                          start_at: `${bkStart}:00+07:00`,
-                          end_at: `${bkEnd}:00+07:00`,
-                        },
-                      },
-                      editBookingId ? 'Đã cập nhật đặt phòng.' : 'Đã lưu đặt phòng.',
-                    )
-                    if (ok) {
-                      setEditBookingId(undefined)
-                      setEditBookingVersion(undefined)
-                      setBkTitle('')
-                      setBkNotes('')
-                    }
-                  }}
-                >
-                  <Plus className="mr-1.5 h-3.5 w-3.5" /> {editBookingId ? 'Cập nhật đặt phòng' : 'Lưu đặt phòng'}
-                </Button>
-                {editBookingId && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setEditBookingId(undefined)
-                      setEditBookingVersion(undefined)
-                      setBkTitle('')
-                      setBkNotes('')
-                    }}
-                  >
-                    Hủy sửa
-                  </Button>
-                )}
-              </div>
-            </div>
-          </section>
-
-          <section className="zp">
-            <div><h3 className="text-base">Danh sách đặt phòng đang hiệu lực</h3></div>
-            <div className="space-y-2 text-xs">
-              {bookings.map((b) => {
-                const roomName = rooms.find((r) => r.id === b.room_id)?.name ?? b.room_id
-                const toLocalInput = (iso: string) => {
-                  const parts = new Intl.DateTimeFormat('sv-SE', {
-                    timeZone: 'Asia/Ho_Chi_Minh',
-                    year: 'numeric',
-                    month: '2-digit',
-                    day: '2-digit',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  }).format(new Date(iso))
-                  return parts.replace(' ', 'T')
-                }
-                return (
-                  <div key={b.id} className="flex flex-wrap items-center justify-between gap-2 rounded border p-2.5">
-                    <div>
-                      <span className="font-semibold">{roomName}</span> · <Badge variant="outline">{BOOKING_KIND_LABEL[b.kind]}</Badge> · {b.title}{' '}
-                      <span className="text-muted-foreground">· v{b.version}</span>
-                      <div className="text-muted-foreground">
-                        {new Date(b.start_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} – {new Date(b.end_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {!b.shift_id && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          data-testid={`studio-edit-booking-${b.id}`}
-                          disabled={saving}
-                          onClick={() => {
-                            setEditBookingId(b.id)
-                            setEditBookingVersion(b.version)
-                            setBkRoomId(b.room_id)
-                            setBkKind(b.kind)
-                            setBkTitle(b.title)
-                            setBkNotes(b.notes ?? '')
-                            setBkStart(toLocalInput(b.start_at))
-                            setBkEnd(toLocalInput(b.end_at))
-                          }}
-                        >
-                          <Pencil className="mr-1 h-3 w-3" /> Sửa
-                        </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={saving}
-                        onClick={() =>
-                          void postStudioCommand(
-                            { operation: 'cancel_booking', payload: { id: b.id, expected_version: b.version, reason: 'Hủy từ Studio Coordinator' } },
-                            'Đã hủy đặt phòng.',
-                          )
-                        }
-                      >
-                        Hủy đặt chỗ
-                      </Button>
-                    </div>
-                  </div>
-                )
-              })}
-              {bookings.length === 0 && <p className="py-4 text-center text-muted-foreground">Chưa có đặt phòng nào.</p>}
-            </div>
-          </section>
-        </TabsContent>
-
-        {/* 7. ANALYTICS TAB */}
-        <TabsContent value="analytics" className="space-y-4">
-          <section className="zp">
-            <div className="flex flex-row flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="flex items-center gap-2 text-base">
-                  <BarChart3 className="h-4 w-4 text-blue-600" />
-                  Phân tích công suất &amp; Nhu cầu phòng
-                </h3>
-                <p>
-                  Hợp nhất khoảng chiếm dụng tránh đếm đôi. Chỉ tính GMV/giờ trên báo cáo đã xác nhận (metrics_confirmed); thiếu dữ liệu hiển thị “—”.
-                </p>
-              </div>
-              <div className="flex gap-1">
-                {([7, 14, 30] as const).map((d) => (
-                  <Button key={d} size="sm" variant={horizonDays === d ? 'default' : 'outline'} onClick={() => setHorizonDays(d)}>
-                    Nhu cầu {d} ngày ({horizonShifts.length} ca)
-                  </Button>
-                ))}
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-600">
-                  <tr>
-                    <th className="p-2">Phòng</th>
-                    <th className="p-2">Số ca</th>
-                    <th className="p-2">Chiếm dụng / Khả dụng</th>
-                    <th className="p-2">Setup+Dọn</th>
-                    <th className="p-2">Tỷ lệ sử dụng</th>
-                    <th className="p-2">Chi phí kế hoạch</th>
-                    <th className="p-2">GMV/h (Confirmed)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {capacityMetrics.map((m) => (
-                    <tr key={m.roomId} className="border-t">
-                      <td className="p-2 font-medium">{m.roomName}</td>
-                      <td className="p-2">{m.shiftCount}</td>
-                      <td className="p-2">{(m.busyMinutes / 60).toFixed(1)}h / {(m.availableMinutes / 60).toFixed(1)}h</td>
-                      <td className="p-2">{m.setupCleanMinutes}p</td>
-                      <td className="p-2">{m.utilizationPct != null ? `${m.utilizationPct}%` : '—'}</td>
-                      <td className="p-2">{m.estimatedCostVnd != null ? `${m.estimatedCostVnd.toLocaleString('vi-VN')}đ` : '—'}</td>
-                      <td className="p-2">{m.gmvPerHourVnd != null ? `${m.gmvPerHourVnd.toLocaleString('vi-VN')}đ/h` : '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </TabsContent>
-
-        {/* 8. HISTORY TAB */}
-        <TabsContent value="history" className="space-y-4">
-          <section className="zp">
-            <div>
-              <h3 className="flex items-center gap-2 text-base">
-                <History className="h-4 w-4 text-slate-600" />
-                Lịch sử thao tác Studio &amp; Hoàn tác lô
-              </h3>
-              <p>Hoàn tác lô gần nhất kiểm tra lại version và xung đột hiện hành trước khi khôi phục.</p>
-            </div>
-            <div className="space-y-2 text-xs">
-              {(data?.events ?? []).map((e) => (
-                <div key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded border p-2.5">
-                  <div>
-                    <Badge variant="outline">{e.action}</Badge> · <span className="font-medium">{e.reason}</span>
-                    {e.undone_at && <Badge variant="secondary" className="ml-2">Đã hoàn tác</Badge>}
-                    <div className="text-muted-foreground">{new Date(e.created_at).toLocaleString('vi-VN')}</div>
-                  </div>
-                  {e.action === 'batch_assign' && !e.undone_at && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={saving}
-                      onClick={() =>
-                        void postStudioCommand(
-                          { operation: 'undo_batch', payload: { event_id: e.id, reason: 'Hoàn tác từ Lịch sử Studio' } },
-                          'Đã hoàn tác lô phân bổ.',
-                        )
-                      }
-                    >
-                      <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Hoàn tác lô
-                    </Button>
-                  )}
-                </div>
-              ))}
-              {(data?.events ?? []).length === 0 && <p className="py-4 text-center text-muted-foreground">Chưa có sự kiện Studio nào.</p>}
-              {data?.pagination?.events && (data.pagination.events.total > data.pagination.events.limit || eventsOffset > 0) && (
-                <div className="flex items-center justify-between pt-2 text-muted-foreground" data-testid="studio-events-pagination">
-                  <span>
-                    {eventsOffset + 1}–{Math.min(eventsOffset + data.pagination.events.limit, data.pagination.events.total)} / {data.pagination.events.total}
-                  </span>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="outline" disabled={eventsOffset === 0 || loading} onClick={() => setEventsOffset((o) => Math.max(0, o - 25))}>
-                      Trang trước
-                    </Button>
-                    <Button size="sm" variant="outline" disabled={!data.pagination.events.hasMore || loading} onClick={() => setEventsOffset((o) => o + 25)}>
-                      Trang sau
-                    </Button>
-                  </div>
-                </div>
-              )}
-              <div className="flex flex-wrap gap-2 pt-2">
-                <Link href="/audit" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Mở Nhật ký kiểm toán</Link>
-                <Link href="/notifications" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Mở Thông báo</Link>
-              </div>
-            </div>
-          </section>
-        </TabsContent>
-
-        {/* 9. CATALOG TAB */}
-        <TabsContent value="catalog" className="space-y-4">
-          <section className="zp">
-            <div>
-              <h3 className="flex items-center gap-2 text-base">
-                <Building2 className="h-4 w-4 text-blue-600" />
-                {editRoomId ? 'Cập nhật phòng Studio' : 'Thêm phòng Studio vào danh mục chung'}
-              </h3>
-              <p>Quản trị phòng vật lý, phạm vi Brand, layout, thiết bị, giờ mở/đóng, buffer và chi phí/giờ.</p>
-            </div>
-            <div className="grid gap-3 md:grid-cols-4 text-xs">
-              <Input value={rmName} onChange={(e) => setRmName(e.target.value)} placeholder="Tên phòng (VD: Studio 01)…" />
-              <Select value={rmBrandId} onValueChange={setRmBrandId} disabled={!isAdmin && rmBrandId === '__all__'}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {isAdmin && <SelectItem value="__all__">Dùng chung toàn hệ thống</SelectItem>}
-                  {brands.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Input value={rmLocation} onChange={(e) => setRmLocation(e.target.value)} placeholder="Cơ sở / Tầng…" />
-              <Input value={rmLayout} onChange={(e) => setRmLayout(e.target.value)} placeholder="Layout chuẩn…" />
-              <Input value={rmEquipment} onChange={(e) => setRmEquipment(e.target.value)} placeholder="Thiết bị (cách bởi dấu phẩy)…" />
-              <Input type="number" value={rmOpenMin} onChange={(e) => setRmOpenMin(e.target.value)} placeholder="Phút mở (0..1439)" />
-              <Input type="number" value={rmCloseMin} onChange={(e) => setRmCloseMin(e.target.value)} placeholder="Phút đóng (1..1440)" />
-              <Input type="number" value={rmSetupMin} onChange={(e) => setRmSetupMin(e.target.value)} placeholder="Setup (phút)" />
-              <Input type="number" value={rmCleanMin} onChange={(e) => setRmCleanMin(e.target.value)} placeholder="Dọn dẹp (phút)" />
-              <Input type="number" value={rmCostVnd} onChange={(e) => setRmCostVnd(e.target.value)} placeholder="Chi phí/giờ (VND)" />
-              <label className="flex items-center gap-2">
-                <Switch checked={rmReady} onCheckedChange={setRmReady} />
-                <span>Sẵn sàng vận hành</span>
-              </label>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  disabled={saving || !rmName.trim()}
-                  data-testid="studio-save-room-btn"
-                  onClick={async () => {
-                    const existing = rooms.find((r) => r.id === editRoomId)
-                    const ok = await postStudioCommand(
-                      {
-                        operation: 'upsert_room',
-                        payload: {
-                          id: editRoomId,
-                          name: rmName.trim(),
-                          brand_id: rmBrandId === '__all__' ? null : rmBrandId,
-                          location: rmLocation.trim() || null,
-                          layout: rmLayout.trim() || null,
-                          equipment: rmEquipment.split(',').map((s) => s.trim()).filter(Boolean),
-                          ready: rmReady,
-                          open_minute: Number(rmOpenMin) || 0,
-                          close_minute: Number(rmCloseMin) || 1440,
-                          setup_minutes: Number(rmSetupMin) || 0,
-                          clean_minutes: Number(rmCleanMin) || 0,
-                          hourly_cost_vnd: rmCostVnd.trim() ? Number(rmCostVnd) : null,
-                          expected_version: existing?.version,
-                        },
-                      },
-                      editRoomId ? 'Đã cập nhật cấu hình phòng.' : 'Đã thêm phòng mới.',
-                    )
-                    if (ok) {
-                      setEditRoomId(undefined)
-                      setRmName('')
-                    }
-                  }}
-                >
-                  {editRoomId ? 'Cập nhật phòng' : 'Thêm phòng'}
-                </Button>
-                {editRoomId && <Button size="sm" variant="ghost" onClick={() => setEditRoomId(undefined)}>Hủy</Button>}
-              </div>
-            </div>
-          </section>
-
-          <section className="zp">
-            <div className="space-y-2 pt-4 text-xs">
-              {rooms.map((r) => (
-                <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded border p-2.5">
-                  <div>
-                    <span className="font-semibold text-sm">{r.name}</span> · <Badge variant="outline">{brandName(r.brand_id)}</Badge>{' '}
-                    {!r.ready && <Badge variant="destructive">Tạm ngưng</Badge>}
-                    <div className="text-muted-foreground">
-                      {r.location || 'Chưa gắn cơ sở'} · {r.layout || 'Mọi layout'} · {formatClockMinute(r.open_minute)}–{formatClockMinute(r.close_minute)} · Setup {r.setup_minutes}p / Dọn {r.clean_minutes}p · v{r.version}
-                    </div>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setEditRoomId(r.id)
-                      setRmName(r.name)
-                      setRmBrandId(r.brand_id ?? '__all__')
-                      setRmLocation(r.location ?? '')
-                      setRmLayout(r.layout ?? '')
-                      setRmEquipment(r.equipment.join(', '))
-                      setRmOpenMin(String(r.open_minute))
-                      setRmCloseMin(String(r.close_minute))
-                      setRmSetupMin(String(r.setup_minutes))
-                      setRmCleanMin(String(r.clean_minutes))
-                      setRmCostVnd(r.hourly_cost_vnd != null ? String(r.hourly_cost_vnd) : '')
-                      setRmReady(r.ready)
-                    }}
-                  >
-                    Chỉnh sửa
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </section>
-        </TabsContent>
-      </Tabs>
-        </div>
+      <div className="sv40-actions">
+        {canExport && <StudioButton disabled={controlsDisabled} onClick={() => void download(false)}>Xuất lịch</StudioButton>}
+        <StudioButton disabled={studio.loading || studio.saving} onClick={studio.reload}>Làm mới</StudioButton>
       </div>
     </div>
-  )
+    {filterLabels.length > 0 && <div className="sv40-chips">{filterLabels.map((label) => <StudioChip key={label}>{label}</StudioChip>)}<StudioButton onClick={() => filter(noFilters)}>Xóa lọc</StudioButton></div>}
+    {dateError && <p role="alert" className="sv40-error">{dateError}</p>}
+    {studio.loading && <p role="status" className="sv40-help">Đang tải dữ liệu Studio…</p>}
+    {studio.error && <p role="alert" className="sv40-error">{studio.error}</p>}
+    {notice && !modal && <p role="status" className="sv40-help">{notice}</p>}
+    <div className="sv40-kpis">{([
+      ['Ca theo lịch', activeRows.length, '', `${rooms.length} phòng trong phạm vi`, () => openBulk('all')],
+      ['Đã phân phòng', activeRows.length - waiting.length, 'green', 'Ca có studio', () => openBulk('assigned')],
+      ['Chưa có phòng', waiting.length, 'amber', 'Cần phân bổ', () => openBulk('missing')],
+      ['Cặp xung đột', overlaps.length, 'red', 'Kể cả đặt chỗ và setup', () => openTab('conflicts')],
+      ['Công suất dùng', availableMinutes ? `${(busyMinutes / availableMinutes * 100).toFixed(1)}%` : '—', 'blue', `${hours(busyMinutes)} / ${hours(availableMinutes)}`, () => openTab('analytics')],
+      ['Đang live', activeRows.filter((item) => item.status === 'live' || item.status === 'paused').length, '', 'Phiên đang diễn ra', () => openTab('schedule')],
+    ] as const).map(([title, value, tone, caption, action]) => <button type="button" key={title} className={`sv40-kpi ${tone}`} onClick={action}><span>{title}</span><b>{value}</b><small>{caption}</small></button>)}</div>
+    {draft.size > 0 && <div className="sv40-draft-banner"><b data-testid="studio-draft-badge">{draft.size} thay đổi nháp</b>
+      <StudioButton onClick={() => openBulk('all')}>Xem bản nháp</StudioButton><StudioButton onClick={() => open({ type: 'discard' })}>Bỏ nháp</StudioButton>{reviewButton('studio-commit-batch-btn')}
+    </div>}
+    <div className="sv40-group" aria-label={tabs.find(([key]) => key === tab)?.[1]}>
+      {tab === 'overview' && <>
+        <div className="sv40-overview-grid">
+          <StudioPanel title="Công suất từng phòng" actions={<StudioButton onClick={() => openTab('analytics')}>Xem phân tích</StudioButton>}>
+            <StudioCapacityTable metrics={metrics} openRoom={focusRoom} />
+          </StudioPanel>
+          <StudioPanel title="Cần xử lý" actions={<StudioButton className="pri" onClick={() => openTab('optimize')}>Tự phân phòng</StudioButton>}>
+            <div className="sv40-alerts">{([
+              [waiting.length, 'amber', 'Ca chưa phân phòng', () => openBulk('missing')],
+              [overlaps.length, 'danger', 'Xung đột lịch', () => openTab('conflicts')],
+              [violations.length, 'amber', 'Ca sai cấu hình phòng', () => openTab('conflicts')],
+              [closedCount, 'amber', 'Phòng ngưng sử dụng', () => openTab('catalog')],
+              [draft.size, 'blue', 'Điều chỉnh chưa lưu', () => openBulk('all')],
+            ] as const).map(([count, tone, label, action]) => <StudioButton key={label} onClick={action}><StudioChip tone={tone}>{count}</StudioChip>{label}</StudioButton>)}</div>
+          </StudioPanel>
+        </div>
+        {timeline(true)}
+        <StudioPanel title="Xung đột trong kỳ" actions={<StudioButton onClick={() => openTab('conflicts')}>Xử lý tất cả</StudioButton>}>{conflictTable}</StudioPanel>
+      </>}
+      {tab === 'schedule' && timeline(false)}
+      {tab === 'bulk' && <>
+        <StudioPanel title="Bảng điều phối hàng loạt">
+          <div className="sv40-tools">
+            <div className="sv40-actions">
+              <label>Nhóm ca{' '}<select value={group} onChange={(e) => { setGroup(e.target.value as Group); setPage(0) }}>
+                <option value="all">Tất cả ca</option><option value="missing">Chưa phân phòng</option><option value="assigned">Đã phân phòng</option><option value="conflict">Ca trùng phòng</option>
+              </select></label>
+              <StudioButton disabled={!eligible.length} onClick={() => setSelected((current) => new Set([...current, ...eligible.map((shift) => shift.id)]))}>Chọn tất cả {eligible.length} ca</StudioButton>
+              <StudioButton disabled={!selected.size} onClick={() => setSelected(new Set())}>Bỏ chọn</StudioButton>
+              <StudioChip tone="blue">{selected.size} đã chọn</StudioChip>
+            </div>
+            <div className="sv40-actions">
+              <StudioButton disabled={!selectedRows.length || controlsDisabled} onClick={() => open({ type: 'same' })}>Gán cùng phòng</StudioButton>
+              <StudioButton disabled={controlsDisabled} onClick={() => { setPaste(''); setImportIssues([]); open({ type: 'paste' }) }}>Dán / nhập danh sách</StudioButton>
+              <StudioButton disabled={selectedRows.length !== 2 || controlsDisabled} onClick={() => open({ type: 'swap' })}>Hoán đổi phòng</StudioButton>
+              <StudioButton disabled={!draft.size || draft.size > 500 || controlsDisabled} onClick={() => open({ type: 'savePlan' })}>Lưu phương án</StudioButton>
+              {reviewButton()}
+            </div>
+          </div>
+          <StudioTable label="Điều phối hàng loạt" columns={['Chọn', 'Ca / Brand', 'Ngày giờ ICT', 'Nền tảng', 'Phòng hiện tại', 'Phòng mới', 'Kiểm tra', 'Chi tiết']}
+            rows={pageRows.map((shift) => {
+              const editable = isShiftRoomEditable(shift)
+              const review = draftReview.find((item) => item.id === shift.id)
+              return { id: shift.id, cells: [
+                <input key="select" type="checkbox" aria-label={`Chọn ca ${shift.id}`} checked={selected.has(shift.id)} disabled={!editable} onChange={(e) => setSelectedId(shift.id, e.target.checked)} />,
+                <Fragment key="shift">{shiftLink(shift)}<small>{brandName(shift.brand_id)} · {shift.id}</small></Fragment>,
+                `${shift.date} · ${shift.start_time.slice(0, 5)}–${shift.end_time.slice(0, 5)}`, platformName(shift.platform_id), shift.studio || '—',
+                editable ? roomSelect(shift) : shift.studio || '—',
+                review?.errors.length ? <><StudioChip tone="danger">Cần xử lý</StudioChip><small>{review.errors.join(' · ')}</small><StudioButton onClick={() => setDraft((current) => { const next = new Map(current); next.delete(shift.id); return next })}>Bỏ dòng nháp</StudioButton></>
+                  : <StudioChip tone={review ? 'blue' : editable ? '' : 'amber'}>{review ? 'Bản nháp' : editable ? 'Chưa đổi' : 'Đã khóa / lịch cũ'}</StudioChip>,
+                <StudioButton key="requirements" onClick={() => openShift(shift)}>Yêu cầu</StudioButton>,
+              ] }
+            })} />
+          <div className="sv40-pager" data-testid="studio-shifts-pagination">{recordRows.length} ca · {currentPage + 1}/{Math.max(1, Math.ceil(recordRows.length / size))}
+            <select aria-label="Dòng mỗi trang" value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(0) }}>{[25, 50, 100].map((count) => <option key={count}>{count}</option>)}</select>
+            <StudioButton aria-label="Ca trang trước" disabled={!currentPage} onClick={() => setPage(currentPage - 1)}>‹</StudioButton>
+            <StudioButton aria-label="Ca trang sau" disabled={(currentPage + 1) * size >= recordRows.length} onClick={() => setPage(currentPage + 1)}>›</StudioButton>
+          </div>
+          <div className="sv40-actions">
+            {canExport && <><StudioButton disabled={controlsDisabled} onClick={() => void download(true, true)}>Mẫu CSV</StudioButton>
+              <StudioButton data-testid="studio-export-xlsx-btn" disabled={controlsDisabled} onClick={() => void download(false, true)}>Mẫu XLSX</StudioButton></>}
+            <label className="sv40-file">Nhập tệp CSV / XLSX<input type="file" accept=".csv,.xlsx" data-testid="studio-import-file-input" disabled={controlsDisabled || importBusy}
+              onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) void importRows(() => importStudioFile(file)) }} /></label>
+          </div>
+          {importIssues.length > 0 && <ul className="sv40-error" role="alert">{importIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
+        </StudioPanel>
+        {savedPlans}
+      </>}
+      {tab === 'conflicts' && <>
+        <StudioPanel title="Xung đột Studio">{conflictTable}</StudioPanel>
+        <StudioPanel title={`Ca không phù hợp cấu hình · ${violations.length}`}>
+          <StudioTable label="Ca không phù hợp cấu hình" columns={['Studio', 'Ca', 'Ngày', 'Lý do', 'Xử lý']}
+            rows={violations.map(({ shift, errors }) => ({ id: shift.id, cells: [roomFor(shift), shiftLink(shift), shift.date, errors.join(' · '), roomSelect(shift)] }))} />
+        </StudioPanel>
+        <StudioPanel title="Ca chưa phân phòng"><StudioTable label="Ca chưa phân phòng" columns={['Ca', 'Lịch ICT', 'Xử lý']}
+          rows={waiting.map((shift) => ({ id: shift.id, cells: [shiftLink(shift), localInput(shift.start_at).replace('T', ' '), isShiftRoomEditable(shift) ? roomSelect(shift) : 'Chỉ xem'] }))} /></StudioPanel>
+      </>}
+      {tab === 'optimize' && <>
+        <StudioPanel title="Tạo phương án phân bổ">
+          <div className="sv40-formrow">
+            <label>Đối tượng <select value={scope} onChange={(e) => setScope(e.target.value as typeof scope)}>
+              <option value="missing">Ca chưa phòng & trùng phòng</option><option value="all">Mọi ca chưa khóa</option><option value="selected">Các ca đã chọn</option>
+            </select></label>
+            <label>Ưu tiên <select value={strategy} onChange={(e) => setStrategy(e.target.value as typeof strategy)}>
+              <option value="layout">Giữ phòng & layout</option><option value="balance">Cân bằng tải phòng</option><option value="cost">Chi phí thấp</option>
+            </select></label>
+            <label>Giả lập đóng phòng <select value={closingRoom} onChange={(e) => setClosingRoom(e.target.value)}>
+              <option value="">Không đóng phòng</option>{data.rooms.map((room) => <option key={room.id}>{room.name}</option>)}
+            </select></label>
+            <StudioButton className="pri" disabled={controlsDisabled} onClick={suggest}>Chạy đề xuất</StudioButton>
+          </div>
+          <p className="sv40-help">Phương án được tạo trong bản nháp. Kiểm tra cấu hình và xung đột trước khi áp dụng.</p>
+          {unplaced.length > 0 && <StudioTable label="Ca chưa có phương án" columns={['Mã ca', 'Lý do']}
+            rows={unplaced.map((item) => ({ id: item.shiftId, cells: [item.shiftId, item.reason] }))} />}
+        </StudioPanel>
+        {savedPlans}
+        {draft.size > 0 && <StudioPanel title="So sánh trước / sau" actions={<><StudioButton onClick={() => openBulk('all')}>Mở bảng sửa</StudioButton>{reviewButton()}</>}>
+          <StudioTable label="So sánh phương án" columns={['Chỉ tiêu', 'Hiện tại', 'Phương án']} rows={[
+            { id: 'assigned', cells: ['Ca có phòng', activeRows.filter((shift) => shift.studio).length, activeRows.length - waiting.length] },
+            { id: 'missing', cells: ['Ca chưa phòng', activeRows.filter((shift) => !shift.studio).length, waiting.length] },
+            { id: 'conflicts', cells: ['Cặp xung đột', compare?.overlaps ?? 0, overlaps.length] },
+            { id: 'busy', cells: ['Giờ sử dụng', hours(compare?.minutes ?? 0), hours(busyMinutes)] },
+            { id: 'changed', cells: ['Ca đổi phòng', 0, draft.size] },
+          ]} />
+        </StudioPanel>}
+      </>}
+      {tab === 'booking' && <StudioPanel title="Lịch đặt tài nguyên" actions={<>
+        <StudioButton className="pri" disabled={controlsDisabled} onClick={() => open({ type: 'bookingEdit' })}>Đặt phòng / thiết bị</StudioButton>
+        <StudioButton disabled={controlsDisabled} onClick={() => open({ type: 'bookingEdit', kind: 'maintenance' })}>Đặt thời gian bảo trì</StudioButton><PageLink href="/maintenance">Bảo trì hệ thống</PageLink>
+      </>}>
+        <StudioTable label="Lịch đặt tài nguyên" columns={['Hoạt động', 'Tài nguyên', 'Thời gian ICT', 'Ca liên kết', 'Trạng thái', 'Thao tác']}
+          rows={bookings.map((item) => {
+            const shift = data.shifts.find((row) => row.id === item.shift_id)
+            return { id: item.id, cells: [
+              <Fragment key="booking"><StudioButton className="link" onClick={() => open({ type: 'bookingDetail', item })}>{item.title}</StudioButton><small>{bookingLabels[item.kind]} · v{item.version}</small></Fragment>,
+              roomName(item.room_id), `${localInput(item.start_at).replace('T', ' ')} – ${localInput(item.end_at).replace('T', ' ')}`,
+              shift ? shiftLink(shift) : item.shift_id || 'Đặt độc lập', <StudioChip key="status" tone={item.status === 'active' ? 'green' : ''}>{item.status === 'active' ? 'Giữ chỗ' : 'Đã hủy'}</StudioChip>,
+              <div key="actions" className="sv40-actions"><StudioButton onClick={() => open({ type: 'bookingDetail', item })}>Xem</StudioButton>
+                {item.status === 'active' && !item.shift_id && <StudioButton data-testid={`studio-edit-booking-${item.id}`} disabled={controlsDisabled} onClick={() => open({ type: 'bookingEdit', item })}>Sửa</StudioButton>}
+                {item.status === 'active' && <StudioButton disabled={controlsDisabled} onClick={() => open({ type: 'cancelBooking', item })}>Hủy đặt chỗ</StudioButton>}</div>,
+            ] }
+          })} />
+      </StudioPanel>}
+      {tab === 'analytics' && <StudioAnalytics {...{ from, to, horizon, setHorizon, intervals, rooms, metrics, brandName, platformName, openDay }}
+        shifts={activeRows.map((shift) => ({ ...shift, studio: roomFor(shift) }))} forecast={data.shifts.filter((shift) => shift.status !== 'cancelled' && matchesShift(shift) && shift.date > to && shift.date <= addDays(to, horizon))} openRoom={focusRoom} />}
+      {tab === 'history' && <StudioPanel title="Nhật ký lần phân bổ" actions={<><PageLink href="/audit">Kiểm toán</PageLink><PageLink href="/notifications">Thông báo</PageLink></>}>
+        <StudioTable label="Nhật ký lần phân bổ" columns={['Lúc ICT', 'Người thực hiện', 'Thao tác', 'Lý do', 'Xử lý']}
+          rows={data.events.map((item) => ({ id: item.id, cells: [localInput(item.created_at).replace('T', ' '), item.actor_id,
+            item.undone_at ? 'Đã hoàn tác' : ({ batch_assign: 'Áp dụng phân bổ', undo_batch: 'Hoàn tác lô',
+              room_upsert: 'Cập nhật phòng', booking_upsert: 'Lưu đặt chỗ', booking_cancel: 'Hủy đặt chỗ' } as Record<string, string>)[item.action] ?? item.action, item.reason ?? '—',
+            <div key="actions" className="sv40-actions"><StudioButton onClick={() => open({ type: 'event', item })}>Chi tiết</StudioButton>
+              {item.action === 'batch_assign' && !item.undone_at && <StudioButton disabled={controlsDisabled} onClick={() => open({ type: 'undo', item })}>Hoàn tác</StudioButton>}</div>,
+          ] }))} />
+        <div className="sv40-pager" data-testid="studio-events-pagination"><StudioButton disabled={!eventPage || studio.loading} onClick={() => setEventPage(eventPage - 1)}>Trang trước</StudioButton>
+          <StudioButton disabled={!data.pagination?.events?.hasMore || studio.loading} onClick={() => setEventPage(eventPage + 1)}>Trang sau</StudioButton></div>
+      </StudioPanel>}
+      {tab === 'catalog' && <StudioPanel title="Danh mục phòng / tài nguyên" actions={<StudioButton className="pri" disabled={controlsDisabled} onClick={() => open({ type: 'room' })}>Thêm phòng</StudioButton>}>
+        <StudioTable label="Danh mục phòng và thiết bị" columns={['Tên', 'Thương hiệu', 'Trạng thái', 'Mở cửa', 'Setup / dọn', 'Layout / thiết bị', 'Đơn giá / giờ', 'Thao tác']}
+          rows={rooms.filter((room) => matchesQuery([room.name, room.location, room.layout, ...room.equipment].join(' '))).map((room) => ({ id: room.id, cells: [
+            <Fragment key="room"><b>{room.name}</b><small>{room.location || '—'} · v{room.version}</small></Fragment>, brandName(room.brand_id),
+            <StudioChip key="status" tone={room.ready ? 'green' : 'amber'}>{room.ready ? 'Sẵn sàng' : 'Tạm ngưng'}</StudioChip>,
+            `${formatClockMinute(room.open_minute)}–${formatClockMinute(room.close_minute)}`, `${room.setup_minutes} / ${room.clean_minutes} phút`,
+            <Fragment key="equipment">{room.layout || '—'}<small>{room.equipment.join(', ') || '—'}</small></Fragment>, money(room.hourly_cost_vnd),
+            <div key="actions" className="sv40-actions"><StudioButton onClick={() => open({ type: 'room', item: room })}>{isAdmin || room.brand_id ? 'Chỉnh sửa' : 'Xem cấu hình'}</StudioButton>
+              <StudioButton disabled={controlsDisabled} onClick={() => open({ type: 'bookingEdit', kind: 'maintenance', roomId: room.id })}>Đặt bảo trì</StudioButton></div>,
+          ] }))} />
+      </StudioPanel>}
+    </div>
+    {modal?.type === 'filter' && <StudioDialog title="Bộ lọc Studio" close={close}>
+      <form className="sv40-form" onSubmit={(e) => {
+        e.preventDefault()
+        const fields = new FormData(e.currentTarget)
+        filter({ brand: String(fields.get('brand')), room: String(fields.get('room')), platform: String(fields.get('platform')),
+          status: String(fields.get('status')), kind: String(fields.get('kind')), query: String(fields.get('query')).trim() })
+        close()
+      }}>
+        <div className="sv40-fields">
+          {filterOptions.map(([key, label, options]) => <label key={key}>{label}<select name={key} defaultValue={filters[key]}><option value="">Tất cả</option>
+            {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>)}
+          <label>Tìm ca hoặc tài nguyên<input name="query" defaultValue={filters.query} maxLength={200} /></label>
+        </div>
+        <div className="sv40-actions"><StudioButton type="submit" className="pri">Áp dụng bộ lọc</StudioButton>
+          <StudioButton onClick={() => { filter(noFilters); close() }}>Xóa lọc</StudioButton></div>
+      </form>
+    </StudioDialog>}
+    {modal?.type === 'views' && <StudioDialog title="Chế độ đã lưu" close={close}>
+      <form className="sv40-form" onSubmit={(event) => {
+        event.preventDefault()
+        const name = String(new FormData(event.currentTarget).get('name') ?? '').trim()
+        if (name) { saveViews([...views.filter((view) => view.name !== name), { name, filters, from, to, tab }]); event.currentTarget.reset() }
+      }}>
+        <p className="sv40-help">Chế độ lọc lưu theo tài khoản trên trình duyệt này.</p>
+        {views.map((view) => <div key={view.name} className="sv40-actions"><b>{view.name}</b>
+          <StudioButton onClick={() => { changePeriod(view.from, view.to, 'range'); filter(view.filters); openTab(view.tab); close() }}>Áp dụng</StudioButton>
+          <StudioButton onClick={() => saveViews(views.filter((item) => item.name !== view.name))}>Xóa</StudioButton></div>)}
+        {notice && <p role="status">{notice}</p>}
+        <label>Tên chế độ<input name="name" maxLength={80} required /></label>
+        <div><StudioButton type="submit" className="pri">Lưu bộ lọc hiện tại</StudioButton></div>
+      </form>
+    </StudioDialog>}
+    {modal?.type === 'review' && <StudioDialog title="Xem trước lô phân bổ" close={close} busy={studio.saving}>
+      <form className="sv40-form" onSubmit={commit}>
+        <div className="sv40-review-summary"><StudioChip tone="blue">{draft.size} ca thay đổi</StudioChip>
+          <StudioChip tone="green">{draftReview.filter((item) => !item.errors.length).length} hợp lệ</StudioChip></div>
+        <StudioTable label="Xem trước lô phân bổ" columns={['Ca', 'Giờ ICT', 'Trước', 'Sau', 'Kết quả']} rows={draftReview.map((item) => ({
+          id: item.id, cells: [item.shift.title ?? item.id, localInput(item.shift.start_at).replace('T', ' '), item.shift.studio || 'Chưa phân phòng',
+            item.room || 'Chưa phân phòng', item.errors.length ? item.errors.join(' · ') : 'Hợp lệ'],
+        }))} />
+        {notice && <p className="sv40-error" role="alert">{notice}</p>}
+        {draft.size > 500 && <p role="alert" className="sv40-error">Mỗi lô áp dụng tối đa 500 ca.</p>}
+        {validDraft && <><label>Lý do thay đổi<textarea name="reason" required minLength={4} maxLength={500} rows={3} /></label>
+          <label className="sv40-checkbox"><input name="confirm" type="checkbox" required />Xác nhận thông báo và lưu lịch chính thức</label>
+          <div><StudioButton type="submit" className="pri" disabled={controlsDisabled}>Áp dụng lô</StudioButton></div></>}
+      </form>
+    </StudioDialog>}
+    {modal?.type === 'discard' && <StudioDialog title="Bỏ bản nháp" close={close}>
+      <p>Bỏ {draft.size} thay đổi chưa lưu?</p><StudioButton className="pri" onClick={() => { setDraft(new Map()); close() }}>Bỏ nháp</StudioButton>
+    </StudioDialog>}
+    {modal?.type === 'same' && <StudioDialog title={`Gán cùng phòng · ${selectedRows.length} ca`} close={close}>
+      <form className="sv40-form" onSubmit={(event) => {
+        event.preventDefault()
+        const name = String(new FormData(event.currentTarget).get('room') || '')
+        updateDraft(selectedRows.map((shift) => ({ shift, room: name || null }))); close()
+      }}>
+        <label>Studio<select name="room"><option value="">Chưa phân phòng</option>{data.rooms.filter((room) => room.ready).map((room) => <option key={room.id}>{room.name}</option>)}</select></label>
+        <div><StudioButton className="pri" type="submit" disabled={controlsDisabled}>Tạo bản nháp</StudioButton></div>
+      </form>
+    </StudioDialog>}
+    {modal?.type === 'swap' && selectedRows.length === 2 && <StudioDialog title="Hoán đổi phòng" close={close}>
+      <p>{selectedRows[0].id} · {roomFor(selectedRows[0]) || 'Chưa phân phòng'} ↔ {selectedRows[1].id} · {roomFor(selectedRows[1]) || 'Chưa phân phòng'}</p>
+      <StudioButton className="pri" disabled={controlsDisabled} onClick={() => {
+        const [first, second] = selectedRows
+        updateDraft([{ shift: first, room: roomFor(second) }, { shift: second, room: roomFor(first) }]); close()
+      }}>Tạo bản nháp</StudioButton>
+    </StudioDialog>}
+    {modal?.type === 'paste' && <StudioDialog title="Dán / nhập danh sách phòng" close={close} busy={importBusy}>
+      <form className="sv40-form" onSubmit={async (event) => {
+        event.preventDefault()
+        if (await importRows(() => parseStudioText(paste))) close()
+      }}>
+        <p className="sv40-help">Dán hai cột Mã ca và Studio, hoặc một cột tên phòng theo thứ tự ca đã chọn. Phòng để trống có nghĩa là bỏ phân phòng.</p>
+        <label>Nhập tệp CSV / XLSX<input type="file" accept=".csv,.xlsx" disabled={importBusy || controlsDisabled} onChange={(event) => {
+          const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) void importRows(() => importStudioFile(file))
+        }} /></label>
+        <label>Dữ liệu dán<textarea value={paste} rows={8} onChange={(event) => setPaste(event.target.value)} /></label>
+        {notice && <p role="status">{notice}</p>}
+        {importIssues.length > 0 && <ul className="sv40-error" role="alert">{importIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
+        <div><StudioButton className="pri" type="submit" disabled={importBusy || controlsDisabled}>Nạp bản nháp</StudioButton></div>
+      </form>
+    </StudioDialog>}
+    {modal?.type === 'savePlan' && <StudioDialog title="Lưu phương án" close={close} busy={studio.saving}>
+      <form className="sv40-form" onSubmit={(event) => {
+        event.preventDefault()
+        const fields = new FormData(event.currentTarget)
+        const name = String(fields.get('name') ?? '').trim()
+        if (name && draft.size > 0 && draft.size <= 500) void execute({ operation: 'save_plan', payload: {
+          name, notes: String(fields.get('notes') ?? '').trim() || null,
+          assignments: draftReview.map((item) => ({ shift_id: item.id, studio: item.room })),
+        } }, 'Đã lưu phương án.')
+      }}>
+        <label>Tên phương án<input name="name" required maxLength={160} /></label><label>Ghi chú<textarea name="notes" maxLength={1000} rows={3} /></label>
+        <div><StudioButton className="pri" type="submit" disabled={controlsDisabled}>Lưu phương án</StudioButton></div>
+      </form>
+    </StudioDialog>}
+    {modal?.type === 'loadPlan' && <StudioDialog title="Mở phương án" close={close}>
+      <p>{modal.item.name} · {modal.item.assignments.length} dòng. Phương án sẽ thay thế bản nháp hiện tại.</p>
+      {notice && <p role="alert">{notice}</p>}
+      <StudioButton className="pri" disabled={controlsDisabled} onClick={() => {
+        const items = modal.item.assignments.flatMap((item) => {
+          const shift = data.shifts.find((record) => record.id === item.shift_id)
+          return shift && isShiftRoomEditable(shift) ? [{ shift, room: item.studio }] : []
+        })
+        if (items.length !== modal.item.assignments.length) { setNotice('Có ca đã khóa hoặc ngoài kỳ/phạm vi hiện tại. Mở đúng kỳ của phương án trước khi tải.'); return }
+        updateDraft(items, true); openBulk('all'); close()
+      }}>Mở phương án</StudioButton>
+    </StudioDialog>}
+    {modal?.type === 'archivePlan' && <StudioDialog title="Lưu trữ phương án" close={close} busy={studio.saving}>
+      <p>{modal.item.name}</p><StudioButton className="pri" disabled={controlsDisabled} onClick={() => void execute({
+        operation: 'archive_plan', payload: { plan_id: modal.item.id },
+      }, 'Đã lưu trữ phương án.')}>Lưu trữ</StudioButton>
+    </StudioDialog>}
+    {modal?.type === 'shift' && <StudioShiftDetail shift={modal.item} room={roomFor(modal.item)} rooms={data.rooms}
+      brand={brandName(modal.item.brand_id)} platform={platformName(modal.item.platform_id)} close={close} onAssign={(name) => assign(modal.item.id, name)} />}
+    {modal?.type === 'bookingEdit' && <StudioBookingEditor data={data} isAdmin={isAdmin} close={close} busy={controlsDisabled} run={studio.run}
+      booking={modal.item} kind={modal.kind} date={from} roomId={modal.roomId} draft={draftRooms} />}
+    {modal?.type === 'room' && <StudioRoomEditor data={data} isAdmin={isAdmin} close={close} busy={controlsDisabled} run={studio.run} room={modal.item} />}
+    {modal?.type === 'bookingDetail' && <StudioDialog title={modal.item.title} close={close} drawer>
+      <div className="sv40-rule-grid"><div>Phòng · {roomName(modal.item.room_id)}</div><div>Hoạt động · {bookingLabels[modal.item.kind]}</div>
+        <div>Bắt đầu ICT · {localInput(modal.item.start_at).replace('T', ' ')}</div><div>Kết thúc ICT · {localInput(modal.item.end_at).replace('T', ' ')}</div>
+        <div>Ca liên kết · {modal.item.shift_id || 'Đặt độc lập'}</div><div>Thương hiệu · {brandName(modal.item.brand_id)}</div></div>
+      <p className="sv40-note">{modal.item.notes || 'Không có ghi chú.'}</p>
+      <div className="sv40-actions">
+        {modal.item.status === 'active' && !modal.item.shift_id && <StudioButton disabled={controlsDisabled} onClick={() => open({ type: 'bookingEdit', item: modal.item })}>Sửa đặt chỗ</StudioButton>}
+        {modal.item.status === 'active' && <StudioButton disabled={controlsDisabled} onClick={() => open({ type: 'cancelBooking', item: modal.item })}>Hủy đặt chỗ</StudioButton>}
+      </div>
+    </StudioDialog>}
+    {modal?.type === 'cancelBooking' && <ReasonDialog title="Hủy đặt chỗ" caption={modal.item.title} close={close} busy={controlsDisabled}
+      action={(reason) => execute({ operation: 'cancel_booking', payload: { id: modal.item.id, expected_version: modal.item.version, reason } }, 'Đã hủy đặt phòng.')} />}
+    {modal?.type === 'undo' && <ReasonDialog title="Hoàn tác lô phân bổ" caption={modal.item.reason ?? 'Xác nhận kiểm tra quyền, phiên bản và lịch hiện tại.'} close={close} busy={controlsDisabled}
+      action={(reason) => execute({ operation: 'undo_batch', payload: { event_id: modal.item.id, reason } }, 'Đã hoàn tác lô phân bổ.')} />}
+    {modal?.type === 'event' && <StudioDialog title="Chi tiết thay đổi" close={close} drawer>
+      <p>{modal.item.reason || '—'}</p><p>{localInput(modal.item.created_at).replace('T', ' ')} · {modal.item.actor_id}</p>
+      <StudioTable label="Trước và sau thay đổi" columns={['Ca hoặc tài nguyên', 'Trước', 'Sau']} rows={eventChanges(modal.item)} />
+    </StudioDialog>}
+  </div>
+}
+
+function ReasonDialog({ title, caption, close, busy, action }: {
+  title: string; caption: string; close: () => void; busy: boolean; action: (reason: string) => Promise<boolean>
+}) {
+  return <StudioDialog title={title} close={close} busy={busy}>
+    <form className="sv40-form" onSubmit={(event) => {
+      event.preventDefault()
+      const reason = String(new FormData(event.currentTarget).get('reason') ?? '').trim()
+      if (reason) void action(reason)
+    }}>
+      <p>{caption}</p><label>Lý do<textarea name="reason" required maxLength={500} rows={3} /></label>
+      <div><StudioButton className="pri" type="submit" disabled={busy}>{title}</StudioButton></div>
+    </form>
+  </StudioDialog>
+}
+
+function eventChanges(event: StudioEvent) {
+  if (!Array.isArray(event.before_state) && !Array.isArray(event.after_state)) {
+    return [{ id: event.id, cells: [event.action, <span key="before" className="sv40-note">{JSON.stringify(event.before_state, null, 2) ?? '—'}</span>,
+      <span key="after" className="sv40-note">{JSON.stringify(event.after_state, null, 2) ?? '—'}</span>] }]
+  }
+  const before = new Map((Array.isArray(event.before_state) ? event.before_state : []).map((item) => [String(item.shift_id), item.studio]))
+  const after = new Map((Array.isArray(event.after_state) ? event.after_state : []).map((item) => [String(item.shift_id), item.studio]))
+  return [...new Set([...before.keys(), ...after.keys()])].map((id) => ({ id, cells: [id, before.get(id) ?? '—', after.get(id) ?? '—'] }))
 }
