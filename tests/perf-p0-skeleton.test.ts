@@ -8,10 +8,7 @@ import { fileURLToPath } from 'node:url'
 import DashboardLoading from '../app/(dashboard)/loading.tsx'
 import RootLoading from '../app/loading.tsx'
 import { ContentSkeleton } from '../components/ui/content-skeleton.tsx'
-import { AdminDashboardView } from '../components/features/dashboard/presentation/admin/AdminDashboardView.tsx'
-import { LeaderDashboardView } from '../components/features/dashboard/presentation/leader/LeaderDashboardView.tsx'
-import { MemberDashboardView } from '../components/features/dashboard/presentation/member/MemberDashboardView.tsx'
-import { LanguageProvider } from '../lib/i18n.tsx'
+import { buildDashboardViewModel, initialDashboardFilters } from '../lib/dashboard/dashboardMetrics.ts'
 
 test('dashboard route fallback leaves the single global ADA transition visible', () => {
   const markup = renderToStaticMarkup(createElement(DashboardLoading))
@@ -46,107 +43,57 @@ test('route transition uses an opaque white screen and animates only the centere
   assert.match(css, /prefers-reduced-motion:\s*reduce/)
 })
 
-test('admin dashboard renders localized labels and source-backed app-wide metrics without empty panels', () => {
-  const translations: Record<string, string> = {
-    dashboardTitle: 'Tổng quan vận hành livestream',
-    applicationDashboardSubtitle: 'Tổng quan hệ thống',
-    appWideOverview: 'Tổng quan toàn ứng dụng',
-    appWideOverviewSubtitle: 'Số liệu từ dữ liệu đang có',
-    latestDashboardItems: 'Mục mới nhất',
-    latestDashboardItemsSubtitle: '5 bản ghi mới nhất trong dữ liệu đang tải.',
-    noLatestDashboardItems: 'Chưa có bản ghi mới trong màn hình này.',
-    openFeature: 'Mở chức năng',
-    shiftsInRange: 'Ca trong kỳ',
-    confirmedReportsInRange: 'Báo cáo đã xác nhận',
-    activeBrands: 'Thương hiệu hoạt động',
-    activeCampaigns: 'Chiến dịch hoạt động',
-    activePlatforms: 'Nền tảng hoạt động',
-    activeStaffAccounts: 'Nhân sự đang hoạt động',
-    liveNow: 'Đang live',
-    activeSessions: 'Phiên đang live',
-    shiftsToday: 'Ca hôm nay',
-    scheduledToday: 'Đã xếp lịch hôm nay',
-    staffingGap: 'Thiếu nhân sự',
-    needsResolution: 'Cần xử lý',
-    pendingRegistrations: 'Đăng ký chờ duyệt',
-    needsReview: 'Cần xem xét',
-    attentionRequired: 'Cần chú ý',
-    todaysOperationsTitle: 'Hoạt động hôm nay',
-    noTodayOperations: 'Hôm nay chưa có ca',
-    viewAll: 'Xem tất cả',
-    dashboardAllShifts: 'Xem tất cả ca',
-    allReports: 'Xem tất cả báo cáo',
-    allNotifications: 'Xem tất cả thông báo',
-    allDataQuality: 'Xem chất lượng dữ liệu',
+test('V40 dashboard view model builds Admin, Leader, and Member views with zero legacy fallbacks', () => {
+  const baseData = {
+    shifts: [],
+    reports: [],
+    latestReports: [],
+    brands: [],
+    latestBrands: [],
+    platforms: [],
+    campaigns: [],
+    users: [],
+    registrations: [],
+    swapRequests: [],
+    activity: [],
+    studioSummary: null,
   }
-  const markup = renderToStaticMarkup(createElement(LanguageProvider, { defaultLanguage: 'vi' }, createElement(AdminDashboardView, {
-    liveCount: 0,
-    todaysShiftsCount: 0,
-    missingStaffCount: null,
-    pendingCount: 0,
-    dqAttention: [],
-    liveShifts: [],
-    todaysOperations: [],
-    performance: null,
-    activityLog: null,
-    recentItems: [{ id: 'shift-1', kind: 'shift', title: 'Ca mới được tạo', description: 'Brand · Platform', createdAt: '2026-11-01T08:00:00.000Z', href: '/calendar' }],
-    t: key => translations[key] ?? key,
-    applicationOverview: [
-      { key: 'shifts', label: 'Ca trong kỳ', value: 4, href: '/calendar' },
-      { key: 'reports', label: 'Báo cáo đã xác nhận', value: null, href: '/reports' },
-    ],
-  })))
-  assert.match(markup, /Tổng quan toàn ứng dụng/)
-  assert.match(markup, /Mục mới nhất/)
-  assert.match(markup, /Ca mới được tạo/)
-  assert.match(markup, /href="\/calendar"/)
-  assert.match(markup, /Báo cáo đã xác nhận/)
-  assert.match(markup, />4<|>4,000</)
-  assert.doesNotMatch(markup, /Operations Dashboard|Operational Attention|dataQualityWarnings|dqWarningsDesc/)
-  assert.doesNotMatch(markup, /Performance|Activity Log/)
-})
+  const filters = initialDashboardFilters()
+  const adminVm = buildDashboardViewModel({
+    data: baseData,
+    currentUser: { id: 'u1', email: 'admin@ada.vn', full_name: 'Admin', role: 'admin', system_permission: 'admin', status: 'active' } as never,
+    filters,
+    now: Date.now(),
+    language: 'vi',
+  })
+  assert.equal(adminVm.role, 'admin')
+  assert.equal(adminVm.title, 'Tổng quan vận hành')
+  assert.equal(adminVm.kpis.length, 6)
 
-test('leader dashboard renders Vietnamese labels instead of English fallback copy', () => {
-  const markup = renderToStaticMarkup(createElement(LanguageProvider, { defaultLanguage: 'vi' }, createElement(LeaderDashboardView, {
-    liveCount: 0,
-    todaysShiftsCount: 0,
-    missingStaffCount: null,
-    pendingCount: 0,
-    decisions: [],
-    todaysSchedule: [],
-    staffingHealth: null,
-    upcomingLive: null,
-    activityLog: null,
-    userName: 'Leader',
-  })))
+  const leaderVm = buildDashboardViewModel({
+    data: baseData,
+    currentUser: { id: 'u2', email: 'leader@ada.vn', full_name: 'Leader', role: 'leader', system_permission: 'leader', status: 'active' } as never,
+    filters,
+    now: Date.now(),
+    language: 'vi',
+  })
+  assert.equal(leaderVm.role, 'leader')
+  assert.match(leaderVm.scopeLabel, /Nhóm phụ trách/)
+  assert.equal(leaderVm.kpis.length, 6)
 
-  assert.match(markup, /Bảng điều khiển Leader/)
-  assert.match(markup, /Hàng đợi quyết định/)
-  assert.match(markup, /Tình trạng nhân sự/)
-  assert.doesNotMatch(markup, /Leader Dashboard|Decision Queue|Upcoming Live|Staffing Health|Activity Log|TEAM SHIFTS|MISSING STAFF/)
-})
+  const memberVm = buildDashboardViewModel({
+    data: baseData,
+    currentUser: { id: 'u3', email: 'member@ada.vn', full_name: 'Member', role: 'staff', system_permission: 'member', status: 'active' } as never,
+    filters,
+    now: Date.now(),
+    language: 'en',
+  })
+  assert.equal(memberVm.role, 'member')
+  assert.equal(memberVm.title, 'My Workspace')
+  assert.equal(memberVm.kpis.length, 6)
 
-test('dashboard role views eliminate OpsMobileHome and MemberDashboardView follows selected English locale', () => {
-  for (const rel of [
-    '../components/features/dashboard/presentation/admin/AdminDashboardView.tsx',
-    '../components/features/dashboard/presentation/leader/LeaderDashboardView.tsx',
-    '../components/features/dashboard/presentation/member/MemberDashboardView.tsx',
-  ]) {
-    const src = readFileSync(new URL(rel, import.meta.url), 'utf8')
-    assert.doesNotMatch(src, /OpsMobileHome/, rel + ' must not import or render legacy OpsMobileHome')
-  }
-  const markup = renderToStaticMarkup(createElement(LanguageProvider, { defaultLanguage: 'en' }, createElement(MemberDashboardView, {
-    nextShift: null,
-    mySchedule: [],
-    myActions: [],
-    openShifts: [],
-    myRequests: [],
-    notifications: [],
-    userName: 'Member One',
-  })))
-
-  assert.match(markup, /My Workspace|My Schedule/)
-  assert.doesNotMatch(markup, /Không có ca phù hợp trong phạm vi đã tải/)
+  const viewSrc = readFileSync(new URL('../components/v40/dashboard/V40DashboardView.tsx', import.meta.url), 'utf8')
+  assert.doesNotMatch(viewSrc, /OpsMobileHome|AdminDashboardView|LeaderDashboardView|MemberDashboardView/)
 })
 
 test('ContentSkeleton renders stat cards and list rows without text flash', () => {

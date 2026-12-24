@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test'
 import assert from 'node:assert'
-import { calculateAggregate } from '../components/features/dashboard/DashboardOverview'
+import { calculateAggregate } from '../lib/dashboard/dashboardMetrics'
 
 describe('Dashboard calculateAggregate Semantics', () => {
   const makeReport = (revenue) => ({

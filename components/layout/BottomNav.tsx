@@ -2,13 +2,13 @@
 
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Menu } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n'
 import { useWorkforceCapabilities } from '@/lib/hooks/useWorkforceCapabilities'
 import { resolveSystemPermission } from '@/lib/permissions'
 import { filterNav, getNavigationForRole, mobilePrimaryNavigation } from '@/lib/ui/role-ux'
 import { primaryShellNavigation, resolveActiveNavigation } from './shellConfig'
 import { NavigationDrawer } from './NavigationDrawer'
+import { V40IconMenu, V40RouteIcon } from '@/components/v40/V40Icons'
 
 export function BottomNav() {
   const pathname = usePathname()
@@ -24,7 +24,6 @@ export function BottomNav() {
     <nav id="mobileNav" data-testid="production-bottom-nav" className="mobile-nav" aria-label={t('navMain')}>
       {primaryNav.map(item => {
         const active = activeHref === item.href
-        const Icon = item.icon
         const label = t((item.shortLabelKey ?? item.labelKey ?? item.name.toLowerCase()) as Parameters<typeof t>[0])
         return (
           <Link
@@ -34,7 +33,7 @@ export function BottomNav() {
             title={label}
             data-testid={'nav-' + item.name.toLowerCase()}
           >
-            <Icon aria-hidden="true" />
+            <V40RouteIcon href={item.href} />
             <span>{label}</span>
           </Link>
         )
@@ -49,7 +48,7 @@ export function BottomNav() {
             aria-label={t('moreMenu')}
             aria-current={moreActive ? 'page' : undefined}
           >
-            <Menu aria-hidden="true" />
+            <V40IconMenu />
             <span>{t('moreMenu')}</span>
           </button>
         }

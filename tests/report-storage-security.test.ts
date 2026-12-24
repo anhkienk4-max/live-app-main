@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert'
-import { calculateAggregate } from '../components/features/dashboard/DashboardOverview'
+import { calculateAggregate } from '../lib/dashboard/dashboardMetrics'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createSupabaseReportRepository } from '../lib/services/supabaseReportService'

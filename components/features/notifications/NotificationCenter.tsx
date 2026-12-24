@@ -1,393 +1,274 @@
-"use client";
-import * as React from "react";
-import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import {
-  Bell,
-  X,
-  Clock,
-  AlertCircle,
-  CheckCircle,
-  RefreshCw,
-} from "lucide-react";
-import { format } from "date-fns";
-import { useRequestSequence } from "@/lib/hooks/useRequestSequence";
-import { currentUserService } from "@/lib/services/dataService";
-import { notificationService } from "@/lib/services/notificationService";
-import { resolveNotificationDestination } from "@/lib/services/notificationRoutes";
-import type { AppNotification } from "@/lib/types/database.types";
-import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
-import { useTranslation } from "@/lib/i18n";
-import { useToast } from "@/components/ui/toast";
+'use client'
 
-export { resolveNotificationDestination };
+import * as React from 'react'
+import { useRouter } from 'next/navigation'
+import { format } from 'date-fns'
+import { useRequestSequence } from '@/lib/hooks/useRequestSequence'
+import { currentUserService } from '@/lib/services/dataService'
+import { notificationService } from '@/lib/services/notificationService'
+import { resolveNotificationDestination } from '@/lib/services/notificationRoutes'
+import type { AppNotification } from '@/lib/types/database.types'
+import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
+import { useTranslation } from '@/lib/i18n'
+import { useToast } from '@/components/ui/toast'
+import {
+  V40IconAlertTriangle,
+  V40IconBell,
+  V40IconClock,
+  V40IconClose,
+  V40IconRefresh,
+} from '@/components/v40/V40Icons'
+
+export { resolveNotificationDestination }
 
 export function NotificationCenter() {
-  const [open, setOpen] = React.useState(false);
-  const [unreadCount, setUnreadCount] = React.useState(0);
-  const [notifications, setNotifications] = React.useState<AppNotification[]>(
-    [],
-  );
-  const router = useRouter();
-  const { currentUser } = useCurrentUser();
-  const { t } = useTranslation();
-  const { toast } = useToast();
-  const panelRef = React.useRef<HTMLDivElement>(null);
-  const seenIds = React.useRef<Set<string>>(new Set());
-  const initialLoadDone = React.useRef(false);
+  const [open, setOpen] = React.useState(false)
+  const [unreadCount, setUnreadCount] = React.useState(0)
+  const [notifications, setNotifications] = React.useState<AppNotification[]>([])
+  const router = useRouter()
+  const { currentUser } = useCurrentUser()
+  const { language, t } = useTranslation()
+  const { toast } = useToast()
+  const triggerRef = React.useRef<HTMLButtonElement>(null)
+  const panelRef = React.useRef<HTMLElement>(null)
+  const [pos, setPos] = React.useState<{ top: number; right: number }>({ top: 56, right: 16 })
+  const seenIds = React.useRef<Set<string>>(new Set())
+  const initialLoadDone = React.useRef(false)
 
-  const { next, isCurrent, invalidate } = useRequestSequence();
-  const identity=currentUser?currentUser.id+':'+(currentUser.system_permission??currentUser.role):'';
-  const loadedIdentityRef = React.useRef('');
-  const [loadedIdentity,setLoadedIdentity]=React.useState('');
+  const { next, isCurrent, invalidate } = useRequestSequence()
+  const identity = currentUser ? currentUser.id + ':' + (currentUser.system_permission ?? currentUser.role) : ''
+  const loadedIdentityRef = React.useRef('')
+  const [loadedIdentity, setLoadedIdentity] = React.useState('')
 
   const load = React.useCallback(async () => {
-    const request=next();
+    const request = next()
     if (!currentUser) {
-      setNotifications([]);
-      return;
+      setNotifications([])
+      return
     }
-    const [items, unread] = await Promise.all([notificationService.getForCurrentUser(), notificationService.getUnreadCount()]);
-    const latestUser=await currentUserService.getCurrent();
-    const latestIdentity=latestUser?latestUser.id+':'+(latestUser.system_permission??latestUser.role):'';
-    if(!isCurrent(request)||latestIdentity!==identity)return;
+    const [items, unread] = await Promise.all([
+      notificationService.getForCurrentUser(),
+      notificationService.getUnreadCount(),
+    ])
+    const latestUser = await currentUserService.getCurrent()
+    const latestIdentity = latestUser ? latestUser.id + ':' + (latestUser.system_permission ?? latestUser.role) : ''
+    if (!isCurrent(request) || latestIdentity !== identity) return
     if (loadedIdentityRef.current !== identity) {
-      seenIds.current.clear();
-      initialLoadDone.current = false;
-      loadedIdentityRef.current = identity;
+      seenIds.current.clear()
+      initialLoadDone.current = false
+      loadedIdentityRef.current = identity
     }
-    setLoadedIdentity(identity);
-    setUnreadCount(unread);
-
+    setLoadedIdentity(identity)
+    setUnreadCount(unread)
+    setNotifications(items.slice(0, 12))
     if (initialLoadDone.current) {
-      items.forEach((n) => {
-        if (!n.read_at && !seenIds.current.has(n.id)) {
-          toast({
-            title: n.title,
-            description: n.message,
-            variant: "info",
-            duration: 8000,
-            action: (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  void notificationService.markRead(n.id);
-                  router.push(resolveNotificationDestination(n));
-                }}
-              >
-                {t("view")}
-              </Button>
-            ),
-          });
-          seenIds.current.add(n.id);
+      for (const item of items) {
+        if (!item.read_at && !seenIds.current.has(item.id)) {
+          toast({ title: item.title, description: item.message })
         }
-      });
-    } else {
-      items.forEach((n) => seenIds.current.add(n.id));
-      initialLoadDone.current = true;
+      }
     }
-
-    setNotifications(items);
-    // This header owns the service's single realtime subscription.
-    window.dispatchEvent(new CustomEvent('livestream-ops-notifications-changed',{detail:currentUser.id}));
-  }, [currentUser, router, t, toast,identity,next,isCurrent]);
+    items.forEach(item => seenIds.current.add(item.id))
+    initialLoadDone.current = true
+  }, [currentUser, identity, isCurrent, next, toast])
 
   React.useEffect(() => {
-    let active = true;
-    let unsubscribeRealtime: () => void = () => undefined;
+    invalidate()
+    let active = true
+    let unsubscribeRealtime: (() => void) | null = null
     const refresh = async () => {
       try {
-        await load();
+        await load()
       } catch {
-        if (active) setNotifications([]);
+        if (active) setNotifications([])
       }
-    };
-    void refresh();
-    if (currentUser)
+    }
+    void refresh()
+    if (currentUser) {
       unsubscribeRealtime = notificationService._subscribeRealtime(
         currentUser.id,
-        () => void refresh(),
-      );
-    const unsubscribeMock = notificationService._subscribe(
-      () => void refresh(),
-    );
+        () => {
+          void refresh()
+          window.dispatchEvent(new CustomEvent('livestream-ops-notifications-changed', { detail: currentUser.id }))
+        }
+      )
+    }
+    const unsubscribeMock = notificationService._subscribe(() => void refresh())
     const onReadChanged = (event: Event) => {
-      if (event instanceof CustomEvent && event.detail === currentUser?.id) void refresh();
-    };
-    window.addEventListener('livestream-ops-notification-read-changed',onReadChanged);
+      if (event instanceof CustomEvent && event.detail === currentUser?.id) void refresh()
+    }
+    window.addEventListener('livestream-ops-notification-read-changed', onReadChanged)
     return () => {
-      active = false;
-      invalidate();
-      unsubscribeRealtime();
-      unsubscribeMock();
-      window.removeEventListener('livestream-ops-notification-read-changed',onReadChanged);
-    };
-  }, [currentUser, load,invalidate]);
+      active = false
+      unsubscribeRealtime?.()
+      unsubscribeMock()
+      window.removeEventListener('livestream-ops-notification-read-changed', onReadChanged)
+      invalidate()
+    }
+  }, [currentUser, invalidate, load])
 
   React.useEffect(() => {
     if (!open) return
-    const frame = requestAnimationFrame(() => { void load() })
-    return () => cancelAnimationFrame(frame)
-  }, [open, load]);
-
-  React.useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        panelRef.current &&
-        !panelRef.current.contains(event.target as Node)
-      ) {
-        setOpen(false);
-      }
-    };
-    if (open) document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [open]);
-
-  const groupedNotifications = React.useMemo(() => {
-    const newItems: AppNotification[] = [];
-    const earlierItems: AppNotification[] = [];
-    (loadedIdentity===identity?notifications:[]).slice(0, 30).forEach((n) => {
-      if (!n.read_at) newItems.push(n);
-      else earlierItems.push(n);
-    });
-    return { new: newItems, earlier: earlierItems };
-  }, [notifications,loadedIdentity,identity]);
-
-  const markAsRead = async (id: string, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    try {
-      await notificationService.markRead(id);
-    } catch {
-      toast({
-        title: t('error'),
-        description: t('notificationUpdateFailed'),
-        variant: 'destructive',
-      });
+    const updatePos = () => {
+      const rect = triggerRef.current?.getBoundingClientRect()
+      if (rect) setPos({ top: rect.bottom + 8, right: Math.max(12, window.innerWidth - rect.right) })
     }
-    await load();
-  };
-
-  const markAllAsRead = async () => {
-    try {
-      await notificationService.markAllRead();
-    } catch {
-      toast({
-        title: t('error'),
-        description: t('notificationUpdateFailed'),
-        variant: 'destructive',
-      });
+    updatePos()
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    const onClick = (e: MouseEvent) => {
+      const target = e.target as Node
+      if (panelRef.current?.contains(target) || triggerRef.current?.contains(target)) return
+      setOpen(false)
     }
-    await load();
-  };
-
-  const handleClick = async (n: AppNotification) => {
-    if (!n.read_at) {
-      try {
-        await notificationService.markRead(n.id);
-      } catch {
-        toast({
-          title: t('error'),
-          description: t('notificationUpdateFailed'),
-          variant: 'destructive',
-        });
-      }
-      await load();
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('mousedown', onClick)
+    window.addEventListener('resize', updatePos)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('mousedown', onClick)
+      window.removeEventListener('resize', updatePos)
     }
-    router.push(resolveNotificationDestination(n));
-    setOpen(false);
-  };
+  }, [open])
 
-  const getIcon = (type: string, read: boolean) => {
-    const baseClass = "h-4 w-4";
-    const colorClass = read
-      ? "text-muted-foreground"
-      : type === "shift_assigned"
-        ? "text-blue-600"
-        : type.includes("import")
-          ? "text-red-600"
-          : type.includes("swap")
-            ? "text-amber-600"
-            : type.includes("report")
-              ? "text-orange-600"
-              : "text-primary";
+  const visibleNotifications = loadedIdentity === identity ? notifications : []
+  const visibleUnread = loadedIdentity === identity ? unreadCount : 0
 
-    switch (type) {
-      case "shift_assigned":
-        return <Clock className={`${baseClass} ${colorClass}`} />;
-      case "import_warning":
-      case "import_failure":
-        return <AlertCircle className={`${baseClass} ${colorClass}`} />;
-      case "swap_request":
-      case "swap_accepted":
-      case "swap_rejected":
-        return <RefreshCw className={`${baseClass} ${colorClass}`} />;
-      case "report_submitted":
-      case "report_reviewed":
-        return <AlertCircle className={`${baseClass} ${colorClass}`} />;
-      default:
-        return <Bell className={`${baseClass} ${colorClass}`} />;
+  const handleMarkAllRead = async () => {
+    if (!currentUser) return
+    await notificationService.markAllRead()
+    const nowIso = new Date().toISOString()
+    setUnreadCount(0)
+    setNotifications(prev => prev.map(n => ({ ...n, read_at: n.read_at || nowIso })))
+  }
+
+  const handleOpenItem = async (item: AppNotification) => {
+    if (!item.read_at) {
+      await notificationService.markRead(item.id).catch(() => undefined)
+      const nowIso = new Date().toISOString()
+      setUnreadCount(prev => Math.max(0, prev - 1))
+      setNotifications(prev => prev.map(n => (n.id === item.id ? { ...n, read_at: nowIso } : n)))
     }
-  };
+    setOpen(false)
+    const destination = resolveNotificationDestination(item)
+    router.push(destination)
+  }
 
-  const NotificationItem = ({ n }: { n: AppNotification }) => {
-    const isUnread = !n.read_at;
-    return (
-      <div
-        onClick={() => void handleClick(n)}
-        className={`group relative flex items-start gap-3 p-4 transition-colors hover:bg-muted/50 ${
-          isUnread
-            ? "bg-background cursor-pointer"
-            : "bg-transparent cursor-pointer opacity-80 hover:opacity-100"
-        } hover:shadow-sm`}
-      >
-        <div
-          className={`mt-0.5 rounded-full p-1.5 ${isUnread ? "bg-primary/10" : "bg-muted"}`}
-        >
-          {getIcon(n.type, !isUnread)}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2 mb-1">
-            <div
-              className={`text-sm leading-tight ${isUnread ? "font-semibold text-foreground" : "font-medium text-foreground/80"}`}
-            >
-              {n.title}
-            </div>
-            {isUnread && (
-              <div className="mt-1 h-2 w-2 shrink-0 rounded-full bg-blue-600" />
-            )}
-          </div>
-          <p
-            className={`text-xs leading-relaxed line-clamp-2 ${isUnread ? "text-muted-foreground" : "text-muted-foreground/80"}`}
-          >
-            {n.message}
-          </p>
-          <div className="mt-2 flex items-center justify-between">
-            <span className="text-micro font-medium text-muted-foreground uppercase tracking-wider">
-              {format(new Date(n.created_at), "MMM d, h:mm a")}
-            </span>
-            {isUnread ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-6 px-2 text-micro uppercase font-bold text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
-                onClick={(e) => void markAsRead(n.id, e)}
-              >
-                {t("markRead")}
-              </Button>
-            ) : (
-              <span className="text-micro font-bold text-primary opacity-0 group-hover:opacity-100 transition-opacity uppercase tracking-wider">
-                {t("view")} &rarr;
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  };
+  const iconForSeverity = (severity: AppNotification['severity']) => {
+    if (severity === 'warning' || severity === 'error') return <V40IconAlertTriangle style={{ color: '#dc2626' }} />
+    return <V40IconClock style={{ color: '#2563eb' }} />
+  }
 
-  const visibleUnreadCount=loadedIdentity===identity?unreadCount:0;
   return (
-    <div className="bell-wrap relative" ref={panelRef}>
+    <span className="bell-wrap">
       <button
+        ref={triggerRef}
         type="button"
         className="btn icon ghost top-alert"
-        onClick={() => setOpen(!open)}
-        aria-label={visibleUnreadCount > 0 ? 'Notifications · ' + visibleUnreadCount + ' unread' : 'Notifications'}
         aria-expanded={open}
+        aria-label={visibleUnread > 0 ? `${t('notifications')} · ${visibleUnread}` : t('notifications')}
+        title={t('notifications')}
+        data-testid="notification-bell"
+        onClick={() => setOpen(v => !v)}
       >
-        <Bell aria-hidden="true" />
+        <V40IconBell />
       </button>
-      {visibleUnreadCount > 0 && (
-        <span className="bell-count">
-          {visibleUnreadCount > 99 ? "99+" : unreadCount}
+      {visibleUnread > 0 && (
+        <span className="bell-count" data-testid="notification-unread-count">
+          {visibleUnread > 99 ? '99+' : visibleUnread}
         </span>
       )}
 
       {open && (
-        <section className="zp absolute right-0 top-12 z-50 w-[100vw] sm:w-[420px] max-w-[100vw] overflow-hidden shadow-2xl rounded-xl border-border animate-in fade-in slide-in-from-top-2 duration-200">
-          <div className="flex items-center justify-between border-b bg-muted/40 p-4">
-            <div>
-              <h3 className="font-semibold text-foreground">
-                {t("notifications")}
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                {visibleUnreadCount} {t("unread")}
-              </p>
-            </div>
-            <div className="flex gap-1.5">
-              {visibleUnreadCount > 0 && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-8 text-xs font-medium"
-                  onClick={markAllAsRead}
-                >
-                  <CheckCircle className="mr-1.5 h-3.5 w-3.5" />
-                  {t("markAllRead")}
-                </Button>
-              )}
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                onClick={() => setOpen(false)}
-                aria-label={t("close")}
+        <section
+          ref={panelRef}
+          role="dialog"
+          aria-label={t('notifications')}
+          className="v40-pop-panel"
+          style={{ top: pos.top, right: pos.right, width: 'min(360px, calc(100vw - 24px))' }}
+        >
+          <div className="v40-pop-head">
+            <b>
+              {t('notifications')}
+              {visibleUnread > 0 ? ` (${visibleUnread})` : ''}
+            </b>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <button
+                type="button"
+                className="btn icon ghost small"
+                aria-label={language === 'vi' ? 'Làm mới' : 'Refresh'}
+                onClick={() => void load()}
               >
-                <X className="h-4 w-4" />
-              </Button>
+                <V40IconRefresh />
+              </button>
+              <button
+                type="button"
+                className="btn icon ghost small"
+                aria-label={t('close')}
+                onClick={() => setOpen(false)}
+              >
+                <V40IconClose />
+              </button>
             </div>
           </div>
 
-          <div className="max-h-[60vh] overflow-y-auto overflow-x-hidden bg-background">
-            {notifications.length === 0 ? (
-              <div className="flex flex-col items-center justify-center p-12 text-center">
-                <div className="mb-4 rounded-full bg-muted p-4">
-                  <Bell className="h-8 w-8 text-muted-foreground/50" />
-                </div>
-                <p className="font-medium text-foreground">
-                  {t("allCaughtUp")}
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {t("noNewNotifications")}
-                </p>
+          <div className="v40-pop-body">
+            {visibleNotifications.length === 0 ? (
+              <div className="v40-empty-row">
+                {language === 'vi' ? 'Chưa có thông báo mới.' : 'No new notifications.'}
               </div>
             ) : (
-              <div className="divide-y divide-border/50">
-                {groupedNotifications.new.length > 0 && (
-                  <div className="bg-muted/20">
-                    <div className="sticky top-0 z-10 bg-muted/95 px-4 py-2 backdrop-blur-sm">
-                      <span className="text-micro font-bold uppercase tracking-wider text-muted-foreground">
-                        {t("new")}
-                      </span>
-                    </div>
-                    <div className="divide-y divide-border/50">
-                      {groupedNotifications.new.map((n) => (
-                        <NotificationItem key={n.id} n={n} />
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {groupedNotifications.earlier.length > 0 && (
-                  <div>
-                    <div className="sticky top-0 z-10 bg-background/95 px-4 py-2 backdrop-blur-sm border-y divide-border/50">
-                      <span className="text-micro font-bold uppercase tracking-wider text-muted-foreground">
-                        {t("earlier")}
-                      </span>
-                    </div>
-                    <div className="divide-y divide-border/50">
-                      {groupedNotifications.earlier.map((n) => (
-                        <NotificationItem key={n.id} n={n} />
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
+              visibleNotifications.map(item => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => void handleOpenItem(item)}
+                  className="v40-pop-item"
+                  style={{
+                    alignItems: 'flex-start',
+                    background: item.read_at ? 'transparent' : '#eff6ff',
+                    borderColor: item.read_at ? 'transparent' : '#dbeafe',
+                  }}
+                >
+                  <span style={{ paddingTop: 2 }}>{iconForSeverity(item.severity)}</span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <b style={{ display: 'block', fontSize: 13, fontWeight: item.read_at ? 500 : 700 }}>{item.title}</b>
+                    {item.message && (
+                      <small style={{ display: 'block', color: '#475569', fontSize: 12, marginTop: 2 }}>
+                        {item.message}
+                      </small>
+                    )}
+                    <small style={{ display: 'block', color: '#64748b', fontSize: 11, marginTop: 3 }}>
+                      {item.created_at ? format(new Date(item.created_at), 'dd/MM HH:mm') : ''}
+                    </small>
+                  </span>
+                </button>
+              ))
             )}
+          </div>
+
+          <div className="v40-pop-foot">
+            {visibleUnread > 0 ? (
+              <button type="button" className="btn small ghost" onClick={() => void handleMarkAllRead()}>
+                {language === 'vi' ? 'Đánh dấu đã đọc' : 'Mark all read'}
+              </button>
+            ) : (
+              <span style={{ fontSize: 12, color: '#64748b' }}>
+                {language === 'vi' ? 'Đã cập nhật' : 'Up to date'}
+              </span>
+            )}
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => {
+                setOpen(false)
+                router.push('/notifications')
+              }}
+            >
+              {language === 'vi' ? 'Xem tất cả' : 'View all'}
+            </button>
           </div>
         </section>
       )}
-    </div>
-  );
+    </span>
+  )
 }

@@ -46,10 +46,10 @@ test('logout or mutation invalidates shared reference values and stale in-flight
 
 test('Dashboard and Reports show authorized read-only rows before complete secondary requests', async () => {
   const {readFileSync}=await import('node:fs')
-  const dash=readFileSync('components/features/dashboard/DashboardOverview.tsx','utf8')
+  const dash=readFileSync('lib/dashboard/useDashboardData.ts','utf8') + '\n' + readFileSync('components/v40/dashboard/V40DashboardPage.tsx','utf8')
   const reports=readFileSync('components/features/reports/ReportsList.tsx','utf8')
   assert.match(dash,/data-testid="dashboard-visible-first"/)
-  assert.match(dash,/setEarly\(\{key:viewKey, items:visible.items\}\)/)
+  assert.match(dash,/setEarly\(\{\s*key:\s*viewKey,\s*items:\s*visible\.items\s*\}\)/)
   assert.match(dash,/getOperationalReferences\(currentUser\)/)
   assert.match(reports,/data-testid="reports-visible-first"/)
   assert.match(reports,/setFirstRows\(\{key:pageKey,rows:page.items,shifts:related,total:page.total\}\)/)

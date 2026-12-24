@@ -3,8 +3,6 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { ChevronDown, ChevronsLeft, ChevronsRight, Lock } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { useTranslation } from '@/lib/i18n'
 import { useWorkforceCapabilities } from '@/lib/hooks/useWorkforceCapabilities'
 import { resolveSystemPermission } from '@/lib/permissions'
@@ -12,6 +10,14 @@ import { filterNav, getNavigationForRole, groupNavigation, type NavItem } from '
 import { primaryShellNavigation, resolveActiveNavigation } from './shellConfig'
 import { AccountMenu } from './AccountMenu'
 import { useShellPreferences } from './ShellPreferencesContext'
+import {
+  V40AdaMark,
+  V40IconChevronDown,
+  V40IconChevronsLeft,
+  V40IconChevronsRight,
+  V40IconLock,
+  V40RouteIcon,
+} from '@/components/v40/V40Icons'
 
 function renderNavLink(
   item: NavItem,
@@ -20,7 +26,6 @@ function renderNavLink(
   t: ReturnType<typeof useTranslation>['t']
 ) {
   const active = item.href === activeHref
-  const Icon = item.icon
   const label = item.labelKey ? t(item.labelKey as Parameters<typeof t>[0]) : t(item.name.toLowerCase() as Parameters<typeof t>[0]) || item.name
   const isRestricted = item.accessStatus === 'restricted' || item.accessStatus === 'unavailable' || item.accessStatus === 'pending'
   const accessLabel = item.accessStatus === 'read_only' ? t('readOnly') : isRestricted ? t('accessRestricted') : label
@@ -29,15 +34,15 @@ function renderNavLink(
       key={item.name + item.href}
       href={item.href}
       aria-current={active ? 'page' : undefined}
-      title={railCollapsed ? label : label + ' (' + accessLabel + ')'}
+      title={railCollapsed ? label : `${label} (${accessLabel})`}
       data-testid={'sidebar-' + item.name.toLowerCase().replace(/\s+/g, '-')}
       data-access-status={item.accessStatus || 'available'}
-      className={cn('nav-item', active && 'active', isRestricted && !active && 'nav-restricted')}
+      className={`nav-item${active ? ' active' : ''}${isRestricted && !active ? ' nav-restricted' : ''}`}
     >
-      <Icon aria-hidden="true" />
+      <V40RouteIcon href={item.href} />
       <span>{label}</span>
       {!railCollapsed && isRestricted && (
-        <Lock className="ml-auto h-3.5 w-3.5 opacity-80" aria-label={accessLabel} />
+        <V40IconLock className="v40-nav-lock" aria-label={accessLabel} />
       )}
     </Link>
   )
@@ -76,11 +81,7 @@ export function Sidebar() {
   return (
     <aside id="rail" data-testid="production-sidebar" className="rail" aria-label={t('navMain')}>
       <div className="brand" data-testid="production-sidebar-brand">
-        <svg className="mark" viewBox="0 0 36 35" aria-hidden="true">
-          <path fill="#4285ff" d="m17 2 5 7-14 24H0z" />
-          <path fill="#b9d3fa" d="m22 11 14 22h-9l-9-15z" />
-          <path fill="#2756ad" d="m16 3 1-1 5 7-4 7-5-7z" />
-        </svg>
+        <V40AdaMark />
         <span>
           ADA OPS
           <small>Livestream</small>
@@ -92,7 +93,7 @@ export function Sidebar() {
           aria-label={language === 'vi' ? (railCollapsed ? 'Mở rộng điều hướng' : 'Thu gọn điều hướng') : (railCollapsed ? 'Expand sidebar' : 'Collapse sidebar')}
           className="rail-close"
         >
-          {railCollapsed ? <ChevronsRight aria-hidden="true" /> : <ChevronsLeft aria-hidden="true" />}
+          {railCollapsed ? <V40IconChevronsRight /> : <V40IconChevronsLeft />}
         </button>
       </div>
 
@@ -118,7 +119,7 @@ export function Sidebar() {
                 aria-controls={'sidebar-group-' + group.id}
               >
                 <span>{t(group.labelKey)}</span>
-                <ChevronDown aria-hidden="true" className={cn(!expanded && '-rotate-90 transition-transform')} />
+                <V40IconChevronDown />
               </button>
               <div id={'sidebar-group-' + group.id} hidden={!expanded}>
                 {group.items.map(item => renderNavLink(item, activeHref, railCollapsed, t))}
