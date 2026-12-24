@@ -427,6 +427,8 @@ export function OperationalFileWorkspace() {
   const listReady = loadedKey===listKey
   const listFailure = listError?.key===listKey ? listError.message : null
   const hasCompleteScope = Boolean(shiftId.trim() || (brandId && platformId && periodDate))
+  const uploadDisabledReason = catalog?.active_route_count === 0 ? t('storageUploadRouteRequired')
+    : !hasCompleteScope ? t('storageUploadScopeRequired') : undefined
   const filtered = listReady?files:[]
   const applySearch = () => {setAppliedSearch(searchDraft.trim());pagination.reset()}
   const resetSearch = () => {setSearchDraft('');setAppliedSearch('');pagination.reset()}
@@ -507,10 +509,10 @@ export function OperationalFileWorkspace() {
                 onClick={() => setShowUploadModal(true)}
                 disabled={catalog?.active_route_count === 0 || !hasCompleteScope}
                 className="zb s29btn pri"
-                title={!hasCompleteScope ? "Chọn đủ Brand, Platform và Ngày trước khi upload" : "Tải file lên hệ thống"}
+                title={uploadDisabledReason ?? t('storageUploadTitle')}
               >
-                <Upload className="h-3.5 w-3.5" />
-                <span>Tải file lên</span>
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('storageUploadAction')}</span>
               </button>
             </>
           )}
@@ -1226,21 +1228,21 @@ export function OperationalFileWorkspace() {
 
       {/* Modal B: Upload Modal */}
       {showUploadModal && canWrite && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="storage-upload-title">
           <div className="max-w-lg w-full rounded-2xl border bg-background p-6 shadow-2xl space-y-4 animate-in fade-in-50 zoom-in-95">
             <div className="flex items-center justify-between border-b pb-3">
               <div className="flex items-center gap-2">
                 <Upload className="h-5 w-5 text-primary" />
-                <h3 className="font-bold text-base text-foreground">{translate("Upload file")}</h3>
+                <h3 id="storage-upload-title" className="font-bold text-base text-foreground">{t('storageUploadTitle')}</h3>
               </div>
-              <button type="button" onClick={() => setShowUploadModal(false)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
-                <X className="h-4 w-4" />
+              <button type="button" onClick={() => setShowUploadModal(false)} aria-label={t('close')} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
             {catalog?.active_route_count === 0 ? (
               <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                Chưa có Storage Route đang hoạt động. Không thể thực hiện tải file.
+                {t('storageUploadRouteRequired')}
               </p>
             ) : (
               <div className="space-y-3 text-xs">
@@ -1280,7 +1282,7 @@ export function OperationalFileWorkspace() {
                     onChange={event => setFile(event.target.files?.[0] || null)} />
                   <label htmlFor="operational-file-input" className="cursor-pointer block space-y-1">
                     <Upload className="mx-auto h-7 w-7 text-muted-foreground/60" />
-                    <span className="font-semibold text-primary block">Chọn file từ thiết bị</span>
+                    <span className="font-semibold text-primary block">{t('storageUploadChooseFile')}</span>
                     <span className="text-[11px] text-muted-foreground block">Hỗ trợ MP4, XLSX, CSV, PDF, hình ảnh, tài liệu</span>
                   </label>
                   {file && (
@@ -1305,7 +1307,7 @@ export function OperationalFileWorkspace() {
 
             <div className="flex items-center justify-end gap-2 pt-3 border-t">
               <button type="button" onClick={() => setShowUploadModal(false)} className="rounded-md border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted">
-                Hủy
+                {t('cancel')}
               </button>
               <button
                 type="button"
@@ -1314,7 +1316,7 @@ export function OperationalFileWorkspace() {
                 onClick={() => void upload()}
               >
                 {busy && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
-                <span>{translate("Tải lên ngay")}</span>
+                <span>{t('storageUploadSubmit')}</span>
               </button>
             </div>
           </div>

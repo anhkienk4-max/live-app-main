@@ -546,9 +546,9 @@ export function BrandCatalogWorkspace() {
         </div>
       </div>
 
-      <div className="ztabs" role="tablist" aria-label="Catalog workspace view">
-        <button type="button" className={workspaceView === 'catalog' ? 'zb on' : 'zb'} onClick={() => setWorkspaceView('catalog')}>Danh mục</button>
-        <button type="button" className={workspaceView === 'visuals' ? 'zb on' : 'zb'} onClick={() => setWorkspaceView('visuals')}>Tài nguyên hình ảnh</button>
+      <div className="ztabs" role="group" aria-label="Catalog workspace view">
+        <button type="button" className={workspaceView === 'catalog' ? 'zb on' : 'zb'} aria-pressed={workspaceView === 'catalog'} onClick={() => setWorkspaceView('catalog')}>Danh mục</button>
+        <button type="button" className={workspaceView === 'visuals' ? 'zb on' : 'zb'} aria-pressed={workspaceView === 'visuals'} onClick={() => setWorkspaceView('visuals')}>Tài nguyên hình ảnh</button>
         <div className="ml-auto flex items-center gap-2">
           <select
             aria-label="Select Brand Scope"

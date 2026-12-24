@@ -4,9 +4,14 @@ for (const { width, language } of [{ width: 390, language: 'vi' }, { width: 768,
   test(`Storage does not invent provider folders at ${width}px (${language})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     const apiRequests: string[] = []
+    let activeRouteCount = 3
     page.on('request', request => apiRequests.push(request.url()))
     await page.route('**/api/operational-files**', async route => {
       const url = new URL(route.request().url())
+      if (route.request().method() === 'POST') {
+        await route.fulfill({ status: 201, json: { ok: true } })
+        return
+      }
       if (url.searchParams.get('catalog') === '1') {
         await route.fulfill({ json: {
           ok: true,
@@ -16,7 +21,7 @@ for (const { width, language } of [{ width: 390, language: 'vi' }, { width: 768,
           categories: [{ id: 'schedule_source', label: 'Schedule source' }],
           max_single_upload_bytes: 4 * 1024 * 1024,
           confidential_write_ready: false,
-          active_route_count: 3,
+          active_route_count: activeRouteCount,
           provider_availability: { google_drive: true, onedrive: true },
         } })
         return
@@ -50,8 +55,53 @@ for (const { width, language } of [{ width: 390, language: 'vi' }, { width: 768,
     await expect(page.locator('[title^="OneDrive:"]').first()).toBeVisible()
 
     // Existing record browsing and upload controls remain separate from provider folder browsing.
-    const uploadBtn = page.getByRole('button', { name: /Tải file lên/i })
+    const isVietnamese = language === 'vi'
+    const uploadBtn = workspace.getByRole('button', { name: isVietnamese ? 'Tải file lên' : 'Upload', exact: true })
     await expect(uploadBtn).toBeVisible()
+    await expect(uploadBtn).toBeEnabled()
+
+    const periodDate = workspace.locator('input[type="date"]')
+    await periodDate.fill('')
+    await expect(uploadBtn).toBeDisabled()
+    await periodDate.fill('2026-12-23')
+    await expect(uploadBtn).toBeEnabled()
+
+    const dialog = page.getByRole('dialog', { name: isVietnamese ? 'Tải file lên' : 'Upload file', exact: true })
+    await uploadBtn.click()
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('button', { name: isVietnamese ? 'Đóng' : 'Close', exact: true }).click()
+    await expect(dialog).toBeHidden()
+    await uploadBtn.click()
+    const uploadSubmit = dialog.getByRole('button', { name: isVietnamese ? 'Tải lên ngay' : 'Upload now', exact: true })
+    await expect(uploadSubmit).toBeDisabled()
+
+    const csv = 'shift,assignee\n1,test\n'
+    await dialog.locator('input[type="file"]').setInputFiles({
+      name: 'schedule.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(csv),
+    })
+    await expect(uploadSubmit).toBeEnabled()
+    const [uploadRequest] = await Promise.all([
+      page.waitForRequest(request => request.method() === 'POST' && new URL(request.url()).pathname === '/api/operational-files'),
+      uploadSubmit.click(),
+    ])
+    const body = await new Response(Uint8Array.from(uploadRequest.postDataBuffer() ?? []), {
+      headers: { 'Content-Type': uploadRequest.headers()['content-type'] },
+    }).formData()
+    expect(body.get('brand_id')).toBe('brand-1')
+    expect(body.get('platform_id')).toBe('platform-1')
+    expect(body.get('period_date')).toBe('2026-12-23')
+    expect(body.get('execution_source')).toBe('internal')
+    expect(body.get('category')).toBe('schedule_source')
+    expect(body.get('provider')).toBe('google_drive')
+    const uploadedFile = body.get('file')
+    if (!(uploadedFile instanceof File)) throw new Error('Expected a file in the upload request')
+    expect(uploadedFile.name).toBe('schedule.csv')
+    expect(uploadedFile.type).toBe('text/csv')
+    expect(await uploadedFile.text()).toBe(csv)
+    await expect(dialog).toBeHidden()
+    await expect(workspace.getByRole('status').filter({ hasText: 'Đã lưu file trên provider và metadata.' })).toBeVisible()
 
     // 6. Command Toolbar with search and filters
     const toolbar = page.getByTestId('command-toolbar')
@@ -72,6 +122,14 @@ for (const { width, language } of [{ width: 390, language: 'vi' }, { width: 768,
     expect(apiRequests.some(request => /folder-list|provider-folders/u.test(request))).toBe(false)
     await page.getByTestId('storage-physical-browser').scrollIntoViewIfNeeded()
     await page.screenshot({ path: `output/playwright/g8-storage-browser-${width}.png`, fullPage: true })
+
+    activeRouteCount = 0
+    await page.reload()
+    await expect(breadcrumb).toContainText('Mock Brand')
+    await expect(uploadBtn).toBeDisabled()
+    await expect(uploadBtn).toHaveAttribute('title', isVietnamese
+      ? 'Cần có Storage Route đang hoạt động để tải file lên.'
+      : 'An active Storage Route is required to upload a file.')
   })
 }
 

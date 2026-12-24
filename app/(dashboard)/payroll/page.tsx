@@ -83,6 +83,8 @@ function PayrollContent() {
 }
 
 function PayrollWorkspace({ currentUser }: { currentUser: BusinessUser }) {
+  const { language } = useTranslation()
+  const en = language === 'en'
   const permission = resolveSystemPermission(currentUser)
   const { toast } = useToast()
 
@@ -216,17 +218,11 @@ function PayrollWorkspace({ currentUser }: { currentUser: BusinessUser }) {
 
         <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as typeof activeTab)} className="w-full min-w-0 max-w-full space-y-4">
           <div className="p27tabs">
-            <div className="ztabs" role="tablist">
-              <button type="button" className={activeTab === 'periods' ? 'zb on' : 'zb'} onClick={() => setActiveTab('periods')}>Kỳ lương</button>
-              <button type="button" className={activeTab === 'workspace' ? 'zb on' : 'zb'} onClick={() => setActiveTab('workspace')}>Đối soát & tính lương</button>
-              <button type="button" className={activeTab === 'rates' ? 'zb on' : 'zb'} onClick={() => setActiveTab('rates')}>Đơn giá nhân sự</button>
-              <button type="button" className={activeTab === 'room_rules' ? 'zb on' : 'zb'} onClick={() => setActiveTab('room_rules')}>Nội quy & Case</button>
-            </div>
-            <TabsList className="hidden" aria-hidden="true">
-              <TabsTrigger value="workspace">Không gian đối soát</TabsTrigger>
-              <TabsTrigger value="periods">Danh sách chu kỳ lương</TabsTrigger>
-              <TabsTrigger value="rates">Khung lương & Đơn giá</TabsTrigger>
-              <TabsTrigger value="room_rules">Nội quy & Case vi phạm</TabsTrigger>
+            <TabsList className="ztabs w-full justify-start rounded-none bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto" aria-label={en ? 'Payroll views' : 'Các mục bảng lương'}>
+              <TabsTrigger value="periods" className={activeTab === 'periods' ? 'zb on' : 'zb'}>{en ? 'Payroll periods' : 'Danh sách chu kỳ lương'}</TabsTrigger>
+              <TabsTrigger value="workspace" className={activeTab === 'workspace' ? 'zb on' : 'zb'}>{en ? 'Reconciliation workspace' : 'Không gian đối soát'}</TabsTrigger>
+              <TabsTrigger value="rates" className={activeTab === 'rates' ? 'zb on' : 'zb'}>{en ? 'Salary bands and rates' : 'Khung lương & Đơn giá'}</TabsTrigger>
+              <TabsTrigger value="room_rules" className={activeTab === 'room_rules' ? 'zb on' : 'zb'}>{en ? 'Room rules and violations' : 'Nội quy & Case vi phạm'}</TabsTrigger>
             </TabsList>
           </div>
 

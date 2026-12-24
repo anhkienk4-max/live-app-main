@@ -246,27 +246,18 @@ function WorkforceWorkspace({ currentUser, canViewTeam }: { currentUser: Busines
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-3">
           <div className="tbar25">
-            <div className="ztabs" role="tablist">
-              <button type="button" className={activeTab === 'team' ? 'zb on' : 'zb'} onClick={() => setActiveTab('team')}>{en ? 'Overview' : 'Tổng quan'}</button>
-              <button type="button" className={activeTab === 'table' ? 'zb on' : 'zb'} onClick={() => setActiveTab('table')}>{en ? 'Table' : 'Bảng'}</button>
-              <button type="button" className={activeTab === 'cards' ? 'zb on' : 'zb'} onClick={() => setActiveTab('cards')}>{en ? 'Cards' : 'Thẻ'}</button>
-              <button type="button" className={activeTab === 'individual' ? 'zb on' : 'zb'} onClick={() => setActiveTab('individual')}>{en ? 'Individual' : 'Cá nhân'}</button>
-              <button type="button" className={activeTab === 'leaderboard' ? 'zb on' : 'zb'} onClick={() => setActiveTab('leaderboard')}>{en ? 'Ranking' : 'Xếp hạng'}</button>
+            <TabsList className="ztabs w-full justify-start rounded-none bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto" aria-label={en ? 'Workforce views' : 'Các chế độ hiệu suất'}>
+              <TabsTrigger value="team" className={activeTab === 'team' ? 'zb on' : 'zb'}>{en ? 'Overview' : 'Tổng quan'}</TabsTrigger>
+              <TabsTrigger value="table" className={activeTab === 'table' ? 'zb on' : 'zb'}>{en ? 'Table' : 'Bảng'}</TabsTrigger>
+              <TabsTrigger value="cards" className={activeTab === 'cards' ? 'zb on' : 'zb'}>{en ? 'Cards' : 'Thẻ'}</TabsTrigger>
+              <TabsTrigger value="individual" className={activeTab === 'individual' ? 'zb on' : 'zb'}>{en ? 'Individual' : 'Cá nhân'}</TabsTrigger>
+              <TabsTrigger value="leaderboard" className={activeTab === 'leaderboard' ? 'zb on' : 'zb'}>{en ? 'Ranking' : 'Xếp hạng'}</TabsTrigger>
               {canReviewAttendanceEvidence && (
-                <button type="button" data-testid="attendance-evidence-review-tab" className={activeTab === 'attendance_reviews' ? 'zb on' : 'zb'} onClick={() => setActiveTab('attendance_reviews')}>Minh chứng</button>
+                <TabsTrigger value="attendance_reviews" data-testid="attendance-evidence-review-tab" className={activeTab === 'attendance_reviews' ? 'zb on' : 'zb'}>{en ? 'Photo review' : 'Minh chứng'}</TabsTrigger>
               )}
               {canReviewCancellationCases && (
-                <button type="button" data-testid="cancellation-compensation-tab" className={activeTab === 'cancellation_compensation' ? 'zb on' : 'zb'} onClick={() => setActiveTab('cancellation_compensation')}>Hủy ca</button>
+                <TabsTrigger value="cancellation_compensation" data-testid="cancellation-compensation-tab" className={activeTab === 'cancellation_compensation' ? 'zb on' : 'zb'}>{en ? 'Shift cancellation' : 'Hủy ca'}</TabsTrigger>
               )}
-            </div>
-            <TabsList className="hidden" aria-hidden="true">
-              <TabsTrigger value="team">team</TabsTrigger>
-              <TabsTrigger value="table">table</TabsTrigger>
-              <TabsTrigger value="cards">cards</TabsTrigger>
-              <TabsTrigger value="individual">individual</TabsTrigger>
-              <TabsTrigger value="leaderboard">leaderboard</TabsTrigger>
-              {canReviewAttendanceEvidence ? <TabsTrigger value="attendance_reviews">Photo review</TabsTrigger> : null}
-              {canReviewCancellationCases ? <TabsTrigger value="cancellation_compensation">Hủy ca</TabsTrigger> : null}
             </TabsList>
           </div>
 

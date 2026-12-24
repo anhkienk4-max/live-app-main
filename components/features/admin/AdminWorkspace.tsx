@@ -139,14 +139,14 @@ export function AdminWorkspace() {
         <button type="button" className="zb" onClick={() => { setSearch(''); setGroup('all') }}>{t('resetFilters')}</button>
       </div>
 
-      <div className="ztabs" role="tablist" aria-label={t('filters')}>
+      <div className="ztabs" role="group" aria-label={t('filters')}>
         {([
           ['all', t('all')],
           ['reference', t('adminReferenceGroup')],
           ['resources', t('adminResourcesGroup')],
           ['access', t('adminAccessGroup')],
         ] as const).map(([id, label]) => (
-          <button key={id} type="button" className={group === id ? 'zb on' : 'zb'} onClick={() => setGroup(id)}>
+          <button key={id} type="button" className={group === id ? 'zb on' : 'zb'} aria-pressed={group === id} onClick={() => setGroup(id)}>
             {label}
           </button>
         ))}
