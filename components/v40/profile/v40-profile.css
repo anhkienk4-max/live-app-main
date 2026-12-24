@@ -1,0 +1,72 @@
+/* Scoped P02 V40 Profile layout, density, and responsive refinements */
+.av5-page .v40-profile-alert {
+  margin-bottom: 12px;
+}
+
+.av5-page .v40-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 12px;
+  margin-top: 10px;
+  border-top: 1px solid #e5eaf2;
+}
+
+.av5-page .v40-gap-note {
+  margin-top: 10px;
+  padding: 9px 11px;
+  background: #f5f8fc;
+  border: 1px solid #dce5ef;
+  border-left: 3px solid #6b87b1;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #455e79;
+}
+
+/* Sync 3 Shell density modes onto V40 Profile cards and spacing */
+body[data-density="small"] .av5-profile-hero {
+  padding: 15px 18px;
+  gap: 14px;
+}
+body[data-density="small"] .av5-profile-tabs button {
+  padding: 9px 2px 8px;
+}
+body[data-density="small"] .av5-stat {
+  min-height: 72px;
+  padding: 11px;
+}
+body[data-density="small"] .av5-facts > div {
+  padding: 6px 0;
+}
+
+body[data-density="large"] .av5-profile-hero {
+  padding: 26px 28px;
+  gap: 26px;
+}
+body[data-density="large"] .av5-profile-tabs button {
+  padding: 15px 2px 13px;
+}
+body[data-density="large"] .av5-stat {
+  min-height: 98px;
+  padding: 18px;
+}
+body[data-density="large"] .av5-facts > div {
+  padding: 12px 0;
+}
+
+@media (max-width: 760px) {
+  .av5-page .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .av5-page .x-line {
+    align-items: stretch;
+  }
+  .av5-page .group {
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: thin;
+  }
+}

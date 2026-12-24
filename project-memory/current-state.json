@@ -10,7 +10,7 @@
   },
   "repository": {
     "branch": "integration/rc19-w4-codex02",
-    "head": "1a3106746d25b0e0fcba37cf637f85c2b7881c2c",
+    "head": "989531ce0afb04d82e6e8faf9ead37d6f90fdd0e",
     "origin_main": "ee930c915c99306738b559f4e18c6fb6dfb64940"
   },
   "hardening": {
@@ -135,13 +135,13 @@
     "source_files": {
       "roots": {
         "app": 110,
-        "components": 218,
-        "lib": 334,
+        "components": 220,
+        "lib": 336,
         "scripts": 217,
         "supabase": 209,
-        "tests": 517
+        "tests": 518
       },
-      "total": 1605
+      "total": 1610
     },
     "tests": {
       "files": [
@@ -512,6 +512,7 @@
         "tests/u02-dashboard-progressive.test.tsx",
         "tests/ux-import-01.test.tsx",
         "tests/ux-w1-shifts-and-nav-capability.test.ts",
+        "tests/v40-p02-profile.test.ts",
         "tests/v40-studio-and-rules.test.ts",
         "tests/vision-ocr-phase-a.test.ts",
         "tests/vision-ocr-route.test.ts",
@@ -520,7 +521,7 @@
         "tests/workforce-period.test.ts",
         "tests/workforce-scope-pagination.test.ts"
       ],
-      "count": 374
+      "count": 375
     },
     "migrations": {
       "files": [
@@ -714,5 +715,5 @@
     "frontend_convergence_public_auth_capture": "10/10 PASS; 1440x1024 and 1280x900; no overflow or runtime errors",
     "frontend_convergence_release": "NO_FINAL_RC_OR_DEPLOYMENT"
   },
-  "synced_at": "2026-12-24T08:42:41+00:00"
+  "synced_at": "2026-12-24T09:26:38+00:00"
 }
