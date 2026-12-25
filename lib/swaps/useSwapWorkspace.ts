@@ -42,6 +42,7 @@ export function useSwapWorkspace() {
   const { t, language } = useTranslation()
   const { toast } = useToast()
   const { page, pageSize, setPage, setPageSize, navigate, params } = useListPagination('swaps', 20)
+  const [mode, setMode] = useState<'' | 'replacement' | 'exchange'>('')
   const [scope, setScope] = useState<SwapScope>('all')
   const [view, setView] = useState<SwapView>('list')
   const [filters, setFilters] = useState<ListFilters>({})
@@ -57,8 +58,8 @@ export function useSwapWorkspace() {
   const canExport = Boolean(currentUser && hasPermission(currentUser, 'swaps.export'))
   const validRange = !filters.from || !filters.to || filters.from <= filters.to
   const encoded = JSON.stringify({ ...filters, scope: scope === 'replacement' || scope === 'exchange' ? 'mine' : scope })
-  const completeScope = scope === 'replacement' || scope === 'exchange' || view === 'stats' || view === 'alerts'
-  const requestKey = JSON.stringify([owner, encoded, scope, completeScope, page, pageSize])
+  const completeScope = Boolean(mode) || scope === 'replacement' || scope === 'exchange' || view === 'stats' || view === 'alerts'
+  const requestKey = JSON.stringify([owner, encoded, scope, mode, completeScope, page, pageSize])
 
   const load = useCallback(async (sequence: ReturnType<typeof next>) => {
     if (!owner || !validRange) return
@@ -72,7 +73,7 @@ export function useSwapWorkspace() {
         filters: { from: query.from, to: query.to, brandIds: query.brandIds, campaignIds: query.campaignIds, statuses: ['approved'] },
       }).then(result => result.total),
     ])
-    const full = complete ? byMode(complete, scope) : null
+    const full = complete ? byMode(byMode(complete, scope), mode || 'all') : null
     const visible = full && view !== 'stats' && view !== 'alerts' ? localListPage(full, { page, pageSize }) : result
     const items = full && (view === 'stats' || view === 'alerts') ? full : visible.items
     const shifts = await shiftService.getByIds([...new Set(items.flatMap(swap => [swap.shift_id, swap.target_shift_id]).filter((id): id is string => Boolean(id)))])
@@ -87,7 +88,7 @@ export function useSwapWorkspace() {
         done: approved + (result.counts.completed ?? 0),
       },
     }
-  }, [isCurrent, owner, validRange, encoded, page, pageSize, completeScope, scope, view, navigate])
+  }, [isCurrent, owner, validRange, encoded, page, pageSize, completeScope, scope, mode, view, navigate])
 
   const [snapshot, setSnapshot] = useState<{ key: string; data?: Awaited<ReturnType<typeof load>>; error?: string }>()
   const refresh = useCallback(async () => {
@@ -118,6 +119,7 @@ export function useSwapWorkspace() {
   }
 
   function selectScope(next: SwapScope) {
+    setMode('')
     setScope(next)
     changeFilters({})
   }
@@ -163,7 +165,7 @@ export function useSwapWorkspace() {
     try {
       const query: ListFilters = JSON.parse(encoded)
       const statuses = historyOnly ? historyStatuses : query.statuses
-      const items = byMode(await swapRequestService.getAllFiltered({ ...query, statuses }), scope)
+      const items = byMode(byMode(await swapRequestService.getAllFiltered({ ...query, statuses }), scope), mode || 'all')
       const shifts = await shiftService.getByIds([...new Set(items.flatMap(swap => [swap.shift_id, swap.target_shift_id]).filter((id): id is string => Boolean(id)))])
       exportSwapsToExcel(items, shifts, new Map(data.users.map(user => [user.id, user.full_name])),
         new Map(data.brands.map(brand => [brand.id, brand.name])),
@@ -177,6 +179,10 @@ export function useSwapWorkspace() {
   }
 
   return {
+    mode, selectMode(value: string) {
+      setMode(value === 'replacement' || value === 'exchange' ? value : '')
+      setPage(1)
+    },
     currentUser, userLoading, data, catalog, error, refresh, scope, selectScope, view, setView, selectStatus,
     filters, changeFilters, validRange, page, pageSize, setPage, setPageSize, language, t,
     selection, select: (swap?: SwapRequest) => {

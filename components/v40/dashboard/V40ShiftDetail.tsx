@@ -18,6 +18,8 @@ import { exportShiftsToExcel, exportShiftStaffingToExcel } from '@/lib/utils/exc
 import { readMySelfAttendance } from '@/lib/services/supabaseSelfAttendanceService'
 import { getAuthMode } from '@/lib/auth/authMode'
 import { isShiftOpenForRegistration } from '@/lib/utils/shiftRegistration'
+import { ShiftOperations, SessionOverview } from './ShiftOperations'
+import { shiftStatusText } from '@/lib/dashboard/dashboardMetrics'
 import './shift-detail.css'
 
 type Props = {
@@ -105,7 +107,7 @@ export function V40ShiftDetail({
     staffing.getForShift(s.id).then((rows) => {
       if (active) setRegistrations(rows)
     }, fail)
-    if (tab === 4)
+    if (tab === 4 || tab === 0)
       shiftNoteService.getForShift(s.id).then((rows) => {
         if (active) setNotes(rows)
       }, fail)
@@ -160,13 +162,24 @@ export function V40ShiftDetail({
       platform_id: field('platform'),
       studio: field('studio'),
       product_notes: field('notes'),
+      live_link: field('liveLink'),
       campaign_id: field('campaign') || undefined,
+    }
+    const staffing = {
+      required_host_count: Number(field('host')),
+      required_support_count: Number(field('support')),
+      required_technical_count: Number(field('technical')),
     }
     if (mode === 'edit')
       void run(() =>
         shiftService.update(
           s.id,
-          { ...patch, status: field('status') as ShiftStatus, version: s.version },
+          {
+            ...patch,
+            ...(canStaff && !s.persisted_staffing_segments?.length ? staffing : {}),
+            status: field('status') as ShiftStatus,
+            version: s.version,
+          },
           user.id,
         ),
       )
@@ -175,13 +188,29 @@ export function V40ShiftDetail({
         () =>
           shiftService.create({
             ...patch,
+            ...staffing,
             status: 'scheduled',
-            required_host_count: s.required_host_count ?? 1,
-            required_support_count: s.required_support_count ?? 1,
-            required_technical_count: s.required_technical_count ?? 1,
           }),
         true,
       )
+  }
+  async function saveOperation(text: string, incident: boolean) {
+    if (busy || !(canStaff || assigned)) throw Error(txt('Không có quyền ghi chú', 'Not authorized'))
+    setBusy(true)
+    try {
+      const saved = await shiftNoteService.create({
+        shiftId: s.id,
+        businessDate: s.date,
+        category: incident ? 'incident' : 'normal',
+        authorId: user.id,
+        authorName: user.full_name,
+        authorRole: resolveSystemPermission(user),
+        note: text,
+      })
+      setNotes((items) => [saved, ...items])
+    } finally {
+      setBusy(false)
+    }
   }
   const back = () => {
     if (mode === 'view' || mode === 'new') onClose()
@@ -226,10 +255,15 @@ export function V40ShiftDetail({
     >
       <div className="v40-modal-head">
         <div>
+          <div className="x-actions">
+            <span className="brand-mark brand-initial large">
+              {brands.get(s.brand_id)?.slice(0, 2).toUpperCase()}
+            </span>
+            <h2 id="shift-heading">{label}</h2>
+          </div>
           <small>
             {brands.get(s.brand_id)} · {s.date} · {s.start_time.slice(0, 5)} – {s.end_time.slice(0, 5)}
           </small>
-          <h2 id="shift-heading">{label}</h2>
         </div>
         <button className="btn icon" disabled={busy} aria-label={txt('Đóng', 'Close')} onClick={back}>
           ×
@@ -248,7 +282,11 @@ export function V40ShiftDetail({
       {mode === 'view' ? (
         <>
           <div className="detail-meta row wrap">
-            <span className="badge">{s.status}</span>
+            <button className="btn small" onClick={back}>
+              {txt('Quay lại', 'Back')}
+            </button>
+            <span>{txt('Lịch', 'Schedule')}</span>
+            <span className="x-tag green">{shiftStatusText(s.status, language)}</span>
             <strong>
               {registrations.filter((r) => ['approved', 'manually_assigned'].includes(r.status)).length}{' '}
               {txt('phân công', 'assignments')}
@@ -278,6 +316,17 @@ export function V40ShiftDetail({
                   : txt('Khóa đăng ký', 'Lock registration')}
               </button>
             )}
+            {canEdit && (
+              <button className="btn small" onClick={() => setMode('edit')}>
+                {txt('Trạng thái', 'Status')}
+              </button>
+            )}
+            <button className="btn small" onClick={() => setTab(2)}>
+              {txt('Sản phẩm', 'Products')}
+            </button>
+            <button className="btn small" onClick={() => setTab(5)}>
+              {txt('Mở báo cáo', 'View report')}
+            </button>
           </div>
           <div className="detail-nav" role="tablist">
             {tabs.map(([vi, en], i) => (
@@ -286,9 +335,21 @@ export function V40ShiftDetail({
               </button>
             ))}
           </div>
+          <ShiftOperations
+            shift={s}
+            notes={notes}
+            busy={busy}
+            editable={canStaff || assigned}
+            save={saveOperation}
+            jump={setTab}
+            attendance={attendance.some((a) => /check.?out/i.test(a))}
+            report={report?.status}
+          />
           <section className="detail-panel" role="tabpanel">
             {tab === 0 && (
               <>
+                <SessionOverview shift={s} rows={registrations} report={report?.status} jump={setTab} />
+                <h3>{txt('Thông tin ca', 'Shift information')}</h3>
                 <dl>
                   {[
                     [txt('Mã ca', 'ID'), s.id],
@@ -611,6 +672,27 @@ export function V40ShiftDetail({
                   </select>
                 </label>
               )}
+              <label>
+                {txt('Link livestream', 'Live link')}
+                <input name="liveLink" defaultValue={s.live_link || ''} />
+              </label>
+              <h3 style={{ gridColumn: '1/-1' }}>{txt('Định biên', 'Staffing requirements')}</h3>
+              {roles.map((role) => (
+                <label key={role}>
+                  {role}
+                  <input
+                    required
+                    min={0}
+                    type="number"
+                    name={role}
+                    defaultValue={
+                      s[('required_' + role + '_count') as 'required_host_count'] ??
+                      (s.id && role !== 'host' ? 0 : 1)
+                    }
+                    readOnly={!!s.persisted_staffing_segments?.length || (!!s.id && !canStaff)}
+                  />
+                </label>
+              ))}
               <label>
                 {txt('Ghi chú sản phẩm', 'Product notes')}
                 <textarea name="notes" defaultValue={s.product_notes} />

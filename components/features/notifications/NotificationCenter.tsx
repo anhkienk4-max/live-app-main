@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
+import {isQuiet,quietByUser} from '@/components/v40/taskPreferences'
 import { format } from 'date-fns'
 import { useRequestSequence } from '@/lib/hooks/useRequestSequence'
 import { currentUserService } from '@/lib/services/dataService'
@@ -60,10 +61,16 @@ export function NotificationCenter() {
     }
     setLoadedIdentity(identity)
     setUnreadCount(unread)
-    setNotifications(items.slice(0, 12))
+    const groups=new Set<string>()
+    const grouped=quietByUser.get(currentUser.id)?.group
+    setNotifications(items.filter(item=>{
+      if(!grouped||item.related_entity_type!=='shift'||!item.related_entity_id)return true
+      if(groups.has(item.related_entity_id))return false
+      groups.add(item.related_entity_id);return true
+    }).slice(0, 12))
     if (initialLoadDone.current) {
       for (const item of items) {
-        if (!item.read_at && !seenIds.current.has(item.id)) {
+        if (!item.read_at && !seenIds.current.has(item.id) && (!isQuiet(currentUser.id)||['error','warning'].includes(item.severity))) {
           toast({ title: item.title, description: item.message })
         }
       }

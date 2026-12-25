@@ -165,11 +165,43 @@ export function StudioRoomEditor({ data, isAdmin, close, busy, run, room }: Edit
   </StudioDialog>
 }
 
-export function StudioShiftDetail({ shift, room, rooms, brand, platform, close, onAssign }: {
+export function StudioShiftDetail({ shift, room, rooms, brand, platform, close, onAssign, intervals, disabled }: {
+  intervals: ReturnType<typeof computeOccupancyIntervals>; disabled: boolean
   shift: StudioShiftSummary; room: string | null; rooms: StudioRoomRecord[]; brand: string; platform: string
   close: () => void; onAssign: (target: string | null) => void
 }) {
-  return <StudioDialog title={shift.title || shift.id} close={close} drawer>
+  const [picking, setPicking] = useState(false)
+  const [target, choose] = useState(room || '')
+  const canChange = !disabled && isShiftRoomEditable(shift)
+  const allowed = (item: StudioRoomRecord) => item.ready && (!item.brand_id || item.brand_id === shift.brand_id)
+  if (picking) return <StudioDialog title={`Chọn phòng · ${shift.title || shift.id}`} close={() => setPicking(false)}>
+    <label>Studio
+      <select aria-label={`Gán phòng cho ca ${shift.id}`} value={target} onChange={e => choose(e.target.value)}>
+        <option value="">Chưa phân phòng</option>
+        {room && !rooms.some(item => item.name === room) && <option value={room} disabled>{room}</option>}
+        {rooms.map(item => <option key={item.id} value={item.name} disabled={!allowed(item)}>{item.name}</option>)}
+      </select>
+    </label>
+    <table className="sv40-table">
+      <thead><tr><th>Studio</th><th>Kiểm tra</th></tr></thead>
+      <tbody>{rooms.map(item => {
+        const start = Date.parse(shift.start_at) - (item.setup_minutes || 0) * 60000
+        const end = Date.parse(shift.end_at) + (item.clean_minutes || 0) * 60000
+        const conflicts = intervals.filter(x => x.key !== 'shift:' + shift.id &&
+          x.roomNorm === normalizeRoomName(item.name) && x.startMs < end && x.endMs > start)
+        return <tr key={item.id}>
+          <td><button className="sv40-button link" disabled={!allowed(item)} onClick={() => choose(item.name)}>{item.name}</button></td>
+          <td>{!allowed(item) ? 'Không khả dụng' : conflicts.length ? 'Trùng lịch · ' + conflicts.map(x => x.label).join(', ') : 'Không trùng lịch'}</td>
+        </tr>
+      })}</tbody>
+    </table>
+    <div className="sv40-actions">
+      <StudioButton onClick={() => setPicking(false)}>Hủy</StudioButton>
+      <StudioButton disabled={!canChange || Boolean(target && !rooms.some(item => item.name === target && allowed(item)))}
+        onClick={() => { onAssign(target || null); close() }}>Đưa vào bản nháp</StudioButton>
+    </div>
+  </StudioDialog>
+  return <StudioDialog title={shift.title || shift.id} close={close}>
     <div className="sv40-rule-grid">
       <div>Mã ca · {shift.id}</div><div>Thương hiệu · {brand}</div><div>Nền tảng · {platform}</div>
       <div>Lịch ICT · {localInput(shift.start_at).replace('T', ' ')} – {localInput(shift.end_at).replace('T', ' ')}</div>
@@ -177,13 +209,8 @@ export function StudioShiftDetail({ shift, room, rooms, brand, platform, close, 
       <div>Layout · {shift.required_layout || '—'}</div><div>Thiết bị · {shift.required_equipment?.join(', ') || '—'}</div>
     </div>
     <div className="sv40-actions">
-      {isShiftRoomEditable(shift) ? <label>Phòng dự kiến{' '}
-        <select aria-label={`Gán phòng cho ca ${shift.id}`} value={room ?? ''} onChange={(event) => onAssign(event.target.value || null)}>
-          <option value="">Chưa phân phòng</option>
-          {room && !rooms.some((item) => item.name === room) && <option value={room} disabled>{room}</option>}
-          {rooms.map((item) => <option key={item.id} value={item.name} disabled={!item.ready || Boolean(item.brand_id && item.brand_id !== shift.brand_id)}>{item.name}</option>)}
-        </select>
-      </label> : <p className="sv40-help">Ca đã khóa hoặc không còn ở trạng thái cho phép phân phòng.</p>}
+      <a href={'/calendar?shift_id=' + encodeURIComponent(shift.id)} className="sv40-button primary">Chi tiết ca</a>
+      {canChange ? <StudioButton onClick={() => { choose(room || ''); setPicking(true) }}>Gán / đổi phòng</StudioButton> : <p className="sv40-help">Ca đã khóa hoặc không còn ở trạng thái cho phép phân phòng.</p>}
     </div>
   </StudioDialog>
 }

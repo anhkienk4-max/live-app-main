@@ -25,12 +25,12 @@ export function SwapRequestForm({ open, onOpenChange, brands, platforms, onSucce
   const formId = useId()
   const s = useSwapRequestForm({ open, currentUser, fixedSource, providedTargets, onSuccess })
   const { copy, t } = s
-  const title = copy('Tạo yêu cầu PASS / Đổi ca', 'Create PASS / exchange request')
+  const title = !s.selectedSource?copy('1. Chọn ca của tôi','1. Choose my shift'):copy('Tạo yêu cầu PASS / Đổi ca', 'Create PASS / exchange request')
   const minReason = fixedSource ? 1 : 10
   const verification = s.mode === 'replacement' ? s.replacementCheckStatus : s.exchangeCheckStatus
   const conflict = s.mode === 'replacement' ? s.conflict : s.exchangeConflict
   return <SwapDialog title={title} busy={s.busy} onClose={() => onOpenChange(false)}
-    subtitle={copy('Chọn phân công nguồn, người nhận và lý do.', 'Choose the source assignment, recipient and reason.')}
+    subtitle={copy('Chỉ chọn phân công chính thức còn đủ điều kiện gửi yêu cầu.', 'Choose the source assignment, recipient and reason.')}
     footer={<>
       <button className="swap-button" type="button" disabled={s.busy} onClick={() => onOpenChange(false)}>{copy('Đóng', 'Close')}</button>
       <button className="swap-button swap-primary" type="submit" form={formId} data-testid="submit-swap-request"

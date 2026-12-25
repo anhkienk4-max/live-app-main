@@ -602,6 +602,8 @@
   padding: 15px; border: 1px solid var(--st40-border); border-radius: 8px;
   background: var(--st40-bg); color: var(--st40-ink); font-size: 12px;
 }
+.studio-v40 .sv40-dialog:not(.drawer) { width: min(960px, calc(100% - 24px)); }
+.studio-v40 .sv40-dialog.narrow { width: min(550px, calc(100% - 24px)); }
 .studio-v40 .sv40-dialog::backdrop { background: rgb(15 29 50 / .48); }
 .studio-v40 .sv40-dialog.drawer { margin: 0 0 0 auto; height: 100dvh; max-height: none; }
 .studio-v40 .sv40-dialog > header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
@@ -629,3 +631,14 @@
   .studio-v40 .sv40-heading { align-items: flex-start; }
   .studio-v40 .sv40-dialog.drawer { width: 100%; margin: 0; border-radius: 0; }
 }
+
+.studio-v40 .sv40-heading h1{font-size:22px;line-height:24px;font-weight:700}
+.studio-v40 .sv40-tabs .sv40-button:not(.on){border-color:transparent;color:#465f7d}
+.studio-v40 .sv40-tabs .sv40-button{font-weight:600;padding:7px 10px}
+.studio-v40 .sv40-heading .sv40-button,.studio-v40 .sv40-tools .sv40-button{font-weight:600}
+.studio-v40 .sv40-alerts .sv40-button{justify-content:flex-start;font-weight:600}
+.studio-v40 .sv40-alerts .sv40-button:first-child{justify-content:center}
+.studio-v40 .sv40-button.link{background:transparent;border:0;color:#155fc3;font-weight:650;padding:0}
+.studio-v40 .sv40-kpi b{font-size:22px;line-height:26px}
+.studio-v40 .sv40-kpi span{font-weight:650}
+.studio-v40 .sv40-tools:has(> .sv40-actions input[type=date]){padding:0}

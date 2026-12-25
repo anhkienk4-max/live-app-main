@@ -29,6 +29,7 @@ const result = await build({
     'next/image': resolve('demo/v40/image.tsx'),
   },
   define: {
+    'process.env.NEXT_PUBLIC_V40_DEMO': '"true"',
     'process.env.NODE_ENV': '"development"',
     'process.env.NEXT_PUBLIC_USE_MOCK_DATA': '"true"',
     'process.env': '{}',

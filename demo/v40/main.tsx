@@ -8,6 +8,7 @@ import '@/app/styles/v40/v40-storage-reports.css'
 import '@/app/styles/v40/v40-governance-studio.css'
 import '@/app/styles/v40-p01-foundation.css'
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { ProductionAppShell } from '@/components/layout/ProductionAppShell'
 import { ToastProvider } from '@/components/ui/toast'
@@ -177,6 +178,14 @@ function Schedule({ user }: { user: User }) {
     </section>
   )
 }
+function TopSlot({ children }: { children: React.ReactNode }) {
+  const [target, setTarget] = useState<Element | null>(null)
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setTarget(document.querySelector('#top .top-right')))
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  return target ? createPortal(children, target) : null
+}
 function Demo() {
   const { language } = useTranslation()
   const { users, currentUser, setCurrentUser } = useCurrentUser()
@@ -190,31 +199,40 @@ function Demo() {
   if (!currentUser) return <p role="status">ADA OPS…</p>
   return (
     <ProductionAppShell key={currentUser.id}>
-      <div className="demo-top">
-        <span>
-          <b>V40</b> · {vi ? 'Dữ liệu thử trong phiên' : 'Session demo'}
-        </span>
-        <select
-          aria-label="Vai trò demo"
-          value={currentUser.id}
-          onChange={async (e) => {
-            const id = e.target.value
-            invalidatePageCache()
-            await setCurrentUser(id)
-            router.replace(location.pathname)
-          }}
-        >
-          {users.map((u) => (
-            <option key={u.id} value={u.id}>
-              {{ admin: 'Admin', leader: 'Leader', member: 'Member' }[resolveSystemPermission(u)]} ·{' '}
-              {u.full_name}
-            </option>
-          ))}
-        </select>
-        <button type="button" className="btn small" onClick={() => location.reload()}>
-          {vi ? 'Đặt lại dữ liệu' : 'Reset data'}
-        </button>
-      </div>
+      <TopSlot>
+        {' '}
+        <div className="demo-top" title={vi ? 'Đổi vai trò demo' : 'Switch role'}>
+          <span>
+            <b>V40</b> · {vi ? 'Dữ liệu mẫu' : 'Demo'}
+          </span>
+          <select
+            aria-label="Vai trò demo"
+            value={currentUser.id}
+            onChange={async (e) => {
+              const id = e.target.value
+              invalidatePageCache()
+              await setCurrentUser(id)
+              router.replace(location.pathname)
+            }}
+          >
+            {users.map((u) => (
+              <option key={u.id} value={u.id}>
+                {{ admin: 'Admin', leader: 'Leader', member: 'Member' }[resolveSystemPermission(u)]} ·{' '}
+                {u.full_name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            aria-label={vi ? 'Đặt lại dữ liệu' : 'Reset data'}
+            title={vi ? 'Đặt lại dữ liệu' : 'Reset data'}
+            className="btn small"
+            onClick={() => location.reload()}
+          >
+            ↻
+          </button>
+        </div>
+      </TopSlot>
       {path === '/' ? (
         <Dashboard startToday />
       ) : path === '/profile' ? (

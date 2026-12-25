@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { TaskCenter } from '@/components/v40/TaskCenter'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, ArrowLeftRight, Bell, CalendarDays, CheckCheck, Clock, FileText, Inbox, List, RefreshCw, Search, Users } from 'lucide-react'
@@ -108,25 +109,27 @@ function InboxWorkspace({ userId }: { userId: string }) {
   </li>
 
   return <div className={s.page} data-testid="notifications-page" data-compact={compact}>
-    <header className={s.heading}>
-      <div><h1>{copy('Trung tâm thông báo', 'Notification center')}</h1><p>{copy('Quản lý cập nhật và yêu cầu vận hành', 'Manage updates and operational requests')}</p></div>
+    <div className="heading">
+      <div><h1>{copy('Trung tâm thông báo', 'Notification center')}</h1><p id="subtitle">{copy('Quản lý cập nhật và yêu cầu vận hành', 'Manage updates and operational requests')}</p></div>
       <div className={s.actions}>
         <button className={s.button} onClick={w.refresh} disabled={w.busy}><RefreshCw aria-hidden="true" />{t('refresh')}</button>
         <button className={s.button} onClick={() => void w.markRead()} disabled={w.busy || !counts?.unread}><CheckCheck aria-hidden="true" />{t('markAllRead')}</button>
         <Link className={s.primary} href="/settings">{t('settings')}</Link>
       </div>
-    </header>
+    </div>
     {w.message && <p className={s.feedback} role={w.message === 'failed' ? 'alert' : 'status'}>{
       w.message === 'failed' ? t('notificationUpdateFailed') : w.message === 'all'
         ? copy('Đã đánh dấu tất cả thông báo là đã đọc.', 'All notifications marked as read.')
         : copy('Đã đánh dấu thông báo là đã đọc.', 'Notification marked as read.')
     }</p>}
-    <div className={s.metrics} aria-label={copy('Thống kê thông báo', 'Notification statistics')}>
+    {process.env.NEXT_PUBLIC_V40_DEMO!=='true'&&<>    <div className={s.metrics} aria-label={copy('Thống kê thông báo', 'Notification statistics')}>
       <button className={s.metric} onClick={() => w.filter({ status: 'unread', attention: false, action: false })}><Bell aria-hidden="true" /><span>{t('unread')}<b>{counts?.unread ?? '—'}</b><small>{copy('Toàn hộp thư', 'Entire inbox')}</small></span></button>
       <button className={s.metric} onClick={() => w.filter({ status: 'unread', attention: true, action: false })}><AlertTriangle aria-hidden="true" /><span>{copy('Cần chú ý', 'Needs attention')}<b>{w.data ? list.filter(item => !item.read_at && needsAttention(item)).length : '—'}</b><small>{copy('Trên trang này', 'On this page')}</small></span></button>
       <button className={s.metric} onClick={() => w.filter({ status: 'unread', action: true, attention: false })}><Clock aria-hidden="true" /><span>{copy('Yêu cầu cần xem', 'Requests to review')}<b>{w.data ? list.filter(item => !item.read_at && actionTypes.has(item.type)).length : '—'}</b><small>{copy('Trên trang này', 'On this page')}</small></span></button>
       <button className={s.metric} onClick={() => w.filter({ status: 'read', attention: false, action: false })}><CheckCheck aria-hidden="true" /><span>{copy('Đã đọc', 'Read')}<b>{counts?.read ?? '—'}</b><small>{copy('Toàn hộp thư', 'Entire inbox')}</small></span></button>
     </div>
+</>}
+    <TaskOrInbox count={counts?.unread??0} revision={w.revision}>
     <div className={s.layout}>
       <aside className={s.categories} aria-label={copy('Nhóm thông báo', 'Notification categories')}>
         <h2>{copy('Nhóm thông báo', 'Notification categories')}</h2>
@@ -209,5 +212,8 @@ function InboxWorkspace({ userId }: { userId: string }) {
         </article> : <p className={s.empty}>{t('notificationSelectPrompt')}</p>}
       </aside>
     </div>
+    </TaskOrInbox>
   </div>
 }
+
+function TaskOrInbox(props: React.ComponentProps<typeof TaskCenter>){return process.env.NEXT_PUBLIC_V40_DEMO==='true'?<TaskCenter {...props}/>:props.children}

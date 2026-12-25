@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { ProfilePanels } from './ProfilePanels'
 import Link from 'next/link'
 import { PwaInstallControl } from '@/components/pwa/PwaInstallControl'
 import {
@@ -247,24 +248,18 @@ export function V40ProfileView({ ctrl }: { ctrl: ProfileController }) {
           <p id="subtitle">{vi ? 'Tài khoản cá nhân và phạm vi hoạt động' : 'Personal account and operational scope'}</p>
         </div>
         <div id="heading-actions" className="row">
-          <button
-            type="button"
-            className="btn small"
-            onClick={() => ctrl.setActiveTab('preferences')}
-          >
-            <V40IconSliders /> {vi ? 'Tùy chọn' : 'Preferences'}
-          </button>
           {canOpenSettings && (
             <Link href="/settings" className="btn small">
               <V40IconShieldCheck /> {ctrl.t('settings')}
             </Link>
           )}
-          <Link href="/calendar" className="btn small primary">
+          <Link href="/calendar" className="btn">
             <V40IconCalendar /> {vi ? 'Về Lịch' : 'Calendar'}
           </Link>
         </div>
       </div>
 
+      <ProfilePanels key={user.id} ctrl={ctrl} planned={plannedTotalMinutes} actual={recordedShifts.length ? recordedTotalMinutes : null} />
       <div className="account-page av5-page">
         {/* V40 Profile Hero */}
         <section className="av5-profile-hero" data-testid="profile-hero">

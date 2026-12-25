@@ -15,7 +15,7 @@ export function StudioTimeline({ from, to, now, rooms, intervals, conflictKeys, 
   onDetail: (item: Occupancy) => void; onShift: (shift: StudioShiftSummary) => void
   onAssign: (id: string, room: string | null) => void; onBulk: () => void; review: React.ReactNode
 }) {
-  const [zoom, setZoom] = useState<(typeof zoomLevels)[number]>(100)
+  const [zoom, setZoom] = useState<(typeof zoomLevels)[number]>(compact ? 150 : 100)
   const [drag, setDrag] = useState<string | null>(null)
   const [target, setTarget] = useState<string | null>(null)
   const start = Date.parse(ict(from))
@@ -50,12 +50,14 @@ export function StudioTimeline({ from, to, now, rooms, intervals, conflictKeys, 
       <div className="sv40-actions">
         {([['day', 'Ngày'], ['week', 'Tuần'], ['range', 'Khoảng chọn']] as const).map(([mode, label]) =>
           <StudioButton key={mode} className={dateMode === mode ? 'pri' : ''} aria-pressed={dateMode === mode} onClick={() => onMode(mode)}>{label}</StudioButton>)}
-        <div className="sv40-actions" data-testid="studio-timeline-zoom-controls" role="group" aria-label="Thu phóng">
+        {compact ? <select aria-label="Thu phóng" data-testid="studio-timeline-zoom-controls" value={zoom} onChange={e=>setZoom(Number(e.target.value) as typeof zoom)}>
+          {zoomLevels.map((level,i)=><option key={level} value={level}>{['Gọn','Vừa','Chi tiết','Rộng'][i]}</option>)}
+        </select> : <div className="sv40-actions" data-testid="studio-timeline-zoom-controls" role="group" aria-label="Thu phóng">
           {zoomLevels.map((level, i) => <StudioButton key={level} data-testid={`studio-timeline-zoom-${level}`}
             className={level === zoom ? 'on' : ''} aria-pressed={level === zoom} onClick={() => setZoom(level)}>
             {['Gọn', 'Vừa', 'Chi tiết', 'Rộng'][i]}
           </StudioButton>)}
-        </div>
+        </div>}
       </div>
       <div className="sv40-legend">{labelTones.map(([label, tone]) => <StudioChip key={label} tone={tone}>{label}</StudioChip>)}</div>
     </div>
@@ -63,7 +65,7 @@ export function StudioTimeline({ from, to, now, rooms, intervals, conflictKeys, 
       <div className="sv40-timeline" style={{ width: `calc(var(--st40-label) + ${width}px)` }}>
         <div className="sv40-lane sv40-head"><div className="sv40-lane-info">Studio</div>
           <div className="sv40-axis">{days.map((day) => <div key={day} className="sv40-day-head" style={{ width: 24 * hour }}>
-            <b>{day}</b><div>{Array.from({ length: 24 }, (_, h) => <span key={h} style={{ width: hour }}>{(hour >= 60 || h % 2 === 0) && `${String(h).padStart(2, '0')}:00`}</span>)}</div>
+            <b>{new Intl.DateTimeFormat('vi-VN',{weekday:'short',day:'2-digit',month:'2-digit',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date(ict(day)))}</b><div>{Array.from({ length: 24 }, (_, h) => <span key={h} style={{ width: hour }}>{(hour >= 60 || h % 2 === 0) && `${String(h).padStart(2, '0')}:00`}</span>)}</div>
           </div>)}</div>
         </div>
         {rooms.map((room) => {

@@ -149,7 +149,7 @@ export function useInbox(userId: string) {
   }
 
   return {
-    filters, filter, clear: () => filter(defaults), data, loading: !active, error: !!(active && 'error' in active),
+    revision, filters, filter, clear: () => filter(defaults), data, loading: !active, error: !!(active && 'error' in active),
     selected, select: setSelectedId, refresh, busy, message, markRead, pageSize, setPage,
     setPageSize, range: pageRange(data?.total ?? 0, data?.page ?? page, pageSize),
   }

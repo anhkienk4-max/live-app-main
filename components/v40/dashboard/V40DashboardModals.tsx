@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
+import { WorkspaceDialog } from '../WorkspaceTools'
 import type { Brand, Platform, Shift } from '@/lib/types/database.types'
 import {
   formatShortDate,
@@ -63,88 +64,58 @@ export function V40ShiftDrilldownModal({
   const brandName = (id: string) => brands.find(b => b.id === id)?.name || '—'
   const platformName = (id: string) => platforms.find(p => p.id === id)?.name || '—'
 
+  function select(shift: Shift) {
+    onClose()
+    onSelectShift(shift)
+  }
   return (
-    <div
-      className="v40-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      data-testid="v40-drilldown-modal"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
-    >
-      <div className="v40-modal-card wide">
-        <div className="v40-modal-head">
-          <h2>{title} ({shifts.length})</h2>
-          <button type="button" className="btn icon ghost small" aria-label={language === 'vi' ? 'Đóng' : 'Close'} onClick={onClose}>
-            <V40IconClose />
-          </button>
-        </div>
-        <div className="v40-modal-body">
-          {shifts.length === 0 ? (
-            <div className="v40-empty-row">
-              {language === 'vi' ? 'Không có ca nào khớp tiêu chí này.' : 'No shifts match this selection.'}
+    <WorkspaceDialog wide title={title} close={onClose}>
+      <div data-testid="v40-drilldown-modal" className="v40-drill-list">
+        <small>{shifts.length} {language === 'vi' ? 'ca' : 'shifts'}</small>
+        {shifts.length === 0 && (
+          <div className="v40-empty-row">
+            {language === 'vi' ? 'Không có ca nào khớp tiêu chí này.' : 'No shifts match this selection.'}
+          </div>
+        )}
+        {shifts.map(s => (
+          <article className="x-line" key={s.id}>
+            <div className="x-actions">
+              <span className="brand-initial">{brandName(s.brand_id).slice(0, 2).toUpperCase()}</span>
+              <div>
+                <button type="button" className="name x-name" onClick={() => select(s)}>
+                  {brandName(s.brand_id)} · {platformName(s.platform_id)}
+                </button>
+                <p className="x-muted">{s.title} · {formatShortDate(s.date)} · {s.start_time.slice(0, 5)} – {s.end_time.slice(0, 5)} · {s.studio || '—'}</p>
+              </div>
             </div>
-          ) : (
-            <div className="oc-scroll">
-              <table className="oc-table">
-                <thead>
-                  <tr>
-                    <th>{language === 'vi' ? 'Ngày · Giờ' : 'Date · Time'}</th>
-                    <th>{language === 'vi' ? 'Thương hiệu' : 'Brand'}</th>
-                    <th>{language === 'vi' ? 'Nền tảng' : 'Platform'}</th>
-                    <th>{language === 'vi' ? 'Trạng thái' : 'Status'}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shifts.slice(0, 50).map(s => (
-                    <tr key={s.id}>
-                      <td>
-                        <button
-                          type="button"
-                          className="name x-name"
-                          onClick={() => {
-                            onClose()
-                            onSelectShift(s)
-                          }}
-                        >
-                          {formatShortDate(s.date)} · {s.start_time.slice(0, 5)} – {s.end_time.slice(0, 5)}
-                        </button>
-                      </td>
-                      <td>{brandName(s.brand_id)}</td>
-                      <td>{platformName(s.platform_id)}</td>
-                      <td>
-                        <span className={shiftBadgeClass(s.status)}>
-                          <i />
-                          {shiftStatusText(s.status, language)}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="x-actions">
+              <span className={shiftBadgeClass(s.status)}><i />{shiftStatusText(s.status, language)}</span>
+              <button type="button" className="btn small primary" onClick={() => select(s)}>
+                {language === 'vi' ? 'Xử lý' : 'Review'}
+              </button>
             </div>
-          )}
-        </div>
-        <div className="v40-modal-foot">
-          <Link href="/calendar" className="btn small" onClick={onClose}>
-            {language === 'vi' ? 'Mở Lịch vận hành' : 'Open Calendar'}
-          </Link>
-          <button type="button" className="btn small primary" onClick={onClose}>
-            {language === 'vi' ? 'Đóng' : 'Close'}
-          </button>
-        </div>
+          </article>
+        ))}
       </div>
-    </div>
+      <div className="v40-modal-foot">
+        <Link href="/calendar" className="btn small" onClick={onClose}>
+          {language === 'vi' ? 'Mở Lịch vận hành' : 'Open Calendar'}
+        </Link>
+        <button type="button" className="btn small" onClick={onClose}>{language === 'vi' ? 'Đóng' : 'Close'}</button>
+      </div>
+    </WorkspaceDialog>
   )
 }
 
 export function V40V26PanelModal({
+  filter,
   panel,
   vm,
   language,
   onClose,
   onSelectShift,
 }: {
+  filter:()=>void
   panel: 'outlook' | 'priority' | 'brief' | 'gmv'
   vm: V40DashboardViewModel
   language: 'vi' | 'en'
@@ -161,22 +132,14 @@ export function V40V26PanelModal({
           : language === 'vi' ? 'Báo cáo nhanh trong kỳ' : 'Quick Period Brief'
 
   return (
-    <div
-      className="v40-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={heading}
-      data-testid={`v40-panel-${panel}`}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
-    >
-      <div className="v40-modal-card">
-        <div className="v40-modal-head">
+    <div id={panel==='gmv'?undefined:'p-body'} className={panel==='gmv'?'v40-modal-backdrop':''} role={panel==='gmv'?'dialog':'region'} aria-label={heading} data-testid={`v40-panel-${panel}`}>
+      <div className={panel==='gmv'?'v40-modal-card':'panel x-card'}>
+        <div className="x-head">
           <h2>{heading}</h2>
-          <button type="button" className="btn icon ghost small" aria-label={language === 'vi' ? 'Đóng' : 'Close'} onClick={onClose}>
-            <V40IconClose />
-          </button>
+          <div className="x-actions"><button className="btn small" onClick={filter}>{language==='vi'?'Bộ lọc':'Filter'}</button>
+          <button className="btn small" onClick={onClose}>{language==='vi'?'Thu gọn':'Collapse'}</button></div>
         </div>
-        <div className="v40-modal-body">
+        <div className="x-body">
           {panel === 'outlook' && (
             <>
               <p style={{ fontSize: 13, color: '#475569' }}>
@@ -267,12 +230,14 @@ export function V40V26PanelModal({
 }
 
 export function V40CustomizeModal({
+  order, move,
   zones,
   onChange,
   onReset,
   language,
   onClose,
 }: {
+  order:string[]; move:(key:string,pos:number)=>void
   zones: DashboardZoneVisibility
   onChange: (next: DashboardZoneVisibility) => void
   onReset: () => void
@@ -290,54 +255,28 @@ export function V40CustomizeModal({
   ]
 
   return (
-    <div
-      className="v40-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={language === 'vi' ? 'Tùy chỉnh bố cục Tổng quan' : 'Customize Overview Layout'}
-      data-testid="v40-customize-modal"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
-    >
-      <div className="v40-modal-card">
-        <div className="v40-modal-head">
-          <h2>{language === 'vi' ? 'Tùy chỉnh bố cục Tổng quan' : 'Customize Overview Layout'}</h2>
-          <button type="button" className="btn icon ghost small" aria-label={language === 'vi' ? 'Đóng' : 'Close'} onClick={onClose}>
-            <V40IconClose />
-          </button>
-        </div>
-        <div className="v40-modal-body">
-          {labels.map(([key, label]) => (
-            <label
-              key={key}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '8px 10px',
-                border: '1px solid #e2e8f0',
-                borderRadius: 7,
-                cursor: 'pointer',
-              }}
-            >
-              <span style={{ fontSize: 13, fontWeight: 500 }}>{label}</span>
-              <input
-                type="checkbox"
-                checked={zones[key]}
-                onChange={(e) => onChange({ ...zones, [key]: e.target.checked })}
-              />
-            </label>
-          ))}
-        </div>
-        <div className="v40-modal-foot">
-          <button type="button" className="btn small" onClick={onReset}>
-            {language === 'vi' ? 'Mặc định' : 'Reset default'}
-          </button>
-          <button type="button" className="btn small primary" onClick={onClose}>
-            {language === 'vi' ? 'Xong' : 'Done'}
-          </button>
-        </div>
+    <WorkspaceDialog drawer title={language === 'vi' ? 'Tùy chỉnh Tổng quan' : 'Customize Overview'} close={onClose}>
+      <div data-testid="v40-customize-modal">
+        <p>{language === 'vi' ? 'Chọn nội dung và thứ tự các khối hiển thị.' : 'Choose visible sections and their order.'}</p>
+        {labels.map(([key, label]) => (
+          <div className="layout-row" key={key}>
+            <input type="checkbox" aria-label={label} checked={zones[key]}
+              onChange={e => onChange({ ...zones, [key]: e.target.checked })} />
+            <span>{label}</span>
+            {key !== 'studio' && <label>{language === 'vi' ? 'Thứ tự' : 'Order'}
+              <select aria-label={(language === 'vi' ? 'Thứ tự ' : 'Order ') + label} value={order.indexOf(key)}
+                onChange={e => move(key, Number(e.target.value))}>
+                {order.map((_, i) => <option key={i} value={i}>{i + 1}</option>)}
+              </select>
+            </label>}
+          </div>
+        ))}
       </div>
-    </div>
+      <div className="v40-modal-foot">
+        <button type="button" className="btn small" onClick={onReset}>{language === 'vi' ? 'Mặc định' : 'Reset default'}</button>
+        <button type="button" className="btn small primary" onClick={onClose}>{language === 'vi' ? 'Lưu bố cục' : 'Save layout'}</button>
+      </div>
+    </WorkspaceDialog>
   )
 }
 

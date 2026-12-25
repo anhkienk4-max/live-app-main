@@ -130,3 +130,126 @@ dialog.v40-shift::backdrop {
     white-space: normal;
   }
 }
+
+dialog.v40-shift.working-dialog {
+  width: min(1050px, calc(100% - 52px));
+  background: #f6f8fb;
+  border-radius: 12px;
+  max-height: calc(100dvh - 44px);
+  font-size: 13px;
+}
+dialog.v40-shift::backdrop {
+  backdrop-filter: none;
+  background: #0c244457;
+}
+.v40-shift .v40-modal-head,
+.v40-shift .v40-modal-foot {
+  background: white;
+}
+.v40-shift .v40-modal-head {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 12px 16px;
+}
+.v40-shift .v40-modal-head .brand-mark {
+  background: #e5efff;
+  color: #1758b0;
+  font-weight: 700;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+}
+.v40-shift .detail-nav {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 0 16px;
+  padding: 0 10px;
+  gap: 0;
+}
+.v40-shift .detail-nav button.tab {
+  background: white;
+  padding: 10px 11px;
+  border: 0;
+  border-radius: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.v40-shift .detail-nav button.tab[aria-selected='true'] {
+  color: #155cd3;
+  border-bottom: 3px solid #2563eb;
+}
+.v40-shift .detail-panel {
+  padding: 0 16px 14px;
+}
+.v40-shift .detail-panel h3 {
+  font-size: 14px;
+}
+.v40-shift .shift-ops {
+  padding: 12px 16px;
+  flex-wrap: wrap;
+}
+.v40-shift .shift-ops label.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.v40-shift .shift-ops :is(input[type='checkbox']) {
+  min-height: 0;
+}
+.v40-shift .shift-live {
+  padding: 14px;
+}
+.v40-shift .shift-report {
+  background: #eff6ff;
+  border-radius: 6px;
+  padding: 8px;
+  color: #1457ba;
+}
+.v40-shift .shift-ready {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.v40-shift .shift-ready > div {
+  padding: 8px;
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+.v40-shift .v40-modal-foot {
+  position: sticky;
+  bottom: 0;
+  border-top: 1px solid var(--line);
+  z-index: 1;
+}
+.v40-shift .x-line,
+.v40-shift .x-actions {
+  flex-wrap: wrap;
+}
+.v40-shift .v40-work-dialog {
+  font-size: 13px;
+}
+@media (max-width: 720px) {
+  dialog.v40-shift.working-dialog {
+    width: 96vw;
+    max-height: 96dvh;
+  }
+  .v40-shift .shift-ready {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .v40-shift .v40-modal-foot {
+    position: static;
+  }
+  .v40-shift .detail-nav {
+    margin: 0 8px;
+  }
+  .v40-shift .detail-nav button.tab {
+    padding: 8px 4px;
+  }
+  .v40-shift .shift-live .x-actions {
+    gap: 4px;
+  }
+}

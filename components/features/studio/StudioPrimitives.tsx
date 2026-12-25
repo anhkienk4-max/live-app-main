@@ -24,8 +24,8 @@ export function StudioTable({ columns, rows, label, empty = 'Không có dữ li�
   </div>
 }
 
-export function StudioDialog({ title, children, close, drawer = false, busy = false }: {
-  title: string; children: ReactNode; close: () => void; drawer?: boolean; busy?: boolean
+export function StudioDialog({ title, children, close, drawer = false, narrow = false, busy = false }: {
+  title: string; children: ReactNode; close: () => void; drawer?: boolean; narrow?: boolean; busy?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -33,7 +33,7 @@ export function StudioDialog({ title, children, close, drawer = false, busy = fa
     dialog?.showModal()
     return () => dialog?.close()
   }, [])
-  return <dialog ref={ref} aria-label={title} className={`sv40-dialog ${drawer ? 'drawer' : ''}`}
+  return <dialog ref={ref} aria-label={title} className={`sv40-dialog ${drawer ? 'drawer' : narrow ? 'narrow' : ''}`}
     onCancel={(event) => { event.preventDefault(); if (!busy) close() }}>
     <header><h2>{title}</h2><StudioButton onClick={close} aria-label="Đóng" disabled={busy}>×</StudioButton></header>
     {children}

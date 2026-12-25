@@ -361,7 +361,7 @@ function StudioPlanner({ actor, isAdmin, exportAllowed, startToday }: { startTod
     } catch { setNotice('Không xuất được tệp Studio. Vui lòng thử lại.') }
   }
 
-  const reviewButton = (id?: string) => <StudioButton className="pri" data-testid={id} disabled={!draft.size || controlsDisabled} onClick={() => open({ type: 'review' })}>Kiểm tra & áp dụng ({draft.size})</StudioButton>
+  const reviewButton = (id?: string) => <StudioButton className="pri" data-testid={id} disabled={!draft.size || controlsDisabled} onClick={() => open({ type: 'review' })}>Kiểm tra bản nháp ({draft.size})</StudioButton>
   const shiftLink = (shift: StudioShiftSummary) => <StudioButton className="link" onClick={() => openShift(shift)}>{shift.title || brandName(shift.brand_id)}</StudioButton>
   const roomSelect = (shift: StudioShiftSummary) => {
     const name = roomFor(shift)
@@ -460,6 +460,7 @@ function StudioPlanner({ actor, isAdmin, exportAllowed, startToday }: { startTod
               [closedCount, 'amber', 'Phòng ngưng sử dụng', () => openTab('catalog')],
               [draft.size, 'blue', 'Điều chỉnh chưa lưu', () => openBulk('all')],
             ] as const).map(([count, tone, label, action]) => <StudioButton key={label} onClick={action}><StudioChip tone={tone}>{count}</StudioChip>{label}</StudioButton>)}</div>
+            <p className="sv40-help">Tất cả lịch lấy từ cùng bộ lọc. Bản nháp không thay đổi lịch đã lưu.</p>
           </StudioPanel>
         </div>
         {timeline(true)}
@@ -611,7 +612,7 @@ function StudioPlanner({ actor, isAdmin, exportAllowed, startToday }: { startTod
           <StudioButton onClick={() => { filter(noFilters); close() }}>Xóa lọc</StudioButton></div>
       </form>
     </StudioDialog>}
-    {modal?.type === 'views' && <StudioDialog title="Chế độ đã lưu" close={close}>
+    {modal?.type === 'views' && <StudioDialog narrow title="Chế độ đã lưu" close={close}>
       <form className="sv40-form" onSubmit={(event) => {
         event.preventDefault()
         const name = String(new FormData(event.currentTarget).get('name') ?? '').trim()
@@ -707,7 +708,7 @@ function StudioPlanner({ actor, isAdmin, exportAllowed, startToday }: { startTod
         operation: 'archive_plan', payload: { plan_id: modal.item.id },
       }, 'Đã lưu trữ phương án.')}>Lưu trữ</StudioButton>
     </StudioDialog>}
-    {modal?.type === 'shift' && <StudioShiftDetail shift={modal.item} room={roomFor(modal.item)} rooms={data.rooms}
+    {modal?.type === 'shift' && <StudioShiftDetail key={modal.item.id} intervals={allIntervals} disabled={controlsDisabled} shift={modal.item} room={roomFor(modal.item)} rooms={data.rooms}
       brand={brandName(modal.item.brand_id)} platform={platformName(modal.item.platform_id)} close={close} onAssign={(name) => assign(modal.item.id, name)} />}
     {modal?.type === 'bookingEdit' && <StudioBookingEditor data={data} isAdmin={isAdmin} close={close} busy={controlsDisabled} run={studio.run}
       booking={modal.item} kind={modal.kind} date={from} roomId={modal.roomId} draft={draftRooms} />}

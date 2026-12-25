@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { WorkspaceTools, WorkspaceDialog } from '../WorkspaceTools'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { Brand, Platform, Shift } from '@/lib/types/database.types'
@@ -28,7 +29,7 @@ import {
   V40IconLock,
   V40IconRadio,
   V40IconRefresh,
-  V40IconSearch,
+
   V40IconSliders,
   V40IconSwap,
   V40IconTag,
@@ -107,6 +108,24 @@ export function V40DashboardView({
   const { language, t } = useTranslation()
   const [timelineMode, setTimelineMode] = React.useState<'timeline' | 'list'>('timeline')
   const [brandPerfMode, setBrandPerfMode] = React.useState<'completion' | 'gmv'>('completion')
+  const [watch,setWatch] = React.useState(false)
+  const [order,setOrder] = React.useState(['timeline','health','overview','cards','trend','activity'])
+  const [pinned,setPinned] = React.useState(['/shifts','/calendar','/calendar?tab=open','/calendar?tab=mine','/calendar?tab=attendance'])
+  const prefsKey = 'ops.v40.layout.' + vm.role
+  React.useEffect(()=>{
+    const frame=requestAnimationFrame(()=>{
+      try{
+        const saved=JSON.parse(localStorage.getItem(prefsKey)||'{}')
+        if(Array.isArray(saved.order)&&saved.order.length===6)setOrder(saved.order)
+        if(Array.isArray(saved.pinned))setPinned(saved.pinned.slice(0,5))
+      }catch{}
+    })
+    return()=>cancelAnimationFrame(frame)
+  },[prefsKey])
+  function layout(nextOrder:string[],nextPins:string[]){
+    setOrder(nextOrder);setPinned(nextPins)
+    try{localStorage.setItem(prefsKey,JSON.stringify({order:nextOrder,pinned:nextPins}))}catch{}
+  }
   const [showFilters, setShowFilters] = React.useState(false)
   const [showAllFeatures, setShowAllFeatures] = React.useState(false)
   const [activePanel, setActivePanel] = React.useState<'outlook' | 'priority' | 'brief' | 'gmv' | null>(null)
@@ -208,7 +227,7 @@ export function V40DashboardView({
             <V40IconSliders />
             {language === 'vi' ? 'Tùy chỉnh' : 'Customize'}
           </button>
-          <button type="button" className="btn small" onClick={() => router.push('/live')}>
+          <button type="button" className="btn small" onClick={() => setWatch(true)}>
             <V40IconRadio />
             {language === 'vi' ? 'Giám sát' : 'Live Monitor'}
           </button>
@@ -251,71 +270,38 @@ export function V40DashboardView({
       )}
 
       {/* V26 Quick Intelligence Bar */}
-      <div id="p-bar">
-        <div className="p-nav">
-          <span className="p-new">V40</span>
-          <button type="button" className="btn small ghost" onClick={() => setActivePanel('outlook')}>
+      <WorkspaceTools filter={()=>setShowFilters(true)}>
+          <button type="button" className="btn small ghost" onClick={() => setActivePanel(activePanel==='outlook'?null:'outlook')}>
             <V40IconActivity />
             {language === 'vi' ? 'Dự báo' : 'Outlook'}
           </button>
-          <button type="button" className="btn small ghost" onClick={() => setActivePanel('priority')}>
+          <button type="button" className="btn small ghost" onClick={() => setActivePanel(activePanel==='priority'?null:'priority')}>
             <V40IconAlertTriangle />
             {language === 'vi' ? 'Ưu tiên' : 'Priority'}
           </button>
-          <button type="button" className="btn small ghost" onClick={() => setActivePanel('brief')}>
+          <button type="button" className="btn small ghost" onClick={() => setActivePanel(activePanel==='brief'?null:'brief')}>
             <V40IconFileText />
             {language === 'vi' ? 'Báo cáo nhanh' : 'Quick brief'}
           </button>
-        </div>
-        <div className="p-right">
-          <button
-            type="button"
-            className="btn small ghost"
-            onClick={() => window.dispatchEvent(new CustomEvent('v40:open-global-search'))}
-          >
-            <V40IconSearch />
-            Ctrl K
-          </button>
-          <button type="button" className="btn small" onClick={() => setShowCustomize(true)}>
-            <V40IconSliders />
-            {language === 'vi' ? 'Tiện ích' : 'Tools'}
-          </button>
-        </div>
-      </div>
+      </WorkspaceTools>
+      {activePanel && (
+        <V40V26PanelModal
+          panel={activePanel} filter={()=>setShowFilters(true)}
+          vm={vm}
+          language={language}
+          onClose={() => setActivePanel(null)}
+          onSelectShift={onSelectShift}
+        />
+      )}
 
       <div className="x-page">
         {/* Quick Navigation Strip */}
         <nav className="panel x-quick" aria-label={language === 'vi' ? 'Truy cập nhanh' : 'Quick navigation'}>
-          <div>
-            <button type="button" className="btn ghost small" onClick={() => router.push('/shifts')}>
-              <V40IconUsers />
-              {language === 'vi' ? 'Ca trực' : 'Shifts'}
-            </button>
-          </div>
-          <div>
-            <button type="button" className="btn ghost small" onClick={() => router.push('/calendar')}>
-              <V40IconCalendar />
-              {language === 'vi' ? 'Lịch' : 'Calendar'}
-            </button>
-          </div>
-          <div>
-            <button type="button" className="btn ghost small" onClick={() => router.push('/calendar?tab=open')}>
-              <V40IconClock />
-              {language === 'vi' ? 'Ca đang mở' : 'Open shifts'}
-            </button>
-          </div>
-          <div>
-            <button type="button" className="btn ghost small" onClick={() => router.push('/calendar?tab=mine')}>
-              <V40IconCalendar />
-              {language === 'vi' ? 'Lịch trình của tôi' : 'My schedule'}
-            </button>
-          </div>
-          <div>
-            <button type="button" className="btn ghost small" onClick={() => router.push('/calendar?tab=attendance')}>
-              <V40IconCheckCircle />
-              {language === 'vi' ? 'Chấm công' : 'Attendance'}
-            </button>
-          </div>
+          {pinned.map(href=>{
+            const item=visibleFeatures.find(f=>f.href===href)
+            if(!item)return null
+            return <div key={href}><button type="button" className="btn ghost small" onClick={()=>router.push(href)}><V40RouteIcon href={href}/>{t((item.labelKey??item.name.toLowerCase()) as TranslationKey)}</button></div>
+          })}
           <div style={{ position: 'relative' }}>
             <button
               type="button"
@@ -328,13 +314,14 @@ export function V40DashboardView({
               {language === 'vi' ? 'Tất cả chức năng' : 'All features'}
             </button>
             {showAllFeatures && (
-              <div id="v40-all-features-pop" className="v40-feature-pop">
+              <WorkspaceDialog title={language==='vi'?'Tất cả chức năng':'All features'} close={()=>setShowAllFeatures(false)}>
+              <small>{language==='vi'?'Ghim tối đa 5 mục trên thanh truy cập nhanh.':'Pin up to five shortcuts.'}</small>
+              <div id="v40-all-features-pop" className="x-two">
                 {visibleFeatures.map(item => {
                   const lbl = t((item.labelKey ?? item.name.toLowerCase()) as TranslationKey)
                   const locked = item.accessStatus === 'restricted' || item.accessStatus === 'unavailable'
                   return (
-                    <Link
-                      key={`${item.href}:${item.name}`}
+                    <div key={item.href} className="x-line"><Link
                       href={item.href}
                       className="v40-feature-link"
                       data-access-status={item.accessStatus || 'available'}
@@ -343,10 +330,10 @@ export function V40DashboardView({
                       <V40RouteIcon href={item.href} />
                       <span>{lbl}</span>
                       {locked && <V40IconLock style={{ marginLeft: 'auto', width: 12, height: 12, opacity: 0.65 }} />}
-                    </Link>
+                    </Link><button type="button" className="btn small" disabled={locked||(!pinned.includes(item.href)&&pinned.length>=5)} aria-pressed={pinned.includes(item.href)} onClick={()=>layout(order,pinned.includes(item.href)?pinned.filter(h=>h!==item.href):[...pinned,item.href])}>{pinned.includes(item.href)?language==='vi'?'Bỏ ghim':'Unpin':language==='vi'?'Ghim':'Pin'}</button></div>
                   )
                 })}
-              </div>
+              </div></WorkspaceDialog>
             )}
           </div>
         </nav>
@@ -423,6 +410,7 @@ export function V40DashboardView({
 
         {/* Collapsible Filter Panel */}
         {showFilters && (
+          <WorkspaceDialog title={language==='vi'?'Bộ lọc ca trực':'Shift filters'} close={()=>setShowFilters(false)}>
           <div className="v40-filter-grid" data-testid="v40-filter-panel">
             <div className="v40-field">
               <label htmlFor="v40-filter-brand">{language === 'vi' ? 'Thương hiệu' : 'Brand'}</label>
@@ -472,8 +460,12 @@ export function V40DashboardView({
                 {language === 'vi' ? 'Đóng' : 'Close'}
               </button>
             </div>
-          </div>
+          </div></WorkspaceDialog>
         )}
+        {watch&&<WorkspaceDialog wide title={language==='vi'?'Giám sát vận hành':'Operations monitor'} close={()=>setWatch(false)}>
+        <div className="x-four">{vm.kpis.map(k=><div key={k.label} className="panel x-body">{k.label}<h2>{k.value}</h2></div>)}</div>
+        {vm.filteredShifts.map(row=><button key={row.id} className="x-row" onClick={()=>{setWatch(false);onSelectShift(row)}}><strong>{row.title||row.id}</strong><span>{row.start_time} – {row.end_time}</span><span>{row.studio||'—'} · {row.status}</span></button>)}
+        <button className="btn" onClick={onRefresh}>{language==='vi'?'Làm mới':'Refresh'}</button></WorkspaceDialog>}
 
         {/* Member Next Shift Panel (Exact V40 Member layout) */}
         {vm.role === 'member' && (
@@ -554,7 +546,7 @@ export function V40DashboardView({
 
         {/* Zone 1: 24h Operational Timeline + Right Attention & Live */}
         {zones.timeline && (
-          <div className="x-zone">
+          <div className="x-zone" style={{order:order.indexOf('timeline')+1}}>
             <div className="x-split">
               <section className="panel x-card x-timeline">
                 <div className="x-head">
@@ -590,7 +582,7 @@ export function V40DashboardView({
                       <V40IconAlertTriangle />
                       {language === 'vi' ? 'Cần chú ý' : 'Needs attention'}
                     </h2>
-                    <button type="button" className="btn small ghost" onClick={() => router.push('/shifts')}>
+                    <button type="button" className="btn small ghost" onClick={() => router.push('/notifications')}>
                       <V40IconChevronRight />
                       {language === 'vi' ? 'Công việc' : 'Tasks'}
                     </button>
@@ -655,7 +647,7 @@ export function V40DashboardView({
 
         {/* Zone 2: Operational Health & Staffing Status */}
         {zones.health && (
-          <div className="x-zone">
+          <div className="x-zone" style={{order:order.indexOf('health')+1}}>
             <div className="x-two">
               <section className="panel x-card">
                 <div className="x-head">
@@ -721,7 +713,7 @@ export function V40DashboardView({
 
         {/* Zone 3: Application Overview */}
         {zones.overview && (
-          <div className="x-zone">
+          <div className="x-zone" style={{order:order.indexOf('overview')+1}}>
             <section className="panel x-card">
               <div className="x-head">
                 <h2>
@@ -751,7 +743,7 @@ export function V40DashboardView({
 
         {/* Zone 4: Upcoming Shifts, Recent Reports, Brand Performance */}
         {zones.cards && (
-          <div className="x-zone">
+          <div className="x-zone" style={{order:order.indexOf('cards')+1}}>
             <div className="x-three">
               <section className="panel x-card">
                 <div className="x-head">
@@ -870,7 +862,7 @@ export function V40DashboardView({
 
         {/* Zone 5: Operations Trend */}
         {zones.trend && (
-          <div className="x-zone">
+          <div className="x-zone" style={{order:order.indexOf('trend')+1}}>
             <section className="panel x-card">
               <div className="x-head">
                 <h2>
@@ -931,7 +923,7 @@ export function V40DashboardView({
 
         {/* Zone 6: Period Activities & Recent Audit Log */}
         {zones.activity && (
-          <div className="x-zone">
+          <div className="x-zone" style={{order:order.indexOf('activity')+1}}>
             <div className="x-two">
               <section className="panel x-card">
                 <div className="x-head">
@@ -1027,21 +1019,13 @@ export function V40DashboardView({
         />
       )}
 
-      {activePanel && (
-        <V40V26PanelModal
-          panel={activePanel}
-          vm={vm}
-          language={language}
-          onClose={() => setActivePanel(null)}
-          onSelectShift={onSelectShift}
-        />
-      )}
-
       {showCustomize && (
         <V40CustomizeModal
+          order={order}
+          move={(key,pos)=>{const next=order.filter(item=>item!==key);next.splice(pos,0,key);layout(next,pinned)}}
           zones={zones}
           onChange={updateZones}
-          onReset={() => updateZones(DEFAULT_ZONE_VISIBILITY)}
+          onReset={()=>{layout(['timeline','health','overview','cards','trend','activity'],pinned);updateZones(DEFAULT_ZONE_VISIBILITY)}}
           language={language}
           onClose={() => setShowCustomize(false)}
         />
