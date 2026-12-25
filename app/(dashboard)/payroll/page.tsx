@@ -32,8 +32,26 @@ import { PayrollRateManager } from '@/components/features/payroll/PayrollRateMan
 import { PayrollDraftWorkspace } from '@/components/features/payroll/PayrollDraftWorkspace'
 import { PayrollAuditTimeline } from '@/components/features/payroll/PayrollAuditTimeline'
 import { PayrollRoomRules } from '@/components/features/payroll/PayrollRoomRules'
+import { V40PayrollScreen } from '@/components/v40/screens/V40PayrollScreen'
+import { V40MyPayslipScreen } from '@/components/v40/screens/V40MyPayslipScreen'
+import { isV40DemoPreviewMode } from '@/lib/auth/authMode'
+
+function V40PayrollRouteContent() {
+  const searchParams = useSearchParams()
+  if (searchParams.get('tab') === 'personal') {
+    return <V40MyPayslipScreen />
+  }
+  return <V40PayrollScreen />
+}
 
 export default function PayrollPage() {
+  if (isV40DemoPreviewMode()) {
+    return (
+      <React.Suspense fallback={<div className="z p27 p-4"><p role="status">Đang tải bảng lương...</p></div>}>
+        <V40PayrollRouteContent />
+      </React.Suspense>
+    )
+  }
   return (
     <React.Suspense fallback={<div className="z p27 p-4"><p role="status">Đang tải bảng lương...</p></div>}>
       <PayrollContent />

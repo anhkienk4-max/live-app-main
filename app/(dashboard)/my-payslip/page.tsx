@@ -4,8 +4,17 @@ import * as React from 'react'
 import { MyPayslipPanel } from '@/components/features/payroll/MyPayslipPanel'
 import { useWorkforceCapabilities } from '@/lib/hooks/useWorkforceCapabilities'
 import { useTranslation } from '@/lib/i18n'
+import { V40MyPayslipScreen } from '@/components/v40/screens/V40MyPayslipScreen'
+import { isV40DemoPreviewMode } from '@/lib/auth/authMode'
 
 export default function MyPayslipPage() {
+  if (isV40DemoPreviewMode()) {
+    return (
+      <React.Suspense fallback={<div className="z p28 space-y-4" data-testid="my-payslip-page"><p role="status">Đang tải phiếu lương...</p></div>}>
+        <V40MyPayslipScreen />
+      </React.Suspense>
+    )
+  }
   return (
     <React.Suspense fallback={<div className="z p28 space-y-4" data-testid="my-payslip-page"><p role="status">Đang tải phiếu lương...</p></div>}>
       <MyPayslipContent />

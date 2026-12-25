@@ -1,7 +1,7 @@
 # 00 — FRONTEND STATUS (ADA OPS ENTERPRISE V40)
 
 - **Branch**: `feat/v40-full-react-frontend` (base `integration/ui-v40-preview` @ `300c4870c159e6f6647a13341bce02532db73735`)
-- **Frontend SHA**: `f3f3b73cb20e805ac155dee6386b8b6b6d45761f`
+- **Frontend SHA**: `745377ba34b9fb7658d749e434f0d2bda8ed62c5`
 - **HTML Baseline**: `ADA_OPS_Enterprise_V40.html` (SHA-256: `901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838`)
 - **Codex Backend Branch Checked**: `origin/codex/v40-backend-preparation` → `NOT_PUBLISHED_YET`
 - **Contract Version**: `1.1.0-provisional`
@@ -48,14 +48,14 @@
 | `V40-MOD-17` | 17. Danh mục sản phẩm | `/brand-catalog` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
 | `V40-MOD-18` | 18. Hiệu suất nhân sự | `/workforce` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
 | `V40-MOD-19` | 19. Chất lượng dữ liệu | `/data-quality` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
-| `V40-MOD-20` | 20. Danh bạ nhân sự | `/staff` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
-| `V40-MOD-21` | 21. Bảng lương | `/payroll` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
-| `V40-MOD-22` | 22. Phiếu lương cá nhân | `/my-payslip` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
-| `V40-MOD-23` | 23. Không gian quản trị | `/admin` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
-| `V40-MOD-24` | 24. Thương hiệu | `/brands` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
-| `V40-MOD-25` | 25. Nền tảng | `/platforms` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
-| `V40-MOD-26` | 26. Chiến dịch | `/campaigns` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
-| `V40-MOD-27` | 27. Lịch sử kiểm toán | `/audit` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
-| `V40-MOD-28` | 28. Quy tắc vận hành | `/rules` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
-| `V40-MOD-29` | 29. Bảo trì hệ thống | `/maintenance` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
-| `V40-MOD-30` | 30. Cài đặt | `/settings` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
+| `V40-MOD-20` | 20. Danh bạ nhân sự | `/staff` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
+| `V40-MOD-21` | 21. Bảng lương | `/payroll` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
+| `V40-MOD-22` | 22. Phiếu lương cá nhân | `/my-payslip` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
+| `V40-MOD-23` | 23. Không gian quản trị | `/admin` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
+| `V40-MOD-24` | 24. Thương hiệu | `/brands` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
+| `V40-MOD-25` | 25. Nền tảng | `/platforms` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
+| `V40-MOD-26` | 26. Chiến dịch | `/campaigns` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
+| `V40-MOD-27` | 27. Lịch sử kiểm toán | `/audit` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
+| `V40-MOD-28` | 28. Quy tắc vận hành | `/rules` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
+| `V40-MOD-29` | 29. Bảo trì hệ thống | `/maintenance` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
+| `V40-MOD-30` | 30. Cài đặt | `/settings` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |

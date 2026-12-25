@@ -48,7 +48,7 @@
     "batch3_groupB1_04_08": "done",
     "batch4_groupB2_09_13": "done",
     "batch5_groupC_14_19": "done",
-    "batch6_groupDE_20_30": "in_progress",
-    "batch7_parity_deploy_handoff": "pending"
+    "batch6_groupDE_20_30": "done",
+    "batch7_parity_deploy_handoff": "in_progress"
   }
 }

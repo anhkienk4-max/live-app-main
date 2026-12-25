@@ -19,8 +19,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/components/ui/toast'
-import { getAuthMode } from '@/lib/auth/authMode'
+import { getAuthMode, isV40DemoPreviewMode } from '@/lib/auth/authMode'
 import { PageLoadError } from '@/components/ui/page-load-error'
+import { V40SettingsScreen } from '@/components/v40/screens/V40GovernanceScreens'
 
 const roles: OperationalRole[] = ['host', 'support', 'technical']
 type SettingsTab = 'personal' | 'team' | 'system' | 'integrations' | 'audit' | 'accountPermissions'
@@ -29,6 +30,17 @@ const accountOverridesUiEnabled = process.env.NEXT_PUBLIC_FEATURE_RBAC02_ACCOUNT
 const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right)
 
 export default function SettingsPage() {
+  if (isV40DemoPreviewMode()) {
+    return (
+      <React.Suspense fallback={<div className="p-6">Đang tải...</div>}>
+        <V40SettingsScreen />
+      </React.Suspense>
+    )
+  }
+  return <LegacySettingsPage />
+}
+
+function LegacySettingsPage() {
   const searchParams = useSearchParams()
   const requestedTab = searchParams.get('tab')
   const requestedTabRef = React.useRef(requestedTab)
