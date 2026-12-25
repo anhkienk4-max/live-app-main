@@ -17,8 +17,7 @@ dialog.v40-work-dialog.wide {
   width: min(1050px, 96vw);
 }
 dialog.v40-work-dialog::backdrop {
-  background: #0f244566;
-  backdrop-filter: blur(2px);
+  background: #102a4355;
 }
 dialog.v40-work-dialog > div {
   display: grid;
@@ -171,4 +170,28 @@ dialog.v40-work-dialog.v40-side .layout-row label {
   border: 1px solid var(--line);
   border-radius: 8px;
   font-weight: 700;
+}
+
+dialog.v40-work-dialog.v40-side form[data-testid='v40-filter-panel'] {
+  gap: 16px;
+}
+dialog.v40-work-dialog.v40-side form[data-testid='v40-filter-panel'] .x-two {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+dialog.v40-work-dialog.v40-side form[data-testid='v40-filter-panel'] label {
+  font-size: 12px;
+  font-weight: 600;
+}
+dialog.v40-work-dialog.v40-side form[data-testid='v40-filter-panel'] h3 {
+  font-weight: 700;
+}
+dialog.v40-work-dialog.v40-side form[data-testid='v40-filter-panel'] .x-actions {
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+dialog.v40-work-dialog.v40-side form[data-testid='v40-filter-panel'] :is(input, select) {
+  width: 100%;
 }

@@ -12,7 +12,6 @@ import {
   type DashboardFilters,
   type V40DashboardViewModel,
 } from '@/lib/dashboard/dashboardMetrics'
-import { V40IconClose } from '@/components/v40/V40Icons'
 
 export type DashboardZoneVisibility = {
   studio: boolean
@@ -34,15 +33,7 @@ export const DEFAULT_ZONE_VISIBILITY: DashboardZoneVisibility = {
   activity: true,
 }
 
-export type SavedDashboardPreset = {
-  id: string
-  name: string
-  preset: DashboardFilters['preset']
-  start: string
-  end: string
-  brandIds: string[]
-  platformIds: string[]
-}
+export type SavedDashboardPreset = DashboardFilters & { id: string; name: string }
 
 export function V40ShiftDrilldownModal({
   title,
@@ -298,42 +289,9 @@ export function V40PresetsModal({
   const [name, setName] = React.useState('')
 
   return (
-    <div
-      className="v40-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={language === 'vi' ? 'Bộ lọc đã lưu' : 'Saved filters'}
-      data-testid="v40-presets-modal"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
-    >
-      <div className="v40-modal-card">
-        <div className="v40-modal-head">
-          <h2>{language === 'vi' ? 'Bộ lọc đã lưu' : 'Saved filter presets'}</h2>
-          <button type="button" className="btn icon ghost small" aria-label={language === 'vi' ? 'Đóng' : 'Close'} onClick={onClose}>
-            <V40IconClose />
-          </button>
-        </div>
-        <div className="v40-modal-body">
-          <div style={{ display: 'flex', gap: 8 }}>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={language === 'vi' ? 'Tên bộ lọc hiện tại...' : 'Name current filter...'}
-              style={{ flex: 1, height: 34, border: '1px solid #d6e0ec', borderRadius: 7, padding: '0 10px' }}
-            />
-            <button
-              type="button"
-              className="btn small primary"
-              disabled={!name.trim()}
-              onClick={() => {
-                onSaveCurrent(name.trim())
-                setName('')
-              }}
-            >
-              {language === 'vi' ? 'Lưu' : 'Save'}
-            </button>
-          </div>
+    <WorkspaceDialog drawer title={language === 'vi' ? 'Bộ lọc đã lưu' : 'Saved filters'} close={onClose}>
+      <div data-testid="v40-presets-modal">
+        <p>{language === 'vi' ? 'Lưu bộ lọc và kỳ đang xem cho riêng tài khoản này.' : 'Save these filters and dates for this account.'}</p>
           {presets.length === 0 ? (
             <div className="v40-empty-row">
               {language === 'vi' ? 'Chưa có bộ lọc nào được lưu.' : 'No saved filter presets yet.'}
@@ -357,13 +315,16 @@ export function V40PresetsModal({
               </div>
             ))
           )}
-        </div>
-        <div className="v40-modal-foot">
-          <button type="button" className="btn small primary" onClick={onClose}>
-            {language === 'vi' ? 'Đóng' : 'Close'}
-          </button>
-        </div>
+        <form onSubmit={e => { e.preventDefault(); if (name.trim()) { onSaveCurrent(name.trim()); setName('') } }}>
+          <label>{language === 'vi' ? 'Tên bộ lọc mới' : 'New filter name'}
+            <input type="text" required maxLength={100} value={name} onChange={e => setName(e.target.value)} />
+          </label>
+          <div className="v40-modal-foot">
+            <button type="button" className="btn small" onClick={onClose}>{language === 'vi' ? 'Hủy' : 'Cancel'}</button>
+            <button type="submit" className="btn small primary" disabled={!name.trim()}>{language === 'vi' ? 'Lưu bộ lọc' : 'Save filter'}</button>
+          </div>
+        </form>
       </div>
-    </div>
+    </WorkspaceDialog>
   )
 }

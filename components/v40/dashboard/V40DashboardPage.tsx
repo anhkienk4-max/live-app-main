@@ -165,6 +165,9 @@ export function V40DashboardWorkspace({
       )}
 
       <V40DashboardView
+        key={currentUser.id}
+        viewerId={currentUser.id}
+        filterData={data}
         vm={vm}
         filters={filters}
         brands={data.brands}

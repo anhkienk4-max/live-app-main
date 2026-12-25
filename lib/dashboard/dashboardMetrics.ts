@@ -35,6 +35,10 @@ export type DashboardFilters = {
   hostIds: string[]
   supportIds: string[]
   technicalIds: string[]
+  shiftStatus?: Shift['status'] | ''
+  studio?: string
+  linkFilter?: 'yes' | 'no' | ''
+  shiftQuery?: string
 }
 
 export type DashboardWidgetErrors = {
@@ -402,12 +406,31 @@ export function buildDashboardViewModel({
   const userMap = new Map(data.users.map(u => [u.id, u]))
   const regs = data.registrations ?? []
 
-  // Scope shifts by date range + brand/platform filters
+  // Filter the authorized dashboard dataset before computing the timeline and KPIs.
+  const search = filters.shiftQuery?.trim().toLowerCase()
+  const assignedByShift = new Map<string, Set<string>>()
+  if (filters.hostIds?.length || filters.supportIds?.length || filters.technicalIds?.length) {
+    for (const reg of regs) {
+      if (reg.status !== 'approved' && reg.status !== 'manually_assigned') continue
+      const key = reg.shift_id + ':' + reg.operational_role
+      if (!assignedByShift.has(key)) assignedByShift.set(key, new Set())
+      assignedByShift.get(key)!.add(reg.user_id)
+    }
+  }
   const baseFiltered = data.shifts.filter(s => {
     if (s.deleted_at) return false
     if (s.date < filters.start || s.date > filters.end) return false
     if (filters.brandIds.length && !filters.brandIds.includes(s.brand_id)) return false
     if (filters.platformIds.length && !filters.platformIds.includes(s.platform_id)) return false
+    if (filters.campaignIds?.length && !filters.campaignIds.includes(s.campaign_id || '')) return false
+    if (filters.shiftStatus && filters.shiftStatus !== s.status) return false
+    if (filters.studio && filters.studio !== s.studio) return false
+    if (filters.linkFilter && (filters.linkFilter === 'yes') !== Boolean(s.live_link?.trim())) return false
+    if (search && ![s.id, s.title, brandMap.get(s.brand_id)?.name].some(value => value?.toLowerCase().includes(search))) return false
+    for (const role of ['host', 'support', 'technical'] as const) {
+      const ids = filters[`${role}Ids` as const]
+      if (ids?.length && !ids.some(id => s[`${role}_id` as const] === id || assignedByShift.get(s.id + ':' + role)?.has(id))) return false
+    }
     return true
   })
 

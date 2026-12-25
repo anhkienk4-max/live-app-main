@@ -172,3 +172,15 @@
     min-height: 36px;
   }
 }
+
+dialog.v40-shift::backdrop,
+dialog.swap-dialog::backdrop {
+  background: #102a4355;
+}
+.studio-v40 .sv40-dialog::backdrop {
+  background: #0f244764;
+}
+#main .studio-v40 h1 {
+  position: relative;
+  top: 1px;
+}

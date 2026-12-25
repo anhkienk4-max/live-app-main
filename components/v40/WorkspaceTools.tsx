@@ -93,6 +93,7 @@ export function WorkspaceTools({
       </div>
       {open && (
         <WorkspaceDialog
+          wide
           title={vi ? 'Tiện ích không gian làm việc' : 'Workspace tools'}
           close={() => setOpen(false)}
         >

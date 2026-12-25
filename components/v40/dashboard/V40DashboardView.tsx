@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { ShiftFilterDrawer } from './ShiftFilterDrawer'
 import { WorkspaceTools, WorkspaceDialog } from '../WorkspaceTools'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -9,6 +10,7 @@ import { useTranslation, type TranslationKey } from '@/lib/i18n'
 import type { NavItem } from '@/lib/ui/role-ux'
 import {
   formatVnd,
+  type DashboardDataset,
   type DashboardFilters,
   type DashboardPreset,
   type V40DashboardViewModel,
@@ -75,6 +77,8 @@ function KpiIcon({ kind }: { kind: V40KpiCardModel['icon'] }) {
 
 export function V40DashboardView({
   vm,
+  viewerId,
+  filterData,
   filters,
   brands,
   platforms,
@@ -89,6 +93,8 @@ export function V40DashboardView({
   onRefresh,
   onSelectShift,
 }: {
+  viewerId: string
+  filterData: DashboardDataset
   vm: V40DashboardViewModel
   filters: DashboardFilters
   brands: Brand[]
@@ -111,7 +117,7 @@ export function V40DashboardView({
   const [watch,setWatch] = React.useState(false)
   const [order,setOrder] = React.useState(['timeline','health','overview','cards','trend','activity'])
   const [pinned,setPinned] = React.useState(['/shifts','/calendar','/calendar?tab=open','/calendar?tab=mine','/calendar?tab=attendance'])
-  const prefsKey = 'ops.v40.layout.' + vm.role
+  const prefsKey = 'ops.v40.layout.' + viewerId
   React.useEffect(()=>{
     const frame=requestAnimationFrame(()=>{
       try{
@@ -138,18 +144,18 @@ export function V40DashboardView({
   React.useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       try {
-        const savedZones = window.localStorage.getItem('ops.v40.home.zones')
+        const savedZones = window.localStorage.getItem(prefsKey + '.zones')
         if (savedZones) setZones({ ...DEFAULT_ZONE_VISIBILITY, ...JSON.parse(savedZones) })
-        const savedPresets = window.localStorage.getItem('ops.v40.home.presets')
+        const savedPresets = window.localStorage.getItem(prefsKey + '.presets')
         if (savedPresets) setPresets(JSON.parse(savedPresets))
       } catch { /* ignore */ }
     })
     return () => window.cancelAnimationFrame(frame)
-  }, [])
+  }, [prefsKey])
 
   const updateZones = (next: DashboardZoneVisibility) => {
     setZones(next)
-    try { window.localStorage.setItem('ops.v40.home.zones', JSON.stringify(next)) } catch { /* ignore */ }
+    try { window.localStorage.setItem(prefsKey + '.zones', JSON.stringify(next)) } catch { /* ignore */ }
   }
 
   const savePreset = (name: string) => {
@@ -158,24 +164,20 @@ export function V40DashboardView({
       {
         id: `${Date.now()}`,
         name,
-        preset: filters.preset,
-        start: filters.start,
-        end: filters.end,
-        brandIds: filters.brandIds,
-        platformIds: filters.platformIds,
+        ...filters,
       },
     ]
     setPresets(next)
-    try { window.localStorage.setItem('ops.v40.home.presets', JSON.stringify(next)) } catch { /* ignore */ }
+    try { window.localStorage.setItem(prefsKey + '.presets', JSON.stringify(next)) } catch { /* ignore */ }
   }
 
   const deletePreset = (id: string) => {
     const next = presets.filter(p => p.id !== id)
     setPresets(next)
-    try { window.localStorage.setItem('ops.v40.home.presets', JSON.stringify(next)) } catch { /* ignore */ }
+    try { window.localStorage.setItem(prefsKey + '.presets', JSON.stringify(next)) } catch { /* ignore */ }
   }
 
-  const activeFilterCount = filters.brandIds.length + filters.platformIds.length
+  const activeFilterCount = [filters.brandIds[0], filters.platformIds[0], filters.campaignIds[0], filters.hostIds[0], filters.supportIds[0], filters.technicalIds[0], filters.shiftStatus, filters.studio, filters.linkFilter, filters.shiftQuery?.trim()].filter(Boolean).length
   const ictTimeShort = vm.ictClockLabel.split('·')[1]?.replace('ICT', '').trim() || '12:00'
   const trendMax = Math.max(1, ...vm.trendPoints.flatMap(p => [p.planned, p.liveOrDone]))
 
@@ -314,7 +316,7 @@ export function V40DashboardView({
               {language === 'vi' ? 'Tất cả chức năng' : 'All features'}
             </button>
             {showAllFeatures && (
-              <WorkspaceDialog title={language==='vi'?'Tất cả chức năng':'All features'} close={()=>setShowAllFeatures(false)}>
+              <WorkspaceDialog wide title={language==='vi'?'Tất cả chức năng':'All features'} close={()=>setShowAllFeatures(false)}>
               <small>{language==='vi'?'Ghim tối đa 5 mục trên thanh truy cập nhanh.':'Pin up to five shortcuts.'}</small>
               <div id="v40-all-features-pop" className="x-two">
                 {visibleFeatures.map(item => {
@@ -410,57 +412,8 @@ export function V40DashboardView({
 
         {/* Collapsible Filter Panel */}
         {showFilters && (
-          <WorkspaceDialog title={language==='vi'?'Bộ lọc ca trực':'Shift filters'} close={()=>setShowFilters(false)}>
-          <div className="v40-filter-grid" data-testid="v40-filter-panel">
-            <div className="v40-field">
-              <label htmlFor="v40-filter-brand">{language === 'vi' ? 'Thương hiệu' : 'Brand'}</label>
-              <select
-                id="v40-filter-brand"
-                value={filters.brandIds[0] ?? ''}
-                onChange={(e) => onUpdateFilters({ brandIds: e.target.value ? [e.target.value] : [] })}
-              >
-                <option value="">{language === 'vi' ? 'Tất cả thương hiệu' : 'All brands'}</option>
-                {brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-              </select>
-            </div>
-            <div className="v40-field">
-              <label htmlFor="v40-filter-platform">{language === 'vi' ? 'Nền tảng' : 'Platform'}</label>
-              <select
-                id="v40-filter-platform"
-                value={filters.platformIds[0] ?? ''}
-                onChange={(e) => onUpdateFilters({ platformIds: e.target.value ? [e.target.value] : [] })}
-              >
-                <option value="">{language === 'vi' ? 'Tất cả nền tảng' : 'All platforms'}</option>
-                {platforms.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </div>
-            <div className="v40-field">
-              <label htmlFor="v40-filter-start">{language === 'vi' ? 'Từ ngày' : 'From date'}</label>
-              <input
-                id="v40-filter-start"
-                type="date"
-                value={filters.start}
-                onChange={(e) => e.target.value && onUpdateFilters({ preset: 'custom', start: e.target.value })}
-              />
-            </div>
-            <div className="v40-field">
-              <label htmlFor="v40-filter-end">{language === 'vi' ? 'Đến ngày' : 'To date'}</label>
-              <input
-                id="v40-filter-end"
-                type="date"
-                value={filters.end}
-                onChange={(e) => e.target.value && onUpdateFilters({ preset: 'custom', end: e.target.value })}
-              />
-            </div>
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6 }}>
-              <button type="button" className="btn small" onClick={onResetFilters}>
-                {language === 'vi' ? 'Đặt lại' : 'Reset'}
-              </button>
-              <button type="button" className="btn small ghost" onClick={() => setShowFilters(false)}>
-                {language === 'vi' ? 'Đóng' : 'Close'}
-              </button>
-            </div>
-          </div></WorkspaceDialog>
+          <ShiftFilterDrawer filters={filters} data={filterData} apply={onUpdateFilters}
+            reset={onResetFilters} close={() => setShowFilters(false)} />
         )}
         {watch&&<WorkspaceDialog wide title={language==='vi'?'Giám sát vận hành':'Operations monitor'} close={()=>setWatch(false)}>
         <div className="x-four">{vm.kpis.map(k=><div key={k.label} className="panel x-body">{k.label}<h2>{k.value}</h2></div>)}</div>
@@ -1035,16 +988,9 @@ export function V40DashboardView({
         <V40PresetsModal
           presets={presets}
           onSaveCurrent={savePreset}
-          onApply={(p) => {
-            onUpdateFilters({
-              preset: p.preset,
-              start: p.start,
-              end: p.end,
-              anchor: p.end,
-              brandIds: p.brandIds,
-              platformIds: p.platformIds,
-            })
-          }}
+          onApply={({ id: _id, name: _name, ...saved }) => onUpdateFilters({
+            shiftStatus: '', shiftQuery: '', linkFilter: '', studio: '', ...saved,
+          })}
           onDelete={deletePreset}
           language={language}
           onClose={() => setShowPresets(false)}
