@@ -31,6 +31,13 @@ export function getAuthMode(): AuthMode {
   })
 }
 
+export function isV40DemoPreviewMode(): boolean {
+  return (
+    process.env.NEXT_PUBLIC_V40_DEMO_PREVIEW === 'true'
+    && process.env.VERCEL_ENV !== 'production'
+  )
+}
+
 export function resolveSupabasePublicConfig(
   environment: SupabasePublicEnvironment,
 ): SupabasePublicConfig | null {

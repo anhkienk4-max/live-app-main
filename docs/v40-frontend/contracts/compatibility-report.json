@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "1.1.0",
+  "generatedAt": "2026-12-25T07:53:02.586Z",
+  "frontendSha": "5a633a652875e9ae91f0492fa0ec8495c0e8a8e0",
+  "backendSha": null,
+  "backendBranchExists": false,
+  "totalContracts": 31,
+  "alignedCount": 0,
+  "statusCounts": {
+    "PROVISIONAL": 30,
+    "FRONTEND_READY": 1,
+    "BACKEND_READY": 0,
+    "PENDING_REVIEW": 0,
+    "ALIGNED": 0,
+    "CONTRACT_MISMATCH": 0,
+    "BACKEND_GAP": 0,
+    "FRONTEND_GAP": 0,
+    "OWNER_DECISION_REQUIRED": 0,
+    "BLOCKED": 0
+  },
+  "mismatchCount": 0,
+  "mismatches": [],
+  "backendGapCount": 7,
+  "backendGaps": [
+    {
+      "contractId": "V40-MOD-00",
+      "module": "App Shell & Navigation",
+      "gap": "GAP-00: Demo-only switchRole/resetDemo isolated in V40DemoControls; RealAdapter reads auth session"
+    },
+    {
+      "contractId": "V40-MOD-02",
+      "module": "02. Hồ sơ cá nhân",
+      "gap": "GAP-06: Verify backend parity for avatar & personal preferences"
+    },
+    {
+      "contractId": "V40-MOD-04",
+      "module": "04. Lịch",
+      "gap": "GAP-01: createRecurringShifts batch RPC"
+    },
+    {
+      "contractId": "V40-MOD-04",
+      "module": "04. Lịch",
+      "gap": "GAP-02: bulkRegistrationLock batch RPC"
+    },
+    {
+      "contractId": "V40-MOD-04",
+      "module": "04. Lịch",
+      "gap": "GAP-03: Server-side shortage/multi filter"
+    },
+    {
+      "contractId": "V40-MOD-12",
+      "module": "12. Trực tiếp",
+      "gap": "GAP-05: Real-time live incident/rotator event stream endpoint"
+    },
+    {
+      "contractId": "V40-MOD-14",
+      "module": "14. Báo cáo",
+      "gap": "GAP-04: User/group filter preset & report export preset persistence"
+    }
+  ]
+}

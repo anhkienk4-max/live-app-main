@@ -1,3 +1,7 @@
+import type { V40HtmlRoleKey, V40OperationalRole } from './roles'
+
+export type { V40HtmlRoleKey, V40OperationalRole }
+
 export type V40Role = 'Admin' | 'Leader' | 'Member'
 
 export type V40SystemPermission = 'admin' | 'leader' | 'member'
@@ -6,16 +10,17 @@ export type V40Language = 'vi' | 'en'
 
 export type V40Density = 'compact' | 'standard' | 'comfortable'
 
-export type V40OperationalRole = 'host' | 'support' | 'technical'
-
 export type V40ContractStatus =
   | 'PROVISIONAL'
   | 'FRONTEND_READY'
   | 'BACKEND_READY'
+  | 'PENDING_REVIEW'
   | 'ALIGNED'
   | 'CONTRACT_MISMATCH'
   | 'BACKEND_GAP'
+  | 'FRONTEND_GAP'
   | 'OWNER_DECISION_REQUIRED'
+  | 'BLOCKED'
 
 export type V40ActionKind =
   | 'UI_ONLY'
@@ -106,6 +111,7 @@ export interface V40ContractMeta {
   contractId: string
   module: string
   version: string
+  schemaHash?: string
   status: V40ContractStatus
   frontendSha: string
   backendSha: string | null
@@ -119,4 +125,26 @@ export interface V40MutationReceipt {
   message: string
   createdNotificationId?: string | null
   createdAuditId?: string | null
+}
+
+export type V40BulkTransactionMode = 'atomic' | 'partial'
+
+export interface V40BulkItemResult {
+  entityId: string | null
+  index: number
+  status: 'succeeded' | 'failed' | 'skipped'
+  errorCode?: V40ErrorCode
+  errorMessage?: string
+  version?: number
+}
+
+export interface V40BulkMutationResult {
+  batchId: string
+  transactionMode: V40BulkTransactionMode
+  transactionOutcome: 'committed' | 'partial_committed' | 'rolled_back'
+  requestedCount: number
+  succeededCount: number
+  failedCount: number
+  results: V40BulkItemResult[]
+  message: string
 }

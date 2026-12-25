@@ -1,28 +1,27 @@
-# 02 — FRONTEND DATA REQUIREMENTS (V40 CONTRACTS)
+# 02 — FRONTEND DATA REQUIREMENTS (V40 CONTRACTS v1.1.0-provisional)
 
-Source TypeScript Contracts:
-- [common.ts](file:///mnt/c/Users/KienNguyen/../../home/anhkienk4/v40-full-react-frontend/lib/v40-frontend/contracts/common.ts)
-- [domain.ts](file:///mnt/c/Users/KienNguyen/../../home/anhkienk4/v40-full-react-frontend/lib/v40-frontend/contracts/domain.ts)
-- [dataSource.ts](file:///mnt/c/Users/KienNguyen/../../home/anhkienk4/v40-full-react-frontend/lib/v40-frontend/contracts/dataSource.ts)
+Source TypeScript Contracts (tất cả đường dẫn tương đối GitHub):
+- [roles.ts](../../lib/v40-frontend/contracts/roles.ts)
+- [common.ts](../../lib/v40-frontend/contracts/common.ts)
+- [storage.ts](../../lib/v40-frontend/contracts/storage.ts)
+- [domain.ts](../../lib/v40-frontend/contracts/domain.ts)
+- [dataSource.ts](../../lib/v40-frontend/contracts/dataSource.ts)
 
 Mọi component trình bày trong `components/v40/` CHỈ sử dụng `V40DataSource` và các model trong `lib/v40-frontend/contracts/`, **không dùng `any`, không gọi Supabase/API/SDK trực tiếp, không đọc database row thô**.
 
-## Yêu cầu dữ liệu cốt lõi theo từng Entity
+## Bảng chuẩn hóa Operational Role (`roles.ts`)
 
-1. **`V40SessionAccount` & `V40Capabilities`**:
-   - `role`: `'Admin' | 'Leader' | 'Member'`
-   - `scopedBrands`: `string[]` (Leader lọc theo danh sách brand quản lý; Admin = toàn bộ; Member = ca mở + ca của tôi)
-   - `capabilities`: `canView`, `canCreate`, `canEdit`, `canDelete`, `canApprove`, `canReject`, `canAssign`, `canImport`, `canExport`, `canDownload`, `canManage`.
-2. **`V40Shift` & `V40ShiftSegment`**:
-   - `DEMO_DAY = '2026-12-19'`, `AS_OF = 924` (15:24 ICT), múi giờ `Asia/Ho_Chi_Minh`.
-   - Hỗ trợ đầy đủ ca qua đêm (`endMinute > 1440`), `segments[]` độc lập định biên (`host`, `assist`, `tech`) và phân công thực tế theo khung giờ.
-   - Hỗ trợ bộ lọc `V40ShiftQueryFilters` (date range, time range, multi-brand/platform/status/studio/campaign, role, staff, coverage, registration, source, agency, batchId, search).
-   - Mutation `updateShift` hỗ trợ `expectedVersion` (chống ghi đè đồng thời / stale data).
-3. **`V40ShiftRegistration`**: Trạng thái `pending | approved | rejected | cancelled`, liên kết `shiftId` + `segmentId | null`.
-4. **`V40StudioRoom` & `V40StudioBooking`**: Quản lý phòng thu, thiết bị, booking theo ngày/khung giờ và version lock.
-5. **`V40SwapRequest`**: Hỗ trợ cả 2 luồng `pass` (nhường ca) và `swap` (đổi ca 2 chiều) với trạng thái `pending_target | accepted_target | rejected_target | pending_approval | approved | rejected_manager | withdrawn | expired`.
-6. **`V40AttendanceRecord`**: Tách bạch `checkInMinute`/`checkOutMinute`, `status`, `isOutsideWindow`, và trạng thái ảnh `photoState` (`none | pending | verified | correction_requested`).
-7. **`V40LiveSessionEvent`**: Ghi nhận chuyển trạng thái live, sự cố, ghi chú trong phiên live theo phút ICT.
-8. **`V40EndOfShiftReport`**: GMV, orders, views, tiến độ chỉ số bắt buộc, `ocrPendingCount`, `hasDashboardProof`, `excelExportState`, `issues[]`, `revision`.
-9. **`V40NotificationItem` & `V40TaskItem`**: Đồng bộ unread badge trên Topbar + đánh dấu đã đọc + chuyển đổi trạng thái hoàn tất công việc.
-10. **`V40StorageFile`**, **`V40ProductSku`**, **`V40WorkforceIncident`**, **`V40DataQualityCheck`**, **`V40PayrollPeriod` & `V40PayrollLine`**, **`V40Brand` / `V40Platform` / `V40Campaign` / `V40StaffMember`**, **`V40AuditLogEntry`**, **`V40OperationalRule`**, **`V40MaintenanceItem`**, **`V40ImportBatch`**, **`V40AppSettings`**.
+| HTML V40 Role Key | Frontend Contract Role | Backend `OperationalRole` | Requirement Field | Assignment Key | Nhãn UI VI / EN (giữ nguyên 1:1) |
+| --- | --- | --- | --- | --- | --- |
+| `host` | `host` | `host` | `reqHost` | `host` | Host / Host (`H`) |
+| `assist` | `support` | `support` | `reqAssist` | `assist` | Hỗ trợ / Assistant (`T`) |
+| `tech` | `technical` | `technical` | `reqTech` | `tech` | Kỹ thuật / Technical (`K`) |
+
+## Chuẩn hóa định danh & chống ghi đè đồng thời (`expectedVersion`)
+
+1. **Phân bổ nhân sự (`V40-MOD-09`)**: `assignStaffToShift` / `unassignStaffFromShift` / `bulkAssignStaff` bắt buộc truyền `staffId` (ổn định theo `public.users.id`) + `expectedVersion`; `staffName` chỉ dùng để hiển thị.
+2. **Đổi ca / PASS (`V40-MOD-11`)**: `V40SwapRequest` mang `sourceShiftId`, `targetShiftId`, `sourceSegmentId`, `targetSegmentId`, `requesterId`, `targetStaffId`, `expectedVersion`, `reason`, `handoverNote`. Không lookup nhân sự bằng `targetStaffName`.
+3. **Khóa phiên bản chống ghi đè đồng thời**: `updateShift`, `bulkDeleteShifts`, `bulkRegistrationLock`, `reviewRegistration`, `bulkReviewRegistrations`, `assignStaffToShift`, `unassignStaffFromShift`, `bulkAssignStaff`, `upsertStudioBooking` (khi update), `cancelStudioBooking`, `transitionSwapRequest`, `transitionLiveStatus`, `updateAttendanceStatus`, `saveReportDraft`, `togglePayrollPeriodLock`, `storage.attachFile`, `storage.updateFileMetadata`, `storage.deleteFile` trả về `STALE_DATA` hoặc `CONCURRENT_CHANGE` khi sai version.
+4. **Ca lặp & Bulk Mutations**: `createRecurringShifts`, `bulkRegistrationLock`, `bulkAssignStaff`, `bulkReviewRegistrations`, `bulkDeleteShifts`, `commitImportRows` trả về `V40BulkMutationResult` (`transactionMode`, `transactionOutcome`, `requestedCount`, `succeededCount`, `failedCount`, `results[]`).
+5. **Kho file độc lập (`V40-MOD-16` / `V40StorageDataSource`)**: Tách biệt `providerStatus` (`isSimulatedDemo`), `routingRules`, `resourceRegistry`, `listFiles`, `validateFile`, `uploadFile` (Blob hoặc `uploadSessionId` + progress + AbortSignal), `cancelUpload`, `retryUpload`, `getDownloadReference`, `getPreviewReference`, `attachFile`, `updateFileMetadata`, `listFileHistory`, `getAccessCapabilities`, `deleteFile`.
+6. **Tách Demo-only Capabilities (`V40DemoControls`)**: `switchRole`, `resetDemo`, `getDemoClock`, `setDemoClock`, `seedDemoFixture` chỉ tồn tại trên `V40DemoDataSource.demoControls` (optional trên `V40DataSource`); `RealAdapter` không cài đặt interface này.

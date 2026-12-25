@@ -1,5 +1,5 @@
 {
-  "phase": "Checkpoint 1 Complete — Phase 0 30/30 Inventory & Provisional Data Contracts Pushed",
+  "phase": "Checkpoint 2 & Batch 1 Complete — Contract Foundation Correction, Multi-Role Registry & V40 App Shell",
   "htmlSource": {
     "path": "C:\\Users\\KienNguyen\\Downloads\\ops giao diện\\ADA_OPS_Enterprise_V40.html",
     "sha256": "901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838",
@@ -31,13 +31,20 @@
     "globalListeners": 117,
     "sidebarItems": 30,
     "screensCrawled": 30,
-    "interactionRowsSeeded": 1683,
+    "uniqueNormalizedActions": 1890,
+    "interactionOccurrencesTotal": 4822,
+    "occurrencesByRole": {
+      "Admin": 2235,
+      "Leader": 1526,
+      "Member": 1061
+    },
     "contractsCreated": 31
   },
   "batches": {
     "batch0_inventory": "done",
-    "batch1_shell_and_store": "in_progress",
-    "batch2_groupA_01_03": "pending",
+    "batch1_shell_and_store": "done",
+    "checkpoint2_contract_correction": "done",
+    "batch2_groupA_01_03": "in_progress",
     "batch3_groupB1_04_08": "pending",
     "batch4_groupB2_09_13": "pending",
     "batch5_groupC_14_19": "pending",

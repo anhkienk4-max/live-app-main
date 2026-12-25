@@ -288,6 +288,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-01",
       "route": "/",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -310,6 +311,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-02",
       "route": "/profile",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -332,6 +334,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-03",
       "route": "/notifications",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -354,6 +357,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-04",
       "route": "/calendar",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -413,6 +417,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-05",
       "route": "/shifts",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -472,6 +477,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-06",
       "route": "/calendar?tab=open",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -531,6 +537,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-07",
       "route": "/calendar?tab=mine",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -590,6 +597,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-08",
       "route": "/staffing?tab=registration",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -649,6 +657,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-09",
       "route": "/staffing",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -708,6 +717,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-10",
       "route": "/resources",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -767,6 +777,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-11",
       "route": "/swaps",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -826,6 +837,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-12",
       "route": "/live",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -870,7 +882,7 @@
           "active": false
         }
       ],
-      "buttonCount": 76,
+      "buttonCount": 80,
       "tableCount": 0,
       "chartCount": 0
     },
@@ -885,6 +897,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-13",
       "route": "/calendar?tab=attendance",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -944,6 +957,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-14",
       "route": "/reports",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -1003,6 +1017,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-15",
       "route": "/analytics",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -1047,7 +1062,7 @@
           "active": false
         }
       ],
-      "buttonCount": 133,
+      "buttonCount": 153,
       "tableCount": 1,
       "chartCount": 10
     },
@@ -1062,6 +1077,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-16",
       "route": "/storage",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -1106,7 +1122,7 @@
           "active": false
         }
       ],
-      "buttonCount": 6,
+      "buttonCount": 10,
       "tableCount": 1,
       "chartCount": 0
     },
@@ -1121,6 +1137,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-17",
       "route": "/brand-catalog",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -1180,6 +1197,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-18",
       "route": "/workforce",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -1224,7 +1242,7 @@
           "active": false
         }
       ],
-      "buttonCount": 129,
+      "buttonCount": 146,
       "tableCount": 1,
       "chartCount": 10
     },
@@ -1239,6 +1257,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-19",
       "route": "/data-quality",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -1283,7 +1302,7 @@
           "active": false
         }
       ],
-      "buttonCount": 57,
+      "buttonCount": 63,
       "tableCount": 1,
       "chartCount": 0
     },
@@ -1298,6 +1317,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-20",
       "route": "/staff",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -1342,7 +1362,7 @@
           "active": false
         }
       ],
-      "buttonCount": 57,
+      "buttonCount": 64,
       "tableCount": 1,
       "chartCount": 0
     },
@@ -1357,6 +1377,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-21",
       "route": "/payroll",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -1416,6 +1437,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-22",
       "route": "/my-payslip",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -1475,6 +1497,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-23",
       "route": "/admin",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -1534,6 +1557,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-24",
       "route": "/brands",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -1593,6 +1617,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-25",
       "route": "/platforms",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -1652,6 +1677,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-26",
       "route": "/campaigns",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -1711,6 +1737,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-27",
       "route": "/audit",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -1770,6 +1797,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-28",
       "route": "/rules",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -1829,6 +1857,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-29",
       "route": "/maintenance",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -1888,6 +1917,7 @@
       "testStatus": "not_run",
       "evidence": null,
       "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-30",
       "route": "/settings",
       "navFoundInSidebar": true,
       "clicked": true,
@@ -1943,7 +1973,7 @@
       "buttonCount": 94,
       "sampleActions": [
         {
-          "text": "",
+          "text": "Kỳ trước",
           "action": "move",
           "value": "-1"
         },
@@ -1953,7 +1983,7 @@
           "value": ""
         },
         {
-          "text": "",
+          "text": "Kỳ sau",
           "action": "move",
           "value": "1"
         },
@@ -2008,7 +2038,7 @@
           "value": ""
         },
         {
-          "text": "",
+          "text": "Thao tác lịch",
           "action": "calendar-actions",
           "value": ""
         },
@@ -2066,15 +2096,90 @@
           "text": "Xuất ca đã chọn",
           "action": "bulk-export",
           "value": ""
+        },
+        {
+          "text": "Xóa nhiều ca",
+          "action": "bulk-delete",
+          "value": ""
+        },
+        {
+          "text": "13CN8 ca",
+          "action": "day",
+          "value": "2026-12-13"
+        },
+        {
+          "text": "14Thứ 29 ca",
+          "action": "day",
+          "value": "2026-12-14"
+        },
+        {
+          "text": "15Thứ 310 ca",
+          "action": "day",
+          "value": "2026-12-15"
+        },
+        {
+          "text": "16Thứ 48 ca",
+          "action": "day",
+          "value": "2026-12-16"
+        },
+        {
+          "text": "17Thứ 510 ca",
+          "action": "day",
+          "value": "2026-12-17"
+        },
+        {
+          "text": "18Thứ 611 ca",
+          "action": "day",
+          "value": "2026-12-18"
+        },
+        {
+          "text": "19Thứ 7 · Hôm nay13 ca",
+          "action": "day",
+          "value": "2026-12-19"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift-preview",
+          "value": "CA-20261212-11"
+        },
+        {
+          "text": "FAMAAA3 ca07:00 – 13:30Female AI · Male AI · ASM AI",
+          "action": "group-detail",
+          "value": "2026-12-13|1-regular-420-CA-20261213-01"
+        },
+        {
+          "text": "KAAAMA3 ca13:00 – 21:00KAO · ASM AI · Mars",
+          "action": "group-detail",
+          "value": "2026-12-13|2-regular-780-CA-20261213-05"
+        },
+        {
+          "text": "PEPepsico19:00 – 23:00Shopee Live",
+          "action": "shift-preview",
+          "value": "CA-20261213-10"
+        },
+        {
+          "text": "FAAA3 ca07:00 – 13:30Female AI · ADA · ASM AI",
+          "action": "group-detail",
+          "value": "2026-12-14|1-regular-420-CA-20261214-01"
+        },
+        {
+          "text": "KAFAAAMA4 ca13:00 – 21:00KAO · Female AI · ASM AI · Mars",
+          "action": "group-detail",
+          "value": "2026-12-14|2-regular-780-CA-20261214-05"
+        },
+        {
+          "text": "MA2 ca18:30 – 24:00ADA · Male AI",
+          "action": "group-detail",
+          "value": "2026-12-14|3-regular-1110-CA-20261214-09"
         }
       ]
     },
     {
       "tab": "open",
-      "buttonCount": 94,
+      "buttonCount": 85,
       "sampleActions": [
         {
-          "text": "",
+          "text": "Kỳ trước",
           "action": "move",
           "value": "-1"
         },
@@ -2084,7 +2189,7 @@
           "value": ""
         },
         {
-          "text": "",
+          "text": "Kỳ sau",
           "action": "move",
           "value": "1"
         },
@@ -2134,12 +2239,7 @@
           "value": ""
         },
         {
-          "text": "Điều phối ca thiếu",
-          "action": "gaps13",
-          "value": ""
-        },
-        {
-          "text": "",
+          "text": "Thao tác lịch",
           "action": "calendar-actions",
           "value": ""
         },
@@ -2149,63 +2249,143 @@
           "value": ""
         },
         {
-          "text": "Gộp ca",
-          "action": "group",
-          "value": "group"
-        },
-        {
-          "text": "Tách ca",
-          "action": "group",
-          "value": "split"
-        },
-        {
-          "text": "Lịch gọn",
-          "action": "density",
-          "value": "compact"
-        },
-        {
-          "text": "Lịch đầy đủ",
-          "action": "density",
-          "value": "full"
-        },
-        {
           "text": "Xuất Excel",
           "action": "export",
           "value": ""
         },
         {
-          "text": "Chọn 64 ca trong bộ lọc",
-          "action": "bulk-select",
+          "text": "Tất cả",
+          "action": "scope",
           "value": ""
         },
         {
-          "text": "Bỏ chọn",
-          "action": "bulk-clear",
-          "value": ""
+          "text": "Có thể đăng ký",
+          "action": "scope",
+          "value": "available"
         },
         {
-          "text": "Phân bổ nhiều ca",
-          "action": "bulk-assign",
-          "value": ""
+          "text": "Chờ duyệt",
+          "action": "scope",
+          "value": "pending"
         },
         {
-          "text": "Mở / khóa đăng ký",
-          "action": "bulk-registration",
-          "value": ""
+          "text": "Đã duyệt",
+          "action": "scope",
+          "value": "approved"
         },
         {
-          "text": "Xuất ca đã chọn",
-          "action": "bulk-export",
-          "value": ""
+          "text": "Từ chối",
+          "action": "scope",
+          "value": "rejected"
+        },
+        {
+          "text": "Đã rút",
+          "action": "scope",
+          "value": "cancelled"
+        },
+        {
+          "text": "ADA",
+          "action": "shift",
+          "value": "CA-20261220-12"
+        },
+        {
+          "text": "Đăng ký ca",
+          "action": "register",
+          "value": "CA-20261220-12"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261220-12"
+        },
+        {
+          "text": "FAFemale AI",
+          "action": "shift",
+          "value": "CA-20261220-06"
+        },
+        {
+          "text": "Đăng ký ca",
+          "action": "register",
+          "value": "CA-20261220-06"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261220-06"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261220-11"
+        },
+        {
+          "text": "Đăng ký ca",
+          "action": "register",
+          "value": "CA-20261220-11"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261220-11"
+        },
+        {
+          "text": "ADA",
+          "action": "shift",
+          "value": "CA-20261221-13"
+        },
+        {
+          "text": "Đăng ký ca",
+          "action": "register",
+          "value": "CA-20261221-13"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261221-13"
+        },
+        {
+          "text": "PEPepsico",
+          "action": "shift",
+          "value": "CA-20261221-10"
+        },
+        {
+          "text": "Đăng ký ca",
+          "action": "register",
+          "value": "CA-20261221-10"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261221-10"
+        },
+        {
+          "text": "ADA",
+          "action": "shift",
+          "value": "CA-20261223-03"
+        },
+        {
+          "text": "Chờ duyệt",
+          "action": "register",
+          "value": "CA-20261223-03"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261223-03"
+        },
+        {
+          "text": "MAMars",
+          "action": "shift",
+          "value": "CA-20261223-08"
         }
       ]
     },
     {
       "tab": "mine",
-      "buttonCount": 94,
+      "buttonCount": 62,
       "sampleActions": [
         {
-          "text": "",
+          "text": "Kỳ trước",
           "action": "move",
           "value": "-1"
         },
@@ -2215,7 +2395,7 @@
           "value": ""
         },
         {
-          "text": "",
+          "text": "Kỳ sau",
           "action": "move",
           "value": "1"
         },
@@ -2265,12 +2445,7 @@
           "value": ""
         },
         {
-          "text": "Điều phối ca thiếu",
-          "action": "gaps13",
-          "value": ""
-        },
-        {
-          "text": "",
+          "text": "Thao tác lịch",
           "action": "calendar-actions",
           "value": ""
         },
@@ -2280,63 +2455,148 @@
           "value": ""
         },
         {
-          "text": "Gộp ca",
-          "action": "group",
-          "value": "group"
-        },
-        {
-          "text": "Tách ca",
-          "action": "group",
-          "value": "split"
-        },
-        {
-          "text": "Lịch gọn",
-          "action": "density",
-          "value": "compact"
-        },
-        {
-          "text": "Lịch đầy đủ",
-          "action": "density",
-          "value": "full"
-        },
-        {
           "text": "Xuất Excel",
           "action": "export",
           "value": ""
         },
         {
-          "text": "Chọn 64 ca trong bộ lọc",
-          "action": "bulk-select",
+          "text": "PASS / Đổi ca",
+          "action": "swap-center",
           "value": ""
         },
         {
-          "text": "Bỏ chọn",
-          "action": "bulk-clear",
+          "text": "Tất cả",
+          "action": "scope",
           "value": ""
         },
         {
-          "text": "Phân bổ nhiều ca",
-          "action": "bulk-assign",
-          "value": ""
+          "text": "Sắp tới",
+          "action": "scope",
+          "value": "upcoming"
         },
         {
-          "text": "Mở / khóa đăng ký",
-          "action": "bulk-registration",
-          "value": ""
+          "text": "Đã qua",
+          "action": "scope",
+          "value": "past"
         },
         {
-          "text": "Xuất ca đã chọn",
-          "action": "bulk-export",
-          "value": ""
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "Chấm công",
+          "action": "clock",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "Ghi chú",
+          "action": "open-detail-notes",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "FAFemale AI",
+          "action": "shift",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "Chấm công",
+          "action": "clock",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "Ghi chú",
+          "action": "open-detail-notes",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "Chấm công",
+          "action": "clock",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "Ghi chú",
+          "action": "open-detail-notes",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "Chấm công",
+          "action": "clock",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "PASS / Đổi ca",
+          "action": "swap-new",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "Ghi chú",
+          "action": "open-detail-notes",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "MAMars",
+          "action": "shift",
+          "value": "CA-20261220-08"
+        },
+        {
+          "text": "Chấm công",
+          "action": "clock",
+          "value": "CA-20261220-08"
+        },
+        {
+          "text": "Ghi chú",
+          "action": "open-detail-notes",
+          "value": "CA-20261220-08"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261220-08"
         }
       ]
     },
     {
       "tab": "attendance",
-      "buttonCount": 94,
+      "buttonCount": 44,
       "sampleActions": [
         {
-          "text": "",
+          "text": "Mở Ca của tôi",
+          "action": "tab",
+          "value": "mine"
+        },
+        {
+          "text": "Kỳ trước",
           "action": "move",
           "value": "-1"
         },
@@ -2346,7 +2606,7 @@
           "value": ""
         },
         {
-          "text": "",
+          "text": "Kỳ sau",
           "action": "move",
           "value": "1"
         },
@@ -2354,16 +2614,6 @@
           "text": "Tháng",
           "action": "view",
           "value": "month"
-        },
-        {
-          "text": "Tuần",
-          "action": "view",
-          "value": "week"
-        },
-        {
-          "text": "Ngày",
-          "action": "view",
-          "value": "day"
         },
         {
           "text": "Danh sách gọn",
@@ -2396,12 +2646,7 @@
           "value": ""
         },
         {
-          "text": "Điều phối ca thiếu",
-          "action": "gaps13",
-          "value": ""
-        },
-        {
-          "text": "",
+          "text": "Thao tác lịch",
           "action": "calendar-actions",
           "value": ""
         },
@@ -2411,63 +2656,153 @@
           "value": ""
         },
         {
-          "text": "Gộp ca",
-          "action": "group",
-          "value": "group"
-        },
-        {
-          "text": "Tách ca",
-          "action": "group",
-          "value": "split"
-        },
-        {
-          "text": "Lịch gọn",
-          "action": "density",
-          "value": "compact"
-        },
-        {
-          "text": "Lịch đầy đủ",
-          "action": "density",
-          "value": "full"
-        },
-        {
           "text": "Xuất Excel",
           "action": "export",
           "value": ""
         },
         {
-          "text": "Chọn 64 ca trong bộ lọc",
-          "action": "bulk-select",
+          "text": "Tất cả",
+          "action": "scope",
           "value": ""
         },
         {
-          "text": "Bỏ chọn",
-          "action": "bulk-clear",
-          "value": ""
+          "text": "Chưa check-in",
+          "action": "scope",
+          "value": "ready"
         },
         {
-          "text": "Phân bổ nhiều ca",
-          "action": "bulk-assign",
-          "value": ""
+          "text": "Đã check-in",
+          "action": "scope",
+          "value": "in"
         },
         {
-          "text": "Mở / khóa đăng ký",
-          "action": "bulk-registration",
-          "value": ""
+          "text": "Đã check-out",
+          "action": "scope",
+          "value": "out"
         },
         {
-          "text": "Xuất ca đã chọn",
-          "action": "bulk-export",
-          "value": ""
+          "text": "Cần xử lý",
+          "action": "scope",
+          "value": "exceptions"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "FAFemale AI",
+          "action": "shift",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "MAMars",
+          "action": "shift",
+          "value": "CA-20261220-08"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261220-08"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261220-08"
+        },
+        {
+          "text": "KAKAO",
+          "action": "shift",
+          "value": "CA-20261222-05"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261222-05"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261222-05"
+        },
+        {
+          "text": "KAKAO",
+          "action": "shift",
+          "value": "CA-MAU-4K"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-MAU-4K"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-MAU-4K"
         }
       ]
     },
     {
       "tab": "notes",
-      "buttonCount": 94,
+      "buttonCount": 44,
       "sampleActions": [
         {
-          "text": "",
+          "text": "Mở Ca của tôi",
+          "action": "tab",
+          "value": "mine"
+        },
+        {
+          "text": "Kỳ trước",
           "action": "move",
           "value": "-1"
         },
@@ -2477,7 +2812,7 @@
           "value": ""
         },
         {
-          "text": "",
+          "text": "Kỳ sau",
           "action": "move",
           "value": "1"
         },
@@ -2485,16 +2820,6 @@
           "text": "Tháng",
           "action": "view",
           "value": "month"
-        },
-        {
-          "text": "Tuần",
-          "action": "view",
-          "value": "week"
-        },
-        {
-          "text": "Ngày",
-          "action": "view",
-          "value": "day"
         },
         {
           "text": "Danh sách gọn",
@@ -2527,12 +2852,7 @@
           "value": ""
         },
         {
-          "text": "Điều phối ca thiếu",
-          "action": "gaps13",
-          "value": ""
-        },
-        {
-          "text": "",
+          "text": "Thao tác lịch",
           "action": "calendar-actions",
           "value": ""
         },
@@ -2542,316 +2862,236 @@
           "value": ""
         },
         {
-          "text": "Gộp ca",
-          "action": "group",
-          "value": "group"
-        },
-        {
-          "text": "Tách ca",
-          "action": "group",
-          "value": "split"
-        },
-        {
-          "text": "Lịch gọn",
-          "action": "density",
-          "value": "compact"
-        },
-        {
-          "text": "Lịch đầy đủ",
-          "action": "density",
-          "value": "full"
-        },
-        {
           "text": "Xuất Excel",
           "action": "export",
           "value": ""
         },
         {
-          "text": "Chọn 64 ca trong bộ lọc",
-          "action": "bulk-select",
+          "text": "Tất cả",
+          "action": "scope",
           "value": ""
         },
         {
-          "text": "Bỏ chọn",
-          "action": "bulk-clear",
-          "value": ""
+          "text": "Chưa check-in",
+          "action": "scope",
+          "value": "ready"
         },
         {
-          "text": "Phân bổ nhiều ca",
-          "action": "bulk-assign",
-          "value": ""
+          "text": "Đã check-in",
+          "action": "scope",
+          "value": "in"
         },
         {
-          "text": "Mở / khóa đăng ký",
-          "action": "bulk-registration",
-          "value": ""
+          "text": "Đã check-out",
+          "action": "scope",
+          "value": "out"
         },
         {
-          "text": "Xuất ca đã chọn",
-          "action": "bulk-export",
-          "value": ""
+          "text": "Cần xử lý",
+          "action": "scope",
+          "value": "exceptions"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "FAFemale AI",
+          "action": "shift",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "MAMars",
+          "action": "shift",
+          "value": "CA-20261220-08"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261220-08"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261220-08"
+        },
+        {
+          "text": "KAKAO",
+          "action": "shift",
+          "value": "CA-20261222-05"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261222-05"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261222-05"
+        },
+        {
+          "text": "KAKAO",
+          "action": "shift",
+          "value": "CA-MAU-4K"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-MAU-4K"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-MAU-4K"
         }
       ]
     },
     {
       "tab": "import",
-      "buttonCount": 94,
+      "buttonCount": 4,
       "sampleActions": [
         {
-          "text": "",
-          "action": "move",
-          "value": "-1"
-        },
-        {
-          "text": "Hôm nay",
-          "action": "today",
+          "text": "Tải mẫu import",
+          "action": "sample-download",
           "value": ""
         },
         {
-          "text": "",
-          "action": "move",
-          "value": "1"
+          "text": "Import Excel",
+          "action": "import-source",
+          "value": "excel"
         },
         {
-          "text": "Tháng",
-          "action": "view",
-          "value": "month"
+          "text": "Google Sheets",
+          "action": "import-source",
+          "value": "sheets"
         },
         {
-          "text": "Tuần",
-          "action": "view",
-          "value": "week"
-        },
-        {
-          "text": "Ngày",
-          "action": "view",
-          "value": "day"
-        },
-        {
-          "text": "Danh sách gọn",
-          "action": "view",
-          "value": "list"
-        },
-        {
-          "text": "Dạng bảng",
-          "action": "view",
-          "value": "table"
-        },
-        {
-          "text": "Dạng thẻ",
-          "action": "view",
-          "value": "cards"
-        },
-        {
-          "text": "Tìm",
-          "action": "calendar-search",
-          "value": ""
-        },
-        {
-          "text": "Bộ lọc",
-          "action": "filters",
-          "value": ""
-        },
-        {
-          "text": "Ca cần bổ sung nhân sựCa thiếu người",
-          "action": "short",
-          "value": ""
-        },
-        {
-          "text": "Điều phối ca thiếu",
-          "action": "gaps13",
-          "value": ""
-        },
-        {
-          "text": "",
-          "action": "calendar-actions",
-          "value": ""
-        },
-        {
-          "text": "Duyệt nhân sự (2)",
-          "action": "review",
-          "value": ""
-        },
-        {
-          "text": "Gộp ca",
-          "action": "group",
-          "value": "group"
-        },
-        {
-          "text": "Tách ca",
-          "action": "group",
-          "value": "split"
-        },
-        {
-          "text": "Lịch gọn",
-          "action": "density",
-          "value": "compact"
-        },
-        {
-          "text": "Lịch đầy đủ",
-          "action": "density",
-          "value": "full"
-        },
-        {
-          "text": "Xuất Excel",
-          "action": "export",
-          "value": ""
-        },
-        {
-          "text": "Chọn 64 ca trong bộ lọc",
-          "action": "bulk-select",
-          "value": ""
-        },
-        {
-          "text": "Bỏ chọn",
-          "action": "bulk-clear",
-          "value": ""
-        },
-        {
-          "text": "Phân bổ nhiều ca",
-          "action": "bulk-assign",
-          "value": ""
-        },
-        {
-          "text": "Mở / khóa đăng ký",
-          "action": "bulk-registration",
-          "value": ""
-        },
-        {
-          "text": "Xuất ca đã chọn",
-          "action": "bulk-export",
+          "text": "Dùng tệp lịch mẫu",
+          "action": "import-sample",
           "value": ""
         }
       ]
     },
     {
       "tab": "history",
-      "buttonCount": 94,
+      "buttonCount": 13,
       "sampleActions": [
         {
-          "text": "",
-          "action": "move",
-          "value": "-1"
+          "text": "Lịch sử import",
+          "action": "history",
+          "value": "import"
         },
         {
-          "text": "Hôm nay",
-          "action": "today",
+          "text": "Lịch sử thay đổi lịch",
+          "action": "history",
+          "value": "change"
+        },
+        {
+          "text": "Tìm trong lịch sử",
+          "action": "history-search",
           "value": ""
         },
         {
-          "text": "",
-          "action": "move",
+          "text": "Lich_livestream_T12.xlsx",
+          "action": "batch",
+          "value": "IMP-019"
+        },
+        {
+          "text": "Lịch vận hành tuần 51",
+          "action": "batch",
+          "value": "IMP-018"
+        },
+        {
+          "text": "Bo_sung_ca_T12.xlsx",
+          "action": "batch",
+          "value": "IMP-017"
+        },
+        {
+          "text": "Lich_livestream_T12.xlsx",
+          "action": "batch",
+          "value": "IMP-019"
+        },
+        {
+          "text": "Lịch vận hành tuần 51",
+          "action": "batch",
+          "value": "IMP-018"
+        },
+        {
+          "text": "Bo_sung_ca_T12.xlsx",
+          "action": "batch",
+          "value": "IMP-017"
+        },
+        {
+          "text": "Trang đầu",
+          "action": "page",
           "value": "1"
         },
         {
-          "text": "Tháng",
-          "action": "view",
-          "value": "month"
+          "text": "Trang trước",
+          "action": "page",
+          "value": "0"
         },
         {
-          "text": "Tuần",
-          "action": "view",
-          "value": "week"
+          "text": "Trang sau",
+          "action": "page",
+          "value": "2"
         },
         {
-          "text": "Ngày",
-          "action": "view",
-          "value": "day"
-        },
-        {
-          "text": "Danh sách gọn",
-          "action": "view",
-          "value": "list"
-        },
-        {
-          "text": "Dạng bảng",
-          "action": "view",
-          "value": "table"
-        },
-        {
-          "text": "Dạng thẻ",
-          "action": "view",
-          "value": "cards"
-        },
-        {
-          "text": "Tìm",
-          "action": "calendar-search",
-          "value": ""
-        },
-        {
-          "text": "Bộ lọc",
-          "action": "filters",
-          "value": ""
-        },
-        {
-          "text": "Ca cần bổ sung nhân sựCa thiếu người",
-          "action": "short",
-          "value": ""
-        },
-        {
-          "text": "Điều phối ca thiếu",
-          "action": "gaps13",
-          "value": ""
-        },
-        {
-          "text": "",
-          "action": "calendar-actions",
-          "value": ""
-        },
-        {
-          "text": "Duyệt nhân sự (2)",
-          "action": "review",
-          "value": ""
-        },
-        {
-          "text": "Gộp ca",
-          "action": "group",
-          "value": "group"
-        },
-        {
-          "text": "Tách ca",
-          "action": "group",
-          "value": "split"
-        },
-        {
-          "text": "Lịch gọn",
-          "action": "density",
-          "value": "compact"
-        },
-        {
-          "text": "Lịch đầy đủ",
-          "action": "density",
-          "value": "full"
-        },
-        {
-          "text": "Xuất Excel",
-          "action": "export",
-          "value": ""
-        },
-        {
-          "text": "Chọn 64 ca trong bộ lọc",
-          "action": "bulk-select",
-          "value": ""
-        },
-        {
-          "text": "Bỏ chọn",
-          "action": "bulk-clear",
-          "value": ""
-        },
-        {
-          "text": "Phân bổ nhiều ca",
-          "action": "bulk-assign",
-          "value": ""
-        },
-        {
-          "text": "Mở / khóa đăng ký",
-          "action": "bulk-registration",
-          "value": ""
-        },
-        {
-          "text": "Xuất ca đã chọn",
-          "action": "bulk-export",
-          "value": ""
+          "text": "Trang cuối",
+          "action": "page",
+          "value": "1"
         }
       ]
     }

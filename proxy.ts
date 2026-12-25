@@ -1,4 +1,5 @@
 ﻿import { NextResponse, type NextRequest } from 'next/server'
+import { isV40DemoPreviewMode } from '@/lib/auth/authMode'
 import { authProxy } from '@/lib/auth/proxy'
 import { isVisualFixtureMode } from '@/lib/visual-fixtures'
 
@@ -24,6 +25,11 @@ export function proxy(request: NextRequest) {
   if (isPublicPwaAssetRequest(request.nextUrl.pathname, request.method)) {
     // Public static metadata/brand assets, not business data or an authenticated session.
     return NextResponse.next()
+  }
+
+  if (isV40DemoPreviewMode()) {
+    // V40 Frontend Demo Preview runs strictly with in-memory/localStorage demo store when VERCEL_ENV !== 'production'.
+    return NextResponse.next({ request })
   }
 
   const isVisualQa = request.nextUrl.pathname.startsWith('/visual-qa')

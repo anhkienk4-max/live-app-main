@@ -1,4 +1,5 @@
 import type {
+  V40BulkTransactionMode,
   V40Capabilities,
   V40Density,
   V40Language,
@@ -164,6 +165,13 @@ export interface V40StaffMember {
   avatarUrl: string | null
 }
 
+export interface V40StaffAssignment {
+  staffId: string
+  staffName: string
+  role: V40OperationalRole
+  segmentId: string | null
+}
+
 export interface V40ShiftSegment {
   id: string
   startMinute: number
@@ -174,6 +182,11 @@ export interface V40ShiftSegment {
     tech: number
   }
   assigned: {
+    host: string[]
+    assist: string[]
+    tech: string[]
+  }
+  assignedStaffIds?: {
     host: string[]
     assist: string[]
     tech: string[]
@@ -217,6 +230,12 @@ export interface V40Shift {
     assist: string[]
     tech: string[]
   }
+  assignedStaffIds?: {
+    host: string[]
+    assist: string[]
+    tech: string[]
+  }
+  assignments?: V40StaffAssignment[]
   plannedNames: {
     host: string[]
     assist: string[]
@@ -279,6 +298,15 @@ export interface V40UpdateShiftInput {
   }
 }
 
+export interface V40CreateRecurringShiftsInput {
+  template: V40CreateShiftInput
+  pattern: 'daily' | 'weekly' | 'monthly'
+  repeatUntilDate: string
+  weekdays?: number[]
+  maxOccurrences?: number
+  transactionMode?: V40BulkTransactionMode
+}
+
 export interface V40ShiftRegistration {
   id: string
   shiftId: string
@@ -293,6 +321,7 @@ export interface V40ShiftRegistration {
   reviewedBy: string | null
   reviewedAtIso: string | null
   reviewNote: string | null
+  version: number
 }
 
 export interface V40StudioRoom {
@@ -323,8 +352,12 @@ export interface V40SwapRequest {
   kind: 'pass' | 'swap'
   sourceShiftId: string
   targetShiftId: string | null
+  sourceSegmentId: string | null
+  targetSegmentId: string | null
   role: V40OperationalRole
+  requesterId: string
   requesterName: string
+  targetStaffId: string | null
   targetStaffName: string | null
   status: V40SwapStatus
   reason: string
@@ -338,6 +371,7 @@ export interface V40SwapRequest {
 export interface V40AttendanceRecord {
   id: string
   shiftId: string
+  staffId: string
   staffName: string
   role: V40OperationalRole
   status: V40AttendanceStatus
@@ -347,6 +381,7 @@ export interface V40AttendanceRecord {
   photoUrl: string | null
   notes: string
   isOutsideWindow: boolean
+  version: number
 }
 
 export interface V40LiveSessionEvent {
@@ -374,6 +409,7 @@ export interface V40EndOfShiftReport {
   hasDashboardProof: boolean
   excelExportState: 'none' | 'ready' | 'error'
   revision: number
+  version: number
   assigneeName: string | null
   issues: Array<{ id: string; target: string; description: string }>
 }
@@ -398,19 +434,6 @@ export interface V40TaskItem {
   done: boolean
   assigneeRole: V40Role
   conclusionNote: string | null
-}
-
-export interface V40StorageFile {
-  id: string
-  folderPath: string
-  name: string
-  mimeType: string
-  sizeBytes: number
-  updatedAtIso: string
-  uploaderName: string
-  linkedShiftId: string | null
-  linkedBrandName: string | null
-  provider: 'demo_local'
 }
 
 export interface V40ProductSku {
@@ -468,6 +491,7 @@ export interface V40PayrollPeriod {
   endDate: string
   status: 'open' | 'locked'
   revision: number
+  version: number
   totalNetPayVnd: number
 }
 

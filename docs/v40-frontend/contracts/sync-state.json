@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.1.0",
+  "lastSyncedAt": "2026-12-25T07:53:02.586Z",
+  "frontendBranch": "feat/v40-full-react-frontend",
+  "frontendSha": "5a633a652875e9ae91f0492fa0ec8495c0e8a8e0",
+  "backendBranch": "codex/v40-backend-preparation",
+  "backendBranchExists": false,
+  "backendSha": null,
+  "backendStatus": "NOT_PUBLISHED_YET",
+  "contractVersion": "1.1.0-provisional",
+  "alignedCount": 0,
+  "statusCounts": {
+    "PROVISIONAL": 30,
+    "FRONTEND_READY": 1,
+    "BACKEND_READY": 0,
+    "PENDING_REVIEW": 0,
+    "ALIGNED": 0,
+    "CONTRACT_MISMATCH": 0,
+    "BACKEND_GAP": 0,
+    "FRONTEND_GAP": 0,
+    "OWNER_DECISION_REQUIRED": 0,
+    "BLOCKED": 0
+  },
+  "needsRevalidationIds": []
+}

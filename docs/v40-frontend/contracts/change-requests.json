@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "1.1.0",
+  "updatedAt": "2026-12-25T07:53:02.586Z",
+  "requests": [
+    {
+      "id": "CR-P0-01",
+      "title": "Standardize staffId/userId in staffing mutations & targetStaffId in swaps",
+      "status": "IMPLEMENTED_IN_FRONTEND_CONTRACTS",
+      "contractIds": [
+        "V40-MOD-09",
+        "V40-MOD-11"
+      ],
+      "owner": "Anty -> Codex",
+      "createdAt": "2026-12-25T07:45:00Z"
+    },
+    {
+      "id": "CR-P0-02",
+      "title": "Enforce expectedVersion & STALE_DATA/CONCURRENT_CHANGE across concurrency-sensitive mutations",
+      "status": "IMPLEMENTED_IN_FRONTEND_CONTRACTS",
+      "contractIds": [
+        "V40-MOD-04",
+        "V40-MOD-05",
+        "V40-MOD-08",
+        "V40-MOD-09",
+        "V40-MOD-10",
+        "V40-MOD-11",
+        "V40-MOD-13",
+        "V40-MOD-14",
+        "V40-MOD-21"
+      ],
+      "owner": "Anty -> Codex",
+      "createdAt": "2026-12-25T07:45:00Z"
+    },
+    {
+      "id": "CR-P0-03",
+      "title": "Recurring & bulk mutation contracts with atomic/partial transaction metadata",
+      "status": "IMPLEMENTED_IN_FRONTEND_CONTRACTS",
+      "contractIds": [
+        "V40-MOD-04",
+        "V40-MOD-05",
+        "V40-MOD-08",
+        "V40-MOD-09"
+      ],
+      "owner": "Anty -> Codex",
+      "createdAt": "2026-12-25T07:45:00Z"
+    },
+    {
+      "id": "CR-P0-04",
+      "title": "Separate V40StorageDataSource real upload/provider/ACL/history contract from demo stub & V40DemoControls",
+      "status": "IMPLEMENTED_IN_FRONTEND_CONTRACTS",
+      "contractIds": [
+        "V40-MOD-00",
+        "V40-MOD-16"
+      ],
+      "owner": "Anty -> Codex",
+      "createdAt": "2026-12-25T07:45:00Z"
+    }
+  ]
+}

@@ -1,9 +1,15 @@
-# 08 — BACKEND INTEGRATION HANDOFF OVERVIEW (CHO CODEX GIAI ĐOẠN 2)
+# 08 — BACKEND INTEGRATION HANDOFF OVERVIEW (ANTY ↔ CODEX OWNERSHIP)
 
-> Tài liệu này được duy trì xuyên suốt từ Checkpoint 1 để Codex theo dõi trực tiếp cấu trúc frontend V40 và chuẩn bị `RealAdapter`.
+## Ranh giới sở hữu thư mục (Bắt buộc)
 
-## Cách Codex tích hợp Real Adapter ở Giai đoạn 2 (không sửa JSX/CSS)
-1. Cài đặt class/factory implement interface `V40DataSource` tại `lib/v40-frontend/contracts/dataSource.ts`.
-2. Ánh xạ DTO backend sang View Models trong `lib/v40-frontend/mappers/` (tuân thủ nguyên tắc: chỉ sửa mapper/adapter trước, không tự đổi giao diện V40 đã duyệt).
-3. Chạy lại bộ Contract Compatibility Test `runV40DataSourceContractSuite(createRealAdapter)` trong `tests/v40-frontend/` để xác nhận 100% tương thích trước khi bật `RealAdapter` tại `V40DataSourceProvider`.
-4. Kiểm tra `docs/v40-frontend/06-backend-gap-report.md` và `07-contract-compatibility.md` để đóng toàn bộ `PROVISIONAL` → `ALIGNED`.
+| Chủ sở hữu | Thư mục sở hữu | Phạm vi trách nhiệm |
+| --- | --- | --- |
+| **Anty (Frontend Lane)** | `lib/v40-frontend/`, `components/v40/`, `docs/v40-frontend/`, `docs/v40/`, `scripts/v40/`, `tests/v40-frontend/` | Toàn bộ React/Next.js presentation layer, App Shell, CSS, icons, modal/drawer, UI state, `V40DataSource` interface & view-models, `V40DemoDataSource`, contract/visual/interaction tests |
+| **Codex (Backend Lane)** | `lib/v40-backend/`, `docs/v40-backend/`, `scripts/v40-backend/`, `tests/v40-backend/` | Database & schema audit, API/RPC/services, validation, RBAC & RLS, Real Adapter implementing `V40DataSource`, backend tests |
+
+## Quy tắc tích hợp Real Adapter cho Codex (không sửa thư mục Anty)
+1. Triển khai `createRealV40DataSource(): V40DataSource` bên trong **`lib/v40-backend/`** (KHÔNG đặt hoặc sửa file trực tiếp trong `lib/v40-frontend/`).
+2. Import interface và kiểu dữ liệu từ [contracts/index.ts](../../lib/v40-frontend/contracts/index.ts); ánh xạ DTO backend sang View Models trong `lib/v40-backend/mappers/` (không thay đổi giao diện HTML V40 đã nghiệm thu).
+3. `RealAdapter` KHÔNG cài đặt `demoControls` (trên `V40DataSource`, `demoControls` là thuộc tính tùy chọn `undefined`), đồng thời phải cài đặt đầy đủ `storage: V40StorageDataSource` kết nối Storage API / Google Drive / OneDrive thật.
+4. Chạy lại bộ Contract Compatibility Test [contract-suite.ts](../../tests/v40-frontend/contract-suite.ts) với factory của `RealAdapter` để chứng minh 100% tương thích.
+5. Công bố kết quả đối chiếu tại `docs/v40-backend/contracts/{contract-registry.json,sync-state.json,compatibility-report.json}`, `18-contract-mismatch-report.md`, và `20-contract-change-requests.md` để chu kỳ đồng bộ 2 chiều tự động cập nhật trạng thái `ALIGNED`.

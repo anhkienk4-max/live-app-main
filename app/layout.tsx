@@ -1,17 +1,12 @@
 ﻿import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import "./styles/v40/v40-core.css";
-import "./styles/v40/v40-account-home-shifts.css";
-import "./styles/v40/v40-ops-live-dq.css";
-import "./styles/v40/v40-admin-master.css";
-import "./styles/v40/v40-z-workforce-payroll.css";
-import "./styles/v40/v40-storage-reports.css";
-import "./styles/v40/v40-governance-studio.css";
+import "./styles/v40/v40-html-exact.css";
 import "./styles/v40-p01-foundation.css";
 import { ToastProvider } from "@/components/ui/toast";
 import { AdaNavigationTransition } from "@/components/branding/AdaNavigationTransition";
 import { LanguageProvider } from "@/lib/i18n";
 import { QueryProvider } from "@/components/providers/QueryProvider";
+import { V40DataSourceProvider } from "@/lib/v40-frontend/data-sources/V40DataSourceProvider";
 
 export const metadata: Metadata = {
   title: "ADA OPS Livestream",
@@ -39,7 +34,9 @@ export default function RootLayout({
         <QueryProvider>
         <LanguageProvider defaultLanguage="vi">
           <ToastProvider>
-            <AdaNavigationTransition>{children}</AdaNavigationTransition>
+            <V40DataSourceProvider>
+              <AdaNavigationTransition>{children}</AdaNavigationTransition>
+            </V40DataSourceProvider>
           </ToastProvider>
         </LanguageProvider>
       </QueryProvider>

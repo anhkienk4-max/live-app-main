@@ -22,8 +22,9 @@
 | Batch | Nội dung | Trạng thái | Commit SHA | Ghi chú |
 | --- | --- | --- | --- | --- |
 | Batch 0 | Checkpoint + Phase 0 Inventory (7 file JSON) + CSS exact extract + Data Contracts (`docs/v40-frontend/00..08.md`) | Hoàn tất (Checkpoint 1) | xem \`git log\` | 13 style blocks (341 KB), 135 CSS vars, 4,442 selectors, 1,948 effective FNs, 30/30 sidebar routes, 1,683 seeded interactions, 31 contracts PROVISIONAL |
-| Batch 1 | CSS cascade + SVG icons + i18n + Unified Demo Data Store + Contract Tests + V40 App Shell | Đang thực hiện | — | — |
-| Batch 2 | Nhóm A: 01 Tổng quan, 02 Hồ sơ, 03 Thông báo | Chưa bắt đầu | — | — |
+| Batch 1 | CSS cascade + SVG icons + i18n + Unified Demo Data Store + Contract Tests + V40 App Shell | Hoàn tất | xem `git log` | 34+40 tests PASS, App Shell & Primitives V40, isolated Demo Preview |
+| Checkpoint 2 | P0 Contract Correction (Non-overwriting Generator, 31-Module Registry, Normalized Action IDs across Admin/Leader/Member, `staffId`/`targetStaffId`, `expectedVersion`, Bulk & Storage & `V40DemoControls` Split) | Hoàn tất | xem `git log` | 1,890 unique Action IDs / 4,822 occurrences (Admin 2,235 · Leader 1,526 · Member 1,061), ZERO `file:///` links |
+| Batch 2 | Nhóm A: 01 Tổng quan, 02 Hồ sơ, 03 Thông báo | Đang thực hiện | — | — |
 | Batch 3 | Nhóm B1: 04 Lịch, 05 Ca trực, 06 Ca đang mở, 07 Lịch trình của tôi, 08 Đăng ký ca | Chưa bắt đầu | — | — |
 | Batch 4 | Nhóm B2: 09 Điều phối ca, 10 Điều phối Studio, 11 Đổi ca, 12 Trực tiếp, 13 Chấm công | Chưa bắt đầu | — | — |
 | Batch 5 | Nhóm C: 14 Báo cáo, 15 Phân tích, 16 Kho file, 17 Danh mục SP, 18 Hiệu suất NS, 19 Chất lượng DL | Chưa bắt đầu | — | — |
