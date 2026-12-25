@@ -9,6 +9,8 @@ import { notificationService } from '@/lib/services/notificationService'
 import type { AppNotification } from '@/lib/types/database.types'
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { useTranslation } from '@/lib/i18n'
+import { isV40DemoPreviewMode } from '@/lib/auth/authMode'
+import { V40NotificationsScreen } from '@/components/v40/screens/V40NotificationsScreen'
 import { useToast } from '@/components/ui/toast'
 import { resolveNotificationDestination } from '@/lib/services/notificationRoutes'
 import { PageLoadError } from '@/components/ui/page-load-error'
@@ -54,7 +56,7 @@ function notificationCopy(item: AppNotification, language: 'en' | 'vi') {
   return { title: `${typeLabel}${idText}`, message: `${item.message} — Vui lòng mở bản ghi liên quan để kiểm tra và xử lý.` }
 }
 
-export default function NotificationsPage() {
+function LegacyNotificationsPage() {
   const { currentUser, loading: userLoading } = useCurrentUser()
   const router = useRouter()
   const { t, language } = useTranslation()
@@ -361,4 +363,12 @@ export default function NotificationsPage() {
       </div>
     </div>
   )
+}
+
+
+export default function NotificationsPage() {
+  if (isV40DemoPreviewMode()) {
+    return <V40NotificationsScreen />
+  }
+  return <LegacyNotificationsPage />
 }

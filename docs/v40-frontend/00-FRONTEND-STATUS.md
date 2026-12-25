@@ -1,7 +1,7 @@
 # 00 — FRONTEND STATUS (ADA OPS ENTERPRISE V40)
 
 - **Branch**: `feat/v40-full-react-frontend` (base `integration/ui-v40-preview` @ `300c4870c159e6f6647a13341bce02532db73735`)
-- **Frontend SHA**: `5a633a652875e9ae91f0492fa0ec8495c0e8a8e0`
+- **Frontend SHA**: `8aa8f3d0c84b0addc99b368e7f271341b18c0f47`
 - **HTML Baseline**: `ADA_OPS_Enterprise_V40.html` (SHA-256: `901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838`)
 - **Codex Backend Branch Checked**: `origin/codex/v40-backend-preparation` → `NOT_PUBLISHED_YET`
 - **Contract Version**: `1.1.0-provisional`
@@ -29,9 +29,9 @@
 | Contract ID | Module | Route | UI 1:1 | Actions | Demo Data | Compatibility | Tests | Owner Acceptance | Revalidation |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `V40-MOD-00` | App Shell & Navigation | `/ (App Shell)` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
-| `V40-MOD-01` | 01. Tổng quan | `/` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
-| `V40-MOD-02` | 02. Hồ sơ cá nhân | `/profile` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
-| `V40-MOD-03` | 03. Thông báo | `/notifications` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
+| `V40-MOD-01` | 01. Tổng quan | `/` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
+| `V40-MOD-02` | 02. Hồ sơ cá nhân | `/profile` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
+| `V40-MOD-03` | 03. Thông báo | `/notifications` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
 | `V40-MOD-04` | 04. Lịch | `/calendar` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
 | `V40-MOD-05` | 05. Ca trực | `/shifts` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
 | `V40-MOD-06` | 06. Ca đang mở | `/calendar?tab=open` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
