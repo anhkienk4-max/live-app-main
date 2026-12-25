@@ -36,15 +36,17 @@ test('explicit list All Time and custom ranges retain their semantics', () => {
 })
 
 test('Calendar uses bounded windows, on-demand reports and abort guards', () => {
-  const source = readFileSync('components/features/calendar/CalendarView.tsx', 'utf8')
+  const source = readFileSync('lib/calendar/useCalendarData.ts', 'utf8')
+  const workspace = readFileSync('components/v40/calendar/V40CalendarWorkspace.tsx', 'utf8')
   assert.match(source, /readCalendarWindow\(filters, controller\.signal, first =>/)
   assert.match(source, /if \(version !== requestVersion\.current \|\| controller\.signal\.aborted\) return/)
   assert.match(source, /if \(!dayReportIds\) return/)
   assert.match(source, /setLoadingMore\(true\)/)
   assert.match(source, /setWindowComplete\(false\)/)
   assert.match(source, /setWindowComplete\(true\)/)
-  assert.match(source, /disabled=\{bulkApprovalLoading \|\| loadingMore \|\| !windowComplete \|\| loadedKey !== requestKey\}/)
+  assert.match(workspace, /bulkApprovalDisabled=\{bulkApprovalLoading \|\| loadingMore \|\| !windowComplete \|\| loadedKey !== requestKey\}/)
   assert.doesNotMatch(source, /shiftService\.getAllComplete\(\)|shiftRegistrationService\.getAll\(\)/)
+  assert.doesNotMatch(workspace, /shiftService\.getAllComplete\(\)|shiftRegistrationService\.getAll\(\)/)
 })
 
 test('invalid custom dates from shared URLs cannot crash or expand the Calendar range', () => {

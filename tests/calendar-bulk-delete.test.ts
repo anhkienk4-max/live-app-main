@@ -50,35 +50,41 @@ async function withMockEnvironment(run: () => Promise<void>) {
 }
 
 const visibleShifts = [{ id: 'shift-a' }, { id: 'shift-b' }]
-const calendarSource = readFileSync(new URL('../components/features/calendar/CalendarView.tsx', import.meta.url), 'utf8')
-const exportActionsSource = calendarSource.slice(
-  calendarSource.indexOf("{hasPermission(currentUser, 'shifts.export') && ("),
-  calendarSource.indexOf('{canSelectListShifts && ('),
+const dataSource = readFileSync(new URL('../lib/calendar/useCalendarData.ts', import.meta.url), 'utf8')
+const workspaceSource = readFileSync(new URL('../components/v40/calendar/V40CalendarWorkspace.tsx', import.meta.url), 'utf8')
+const drawersSource = readFileSync(new URL('../components/v40/calendar/V40CalendarDrawers.tsx', import.meta.url), 'utf8')
+const bulkStripSource = drawersSource.slice(drawersSource.indexOf('export function V40BulkStrip'))
+const exportActionsSource = bulkStripSource.slice(
+  bulkStripSource.indexOf('{canExport && ('),
+  bulkStripSource.indexOf('{canDelete && ('),
 )
-const deleteActionsSource = calendarSource.slice(
-  calendarSource.indexOf("{view === 'list' && currentUser && hasPermission(currentUser, 'shifts.delete') && ("),
-  calendarSource.indexOf("{currentUser && hasPermission(currentUser, 'shifts.approve_registration') && ("),
+const deleteActionsSource = bulkStripSource.slice(
+  bulkStripSource.indexOf('{canDelete && ('),
 )
 
 test('export-only users can bulk select and export without exposing delete', () => {
-  assert.match(calendarSource, /const canSelectListShifts = view === 'list' && !!currentUser && \([\s\S]{0,120}'shifts\.export'\) \|\| hasPermission\(currentUser, 'shifts\.delete'\)/)
-  assert.match(calendarSource, /\{canSelectListShifts && \([\s\S]{0,500}data-testid="toggle-all-visible-shifts"/)
-  assert.match(exportActionsSource, /onClick=\{\(\) => setExportOpen\(true\)\}/)
+  assert.match(dataSource, /const canSelectListShifts =\s*!!currentUser &&\s*\(hasPermission\(currentUser, 'shifts\.export'\) \|\|\s*hasPermission\(currentUser, 'shifts\.delete'\)/)
+  assert.match(workspaceSource, /\{canSelectListShifts && \(displayView === 'list' \|\| displayView === 'table' \|\| displayView === 'cards'\) && \(\s*<V40BulkStrip/)
+  assert.match(workspaceSource, /canExport=\{hasPermission\(currentUser, 'shifts\.export'\)\}/)
+  assert.match(bulkStripSource, /data-testid="toggle-all-visible-shifts"/)
+  assert.match(exportActionsSource, /onClick=\{onOpenBulkExport\}/)
   assert.doesNotMatch(exportActionsSource, /open-bulk-delete-shifts/)
   assert.match(deleteActionsSource, /data-testid="open-bulk-delete-shifts"/)
 })
 
 test('delete-only users can bulk select and delete without exposing export', () => {
-  assert.match(calendarSource, /const canSelectListShifts = view === 'list' && !!currentUser && \([\s\S]{0,120}'shifts\.delete'\)/)
-  assert.match(calendarSource, /\{canSelectListShifts && \([\s\S]{0,500}data-testid="toggle-all-visible-shifts"/)
+  assert.match(dataSource, /hasPermission\(currentUser, 'shifts\.delete'\)/)
+  assert.match(workspaceSource, /canDelete=\{hasPermission\(currentUser, 'shifts\.delete'\)\}/)
+  assert.match(bulkStripSource, /data-testid="toggle-all-visible-shifts"/)
   assert.match(deleteActionsSource, /data-testid="open-bulk-delete-shifts"/)
-  assert.doesNotMatch(deleteActionsSource, /export-selected-(?:xlsx|csv)/)
-  assert.match(exportActionsSource, /onClick=\{\(\) => setExportOpen\(true\)\}/)
+  assert.doesNotMatch(deleteActionsSource, /onOpenBulkExport/)
+  assert.match(exportActionsSource, /onClick=\{onOpenBulkExport\}/)
 })
 
 test('users without export or delete do not receive list selection controls', () => {
-  assert.match(calendarSource, /selectedShiftIds=\{canSelectListShifts \? selectedVisibleShiftIdSet : undefined\}/)
-  assert.match(calendarSource, /onToggleSelectShift=\{canSelectListShifts \? toggleSelectShift : undefined\}/)
+  assert.match(workspaceSource, /canSelect=\{canSelectListShifts\}/)
+  assert.match(workspaceSource, /selectedShiftIds=\{selectedVisibleShiftIdSet\}/)
+  assert.match(workspaceSource, /onToggleSelect=\{toggleSelectShift\}/)
 })
 
 test('select all selects only visible filtered shifts', () => {
@@ -100,9 +106,9 @@ test('delete selection contains only currently selected visible shifts', () => {
   const selection = getVisibleShiftSelection(visibleShifts, new Set(['shift-b', 'hidden-shift']))
   assert.deepEqual(selection.selectedVisibleShiftIds, ['shift-b'])
 
-  assert.match(calendarSource, /data-testid="toggle-all-visible-shifts"/)
-  assert.match(calendarSource, /aria-checked=\{visibleSelection\.allVisibleSelected \? true : visibleSelection\.partiallySelected \? 'mixed' : false\}/)
-  assert.match(calendarSource, /selectedShifts=\{listShifts\.filter\(shift => selectedVisibleShiftIdSet\.has\(shift\.id\)\)\}/)
+  assert.match(bulkStripSource, /data-testid="toggle-all-visible-shifts"/)
+  assert.match(workspaceSource, /allVisibleSelected=\{visibleSelection\.allVisibleSelected\}/)
+  assert.match(workspaceSource, /selectedShifts=\{activeShifts\.filter\(s => selectedVisibleShiftIdSet\.has\(s\.id\)\)\}/)
 })
 
 test('selected count follows the visible selected set', () => {
@@ -113,7 +119,7 @@ test('selected count follows the visible selected set', () => {
 test('selected export remains limited to visible filtered shifts', () => {
   const selection = getVisibleShiftSelection(visibleShifts, new Set(['shift-b', 'hidden-shift']))
   assert.deepEqual(selection.selectedVisibleShiftIds, ['shift-b'])
-  assert.match(calendarSource, /selectedIds=\{\[\.\.\.selectedVisibleShiftIdSet\]\}/)
+  assert.match(workspaceSource, /selectedIds=\{\[\.\.\.selectedVisibleShiftIdSet\]\}/)
 })
 
 test('selection state distinguishes none, partial, and all visible', () => {

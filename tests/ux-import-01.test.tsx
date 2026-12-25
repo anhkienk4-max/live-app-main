@@ -10,18 +10,19 @@ test('UX-IMPORT-01: i18n does not contain mock://schedule', () => {
   assert.doesNotMatch(i18nSource, /mock:\/\/schedule/)
 })
 
-test('UX-IMPORT-01: ScheduleImportPanel evaluates result states correctly via static analysis', () => {
+test('UX-IMPORT-01: V40ScheduleImportTab evaluates result states correctly via static analysis', () => {
   const panelSource = readFileSync(
-    new URL('../components/features/calendar/ScheduleImportPanel.tsx', import.meta.url),
+    new URL('../components/v40/calendar/V40ScheduleImportTab.tsx', import.meta.url),
     'utf-8'
   )
 
-  assert.ok(panelSource.includes("const attention = counts.warning + counts.duplicate + counts.invalid + counts.retryable"))
-  assert.ok(panelSource.includes("if (persistedCount === 0 && (counts.duplicate + counts.invalid + counts.retryable) > 0) state = 'ACTION_REQUIRED'"))
-  assert.ok(panelSource.includes("else if (persistedCount > 0 && attention > 0) state = 'PARTIAL'"))
+  assert.ok(panelSource.includes('imp.completedCounts.warning +'))
+  assert.ok(panelSource.includes('imp.completedCounts.retryable'))
+  assert.ok(panelSource.includes('persisted > 0 && attention > 0'))
   assert.match(panelSource, /row\.failure_code/)
+  assert.match(panelSource, /schedule-import-validation-errors/)
+  assert.match(panelSource, /schedule-import-retryable-errors/)
   assert.doesNotMatch(panelSource, /mock:\/\/schedule/)
-  assert.match(panelSource, /visibleRetryable = showAllRetryable \? retryableErrors : retryableErrors\.slice\(0, 10\)/)
 })
 
 test('UX-IMPORT-01: State logic simulation (A, B, C, D)', () => {

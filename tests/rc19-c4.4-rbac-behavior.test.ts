@@ -115,12 +115,12 @@ test('RBAC Invariant 6: Account-level denied permissions take precedence over ro
 })
 
 test('RBAC Invariant 7: Identity switching invalidates cached protected content', () => {
-  const calWorkspace = readFileSync(new URL('../components/features/calendar/CalendarWorkspace.tsx', import.meta.url), 'utf8')
+  const calWorkspace = readFileSync(new URL('../components/v40/calendar/V40CalendarWorkspace.tsx', import.meta.url), 'utf8')
   const payrollPage = readFileSync(new URL('../app/(dashboard)/payroll/page.tsx', import.meta.url), 'utf8')
 
-  // CalendarWorkspace keys by identity: id + permission + updated_at
+  // V40CalendarWorkspace keys by identity: id + permission + updated_at
   assert.match(calWorkspace, /key=\{identity\}/)
-  assert.match(calWorkspace, /currentUser\.id \+ ':' \+ resolveSystemPermission\(currentUser\)/)
+  assert.match(calWorkspace, /\$\{currentUser\.id\}:\$\{resolveSystemPermission\(currentUser\)\}/)
 
   // Payroll keys by identityKey
   assert.match(payrollPage, /key=\{identityKey\}/)

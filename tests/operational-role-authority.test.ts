@@ -33,7 +33,8 @@ test('production candidate paths do not grant eligibility from profile metadata'
     '../lib/services/dataService.ts',
     '../components/features/swaps/SwapRequestFormModal.tsx',
     '../components/features/shifts/ShiftFormDialog.tsx',
-    '../components/features/calendar/CalendarView.tsx',
+    '../lib/calendar/useCalendarData.ts',
+    '../components/v40/calendar/V40CalendarWorkspace.tsx',
   ]
 
   for (const relativePath of sourceFiles) {

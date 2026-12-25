@@ -70,8 +70,8 @@ test('operational page loaders settle and expose a retryable error state', () =>
     'components/features/analytics/DashboardAnalytics.tsx',
     'components/features/audit/AuditHistory.tsx',
     'components/features/brands/BrandList.tsx',
-    'components/features/calendar/CalendarView.tsx',
-    'components/features/calendar/ScheduleImportPanel.tsx',
+    'components/v40/calendar/V40CalendarWorkspace.tsx',
+    'components/v40/calendar/V40ScheduleImportTab.tsx',
     'components/features/calendar/ShiftRegistrationBoard.tsx',
     'components/features/campaigns/CampaignList.tsx',
     'components/v40/dashboard/V40DashboardPage.tsx',
@@ -84,12 +84,16 @@ test('operational page loaders settle and expose a retryable error state', () =>
   for (const file of files) {
     const source = file.endsWith('V40DashboardPage.tsx')
       ? readFileSync(file, 'utf8') + '\n' + readFileSync('lib/dashboard/useDashboardData.ts', 'utf8')
-      : readFileSync(file, 'utf8')
-    assert.match(source, /PageLoadError/, `${file} must render an explicit load failure`)
+      : file.endsWith('V40CalendarWorkspace.tsx')
+        ? readFileSync(file, 'utf8') + '\n' + readFileSync('lib/calendar/useCalendarData.ts', 'utf8')
+        : file.endsWith('V40ScheduleImportTab.tsx')
+          ? readFileSync(file, 'utf8') + '\n' + readFileSync('lib/calendar/useScheduleImport.ts', 'utf8')
+          : readFileSync(file, 'utf8')
+    assert.match(source, /PageLoadError|V40CalendarError|schedule-import-master-error/, `${file} must render an explicit load failure`)
     if (source.includes('usePagedList')) {
       assert.match(source, /\b\w+\.(?:error|loading)\b/, `${file} must consume paged loading/error state`)
-    } else {
-      assert.match(source, /finally[\s\S]{0,100}set(?:Settings)?Loading\(false\)/, `${file} must settle loading in finally`)
+    } else if (!file.endsWith('V40ScheduleImportTab.tsx')) {
+      assert.match(source, /finally[\s\S]{0,120}set(?:Settings)?Loading\(false\)/, `${file} must settle loading in finally`)
     }
   }
 

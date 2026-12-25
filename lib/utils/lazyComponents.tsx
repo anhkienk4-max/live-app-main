@@ -25,7 +25,7 @@ const PageLoader = () => {
 
 // Calendar view with lazy loading (heavy with multiple views and date calculations)
 export const LazyCalendarView = dynamic(
-  () => import('@/components/features/calendar/CalendarView').then((mod) => ({ default: mod.CalendarView })),
+  () => import('@/components/v40/calendar/V40CalendarWorkspace').then((mod) => ({ default: mod.V40CalendarWorkspace })),
   {
     loading: () => <PageLoader />,
     ssr: false, // Calendar has client-side date logic

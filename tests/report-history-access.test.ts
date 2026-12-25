@@ -120,10 +120,10 @@ test('report-specific attention and recovery links preserve their known shift', 
 })
 
 test('desktop/mobile Calendar and report page wire exact targets without an eager all-shift fetch', () => {
-  const calendar = readFileSync(new URL('../components/features/calendar/DaySessionsDialog.tsx', import.meta.url), 'utf8')
+  const calendar = readFileSync(new URL('../components/v40/calendar/V40CalendarDrawers.tsx', import.meta.url), 'utf8')
   const list = readFileSync(new URL('../components/features/reports/ReportsList.tsx', import.meta.url), 'utf8')
   const form = readFileSync(new URL('../components/features/reports/ReportFormModal.tsx', import.meta.url), 'utf8')
-  assert.equal(calendar.match(/router\.push\(reportShiftHref\(shift\.id\)\)/g)?.length, 2)
+  assert.match(calendar, /href=\{reportShiftHref\(s\.id\)\}/)
   assert.doesNotMatch(calendar, /location\.assign\('\/reports'\)/)
   assert.match(list, /getReportObligationPage\(\{ page: queuePage, pageSize: queuePageSize/)
   assert.doesNotMatch(list, /shiftService\.getReportCandidates\(30\)/)

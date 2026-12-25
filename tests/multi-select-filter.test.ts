@@ -47,9 +47,9 @@ test('multi-select filter exposes search, count/chips, All, clear, and persisten
 
 test('requested operational surfaces use the shared categorical filter foundation', () => {
   const surfaces = [
-    'components/features/calendar/CalendarView.tsx',
+    'components/v40/calendar/V40CalendarDrawers.tsx',
     'components/features/calendar/ShiftRegistrationBoard.tsx',
-    'components/features/calendar/ScheduleImportPanel.tsx',
+    'components/v40/calendar/V40ImportHistoryTab.tsx',
     'components/features/swaps/SwapRequestList.tsx',
     'components/features/staff/StaffList.tsx',
     'components/features/reports/ReportsList.tsx',
@@ -63,12 +63,12 @@ test('requested operational surfaces use the shared categorical filter foundatio
   ]
   for (const path of surfaces) {
     const surface = readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
-    assert.match(surface, /MultiSelectFilter/)
+    assert.match(surface, /MultiSelectFilter|V40MultiSelect/)
   }
 })
 
 test('Calendar carries every categorical dimension as an array', () => {
-  const source = readFileSync(new URL('../components/features/calendar/CalendarView.tsx', import.meta.url), 'utf8')
+  const source = readFileSync(new URL('../lib/calendar/useCalendarData.ts', import.meta.url), 'utf8')
   for (const key of ['brandIds', 'platformIds', 'campaignIds', 'studios', 'statuses', 'hostIds', 'supportIds', 'technicalIds']) {
     assert.match(source, new RegExp(`${key}: \\[\\]`))
   }

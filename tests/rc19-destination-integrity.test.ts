@@ -24,21 +24,21 @@ test('RC19 G6: top-level destinations resolve and internal routes stay out of na
   assert.ok(paths.includes('/staffing?tab=registration'), 'Registration must be in catalog')
 })
 
-test('RC19 C4.4: CalendarWorkspace recognizes attendance and notes tabs with real operational workflows', () => {
-  const workspace = readFileSync(new URL('../components/features/calendar/CalendarWorkspace.tsx', import.meta.url), 'utf8')
+test('RC19 C4.4: V40CalendarWorkspace recognizes attendance and notes tabs with real operational workflows', () => {
+  const workspace = readFileSync(new URL('../components/v40/calendar/V40CalendarWorkspace.tsx', import.meta.url), 'utf8')
   const board = readFileSync(new URL('../components/features/calendar/ShiftRegistrationBoard.tsx', import.meta.url), 'utf8')
   const detailModal = readFileSync(new URL('../components/features/shifts/ShiftDetailModal.tsx', import.meta.url), 'utf8')
 
-  // CalendarWorkspace recognizes attendance and notes tabs
-  assert.match(workspace, /"attendance"/)
-  assert.match(workspace, /"notes"/)
-  assert.match(workspace, /data-testid="calendar-tab-attendance"/)
-  assert.match(workspace, /data-testid="calendar-tab-notes"/)
-  assert.match(workspace, /currentTab && VALID_CALENDAR_TABS\.includes\(currentTab\) \? currentTab : defaultTab/)
+  // V40CalendarWorkspace recognizes attendance and notes tabs
+  assert.match(workspace, /'attendance'/)
+  assert.match(workspace, /'notes'/)
+  assert.match(workspace, /calendar-tab-attendance/)
+  assert.match(workspace, /calendar-tab-notes/)
+  assert.match(workspace, /currentTab && VALID_CALENDAR_TABS\.includes\(currentTab[\s\S]*?\)\s*\?\s*currentTab\s*:\s*defaultTab/)
 
   // Mounting targets
-  assert.match(workspace, /<TabsContent[^>]*value="attendance"[^>]*>[\s\S]*?<ShiftRegistrationBoard[^>]*defaultDetailTab="attendance"/)
-  assert.match(workspace, /<TabsContent[^>]*value="notes"[^>]*>[\s\S]*?<ShiftRegistrationBoard[^>]*defaultDetailTab="notes"/)
+  assert.match(workspace, /tab === 'attendance'[\s\S]*?<V40CalendarRegistrationTab[\s\S]*?defaultDetailTab="attendance"/)
+  assert.match(workspace, /tab === 'notes'[\s\S]*?<V40CalendarRegistrationTab[\s\S]*?defaultDetailTab="notes"/)
 
   // ShiftRegistrationBoard passes initialTab to ShiftDetailModal
   assert.match(board, /handleOpenDetail/)

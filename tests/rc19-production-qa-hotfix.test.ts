@@ -28,10 +28,10 @@ test('P0 / BUG-PROD-001: AdaNavigationTransition waits for route-owned readiness
 test('C4 route-owned readiness is wired to the slow initial data routes', () => {
   const routes = [
     ['components/v40/dashboard/V40DashboardPage.tsx', /data-route-readiness="pending"/, /data-route-readiness=\{capabilitiesLoading/],
-    ['components/features/calendar/CalendarView.tsx', /data-route-readiness=\{loadError/],
+    ['components/v40/calendar/V40CalendarWorkspace.tsx', /data-route-readiness=\{\s*loadError/],
     ['components/features/registration/RegistrationReviewWorkspace.tsx', /data-route-readiness="pending"/, /data-route-readiness="ready"/],
     ['components/features/reports/ReportsList.tsx', /data-route-readiness="pending"/, /data-route-readiness="ready"/],
-    ['app/(dashboard)/workforce/page.tsx', /data-route-readiness="pending"/, /data-route-readiness=\{routeReadiness\}/], ['components/features/calendar/ShiftRegistrationBoard.tsx', /data-route-readiness="pending"/, /data-route-readiness=\{loadError/], ['components/features/calendar/StaffingWorkspace.tsx', /data-route-readiness="pending"/, /data-route-readiness="ready"/], ['components/features/calendar/ScheduleImportPanel.tsx', /data-route-readiness="pending"/, /data-route-readiness="ready"/], ['components/features/workforce/AttendanceSourceManager.tsx', /data-route-readiness="ready"/],
+    ['app/(dashboard)/workforce/page.tsx', /data-route-readiness="pending"/, /data-route-readiness=\{routeReadiness\}/], ['components/features/calendar/ShiftRegistrationBoard.tsx', /data-route-readiness="pending"/, /data-route-readiness=\{loadError/], ['components/features/calendar/StaffingWorkspace.tsx', /data-route-readiness="pending"/, /data-route-readiness="ready"/], ['components/v40/calendar/V40ScheduleImportTab.tsx', /data-route-readiness="pending"/, /data-route-readiness="ready"/], ['components/features/workforce/AttendanceSourceManager.tsx', /data-route-readiness="ready"/],
   ] as const
   for (const [file, ...assertions] of routes) {
     const source = fromSource(file)

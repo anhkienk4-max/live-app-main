@@ -23,7 +23,7 @@ test.describe('RC19 Gemini G2 — Calendar Date Filter & Viewport Synchronizatio
     // Header/view title must display January 2026 (e.g. "tháng 01 2026" in Vietnamese)
     const titleLocator = page.getByTestId('calendar-view-title')
     await expect(titleLocator).toBeVisible()
-    await expect(titleLocator).toContainText(/tháng 0?1 2026|January 2026/i)
+    await expect(titleLocator).toContainText(/tháng 0?1[ /]2026|January 2026/i)
 
     // Take screenshot evidence
     await page.screenshot({ path: 'docs/handoffs/evidence/rc19-date-sync-reconcile-init.png', fullPage: false })
@@ -57,7 +57,7 @@ test.describe('RC19 Gemini G2 — Calendar Date Filter & Viewport Synchronizatio
     expect(filtersDay.customTo).toBe('2026-01-15')
 
     // Switch to List view
-    await page.getByRole('button', { name: 'Danh sách', exact: true }).click()
+    await page.getByRole('button', { name: 'Danh sách gọn', exact: true }).click()
     await expect.poll(() => new URL(page.url()).searchParams.get('calendar_view')).toBe('list')
     const filtersList = JSON.parse(new URL(page.url()).searchParams.get('calendar_filters') ?? '{}')
     expect(filtersList.time).toBe('custom')

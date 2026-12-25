@@ -4,7 +4,7 @@ import test from 'node:test'
 
 const board = readFileSync('components/features/calendar/ShiftRegistrationBoard.tsx', 'utf8')
 const actions = readFileSync('components/features/calendar/ShiftRegistrationActions.tsx', 'utf8')
-const workspace = readFileSync('components/features/calendar/CalendarWorkspace.tsx', 'utf8')
+const workspace = readFileSync('components/v40/calendar/V40CalendarWorkspace.tsx', 'utf8')
 
 test('registration mutations refresh operational data without reloading master data', () => {
   assert.match(board, /const loadReferenceData = React\.useCallback/)
@@ -57,8 +57,8 @@ test('registration tabs mount lazily and stop fetching when inactive', () => {
   assert.match(workspace, /const \[visitedTabs, setVisitedTabs\]/)
   assert.doesNotMatch(workspace, /keepMounted value="open"/)
   assert.doesNotMatch(workspace, /keepMounted value="mine"/)
-  assert.match(workspace, /visitedTabs\.has\("open"\)/)
-  assert.match(workspace, /visitedTabs\.has\("mine"\)/)
+  assert.match(workspace, /visitedTabs\.has\(['"]open['"]\)/)
+  assert.match(workspace, /visitedTabs\.has\(['"]mine['"]\)/)
 })
 
 test('reference failure cannot be cleared by an unrelated operational refresh', () => {

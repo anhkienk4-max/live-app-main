@@ -107,20 +107,17 @@ test('RC19 C4.4: Mobile Month View Parity — compact mode renders on explicit r
   assert.match(compactHtml, /data-count="1"/)
 })
 
-test('RC19 C4.4: Calendar defaults to the shared full month grid with compact as an opt-in', () => {
-  const calendar = readFileSync(new URL('../components/features/calendar/CalendarView.tsx', import.meta.url), 'utf8')
-  const shell = readFileSync(new URL('../components/layout/ProductionAppShell.tsx', import.meta.url), 'utf8')
-  const monthView = readFileSync(new URL('../components/features/calendar/MonthView.tsx', import.meta.url), 'utf8')
-  assert.match(calendar, /params\.get\('calendar_mobile_mode'\) === 'compact'/)
-  assert.match(calendar, /const mobileFullCalendar = !mobileCompactCalendar/)
-  assert.match(calendar, /calendar_mobile_mode: 'compact'/)
-  assert.match(calendar, /data-testid="calendar-full-month-view"/)
-  assert.match(calendar, /min-w-\[1400px\]/)
-  assert.match(monthView, /variant="month"/)
-  assert.match(monthView, /min-h-36 min-w-0 bg-background/)
-  assert.match(calendar, /onShiftClick=\{setPreviewShift\} onDayClick=\{setSelectedDay\}/)
-  assert.match(shell, /min-w-0 flex-1 overflow-y-auto pb-24 md:pb-4/)
-  assert.match(monthView, /onClick=\{event => \{\s*event\.stopPropagation\(\)\s*onShiftClick\?\.\(shift\)/)
+test('RC19 C4.4: V40 Calendar renders desktop full month grid (>760px) and mobile V40 month summary (<=760px)', () => {
+  const workspace = readFileSync(new URL('../components/v40/calendar/V40CalendarWorkspace.tsx', import.meta.url), 'utf8')
+  const views = readFileSync(new URL('../components/v40/calendar/V40CalendarViews.tsx', import.meta.url), 'utf8')
+  const css = readFileSync(new URL('../app/styles/v40/v40-core.css', import.meta.url), 'utf8')
+  assert.match(views, /data-testid="calendar-full-month-view"/)
+  assert.match(views, /data-testid="calendar-mobile-month-summary"/)
+  assert.match(views, /data-testid=\{`calendar-mobile-day-\$\{dateStr\}`\}/)
+  assert.match(views, /e\.stopPropagation\(\)\s*onShiftClick\(entry\.shift\)/)
+  assert.match(workspace, /onShiftClick=\{setPreviewShift\}/)
+  assert.match(workspace, /onDayClick=\{dateStr => setSelectedDay\(new Date\(`\$\{dateStr\}T12:00:00`\)\)\}/)
+  assert.match(css, /\.month-summary\s*\{/)
 })
 
 test('RC19 C4.4: overnight shift remains present in both date cells of the full month grid', () => {

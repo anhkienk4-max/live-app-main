@@ -19,7 +19,7 @@ import {
   previewStaffingFields,
   toCanonicalScheduleImportPreviewRow,
 } from '../lib/utils/scheduleImportPreview.ts'
-import { ScheduleImportStaffingInput } from '../components/features/calendar/ScheduleImportPanel.tsx'
+import { ScheduleImportStaffingInput } from '../components/v40/calendar/V40ScheduleImportTab.tsx'
 
 test('Shopee raw OCR text produces normalized metrics', () => {
   const review = parseDashboardOcrText('shopee_live', [

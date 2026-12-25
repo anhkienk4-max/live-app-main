@@ -33,7 +33,7 @@ test('U02: DashboardRoleSkeleton renders pure V40 placeholders for Admin, Leader
 
 test('initial dashboard, Calendar and Reports do not declare partial loads ready', () => {
   const dashboard = readFileSync('components/v40/dashboard/V40DashboardPage.tsx', 'utf8')
-  const calendar = readFileSync('components/features/calendar/CalendarView.tsx', 'utf8')
+  const calendar = readFileSync('components/v40/calendar/V40CalendarWorkspace.tsx', 'utf8')
   const reports = readFileSync('components/features/reports/ReportsList.tsx', 'utf8')
   const transition = readFileSync('components/branding/AdaNavigationTransition.tsx', 'utf8')
   assert.match(dashboard, /completedViewKey !== viewKey \? 'pending' : 'ready'/)
