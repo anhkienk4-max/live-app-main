@@ -20,3 +20,7 @@ export {
   type V40DayEntry,
   type V40WeekUnit,
 } from '../mappers/shiftViewMappers'
+
+export function formatVnd(value: number): string {
+  return `${Math.round(value).toLocaleString('vi-VN')} ₫`
+}

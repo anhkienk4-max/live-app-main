@@ -1,14 +1,14 @@
 {
   "schemaVersion": "1.1.0",
-  "generatedAt": "2026-12-25T10:20:00.120Z",
-  "frontendSha": "2f4014aed8bb5bae4eaf0692d96824c05c2306e1",
+  "generatedAt": "2026-12-25T10:27:28.727Z",
+  "frontendSha": "f3f3b73cb20e805ac155dee6386b8b6b6d45761f",
   "backendSha": null,
   "backendBranchExists": false,
   "totalContracts": 31,
   "alignedCount": 0,
   "statusCounts": {
-    "PROVISIONAL": 17,
-    "FRONTEND_READY": 14,
+    "PROVISIONAL": 11,
+    "FRONTEND_READY": 20,
     "BACKEND_READY": 0,
     "PENDING_REVIEW": 0,
     "ALIGNED": 0,
