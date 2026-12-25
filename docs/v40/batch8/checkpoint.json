@@ -1,21 +1,21 @@
 {
   "batch": "batch8",
-  "currentPhase": "stage-8.1-recurring-shifts-node-verified",
+  "currentPhase": "stage-8.2-contract-engine-verified",
   "branch": "feat/v40-full-react-frontend",
   "baseBranch": "integration/ui-v40-preview",
   "prNumber": 214,
   "htmlSha256": "901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838",
   "baselineSha": "90d9093c1210e1f3e25feb688c1cf313621695c3",
-  "sourceSha": "pending-commit-8.1",
+  "sourceSha": "pending-commit-8.2",
   "testedSha": null,
   "backendBranchStatus": "NOT_PUBLISHED_YET",
   "completedTasks": [
     "batch8.0-preflight",
-    "batch8.1-recurring-shifts-logic-and-node-tests"
+    "batch8.1-recurring-shifts-logic-and-node-tests",
+    "batch8.2-contract-engine"
   ],
   "pendingTasks": [
     "batch8.1-recurring-ui-playwright-screenshots",
-    "batch8.2-contract-engine",
     "batch8.6-demo-isolation",
     "batch8.4-visual-parity",
     "batch8.5-e2e-data-parity",
@@ -38,13 +38,14 @@
   "evidencePaths": [
     "docs/v40/batch8/00-PREFLIGHT.md",
     "docs/v40/batch8/01-RECURRING-SHIFT-AUDIT.md",
-    "tests/v40-frontend/recurring-shifts.test.ts"
+    "docs/v40/batch8/02-CONTRACT-ENGINE-AUDIT.md",
+    "tests/v40-frontend/recurring-shifts.test.ts",
+    "tests/v40-frontend/contract-doc-generator.test.ts"
   ],
-  "nextRecommendedCommand": "Implement Stage 8.2 Contract Registry Engine AST schema hashing & GEN-001..024",
+  "nextRecommendedCommand": "Harden Stage 8.6 Demo Isolation (authMode, layout, V40DataSourceProvider, proxy, ISO-001..018)",
   "knownIssues": [
     "P0-01 interaction occurrences baseline 4822 NOT_RUN",
     "P0-02 Playwright UI screenshots scheduled for consolidated build run",
-    "P0-03 contract schemaHash does not inspect full TS AST types",
     "P0-06 V40DataSourceProvider globally mounted without explicit disabled pass-through",
     "P0-07 visual parity only covered 13 routes / 21 pairs with heading/textLength diffs"
   ]

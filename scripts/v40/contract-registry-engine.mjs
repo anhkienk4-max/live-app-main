@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { extractTypeScriptContractSchemas } from './ts-contract-hasher.mjs'
 
 export const CONTRACT_VERSION = '1.1.0-provisional'
 
@@ -29,7 +30,15 @@ export function canonicalJson(value) {
   return JSON.stringify(value)
 }
 
-export function computeSchemaHash(definition) {
+export function computeSchemaHash(definition, tsSchemas = null) {
+  const methodAstSchemas = {}
+  if (tsSchemas && tsSchemas.methods) {
+    for (const methodName of [...(definition.dataSourceMethods || [])].sort()) {
+      if (tsSchemas.methods[methodName]) {
+        methodAstSchemas[methodName] = tsSchemas.methods[methodName]
+      }
+    }
+  }
   const payload = {
     contractId: definition.contractId,
     module: definition.module,
@@ -41,16 +50,22 @@ export function computeSchemaHash(definition) {
     validationRules: [...(definition.validationRules || [])].sort(),
     errorCodes: [...(definition.errorCodes || [])].sort(),
     subContracts: [...(definition.subContracts || [])].sort(),
+    methodAstSchemas,
+    sharedEnvelopes: tsSchemas?.sharedEnvelopes || {},
   }
   return createHash('sha256').update(canonicalJson(payload)).digest('hex')
 }
 
-export function buildModuleDefinitions(actionRegistry) {
+export function buildModuleDefinitions(actionRegistry, options = {}) {
   const actionsByContract = new Map()
   for (const act of actionRegistry?.actions || []) {
     if (!actionsByContract.has(act.contractId)) actionsByContract.set(act.contractId, [])
     actionsByContract.get(act.contractId).push(act.actionId)
   }
+  const tsSchemas =
+    options.tsSchemas !== undefined
+      ? options.tsSchemas
+      : extractTypeScriptContractSchemas({ repoRoot: options.repoRoot || process.cwd() })
 
   const baseSpecs = [
     {
@@ -115,7 +130,7 @@ export function buildModuleDefinitions(actionRegistry) {
       route: '/calendar',
       group: 'Nhóm B1',
       sourcePath: 'lib/v40-frontend/contracts/dataSource.ts',
-      dataSourceMethods: ['listShifts', 'listAllScopedShifts', 'getShiftById', 'createShift', 'createRecurringShifts', 'updateShift', 'bulkDeleteShifts', 'bulkRegistrationLock', 'listImportBatches', 'commitImportRows'],
+      dataSourceMethods: ['listShifts', 'listAllScopedShifts', 'getShiftById', 'createShift', 'previewRecurringShifts', 'createRecurringShifts', 'updateShift', 'bulkDeleteShifts', 'bulkRegistrationLock', 'listImportBatches', 'commitImportRows'],
       requiredFields: ['id', 'date', 'startMinute', 'endMinute', 'brandName', 'platformName', 'status', 'version', 'segments'],
       permissionCapabilities: ['canView', 'canCreate', 'canEdit', 'canDelete', 'canManage', 'canImport', 'canExport'],
       validationRules: ['date required', 'start != end', 'expectedVersion required on update/bulkDelete/bulkLock'],
@@ -514,7 +529,7 @@ export function buildModuleDefinitions(actionRegistry) {
     }
     return {
       ...def,
-      schemaHash: computeSchemaHash(def),
+      schemaHash: computeSchemaHash(def, tsSchemas),
     }
   })
 }
@@ -594,10 +609,28 @@ export function inspectCodexBackendRef({
   }
 }
 
+export function isEvidenceValidForContract(
+  ev,
+  { contractId, version, schemaHash, frontendSha, backendSha, requireCrossLane = false },
+) {
+  if (!ev || typeof ev !== 'object') return false
+  if (ev.result !== 'PASS') return false
+  if (ev.contractId && ev.contractId !== contractId) return false
+  if (ev.contractVersion !== version) return false
+  if (ev.schemaHash !== schemaHash) return false
+  if (!ev.frontendSourceSha || ev.frontendSourceSha !== frontendSha) return false
+  if (requireCrossLane) {
+    if (ev.scope !== 'cross_lane') return false
+    if (!backendSha || ev.backendSourceSha !== backendSha) return false
+  }
+  return true
+}
+
 export function reconcileContractRegistry({
   existingRegistry,
   definitions,
   frontendSourceSha,
+  frontendTestedSha = null,
   backendSync,
   nowIso = new Date().toISOString(),
 }) {
@@ -622,6 +655,9 @@ export function reconcileContractRegistry({
     backendContractsById.set(bc.contractId, bc)
   }
 
+  const effectiveFrontendSha = frontendTestedSha || frontendSourceSha
+  const hasRealBackend = Boolean(backendSync?.backendBranchExists && backendSync?.backendSha)
+
   const contracts = definitions.map(def => {
     const prev = prevById.get(def.contractId)
     const computedHash = def.schemaHash || computeSchemaHash(def)
@@ -637,6 +673,7 @@ export function reconcileContractRegistry({
         schemaHash: computedHash,
         sourcePath: def.sourcePath,
         frontendSourceSha,
+        frontendTestedSha: frontendTestedSha || null,
         backendReviewedSha: backendSync?.backendSha || null,
         dataSourceMethods: def.dataSourceMethods,
         actionIds: def.actionIds,
@@ -659,37 +696,101 @@ export function reconcileContractRegistry({
     }
 
     const contractUnchanged = prev.schemaHash === computedHash && prev.version === def.version
-    let compatibilityStatus = prev.compatibilityStatus || 'PROVISIONAL'
-    let needsRevalidation = Boolean(prev.needsRevalidation)
+    const backendShaChanged = Boolean(
+      hasRealBackend && prev.backendReviewedSha && prev.backendReviewedSha !== backendSync.backendSha,
+    )
+    const testEvidence = Array.isArray(prev.testEvidence) ? [...prev.testEvidence] : []
+    const remainingGaps = Array.isArray(prev.remainingGaps) ? [...prev.remainingGaps] : [...(def.initialGaps || [])]
     const history = Array.isArray(prev.history) ? [...prev.history] : []
 
-    if (!contractUnchanged) {
+    let compatibilityStatus = prev.compatibilityStatus || 'PROVISIONAL'
+    let testStatus = prev.testStatus || 'NOT_RUN'
+    let needsRevalidation = Boolean(prev.needsRevalidation)
+
+    if (!contractUnchanged || backendShaChanged) {
       needsRevalidation = true
       if (compatibilityStatus === 'ALIGNED') {
         compatibilityStatus = 'PENDING_REVIEW'
       }
+      if (testStatus === 'PASS') {
+        testStatus = 'PENDING_REVALIDATION'
+      }
       history.push({
         at: nowIso,
-        reason: 'SCHEMA_OR_VERSION_CHANGED',
+        reason: backendShaChanged ? 'BACKEND_SHA_CHANGED' : 'SCHEMA_OR_VERSION_CHANGED',
         previousVersion: prev.version,
         nextVersion: def.version,
         previousSchemaHash: prev.schemaHash,
         nextSchemaHash: computedHash,
+        previousBackendSha: prev.backendReviewedSha || null,
+        nextBackendSha: backendSync?.backendSha || null,
         previousStatus: prev.compatibilityStatus,
         nextStatus: compatibilityStatus,
+        previousTestStatus: prev.testStatus,
+        nextTestStatus: testStatus,
       })
     }
 
-    // Compare with Codex backend contract if backend branch has published contract registry
-    if (backendEntry) {
-      const hashesMatch = backendEntry.schemaHash === computedHash && backendEntry.version === def.version
-      if (!hashesMatch) {
-        compatibilityStatus = 'CONTRACT_MISMATCH'
+    const hasValidFrontendEvidence = testEvidence.some(ev =>
+      isEvidenceValidForContract(ev, {
+        contractId: def.contractId,
+        version: def.version,
+        schemaHash: computedHash,
+        frontendSha: effectiveFrontendSha,
+        backendSha: backendSync?.backendSha || null,
+        requireCrossLane: false,
+      }),
+    )
+
+    const hasValidCrossLaneEvidence =
+      hasRealBackend &&
+      testEvidence.some(ev =>
+        isEvidenceValidForContract(ev, {
+          contractId: def.contractId,
+          version: def.version,
+          schemaHash: computedHash,
+          frontendSha: effectiveFrontendSha,
+          backendSha: backendSync.backendSha,
+          requireCrossLane: true,
+        }),
+      )
+
+    if (hasValidFrontendEvidence && contractUnchanged && !backendShaChanged) {
+      needsRevalidation = false
+      testStatus = 'PASS'
+    }
+
+    // Compare with Codex backend contract ONLY if real published backend exists
+    if (hasRealBackend) {
+      if (!backendEntry) {
+        if (compatibilityStatus === 'ALIGNED') {
+          compatibilityStatus = 'PENDING_REVIEW'
+        }
         needsRevalidation = true
-      } else if (compatibilityStatus !== 'ALIGNED' && prev.testStatus === 'PASS' && backendEntry.testStatus === 'PASS') {
-        compatibilityStatus = 'ALIGNED'
-        needsRevalidation = false
+      } else {
+        const hashesMatch = backendEntry.schemaHash === computedHash && backendEntry.version === def.version
+        if (!hashesMatch) {
+          compatibilityStatus = 'CONTRACT_MISMATCH'
+          needsRevalidation = true
+        } else if (
+          hasValidCrossLaneEvidence &&
+          backendEntry.testStatus === 'PASS' &&
+          remainingGaps.length === 0 &&
+          contractUnchanged &&
+          !backendShaChanged
+        ) {
+          compatibilityStatus = 'ALIGNED'
+          needsRevalidation = false
+        } else if (compatibilityStatus === 'ALIGNED') {
+          // Never allow ALIGNED without valid cross-lane evidence bound to current version, hash & SHAs
+          compatibilityStatus = 'PENDING_REVIEW'
+          needsRevalidation = true
+        }
       }
+    } else if (compatibilityStatus === 'ALIGNED') {
+      // Without published backend source, ALIGNED is strictly forbidden
+      compatibilityStatus = 'PENDING_REVIEW'
+      needsRevalidation = true
     }
 
     return {
@@ -701,6 +802,7 @@ export function reconcileContractRegistry({
       schemaHash: computedHash,
       sourcePath: def.sourcePath,
       frontendSourceSha,
+      frontendTestedSha: frontendTestedSha || prev.frontendTestedSha || null,
       backendReviewedSha: backendSync?.backendSha || prev.backendReviewedSha || null,
       dataSourceMethods: def.dataSourceMethods,
       actionIds: def.actionIds.length > 0 ? def.actionIds : prev.actionIds || [],
@@ -713,11 +815,11 @@ export function reconcileContractRegistry({
       uiStatus: prev.uiStatus || 'PENDING',
       actionCoverage: prev.actionCoverage || '0%',
       demoDataStatus: prev.demoDataStatus || 'SEED_INVENTORIED',
-      testStatus: prev.testStatus || 'NOT_RUN',
+      testStatus,
       ownerAcceptance: prev.ownerAcceptance || 'PENDING',
       needsRevalidation,
-      testEvidence: Array.isArray(prev.testEvidence) ? [...prev.testEvidence] : [],
-      remainingGaps: Array.isArray(prev.remainingGaps) ? [...prev.remainingGaps] : [...(def.initialGaps || [])],
+      testEvidence,
+      remainingGaps,
       history,
     }
   })
@@ -727,6 +829,7 @@ export function reconcileContractRegistry({
     contractVersion: CONTRACT_VERSION,
     updatedAt: nowIso,
     frontendSourceSha,
+    frontendTestedSha: frontendTestedSha || null,
     totalContracts: contracts.length,
     contracts,
   }
@@ -743,6 +846,7 @@ export function buildSyncState({ existingSyncState, registry, backendSync, nowIs
     lastSyncedAt: nowIso,
     frontendBranch: 'feat/v40-full-react-frontend',
     frontendSha: registry.frontendSourceSha,
+    frontendTestedSha: registry.frontendTestedSha || null,
     backendBranch: backendSync.backendBranch,
     backendBranchExists: backendSync.backendBranchExists,
     backendSha: backendSync.backendSha || existingSyncState?.backendSha || null,
@@ -1064,6 +1168,7 @@ ${registry.contracts
 export function runNonOverwritingContractGenerator({
   repoRoot = process.cwd(),
   refName = 'refs/remotes/origin/codex/v40-backend-preparation',
+  frontendTestedSha = null,
 } = {}) {
   const invDir = path.join(repoRoot, 'docs', 'v40', 'inventories')
   const docDir = path.join(repoRoot, 'docs', 'v40-frontend')
@@ -1092,11 +1197,12 @@ export function runNonOverwritingContractGenerator({
   }
 
   const backendSync = inspectCodexBackendRef({ repoRoot, refName })
-  const definitions = buildModuleDefinitions(actionRegistry)
+  const definitions = buildModuleDefinitions(actionRegistry, { repoRoot })
   const registry = reconcileContractRegistry({
     existingRegistry,
     definitions,
     frontendSourceSha,
+    frontendTestedSha: frontendTestedSha || existingRegistry?.frontendTestedSha || frontendSourceSha,
     backendSync,
   })
   const syncState = buildSyncState({ existingSyncState, registry, backendSync })
