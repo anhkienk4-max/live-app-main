@@ -41,6 +41,7 @@ import {
   v40WeekScale,
   weekdayLabelVn,
 } from '@/lib/v40-frontend/view-models/shiftViewModels'
+import { V40RecurringShiftModal } from '../common/V40RecurringShiftModal'
 import {
   V40BrandInline,
   V40BrandMark,
@@ -151,13 +152,6 @@ export function V40CalendarScreen() {
   const [detailShift, setDetailShift] = React.useState<V40Shift | null>(null)
   const [detailTab, setDetailTab] = React.useState<'summary' | 'staff' | 'detail' | 'attendance' | 'notes' | 'report'>('summary')
   const [repeatOpen, setRepeatOpen] = React.useState(false)
-  const [repeatBrand, setRepeatBrand] = React.useState('ADA')
-  const [repeatPlatform, setRepeatPlatform] = React.useState('TikTok Shop')
-  const [repeatFrom, setRepeatFrom] = React.useState(V40_DEMO_DAY)
-  const [repeatTo, setRepeatTo] = React.useState(addV40Days(V40_DEMO_DAY, 6))
-  const [repeatStart, setRepeatStart] = React.useState('09:00')
-  const [repeatEnd, setRepeatEnd] = React.useState('11:00')
-  const [repeatPattern, setRepeatPattern] = React.useState<'daily' | 'weekly' | 'monthly'>('daily')
   const [bulkDeleteReason, setBulkDeleteReason] = React.useState('')
   const [bulkDeleteOpen, setBulkDeleteOpen] = React.useState(false)
 
@@ -187,9 +181,6 @@ export function V40CalendarScreen() {
   const batchesQuery = useV40Query(ds => ds.listImportBatches(), [])
   const auditsQuery = useV40Query(ds => ds.listAuditLogs(), [])
 
-  const createRecurring = useV40Mutation(
-    (ds, input: Parameters<typeof ds.createRecurringShifts>[0]) => ds.createRecurringShifts(input),
-  )
   const bulkLock = useV40Mutation(
     (ds, input: Parameters<typeof ds.bulkRegistrationLock>[0]) => ds.bulkRegistrationLock(input),
   )
@@ -302,36 +293,6 @@ export function V40CalendarScreen() {
       setBulkDeleteReason('')
       setSelectedIds([])
       showToast(res.data.message, res.data.transactionOutcome === 'rolled_back' ? 'warning' : 'success')
-    } else {
-      showToast(res.error.message, 'error')
-    }
-  }
-
-  const handleCreateRepeat = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const res = await createRecurring.execute({
-      template: {
-        date: repeatFrom,
-        startTime: repeatStart,
-        endTime: repeatEnd,
-        brandName: repeatBrand,
-        platformName: repeatPlatform,
-        studio: 'Studio 01',
-        title: `${repeatBrand} · ${repeatPlatform} (Lặp)`,
-        registrationOpen: true,
-        executionSource: 'internal',
-        reqHost: 1,
-        reqAssist: 1,
-        reqTech: 0,
-      },
-      pattern: repeatPattern,
-      repeatUntilDate: repeatTo,
-      maxOccurrences: 60,
-      transactionMode: 'atomic',
-    })
-    if (res.ok) {
-      setRepeatOpen(false)
-      showToast(res.data.message, 'success')
     } else {
       showToast(res.error.message, 'error')
     }
@@ -1259,60 +1220,17 @@ export function V40CalendarScreen() {
         </div>
       </V40Dialog>
 
-      <V40Dialog
-        open={repeatOpen}
-        onClose={() => setRepeatOpen(false)}
-        title={t('Tạo ca lặp', 'Create Recurring Shifts')}
-        subtitle={t('Tạo nhiều ca theo lịch lặp nguyên tử.', 'Generate recurring shifts atomically.')}
-        rootLabel={t('Lịch', 'Calendar')}
-        footer={
-          <>
-            <button type="button" className="btn" onClick={() => setRepeatOpen(false)}>{t('Hủy', 'Cancel')}</button>
-            <button type="submit" form="v40-repeat-form" className="btn primary" disabled={createRecurring.pending}>
-              {t('Tạo ca lặp', 'Create recurring')}
-            </button>
-          </>
-        }
-      >
-        <form id="v40-repeat-form" className="form-grid" onSubmit={e => void handleCreateRepeat(e)}>
-          <label className="field">
-            {t('Thương hiệu', 'Brand')}
-            <select value={repeatBrand} onChange={e => setRepeatBrand(e.target.value)}>
-              {V40_BRAND_NAMES.map(b => <option key={b} value={b}>{b}</option>)}
-            </select>
-          </label>
-          <label className="field">
-            {t('Nền tảng', 'Platform')}
-            <select value={repeatPlatform} onChange={e => setRepeatPlatform(e.target.value)}>
-              {V40_PLATFORM_NAMES.map(p => <option key={p} value={p}>{p}</option>)}
-            </select>
-          </label>
-          <label className="field">
-            {t('Từ ngày', 'From')}
-            <input type="date" required value={repeatFrom} onChange={e => setRepeatFrom(e.target.value)} />
-          </label>
-          <label className="field">
-            {t('Đến ngày', 'Until')}
-            <input type="date" required value={repeatTo} onChange={e => setRepeatTo(e.target.value)} />
-          </label>
-          <label className="field">
-            {t('Bắt đầu', 'Start')}
-            <input type="time" required value={repeatStart} onChange={e => setRepeatStart(e.target.value)} />
-          </label>
-          <label className="field">
-            {t('Kết thúc', 'End')}
-            <input type="time" required value={repeatEnd} onChange={e => setRepeatEnd(e.target.value)} />
-          </label>
-          <label className="field full">
-            {t('Tần suất', 'Pattern')}
-            <select value={repeatPattern} onChange={e => setRepeatPattern(e.target.value as 'daily' | 'weekly' | 'monthly')}>
-              <option value="daily">{t('Mỗi ngày', 'Daily')}</option>
-              <option value="weekly">{t('Hàng tuần', 'Weekly')}</option>
-              <option value="monthly">{t('Hàng tháng', 'Monthly')}</option>
-            </select>
-          </label>
-        </form>
-      </V40Dialog>
+      {repeatOpen && (
+        <V40RecurringShiftModal
+          open={repeatOpen}
+          defaultDate={anchorDate}
+          onClose={() => setRepeatOpen(false)}
+          onCommitted={startDate => {
+            setAnchorDate(startDate)
+            setPage(1)
+          }}
+        />
+      )}
 
       <V40Dialog
         open={bulkDeleteOpen}

@@ -141,10 +141,12 @@ export interface V40BulkItemResult {
 export interface V40BulkMutationResult {
   batchId: string
   transactionMode: V40BulkTransactionMode
-  transactionOutcome: 'committed' | 'partial_committed' | 'rolled_back'
+  transactionOutcome: 'committed' | 'partial_committed' | 'noop_all_skipped' | 'rolled_back'
   requestedCount: number
   succeededCount: number
+  skippedCount?: number
   failedCount: number
+  rolledBack?: boolean
   results: V40BulkItemResult[]
   message: string
 }

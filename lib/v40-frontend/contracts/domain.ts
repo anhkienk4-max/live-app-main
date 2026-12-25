@@ -282,6 +282,8 @@ export interface V40CreateShiftInput {
   registrationOpen: boolean
   executionSource: V40Shift['executionSource']
   agencyName?: string | null
+  streamAccountName?: string | null
+  assistCoverage?: 'segment' | 'whole'
   reqHost: number
   reqAssist: number
   reqTech: number
@@ -298,13 +300,44 @@ export interface V40UpdateShiftInput {
   }
 }
 
+export type V40RecurringEndType = 'date' | 'count' | 'never'
+
 export interface V40CreateRecurringShiftsInput {
   template: V40CreateShiftInput
   pattern: 'daily' | 'weekly' | 'monthly'
-  repeatUntilDate: string
+  endType?: V40RecurringEndType
+  repeatUntilDate?: string
+  count?: number
+  interval?: number
   weekdays?: number[]
   maxOccurrences?: number
   transactionMode?: V40BulkTransactionMode
+  idempotencyKey?: string
+}
+
+export interface V40RecurringPreviewItem {
+  index: number
+  date: string
+  startMinute: number
+  endMinute: number
+  brandName: string
+  platformName: string
+  streamAccountName: string
+  studio: string | null
+  status: 'valid' | 'duplicate' | 'invalid'
+  reason: string | null
+}
+
+export interface V40RecurringShiftPreviewResult {
+  totalPlanned: number
+  validCount: number
+  duplicateCount: number
+  invalidCount: number
+  endType: V40RecurringEndType
+  pattern: 'daily' | 'weekly' | 'monthly'
+  interval: number
+  limitApplied: number
+  items: V40RecurringPreviewItem[]
 }
 
 export interface V40ShiftRegistration {

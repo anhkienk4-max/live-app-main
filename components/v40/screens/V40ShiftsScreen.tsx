@@ -13,6 +13,7 @@ import {
   formatTimeRangeVn,
   isShiftMissingStaff,
 } from '@/lib/v40-frontend/view-models/shiftViewModels'
+import { V40RecurringShiftModal } from '../common/V40RecurringShiftModal'
 import {
   V40BrandMark,
   V40Dialog,
@@ -46,6 +47,7 @@ export function V40ShiftsScreen() {
   const [formOpen, setFormOpen] = React.useState(false)
   const [editingShift, setEditingShift] = React.useState<V40Shift | null>(null)
   const [dupShift, setDupShift] = React.useState<V40Shift | null>(null)
+  const [repeatOpen, setRepeatOpen] = React.useState(false)
   const [bulkDeleteOpen, setBulkDeleteOpen] = React.useState(false)
   const [bulkReason, setBulkReason] = React.useState('')
 
@@ -114,6 +116,9 @@ export function V40ShiftsScreen() {
               </button>
               <button type="button" className="btn" onClick={() => router.push('/calendar?tab=import')}>
                 <V40HtmlIcon name="upload" /> {t('Nhập Excel', 'Import')}
+              </button>
+              <button type="button" className="btn" onClick={() => setRepeatOpen(true)}>
+                <V40HtmlIcon name="calendar" /> {t('Ca lặp', 'Recurring')}
               </button>
               <button
                 type="button"
@@ -449,6 +454,10 @@ export function V40ShiftsScreen() {
 
       {formOpen && (
         <V40ShiftFormModal open initialShift={editingShift} duplicateFrom={dupShift} onClose={() => setFormOpen(false)} />
+      )}
+
+      {repeatOpen && (
+        <V40RecurringShiftModal open={repeatOpen} onClose={() => setRepeatOpen(false)} />
       )}
     </div>
   )

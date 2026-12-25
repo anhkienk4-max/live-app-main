@@ -30,6 +30,8 @@ import {
   type V40PayrollPeriod,
   type V40Platform,
   type V40ProductSku,
+  type V40RecurringPreviewItem,
+  type V40RecurringShiftPreviewResult,
   type V40Role,
   type V40ScheduleListRequest,
   type V40ScreenId,
@@ -313,35 +315,104 @@ const CONTRACT_MODULE_NAMES = [
   'settings',
 ]
 
-function computeRecurringDates(input: V40CreateRecurringShiftsInput): string[] {
-  const start = input.template.date
-  const until = input.repeatUntilDate
-  const maxOccurrences = Math.max(1, Math.min(60, input.maxOccurrences ?? 60))
-  if (!start || !until || until < start) return []
+function parseIsoDateUtc(isoDate: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null
+  const [y, m, d] = isoDate.split('-').map(Number)
+  const dt = new Date(Date.UTC(y, m - 1, d))
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null
+  return dt
+}
 
-  const results: string[] = []
-  let cursor = start
-  let guard = 0
-  while (cursor <= until && results.length < maxOccurrences && guard < 400) {
-    guard += 1
-    const dayOfWeek = new Date(`${cursor}T12:00:00Z`).getUTCDay()
-    if (input.pattern === 'daily') {
-      results.push(cursor)
-      cursor = addV40Days(cursor, 1)
-    } else if (input.pattern === 'weekly') {
-      if (!input.weekdays || input.weekdays.length === 0 || input.weekdays.includes(dayOfWeek)) {
-        results.push(cursor)
-      }
-      cursor = addV40Days(cursor, 1)
-    } else {
-      results.push(cursor)
-      const [y, m, d] = cursor.split('-').map(Number)
-      const nextMonth = m === 12 ? 1 : m + 1
-      const nextYear = m === 12 ? y + 1 : y
-      cursor = `${nextYear}-${String(nextMonth).padStart(2, '0')}-${String(Math.min(d, 28)).padStart(2, '0')}`
-    }
+function resolveRecurringEndType(input: V40CreateRecurringShiftsInput): 'date' | 'count' | 'never' {
+  if (input.endType) return input.endType
+  return input.repeatUntilDate ? 'date' : 'count'
+}
+
+function computeRecurringPlanDates(
+  input: V40CreateRecurringShiftsInput,
+): { dates: string[]; limitApplied: number; interval: number; endType: 'date' | 'count' | 'never' } | { error: string } {
+  const from = input.template.date
+  const startDt = parseIsoDateUtc(from)
+  if (!startDt) return { error: 'Ngày bắt đầu không hợp lệ.' }
+
+  const endType = resolveRecurringEndType(input)
+  const rawInterval = input.interval ?? 1
+  if (!Number.isInteger(rawInterval) || rawInterval < 1 || rawInterval > 365) {
+    return { error: 'Khoảng lặp phải nằm trong khoảng 1 đến 365.' }
   }
-  return results
+  const interval = rawInterval
+
+  if (input.maxOccurrences !== undefined && (!Number.isInteger(input.maxOccurrences) || input.maxOccurrences < 1 || input.maxOccurrences > 365)) {
+    return { error: 'Tối đa 365 ca cho một lần tạo.' }
+  }
+  if (endType === 'count' && input.count !== undefined && (!Number.isInteger(input.count) || input.count < 1 || input.count > 365)) {
+    return { error: 'Số ca (1–365) không hợp lệ. Tối đa 365 ca cho một lần tạo.' }
+  }
+
+  const limitApplied =
+    endType === 'count'
+      ? Math.min(365, input.count ?? input.maxOccurrences ?? 1)
+      : Math.min(365, input.maxOccurrences ?? 365)
+
+  let maxDate = addV40Days(from, 365 * 365)
+  if (endType === 'date') {
+    const until = input.repeatUntilDate || ''
+    const untilDt = parseIsoDateUtc(until)
+    if (!untilDt) return { error: 'Ngày kết thúc không hợp lệ.' }
+    const lengthDays = Math.round((untilDt.getTime() - startDt.getTime()) / 86400000)
+    if (lengthDays < 0 || lengthDays > 3660) {
+      return { error: 'Kiểm tra ngày, giờ và thứ lặp. Tối đa 365 ca cho một lần tạo.' }
+    }
+    maxDate = until
+  }
+
+  if (input.pattern === 'weekly' && input.weekdays !== undefined && input.weekdays.length === 0) {
+    return { error: 'Chọn ít nhất một thứ trong tuần khi lặp hàng tuần.' }
+  }
+  const weekdays =
+    input.pattern === 'weekly'
+      ? (input.weekdays && input.weekdays.length > 0 ? input.weekdays : [startDt.getUTCDay()])
+      : []
+
+  const dates: string[] = []
+  let safetyCounter = 0
+  const maxStepDays = endType === 'date' ? 3665 : 365 * 365
+  for (let d = from; d <= maxDate && dates.length < limitApplied && safetyCounter <= maxStepDays; d = addV40Days(d, 1)) {
+    safetyCounter += 1
+    const dt = parseIsoDateUtc(d)
+    if (!dt) break
+    const diffDays = Math.round((dt.getTime() - startDt.getTime()) / 86400000)
+    if (input.pattern === 'daily') {
+      if (diffDays % interval !== 0) continue
+    } else if (input.pattern === 'weekly') {
+      if (!weekdays.includes(dt.getUTCDay()) || Math.floor(diffDays / 7) % interval !== 0) continue
+    } else {
+      const months = (dt.getUTCFullYear() - startDt.getUTCFullYear()) * 12 + dt.getUTCMonth() - startDt.getUTCMonth()
+      if (months % interval !== 0 || dt.getUTCDate() !== startDt.getUTCDate()) continue
+    }
+    dates.push(d)
+  }
+
+  return { dates, limitApplied, interval, endType }
+}
+
+function canonicalStreamAccount(brandName: string, streamAccountName?: string | null): string {
+  return streamAccountName?.trim() || `${brandName} Official`
+}
+
+function isSameShiftDraft(
+  existing: Pick<V40Shift, 'archived' | 'date' | 'brandName' | 'platformName' | 'startMinute' | 'endMinute' | 'streamAccountName'>,
+  draft: { date: string; brandName: string; platformName: string; startMinute: number; endMinute: number; streamAccountName: string },
+): boolean {
+  if (existing.archived) return false
+  return (
+    existing.date === draft.date &&
+    existing.brandName === draft.brandName &&
+    existing.platformName === draft.platformName &&
+    existing.startMinute === draft.startMinute &&
+    existing.endMinute === draft.endMinute &&
+    (existing.streamAccountName?.trim() || `${existing.brandName} Official`) === draft.streamAccountName
+  )
 }
 
 function summarizeBulkResult(
@@ -352,25 +423,34 @@ function summarizeBulkResult(
   actionLabel: string,
 ): V40BulkMutationResult {
   const succeededCount = results.filter(r => r.status === 'succeeded').length
+  const skippedCount = results.filter(r => r.status === 'skipped').length
   const failedCount = results.filter(r => r.status === 'failed').length
   const transactionOutcome: V40BulkMutationResult['transactionOutcome'] = rolledBack
     ? 'rolled_back'
-    : failedCount === 0
-      ? 'committed'
-      : succeededCount > 0
-        ? 'partial_committed'
-        : 'rolled_back'
+    : succeededCount === 0 && skippedCount > 0 && failedCount === 0
+      ? 'noop_all_skipped'
+      : failedCount === 0 && skippedCount === 0
+        ? 'committed'
+        : succeededCount > 0
+          ? 'partial_committed'
+          : 'rolled_back'
   return {
     batchId,
     transactionMode,
     transactionOutcome,
     requestedCount: results.length,
     succeededCount: rolledBack ? 0 : succeededCount,
+    skippedCount,
     failedCount: rolledBack ? results.length : failedCount,
+    rolledBack,
     results,
     message: rolledBack
-      ? `${actionLabel}: hoàn tác giao dịch (${failedCount} mục lỗi).`
-      : `${actionLabel}: thành công ${succeededCount}/${results.length}.`,
+      ? `${actionLabel}: hoàn tác giao dịch (${failedCount + skippedCount} mục không hợp lệ/trùng).`
+      : transactionOutcome === 'noop_all_skipped'
+        ? `${actionLabel}: không có ca nào được tạo (${skippedCount} ca trùng/bỏ qua).`
+        : skippedCount > 0
+          ? `${actionLabel}: đã tạo ${succeededCount}/${results.length} ca · bỏ qua ${skippedCount} ca.`
+          : `${actionLabel}: thành công ${succeededCount}/${results.length}.`,
   }
 }
 
@@ -379,6 +459,7 @@ export function createV40DemoDataSource(options?: { enablePersistence?: boolean 
   let snapshot: V40DemoSnapshot = createInitialSnapshot()
   const listeners = new Set<() => void>()
   const inFlightKeys = new Set<string>()
+  const completedIdempotencyKeys = new Set<string>()
   const uploadStates = new Map<
     string,
     { input: V40StorageUploadInput; state: 'uploading' | 'cancelled' | 'failed' | 'completed' }
@@ -794,6 +875,7 @@ export function createV40DemoDataSource(options?: { enablePersistence?: boolean 
       snapshot = createInitialSnapshot('default')
       snapshot.role = currentRole
       uploadStates.clear()
+      completedIdempotencyKeys.clear()
       if (persistEnabled) {
         try {
           window.localStorage.removeItem(STORAGE_KEY)
@@ -836,6 +918,7 @@ export function createV40DemoDataSource(options?: { enablePersistence?: boolean 
       snapshot = createInitialSnapshot(preset)
       snapshot.role = currentRole
       uploadStates.clear()
+      completedIdempotencyKeys.clear()
       notify()
       return ok(
         {
@@ -902,7 +985,7 @@ export function createV40DemoDataSource(options?: { enablePersistence?: boolean 
       source: 'Tạo thủ công',
       executionSource: input.executionSource,
       agencyName: input.agencyName ?? null,
-      streamAccountName: `${input.brandName} Official`,
+      streamAccountName: canonicalStreamAccount(input.brandName, input.streamAccountName),
       externalCode: input.externalCode ?? null,
       status: computeV40ShiftStatus(input.date, startMin, endMin),
       statusOverride: null,
@@ -932,6 +1015,167 @@ export function createV40DemoDataSource(options?: { enablePersistence?: boolean 
     }
     snapshot.shifts.push(created)
     return ok(created, snapshot.revision)
+  }
+
+  const evaluateRecurringPlan = (
+    input: V40CreateRecurringShiftsInput,
+  ): V40AsyncResult<V40RecurringShiftPreviewResult> => {
+    const startMin = parseMinutes(input.template.startTime)
+    const endRaw = parseMinutes(input.template.endTime)
+    if (startMin < 0 || endRaw < 0 || startMin === endRaw) {
+      return fail('VALIDATION_ERROR', 'Giờ kết thúc cần khác giờ bắt đầu.', {
+        startTime: 'Giờ bắt đầu và kết thúc không hợp lệ.',
+      })
+    }
+    const endMin = endRaw < startMin ? endRaw + 1440 : endRaw
+    const durationMin = endMin - startMin
+    const maxRule = snapshot.rules.find(r => r.code === 'MAX_SHIFT_DURATION_MINUTES' && r.enabled)
+    const parsedMax = maxRule ? Number(maxRule.thresholdValue) : NaN
+    const maxAllowed = Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : 1440
+    if (durationMin > maxAllowed) {
+      return fail('VALIDATION_ERROR', 'Thời lượng vượt quy tắc tối đa.')
+    }
+
+    const brandObj = snapshot.brands.find(b => b.name === input.template.brandName)
+    if (!brandObj || brandObj.status !== 'active') {
+      return fail('VALIDATION_ERROR', 'Chọn thương hiệu đang hoạt động.')
+    }
+    if (
+      snapshot.role === 'Leader' &&
+      !(V40_LEADER_SCOPED_BRANDS as readonly string[]).includes(input.template.brandName)
+    ) {
+      return fail('PERMISSION_DENIED', 'Thương hiệu ngoài phạm vi quản lý của Leader.')
+    }
+    const platformObj = snapshot.platforms.find(p => p.name === input.template.platformName)
+    if (!platformObj || platformObj.status !== 'active') {
+      return fail('VALIDATION_ERROR', 'Chọn nền tảng đang hoạt động.')
+    }
+
+    const plan = computeRecurringPlanDates(input)
+    if ('error' in plan) {
+      return fail('VALIDATION_ERROR', plan.error)
+    }
+    if (plan.dates.length === 0) {
+      return fail('VALIDATION_ERROR', 'Không có ngày nào khớp cấu hình lặp.')
+    }
+
+    const streamAcc = canonicalStreamAccount(input.template.brandName, input.template.streamAccountName)
+    const studioName = input.template.studio?.trim() || null
+    const studioRoom = studioName ? snapshot.studioRooms.find(r => r.name === studioName) : undefined
+    const campaign = input.template.campaignId
+      ? snapshot.campaigns.find(c => c.id === input.template.campaignId)
+      : undefined
+
+    const acceptedDrafts: Array<{
+      date: string
+      brandName: string
+      platformName: string
+      startMinute: number
+      endMinute: number
+      streamAccountName: string
+      studio: string | null
+    }> = []
+
+    const items: V40RecurringPreviewItem[] = plan.dates.map((date, index) => {
+      const draft = {
+        date,
+        brandName: input.template.brandName,
+        platformName: input.template.platformName,
+        startMinute: startMin,
+        endMinute: endMin,
+        streamAccountName: streamAcc,
+        studio: studioName,
+      }
+
+      if (input.template.campaignId) {
+        if (!campaign || campaign.brandName !== draft.brandName || (date < campaign.startDate || date > campaign.endDate)) {
+          return {
+            index,
+            ...draft,
+            status: 'invalid',
+            reason: 'Chiến dịch không hợp lệ hoặc ngoài thời gian hiệu lực.',
+          }
+        }
+      }
+
+      const duplicateExisting = snapshot.shifts.some(s => isSameShiftDraft(s, draft))
+      const duplicateInBatch = acceptedDrafts.some(
+        d =>
+          d.date === draft.date &&
+          d.brandName === draft.brandName &&
+          d.platformName === draft.platformName &&
+          d.startMinute === draft.startMinute &&
+          d.endMinute === draft.endMinute &&
+          d.streamAccountName === draft.streamAccountName,
+      )
+      if (duplicateExisting || duplicateInBatch) {
+        return {
+          index,
+          ...draft,
+          status: 'duplicate',
+          reason: duplicateInBatch ? 'Trùng ca trong cùng danh sách tạo.' : 'Trùng ca có sẵn cùng ngày, thương hiệu, nền tảng, giờ và tài khoản.',
+        }
+      }
+
+      if (studioName) {
+        if (!studioRoom || studioRoom.status !== 'active') {
+          return {
+            index,
+            ...draft,
+            status: 'invalid',
+            reason: `Phòng ${studioName} đang ngưng sử dụng hoặc không tồn tại.`,
+          }
+        }
+        const studioOverlapShift = snapshot.shifts.some(
+          s =>
+            !s.archived &&
+            s.status !== 'cancelled' &&
+            s.date === date &&
+            s.studio === studioName &&
+            s.startMinute < endMin &&
+            startMin < s.endMinute,
+        )
+        const studioOverlapBooking = snapshot.studioBookings.some(
+          b =>
+            b.date === date &&
+            b.roomName === studioName &&
+            b.status === 'confirmed' &&
+            b.startMinute < endMin &&
+            startMin < b.endMinute,
+        )
+        if (studioOverlapShift || studioOverlapBooking) {
+          return {
+            index,
+            ...draft,
+            status: 'invalid',
+            reason: `Studio ${studioName} bị trùng lịch trong khung giờ này.`,
+          }
+        }
+      }
+
+      acceptedDrafts.push(draft)
+      return {
+        index,
+        ...draft,
+        status: 'valid',
+        reason: null,
+      }
+    })
+
+    return ok(
+      {
+        totalPlanned: items.length,
+        validCount: items.filter(i => i.status === 'valid').length,
+        duplicateCount: items.filter(i => i.status === 'duplicate').length,
+        invalidCount: items.filter(i => i.status === 'invalid').length,
+        endType: plan.endType,
+        pattern: input.pattern,
+        interval: plan.interval,
+        limitApplied: plan.limitApplied,
+        items,
+      },
+      snapshot.revision,
+    )
   }
 
   return {
@@ -1115,48 +1359,107 @@ export function createV40DemoDataSource(options?: { enablePersistence?: boolean 
       }
     },
 
+    async previewRecurringShifts(input): Promise<V40AsyncResult<V40RecurringShiftPreviewResult>> {
+      if (!buildCapabilitiesForRole(snapshot.role).canCreate) {
+        return fail('PERMISSION_DENIED', 'Bạn không có quyền xem trước tạo ca lặp.')
+      }
+      const evaluated = evaluateRecurringPlan(input)
+      if (!evaluated.ok) return evaluated
+      return ok(evaluated.data, snapshot.revision)
+    },
+
     async createRecurringShifts(input) {
       const locked = ensureNotLocked<V40BulkMutationResult>()
       if (locked) return locked
       if (!buildCapabilitiesForRole(snapshot.role).canCreate) {
         return fail('PERMISSION_DENIED', 'Bạn không có quyền tạo ca lặp.')
       }
-      const mode: V40BulkTransactionMode = input.transactionMode ?? 'atomic'
-      const dates = computeRecurringDates(input)
-      if (dates.length === 0) {
-        return fail('VALIDATION_ERROR', 'Khoảng thời gian lặp không hợp lệ.')
+      const flightKey = `createRecurring:${input.idempotencyKey || `${input.template.date}:${input.template.brandName}:${input.template.platformName}:${input.pattern}:${input.endType ?? 'date'}`}`
+      if (input.idempotencyKey && completedIdempotencyKeys.has(input.idempotencyKey)) {
+        return fail('DUPLICATE_SUBMISSION', 'Lịch ca lặp này đã được gửi xác nhận trước đó.', undefined, false)
       }
-      const batchId = nextId('REC')
-      const backupShifts = structuredClone(snapshot.shifts)
-      const results: V40BulkItemResult[] = []
+      const dupFlight = guardInFlight<V40BulkMutationResult>(flightKey)
+      if (dupFlight) return dupFlight
 
-      for (let i = 0; i < dates.length; i++) {
-        const date = dates[i]
-        const single = createSingleShiftRecord({ ...input.template, date }, batchId)
-        if (single.ok) {
-          results.push({ entityId: single.data.id, index: i, status: 'succeeded', version: single.data.version })
-        } else {
-          results.push({
-            entityId: null,
-            index: i,
-            status: 'failed',
-            errorCode: single.error.code,
-            errorMessage: single.error.message,
-          })
+      try {
+        const mode: V40BulkTransactionMode = input.transactionMode ?? 'partial'
+        const evaluated = evaluateRecurringPlan(input)
+        if (!evaluated.ok) return evaluated
+
+        const plan = evaluated.data
+        const batchId = nextId('REC')
+        const backupShifts = structuredClone(snapshot.shifts)
+        const results: V40BulkItemResult[] = []
+
+        for (let i = 0; i < plan.items.length; i++) {
+          const item = plan.items[i]
+          if (item.status === 'valid') {
+            const single = createSingleShiftRecord(
+              {
+                ...input.template,
+                date: item.date,
+                streamAccountName: item.streamAccountName,
+                studio: item.studio,
+              },
+              batchId,
+            )
+            if (single.ok) {
+              results.push({ entityId: single.data.id, index: i, status: 'succeeded', version: single.data.version })
+            } else {
+              results.push({
+                entityId: null,
+                index: i,
+                status: 'failed',
+                errorCode: single.error.code,
+                errorMessage: single.error.message,
+              })
+            }
+          } else if (mode === 'atomic') {
+            results.push({
+              entityId: null,
+              index: i,
+              status: 'failed',
+              errorCode: item.status === 'duplicate' ? 'CONFLICT' : 'VALIDATION_ERROR',
+              errorMessage: item.reason ?? 'Ca không hợp lệ hoặc bị trùng.',
+            })
+          } else {
+            results.push({
+              entityId: null,
+              index: i,
+              status: 'skipped',
+              errorCode: item.status === 'duplicate' ? 'CONFLICT' : 'VALIDATION_ERROR',
+              errorMessage: item.reason ?? 'Bỏ qua ca trùng hoặc không hợp lệ.',
+            })
+          }
         }
-      }
 
-      const hasFailure = results.some(r => r.status === 'failed')
-      const rolledBack = mode === 'atomic' && hasFailure
-      if (rolledBack) {
-        snapshot.shifts = backupShifts
-      } else {
-        recomputeBrandAndPlatformCounts()
-        pushAudit('calendar', 'Tạo ca lặp', batchId, null, `${results.filter(r => r.status === 'succeeded').length} ca`)
-        touchRevision()
-        notify()
+        const hasFailure = results.some(r => r.status === 'failed')
+        const rolledBack = mode === 'atomic' && hasFailure
+        if (rolledBack) {
+          snapshot.shifts = backupShifts
+        } else if (results.some(r => r.status === 'succeeded')) {
+          if (input.idempotencyKey) {
+            completedIdempotencyKeys.add(input.idempotencyKey)
+          }
+          recomputeBrandAndPlatformCounts()
+          const createdCount = results.filter(r => r.status === 'succeeded').length
+          const skippedCount = results.filter(r => r.status === 'skipped').length
+          pushAudit(
+            'calendar',
+            'Tạo ca lặp',
+            batchId,
+            null,
+            `${createdCount} ca tạo mới (${skippedCount} bỏ qua)`,
+          )
+          touchRevision()
+          notify()
+        } else if (input.idempotencyKey) {
+          completedIdempotencyKeys.add(input.idempotencyKey)
+        }
+        return ok(summarizeBulkResult(batchId, mode, results, rolledBack, 'Tạo ca lặp'), snapshot.revision)
+      } finally {
+        inFlightKeys.delete(flightKey)
       }
-      return ok(summarizeBulkResult(batchId, mode, results, rolledBack, 'Tạo ca lặp'), snapshot.revision)
     },
 
     async updateShift(input: V40UpdateShiftInput) {

@@ -32,6 +32,7 @@ import type {
   V40PayrollPeriod,
   V40Platform,
   V40ProductSku,
+  V40RecurringShiftPreviewResult,
   V40ScheduleListRequest,
   V40ScreenId,
   V40SessionAccount,
@@ -112,6 +113,9 @@ export interface V40DataSource {
   listAllScopedShifts(filters?: V40ShiftQueryFilters): Promise<V40AsyncResult<V40Shift[]>>
   getShiftById(shiftId: string): Promise<V40AsyncResult<V40Shift>>
   createShift(input: V40CreateShiftInput): Promise<V40AsyncResult<V40Shift>>
+  previewRecurringShifts(
+    input: V40CreateRecurringShiftsInput,
+  ): Promise<V40AsyncResult<V40RecurringShiftPreviewResult>>
   createRecurringShifts(
     input: V40CreateRecurringShiftsInput,
   ): Promise<V40AsyncResult<V40BulkMutationResult>>
