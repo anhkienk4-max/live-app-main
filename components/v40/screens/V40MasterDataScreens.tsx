@@ -139,7 +139,7 @@ export function V40BrandsScreen() {
     <div className="z p32 brandPage32" data-testid="v40-brands-screen">
       <div className="heading">
         <div>
-          <h1>{t('Quản lý thương hiệu', 'Brands Directory')}</h1>
+          <h1>{t('Thương hiệu', 'Brands')}</h1>
           <p id="subtitle" className="subtitle">
             <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
           </p>
@@ -360,7 +360,7 @@ export function V40PlatformsScreen() {
     <div className="z p33" data-testid="v40-platforms-screen">
       <div className="heading">
         <div>
-          <h1>{t('Nền tảng Livestream', 'Livestream Platforms')}</h1>
+          <h1>{t('Nền tảng', 'Platforms')}</h1>
           <p id="subtitle" className="subtitle">
             <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
           </p>
@@ -562,7 +562,7 @@ export function V40CampaignsScreen() {
     <div className="z c34" data-testid="v40-campaigns-screen">
       <div className="heading">
         <div>
-          <h1>{t('Chiến dịch Livestream', 'Campaigns')}</h1>
+          <h1>{t('Chiến dịch', 'Campaigns')}</h1>
           <p id="subtitle" className="subtitle">
             <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
           </p>

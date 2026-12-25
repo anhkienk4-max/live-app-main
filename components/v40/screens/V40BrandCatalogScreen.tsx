@@ -158,7 +158,7 @@ export function V40BrandCatalogScreen() {
     <div className="z" data-testid="v40-brand-catalog-screen">
       <div className="heading">
         <div>
-          <h1>{t('Danh mục sản phẩm & SKU', 'Brand Catalog & SKUs')}</h1>
+          <h1>{t('Danh mục sản phẩm', 'Product Catalog')}</h1>
           <p id="subtitle" className="subtitle">
             <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
           </p>

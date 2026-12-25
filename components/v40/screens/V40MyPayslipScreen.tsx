@@ -78,7 +78,7 @@ export function V40MyPayslipScreen() {
     <div className="p27 p27slip p28" data-testid="v40-my-payslip-screen">
       <div className="heading">
         <div>
-          <h1>{t('Phiếu lương của tôi', 'My Payslip')}</h1>
+          <h1>{t('Phiếu lương cá nhân', 'My Payslip')}</h1>
           <p id="subtitle" className="subtitle">
             <span>{session.fullName}</span> · {formatDateVn(V40_DEMO_DAY)} · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT
           </p>

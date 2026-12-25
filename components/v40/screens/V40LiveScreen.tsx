@@ -173,7 +173,7 @@ export function V40LiveScreen() {
     <div className="d17 app20" data-testid="v40-live-screen">
       <div className="heading">
         <div>
-          <h1>{t('Trực tiếp & Giám sát Live', 'Live Operations Console')}</h1>
+          <h1>{t('Trực tiếp', 'Live Operations')}</h1>
           <p id="subtitle" className="subtitle">
             <span>{formatDateVn(dateFilter)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
           </p>

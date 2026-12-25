@@ -45,7 +45,7 @@ export function V40AdminScreen() {
       <div className="z" data-testid="v40-admin-screen">
         <div className="heading">
           <div>
-            <h1>{t('Trung tâm Quản trị (Admin)', 'Admin Workspace')}</h1>
+            <h1>{t('Không gian quản trị', 'Admin Workspace')}</h1>
             <p id="subtitle" className="subtitle">{role}</p>
           </div>
           <div className="row wrap inline">
@@ -72,7 +72,7 @@ export function V40AdminScreen() {
     <div className="z" data-testid="v40-admin-screen">
       <div className="heading">
         <div>
-          <h1>{t('Trung tâm Quản trị hệ thống', 'Admin Workspace & Master Control')}</h1>
+          <h1>{t('Không gian quản trị', 'Admin Workspace')}</h1>
           <p id="subtitle" className="subtitle">
             <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · Admin
           </p>

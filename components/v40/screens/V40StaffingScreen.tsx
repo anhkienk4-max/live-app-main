@@ -520,7 +520,7 @@ export function V40StaffingScreen() {
     <div className="ops12 root16" data-testid="v40-staffing-screen">
       <div className="heading">
         <div>
-          <h1>{t('Điều phối nhân sự & phân ca', 'Staffing & Roster Allocation')}</h1>
+          <h1>{t('Điều phối ca', 'Shift Staffing')}</h1>
           <p id="subtitle" className="subtitle">
             <span>{formatDateVn(day)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
           </p>

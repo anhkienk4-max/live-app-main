@@ -168,7 +168,7 @@ export function V40AnalyticsScreen() {
     <div className="z" data-testid="v40-analytics-screen">
       <div className="heading">
         <div>
-          <h1>{t('Phân tích & BI vận hành', 'Analytics & Business Intelligence')}</h1>
+          <h1>{t('Phân tích', 'Analytics')}</h1>
           <p id="subtitle" className="subtitle">
             <span>{formatDateVn(fromDate)} – {formatDateVn(toDate)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
           </p>

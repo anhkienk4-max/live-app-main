@@ -244,7 +244,7 @@ export function V40StorageScreen({
     <div className="z s29" data-testid="v40-storage-screen">
       <div className="heading">
         <div>
-          <h1>{t('Kho file & tài nguyên', 'Storage & Operational Files')}</h1>
+          <h1>{t('Kho file', 'Storage')}</h1>
           <p id="subtitle" className="subtitle">
             <span>{providerStatus?.provider ?? 'demo_local'}</span> · {role}
           </p>

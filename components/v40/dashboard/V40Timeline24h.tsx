@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import * as React from 'react'
 import type { Shift } from '@/lib/types/database.types'
 import {
@@ -35,7 +36,7 @@ export function V40BrandMark({
       data-brand={name}
     >
       {logoUrl ? (
-        <img src={logoUrl} alt={name} style={{ width: '100%', height: '100%', borderRadius: 'inherit', objectFit: 'cover' }} />
+        <Image src={logoUrl} alt={name} width={17} height={17} unoptimized style={{ width: '100%', height: '100%', borderRadius: 'inherit', objectFit: 'cover' }} />
       ) : isAda ? (
         <V40AdaMark style={{ width: 16, height: 16 }} />
       ) : (

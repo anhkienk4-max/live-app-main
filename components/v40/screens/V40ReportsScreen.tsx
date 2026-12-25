@@ -189,7 +189,7 @@ export function V40ReportsScreen() {
     <div className="d17 app20 r29-page" data-testid="v40-reports-screen">
       <div className="heading">
         <div>
-          <h1>{t('Báo cáo cuối phiên', 'End-of-Shift Reports')}</h1>
+          <h1>{t('Báo cáo', 'Reports')}</h1>
           <p id="subtitle" className="subtitle">
             <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
           </p>

@@ -83,7 +83,7 @@ export function V40AuditScreen() {
     <div className="z audit35" data-testid="v40-audit-screen">
       <div className="heading">
         <div>
-          <h1>{t('Nhật ký kiểm toán (Audit Trail)', 'Audit History')}</h1>
+          <h1>{t('Lịch sử kiểm toán', 'Audit Log')}</h1>
           <p id="subtitle" className="subtitle">
             <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
           </p>
@@ -447,7 +447,7 @@ export function V40SettingsScreen() {
     <div className="z" data-testid="v40-settings-screen">
       <div className="heading">
         <div>
-          <h1>{t('Cài đặt ứng dụng', 'Application Settings')}</h1>
+          <h1>{t('Cài đặt', 'Settings')}</h1>
           <p id="subtitle" className="subtitle">
             <span>{role}</span> · {formatDateVn(V40_DEMO_DAY)} · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT
           </p>

@@ -227,7 +227,7 @@ export function V40SwapsScreen() {
     <div className="ops12 root16" data-testid="v40-swaps-screen">
       <div className="heading">
         <div>
-          <h1>{t('PASS & Đổi ca', 'Shift PASS & Swaps')}</h1>
+          <h1>{t('Đổi ca', 'Shift Swaps')}</h1>
           <p id="subtitle" className="subtitle">
             <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
           </p>

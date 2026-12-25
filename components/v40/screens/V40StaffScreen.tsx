@@ -157,7 +157,7 @@ export function V40StaffScreen({ initialTab = 'all' }: { initialTab?: StaffTab }
     <div className="z sd-page" data-testid="v40-staff-screen">
       <div className="zhead">
         <div>
-          <h1>{canManage ? t('Danh bạ nhân sự & tài khoản', 'Staff Directory & Accounts') : t('Hồ sơ của tôi', 'My Staff Record')}</h1>
+          <h1>{t('Danh bạ nhân sự', 'Staff Directory')}</h1>
           <p id="subtitle" className="subtitle">
             <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
           </p>

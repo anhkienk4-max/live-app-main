@@ -54,7 +54,7 @@ export function V40PayrollScreen() {
       <div className="p27" data-testid="v40-payroll-screen">
         <div className="heading">
           <div>
-            <h1>{t('Bảng lương doanh nghiệp', 'Company Payroll')}</h1>
+            <h1>{t('Bảng lương', 'Payroll')}</h1>
             <p id="subtitle" className="subtitle">{role}</p>
           </div>
           <div className="row wrap inline">
@@ -128,7 +128,7 @@ export function V40PayrollScreen() {
     <div className="p27" data-testid="v40-payroll-screen">
       <div className="heading">
         <div>
-          <h1>{t('Quản lý bảng lương', 'Payroll Management')}</h1>
+          <h1>{t('Bảng lương', 'Payroll')}</h1>
           <p id="subtitle" className="subtitle">
             <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · Admin
           </p>
