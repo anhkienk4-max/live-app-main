@@ -1,0 +1,47 @@
+{
+  "phase": "Checkpoint 1 Complete — Phase 0 30/30 Inventory & Provisional Data Contracts Pushed",
+  "htmlSource": {
+    "path": "C:\\Users\\KienNguyen\\Downloads\\ops giao diện\\ADA_OPS_Enterprise_V40.html",
+    "sha256": "901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838",
+    "lines": 28866,
+    "bytes": 14443613
+  },
+  "gitBaseline": {
+    "branch": "feat/v40-full-react-frontend",
+    "baseBranch": "integration/ui-v40-preview",
+    "baseSha": "300c4870c159e6f6647a13341bce02532db73735",
+    "mainSha": "ee930c915c99306738b559f4e18c6fb6dfb64940",
+    "codexDemoIntegratedSha": "2aae5d50",
+    "featP02ProfileSha": "644186344c9bfb15f1b2ae22b67ce82ca098a7bf",
+    "featP04CalendarSha": "7cc91761307cc797d796385d86e3a54e0781b1b5",
+    "checkpointP04Sha": "e3278cfc",
+    "lane04ShiftSwapsRemoteSha": "aa5b0543c4291839fe270b0f2697a14cc926a823",
+    "lane04StudioRemoteSha": "ca2ea8474a79f55aa6de53255d011b2366953286",
+    "codexBackendPreparationSha": "NOT_PUBLISHED_YET"
+  },
+  "vercelPreviewProject": "livestream-ops-demo",
+  "inventoryStats": {
+    "styleBlocks": 13,
+    "cssVariables": 135,
+    "mediaQueries": 58,
+    "uniqueSelectors": 4442,
+    "uniqueEffectiveFunctions": 1948,
+    "redefinedFunctions": 6,
+    "staticActions": 103,
+    "globalListeners": 117,
+    "sidebarItems": 30,
+    "screensCrawled": 30,
+    "interactionRowsSeeded": 1683,
+    "contractsCreated": 31
+  },
+  "batches": {
+    "batch0_inventory": "done",
+    "batch1_shell_and_store": "in_progress",
+    "batch2_groupA_01_03": "pending",
+    "batch3_groupB1_04_08": "pending",
+    "batch4_groupB2_09_13": "pending",
+    "batch5_groupC_14_19": "pending",
+    "batch6_groupDE_20_30": "pending",
+    "batch7_parity_deploy_handoff": "pending"
+  }
+}
