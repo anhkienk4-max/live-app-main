@@ -1,7 +1,7 @@
 # 00 — FRONTEND STATUS (ADA OPS ENTERPRISE V40)
 
 - **Branch**: `feat/v40-full-react-frontend` (base `integration/ui-v40-preview` @ `300c4870c159e6f6647a13341bce02532db73735`)
-- **Frontend SHA**: `21fb2ab4228ec9752f1e4f098330fc0c7adc59f7`
+- **Frontend SHA**: `2f4014aed8bb5bae4eaf0692d96824c05c2306e1`
 - **HTML Baseline**: `ADA_OPS_Enterprise_V40.html` (SHA-256: `901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838`)
 - **Codex Backend Branch Checked**: `origin/codex/v40-backend-preparation` → `NOT_PUBLISHED_YET`
 - **Contract Version**: `1.1.0-provisional`
@@ -37,11 +37,11 @@
 | `V40-MOD-06` | 06. Ca đang mở | `/calendar?tab=open` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
 | `V40-MOD-07` | 07. Lịch trình của tôi | `/calendar?tab=mine` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
 | `V40-MOD-08` | 08. Đăng ký ca | `/staffing?tab=registration` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
-| `V40-MOD-09` | 09. Điều phối ca | `/staffing` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
-| `V40-MOD-10` | 10. Điều phối Studio | `/resources` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
-| `V40-MOD-11` | 11. Đổi ca | `/swaps` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
-| `V40-MOD-12` | 12. Trực tiếp | `/live` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
-| `V40-MOD-13` | 13. Chấm công | `/calendar?tab=attendance` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
+| `V40-MOD-09` | 09. Điều phối ca | `/staffing` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
+| `V40-MOD-10` | 10. Điều phối Studio | `/resources` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
+| `V40-MOD-11` | 11. Đổi ca | `/swaps` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
+| `V40-MOD-12` | 12. Trực tiếp | `/live` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
+| `V40-MOD-13` | 13. Chấm công | `/calendar?tab=attendance` | DONE | 100% | COMPLETE | `FRONTEND_READY` | PASS | PENDING | OK |
 | `V40-MOD-14` | 14. Báo cáo | `/reports` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
 | `V40-MOD-15` | 15. Phân tích | `/analytics` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |
 | `V40-MOD-16` | 16. Kho file | `/storage` | PENDING | 0% | SEED_INVENTORIED | `PROVISIONAL` | NOT_RUN | PENDING | OK |

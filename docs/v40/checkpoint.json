@@ -46,8 +46,8 @@
     "checkpoint2_contract_correction": "done",
     "batch2_groupA_01_03": "done",
     "batch3_groupB1_04_08": "done",
-    "batch4_groupB2_09_13": "in_progress",
-    "batch5_groupC_14_19": "pending",
+    "batch4_groupB2_09_13": "done",
+    "batch5_groupC_14_19": "in_progress",
     "batch6_groupDE_20_30": "pending",
     "batch7_parity_deploy_handoff": "pending"
   }

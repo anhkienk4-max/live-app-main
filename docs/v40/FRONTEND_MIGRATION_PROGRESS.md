@@ -25,8 +25,8 @@
 | Batch 1 | CSS cascade + SVG icons + i18n + Unified Demo Data Store + Contract Tests + V40 App Shell | Hoàn tất | xem `git log` | 34+40 tests PASS, App Shell & Primitives V40, isolated Demo Preview |
 | Checkpoint 2 | P0 Contract Correction (Non-overwriting Generator, 31-Module Registry, Normalized Action IDs across Admin/Leader/Member, `staffId`/`targetStaffId`, `expectedVersion`, Bulk & Storage & `V40DemoControls` Split) | Hoàn tất | xem `git log` | 1,890 unique Action IDs / 4,822 occurrences (Admin 2,235 · Leader 1,526 · Member 1,061), ZERO `file:///` links |
 | Batch 2 | Nhóm A: 01 Tổng quan, 02 Hồ sơ, 03 Thông báo | Hoàn tất | xem `git log` | V40HomeScreen, V40ProfileScreen (8 tabs), V40NotificationsScreen (`V40-MOD-01..03`) |
-| Batch 3 | Nhóm B1: 04 Lịch, 05 Ca trực, 06 Ca đang mở, 07 Lịch trình của tôi, 08 Đăng ký ca | Hoàn tất | xem `git log` | V40CalendarScreen (6 views, 6 tabs, repeat/bulk/import/export), V40ShiftsScreen, V40RegistrationScreen (`V40-MOD-04..08`) |
-| Batch 4 | Nhóm B2: 09 Điều phối ca, 10 Điều phối Studio, 11 Đổi ca, 12 Trực tiếp, 13 Chấm công | Đang thực hiện | — | — |
-| Batch 5 | Nhóm C: 14 Báo cáo, 15 Phân tích, 16 Kho file, 17 Danh mục SP, 18 Hiệu suất NS, 19 Chất lượng DL | Chưa bắt đầu | — | — |
+| Batch 3 | Nhóm B1: 04 Lịch, 05 Ca trực, 06 Ca đang mở, 07 Lịch trình của tôi, 08 Đăng ký ca | Hoàn tất | `2f4014ae` | V40CalendarScreen (6 views, 6 tabs, repeat/bulk/import/export), V40ShiftsScreen, V40RegistrationScreen (`V40-MOD-04..08`) |
+| Batch 4 | Nhóm B2: 09 Điều phối ca, 10 Điều phối Studio, 11 Đổi ca, 12 Trực tiếp, 13 Chấm công | Hoàn tất | xem `git log` | V40StaffingScreen (list/timeline/matrix/standby/bulk/alerts), V40StudioScreen (9 tabs/drag-drop/bookings/optimize), V40SwapsScreen (list/PASS market/kanban/stats), V40LiveScreen (`V40-MOD-09..13`) |
+| Batch 5 | Nhóm C: 14 Báo cáo, 15 Phân tích, 16 Kho file, 17 Danh mục SP, 18 Hiệu suất NS, 19 Chất lượng DL | Đang thực hiện | — | — |
 | Batch 6 | Nhóm D & E: 20–30 + Màn hình bổ sung | Chưa bắt đầu | — | — |
 | Batch 7 | Automated Visual & Interaction Parity, Preview Deploy (`livestream-ops-demo`), Codex Handoff | Chưa bắt đầu | — | — |
