@@ -1,7 +1,7 @@
 # 00 — FRONTEND STATUS (ADA OPS ENTERPRISE V40)
 
 - **Branch**: `feat/v40-full-react-frontend` (base `integration/ui-v40-preview` @ `300c4870c159e6f6647a13341bce02532db73735`)
-- **Frontend SHA**: `745377ba34b9fb7658d749e434f0d2bda8ed62c5`
+- **Frontend SHA**: `d27d89bbc762d4279d56ef191fe6c3caea2b043d`
 - **HTML Baseline**: `ADA_OPS_Enterprise_V40.html` (SHA-256: `901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838`)
 - **Codex Backend Branch Checked**: `origin/codex/v40-backend-preparation` → `NOT_PUBLISHED_YET`
 - **Contract Version**: `1.1.0-provisional`

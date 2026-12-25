@@ -74,7 +74,13 @@ export function V40AppShell({ children }: { children: React.ReactNode }) {
   }, [])
 
   return (
-    <div data-testid="production-app-shell" data-v40-shell="exact" data-screen={screen} data-density={density}>
+    <div
+      data-testid="production-app-shell"
+      data-v40-shell="exact"
+      data-route-readiness="ready"
+      data-screen={screen}
+      data-density={density}
+    >
       <V40Sidebar
         onToggleAccountPopover={() => setPopover(p => (p === 'account' ? '' : 'account'))}
         onNavigateCloseMobile={() => setMobileNavOpen(false)}

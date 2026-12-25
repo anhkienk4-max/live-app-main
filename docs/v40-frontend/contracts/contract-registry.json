@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.1.0",
   "contractVersion": "1.1.0-provisional",
-  "updatedAt": "2026-12-25T10:34:30.101Z",
-  "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+  "updatedAt": "2026-12-25T15:22:04.614Z",
+  "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
   "totalContracts": 31,
   "contracts": [
     {
@@ -13,7 +13,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "e6cdff176d9c91b84c4b733837965a41d1efb1eb7bf3b538a61c4a68ac23856f",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "getSession",
@@ -163,7 +163,9 @@
       "needsRevalidation": false,
       "testEvidence": [
         "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/contract-doc-generator.test.ts"
+        "tests/v40-frontend/contract-doc-generator.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [
         "GAP-00: Demo-only switchRole/resetDemo isolated in V40DemoControls; RealAdapter reads auth session"
@@ -178,7 +180,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "ce64c5709887ee918fba31ca38fb77c8aac1f1103f907c808526c46d0bc2624e",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "getDashboardSummary",
@@ -324,7 +326,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -337,7 +341,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "3a8a1d74391ee9a1e0fe6a53246c246acd28a6193436c3cf23976c9a83d5a974",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "getSession",
@@ -414,7 +418,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [
         "GAP-06: Verify backend parity for avatar & personal preferences"
@@ -429,7 +435,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "a078da970afb075f724b9d7aa3bf1a5969850c04f6c63da1e7e6d6ce9d8a22c2",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listNotifications",
@@ -578,7 +584,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -591,7 +599,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "5fdc70240f62677992b9dfc99e1195fbb5c5e00f6b5154a5d10a71a47bbaabab",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listShifts",
@@ -790,7 +798,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [
         "GAP-01: createRecurringShifts batch RPC",
@@ -807,7 +817,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "61a42074341d690bafb3bc6caf23ca434769ad28d468611843fa69ed768573c6",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listShifts",
@@ -1048,7 +1058,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -1061,7 +1073,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "2e0f348721522a238a43ae38fe6634d7f0fd5295e448178275d0183dac0a6fe1",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listShifts",
@@ -1168,7 +1180,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -1181,7 +1195,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "46352e7ac59cf1abdebbd3ac3d1145830e9c3f3462656951e5e1677e7c8cde83",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listShifts",
@@ -1276,7 +1290,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -1289,7 +1305,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "0a30fdf0a1237443fd09a3f924c555995bde0516dee9ab39bcd94133a7d0c2fc",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listRegistrations",
@@ -1374,7 +1390,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -1387,7 +1405,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "0693c7155f2d48d50d0cf8b6dbfe5254222fd892e4e0f217b19aec7cd0dbe311",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listAllScopedShifts",
@@ -1531,7 +1549,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -1544,7 +1564,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "03242e780a27bd8d5a088ad408a3df5a96865b767bb93fe5cf783faf704955ff",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listStudioRooms",
@@ -1639,7 +1659,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -1652,7 +1674,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "52865b226972676a237be2d8fd9570075de193c35fe7fcf6eadd9b1ba1579737",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listSwapRequests",
@@ -1752,7 +1774,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -1765,7 +1789,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "b0d84bee1f1e1efc86e331407551504d463f241e25d2a453ab9e6ddb44845adc",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listAllScopedShifts",
@@ -1899,7 +1923,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [
         "GAP-05: Real-time live incident/rotator event stream endpoint"
@@ -1914,7 +1940,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "572ebf24d74fdb30fabe3ec6ae301688db3cf13a66646ac11f70af40b725e465",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listAttendance",
@@ -2003,7 +2029,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -2016,7 +2044,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "05978ef81e3cb63e851f6d7b962194860e0ba3dae37b4a65edc0a3850baa87fe",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listReports",
@@ -2107,7 +2135,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [
         "GAP-04: User/group filter preset & report export preset persistence"
@@ -2122,7 +2152,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "e53dbbf5ff941916c38612983db8ca4462a6aee21481afe50a07778d802c4275",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listReports",
@@ -2237,7 +2267,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -2250,7 +2282,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "0ab07096099f642e0d9b182bd9c8d827c4b3b48a2e3bbad7c800c6c89100f352",
       "sourcePath": "lib/v40-frontend/contracts/storage.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "storage.getProviderStatus",
@@ -2333,7 +2365,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -2346,7 +2380,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "c266bf366ae790bd6bc6f9599d90ac77e701a48bdca4f724b8ce201b0ec0bac6",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listProductSkus",
@@ -2453,7 +2487,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -2466,7 +2502,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "ca1f5d3912580efbdc0fa2ae8f3a798f3f899da0e79fdf6b3b0124bc9e4fe728",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listWorkforceIncidents",
@@ -2587,7 +2623,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -2600,7 +2638,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "7d79fc5c33894d37de322a397985473a33030115c8f5c66585b7c952565efbb5",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listDataQualityChecks",
@@ -2685,7 +2723,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -2698,7 +2738,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "1b8ccefc6c609fa1ef2f4e399a3e1be3fefa53d6726005a8a96d0b61ba22a15e",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listStaff",
@@ -2780,7 +2820,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -2793,7 +2835,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "c74cac083e95d584604234257a5349d405c5630e0f60652d6909e17ad3d7cc3e",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listPayrollPeriods",
@@ -2889,7 +2931,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -2902,7 +2946,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "26010ad51dc3497c3030b216ac354d87f292c37d37e974aa1447634f59fe9c37",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listPayrollPeriods",
@@ -2953,7 +2997,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -2966,7 +3012,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "c3d5281d1ba2c46c9beb6fd76ffa422a8c268abb972bb2dc75cacbf5a02ff7f4",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "getDashboardSummary",
@@ -3033,7 +3079,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -3046,7 +3094,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "e160ba4167230ea947be0a482fcc67b057e0553140e6b0915cd951fc65857f04",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listBrands",
@@ -3116,7 +3164,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -3129,7 +3179,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "c88d8fb652dc853f6bc7bb9ae99111d54a835c9b599f2add05d772bad5f4be20",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listPlatforms",
@@ -3204,7 +3254,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -3217,7 +3269,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "9777ea96433741c34a237fd7e09af99d9b50ec6d759fa8c8efcc91f063214fec",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listCampaigns",
@@ -3305,7 +3357,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -3318,7 +3372,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "5c9705ce39313477c0714bef35abfa00c780955f3b624e0f1826f2152089d709",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listAuditLogs"
@@ -3387,7 +3441,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -3400,7 +3456,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "9d892e5d86729d153ec1e5982480321fdc8cef9edb4a82edac1b2b5222bebd7e",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listRules",
@@ -3531,7 +3587,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -3544,7 +3602,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "b5d82b046d58df44d8f4078b80b3f80333fa94c94f1e94f156f8922841a3f833",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listMaintenanceItems",
@@ -3603,7 +3661,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []
@@ -3616,7 +3676,7 @@
       "version": "1.1.0-provisional",
       "schemaHash": "4d8114981fcde502bbab47af0e8bdd02bb2b3c262f35e24966ef56ad4055414b",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "745377ba34b9fb7658d749e434f0d2bda8ed62c5",
+      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "getSettings",
@@ -3688,7 +3748,9 @@
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts"
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
+        "docs/v40/evidence/visual-parity-summary.json"
       ],
       "remainingGaps": [],
       "history": []

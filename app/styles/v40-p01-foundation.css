@@ -463,3 +463,9 @@
     flex-wrap: wrap;
   }
 }
+
+[data-v40-shell="exact"] .table-wrap {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}

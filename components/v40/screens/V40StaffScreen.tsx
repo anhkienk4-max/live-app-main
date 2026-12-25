@@ -1,6 +1,6 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import * as React from 'react'
 import * as XLSX from 'xlsx'
 import type {
@@ -46,12 +46,15 @@ const ACCOUNT_STATUS_META: Record<V40AccountStatus, { vi: string; en: string; to
 
 export function V40StaffScreen({ initialTab = 'all' }: { initialTab?: StaffTab }) {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const { role, session, t } = useV40Shell()
   const { showToast } = useV40Toast()
   const isAdmin = role === 'Admin'
   const canManage = role !== 'Member'
 
-  const [tab, setTab] = React.useState<StaffTab>(initialTab)
+  const queryTabParam = searchParams.get('tab')
+  const [selectedTab, setSelectedTab] = React.useState<StaffTab | null>(null)
+  const tab: StaffTab = selectedTab ?? (queryTabParam === 'accounts' ? 'requests' : initialTab)
   const [roleFilter, setRoleFilter] = React.useState<'' | V40Role>('')
   const [opRoleFilter, setOpRoleFilter] = React.useState<'' | V40OperationalRole>('')
   const [statusFilter, setStatusFilter] = React.useState<'' | V40AccountStatus>('')
@@ -186,7 +189,7 @@ export function V40StaffScreen({ initialTab = 'all' }: { initialTab?: StaffTab }
             role="tab"
             aria-selected={tab === key}
             className={`tab ${tab === key ? 'on' : ''}`}
-            onClick={() => { setTab(key); setPage(1) }}
+            onClick={() => { setSelectedTab(key); setPage(1) }}
           >
             {t(vi, en)}
           </button>
