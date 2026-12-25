@@ -40,12 +40,18 @@ const SEED_ACCOUNTS = createSeedAccounts()
 
 export function V40DataSourceProvider({
   dataSource: dataSourceProp,
+  enabled,
   children,
 }: {
   dataSource?: V40DataSource
+  enabled?: boolean
   children: React.ReactNode
 }) {
-  const dataSource = React.useMemo(() => dataSourceProp ?? getDefaultV40DataSource(), [dataSourceProp])
+  const isActive = enabled ?? Boolean(dataSourceProp)
+  const dataSource = React.useMemo(
+    () => (isActive ? (dataSourceProp ?? getDefaultV40DataSource()) : null),
+    [dataSourceProp, isActive],
+  )
   const [session, setSession] = React.useState<V40SessionAccount>(() => SEED_ACCOUNTS.Admin)
   const [language, setLanguageState] = React.useState<V40Language>('vi')
   const [density, setDensityState] = React.useState<V40Density>('standard')
@@ -56,6 +62,7 @@ export function V40DataSourceProvider({
   const [toasts, setToasts] = React.useState<V40ToastMessage[]>([])
 
   const syncFromStore = React.useCallback(async () => {
+    if (!dataSource) return
     const [sessRes, setRes, summaryRes] = await Promise.all([
       dataSource.getSession(),
       dataSource.getSettings(),
@@ -75,6 +82,7 @@ export function V40DataSourceProvider({
   }, [dataSource])
 
   React.useEffect(() => {
+    if (!isActive || !dataSource) return
     const timer = window.setTimeout(() => {
       void syncFromStore()
     }, 0)
@@ -85,7 +93,7 @@ export function V40DataSourceProvider({
       window.clearTimeout(timer)
       unsub()
     }
-  }, [dataSource, syncFromStore])
+  }, [dataSource, isActive, syncFromStore])
 
   const showToast = React.useCallback((text: string, tone: V40ToastMessage['tone'] = 'default') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
@@ -101,7 +109,7 @@ export function V40DataSourceProvider({
 
   const switchRole = React.useCallback(
     async (role: V40Role) => {
-      if (!isV40DemoDataSource(dataSource)) {
+      if (!dataSource || !isV40DemoDataSource(dataSource)) {
         showToast(tV40(language, 'Đổi vai trò chỉ khả dụng trong môi trường Demo.', 'Role switching is demo-only.'), 'warning')
         return
       }
@@ -117,6 +125,7 @@ export function V40DataSourceProvider({
 
   const setLanguage = React.useCallback(
     async (lang: V40Language) => {
+      if (!dataSource) return
       await dataSource.setUiPreferences({ language: lang })
       setLanguageState(lang)
       if (typeof document !== 'undefined') {
@@ -128,6 +137,7 @@ export function V40DataSourceProvider({
 
   const setDensity = React.useCallback(
     async (nextDensity: V40Density) => {
+      if (!dataSource) return
       await dataSource.setUiPreferences({ density: nextDensity })
       setDensityState(nextDensity)
     },
@@ -135,7 +145,7 @@ export function V40DataSourceProvider({
   )
 
   const resetDemo = React.useCallback(async () => {
-    if (!isV40DemoDataSource(dataSource)) {
+    if (!dataSource || !isV40DemoDataSource(dataSource)) {
       showToast(tV40(language, 'Đặt lại dữ liệu chỉ khả dụng trong môi trường Demo.', 'Demo reset is demo-only.'), 'warning')
       return
     }
@@ -146,32 +156,39 @@ export function V40DataSourceProvider({
     }
   }, [dataSource, language, showToast])
 
-  const value = React.useMemo<V40ShellContextValue>(
-    () => ({
-      dataSource,
-      isDemoMode: isV40DemoDataSource(dataSource),
-      session,
-      role: session.role,
-      language,
-      density,
-      railCollapsed,
-      revision,
-      unreadCount,
-      demoSignedOut,
-      capabilitiesFor: (screen: V40ScreenId): V40Capabilities =>
-        dataSource ? dataSource.resolveScreenCapabilities(screen) : buildCapabilitiesForRole(session.role),
-      switchRole,
-      setLanguage,
-      setDensity,
-      toggleRailCollapsed: () => setRailCollapsed(v => !v),
-      signOutDemo: () => setDemoSignedOut(true),
-      signInDemo: () => setDemoSignedOut(false),
-      resetDemo,
-      t: (vi: string, en: string) => tV40(language, vi, en),
-      tx: (viText: string) => translateV40Text(viText, language),
-    }),
+  const value = React.useMemo<V40ShellContextValue | null>(
+    () =>
+      dataSource
+        ? {
+            dataSource,
+            isDemoMode: isV40DemoDataSource(dataSource),
+            session,
+            role: session.role,
+            language,
+            density,
+            railCollapsed,
+            revision,
+            unreadCount,
+            demoSignedOut,
+            capabilitiesFor: (screen: V40ScreenId): V40Capabilities =>
+              dataSource ? dataSource.resolveScreenCapabilities(screen) : buildCapabilitiesForRole(session.role),
+            switchRole,
+            setLanguage,
+            setDensity,
+            toggleRailCollapsed: () => setRailCollapsed(v => !v),
+            signOutDemo: () => setDemoSignedOut(true),
+            signInDemo: () => setDemoSignedOut(false),
+            resetDemo,
+            t: (vi: string, en: string) => tV40(language, vi, en),
+            tx: (viText: string) => translateV40Text(viText, language),
+          }
+        : null,
     [dataSource, demoSignedOut, density, language, railCollapsed, resetDemo, revision, session, setDensity, setLanguage, switchRole, unreadCount],
   )
+
+  if (!isActive || !value) {
+    return <>{children}</>
+  }
 
   return (
     <V40DataSourceContext.Provider value={value}>

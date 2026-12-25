@@ -1,22 +1,23 @@
 {
   "batch": "batch8",
-  "currentPhase": "stage-8.2-contract-engine-verified",
+  "currentPhase": "stage-8.6-demo-isolation-node-verified",
   "branch": "feat/v40-full-react-frontend",
   "baseBranch": "integration/ui-v40-preview",
   "prNumber": 214,
   "htmlSha256": "901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838",
   "baselineSha": "90d9093c1210e1f3e25feb688c1cf313621695c3",
-  "sourceSha": "pending-commit-8.2",
+  "sourceSha": "pending-commit-8.6",
   "testedSha": null,
   "backendBranchStatus": "NOT_PUBLISHED_YET",
   "completedTasks": [
     "batch8.0-preflight",
     "batch8.1-recurring-shifts-logic-and-node-tests",
-    "batch8.2-contract-engine"
+    "batch8.2-contract-engine",
+    "batch8.6-demo-isolation-node-and-provider-guard"
   ],
   "pendingTasks": [
     "batch8.1-recurring-ui-playwright-screenshots",
-    "batch8.6-demo-isolation",
+    "batch8.6-network-isolation-playwright",
     "batch8.4-visual-parity",
     "batch8.5-e2e-data-parity",
     "batch8.3-interaction-coverage",
@@ -39,14 +40,16 @@
     "docs/v40/batch8/00-PREFLIGHT.md",
     "docs/v40/batch8/01-RECURRING-SHIFT-AUDIT.md",
     "docs/v40/batch8/02-CONTRACT-ENGINE-AUDIT.md",
+    "docs/v40/batch8/05-DEMO-ISOLATION-AUDIT.md",
     "tests/v40-frontend/recurring-shifts.test.ts",
-    "tests/v40-frontend/contract-doc-generator.test.ts"
+    "tests/v40-frontend/contract-doc-generator.test.ts",
+    "tests/v40-frontend/demo-isolation.test.ts"
   ],
-  "nextRecommendedCommand": "Harden Stage 8.6 Demo Isolation (authMode, layout, V40DataSourceProvider, proxy, ISO-001..018)",
+  "nextRecommendedCommand": "Implement Stage 8.4/8.5 visual/heading parity, E2E-01..12, and Stage 8.3 interaction coverage suite",
   "knownIssues": [
     "P0-01 interaction occurrences baseline 4822 NOT_RUN",
     "P0-02 Playwright UI screenshots scheduled for consolidated build run",
-    "P0-06 V40DataSourceProvider globally mounted without explicit disabled pass-through",
+    "P0-06 Playwright network-isolation spec scheduled for consolidated build run",
     "P0-07 visual parity only covered 13 routes / 21 pairs with heading/textLength diffs"
   ]
 }
