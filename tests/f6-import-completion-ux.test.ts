@@ -11,7 +11,8 @@ import {
   persistedImportCount,
 } from '../lib/utils/scheduleImportUx.ts'
 
-const panel = readFileSync(resolve(process.cwd(), 'components/features/calendar/ScheduleImportPanel.tsx'), 'utf8')
+const panel = readFileSync(resolve(process.cwd(), 'components/v40/calendar/V40ScheduleImportTab.tsx'), 'utf8')
+const importHook = readFileSync(resolve(process.cwd(), 'lib/calendar/useScheduleImport.ts'), 'utf8')
 const sourceStorage = readFileSync(resolve(process.cwd(), 'lib/services/scheduleSourceStorageService.ts'), 'utf8')
 
 function row(status: ImportBatchRow['status'], sourceRowNumber: number): ImportBatchRow {
@@ -87,12 +88,12 @@ test('completion card separates persisted warnings from non-persisted outcomes',
 
 
 test('preview confirmation and summary share the actionable ready plus warning count', () => {
-  assert.match(panel, /const importableCount = mappedPreviewCounts \? mappedPreviewCounts.ready \+ mappedPreviewCounts.warning : 0/)
-  assert.match(panel, /if \(!result \|\| !batch \|\| !source \|\| hasPendingDrafts \|\| hasAgencySourceConflict \|\| importableCount === 0/)
-  assert.match(panel, /source\?\.type === 'excel' && \(sourceFileStatus !== 'saved' \|\| !sourceFileId\)/)
-  assert.match(panel, /disabled=\{busy \|\| hasPendingDrafts \|\| hasAgencySourceConflict \|\| importableCount === 0 \|\| \(source\?\.type === 'excel' && \(sourceFileStatus !== 'saved' \|\| !sourceFileId\)\)\}/)
-  assert.match(panel, /ready: importableCount, attention: previewAttention/)
+  assert.match(importHook, /const importableCount = mappedPreviewCounts \? mappedPreviewCounts\.ready \+ mappedPreviewCounts\.warning : 0/)
+  assert.match(importHook, /if \(\s*!result \|\|\s*!batch \|\|\s*!source \|\|\s*hasPendingDrafts \|\|\s*hasAgencySourceConflict \|\|\s*importableCount === 0/)
+  assert.match(importHook, /source\.type === 'excel' && \(sourceFileStatus !== 'saved' \|\| !sourceFileId\)/)
+  assert.match(panel, /imp\.busy \|\|\s*imp\.hasPendingDrafts \|\|\s*imp\.hasAgencySourceConflict \|\|\s*imp\.importableCount === 0 \|\|\s*\(imp\.source\?\.type === 'excel' && \(imp\.sourceFileStatus !== 'saved' \|\| !imp\.sourceFileId\)\)/)
+  assert.match(panel, /ready: imp\.importableCount, attention: imp\.previewAttention/)
   assert.match(sourceStorage, /form\.set\('batch_id', batchId\)/)
-  assert.match(panel, /uploadScheduleSourceFile\(batchId, file\)/)
-  assert.match(panel, /await verifyScheduleSourceFile\(sourceFileId\)/)
+  assert.match(importHook, /uploadScheduleSourceFile\((?:created|batch)\.id, file\)/)
+  assert.match(importHook, /await verifyScheduleSourceFile\(sourceFileId\)/)
 })

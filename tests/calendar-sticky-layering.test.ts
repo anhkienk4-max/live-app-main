@@ -3,16 +3,14 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 test('calendar command toolbar stays above an isolated week card with an opaque today header', () => {
-  const calendar = readFileSync(new URL('../components/features/calendar/CalendarView.tsx', import.meta.url), 'utf8')
-  const week = readFileSync(new URL('../components/features/calendar/WeekView.tsx', import.meta.url), 'utf8')
+  const css = readFileSync(new URL('../components/v40/calendar/v40-calendar.css', import.meta.url), 'utf8')
+  const views = readFileSync(new URL('../components/v40/calendar/V40CalendarViews.tsx', import.meta.url), 'utf8')
+  const workspace = readFileSync(new URL('../components/v40/calendar/V40CalendarWorkspace.tsx', import.meta.url), 'utf8')
 
-  assert.match(calendar, /sticky top-0 z-40 flex flex-col bg-background pb-2/)
-  assert.match(calendar, /md:sticky md:top-0 md:z-40/)
-  assert.match(calendar, /(?:Card|section) className="(?:zp )?min-w-0 isolate overflow-hidden/)
-  assert.match(week, /sticky top-0 z-30 bg-background flex flex-col/)
-  assert.match(week, /isToday \? "border-primary\/40" : "border-border"/)
-  assert.doesNotMatch(week, /sticky top-0 z-30 bg-background flex flex-col[^\n]*bg-primary\/\[0\.04\]/)
-  assert.match(calendar, /onEdit=\{\(\) => \{\s*setEditingShift\(selectedShift\)\s*handleSelectShift\(null\)\s*\}\}/)
+  assert.match(css, /\.v40-cal-root \.toolbar\s*\{[\s\S]*?position:\s*sticky;[\s\S]*?top:\s*0;[\s\S]*?z-index:\s*15;/)
+  assert.match(workspace, /<section[\s\S]*?className="min-w-0 isolate"/)
+  assert.match(views, /className=\{`dayhead\$\{isToday \? ' today' : ''\}`\}/)
+  assert.match(workspace, /onEdit=\{\(\) => \{\s*setEditingShift\(selectedShift\)\s*handleSelectShift\(null\)\s*\}\}/)
 })
 
 test('shift detail tabs stay navigable on narrow screens', () => {

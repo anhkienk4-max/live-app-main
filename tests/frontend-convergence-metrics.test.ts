@@ -51,14 +51,14 @@ test('Live console exposes the real state and unavailable metrics when there is 
 
 
 import { readFileSync } from 'node:fs'
-import { DayView } from '../components/features/calendar/DayView.tsx'
+import { V40DayView } from '../components/v40/calendar/V40CalendarViews.tsx'
 import { StaffingShiftSummary } from '../components/features/calendar/StaffingWorkspace.tsx'
 import type { Shift, ShiftRegistration } from '../lib/types/database.types.ts'
 
 const gridShift: Shift = {id:'grid-test',title:'Test shift',date:'2100-09-09',start_time:'08:00',end_time:'10:00',brand_id:'test-brand',platform_id:'test-platform',required_host_count:2,required_support_count:1,required_technical_count:0,status:'scheduled',created_at:'2100-09-01T00:00:00Z',updated_at:'2100-09-01T00:00:00Z'}
 
 test('compact Day agenda keeps 08:00 and earlier real shifts visible',()=>{
-  const render=(shift:Shift)=>renderToStaticMarkup(React.createElement(LanguageProvider,null,React.createElement(DayView,{currentDate:new Date(2100,8,9),shifts:[shift],brands:[],platforms:[],users:[],registrations:[]})))
+  const render=(shift:Shift)=>renderToStaticMarkup(React.createElement(LanguageProvider,null,React.createElement(V40DayView,{currentDate:new Date(2100,8,9),todayStr:'2100-09-09',shifts:[shift],allShifts:[shift],brands:[],platforms:[],registrations:[],currentUser:null,onPickDate:()=>{},onShiftClick:()=>{}})))
   const normal=render(gridShift)
   assert.match(normal,/08:00/)
   assert.doesNotMatch(normal,/top:-\d/)
@@ -76,7 +76,7 @@ test('staffing summary scopes canonical approved registrations and excludes pend
 })
 
 test('production wave entrypoints have no visual-QA imports or business fixture controllers',()=>{
-  const paths=['components/features/reports/ReportsContainer.tsx','components/features/reports/ReportsView.tsx','components/features/live/LiveOperationsConsole.tsx','components/features/live/LiveMonitoringDashboard.tsx','components/features/live/LiveSessionModal.tsx','components/features/analytics/DashboardAnalytics.tsx','components/features/calendar/CalendarView.tsx','components/features/shifts/ShiftList.tsx','components/features/shifts/ShiftFormDialog.tsx','components/features/staff/StaffList.tsx','components/features/calendar/StaffingWorkspace.tsx','components/features/registration/RegistrationReviewWorkspace.tsx','components/features/swaps/SwapRequestList.tsx','app/(dashboard)/notifications/page.tsx','components/features/calendar/ScheduleImportPanel.tsx','components/features/audit/AuditHistory.tsx','app/(dashboard)/settings/page.tsx','app/login/page.tsx','components/v40/dashboard/V40DashboardPage.tsx']
+  const paths=['components/features/reports/ReportsContainer.tsx','components/features/reports/ReportsView.tsx','components/features/live/LiveOperationsConsole.tsx','components/features/live/LiveMonitoringDashboard.tsx','components/features/live/LiveSessionModal.tsx','components/features/analytics/DashboardAnalytics.tsx','components/v40/calendar/V40CalendarWorkspace.tsx','components/features/shifts/ShiftList.tsx','components/features/shifts/ShiftFormDialog.tsx','components/features/staff/StaffList.tsx','components/features/calendar/StaffingWorkspace.tsx','components/features/registration/RegistrationReviewWorkspace.tsx','components/features/swaps/SwapRequestList.tsx','app/(dashboard)/notifications/page.tsx','components/v40/calendar/V40ScheduleImportTab.tsx','components/features/audit/AuditHistory.tsx','app/(dashboard)/settings/page.tsx','app/login/page.tsx','components/v40/dashboard/V40DashboardPage.tsx']
   for(const path of paths){const source=readFileSync(new URL('../'+path,import.meta.url),'utf8');assert.doesNotMatch(source,/from ['"][^'"]*(?:visual-qa|visual-fixtures)|qaState|__set[A-Z]|MOCK_CONFIRMED_REPORTS/,path)}
 })
 

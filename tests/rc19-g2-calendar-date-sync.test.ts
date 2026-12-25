@@ -219,8 +219,10 @@ test('RC19-G2-SYNC-05: Multi-month navigation retains custom filter while within
   assert.equal(isViewWithinDateRange('month', apr, multiMonthFilters.customFrom, multiMonthFilters.customTo), false)
 })
 
-test('RC19-G2-SYNC-06: CalendarView implementation contract conforms to sync, empty notice, and safety requirements', () => {
-  const source = readFileSync('components/features/calendar/CalendarView.tsx', 'utf8')
+test('RC19-G2-SYNC-06: useCalendarData & V40 calendar components conform to sync, empty notice, and safety requirements', () => {
+  const source = readFileSync('lib/calendar/useCalendarData.ts', 'utf8')
+  const toolbar = readFileSync('components/v40/calendar/V40CalendarToolbar.tsx', 'utf8')
+  const workspace = readFileSync('components/v40/calendar/V40CalendarWorkspace.tsx', 'utf8')
 
   // 1. Imports sync helpers
   assert.match(source, /import \{[^}]*isViewWithinDateRange[^}]*\} from '@\/lib\/utils\/calendarRange'/)
@@ -231,8 +233,8 @@ test('RC19-G2-SYNC-06: CalendarView implementation contract conforms to sync, em
   assert.match(source, /reconcileCalendarViewportDate\(view, parsedCurrentDate, filters, today\)/)
   assert.match(source, /listNavigate\(\{ calendar_date: dateReconciliation\.resolvedDateStr \}, true\)/)
 
-  // 3. applyFilters synchronizes calendar_date to targetDate
-  assert.match(source, /const targetDate = resolveDateFilterSyncTarget\(draftTime, draftFilters\.customFrom, today\)/)
+  // 3. applyDrawerFilters synchronizes calendar_date to targetDate
+  assert.match(source, /const targetDate = jumpDate \|\| resolveDateFilterSyncTarget\(draftTime, draftFilters\.customFrom, today\)/)
   assert.match(source, /\.\.\.\(targetDate \? \{ calendar_date: targetDate \} : \{\}\)/)
 
   // 4. navigate checks isViewWithinDateRange, clears time filter gracefully, and triggers toast
@@ -241,16 +243,16 @@ test('RC19-G2-SYNC-06: CalendarView implementation contract conforms to sync, em
 
   // 5. goToToday checks isViewWithinDateRange and jumps safely with toast
   assert.match(source, /const goToToday = \(\) =>/)
-  assert.match(source, /<Button variant="outline" onClick=\{goToToday\} className="h-9"[^>]*data-testid="calendar-today-btn">/)
+  assert.match(toolbar, /data-testid="calendar-today-btn"[\s\S]*?onClick=\{onToday\}/)
 
   // 6. ActiveFilterChips setFilters properly synchronizes value.time
-  assert.match(source, /calendar_filters: JSON\.stringify\(\{ \.\.\.value, time: value\.time \}\)/)
+  assert.match(source, /calendar_filters: JSON\.stringify\(value\)/)
 
   // 7. Filtered empty notice banner with differentiated reasons
-  assert.match(source, /data-testid="calendar-filtered-empty-notice"/)
-  assert.match(source, /data-empty-reason=\{shifts\.length > 0 \? 'filtered-empty' : 'range-mismatch'\}/)
-  assert.match(source, /data-testid="calendar-clear-filters-notice-btn"/)
-  assert.match(source, /onClick=\{clearFilters\}/)
+  assert.match(workspace, /data-testid="calendar-filtered-empty-notice"/)
+  assert.match(workspace, /data-empty-reason=\{shifts\.length > 0 \? 'filtered-empty' : 'range-mismatch'\}/)
+  assert.match(workspace, /data-testid="calendar-clear-filters-notice-btn"/)
+  assert.match(workspace, /onClick=\{clearFilters\}/)
 
   // 8. Bounded window and abort contract preserved
   assert.match(source, /readCalendarWindow\(filters, controller\.signal, first =>/)

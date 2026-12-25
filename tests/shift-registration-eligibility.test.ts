@@ -128,11 +128,10 @@ test('registration surfaces expose one permission-gated role dialog backed by ca
 
 test('calendar day, list and detail surfaces use the shared registration actions', () => {
   const root = resolve(process.cwd())
-  const day = readFileSync(resolve(root, 'components/features/calendar/DayView.tsx'), 'utf8')
-  const list = readFileSync(resolve(root, 'components/features/calendar/ListView.tsx'), 'utf8')
+  const views = readFileSync(resolve(root, 'components/v40/calendar/V40CalendarViews.tsx'), 'utf8')
   const detail = readFileSync(resolve(root, 'components/features/shifts/ShiftDetailModal.tsx'), 'utf8')
-  assert.match(day, /ShiftRegistrationActions/)
-  assert.match(list, /ShiftRegistrationActions/)
+  assert.match(views.slice(views.indexOf('export function V40DayView')), /ShiftRegistrationActions/)
+  assert.match(views.slice(views.indexOf('export function V40ListViews')), /ShiftRegistrationActions/)
   assert.match(detail, /ShiftRegistrationActions/)
 })
 
@@ -159,8 +158,8 @@ test('all shared registration entry points carry the exact persisted segment and
   assert.match(actions,/!segmentReadReady/)
   assert.match(actions,/snapshot.segments.length > 0/)
   assert.match(actions,/onRegister\(selectedRole, state.segment\?\.id\)/)
-  for (const path of ['components/features/calendar/DayView.tsx','components/features/calendar/ListView.tsx','components/features/calendar/ShiftRegistrationBoard.tsx']) assert.match(read(path),/onRegister\(shift.id, role, segmentId\)/)
-  for (const path of ['components/features/calendar/CalendarView.tsx','components/features/calendar/ShiftRegistrationBoard.tsx','components/features/shifts/ShiftDetailModal.tsx']) assert.match(read(path),/shiftRegistrationService.registerForSegment\(segmentId, currentUser.id, role\)/)
+  for (const path of ['components/v40/calendar/V40CalendarViews.tsx','components/features/calendar/ShiftRegistrationBoard.tsx']) assert.match(read(path),/onRegister\((?:shift|s)\.id, role, segmentId\)/)
+  for (const path of ['lib/calendar/useCalendarData.ts','components/features/calendar/ShiftRegistrationBoard.tsx','components/features/shifts/ShiftDetailModal.tsx']) assert.match(read(path),/shiftRegistrationService.registerForSegment\(segmentId, currentUser.id, role\)/)
 })
 
 

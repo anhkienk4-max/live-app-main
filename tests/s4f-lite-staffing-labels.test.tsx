@@ -4,8 +4,8 @@ import test from 'node:test'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { ListView } from '../components/features/calendar/ListView.tsx'
-import { resolveDaySessionRoleNames } from '../components/features/calendar/DaySessionsDialog.tsx'
+import { V40ListViews } from '../components/v40/calendar/V40CalendarViews.tsx'
+import { resolveDaySessionRoleNames } from '../lib/calendar/v40CalendarUtils.ts'
 import {
   ShiftImportedStaffingLabels,
   ShiftStaffingLabelsEditor,
@@ -146,7 +146,7 @@ test('Calendar list renders imported names without staff IDs', () => {
   const markup = renderToStaticMarkup(createElement(
     LanguageProvider,
     { defaultLanguage: 'en' },
-    createElement(ListView, {
+    createElement(V40ListViews, {
       shifts: [shift],
       brands: [{ id: 'brand-1', name: 'Mars Wrigley', created_at: '', updated_at: '' }],
       platforms: [{ id: 'platform-1', name: 'Shopee Live', created_at: '', updated_at: '' }],
@@ -176,7 +176,7 @@ test('Calendar prefers a real assignment while Shift Detail preserves imported l
   const calendarMarkup = renderToStaticMarkup(createElement(
     LanguageProvider,
     null,
-    createElement(ListView, {
+    createElement(V40ListViews, {
       shifts: [assignedShift],
       brands: [{ id: 'brand-1', name: 'Mars Wrigley', created_at: '', updated_at: '' }],
       platforms: [{ id: 'platform-1', name: 'Shopee Live', created_at: '', updated_at: '' }],

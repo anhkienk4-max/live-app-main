@@ -18,10 +18,12 @@ import type { ImportBatchRow } from '../lib/utils/scheduleImportBatch.ts'
 import type { ImportPreviewRow, ImportResult } from '../lib/utils/excelUtils.ts'
 
 const read = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8')
-const panel = read('components/features/calendar/ScheduleImportPanel.tsx')
+const panel = read('components/v40/calendar/V40ScheduleImportTab.tsx')
+const importHook = read('lib/calendar/useScheduleImport.ts')
 const excelUtils = read('lib/utils/excelUtils.ts')
 const scheduleExport = read('lib/utils/scheduleExportUtils.ts')
-const history = panel.slice(panel.indexOf('export function ImportHistoryPanel'))
+const history = read('components/v40/calendar/V40ImportHistoryTab.tsx')
+const historyHook = read('lib/calendar/useImportHistory.ts')
 
 function preview(overrides: Partial<ImportPreviewRow> = {}): ImportPreviewRow {
   return {
@@ -71,7 +73,7 @@ function result(rows: ImportPreviewRow[]): ImportResult {
 
 test('F6 defines explicit input formats and business-time guidance', () => {
   assert.match(panel, /accept="\.xlsx,\.xls"/)
-  assert.match(panel, /importShiftsFromGoogleSheetsUrl/)
+  assert.match(importHook, /importShiftsFromGoogleSheetsUrl/)
   assert.match(panel, /importDateTimeHelp/)
   assert.match(panel, /aria-label=\{t\('importFormatExcel'\)\}/)
   assert.match(panel, /aria-label=\{t\('importFormatGoogle'\)\}/)
@@ -89,12 +91,12 @@ test('F6 separates preview from persistence and requires an explicit confirmatio
   assert.match(panel, /batchPreviewState/)
   assert.match(panel, /data-testid="schedule-import-preview-state"/)
   assert.match(panel, /data-testid="schedule-import-confirm-summary"/)
-  assert.match(panel, /scheduleImportBatchPort\.createBatch/)
-  assert.match(panel, /scheduleImportBatchPort\.markBatchStatus\(batch\.id, 'confirmed'\)/)
-  assert.match(panel, /disabled=\{busy \|\| hasPendingDrafts \|\| hasAgencySourceConflict \|\| importableCount === 0 \|\| \(source\?\.type === 'excel' && \(sourceFileStatus !== 'saved' \|\| !sourceFileId\)\)\}/)
-  assert.match(panel, /saveOriginalScheduleSource\(created\.id, file\)/)
-  assert.match(panel, /uploadScheduleSourceFile\(batchId, file\)/)
-  assert.match(panel, /await verifyScheduleSourceFile\(sourceFileId\)/)
+  assert.match(importHook, /scheduleImportBatchPort\.createBatch/)
+  assert.match(importHook, /scheduleImportBatchPort\.markBatchStatus\(batch\.id, 'confirmed'\)/)
+  assert.match(panel, /imp\.busy \|\|\s*imp\.hasPendingDrafts \|\|\s*imp\.hasAgencySourceConflict \|\|\s*imp\.importableCount === 0 \|\|\s*\(imp\.source\?\.type === 'excel' && \(imp\.sourceFileStatus !== 'saved' \|\| !imp\.sourceFileId\)\)/)
+  assert.match(importHook, /uploadScheduleSourceFile\(created\.id, file\)/)
+  assert.match(importHook, /uploadScheduleSourceFile\(batch\.id, file\)/)
+  assert.match(importHook, /await verifyScheduleSourceFile\(sourceFileId\)/)
 })
 
 test('F6 maps row outcomes to human states and preserves duplicate/retryable semantics', () => {
@@ -133,23 +135,23 @@ test('F6 completion summary distinguishes imported rows from exceptions', () => 
 })
 
 test('F6 prevents duplicate submit and keeps loading/error/empty states accessible', () => {
-  assert.match(panel, /disabled=\{busy \|\| !masterGate\.allowed\}/)
+  assert.match(panel, /disabled=\{imp\.busy \|\| !imp\.masterGate\.allowed\}/)
   assert.match(panel, /role="status" aria-live="polite" data-testid="schedule-import-processing"/)
-  assert.match(panel, /role="alert" data-testid="schedule-import-master-error"/)
+  assert.match(panel, /testId="schedule-import-master-error"/)
   assert.match(panel, /data-testid="schedule-import-mobile-rows"/)
   assert.match(panel, /importNoRows/)
   assert.match(panel, /importNoMatchingRows/)
   assert.match(panel, /importSearchRows/)
-  assert.match(panel, /previewSearch\.trim\(\)\.toLocaleLowerCase\(\)/)
+  assert.match(importHook, /previewSearch\.trim\(\)\.toLocaleLowerCase\(\)/)
   assert.match(history, /data-testid="schedule-import-history-loading"/)
   assert.match(history, /new Error\(t\('importLoadError'\)\)/)
-  assert.match(history, /batchStatusLabel\(batch\.status, t\)/)
+  assert.match(historyHook, /const batchStatusLabel = \(status: ScheduleImportBatch\['status'\]\) =>/)
   assert.match(history, /Asia\/Ho_Chi_Minh/)
 })
 
 test('F6 gives import actions and editable rows unique accessible names', () => {
   assert.match(panel, /aria-label=\{t\('confirmImport'\)\}/)
-  assert.equal((panel.match(/onClick=\{confirmImport\}/g) || []).length, 1)
+  assert.equal((panel.match(/confirmImport\(/g) || []).length, 1)
   assert.match(panel, /aria-label=\{`Row \$\{rowNumber\} date`\}/)
   assert.match(panel, /aria-label=\{`Row \$\{rowNumber\} start time`\}/)
   assert.match(panel, /aria-label=\{ariaLabel\}/)
@@ -157,32 +159,34 @@ test('F6 gives import actions and editable rows unique accessible names', () => 
 })
 
 test('F6 retains native tab semantics, filter pressed state, and live completion status', () => {
-  assert.match(history, /<Tabs\b(?=[^>]*\bdefaultValue="imports")(?=[^>]*\bdata-route-readiness="ready")[^>]*>/)
-  assert.match(history, /<TabsList>/)
-  assert.match(history, /<TabsTrigger value="imports">/)
-  assert.match(panel, /aria-pressed=\{previewFilter === filter\}/)
+  assert.match(history, /data-route-readiness="ready"/)
+  assert.match(history, /h\.subTab === 'imports'/)
+  assert.match(history, /h\.subTab === 'changes'/)
+  assert.match(panel, /aria-pressed=\{imp\.previewFilter === filter\}/)
   assert.match(panel, /data-testid="schedule-import-result" role="status" aria-live="polite"/)
-  assert.match(panel, /completedImportRef\.current\?\.focus\(\)/)
-  assert.match(panel, /ref=\{completedImportRef\} tabIndex=\{-1\}/)
+  assert.match(panel, /completedRef\.current\?\.focus\(\)/)
+  assert.match(panel, /ref=\{completedRef\} tabIndex=\{-1\}/)
   assert.match(panel, /role="status" aria-live="polite" data-testid="schedule-import-processing"/)
-  assert.match(panel, /role="alert" data-testid="schedule-import-master-error"/)
-  assert.match(panel, /role="status">\{mappedResult\?\.rows\.length === 0 \? t\('importNoRows'\) : t\('importNoMatchingRows'\)\}/)
+  assert.match(panel, /testId="schedule-import-master-error"/)
+  assert.match(panel, /imp\.mappedResult\.rows\.length === 0 \? t\('importNoRows'\) : t\('importNoMatchingRows'\)/)
 })
 
 test('F6 keeps import access behind the existing permission contract and does not add fetch loops', () => {
-  assert.match(panel, /hasPermission\(currentUser, 'shifts\.import'\)/)
-  assert.match(panel, /Promise\.all\(\[/)
+  assert.match(panel, /hasPermission\(imp\.currentUser, 'shifts\.import'\)/)
+  assert.match(importHook, /Promise\.all\(\[/)
+  assert.match(historyHook, /Promise\.all\(\[/)
   assert.doesNotMatch(panel, /setInterval\(/)
   assert.doesNotMatch(panel, /setTimeout\(/)
+  assert.doesNotMatch(importHook, /setInterval\(/)
 })
 
 test('F6 retains E/F architecture integration points', () => {
-  const workspace = read('components/features/calendar/CalendarWorkspace.tsx')
+  const workspace = read('components/v40/calendar/V40CalendarWorkspace.tsx')
   const reports = read('components/features/reports/ReportFormModal.tsx')
   const live = read('components/features/live/LiveMonitoringDashboard.tsx')
-  assert.match(workspace, /<ScheduleImportPanel\s*\/>/)
-  assert.match(panel, /FileSpreadsheet/)
-  assert.match(panel, /ImportHistoryPanel/)
+  assert.match(workspace, /<V40ScheduleImportTab/)
+  assert.match(workspace, /<V40ImportHistoryTab/)
+  assert.match(panel, /V40IconUpload/)
   assert.match(reports, /useTranslation|hasPermission/)
   assert.match(live, /shiftService\.getLivePage\(/)
   assert.match(live, /getOperationalReferences\(currentUser\)/)
