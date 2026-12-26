@@ -1,0 +1,57 @@
+{
+  "caseId": "13-attendance-1440",
+  "moduleId": "13-attendance",
+  "contractId": "V40-MOD-13",
+  "route": "/calendar?tab=attendance",
+  "viewport": "1440",
+  "width": 1440,
+  "height": 900,
+  "baselineStable": true,
+  "stabilityDiffPixels": 0,
+  "validTarget": true,
+  "domTruncated": false,
+  "htmlTotalNodes": 577,
+  "reactTotalNodes": 650,
+  "status": "DIFF",
+  "pixelComparison": {
+    "status": "PIXEL_DIFF",
+    "width": 1440,
+    "height": 900,
+    "totalPixels": 1296000,
+    "diffPixels": 413203,
+    "diffPct": 31.8829,
+    "tolerantDiffPixels": 359240,
+    "tolerantDiffPct": 27.7191,
+    "maxChannelDelta": 251,
+    "diffBoundingBox": {
+      "x": 9,
+      "y": 3,
+      "width": 1409,
+      "height": 897
+    }
+  },
+  "imageHashes": {
+    "htmlPngSha256": "38a1fbffe37d38e9777bb99c8913f4aeeb8922d578236609a2c575494718d61f",
+    "reactPngSha256": "f8d0db1efd61383ececf40a7ed6a3d2809f3c373ed9a02e7cfeffc9799b95d6d",
+    "diffPngSha256": "bbcb96d430a34b1ce5fb6109071041400de4447d1f179add9f42a33185009277"
+  },
+  "domDiffCount": 5,
+  "semanticSubtreeDiffCount": 62,
+  "firstDivergentAncestor": {
+    "path": "body > aside[0]",
+    "type": "TAG_MISMATCH",
+    "expected": "aside",
+    "actual": "div",
+    "htmlId": "rail",
+    "reactId": null,
+    "htmlClass": "rail",
+    "reactClass": ""
+  },
+  "styleDiffCount": 5,
+  "htmlOverflowPx": 0,
+  "reactOverflowPx": 0,
+  "consoleErrorsCount": 0,
+  "pageErrorsCount": 0,
+  "consoleErrors": [],
+  "pageErrors": []
+}

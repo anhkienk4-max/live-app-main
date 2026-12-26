@@ -1,0 +1,94 @@
+{
+  "generatedAt": "2026-12-26T15:15:15.455Z",
+  "buildId": "LPJEfkVo8dOaIQM3ITvCF",
+  "playwrightSuites": [
+    "tests/v40-frontend/v40-network-isolation.spec.ts",
+    "tests/v40-frontend/v40-e2e-journeys.spec.ts",
+    "tests/v40-frontend/v40-recurring-ui.spec.ts",
+    "tests/v40-frontend/v40-full-interaction-parity.spec.ts"
+  ],
+  "extraMod00Scenarios": [
+    {
+      "id": "mod00-role-admin",
+      "category": "MOD-00 Role",
+      "target": "Admin",
+      "status": "PASS",
+      "details": {
+        "navCount": 30
+      }
+    },
+    {
+      "id": "mod00-role-leader",
+      "category": "MOD-00 Role",
+      "target": "Leader",
+      "status": "PASS",
+      "details": {
+        "navCount": 29
+      }
+    },
+    {
+      "id": "mod00-role-member",
+      "category": "MOD-00 Role",
+      "target": "Member",
+      "status": "PASS",
+      "details": {
+        "navCount": 26
+      }
+    },
+    {
+      "id": "mod00-locale-toggle",
+      "category": "MOD-00 Locale",
+      "status": "PASS",
+      "details": {
+        "enHeading": "Operations Overview",
+        "viHeading": "Tổng quan vận hành"
+      }
+    },
+    {
+      "id": "mod00-density-compact",
+      "category": "MOD-00 Density",
+      "status": "PASS",
+      "details": {
+        "bodyAttr": "small",
+        "expected": "small"
+      }
+    },
+    {
+      "id": "mod00-density-comfortable",
+      "category": "MOD-00 Density",
+      "status": "PASS",
+      "details": {
+        "bodyAttr": "large",
+        "expected": "large"
+      }
+    },
+    {
+      "id": "mod00-density-standard",
+      "category": "MOD-00 Density",
+      "status": "PASS",
+      "details": {
+        "bodyAttr": "normal",
+        "expected": "normal"
+      }
+    },
+    {
+      "id": "mod00-command-palette",
+      "category": "MOD-00 Modal",
+      "status": "PASS"
+    },
+    {
+      "id": "mod04-create-shift-dialog",
+      "category": "Modal State",
+      "status": "PASS"
+    },
+    {
+      "id": "runtime-page-errors",
+      "category": "Runtime Integrity",
+      "status": "PASS",
+      "details": {
+        "errors": []
+      }
+    }
+  ],
+  "allPassed": true
+}

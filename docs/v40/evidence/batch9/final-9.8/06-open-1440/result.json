@@ -1,0 +1,57 @@
+{
+  "caseId": "06-open-1440",
+  "moduleId": "06-open",
+  "contractId": "V40-MOD-06",
+  "route": "/calendar?tab=open",
+  "viewport": "1440",
+  "width": 1440,
+  "height": 900,
+  "baselineStable": true,
+  "stabilityDiffPixels": 0,
+  "validTarget": true,
+  "domTruncated": false,
+  "htmlTotalNodes": 929,
+  "reactTotalNodes": 651,
+  "status": "DIFF",
+  "pixelComparison": {
+    "status": "PIXEL_DIFF",
+    "width": 1440,
+    "height": 900,
+    "totalPixels": 1296000,
+    "diffPixels": 289723,
+    "diffPct": 22.3552,
+    "tolerantDiffPixels": 264290,
+    "tolerantDiffPct": 20.3927,
+    "maxChannelDelta": 253,
+    "diffBoundingBox": {
+      "x": 9,
+      "y": 3,
+      "width": 1409,
+      "height": 897
+    }
+  },
+  "imageHashes": {
+    "htmlPngSha256": "fc48da90733e68547ace864f67392bf15108396812711231cbf648905c38bd37",
+    "reactPngSha256": "f3be76b001f891b1880def3c3db71e219e739aafa2a5a29e0f43902989e8348c",
+    "diffPngSha256": "2cb3912e09ee314bb3d41e5b4a5762b5fead3805d5708f5ffe9d520d7bad6331"
+  },
+  "domDiffCount": 5,
+  "semanticSubtreeDiffCount": 95,
+  "firstDivergentAncestor": {
+    "path": "body > aside[0]",
+    "type": "TAG_MISMATCH",
+    "expected": "aside",
+    "actual": "div",
+    "htmlId": "rail",
+    "reactId": null,
+    "htmlClass": "rail",
+    "reactClass": ""
+  },
+  "styleDiffCount": 6,
+  "htmlOverflowPx": 0,
+  "reactOverflowPx": 0,
+  "consoleErrorsCount": 0,
+  "pageErrorsCount": 0,
+  "consoleErrors": [],
+  "pageErrors": []
+}

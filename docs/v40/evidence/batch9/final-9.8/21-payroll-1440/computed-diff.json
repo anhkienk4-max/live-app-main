@@ -1,0 +1,2817 @@
+{
+  "caseId": "21-payroll-1440",
+  "htmlHeading": "Bảng lương",
+  "reactHeading": "Bảng lương",
+  "htmlOverflowPx": 0,
+  "reactOverflowPx": 0,
+  "htmlTotalNodes": 457,
+  "reactTotalNodes": 364,
+  "domTruncated": false,
+  "domDiff": {
+    "firstDivergentAncestor": {
+      "path": "body > aside[0]",
+      "type": "TAG_MISMATCH",
+      "expected": "aside",
+      "actual": "div",
+      "htmlId": "rail",
+      "reactId": null,
+      "htmlClass": "rail",
+      "reactClass": ""
+    },
+    "diffCount": 5,
+    "diffs": [
+      {
+        "path": "body > aside[0]",
+        "type": "TAG_MISMATCH",
+        "expected": "aside",
+        "actual": "div",
+        "htmlId": "rail",
+        "reactId": null,
+        "htmlClass": "rail",
+        "reactClass": ""
+      },
+      {
+        "path": "body > div[1]",
+        "type": "TAG_MISMATCH",
+        "expected": "div",
+        "actual": "aside",
+        "htmlId": null,
+        "reactId": "rail",
+        "htmlClass": "shell",
+        "reactClass": "rail"
+      },
+      {
+        "path": "body > dialog[2]",
+        "type": "TAG_MISMATCH",
+        "expected": "dialog",
+        "actual": "div",
+        "htmlId": "dialog",
+        "reactId": null,
+        "htmlClass": "",
+        "reactClass": "shell"
+      },
+      {
+        "path": "body > div[3]",
+        "type": "TAG_MISMATCH",
+        "expected": "div",
+        "actual": "dialog",
+        "htmlId": "toast",
+        "reactId": "dialog",
+        "htmlClass": "toast",
+        "reactClass": ""
+      },
+      {
+        "path": "body > iframe[4]",
+        "type": "TAG_MISMATCH",
+        "expected": "iframe",
+        "actual": "div",
+        "htmlId": null,
+        "reactId": "toast",
+        "htmlClass": "",
+        "reactClass": "toast"
+      }
+    ]
+  },
+  "semanticSubtreeDiffs": {
+    "totalDiffs": 125,
+    "regions": {
+      "rail": {
+        "htmlPresent": true,
+        "reactPresent": true,
+        "diffCount": 30,
+        "firstDivergentNode": {
+          "path": "rail > nav[1] > div[0] > button[0]",
+          "type": "TAG_MISMATCH",
+          "expected": "button",
+          "actual": "a",
+          "htmlId": null,
+          "reactId": null,
+          "htmlClass": "nav-item",
+          "reactClass": "nav-item"
+        },
+        "diffs": [
+          {
+            "path": "rail > nav[1] > div[0] > button[0]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[0] > button[1]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[0] > button[2]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[1] > button[1]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[1] > button[2]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[1] > button[3]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[1] > button[4]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[1] > button[5]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[1] > button[6]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[1] > button[7]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[1] > button[8]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[1] > button[9]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[1] > button[10]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[2] > button[1]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[2] > button[2]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[2] > button[3]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[2] > button[4]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[2] > button[5]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[2] > button[6]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[3] > button[1]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[3] > button[2]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item active",
+            "reactClass": "nav-item active"
+          },
+          {
+            "path": "rail > nav[1] > div[3] > button[3]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[4] > button[1]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[4] > button[2]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[4] > button[3]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[4] > button[4]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[4] > button[5]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[4] > button[6]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[4] > button[7]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          },
+          {
+            "path": "rail > nav[1] > div[4] > button[8]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "a",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "nav-item",
+            "reactClass": "nav-item"
+          }
+        ]
+      },
+      "shell": {
+        "htmlPresent": true,
+        "reactPresent": true,
+        "diffCount": 36,
+        "firstDivergentNode": {
+          "path": "shell > header[0] > div[0] > div[3]",
+          "type": "CHILD_COUNT_MISMATCH",
+          "expectedCount": 1,
+          "actualCount": 2,
+          "htmlChildTags": [
+            "b"
+          ],
+          "reactChildTags": [
+            "span",
+            "b"
+          ]
+        },
+        "diffs": [
+          {
+            "path": "shell > header[0] > div[0] > div[3]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 1,
+            "actualCount": 2,
+            "htmlChildTags": [
+              "b"
+            ],
+            "reactChildTags": [
+              "span",
+              "b"
+            ]
+          },
+          {
+            "path": "shell > header[0] > div[0] > div[3] > b[0]",
+            "type": "TAG_MISMATCH",
+            "expected": "b",
+            "actual": "span",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "",
+            "reactClass": ""
+          },
+          {
+            "path": "shell > main[1] > div[0]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 2,
+            "actualCount": 1,
+            "htmlChildTags": [
+              "div",
+              "div#heading-actions.row"
+            ],
+            "reactChildTags": [
+              "div.heading"
+            ]
+          },
+          {
+            "path": "shell > main[1] > div[0] > div[0] > h1[0]",
+            "type": "TAG_MISMATCH",
+            "expected": "h1",
+            "actual": "div",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "",
+            "reactClass": ""
+          },
+          {
+            "path": "shell > main[1] > div[0] > div[0] > p[1]",
+            "type": "TAG_MISMATCH",
+            "expected": "p",
+            "actual": "div",
+            "htmlId": "subtitle",
+            "reactId": "heading-actions",
+            "htmlClass": "",
+            "reactClass": "row wrap inline"
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 9,
+            "actualCount": 5,
+            "htmlChildTags": [
+              "div.zhead",
+              "section.p27banner",
+              "div.p27tools",
+              "div.p27tabs",
+              "div.p27stamp",
+              "div.p27kpis",
+              "section.zp",
+              "div.p27charts",
+              "section.zp"
+            ],
+            "reactChildTags": [
+              "div.zhead",
+              "div.p27tabs",
+              "div.row",
+              "div.p27kpis",
+              "section.panel"
+            ]
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[0] > div[2]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 6,
+            "actualCount": 3,
+            "htmlChildTags": [
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "a.zb"
+            ],
+            "reactChildTags": [
+              "button.zb",
+              "button.zb",
+              "button.zb"
+            ]
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[0] > div[2] > button[0]",
+            "type": "TEXT_MISMATCH",
+            "tag": "button",
+            "expected": "Đối soát lương",
+            "actual": "Phiếu lương cá nhân"
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[0] > div[2] > button[1]",
+            "type": "MISSING_CLASSES",
+            "missingClasses": [
+              "pri"
+            ],
+            "expectedClasses": [
+              "zb",
+              "pri"
+            ],
+            "actualClasses": [
+              "zb"
+            ]
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[0] > div[2] > button[1]",
+            "type": "TEXT_MISMATCH",
+            "tag": "button",
+            "expected": "Bảng tính tự động",
+            "actual": "Xuất Excel"
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[0] > div[2] > button[1]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 0,
+            "actualCount": 1,
+            "htmlChildTags": [],
+            "reactChildTags": [
+              "svg"
+            ]
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[0] > div[2] > button[2]",
+            "type": "TEXT_MISMATCH",
+            "tag": "button",
+            "expected": "＋ Tạo kỳ",
+            "actual": "Khóa sổ kỳ lương"
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[0] > div[2] > button[2]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 0,
+            "actualCount": 1,
+            "htmlChildTags": [],
+            "reactChildTags": [
+              "svg"
+            ]
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > section[1]",
+            "type": "TAG_MISMATCH",
+            "expected": "section",
+            "actual": "div",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "p27banner",
+            "reactClass": "p27tabs"
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[2]",
+            "type": "MISSING_CLASSES",
+            "missingClasses": [
+              "p27tools"
+            ],
+            "expectedClasses": [
+              "p27tools"
+            ],
+            "actualClasses": [
+              "row",
+              "wrap",
+              "inline"
+            ]
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[2]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 1,
+            "actualCount": 2,
+            "htmlChildTags": [
+              "div.zl"
+            ],
+            "reactChildTags": [
+              "div.row",
+              "input.control"
+            ]
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[2] > div[0]",
+            "type": "MISSING_CLASSES",
+            "missingClasses": [
+              "zl"
+            ],
+            "expectedClasses": [
+              "zl"
+            ],
+            "actualClasses": [
+              "row",
+              "wrap",
+              "inline"
+            ]
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[2] > div[0]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 9,
+            "actualCount": 2,
+            "htmlChildTags": [
+              "select",
+              "select",
+              "input",
+              "input",
+              "span",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb"
+            ],
+            "reactChildTags": [
+              "select.control",
+              "span.tag"
+            ]
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[2] > div[0] > select[0]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 1,
+            "actualCount": 2,
+            "htmlChildTags": [
+              "option"
+            ],
+            "reactChildTags": [
+              "option",
+              "option"
+            ]
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[2] > div[0] > select[1]",
+            "type": "TAG_MISMATCH",
+            "expected": "select",
+            "actual": "span",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "",
+            "reactClass": "tag amber"
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[3]",
+            "type": "MISSING_CLASSES",
+            "missingClasses": [
+              "p27tabs"
+            ],
+            "expectedClasses": [
+              "p27tabs"
+            ],
+            "actualClasses": [
+              "p27kpis"
+            ]
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[3]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 1,
+            "actualCount": 3,
+            "htmlChildTags": [
+              "div.ztabs"
+            ],
+            "reactChildTags": [
+              "div.zk",
+              "div.zk",
+              "div.zk"
+            ]
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[3] > div[0]",
+            "type": "MISSING_CLASSES",
+            "missingClasses": [
+              "ztabs"
+            ],
+            "expectedClasses": [
+              "ztabs"
+            ],
+            "actualClasses": [
+              "zk"
+            ]
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[3] > div[0]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 10,
+            "actualCount": 3,
+            "htmlChildTags": [
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb"
+            ],
+            "reactChildTags": [
+              "span",
+              "strong",
+              "small"
+            ]
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[3] > div[0] > button[0]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "span",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "zb on",
+            "reactClass": ""
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[3] > div[0] > button[1]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "strong",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "zb",
+            "reactClass": ""
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[3] > div[0] > button[2]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "small",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "zb",
+            "reactClass": ""
+          },
+          {
+            "path": "shell > main[1] > div[2] > div[0] > div[0] > div[4]",
+            "type": "TAG_MISMATCH",
+            "expected": "div",
+            "actual": "section",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "p27stamp",
+            "reactClass": "panel card14"
+          },
+          {
+            "path": "shell > nav[2] > button[0]",
+            "type": "TEXT_MISMATCH",
+            "tag": "button",
+            "expected": "Hiệu suất",
+            "actual": "Tổng quan"
+          },
+          {
+            "path": "shell > nav[2] > button[0] > svg[0]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 1,
+            "actualCount": 2,
+            "htmlChildTags": [
+              "path"
+            ],
+            "reactChildTags": [
+              "path",
+              "path"
+            ]
+          }
+        ]
+      },
+      "top": {
+        "htmlPresent": true,
+        "reactPresent": true,
+        "diffCount": 2,
+        "firstDivergentNode": {
+          "path": "top > div[0] > div[3]",
+          "type": "CHILD_COUNT_MISMATCH",
+          "expectedCount": 1,
+          "actualCount": 2,
+          "htmlChildTags": [
+            "b"
+          ],
+          "reactChildTags": [
+            "span",
+            "b"
+          ]
+        },
+        "diffs": [
+          {
+            "path": "top > div[0] > div[3]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 1,
+            "actualCount": 2,
+            "htmlChildTags": [
+              "b"
+            ],
+            "reactChildTags": [
+              "span",
+              "b"
+            ]
+          },
+          {
+            "path": "top > div[0] > div[3] > b[0]",
+            "type": "TAG_MISMATCH",
+            "expected": "b",
+            "actual": "span",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "",
+            "reactClass": ""
+          }
+        ]
+      },
+      "main": {
+        "htmlPresent": true,
+        "reactPresent": true,
+        "diffCount": 26,
+        "firstDivergentNode": {
+          "path": "main > div[0]",
+          "type": "CHILD_COUNT_MISMATCH",
+          "expectedCount": 2,
+          "actualCount": 1,
+          "htmlChildTags": [
+            "div",
+            "div#heading-actions.row"
+          ],
+          "reactChildTags": [
+            "div.heading"
+          ]
+        },
+        "diffs": [
+          {
+            "path": "main > div[0]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 2,
+            "actualCount": 1,
+            "htmlChildTags": [
+              "div",
+              "div#heading-actions.row"
+            ],
+            "reactChildTags": [
+              "div.heading"
+            ]
+          },
+          {
+            "path": "main > div[0] > div[0] > h1[0]",
+            "type": "TAG_MISMATCH",
+            "expected": "h1",
+            "actual": "div",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "",
+            "reactClass": ""
+          },
+          {
+            "path": "main > div[0] > div[0] > p[1]",
+            "type": "TAG_MISMATCH",
+            "expected": "p",
+            "actual": "div",
+            "htmlId": "subtitle",
+            "reactId": "heading-actions",
+            "htmlClass": "",
+            "reactClass": "row wrap inline"
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 9,
+            "actualCount": 5,
+            "htmlChildTags": [
+              "div.zhead",
+              "section.p27banner",
+              "div.p27tools",
+              "div.p27tabs",
+              "div.p27stamp",
+              "div.p27kpis",
+              "section.zp",
+              "div.p27charts",
+              "section.zp"
+            ],
+            "reactChildTags": [
+              "div.zhead",
+              "div.p27tabs",
+              "div.row",
+              "div.p27kpis",
+              "section.panel"
+            ]
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[0] > div[2]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 6,
+            "actualCount": 3,
+            "htmlChildTags": [
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "a.zb"
+            ],
+            "reactChildTags": [
+              "button.zb",
+              "button.zb",
+              "button.zb"
+            ]
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[0] > div[2] > button[0]",
+            "type": "TEXT_MISMATCH",
+            "tag": "button",
+            "expected": "Đối soát lương",
+            "actual": "Phiếu lương cá nhân"
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[0] > div[2] > button[1]",
+            "type": "MISSING_CLASSES",
+            "missingClasses": [
+              "pri"
+            ],
+            "expectedClasses": [
+              "zb",
+              "pri"
+            ],
+            "actualClasses": [
+              "zb"
+            ]
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[0] > div[2] > button[1]",
+            "type": "TEXT_MISMATCH",
+            "tag": "button",
+            "expected": "Bảng tính tự động",
+            "actual": "Xuất Excel"
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[0] > div[2] > button[1]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 0,
+            "actualCount": 1,
+            "htmlChildTags": [],
+            "reactChildTags": [
+              "svg"
+            ]
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[0] > div[2] > button[2]",
+            "type": "TEXT_MISMATCH",
+            "tag": "button",
+            "expected": "＋ Tạo kỳ",
+            "actual": "Khóa sổ kỳ lương"
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[0] > div[2] > button[2]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 0,
+            "actualCount": 1,
+            "htmlChildTags": [],
+            "reactChildTags": [
+              "svg"
+            ]
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > section[1]",
+            "type": "TAG_MISMATCH",
+            "expected": "section",
+            "actual": "div",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "p27banner",
+            "reactClass": "p27tabs"
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[2]",
+            "type": "MISSING_CLASSES",
+            "missingClasses": [
+              "p27tools"
+            ],
+            "expectedClasses": [
+              "p27tools"
+            ],
+            "actualClasses": [
+              "row",
+              "wrap",
+              "inline"
+            ]
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[2]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 1,
+            "actualCount": 2,
+            "htmlChildTags": [
+              "div.zl"
+            ],
+            "reactChildTags": [
+              "div.row",
+              "input.control"
+            ]
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[2] > div[0]",
+            "type": "MISSING_CLASSES",
+            "missingClasses": [
+              "zl"
+            ],
+            "expectedClasses": [
+              "zl"
+            ],
+            "actualClasses": [
+              "row",
+              "wrap",
+              "inline"
+            ]
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[2] > div[0]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 9,
+            "actualCount": 2,
+            "htmlChildTags": [
+              "select",
+              "select",
+              "input",
+              "input",
+              "span",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb"
+            ],
+            "reactChildTags": [
+              "select.control",
+              "span.tag"
+            ]
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[2] > div[0] > select[0]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 1,
+            "actualCount": 2,
+            "htmlChildTags": [
+              "option"
+            ],
+            "reactChildTags": [
+              "option",
+              "option"
+            ]
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[2] > div[0] > select[1]",
+            "type": "TAG_MISMATCH",
+            "expected": "select",
+            "actual": "span",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "",
+            "reactClass": "tag amber"
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[3]",
+            "type": "MISSING_CLASSES",
+            "missingClasses": [
+              "p27tabs"
+            ],
+            "expectedClasses": [
+              "p27tabs"
+            ],
+            "actualClasses": [
+              "p27kpis"
+            ]
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[3]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 1,
+            "actualCount": 3,
+            "htmlChildTags": [
+              "div.ztabs"
+            ],
+            "reactChildTags": [
+              "div.zk",
+              "div.zk",
+              "div.zk"
+            ]
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[3] > div[0]",
+            "type": "MISSING_CLASSES",
+            "missingClasses": [
+              "ztabs"
+            ],
+            "expectedClasses": [
+              "ztabs"
+            ],
+            "actualClasses": [
+              "zk"
+            ]
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[3] > div[0]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 10,
+            "actualCount": 3,
+            "htmlChildTags": [
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb"
+            ],
+            "reactChildTags": [
+              "span",
+              "strong",
+              "small"
+            ]
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[3] > div[0] > button[0]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "span",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "zb on",
+            "reactClass": ""
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[3] > div[0] > button[1]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "strong",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "zb",
+            "reactClass": ""
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[3] > div[0] > button[2]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "small",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "zb",
+            "reactClass": ""
+          },
+          {
+            "path": "main > div[2] > div[0] > div[0] > div[4]",
+            "type": "TAG_MISMATCH",
+            "expected": "div",
+            "actual": "section",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "p27stamp",
+            "reactClass": "panel card14"
+          }
+        ]
+      },
+      "tabs": {
+        "htmlPresent": true,
+        "reactPresent": true,
+        "diffCount": 0,
+        "firstDivergentNode": null,
+        "diffs": []
+      },
+      "content": {
+        "htmlPresent": true,
+        "reactPresent": true,
+        "diffCount": 23,
+        "firstDivergentNode": {
+          "path": "content > div[0] > div[0]",
+          "type": "CHILD_COUNT_MISMATCH",
+          "expectedCount": 9,
+          "actualCount": 5,
+          "htmlChildTags": [
+            "div.zhead",
+            "section.p27banner",
+            "div.p27tools",
+            "div.p27tabs",
+            "div.p27stamp",
+            "div.p27kpis",
+            "section.zp",
+            "div.p27charts",
+            "section.zp"
+          ],
+          "reactChildTags": [
+            "div.zhead",
+            "div.p27tabs",
+            "div.row",
+            "div.p27kpis",
+            "section.panel"
+          ]
+        },
+        "diffs": [
+          {
+            "path": "content > div[0] > div[0]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 9,
+            "actualCount": 5,
+            "htmlChildTags": [
+              "div.zhead",
+              "section.p27banner",
+              "div.p27tools",
+              "div.p27tabs",
+              "div.p27stamp",
+              "div.p27kpis",
+              "section.zp",
+              "div.p27charts",
+              "section.zp"
+            ],
+            "reactChildTags": [
+              "div.zhead",
+              "div.p27tabs",
+              "div.row",
+              "div.p27kpis",
+              "section.panel"
+            ]
+          },
+          {
+            "path": "content > div[0] > div[0] > div[0] > div[2]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 6,
+            "actualCount": 3,
+            "htmlChildTags": [
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "a.zb"
+            ],
+            "reactChildTags": [
+              "button.zb",
+              "button.zb",
+              "button.zb"
+            ]
+          },
+          {
+            "path": "content > div[0] > div[0] > div[0] > div[2] > button[0]",
+            "type": "TEXT_MISMATCH",
+            "tag": "button",
+            "expected": "Đối soát lương",
+            "actual": "Phiếu lương cá nhân"
+          },
+          {
+            "path": "content > div[0] > div[0] > div[0] > div[2] > button[1]",
+            "type": "MISSING_CLASSES",
+            "missingClasses": [
+              "pri"
+            ],
+            "expectedClasses": [
+              "zb",
+              "pri"
+            ],
+            "actualClasses": [
+              "zb"
+            ]
+          },
+          {
+            "path": "content > div[0] > div[0] > div[0] > div[2] > button[1]",
+            "type": "TEXT_MISMATCH",
+            "tag": "button",
+            "expected": "Bảng tính tự động",
+            "actual": "Xuất Excel"
+          },
+          {
+            "path": "content > div[0] > div[0] > div[0] > div[2] > button[1]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 0,
+            "actualCount": 1,
+            "htmlChildTags": [],
+            "reactChildTags": [
+              "svg"
+            ]
+          },
+          {
+            "path": "content > div[0] > div[0] > div[0] > div[2] > button[2]",
+            "type": "TEXT_MISMATCH",
+            "tag": "button",
+            "expected": "＋ Tạo kỳ",
+            "actual": "Khóa sổ kỳ lương"
+          },
+          {
+            "path": "content > div[0] > div[0] > div[0] > div[2] > button[2]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 0,
+            "actualCount": 1,
+            "htmlChildTags": [],
+            "reactChildTags": [
+              "svg"
+            ]
+          },
+          {
+            "path": "content > div[0] > div[0] > section[1]",
+            "type": "TAG_MISMATCH",
+            "expected": "section",
+            "actual": "div",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "p27banner",
+            "reactClass": "p27tabs"
+          },
+          {
+            "path": "content > div[0] > div[0] > div[2]",
+            "type": "MISSING_CLASSES",
+            "missingClasses": [
+              "p27tools"
+            ],
+            "expectedClasses": [
+              "p27tools"
+            ],
+            "actualClasses": [
+              "row",
+              "wrap",
+              "inline"
+            ]
+          },
+          {
+            "path": "content > div[0] > div[0] > div[2]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 1,
+            "actualCount": 2,
+            "htmlChildTags": [
+              "div.zl"
+            ],
+            "reactChildTags": [
+              "div.row",
+              "input.control"
+            ]
+          },
+          {
+            "path": "content > div[0] > div[0] > div[2] > div[0]",
+            "type": "MISSING_CLASSES",
+            "missingClasses": [
+              "zl"
+            ],
+            "expectedClasses": [
+              "zl"
+            ],
+            "actualClasses": [
+              "row",
+              "wrap",
+              "inline"
+            ]
+          },
+          {
+            "path": "content > div[0] > div[0] > div[2] > div[0]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 9,
+            "actualCount": 2,
+            "htmlChildTags": [
+              "select",
+              "select",
+              "input",
+              "input",
+              "span",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb"
+            ],
+            "reactChildTags": [
+              "select.control",
+              "span.tag"
+            ]
+          },
+          {
+            "path": "content > div[0] > div[0] > div[2] > div[0] > select[0]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 1,
+            "actualCount": 2,
+            "htmlChildTags": [
+              "option"
+            ],
+            "reactChildTags": [
+              "option",
+              "option"
+            ]
+          },
+          {
+            "path": "content > div[0] > div[0] > div[2] > div[0] > select[1]",
+            "type": "TAG_MISMATCH",
+            "expected": "select",
+            "actual": "span",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "",
+            "reactClass": "tag amber"
+          },
+          {
+            "path": "content > div[0] > div[0] > div[3]",
+            "type": "MISSING_CLASSES",
+            "missingClasses": [
+              "p27tabs"
+            ],
+            "expectedClasses": [
+              "p27tabs"
+            ],
+            "actualClasses": [
+              "p27kpis"
+            ]
+          },
+          {
+            "path": "content > div[0] > div[0] > div[3]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 1,
+            "actualCount": 3,
+            "htmlChildTags": [
+              "div.ztabs"
+            ],
+            "reactChildTags": [
+              "div.zk",
+              "div.zk",
+              "div.zk"
+            ]
+          },
+          {
+            "path": "content > div[0] > div[0] > div[3] > div[0]",
+            "type": "MISSING_CLASSES",
+            "missingClasses": [
+              "ztabs"
+            ],
+            "expectedClasses": [
+              "ztabs"
+            ],
+            "actualClasses": [
+              "zk"
+            ]
+          },
+          {
+            "path": "content > div[0] > div[0] > div[3] > div[0]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 10,
+            "actualCount": 3,
+            "htmlChildTags": [
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb",
+              "button.zb"
+            ],
+            "reactChildTags": [
+              "span",
+              "strong",
+              "small"
+            ]
+          },
+          {
+            "path": "content > div[0] > div[0] > div[3] > div[0] > button[0]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "span",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "zb on",
+            "reactClass": ""
+          },
+          {
+            "path": "content > div[0] > div[0] > div[3] > div[0] > button[1]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "strong",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "zb",
+            "reactClass": ""
+          },
+          {
+            "path": "content > div[0] > div[0] > div[3] > div[0] > button[2]",
+            "type": "TAG_MISMATCH",
+            "expected": "button",
+            "actual": "small",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "zb",
+            "reactClass": ""
+          },
+          {
+            "path": "content > div[0] > div[0] > div[4]",
+            "type": "TAG_MISMATCH",
+            "expected": "div",
+            "actual": "section",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "p27stamp",
+            "reactClass": "panel card14"
+          }
+        ]
+      },
+      "mobileNav": {
+        "htmlPresent": true,
+        "reactPresent": true,
+        "diffCount": 8,
+        "firstDivergentNode": {
+          "path": "mobileNav > button[0] > svg[0]",
+          "type": "CHILD_COUNT_MISMATCH",
+          "expectedCount": 1,
+          "actualCount": 2,
+          "htmlChildTags": [
+            "path"
+          ],
+          "reactChildTags": [
+            "path",
+            "path"
+          ]
+        },
+        "diffs": [
+          {
+            "path": "mobileNav > button[0]",
+            "type": "TEXT_MISMATCH",
+            "tag": "button",
+            "expected": "Hiệu suất",
+            "actual": "Tổng quan"
+          },
+          {
+            "path": "mobileNav > button[0] > svg[0]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 1,
+            "actualCount": 2,
+            "htmlChildTags": [
+              "path"
+            ],
+            "reactChildTags": [
+              "path",
+              "path"
+            ]
+          },
+          {
+            "path": "mobileNav > button[1]",
+            "type": "TEXT_MISMATCH",
+            "tag": "button",
+            "expected": "Danh bạ",
+            "actual": "Lịch"
+          },
+          {
+            "path": "mobileNav > button[1] > svg[0] > circle[0]",
+            "type": "TAG_MISMATCH",
+            "expected": "circle",
+            "actual": "rect",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "",
+            "reactClass": ""
+          },
+          {
+            "path": "mobileNav > button[2]",
+            "type": "TEXT_MISMATCH",
+            "tag": "button",
+            "expected": "Lương",
+            "actual": "Trực tiếp"
+          },
+          {
+            "path": "mobileNav > button[2] > svg[0]",
+            "type": "CHILD_COUNT_MISMATCH",
+            "expectedCount": 1,
+            "actualCount": 2,
+            "htmlChildTags": [
+              "path"
+            ],
+            "reactChildTags": [
+              "circle",
+              "path"
+            ]
+          },
+          {
+            "path": "mobileNav > button[2] > svg[0] > path[0]",
+            "type": "TAG_MISMATCH",
+            "expected": "path",
+            "actual": "circle",
+            "htmlId": null,
+            "reactId": null,
+            "htmlClass": "",
+            "reactClass": ""
+          },
+          {
+            "path": "mobileNav > button[3]",
+            "type": "TEXT_MISMATCH",
+            "tag": "button",
+            "expected": "Phiếu tôi",
+            "actual": "Cần xử lý"
+          }
+        ]
+      },
+      "toast": {
+        "htmlPresent": true,
+        "reactPresent": true,
+        "diffCount": 0,
+        "firstDivergentNode": null,
+        "diffs": []
+      }
+    }
+  },
+  "styleDiffs": [],
+  "htmlCascade": {
+    "html": {
+      "present": true,
+      "inlineStyle": [
+        "font-size:14px",
+        "font-size:14px"
+      ],
+      "platformFonts": [],
+      "matchedRulesTail": [
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1261458-1",
+          "cssProps": [
+            "box-sizing:border-box",
+            "box-sizing:border-box"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*, ::before, ::after",
+          "stylesheetId": "style-sheet-1261458-6",
+          "cssProps": [
+            "animation-duration:0s!important",
+            "animation-delay:0s!important",
+            "transition-duration:0s!important",
+            "transition-delay:0s!important",
+            "caret-color:transparent!important",
+            "animation-duration:0s !important",
+            "animation-delay:0s !important",
+            "transition-duration:0s !important",
+            "transition-delay:0s !important",
+            "caret-color:transparent !important"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": ":root",
+          "stylesheetId": "style-sheet-1261458-1",
+          "cssProps": [
+            "font-family:Inter,\"Segoe UI\",Arial,sans-serif",
+            "font-size:14px",
+            "color:#0f172a",
+            "background:#f6f8fb",
+            "--nav:#102a43",
+            "--blue:#2563eb",
+            "--canvas:#f6f8fb",
+            "--line:#e2e8f0",
+            "--muted:#475569",
+            "--radius:9px",
+            "--nav-width:224px",
+            "--head:49px"
+          ]
+        }
+      ]
+    },
+    "body": {
+      "present": true,
+      "inlineStyle": [],
+      "platformFonts": [],
+      "matchedRulesTail": [
+        {
+          "origin": "user-agent",
+          "selector": "body",
+          "stylesheetId": null,
+          "cssProps": [
+            "display:block",
+            "margin-top:8px",
+            "margin-right:8px",
+            "margin-bottom:8px",
+            "margin-left:8px"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1261458-1",
+          "cssProps": [
+            "box-sizing:border-box",
+            "box-sizing:border-box"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*, ::before, ::after",
+          "stylesheetId": "style-sheet-1261458-6",
+          "cssProps": [
+            "animation-duration:0s!important",
+            "animation-delay:0s!important",
+            "transition-duration:0s!important",
+            "transition-delay:0s!important",
+            "caret-color:transparent!important",
+            "animation-duration:0s !important",
+            "animation-delay:0s !important",
+            "transition-duration:0s !important",
+            "transition-delay:0s !important",
+            "caret-color:transparent !important"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "body",
+          "stylesheetId": "style-sheet-1261458-1",
+          "cssProps": [
+            "margin:0",
+            "margin-top:0px",
+            "margin-right:0px",
+            "margin-bottom:0px",
+            "margin-left:0px"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "body",
+          "stylesheetId": "style-sheet-1261458-9",
+          "cssProps": [
+            "--gap:12px",
+            "--fz:13px",
+            "--zh:32px",
+            "--zr:38px",
+            "--zk:76px",
+            "--zt:22px",
+            "--head:48px",
+            "--nav-width:220px",
+            "--zline:#dfe6ef",
+            "--zink:#162c46",
+            "--zsub:#5b708b",
+            "--zbg:white"
+          ]
+        }
+      ]
+    },
+    "rail": {
+      "present": true,
+      "inlineStyle": [],
+      "platformFonts": [],
+      "matchedRulesTail": [
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1261458-1",
+          "cssProps": [
+            "box-sizing:border-box",
+            "box-sizing:border-box"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*, ::before, ::after",
+          "stylesheetId": "style-sheet-1261458-6",
+          "cssProps": [
+            "animation-duration:0s!important",
+            "animation-delay:0s!important",
+            "transition-duration:0s!important",
+            "transition-delay:0s!important",
+            "caret-color:transparent!important",
+            "animation-duration:0s !important",
+            "animation-delay:0s !important",
+            "transition-duration:0s !important",
+            "transition-delay:0s !important",
+            "caret-color:transparent !important"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": ".rail",
+          "stylesheetId": "style-sheet-1261458-1",
+          "cssProps": [
+            "position:fixed",
+            "inset:0 auto 0 0",
+            "width:var(--nav-width)",
+            "z-index:22",
+            "background:var(--nav)",
+            "color:#dce8f3",
+            "display:flex",
+            "flex-direction:column",
+            "padding:0 9px",
+            "overflow:auto",
+            "scrollbar-width:thin",
+            "position:fixed"
+          ]
+        }
+      ]
+    },
+    "top": {
+      "present": true,
+      "inlineStyle": [],
+      "platformFonts": [],
+      "matchedRulesTail": [
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1261458-1",
+          "cssProps": [
+            "box-sizing:border-box",
+            "box-sizing:border-box"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*, ::before, ::after",
+          "stylesheetId": "style-sheet-1261458-6",
+          "cssProps": [
+            "animation-duration:0s!important",
+            "animation-delay:0s!important",
+            "transition-duration:0s!important",
+            "transition-delay:0s!important",
+            "caret-color:transparent!important",
+            "animation-duration:0s !important",
+            "animation-delay:0s !important",
+            "transition-duration:0s !important",
+            "transition-delay:0s !important",
+            "caret-color:transparent !important"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": ".top",
+          "stylesheetId": "style-sheet-1261458-1",
+          "cssProps": [
+            "position:sticky",
+            "top:0",
+            "z-index:18",
+            "background:#fff",
+            "border-bottom:1px solid var(--line)",
+            "height:var(--head)",
+            "display:flex",
+            "align-items:center",
+            "justify-content:space-between",
+            "padding:0 22px",
+            "gap:12px",
+            "position:sticky"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "body[data-density] .top",
+          "stylesheetId": "style-sheet-1261458-9",
+          "cssProps": [
+            "height:var(--head)",
+            "height:var(--head)"
+          ]
+        }
+      ]
+    },
+    "heading": {
+      "present": true,
+      "inlineStyle": [],
+      "platformFonts": [],
+      "matchedRulesTail": [
+        {
+          "origin": "user-agent",
+          "selector": "h1",
+          "stylesheetId": null,
+          "cssProps": [
+            "display:block",
+            "font-size:2em",
+            "margin-block-start:0.67em",
+            "margin-block-end:0.67em",
+            "margin-inline-start:0px",
+            "margin-inline-end:0px",
+            "font-weight:bold"
+          ]
+        },
+        {
+          "origin": "user-agent",
+          "selector": "address, blockquote, center, div, figure, figcaption, footer, form, header, hr, legend, listing, main, p, plaintext, pre, summary, xmp, article, aside, h1, h2, h3, h4, h5, h6, hgroup, nav, section, search, table, caption, colgroup, col, thead, tbody, tfoot, tr, td, th, dir, dd, dl, dt, menu, ol, ul, li, bdi, output, [dir=\"ltr\" i], [dir=\"rtl\" i], [dir=\"auto\" i]",
+          "stylesheetId": null,
+          "cssProps": [
+            "unicode-bidi:isolate"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1261458-1",
+          "cssProps": [
+            "box-sizing:border-box",
+            "box-sizing:border-box"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*, ::before, ::after",
+          "stylesheetId": "style-sheet-1261458-6",
+          "cssProps": [
+            "animation-duration:0s!important",
+            "animation-delay:0s!important",
+            "transition-duration:0s!important",
+            "transition-delay:0s!important",
+            "caret-color:transparent!important",
+            "animation-duration:0s !important",
+            "animation-delay:0s !important",
+            "transition-duration:0s !important",
+            "transition-delay:0s !important",
+            "caret-color:transparent !important"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "h1, h2, h3, p",
+          "stylesheetId": "style-sheet-1261458-1",
+          "cssProps": [
+            "margin:0",
+            "margin-top:0px",
+            "margin-right:0px",
+            "margin-bottom:0px",
+            "margin-left:0px"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": ".heading h1",
+          "stylesheetId": "style-sheet-1261458-1",
+          "cssProps": [
+            "font-size:25px",
+            "font-weight:750",
+            "letter-spacing:-.55px",
+            "line-height:1.12",
+            "font-size:25px",
+            "font-weight:750",
+            "letter-spacing:-0.55px",
+            "line-height:1.12"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "body[data-density] .heading h1",
+          "stylesheetId": "style-sheet-1261458-9",
+          "cssProps": [
+            "font-size:var(--zt)",
+            "font-size:var(--zt)"
+          ]
+        }
+      ]
+    }
+  },
+  "reactCascade": {
+    "html": {
+      "present": true,
+      "inlineStyle": [],
+      "platformFonts": [],
+      "matchedRulesTail": [
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "outline-color:color-mix(in oklab, var(--ring) 50%, transparent)",
+            "outline-color:color-mix(in oklab, var(--ring) 50%, transparent)"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "html, :host",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "-webkit-text-size-adjust:100%",
+            "tab-size:4",
+            "line-height:1.5",
+            "font-family:var(--default-font-family,ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\")",
+            "font-feature-settings:var(--default-font-feature-settings,normal)",
+            "font-variation-settings:var(--default-font-variation-settings,normal)",
+            "-webkit-tap-highlight-color:transparent",
+            "text-size-adjust:100%",
+            "tab-size:4",
+            "line-height:1.5",
+            "font-family:var(--default-font-family,ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\")",
+            "font-feature-settings:var(--default-font-feature-settings,normal)"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "html",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "font-family:var(--app-font-sans)",
+            "-webkit-font-smoothing:antialiased",
+            "-moz-osx-font-smoothing:grayscale",
+            "font-family:var(--app-font-sans)",
+            "-webkit-font-smoothing:antialiased"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*, ::before, ::after",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "scroll-behavior:auto!important",
+            "transition-duration:.01ms!important",
+            "animation-duration:.01ms!important",
+            "animation-iteration-count:1!important",
+            "scroll-behavior:auto !important",
+            "transition-duration:0.01ms !important",
+            "animation-duration:0.01ms !important",
+            "animation-iteration-count:1 !important"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": ":where(html[data-v40-demo=\"1\"])",
+          "stylesheetId": "style-sheet-1262006-4",
+          "cssProps": [
+            "color:#0f172a",
+            "-webkit-font-smoothing:auto",
+            "-moz-osx-font-smoothing:auto",
+            "background:#f6f8fb",
+            "border-color:currentColor",
+            "font-family:Inter,Segoe UI,Arial,sans-serif",
+            "font-size:14px",
+            "line-height:normal",
+            "color:rgb(15, 23, 42)",
+            "-webkit-font-smoothing:auto",
+            "background-image:initial",
+            "background-position-x:initial"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1262006-3",
+          "cssProps": [
+            "box-sizing:border-box",
+            "box-sizing:border-box"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*, ::before, ::after",
+          "stylesheetId": "style-sheet-1262006-2",
+          "cssProps": [
+            "animation-duration:0s!important",
+            "animation-delay:0s!important",
+            "transition-duration:0s!important",
+            "transition-delay:0s!important",
+            "caret-color:transparent!important",
+            "animation-duration:0s !important",
+            "animation-delay:0s !important",
+            "transition-duration:0s !important",
+            "transition-delay:0s !important",
+            "caret-color:transparent !important"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": ":root",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "--app-font-sans:Inter, ui-sans-serif, system-ui, sans-serif",
+            "--background:#f6f8fb",
+            "--foreground:#03080f",
+            "--card:#fff",
+            "--card-foreground:#03080f",
+            "--popover:#fff",
+            "--popover-foreground:#03080f",
+            "--primary:#1f5596",
+            "--primary-foreground:#f8f8f8",
+            "--secondary:#edf2f8",
+            "--secondary-foreground:#162330",
+            "--muted:#edf2f8"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": ":root",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "--foreground:lab(1.95972% -.491969 -3.43974)",
+            "--card:lab(100% 0 0)",
+            "--card-foreground:lab(1.95972% -.491969 -3.43974)",
+            "--popover:lab(100% 0 0)",
+            "--popover-foreground:lab(1.95972% -.491969 -3.43974)",
+            "--primary:lab(35.3965% .70706 -41.3493)",
+            "--primary-foreground:lab(97.68% -.0000298023 .0000119209)",
+            "--secondary:lab(95.3516% -1.09163 -3.57015)",
+            "--secondary-foreground:lab(12.9225% -2.26182 -10.321)",
+            "--muted:lab(95.3516% -1.09163 -3.57015)",
+            "--muted-foreground:lab(47.7753% -2.03165 -7.06356)",
+            "--accent:lab(95.3516% -1.09163 -3.57015)"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": ":root",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "--ada-blue:#2563eb",
+            "--ada-violet:#7c3aed",
+            "--ada-cyan:#06b6d4",
+            "--ada-navy:#07183b",
+            "--ada-surface:#f8faff",
+            "--ada-green:#10b981",
+            "--ada-amber:#f59e0b",
+            "--ada-red:#ef4444",
+            "--ada-live:#ec4899",
+            "--ada-blue:#2563eb",
+            "--ada-violet:#7c3aed",
+            "--ada-cyan:#06b6d4"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": ":root",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "--v40-nav:#102a43",
+            "--v40-nav-hover:#1d3c58",
+            "--v40-nav-border:#2a435a",
+            "--v40-canvas:#f6f8fb",
+            "--v40-card:#fff",
+            "--v40-ink:#0f172a",
+            "--v40-muted:#475569",
+            "--v40-line:#e2e8f0",
+            "--v40-line-strong:#d6e0ec",
+            "--v40-blue:#2563eb",
+            "--v40-radius:9px",
+            "--v40-head:49px"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": ":root",
+          "stylesheetId": "style-sheet-1262006-3",
+          "cssProps": [
+            "color:#0f172a",
+            "--nav:#102a43",
+            "--blue:#2563eb",
+            "--canvas:#f6f8fb",
+            "--line:#e2e8f0",
+            "--muted:#475569",
+            "--radius:9px",
+            "--nav-width:224px",
+            "--head:49px",
+            "--week-head:58px",
+            "--sticky:178px",
+            "background:#f6f8fb"
+          ]
+        }
+      ]
+    },
+    "body": {
+      "present": true,
+      "inlineStyle": [],
+      "platformFonts": [],
+      "matchedRulesTail": [
+        {
+          "origin": "user-agent",
+          "selector": "body",
+          "stylesheetId": null,
+          "cssProps": [
+            "display:block",
+            "margin-top:8px",
+            "margin-right:8px",
+            "margin-bottom:8px",
+            "margin-left:8px"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*, ::after, ::before, ::backdrop",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "box-sizing:border-box",
+            "border:0 solid",
+            "margin:0",
+            "padding:0",
+            "box-sizing:border-box",
+            "border-top-width:0px",
+            "border-right-width:0px",
+            "border-bottom-width:0px",
+            "border-left-width:0px",
+            "border-top-style:solid",
+            "border-right-style:solid",
+            "border-bottom-style:solid"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "border-color:var(--border)",
+            "outline-color:var(--ring)",
+            "border-top-color:",
+            "border-right-color:",
+            "border-bottom-color:",
+            "border-left-color:",
+            "outline-color:var(--ring)"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "outline-color:color-mix(in oklab, var(--ring) 50%, transparent)",
+            "outline-color:color-mix(in oklab, var(--ring) 50%, transparent)"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "body",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "background-color:var(--background)",
+            "color:var(--foreground)",
+            "font-feature-settings:\"rlig\" 1, \"calt\" 1",
+            "background-color:var(--background)",
+            "color:var(--foreground)",
+            "font-feature-settings:\"rlig\", \"calt\""
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*, ::before, ::after",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "scroll-behavior:auto!important",
+            "transition-duration:.01ms!important",
+            "animation-duration:.01ms!important",
+            "animation-iteration-count:1!important",
+            "scroll-behavior:auto !important",
+            "transition-duration:0.01ms !important",
+            "animation-duration:0.01ms !important",
+            "animation-iteration-count:1 !important"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": ":where(html[data-v40-demo=\"1\"]) *, :where(html[data-v40-demo=\"1\"]) ::before, :where(html[data-v40-demo=\"1\"]) ::after",
+          "stylesheetId": "style-sheet-1262006-4",
+          "cssProps": [
+            "border-color:currentColor",
+            "border-top-color:currentcolor",
+            "border-right-color:currentcolor",
+            "border-bottom-color:currentcolor",
+            "border-left-color:currentcolor"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1262006-3",
+          "cssProps": [
+            "box-sizing:border-box",
+            "box-sizing:border-box"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*, ::before, ::after",
+          "stylesheetId": "style-sheet-1262006-2",
+          "cssProps": [
+            "animation-duration:0s!important",
+            "animation-delay:0s!important",
+            "transition-duration:0s!important",
+            "transition-delay:0s!important",
+            "caret-color:transparent!important",
+            "animation-duration:0s !important",
+            "animation-delay:0s !important",
+            "transition-duration:0s !important",
+            "transition-delay:0s !important",
+            "caret-color:transparent !important"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": ":where(html[data-v40-demo=\"1\"]) body",
+          "stylesheetId": "style-sheet-1262006-4",
+          "cssProps": [
+            "color:#0f172a",
+            "font-feature-settings:normal",
+            "background:0 0",
+            "margin:0",
+            "font-family:Inter,Segoe UI,Arial,sans-serif",
+            "font-size:14px",
+            "line-height:normal",
+            "color:rgb(15, 23, 42)",
+            "font-feature-settings:normal",
+            "background-image:initial",
+            "background-position-x:0px",
+            "background-position-y:0px"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "body",
+          "stylesheetId": "style-sheet-1262006-3",
+          "cssProps": [
+            "margin:0",
+            "margin-top:0px",
+            "margin-right:0px",
+            "margin-bottom:0px",
+            "margin-left:0px"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "body",
+          "stylesheetId": "style-sheet-1262006-3",
+          "cssProps": [
+            "--gap:12px",
+            "--fz:13px",
+            "--zh:32px",
+            "--zr:38px",
+            "--zk:76px",
+            "--zt:22px",
+            "--head:48px",
+            "--nav-width:220px",
+            "--zline:#dfe6ef",
+            "--zink:#162c46",
+            "--zsub:#5b708b",
+            "--zbg:white"
+          ]
+        }
+      ]
+    },
+    "rail": {
+      "present": true,
+      "inlineStyle": [],
+      "platformFonts": [],
+      "matchedRulesTail": [
+        {
+          "origin": "regular",
+          "selector": "*, ::after, ::before, ::backdrop",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "box-sizing:border-box",
+            "border:0 solid",
+            "margin:0",
+            "padding:0",
+            "box-sizing:border-box",
+            "border-top-width:0px",
+            "border-right-width:0px",
+            "border-bottom-width:0px",
+            "border-left-width:0px",
+            "border-top-style:solid",
+            "border-right-style:solid",
+            "border-bottom-style:solid"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "border-color:var(--border)",
+            "outline-color:var(--ring)",
+            "border-top-color:",
+            "border-right-color:",
+            "border-bottom-color:",
+            "border-left-color:",
+            "outline-color:var(--ring)"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "outline-color:color-mix(in oklab, var(--ring) 50%, transparent)",
+            "outline-color:color-mix(in oklab, var(--ring) 50%, transparent)"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*, ::before, ::after",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "scroll-behavior:auto!important",
+            "transition-duration:.01ms!important",
+            "animation-duration:.01ms!important",
+            "animation-iteration-count:1!important",
+            "scroll-behavior:auto !important",
+            "transition-duration:0.01ms !important",
+            "animation-duration:0.01ms !important",
+            "animation-iteration-count:1 !important"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": ":where(html[data-v40-demo=\"1\"]) *, :where(html[data-v40-demo=\"1\"]) ::before, :where(html[data-v40-demo=\"1\"]) ::after",
+          "stylesheetId": "style-sheet-1262006-4",
+          "cssProps": [
+            "border-color:currentColor",
+            "border-top-color:currentcolor",
+            "border-right-color:currentcolor",
+            "border-bottom-color:currentcolor",
+            "border-left-color:currentcolor"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1262006-3",
+          "cssProps": [
+            "box-sizing:border-box",
+            "box-sizing:border-box"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*, ::before, ::after",
+          "stylesheetId": "style-sheet-1262006-2",
+          "cssProps": [
+            "animation-duration:0s!important",
+            "animation-delay:0s!important",
+            "transition-duration:0s!important",
+            "transition-delay:0s!important",
+            "caret-color:transparent!important",
+            "animation-duration:0s !important",
+            "animation-delay:0s !important",
+            "transition-duration:0s !important",
+            "transition-delay:0s !important",
+            "caret-color:transparent !important"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": ".rail",
+          "stylesheetId": "style-sheet-1262006-3",
+          "cssProps": [
+            "width:var(--nav-width)",
+            "z-index:22",
+            "background:var(--nav)",
+            "color:#dce8f3",
+            "scrollbar-width:thin",
+            "flex-direction:column",
+            "padding:0 9px",
+            "display:flex",
+            "position:fixed",
+            "inset:0 auto 0 0",
+            "overflow:auto",
+            "width:var(--nav-width)"
+          ]
+        }
+      ]
+    },
+    "top": {
+      "present": true,
+      "inlineStyle": [],
+      "platformFonts": [],
+      "matchedRulesTail": [
+        {
+          "origin": "regular",
+          "selector": "*, ::after, ::before, ::backdrop",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "box-sizing:border-box",
+            "border:0 solid",
+            "margin:0",
+            "padding:0",
+            "box-sizing:border-box",
+            "border-top-width:0px",
+            "border-right-width:0px",
+            "border-bottom-width:0px",
+            "border-left-width:0px",
+            "border-top-style:solid",
+            "border-right-style:solid",
+            "border-bottom-style:solid"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "border-color:var(--border)",
+            "outline-color:var(--ring)",
+            "border-top-color:",
+            "border-right-color:",
+            "border-bottom-color:",
+            "border-left-color:",
+            "outline-color:var(--ring)"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "outline-color:color-mix(in oklab, var(--ring) 50%, transparent)",
+            "outline-color:color-mix(in oklab, var(--ring) 50%, transparent)"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*, ::before, ::after",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "scroll-behavior:auto!important",
+            "transition-duration:.01ms!important",
+            "animation-duration:.01ms!important",
+            "animation-iteration-count:1!important",
+            "scroll-behavior:auto !important",
+            "transition-duration:0.01ms !important",
+            "animation-duration:0.01ms !important",
+            "animation-iteration-count:1 !important"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": ":where(html[data-v40-demo=\"1\"]) *, :where(html[data-v40-demo=\"1\"]) ::before, :where(html[data-v40-demo=\"1\"]) ::after",
+          "stylesheetId": "style-sheet-1262006-4",
+          "cssProps": [
+            "border-color:currentColor",
+            "border-top-color:currentcolor",
+            "border-right-color:currentcolor",
+            "border-bottom-color:currentcolor",
+            "border-left-color:currentcolor"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1262006-3",
+          "cssProps": [
+            "box-sizing:border-box",
+            "box-sizing:border-box"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*, ::before, ::after",
+          "stylesheetId": "style-sheet-1262006-2",
+          "cssProps": [
+            "animation-duration:0s!important",
+            "animation-delay:0s!important",
+            "transition-duration:0s!important",
+            "transition-delay:0s!important",
+            "caret-color:transparent!important",
+            "animation-duration:0s !important",
+            "animation-delay:0s !important",
+            "transition-duration:0s !important",
+            "transition-delay:0s !important",
+            "caret-color:transparent !important"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": ".top",
+          "stylesheetId": "style-sheet-1262006-3",
+          "cssProps": [
+            "z-index:18",
+            "border-bottom:1px solid var(--line)",
+            "height:var(--head)",
+            "background:#fff",
+            "justify-content:space-between",
+            "align-items:center",
+            "gap:12px",
+            "padding:0 22px",
+            "display:flex",
+            "position:sticky",
+            "top:0",
+            "z-index:18"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "body[data-density] .top",
+          "stylesheetId": "style-sheet-1262006-3",
+          "cssProps": [
+            "height:var(--head)",
+            "height:var(--head)"
+          ]
+        }
+      ]
+    },
+    "heading": {
+      "present": true,
+      "inlineStyle": [],
+      "platformFonts": [],
+      "matchedRulesTail": [
+        {
+          "origin": "user-agent",
+          "selector": "address, blockquote, center, div, figure, figcaption, footer, form, header, hr, legend, listing, main, p, plaintext, pre, summary, xmp, article, aside, h1, h2, h3, h4, h5, h6, hgroup, nav, section, search, table, caption, colgroup, col, thead, tbody, tfoot, tr, td, th, dir, dd, dl, dt, menu, ol, ul, li, bdi, output, [dir=\"ltr\" i], [dir=\"rtl\" i], [dir=\"auto\" i]",
+          "stylesheetId": null,
+          "cssProps": [
+            "unicode-bidi:isolate"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*, ::after, ::before, ::backdrop",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "box-sizing:border-box",
+            "border:0 solid",
+            "margin:0",
+            "padding:0",
+            "box-sizing:border-box",
+            "border-top-width:0px",
+            "border-right-width:0px",
+            "border-bottom-width:0px",
+            "border-left-width:0px",
+            "border-top-style:solid",
+            "border-right-style:solid",
+            "border-bottom-style:solid"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "border-color:var(--border)",
+            "outline-color:var(--ring)",
+            "border-top-color:",
+            "border-right-color:",
+            "border-bottom-color:",
+            "border-left-color:",
+            "outline-color:var(--ring)"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "outline-color:color-mix(in oklab, var(--ring) 50%, transparent)",
+            "outline-color:color-mix(in oklab, var(--ring) 50%, transparent)"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "h1, h2, h3, h4, h5, h6",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "font-size:inherit",
+            "font-weight:inherit",
+            "font-size:inherit",
+            "font-weight:inherit"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*, ::before, ::after",
+          "stylesheetId": "style-sheet-1262006-1",
+          "cssProps": [
+            "scroll-behavior:auto!important",
+            "transition-duration:.01ms!important",
+            "animation-duration:.01ms!important",
+            "animation-iteration-count:1!important",
+            "scroll-behavior:auto !important",
+            "transition-duration:0.01ms !important",
+            "animation-duration:0.01ms !important",
+            "animation-iteration-count:1 !important"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": ":where(html[data-v40-demo=\"1\"]) *, :where(html[data-v40-demo=\"1\"]) ::before, :where(html[data-v40-demo=\"1\"]) ::after",
+          "stylesheetId": "style-sheet-1262006-4",
+          "cssProps": [
+            "border-color:currentColor",
+            "border-top-color:currentcolor",
+            "border-right-color:currentcolor",
+            "border-bottom-color:currentcolor",
+            "border-left-color:currentcolor"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*",
+          "stylesheetId": "style-sheet-1262006-3",
+          "cssProps": [
+            "box-sizing:border-box",
+            "box-sizing:border-box"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "*, ::before, ::after",
+          "stylesheetId": "style-sheet-1262006-2",
+          "cssProps": [
+            "animation-duration:0s!important",
+            "animation-delay:0s!important",
+            "transition-duration:0s!important",
+            "transition-delay:0s!important",
+            "caret-color:transparent!important",
+            "animation-duration:0s !important",
+            "animation-delay:0s !important",
+            "transition-duration:0s !important",
+            "transition-delay:0s !important",
+            "caret-color:transparent !important"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "h1, h2, h3, p",
+          "stylesheetId": "style-sheet-1262006-3",
+          "cssProps": [
+            "margin:0",
+            "margin-top:0px",
+            "margin-right:0px",
+            "margin-bottom:0px",
+            "margin-left:0px"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": ".heading h1",
+          "stylesheetId": "style-sheet-1262006-3",
+          "cssProps": [
+            "letter-spacing:-.55px",
+            "font-size:25px",
+            "font-weight:750",
+            "line-height:1.12",
+            "letter-spacing:-0.55px",
+            "font-size:25px",
+            "font-weight:750",
+            "line-height:1.12"
+          ]
+        },
+        {
+          "origin": "regular",
+          "selector": "body[data-density] .heading h1",
+          "stylesheetId": "style-sheet-1262006-3",
+          "cssProps": [
+            "font-size:var(--zt)",
+            "font-size:var(--zt)"
+          ]
+        }
+      ]
+    }
+  },
+  "reactStylesheets": [
+    {
+      "index": 0,
+      "href": "/_next/static/chunks/1o4p-ads62vv0.css",
+      "ownerTag": "link",
+      "ownerId": null,
+      "ruleCount": 236,
+      "sample": [
+        "@layer properties {\n  @supports (((-webkit-hyphens:none)) and (not (margin-trim:inline))) or ((-moz-",
+        "@layer theme {\n  :root, :host { --color-red-50: #fef2f2; --color-red-100: #ffe2e2; --color-red-200: ",
+        "@layer base {\n  *, ::after, ::before, ::backdrop { box-sizing: border-box; border: 0px solid; margin",
+        "@layer components;",
+        "@layer utilities {\n  .\\@container\\/card-header { container: card-header / inline-size; }\n  .pointer-"
+      ]
+    },
+    {
+      "index": 1,
+      "href": "/_next/static/chunks/1pe4zmdweqb_h.css",
+      "ownerTag": "link",
+      "ownerId": null,
+      "ruleCount": 5,
+      "sample": [
+        ":where(html[data-v40-demo=\"1\"]) { color: rgb(15, 23, 42); -webkit-font-smoothing: auto; background: ",
+        ":where(html[data-v40-demo=\"1\"]) *, :where(html[data-v40-demo=\"1\"]) ::before, :where(html[data-v40-de",
+        ":where(html[data-v40-demo=\"1\"]) body { color: rgb(15, 23, 42); font-feature-settings: normal; backgr",
+        ":where(html[data-v40-demo=\"1\"]) svg { vertical-align: middle; display: inline; }",
+        ":where(html[data-v40-demo=\"1\"]) img, :where(html[data-v40-demo=\"1\"]) video, :where(html[data-v40-dem"
+      ]
+    },
+    {
+      "index": 2,
+      "href": "/_next/static/chunks/0okbbj91n84fb.css",
+      "ownerTag": "link",
+      "ownerId": null,
+      "ruleCount": 3549,
+      "sample": [
+        ":root { color: rgb(15, 23, 42); --nav: #102a43; --blue: #2563eb; --canvas: #f6f8fb; --line: #e2e8f0;",
+        "* { box-sizing: border-box; }",
+        "body { margin: 0px; }",
+        "button, input, select, textarea { font: inherit; }",
+        "button, select { cursor: pointer; }"
+      ]
+    },
+    {
+      "index": 3,
+      "href": "/_next/static/chunks/18l00sbnadi-5.css",
+      "ownerTag": "link",
+      "ownerId": null,
+      "ruleCount": 57,
+      "sample": [
+        ".rail-caption { text-align: left; cursor: pointer; background: 0px 0px; border: 0px; width: 100%; }",
+        ".rail-caption svg { transition: transform 0.15s; }",
+        ".rail-caption[aria-expanded=\"false\"] svg { transform: rotate(-90deg); }",
+        ".nav-item.nav-restricted { opacity: 0.72; }",
+        ".nav-item .v40-nav-lock { opacity: 0.8; width: 13px; height: 13px; margin-left: auto; }"
+      ]
+    },
+    {
+      "index": 4,
+      "href": "inline",
+      "ownerTag": "style",
+      "ownerId": "__batch9_freeze__",
+      "ruleCount": 1,
+      "sample": [
+        "*, ::before, ::after { animation-duration: 0s !important; animation-delay: 0s !important; transition"
+      ]
+    }
+  ]
+}

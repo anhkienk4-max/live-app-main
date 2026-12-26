@@ -1,0 +1,57 @@
+{
+  "caseId": "20-staff-768",
+  "moduleId": "20-staff",
+  "contractId": "V40-MOD-20",
+  "route": "/staff",
+  "viewport": "768",
+  "width": 768,
+  "height": 1024,
+  "baselineStable": true,
+  "stabilityDiffPixels": 0,
+  "validTarget": true,
+  "domTruncated": false,
+  "htmlTotalNodes": 956,
+  "reactTotalNodes": 452,
+  "status": "DIFF",
+  "pixelComparison": {
+    "status": "PIXEL_DIFF",
+    "width": 768,
+    "height": 1024,
+    "totalPixels": 786432,
+    "diffPixels": 203217,
+    "diffPct": 25.8404,
+    "tolerantDiffPixels": 179206,
+    "tolerantDiffPct": 22.7872,
+    "maxChannelDelta": 251,
+    "diffBoundingBox": {
+      "x": 26,
+      "y": 3,
+      "width": 729,
+      "height": 1011
+    }
+  },
+  "imageHashes": {
+    "htmlPngSha256": "67a4ec16d0a80f267842f1e61f34ee116fac373059948bdd639d5286e37690c7",
+    "reactPngSha256": "c830f82a5cb6456a48277e36dd5cd7422ca48ac0712eb2e363ed835bc1daa824",
+    "diffPngSha256": "272e418e12beac6a252c4ee0a4202f4f3807f72103621cb7bb872a96676f2594"
+  },
+  "domDiffCount": 5,
+  "semanticSubtreeDiffCount": 89,
+  "firstDivergentAncestor": {
+    "path": "body > aside[0]",
+    "type": "TAG_MISMATCH",
+    "expected": "aside",
+    "actual": "div",
+    "htmlId": "rail",
+    "reactId": null,
+    "htmlClass": "rail",
+    "reactClass": ""
+  },
+  "styleDiffCount": 0,
+  "htmlOverflowPx": 0,
+  "reactOverflowPx": 0,
+  "consoleErrorsCount": 0,
+  "pageErrorsCount": 0,
+  "consoleErrors": [],
+  "pageErrors": []
+}
