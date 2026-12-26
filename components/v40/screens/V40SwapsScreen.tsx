@@ -1,5 +1,6 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import * as React from 'react'
 import * as XLSX from 'xlsx'
 import type {
@@ -26,6 +27,7 @@ import {
   V40BrandMark,
   V40Dialog,
   V40Empty,
+  V40MainFrame,
   V40Notice,
   V40Pager,
   V40ShiftDetailModal,
@@ -51,6 +53,7 @@ const ROLE_LABELS: Record<V40OperationalRole, string> = {
 }
 
 export function V40SwapsScreen() {
+  const router = useRouter()
   const { role, session, t } = useV40Shell()
   const { showToast } = useV40Toast()
   const canManage = role !== 'Member'
@@ -224,55 +227,145 @@ export function V40SwapsScreen() {
   }, [swaps])
 
   return (
-    <div className="ops12 root16" data-testid="v40-swaps-screen">
-      <div className="heading">
-        <div>
-          <h1>{t('Đổi ca', 'Shift Swaps')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
-          </p>
-        </div>
-        <div className="row wrap inline" id="heading-actions">
-          <button type="button" className="btn" onClick={exportSwapsXlsx}>
-            <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export XLSX')}
-          </button>
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => {
-              setSourceShiftId(eligibleSourceShifts[0]?.id ?? '')
-              setTargetStaffId(staffPool.find(m => m.id !== session.id)?.id ?? '')
-              setCreateOpen(true)
-            }}
-          >
-            <V40HtmlIcon name="plus" /> {t('Tạo yêu cầu', 'New Swap / PASS')}
-          </button>
-        </div>
-      </div>
-
-      {/* Sub nav */}
-      <div className="nav14">
-        <div className="flow14" role="tablist">
-          {([
-            ['list', 'Danh sách yêu cầu', 'Requests List', 'swap'],
-            ['market', `Chợ PASS · ${openPassMarket.length}`, `PASS Market · ${openPassMarket.length}`, 'tag'],
-            ['kanban', 'Tiến trình Kanban', 'Kanban Board', 'stack'],
-            ['stats', 'Thống kê PASS', 'PASS Analytics', 'activity'],
-          ] as const).map(([key, vi, en, ic]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={tab === key}
-              className={`btn small ${tab === key ? 'on14' : 'ghost'}`}
-              onClick={() => setTab(key)}
-            >
-              <V40HtmlIcon name={ic} />
-              <span>{t(vi, en)}</span>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>
+              {t('Đổi ca', 'Shift Swaps')}{' '}
+              <button type="button" className="btn small tour15" onClick={() => setTab('list')}>
+                {t('Tính năng V26', 'V26 Features')}
+              </button>
+            </h1>
+            <p id="subtitle" className="subtitle">
+              <span>{t('PASS và hoán đổi phân công · Toàn hệ thống', 'PASS & shift swap approvals · All scope')}</span> · {formatDateVn(V40_DEMO_DAY)} · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions">
+            <button type="button" className="btn go15" onClick={() => setTab('market')}>
+              <V40HtmlIcon name="swap" /> {t('Chuyển ca', 'Transfer')}
             </button>
-          ))}
+            <button type="button" className="btn" onClick={() => router.push('/staffing')}>
+              <V40HtmlIcon name="users" /> {t('Điều phối ca', 'Shift Staffing')}
+            </button>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => {
+                setSourceShiftId(eligibleSourceShifts[0]?.id ?? '')
+                setTargetStaffId(staffPool.find(m => m.id !== session.id)?.id ?? '')
+                setCreateOpen(true)
+              }}
+            >
+              <V40HtmlIcon name="plus" /> {t('Tạo yêu cầu', 'New Swap / PASS')}
+            </button>
+          </div>
         </div>
-      </div>
+      }
+      contentAriaLabel={t('Trung tâm đổi ca', 'Shift swaps console')}
+      contentTestId="v40-swaps-screen"
+    >
+      <div className="ops12 v13 normal14 root16">
+        <nav className="short16" aria-label={t('Lối tắt đổi ca V26', 'V26 swap shortcuts')}>
+          <button type="button" className="btn small primary" onClick={() => setTab('list')}>
+            {t('V26 · Công cụ', 'V26 · Tools')}
+          </button>
+          <button type="button" className="btn small" onClick={() => setTab('list')}>
+            {t('Danh sách', 'List')}
+          </button>
+          <button type="button" className="btn small" onClick={() => setTab('market')}>
+            {t('Chuyển ca', 'Transfer')}
+          </button>
+          <button type="button" className="btn small" onClick={() => setTab('kanban')}>
+            {t('Đổi ca ba bên', '3-way swap')}
+          </button>
+          <button type="button" className="btn small" onClick={() => setTab('market')}>
+            {t('PASS khẩn cấp', 'Urgent PASS')}
+          </button>
+          <button type="button" className="btn small" onClick={() => setTab('stats')}>
+            {t('Hạn mức PASS', 'PASS quota')}
+          </button>
+          <button type="button" className="btn small" onClick={() => router.push('/notifications')}>
+            {t('Thông báo', 'Alerts')}
+          </button>
+        </nav>
+
+        <div className="nav13 panel">
+          <nav role="tablist" aria-label={t('Phạm vi đổi ca', 'Swap modules')}>
+            <button type="button" role="tab" aria-selected={tab === 'list'} onClick={() => setTab('list')}>
+              {t('Yêu cầu đổi / PASS', 'Swap / PASS')}
+            </button>
+            <button type="button" role="tab" aria-selected={tab === 'market'} onClick={() => setTab('market')}>
+              {t('Chợ PASS', 'PASS Market')}
+            </button>
+            <button type="button" role="tab" aria-selected={tab === 'kanban'} onClick={() => setTab('kanban')}>
+              {t('Bảng Kanban', 'Kanban')}
+            </button>
+          </nav>
+          <button type="button" className="btn small" onClick={exportSwapsXlsx}>
+            <V40HtmlIcon name="download" /> {t('Tải biểu mẫu', 'Export XLSX')}
+          </button>
+        </div>
+
+        {/* Sub nav */}
+        <div className="nav14">
+          <div className="flow14" role="tablist">
+            {([
+              ['list', 'Danh sách yêu cầu', 'Requests List', 'swap'],
+              ['market', `Chợ PASS · ${openPassMarket.length}`, `PASS Market · ${openPassMarket.length}`, 'tag'],
+              ['kanban', 'Tiến trình Kanban', 'Kanban Board', 'stack'],
+              ['stats', 'Thống kê PASS', 'PASS Analytics', 'activity'],
+            ] as const).map(([key, vi, en, ic]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                className={`btn small ${tab === key ? 'on14' : 'ghost'}`}
+                onClick={() => setTab(key)}
+              >
+                <V40HtmlIcon name={ic} />
+                <span>{t(vi, en)}</span>
+              </button>
+            ))}
+          </div>
+          <div className="row14">
+            <button type="button" className="btn small" onClick={() => swapsQuery.retry()}>
+              {formatMinutesHm(V40_AS_OF_MINUTES)}
+            </button>
+          </div>
+        </div>
+
+        <div className="metrics12">
+          <button type="button" className="panel metric12 blue" onClick={() => { setStatusFilter(''); setTab('list') }}>
+            <i />
+            <div>
+              <strong>{swaps.length}</strong>
+              <span>{t('Tổng yêu cầu', 'Total requests')}</span>
+            </div>
+          </button>
+          <button type="button" className="panel metric12 orange" onClick={() => { setStatusFilter('pending_approval'); setTab('list') }}>
+            <i />
+            <div>
+              <strong>{swaps.filter(s => s.status === 'pending_approval' || s.status === 'pending_target').length}</strong>
+              <span>{t('Đang chờ duyệt', 'Pending')}</span>
+            </div>
+          </button>
+          <button type="button" className="panel metric12 purple" onClick={() => setTab('market')}>
+            <i />
+            <div>
+              <strong>{openPassMarket.length}</strong>
+              <span>{t('PASS mở nhận', 'Open PASS')}</span>
+            </div>
+          </button>
+          <button type="button" className="panel metric12 green" onClick={() => { setStatusFilter('approved'); setTab('list') }}>
+            <i />
+            <div>
+              <strong>{swaps.filter(s => s.status === 'approved').length}</strong>
+              <span>{t('Đã duyệt', 'Approved')}</span>
+            </div>
+          </button>
+        </div>
 
       {/* LIST VIEW */}
       {tab === 'list' && (
@@ -659,6 +752,7 @@ export function V40SwapsScreen() {
           void shiftsQuery.retry()
         }}
       />
-    </div>
+      </div>
+    </V40MainFrame>
   )
 }

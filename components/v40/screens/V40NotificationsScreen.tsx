@@ -5,7 +5,7 @@ import * as React from 'react'
 import type { V40NotificationItem } from '@/lib/v40-frontend/contracts'
 import { useV40Query, useV40Shell, useV40Toast } from '@/lib/v40-frontend/data-sources/V40DataSourceProvider'
 import { V40HtmlIcon, type V40SvgName } from '@/lib/v40-frontend/icons'
-import { V40Empty, V40Pager } from '../common/V40Primitives'
+import { V40Empty, V40MainFrame, V40Pager } from '../common/V40Primitives'
 
 const SCREEN_TO_PATH: Readonly<Record<string, string>> = {
   home: '/',
@@ -96,50 +96,111 @@ export function V40NotificationsScreen() {
   }
 
   return (
-    <div className="account-page av5-page" data-testid="v40-notifications-screen">
-      <div className="heading">
-        <div>
-          <h1>{t('Trung tâm thông báo', 'Notification Center')}</h1>
-          <p className="subtitle">{t('Quản lý cập nhật và yêu cầu vận hành', 'Manage operational updates and action items')}</p>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Trung tâm thông báo', 'Notification Center')}</h1>
+            <p id="subtitle" className="subtitle">{t('Quản lý cập nhật và yêu cầu vận hành', 'Manage operational updates and action items')}</p>
+          </div>
+          <div className="row wrap inline" id="heading-actions">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                noticesQuery.retry()
+                tasksQuery.retry()
+                showToast(t('Đã làm mới hộp thư mẫu.', 'Inbox refreshed.'))
+              }}
+            >
+              <V40HtmlIcon name="refresh" /> {t('Làm mới', 'Refresh')}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={unreadCount === 0}
+              onClick={() => {
+                void dataSource.markAllNotificationsRead().then(res => {
+                  if (res.ok) showToast(t('Đã đánh dấu toàn bộ hộp thư là đã đọc.', 'All notifications marked read.'), 'success')
+                })
+              }}
+            >
+              <V40HtmlIcon name="check" /> {t('Đánh dấu tất cả đã đọc', 'Mark all read')}
+            </button>
+            <button type="button" className="btn primary" onClick={() => router.push('/settings')}>
+              <V40HtmlIcon name="bell" /> {t('Cài đặt', 'Settings')}
+            </button>
+          </div>
         </div>
-        <div className="row wrap inline">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              noticesQuery.retry()
-              tasksQuery.retry()
-              showToast(t('Đã làm mới hộp thư mẫu.', 'Inbox refreshed.'))
-            }}
-          >
-            <V40HtmlIcon name="refresh" /> {t('Làm mới', 'Refresh')}
+      }
+      contentAriaLabel={t('Trung tâm thông báo', 'Notification Center')}
+      contentTestId="v40-notifications-screen"
+    >
+      <div id="p-bar">
+        <div className="p-nav">
+          <span className="p-new">V26</span>
+          <button type="button" className="btn small ghost" onClick={() => setMode('tasks')}>
+            {t('Kanban', 'Kanban')}
           </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={unreadCount === 0}
-            onClick={() => {
-              void dataSource.markAllNotificationsRead().then(res => {
-                if (res.ok) showToast(t('Đã đánh dấu toàn bộ hộp thư là đã đọc.', 'All notifications marked read.'), 'success')
-              })
-            }}
-          >
-            <V40HtmlIcon name="check" /> {t('Đánh dấu tất cả đã đọc', 'Mark all read')}
+          <button type="button" className="btn small ghost" onClick={() => setMode('mail')}>
+            {t('Theo người', 'By assignee')}
           </button>
-          <button type="button" className="btn primary" onClick={() => router.push('/settings')}>
-            <V40HtmlIcon name="bell" /> {t('Cài đặt', 'Settings')}
+          <button type="button" className="btn small ghost" onClick={() => { setMode('mail'); setStatusFilter('unread') }}>
+            {t('SLA & tồn đọng', 'SLA & backlog')}
+          </button>
+        </div>
+        <div className="p-right">
+          <button type="button" className="btn small" onClick={() => router.push('/settings')}>
+            {t('Cách nhận tin', 'Delivery')}
+          </button>
+          <button type="button" className="btn small ghost" onClick={() => window.dispatchEvent(new Event('v40:open-search'))}>
+            Ctrl K
+          </button>
+          <button type="button" className="btn small" onClick={() => router.push('/profile')}>
+            {t('Tiện ích', 'Utilities')}
           </button>
         </div>
       </div>
 
-      <div className="group" role="tablist" style={{ marginBottom: 12 }}>
-        <button type="button" role="tab" aria-selected={mode === 'mail'} onClick={() => setMode('mail')}>
-          {t('Hộp thư', 'Inbox')} ({notices.length})
-        </button>
-        <button type="button" role="tab" aria-selected={mode === 'tasks'} onClick={() => setMode('tasks')}>
-          {t('Công việc cần xử lý', 'Action Tasks')} ({openTasksCount})
-        </button>
-      </div>
+      <div className="x-page account-page av5-page">
+        <div className="x-tabs panel" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            className={`btn small ${mode === 'mail' && statusFilter === 'unread' ? 'primary' : 'ghost'}`}
+            aria-selected={mode === 'mail' && statusFilter === 'unread'}
+            onClick={() => { setMode('mail'); setStatusFilter('unread') }}
+          >
+            {t('Chưa đọc', 'Unread')} {unreadCount}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className={`btn small ${mode === 'tasks' ? 'primary' : 'ghost'}`}
+            aria-selected={mode === 'tasks'}
+            onClick={() => setMode('tasks')}
+          >
+            {t('Công việc cần xử lý', 'Action Tasks')} {openTasksCount}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className={`btn small ${mode === 'mail' && statusFilter === 'all' ? 'primary' : 'ghost'}`}
+            aria-selected={mode === 'mail' && statusFilter === 'all'}
+            onClick={() => { setMode('mail'); setStatusFilter('all') }}
+          >
+            {t('Hộp thư', 'Inbox')} {notices.length}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className={`btn small ${mode === 'mail' && statusFilter === 'read' ? 'primary' : 'ghost'}`}
+            aria-selected={mode === 'mail' && statusFilter === 'read'}
+            onClick={() => { setMode('mail'); setStatusFilter('read') }}
+          >
+            {t('Đã đọc', 'Read')} {readCount}
+          </button>
+        </div>
 
       {mode === 'tasks' ? (
         <section className="panel av5-card">
@@ -405,6 +466,7 @@ export function V40NotificationsScreen() {
           </div>
         </>
       )}
-    </div>
+      </div>
+    </V40MainFrame>
   )
 }

@@ -30,6 +30,7 @@ import {
   V40BrandMark,
   V40Dialog,
   V40Empty,
+  V40MainFrame,
   V40Notice,
   V40PlatformBadge,
   V40ShiftDetailModal,
@@ -170,23 +171,56 @@ export function V40LiveScreen() {
   }
 
   return (
-    <div className="d17 app20" data-testid="v40-live-screen">
-      <div className="heading">
-        <div>
-          <h1>{t('Trực tiếp', 'Live Operations')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{formatDateVn(dateFilter)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
-          </p>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Trực tiếp', 'Live Operations')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{formatDateVn(dateFilter)}</span> · {role}{' '}
+              <button type="button" className="btn small" onClick={() => { void shiftsQuery.retry(); void eventsQuery.retry() }}>
+                {t('Mô phỏng', 'As-of')} · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT
+              </button>
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions">
+            <button type="button" className="btn" onClick={() => { void shiftsQuery.retry(); void eventsQuery.retry() }}>
+              <V40HtmlIcon name="refresh" /> {t('Làm mới', 'Refresh')}
+            </button>
+            <button type="button" className="btn primary" onClick={() => router.push('/reports')}>
+              <V40HtmlIcon name="file" /> {t('Báo cáo', 'Reports')}
+            </button>
+            <button type="button" className="zb mini" onClick={() => router.push('/resources')}>
+              <V40HtmlIcon name="calendar" /> {t('Điều phối Studio', 'Studio Coordinator')}
+            </button>
+          </div>
         </div>
-        <div className="row wrap inline" id="heading-actions">
-          <button type="button" className="btn" onClick={() => { void shiftsQuery.retry(); void eventsQuery.retry() }}>
-            <V40HtmlIcon name="refresh" /> {t('Làm mới', 'Refresh')}
-          </button>
-          <button type="button" className="btn primary" onClick={() => router.push('/reports')}>
-            <V40HtmlIcon name="file" /> {t('Báo cáo phiên', 'Reports')}
-          </button>
+      }
+      contentAriaLabel={t('Bảng điều khiển trực tiếp', 'Live operations console')}
+      contentTestId="v40-live-screen"
+    >
+      <div className="d17 app20 long-exempt12 density-normal">
+        <div className="rail18">
+          <div className="group" role="tablist" aria-label={t('Chế độ vận hành trực tiếp', 'Live ops modes')}>
+            <button type="button" role="tab" aria-selected={scopeTab === 'all' || scopeTab === 'active'} onClick={() => setScopeTab('active')}>
+              {t('Giám sát phát sóng', 'Stream Monitor')}
+            </button>
+            <button type="button" role="tab" aria-selected={scopeTab === 'next'} onClick={() => setScopeTab('next')}>
+              {t('Sắp lên sóng', 'Upcoming')}
+            </button>
+            <button type="button" role="tab" aria-selected={scopeTab === 'missed'} onClick={() => setScopeTab('missed')}>
+              {t('Cảnh báo trễ / thiếu', 'Late / Gap Alerts')}
+            </button>
+          </div>
+          <div className="pair17">
+            <button type="button" className="btn small" onClick={() => router.push('/staffing')}>
+              {t('Điều phối ca', 'Shift Staffing')}
+            </button>
+            <button type="button" className="btn small" onClick={() => router.push('/swaps')}>
+              {t('PASS khẩn cấp', 'Urgent PASS')}
+            </button>
+          </div>
         </div>
-      </div>
 
       {/* Filters bar */}
       <div className="pane17 filters18">
@@ -508,6 +542,7 @@ export function V40LiveScreen() {
           void shiftsQuery.retry()
         }}
       />
-    </div>
+      </div>
+    </V40MainFrame>
   )
 }

@@ -27,6 +27,7 @@ import {
   V40BrandMark,
   V40Dialog,
   V40Empty,
+  V40MainFrame,
   V40Notice,
   V40Pager,
   V40PlatformBadge,
@@ -186,23 +187,46 @@ export function V40ReportsScreen() {
   const paged = filteredReports.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   return (
-    <div className="d17 app20 r29-page" data-testid="v40-reports-screen">
-      <div className="heading">
-        <div>
-          <h1>{t('Báo cáo', 'Reports')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
-          </p>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Báo cáo', 'Reports')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{formatDateVn(V40_DEMO_DAY)} · {role} · ICT</span>
+              <button type="button" className="btn small" onClick={() => void reportsQuery.retry()}>
+                {t('Mô phỏng', 'As-of')} · {formatMinutesHm(V40_AS_OF_MINUTES)}
+              </button>
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions">
+            <button type="button" className="btn" onClick={() => router.push('/storage')}>
+              <V40HtmlIcon name="folder" /> {t('Kho lưu', 'Storage')}
+            </button>
+            <button type="button" className="btn" onClick={exportReportsXlsx}>
+              <V40HtmlIcon name="download" /> {t('Xuất', 'Export')}
+            </button>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => {
+                const target = filteredReports.find(r => r.status === 'missing') ?? filteredReports[0]
+                if (target) openEditor(target)
+                else showToast(t('Không có ca cần tạo báo cáo.', 'No reports available to create.'))
+              }}
+            >
+              <V40HtmlIcon name="plus" /> {t('Tạo báo cáo', 'Create Report')}
+            </button>
+            <button type="button" className="zb mini" onClick={() => router.push('/resources')}>
+              <V40HtmlIcon name="calendar" /> {t('Điều phối Studio', 'Studio Coordinator')}
+            </button>
+          </div>
         </div>
-        <div className="row wrap inline" id="heading-actions">
-          <button type="button" className="btn" onClick={() => void reportsQuery.retry()}>
-            <V40HtmlIcon name="refresh" /> {t('Làm mới', 'Refresh')}
-          </button>
-          <button type="button" className="btn primary" onClick={exportReportsXlsx}>
-            <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export XLSX')}
-          </button>
-        </div>
-      </div>
+      }
+      contentAriaLabel={t('Báo cáo cuối phiên', 'End-of-shift reports')}
+      contentTestId="v40-reports-screen"
+    >
+      <div className="d17 app20 r29-page long-exempt12 density-normal">
 
       {/* Zone Switcher */}
       <div className="r29-top">
@@ -496,6 +520,7 @@ export function V40ReportsScreen() {
           void reportsQuery.retry()
         }}
       />
-    </div>
+      </div>
+    </V40MainFrame>
   )
 }

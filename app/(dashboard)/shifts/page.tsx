@@ -4,11 +4,7 @@ import { V40ShiftsScreen } from '@/components/v40/screens/V40ShiftsScreen'
 
 export default function ShiftsPage() {
   if (isV40DemoPreviewMode()) {
-    return (
-      <div className="min-w-0" data-testid="shifts-page">
-        <V40ShiftsScreen />
-      </div>
-    )
+    return <V40ShiftsScreen />
   }
   return (
     <div className="min-w-0" data-testid="shifts-page">

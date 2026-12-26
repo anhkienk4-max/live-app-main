@@ -18,6 +18,7 @@ import {
   V40BrandMark,
   V40Dialog,
   V40Empty,
+  V40MainFrame,
   V40Pager,
   V40PlatformBadge,
   V40ShiftDetailModal,
@@ -99,42 +100,83 @@ export function V40ShiftsScreen() {
   }
 
   return (
-    <div className="sd-page" data-testid="v40-shifts-screen">
-      <div className="heading">
-        <div>
-          <h1>{t('Ca trực', 'Shifts Directory')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{t('Giám sát vận hành', 'Operations monitor')}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT ·{' '}
-            {role === 'Admin' ? t('Toàn hệ thống', 'System-wide') : role === 'Leader' ? t('Phạm vi nhóm', 'Team scope') : t('Phạm vi cá nhân', 'Personal')}
-          </p>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Ca trực', 'Shifts Directory')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{t('Giám sát vận hành', 'Operations monitor')}</span>
+              <button type="button" className="btn oc-clock" onClick={() => shiftsQuery.retry()}>
+                {t('Mô phỏng', 'As-of')} · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT
+              </button>
+              <span>
+                {formatDateVn(V40_DEMO_DAY)} ·{' '}
+                {role === 'Admin' ? t('Toàn hệ thống', 'System-wide') : role === 'Leader' ? t('Phạm vi nhóm', 'Team scope') : t('Phạm vi cá nhân', 'Personal')}
+              </span>
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions">
+            {canManage && (
+              <>
+                <button type="button" className="btn" onClick={exportXlsx}>
+                  <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export Excel')}
+                </button>
+                <button type="button" className="btn" onClick={() => router.push('/calendar?tab=import')}>
+                  <V40HtmlIcon name="upload" /> {t('Nhập Excel', 'Import')}
+                </button>
+                <button type="button" className="btn" onClick={() => setRepeatOpen(true)}>
+                  <V40HtmlIcon name="calendar" /> {t('Ca lặp', 'Recurring')}
+                </button>
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() => {
+                    setEditingShift(null)
+                    setDupShift(null)
+                    setFormOpen(true)
+                  }}
+                >
+                  <V40HtmlIcon name="plus" /> {t('Thêm ca', 'Add Shift')}
+                </button>
+              </>
+            )}
+            <button type="button" className="zb mini" onClick={() => router.push('/resources')}>
+              <V40HtmlIcon name="calendar" /> {t('Điều phối Studio', 'Studio Coordinator')}
+            </button>
+          </div>
         </div>
-        <div className="row wrap inline" id="heading-actions">
-          {canManage && (
-            <>
-              <button type="button" className="btn" onClick={exportXlsx}>
-                <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export Excel')}
-              </button>
-              <button type="button" className="btn" onClick={() => router.push('/calendar?tab=import')}>
-                <V40HtmlIcon name="upload" /> {t('Nhập Excel', 'Import')}
-              </button>
-              <button type="button" className="btn" onClick={() => setRepeatOpen(true)}>
-                <V40HtmlIcon name="calendar" /> {t('Ca lặp', 'Recurring')}
-              </button>
-              <button
-                type="button"
-                className="btn primary"
-                onClick={() => {
-                  setEditingShift(null)
-                  setDupShift(null)
-                  setFormOpen(true)
-                }}
-              >
-                <V40HtmlIcon name="plus" /> {t('Thêm ca', 'Add Shift')}
-              </button>
-            </>
-          )}
+      }
+      contentAriaLabel={t('Danh sách ca trực', 'Shifts directory')}
+      contentTestId="shifts-page"
+    >
+      <div id="p-bar">
+        <div className="p-nav">
+          <span className="p-new">V26</span>
+          <button type="button" className="btn small ghost" onClick={() => { setOnlyMissing(true); setPage(1) }}>
+            {t('Dự báo', 'Forecast')}
+          </button>
+          <button type="button" className="btn small ghost" onClick={() => router.push('/staffing')}>
+            {t('Điều phối thử', 'Staffing sim')}
+          </button>
+          <button type="button" className="btn small ghost" onClick={() => router.push('/analytics')}>
+            {t('Phân tích sâu', 'Deep BI')}
+          </button>
+          <button type="button" className="btn small ghost" onClick={() => { setStatusFilter('paused'); setPage(1) }}>
+            {t('Sự cố', 'Incidents')}
+          </button>
+        </div>
+        <div className="p-right">
+          <button type="button" className="btn small ghost" onClick={() => window.dispatchEvent(new Event('v40:open-search'))}>
+            Ctrl K
+          </button>
+          <button type="button" className="btn small" onClick={() => router.push('/calendar')}>
+            {t('Tiện ích', 'Utilities')}
+          </button>
         </div>
       </div>
+
+      <div className="sd-page" data-testid="v40-shifts-screen">
 
       <section className="panel sd-toolbar sd8-toolbar">
         <div className="sd8-toolrow">
@@ -459,6 +501,7 @@ export function V40ShiftsScreen() {
       {repeatOpen && (
         <V40RecurringShiftModal open={repeatOpen} onClose={() => setRepeatOpen(false)} />
       )}
-    </div>
+      </div>
+    </V40MainFrame>
   )
 }

@@ -1,161 +1,11 @@
 {
   "batch": "batch9",
-  "phase": "9.6-sra-checkpoint",
-  "layer": "9.6-sra",
+  "phase": "9.7a-checkpoint",
+  "layer": "9.7a",
   "branch": "feat/v40-full-react-frontend",
   "baseShaBeforeBatch9": "9a7b8884eae949da41855db47d285a74e508823d",
   "htmlSha256": "901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838",
-  "buildId": "aiFh5co7wTPnYk_l3Uyge",
-  "layer96DashboardResults": {
-    "01-dashboard-1440": {
-      "status": "DIFF",
-      "diffPixels": 120648,
-      "diffPct": 9.3093,
-      "domDiffCount": 5,
-      "styleDiffCount": 5,
-      "overflowPx": 0
-    },
-    "01-dashboard-768": {
-      "status": "DIFF",
-      "diffPixels": 31464,
-      "diffPct": 4.0009,
-      "domDiffCount": 5,
-      "styleDiffCount": 5,
-      "overflowPx": 0
-    },
-    "01-dashboard-390": {
-      "status": "DIFF",
-      "diffPixels": 78022,
-      "diffPct": 23.7034,
-      "domDiffCount": 5,
-      "styleDiffCount": 5,
-      "overflowPx": 0
-    }
-  },
-  "layer96CalProfResults": {
-    "04-calendar-1440": {
-      "status": "DIFF",
-      "diffPixels": 146439,
-      "diffPct": 11.2993,
-      "domDiffCount": 5,
-      "styleDiffCount": 5,
-      "overflowPx": 0
-    },
-    "04-calendar-768": {
-      "status": "DIFF",
-      "diffPixels": 72920,
-      "diffPct": 9.2723,
-      "domDiffCount": 5,
-      "styleDiffCount": 0,
-      "overflowPx": 0
-    },
-    "04-calendar-390": {
-      "status": "DIFF",
-      "diffPixels": 120043,
-      "diffPct": 36.4695,
-      "domDiffCount": 5,
-      "styleDiffCount": 8,
-      "overflowPx": 0
-    },
-    "02-profile-1440": {
-      "status": "DIFF",
-      "diffPixels": 31232,
-      "diffPct": 2.4099,
-      "domDiffCount": 5,
-      "styleDiffCount": 5,
-      "overflowPx": 0
-    },
-    "02-profile-768": {
-      "status": "DIFF",
-      "diffPixels": 29810,
-      "diffPct": 3.7905,
-      "domDiffCount": 5,
-      "styleDiffCount": 5,
-      "overflowPx": 0
-    },
-    "02-profile-390": {
-      "status": "DIFF",
-      "diffPixels": 174206,
-      "diffPct": 52.9244,
-      "domDiffCount": 5,
-      "styleDiffCount": 8,
-      "overflowPx": 0
-    }
-  },
-  "layer96SraResults": {
-    "09-staffing-1440": {
-      "status": "DIFF",
-      "diffPixels": 529069,
-      "diffPct": 40.8232,
-      "domDiffCount": 5,
-      "styleDiffCount": 6,
-      "overflowPx": 0
-    },
-    "09-staffing-768": {
-      "status": "DIFF",
-      "diffPixels": 334292,
-      "diffPct": 42.5074,
-      "domDiffCount": 5,
-      "styleDiffCount": 6,
-      "overflowPx": 0
-    },
-    "09-staffing-390": {
-      "status": "DIFF",
-      "diffPixels": 155202,
-      "diffPct": 47.1509,
-      "domDiffCount": 5,
-      "styleDiffCount": 6,
-      "overflowPx": 0
-    },
-    "10-resources-1440": {
-      "status": "DIFF",
-      "diffPixels": 418164,
-      "diffPct": 32.2657,
-      "domDiffCount": 5,
-      "styleDiffCount": 0,
-      "overflowPx": 0
-    },
-    "10-resources-768": {
-      "status": "DIFF",
-      "diffPixels": 212689,
-      "diffPct": 27.0448,
-      "domDiffCount": 5,
-      "styleDiffCount": 0,
-      "overflowPx": 0
-    },
-    "10-resources-390": {
-      "status": "DIFF",
-      "diffPixels": 103965,
-      "diffPct": 31.5849,
-      "domDiffCount": 5,
-      "styleDiffCount": 0,
-      "overflowPx": 0
-    },
-    "15-analytics-1440": {
-      "status": "DIFF",
-      "diffPixels": 431786,
-      "diffPct": 33.3168,
-      "domDiffCount": 5,
-      "styleDiffCount": 5,
-      "overflowPx": 0
-    },
-    "15-analytics-768": {
-      "status": "DIFF",
-      "diffPixels": 296391,
-      "diffPct": 37.6881,
-      "domDiffCount": 5,
-      "styleDiffCount": 5,
-      "overflowPx": 0
-    },
-    "15-analytics-390": {
-      "status": "DIFF",
-      "diffPixels": 114360,
-      "diffPct": 34.743,
-      "domDiffCount": 5,
-      "styleDiffCount": 5,
-      "overflowPx": 0
-    }
-  },
+  "buildId": "nk4NdNUyGirBpzbq-t_vr",
   "completedLayers": [
     "9.0-9.1-baseline",
     "9.2-9.3-html-body-css",
@@ -163,10 +13,12 @@
     "9.5-primitives-group",
     "9.6-01-dashboard-partial",
     "9.6-04-calendar-02-profile",
-    "9.6-09-staffing-10-resources-15-analytics"
+    "9.6-09-staffing-10-resources-15-analytics",
+    "9.7a-notifications-shifts-open-mine-reg-swaps-live-att-reports"
   ],
   "remainingLayers": [
-    "9.7-remaining-modules",
+    "9.7b-storage-catalog-workforce-dq-staff-payroll-payslip",
+    "9.7c-admin-masterdata-audit-rules-maintenance-settings",
     "9.8-full-matrix-preview"
   ],
   "ownerAcceptance": "PENDING"

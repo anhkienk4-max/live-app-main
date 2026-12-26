@@ -10,7 +10,19 @@ import { V40MobileNav } from './V40MobileNav'
 import { V40Sidebar } from './V40Sidebar'
 import { V40Topbar } from './V40Topbar'
 
-const EXACT_MAIN_FRAME_SCREENS = new Set<string>(['home', 'calendar', 'profile', 'staffing', 'resources', 'analytics'])
+const EXACT_MAIN_FRAME_SCREENS = new Set<string>([
+  'home',
+  'calendar',
+  'profile',
+  'staffing',
+  'resources',
+  'analytics',
+  'notifications',
+  'shifts',
+  'swaps',
+  'live',
+  'reports',
+])
 
 const ZACTIVE_SCREENS = new Set([
   'resources',

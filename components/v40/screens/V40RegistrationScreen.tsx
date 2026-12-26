@@ -1,5 +1,6 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import * as React from 'react'
 import type { V40OperationalRole, V40Shift } from '@/lib/v40-frontend/contracts'
 import { useV40Mutation, useV40Query, useV40Shell, useV40Toast } from '@/lib/v40-frontend/data-sources/V40DataSourceProvider'
@@ -8,6 +9,7 @@ import { formatDateVn, formatTimeRangeVn } from '@/lib/v40-frontend/view-models/
 import { V40BrandInline, V40Empty, V40MainFrame, V40ShiftDetailModal, V40StaffBadge, V40StatusBadge } from '../common/V40Primitives'
 
 export function V40RegistrationScreen() {
+  const router = useRouter()
   const { dataSource, role, language, t } = useV40Shell()
   const { showToast } = useV40Toast()
   const canApprove = role !== 'Member'
@@ -38,35 +40,79 @@ export function V40RegistrationScreen() {
       heading={
         <div className="heading">
           <div>
-            <h1>{t('Xét duyệt đăng ký ca', 'Shift Registration Queue')}</h1>
+            <h1>
+              {t('Điều phối ca', 'Shift Staffing')}{' '}
+              <button type="button" className="btn small tour15" onClick={() => router.push('/staffing')}>
+                {t('Tính năng V26', 'V26 Features')}
+              </button>
+            </h1>
             <p id="subtitle" className="subtitle">
-              {t('Hàng đợi đăng ký nhận ca và xét duyệt theo định biên', 'Open-shift applications & staffing approval queue')}
+              {t('Định biên và xét duyệt đăng ký ca · Toàn hệ thống', 'Staffing & open-shift registration queue · All scope')}
             </p>
           </div>
           <div className="row wrap inline" id="heading-actions">
-            <a className="btn" href="/staffing">
-              {t('Điều phối ca', 'Shift Staffing')}
-            </a>
+            <button type="button" className="btn" onClick={() => router.push('/swaps')}>
+              <V40HtmlIcon name="swap" /> {t('Đổi ca', 'Swap')}
+            </button>
+            <button type="button" className="zb mini" onClick={() => router.push('/resources')}>
+              <V40HtmlIcon name="calendar" /> {t('Điều phối Studio', 'Studio Coordinator')}
+            </button>
           </div>
         </div>
       }
       contentAriaLabel={t('Xét duyệt đăng ký ca', 'Shift registration queue')}
       contentTestId="v40-registration-screen"
     >
-      <div className="stack">
-        <div className="group" role="tablist">
-          {canApprove && (
-            <button type="button" role="tab" aria-selected={tab === 'queue'} onClick={() => setTab('queue')}>
-              {t('Hàng đợi duyệt', 'Pending Queue')} ({pendingRegs.length})
+      <div className="ops12 v13 root16">
+        <nav className="short16" aria-label={t('Lối tắt điều phối V26', 'V26 staffing shortcuts')}>
+          <button type="button" className="btn small primary" onClick={() => router.push('/staffing')}>
+            {t('V26 · Công cụ', 'V26 · Tools')}
+          </button>
+          <button type="button" className="btn small" onClick={() => router.push('/staffing')}>
+            {t('Danh sách', 'List')}
+          </button>
+          <button type="button" className="btn small" onClick={() => router.push('/live')}>
+            {t('Điều phối live', 'Live Ops')}
+          </button>
+          <button type="button" className="btn small" onClick={() => router.push('/resources')}>
+            {t('Liên studio', 'Studio')}
+          </button>
+          <button type="button" className="btn small" onClick={() => router.push('/notifications')}>
+            {t('Thông báo', 'Alerts')}
+          </button>
+        </nav>
+
+        <div className="nav13 panel">
+          <nav role="tablist" aria-label={t('Phạm vi điều phối', 'Staffing modules')}>
+            <button type="button" role="tab" aria-selected="false" onClick={() => router.push('/staffing')}>
+              {t('Định biên', 'Staffing')}
             </button>
-          )}
-          <button type="button" role="tab" aria-selected={tab === 'apply'} onClick={() => setTab('apply')}>
-            {t('Ca đang mở đăng ký', 'Open Shifts')} ({openShifts.length})
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'history'} onClick={() => setTab('history')}>
-            {t('Lịch sử xét duyệt', 'History')} ({historyRegs.length})
-          </button>
+            <button type="button" role="tab" aria-selected="true" onClick={() => setTab(canApprove ? 'queue' : 'apply')}>
+              {t('Xét đăng ký', 'Registrations')}
+            </button>
+            <button type="button" role="tab" aria-selected="false" onClick={() => router.push('/calendar?tab=attendance')}>
+              {t('Nhập chấm công', 'Attendance')}
+            </button>
+          </nav>
         </div>
+
+        <section className="panel board12" style={{ minWidth: 0, maxWidth: '100%' }}>
+          <div style={{ padding: '10px 12px', display: 'grid', gap: 10, minWidth: 0 }}>
+            <div className="group" role="tablist" style={{ flexWrap: 'wrap', maxWidth: '100%' }}>
+              {canApprove && (
+                <button type="button" role="tab" aria-selected={tab === 'queue'} onClick={() => setTab('queue')}>
+                  {t('Hàng đợi duyệt', 'Pending Queue')} ({pendingRegs.length})
+                </button>
+              )}
+              <button type="button" role="tab" aria-selected={tab === 'apply'} onClick={() => setTab('apply')}>
+                {t('Ca đang mở đăng ký', 'Open Shifts')} ({openShifts.length})
+              </button>
+              <button type="button" role="tab" aria-selected={tab === 'history'} onClick={() => setTab('history')}>
+                {t('Lịch sử xét duyệt', 'History')} ({historyRegs.length})
+              </button>
+            </div>
+          </div>
+          <div className="stack" style={{ minWidth: 0, maxWidth: '100%' }}>
 
       {tab === 'queue' && canApprove && (
         <section className="panel">
@@ -98,7 +144,7 @@ export function V40RegistrationScreen() {
           {pendingRegs.length === 0 ? (
             <V40Empty title={t('Không có đơn đăng ký đang chờ', 'No pending registrations')} />
           ) : (
-            <div className="tablebox">
+            <div className="table-wrap tablebox">
               <table className="data">
                 <thead>
                   <tr>
@@ -171,7 +217,7 @@ export function V40RegistrationScreen() {
           {openShifts.length === 0 ? (
             <V40Empty title={t('Không có ca đang mở đăng ký', 'No open shifts available')} />
           ) : (
-            <div className="tablebox">
+            <div className="table-wrap tablebox">
               <table className="data">
                 <thead>
                   <tr>
@@ -226,7 +272,7 @@ export function V40RegistrationScreen() {
           {historyRegs.length === 0 ? (
             <V40Empty />
           ) : (
-            <div className="tablebox">
+            <div className="table-wrap tablebox">
               <table className="data">
                 <thead>
                   <tr>
@@ -261,6 +307,8 @@ export function V40RegistrationScreen() {
       )}
 
       {detailShift && <V40ShiftDetailModal shift={detailShift} initialTab="summary" onClose={() => setDetailShift(null)} />}
+          </div>
+        </section>
       </div>
     </V40MainFrame>
   )

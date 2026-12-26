@@ -1,0 +1,57 @@
+{
+  "caseId": "08-registration-390",
+  "moduleId": "08-registration",
+  "contractId": "V40-MOD-08",
+  "route": "/staffing?tab=registration",
+  "viewport": "390",
+  "width": 390,
+  "height": 844,
+  "baselineStable": true,
+  "stabilityDiffPixels": 0,
+  "validTarget": true,
+  "domTruncated": false,
+  "htmlTotalNodes": 385,
+  "reactTotalNodes": 338,
+  "status": "DIFF",
+  "pixelComparison": {
+    "status": "PIXEL_DIFF",
+    "width": 390,
+    "height": 844,
+    "totalPixels": 329160,
+    "diffPixels": 207775,
+    "diffPct": 63.1228,
+    "tolerantDiffPixels": 189231,
+    "tolerantDiffPct": 57.4891,
+    "maxChannelDelta": 240,
+    "diffBoundingBox": {
+      "x": 11,
+      "y": 0,
+      "width": 379,
+      "height": 790
+    }
+  },
+  "imageHashes": {
+    "htmlPngSha256": "640ad324de9371fbaf87fa10317fb395a498cc568f4b6e8573abb8f7e78f7bc7",
+    "reactPngSha256": "91138e730c6b85e26eefee586849137e3ac0a420b4f937af9ab283ab87c3946d",
+    "diffPngSha256": "c76ab82d6ab1a60a5fb9a6f48bf3d2d32f154e6be128f1fba2d8c49d96ae7c5e"
+  },
+  "domDiffCount": 5,
+  "semanticSubtreeDiffCount": 48,
+  "firstDivergentAncestor": {
+    "path": "body > aside[0]",
+    "type": "TAG_MISMATCH",
+    "expected": "aside",
+    "actual": "div",
+    "htmlId": "rail",
+    "reactId": null,
+    "htmlClass": "rail",
+    "reactClass": ""
+  },
+  "styleDiffCount": 12,
+  "htmlOverflowPx": 0,
+  "reactOverflowPx": 75,
+  "consoleErrorsCount": 0,
+  "pageErrorsCount": 0,
+  "consoleErrors": [],
+  "pageErrors": []
+}
