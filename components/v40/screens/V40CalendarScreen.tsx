@@ -26,7 +26,7 @@ import {
   V40_DEMO_DAY,
   V40_PLATFORM_NAMES,
 } from '@/lib/v40-frontend/fixtures/v40SeedFixtures'
-import { V40HtmlIcon } from '@/lib/v40-frontend/icons'
+import { V40HtmlIcon, type V40SvgName } from '@/lib/v40-frontend/icons'
 import {
   buildMonthGridDates,
   buildV40DayEntries,
@@ -49,6 +49,7 @@ import {
   V40Dialog,
   V40Empty,
   V40Legend,
+  V40MainFrame,
   V40Notice,
   V40Pager,
   V40PlatformBadge,
@@ -58,13 +59,13 @@ import {
   V40StatusBadge,
 } from '../common/V40Primitives'
 
-const CALENDAR_TABS: Array<{ key: V40CalendarTab; vi: string; en: string; managerOnly?: boolean }> = [
-  { key: 'calendar', vi: 'Lịch', en: 'Calendar' },
-  { key: 'open', vi: 'Ca đang mở', en: 'Open Shifts' },
-  { key: 'mine', vi: 'Lịch trình của tôi', en: 'My Schedule' },
-  { key: 'attendance', vi: 'Chấm công', en: 'Attendance' },
-  { key: 'import', vi: 'Lịch import', en: 'Import', managerOnly: true },
-  { key: 'history', vi: 'Lịch sử', en: 'History', managerOnly: true },
+const CALENDAR_TABS: Array<{ key: V40CalendarTab; vi: string; en: string; icon: V40SvgName; managerOnly?: boolean }> = [
+  { key: 'calendar', vi: 'Lịch ca', en: 'Calendar', icon: 'calendar' },
+  { key: 'open', vi: 'Ca đang mở', en: 'Open Shifts', icon: 'clock' },
+  { key: 'mine', vi: 'Ca của tôi', en: 'My Schedule', icon: 'person' },
+  { key: 'attendance', vi: 'Chấm công', en: 'Attendance', icon: 'check' },
+  { key: 'import', vi: 'Import lịch', en: 'Import', icon: 'upload', managerOnly: true },
+  { key: 'history', vi: 'Lịch sử import', en: 'History', icon: 'clock', managerOnly: true },
 ]
 
 const SAMPLE_IMPORT_ROWS: V40CreateShiftInput[] = [
@@ -311,57 +312,63 @@ export function V40CalendarScreen() {
   }, [weekDensity])
 
   return (
-    <div data-testid="v40-calendar-screen">
-      <div className="heading">
-        <div>
-          <h1>{t('Lịch vận hành', 'Operations Calendar')}</h1>
-          <p id="subtitle" className="subtitle">
-            <V40HtmlIcon name="clock" /> Asia/Ho_Chi_Minh (ICT) ·{' '}
-            {role === 'Admin'
-              ? t('Toàn hệ thống', 'System-wide')
-              : role === 'Leader'
-                ? t('Phạm vi nhóm', 'Team scope')
-                : t('Lịch và phân công của tôi', 'My schedule')}
-          </p>
-        </div>
-        <div className="row wrap inline" id="heading-actions">
-          {canManage && activeTab === 'calendar' && (
-            <>
-              <button type="button" className="btn" onClick={() => setRepeatOpen(true)}>
-                <V40HtmlIcon name="calendar" /> {t('Ca lặp', 'Recurring')}
-              </button>
-              <button
-                type="button"
-                className="btn primary"
-                data-testid="v40-create-shift-btn"
-                onClick={() => {
-                  setEditingShift(null)
-                  setDupShift(null)
-                  setFormOpen(true)
-                }}
-              >
-                <V40HtmlIcon name="plus" /> {t('Ca mới', 'New Shift')}
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div id="tabs" role="tablist" aria-label={t('Chức năng lịch', 'Calendar tabs')}>
-        {CALENDAR_TABS.filter(tab => canManage || !tab.managerOnly).map(tab => (
-          <button
-            key={tab.key}
-            id={`tab-${tab.key}`}
-            type="button"
-            role="tab"
-            className="tab"
-            aria-selected={activeTab === tab.key}
-            onClick={() => switchTab(tab.key)}
-          >
-            {language === 'en' ? tab.en : tab.vi}
-          </button>
-        ))}
-      </div>
+    <V40MainFrame
+      contentAriaLabel={t('Lịch vận hành', 'Operations Calendar')}
+      contentTestId="calendar-page"
+      heading={
+        <>
+          <div>
+            <h1>{t('Lịch vận hành', 'Operations Calendar')}</h1>
+            <p id="subtitle">
+              <V40HtmlIcon name="clock" /> Asia/Ho_Chi_Minh (ICT) ·{' '}
+              {role === 'Admin'
+                ? t('Toàn hệ thống', 'System-wide')
+                : role === 'Leader'
+                  ? t('Phạm vi nhóm', 'Team scope')
+                  : t('Lịch và phân công của tôi', 'My schedule')}
+            </p>
+          </div>
+          <div className="row" id="heading-actions">
+            {canManage && activeTab === 'calendar' && (
+              <>
+                <button type="button" className="btn" onClick={() => setRepeatOpen(true)}>
+                  <V40HtmlIcon name="calendar" /> {t('Ca lặp', 'Recurring')}
+                </button>
+                <button
+                  type="button"
+                  className="btn primary"
+                  data-testid="v40-create-shift-btn"
+                  onClick={() => {
+                    setEditingShift(null)
+                    setDupShift(null)
+                    setFormOpen(true)
+                  }}
+                >
+                  <V40HtmlIcon name="plus" /> {t('Ca mới', 'New Shift')}
+                </button>
+                <button type="button" className="zb mini" onClick={() => router.push('/resources')}>
+                  <V40HtmlIcon name="stack" /> {t('Điều phối Studio', 'Studio Coordinator')}
+                </button>
+              </>
+            )}
+          </div>
+        </>
+      }
+      tabs={CALENDAR_TABS.filter(tab => canManage || !tab.managerOnly).map(tab => (
+        <button
+          key={tab.key}
+          id={`tab-${tab.key}`}
+          type="button"
+          role="tab"
+          className="tab"
+          aria-selected={activeTab === tab.key}
+          onClick={() => switchTab(tab.key)}
+        >
+          <V40HtmlIcon name={tab.icon} />
+          {language === 'en' ? tab.en : tab.vi}
+        </button>
+      ))}
+    >
 
       {activeTab === 'import' ? (
         <div className="stack section-space">
@@ -636,9 +643,9 @@ export function V40CalendarScreen() {
                       ['month', t('Tháng', 'Month')],
                       ['week', t('Tuần', 'Week')],
                       ['day', t('Ngày', 'Day')],
-                      ['list', t('Danh sách', 'List')],
-                      ['table', t('Bảng', 'Table')],
-                      ['cards', t('Thẻ', 'Cards')],
+                      ['list', t('Danh sách gọn', 'Compact list')],
+                      ['table', t('Dạng bảng', 'Table')],
+                      ['cards', t('Dạng thẻ', 'Cards')],
                     ] as const
                   ).map(([k, lbl]) => (
                     <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)}>
@@ -681,6 +688,9 @@ export function V40CalendarScreen() {
                 </button>
                 {canManage && (
                   <>
+                    <button type="button" className="btn desktop-action" onClick={() => router.push('/staffing')}>
+                      <V40HtmlIcon name="users" /> {t('Điều phối ca thiếu', 'Staff shortages')}
+                    </button>
                     <button type="button" className="btn calendar-more icon" aria-label={t('Thao tác lịch', 'Calendar actions')} onClick={() => setMoreActionsOpen(true)}>
                       <V40HtmlIcon name="more" />
                     </button>
@@ -725,7 +735,7 @@ export function V40CalendarScreen() {
 
             <div className="toolrow flatline">
               <div className="row">
-                {viewRows.length} {t('ca', 'shifts')} ·{' '}
+                {viewRows.length} {view === 'week' ? t('ca trong tuần', 'shifts in week') : t('ca', 'shifts')} ·{' '}
                 {viewRows.filter(isShiftMissingStaff).length > 0 && (
                   <span className="short-text">
                     {viewRows.filter(isShiftMissingStaff).length} {t('ca thiếu nhân sự', 'missing staff')}
@@ -768,24 +778,29 @@ export function V40CalendarScreen() {
             </div>
           )}
 
-          {canManage && activeTab === 'calendar' && ['table', 'list', 'cards'].includes(view) && (
+          {canManage && activeTab === 'calendar' && (
             <div className="bulk-strip" id="bulk-strip">
               <strong>{selectedIds.length} {t('ca đã chọn', 'selected')}</strong>
-              <button type="button" className="btn small" disabled={pagedRows.length === 0} onClick={() => setSelectedIds(pagedRows.map(s => s.id))}>
-                {t(`Chọn ${pagedRows.length} ca trên trang`, `Select ${pagedRows.length} visible`)}
+              <button
+                type="button"
+                className="btn small"
+                disabled={viewRows.length === 0}
+                onClick={() => setSelectedIds((['table', 'list', 'cards'].includes(view) ? pagedRows : viewRows).map(s => s.id))}
+              >
+                {t(`Chọn ${viewRows.length} ca trong bộ lọc`, `Select ${viewRows.length} in filter`)}
               </button>
               <button type="button" className="btn small" disabled={selectedIds.length === 0} onClick={() => setSelectedIds([])}>
                 {t('Bỏ chọn', 'Clear')}
               </button>
               <span className="bulk-spacer" />
-              <button type="button" className="btn small" disabled={selectedIds.length === 0 || bulkLock.pending} onClick={() => void handleBulkLock(true)}>
-                {t('Mở đăng ký', 'Open reg.')}
+              <button type="button" className="btn small" disabled={selectedIds.length === 0} onClick={() => router.push('/staffing')}>
+                <V40HtmlIcon name="users" /> {t('Phân bổ nhiều ca', 'Bulk staff')}
               </button>
-              <button type="button" className="btn small" disabled={selectedIds.length === 0 || bulkLock.pending} onClick={() => void handleBulkLock(false)}>
-                {t('Khóa đăng ký', 'Lock reg.')}
+              <button type="button" className="btn small" disabled={selectedIds.length === 0 || bulkLock.pending} onClick={() => void handleBulkLock(true)}>
+                {t('Mở / khóa đăng ký', 'Toggle reg.')}
               </button>
               <button type="button" className="btn small" disabled={selectedIds.length === 0} onClick={() => exportWorkbook(selectedShifts, 'selected')}>
-                <V40HtmlIcon name="download" /> {t('Xuất đã chọn', 'Export selected')}
+                <V40HtmlIcon name="download" /> {t('Xuất ca đã chọn', 'Export selected')}
               </button>
               {role === 'Admin' && (
                 <button type="button" className="btn small danger-button" disabled={selectedIds.length === 0} onClick={() => setBulkDeleteOpen(true)}>
@@ -812,7 +827,7 @@ export function V40CalendarScreen() {
                           setView('day')
                         }}
                       >
-                        <strong>{formatDayMonthVn(d)}</strong>
+                        <strong>{Number(d.slice(8, 10))}</strong>
                         <span>{weekdayLabelVn(d, language)}{d === V40_DEMO_DAY ? ` · ${t('Hôm nay', 'Today')}` : ''}</span>
                         <span className="day-count">{count} {t('ca', 'shifts')}</span>
                       </button>
@@ -906,7 +921,48 @@ export function V40CalendarScreen() {
                     )
                   })}
                 </div>
+                <div className="calendar-foot">
+                  {t(
+                    'Gộp theo dải giờ bắt đầu 00–06, 06–12, 12–18 và 18–24 và xếp song song nếu chồng khung · Bấm vào từng cột hoặc khung gộp để xem chi tiết ca.',
+                    'Grouped into 00–06, 06–12, 12–18, and 18–24 bands with side-by-side lanes for overlaps · Click a column or item to inspect.',
+                  )}
+                </div>
               </div>
+            </div>
+          )}
+          {view === 'week' && (
+            <div className="week-mobile panel">
+              {weekDates.map(d => {
+                const entries = buildV40DayEntries(allShifts, d)
+                return (
+                  <details key={d} className="mobile-week-day" open={d === V40_DEMO_DAY}>
+                    <summary>
+                      <span>{weekdayLabelVn(d, language)} · {formatDayMonthVn(d)}</span>
+                      <span className="badge">{entries.length} {t('ca', 'shifts')}</span>
+                    </summary>
+                    <div className="mobile-week-items">
+                      {entries.map(e => (
+                        <button
+                          key={`mob-${d}-${e.shift.id}`}
+                          type="button"
+                          className="mobile-week-item"
+                          onClick={() => {
+                            setDetailTab('summary')
+                            setDetailShift(e.shift)
+                          }}
+                        >
+                          <V40BrandMark brandName={e.shift.brandName} size="mini" />
+                          <span>
+                            <b>{e.shift.brandName}</b>
+                            <small>{formatMinutesHm(e.start)} – {formatMinutesHm(e.end)}</small>
+                          </span>
+                          <V40StatusBadge status={e.shift.status} language={language} />
+                        </button>
+                      ))}
+                    </div>
+                  </details>
+                )
+              })}
             </div>
           )}
 
@@ -1284,6 +1340,6 @@ export function V40CalendarScreen() {
           onClose={() => setFormOpen(false)}
         />
       )}
-    </div>
+    </V40MainFrame>
   )
 }

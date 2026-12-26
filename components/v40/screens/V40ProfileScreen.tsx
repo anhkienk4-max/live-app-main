@@ -5,7 +5,7 @@ import * as React from 'react'
 import type { V40CalendarView, V40Language, V40Shift } from '@/lib/v40-frontend/contracts'
 import { useV40Mutation, useV40Query, useV40Shell, useV40Toast } from '@/lib/v40-frontend/data-sources/V40DataSourceProvider'
 import { V40HtmlIcon } from '@/lib/v40-frontend/icons'
-import { V40BrandInline, V40Empty, V40ShiftDetailModal, V40StatusBadge } from '../common/V40Primitives'
+import { V40BrandInline, V40Empty, V40MainFrame, V40ShiftDetailModal, V40StatusBadge, V40XCard } from '../common/V40Primitives'
 import { formatDateVn, formatTimeRangeVn } from '@/lib/v40-frontend/view-models/shiftViewModels'
 
 type ProfileTab =
@@ -234,6 +234,7 @@ export function V40ProfileScreen() {
   const canManage = role !== 'Member'
 
   const [activeTab, setActiveTab] = React.useState<ProfileTab>('overview')
+  const [v26Tab, setV26Tab] = React.useState<'' | 'load' | 'talent' | 'off'>('')
   const [pwaHelp, setPwaHelp] = React.useState(false)
   const [activity, setActivity] = React.useState<Array<{ title: string; desc: string; time: string }>>([])
   const [selectedShift, setSelectedShift] = React.useState<V40Shift | null>(null)
@@ -292,21 +293,92 @@ export function V40ProfileScreen() {
   ]
 
   return (
-    <div className="account-page av5-page" data-testid="v40-profile-screen">
-      <div className="heading">
-        <div>
-          <h1>{t('Hồ sơ', 'Profile')}</h1>
-          <p className="subtitle">{t('Tài khoản cá nhân và phạm vi hoạt động', 'Personal account and operational scope')}</p>
+    <V40MainFrame
+      contentAriaLabel={t('Hồ sơ', 'Profile')}
+      contentTestId="profile-page"
+      heading={
+        <>
+          <div>
+            <h1>{t('Hồ sơ', 'Profile')}</h1>
+            <p id="subtitle">{t('Tài khoản cá nhân và phạm vi hoạt động', 'Personal account and operational scope')}</p>
+          </div>
+          <div className="row" id="heading-actions">
+            <button type="button" className="btn" onClick={() => router.push('/settings')}>
+              <V40HtmlIcon name="settings" /> {t('Cài đặt', 'Settings')}
+            </button>
+            <button type="button" className="btn" onClick={() => router.push('/calendar')}>
+              <V40HtmlIcon name="calendar" /> {t('Về Lịch', 'Back to Calendar')}
+            </button>
+          </div>
+        </>
+      }
+    >
+      <div id="p-bar">
+        <div className="p-nav">
+          <span className="p-new">V26</span>
+          {(
+            [
+              ['load', t('Tải & thu nhập', 'Load & pay'), 'activity'],
+              ['talent', t('Năng lực & mục tiêu', 'Skills & goals'), 'users'],
+              ['off', t('Lịch rảnh & nghỉ', 'Availability'), 'calendar'],
+            ] as const
+          ).map(([k, lbl, ic]) => (
+            <button
+              key={k}
+              type="button"
+              className={`btn small ${v26Tab === k ? 'p-current' : 'ghost'}`}
+              onClick={() => setV26Tab(prev => (prev === k ? '' : k))}
+            >
+              <V40HtmlIcon name={ic} /> {lbl}
+            </button>
+          ))}
         </div>
-        <div className="row wrap inline">
-          <button type="button" className="btn" onClick={() => router.push('/settings')}>
-            <V40HtmlIcon name="shield" /> {t('Cài đặt', 'Settings')}
+        <div className="p-right">
+          <button type="button" className="btn small ghost" onClick={() => window.dispatchEvent(new CustomEvent('v40:open-search'))}>
+            <V40HtmlIcon name="search" /> Ctrl K
           </button>
-          <button type="button" className="btn" onClick={() => router.push('/calendar')}>
-            <V40HtmlIcon name="calendar" /> {t('Về Lịch', 'Back to Calendar')}
+          <button type="button" className="btn small" onClick={() => router.push('/settings')}>
+            <V40HtmlIcon name="settings" /> {t('Tiện ích', 'Utilities')}
           </button>
         </div>
       </div>
+
+      {v26Tab !== '' && (
+        <div id="p-body">
+          <div className="x-line">
+            <span className="x-muted">ADA OPS · {role}</span>
+            <button type="button" className="btn small ghost" onClick={() => setV26Tab('')}>
+              <V40HtmlIcon name="close" /> {t('Thu gọn', 'Collapse')}
+            </button>
+          </div>
+          {v26Tab === 'load' && (
+            <V40XCard icon="activity" title={t('Tải công việc & thu nhập ước tính', 'Workload & estimated pay')}>
+              <div className="x-stats">
+                <div><span>{t('Ca được giao', 'Assigned')}</span><strong>{ownShifts.length}</strong></div>
+                <div><span>{t('Đã hoàn thành', 'Completed')}</span><strong>{doneShifts.length}</strong></div>
+                <div><span>{t('Tỉ lệ check-out', 'Check-out')}</span><strong>{checkoutRatio}%</strong></div>
+                <div><span>{t('Sắp tới', 'Upcoming')}</span><strong>{upcomingShifts.length}</strong></div>
+              </div>
+            </V40XCard>
+          )}
+          {v26Tab === 'talent' && (
+            <V40XCard icon="users" title={t('Năng lực & mục tiêu cá nhân', 'Skills & goals')}>
+              <div className="x-stats">
+                <div><span>{t('Vai trò', 'Roles')}</span><strong>{session.operationalRoles.length}</strong></div>
+                <div><span>{t('Thương hiệu', 'Brands')}</span><strong>{session.scopedBrands.length}</strong></div>
+                <div><span>{t('Hồ sơ hoàn thiện', 'Completion')}</span><strong>{pctComplete}%</strong></div>
+              </div>
+            </V40XCard>
+          )}
+          {v26Tab === 'off' && (
+            <V40XCard icon="calendar" title={t('Lịch rảnh & ca sắp tới', 'Availability & upcoming')}>
+              <p className="x-muted">{t('Dùng Lịch trình của tôi hoặc Đổi ca để cập nhật lịch rảnh.', 'Use My Schedule or Swaps to update availability.')}</p>
+            </V40XCard>
+          )}
+        </div>
+      )}
+
+      <div className="account-page av5-page" data-testid="v40-profile-screen">
 
       <section className="av5-profile-hero">
         <div className="av5-id">
@@ -495,6 +567,21 @@ export function V40ProfileScreen() {
                     </div>
                   </div>
                 )}
+              </section>
+
+              <section className="panel av5-card">
+                <div className="av5-card-heading">
+                  <h2>{t('Đối soát chấm công · 30 ngày', 'Attendance Review · 30 days')}</h2>
+                  <button type="button" className="btn small ghost" onClick={() => router.push('/calendar?tab=attendance')}>
+                    {t('Mở chấm công', 'Open attendance')}
+                  </button>
+                </div>
+                <dl className="av5-facts">
+                  <div><dt>{t('Ca đã hoàn thành', 'Completed')}</dt><dd>{doneShifts.length}</dd></div>
+                  <div><dt>{t('Đã check-out', 'Checked out')}</dt><dd>{checkedOutCount}</dd></div>
+                  <div><dt>{t('Cần đối soát', 'Exceptions')}</dt><dd><span className={`badge ${exceptionCount ? 'short' : 'done'}`}>{exceptionCount}</span></dd></div>
+                  <div><dt>{t('Tỷ lệ check-out', 'Rate')}</dt><dd>{checkoutRatio}%</dd></div>
+                </dl>
               </section>
 
               <section className="panel av5-card">
@@ -775,6 +862,7 @@ export function V40ProfileScreen() {
       )}
 
       {selectedShift && <V40ShiftDetailModal shift={selectedShift} onClose={() => setSelectedShift(null)} />}
-    </div>
+      </div>
+    </V40MainFrame>
   )
 }

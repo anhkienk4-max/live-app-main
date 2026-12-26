@@ -1,17 +1,99 @@
 {
   "batch": "batch9",
-  "phase": "9.6-dashboard-checkpoint",
-  "layer": "9.6-dashboard",
+  "phase": "9.6-cal-prof-checkpoint",
+  "layer": "9.6-cal-prof",
   "branch": "feat/v40-full-react-frontend",
   "baseShaBeforeBatch9": "9a7b8884eae949da41855db47d285a74e508823d",
   "htmlSha256": "901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838",
-  "buildId": "8AK2gW03hjtZG4RyJFYm3",
+  "buildId": "Ia701D9aMT8bZi6W-58o8",
   "layer96DashboardResults": {
-    "01-dashboard-1440": { "status": "DIFF", "diffPixels": 120648, "diffPct": 9.3093, "domDiffCount": 5, "styleDiffCount": 5, "overflowPx": 0 },
-    "01-dashboard-768": { "status": "DIFF", "diffPixels": 31435, "diffPct": 3.9972, "domDiffCount": 5, "styleDiffCount": 5, "overflowPx": 0 },
-    "01-dashboard-390": { "status": "DIFF", "diffPixels": 164770, "diffPct": 50.0577, "domDiffCount": 5, "styleDiffCount": 8, "overflowPx": 0 }
+    "01-dashboard-1440": {
+      "status": "DIFF",
+      "diffPixels": 120648,
+      "diffPct": 9.3093,
+      "domDiffCount": 5,
+      "styleDiffCount": 5,
+      "overflowPx": 0
+    },
+    "01-dashboard-768": {
+      "status": "DIFF",
+      "diffPixels": 31435,
+      "diffPct": 3.9972,
+      "domDiffCount": 5,
+      "styleDiffCount": 5,
+      "overflowPx": 0
+    },
+    "01-dashboard-390": {
+      "status": "DIFF",
+      "diffPixels": 164770,
+      "diffPct": 50.0577,
+      "domDiffCount": 5,
+      "styleDiffCount": 8,
+      "overflowPx": 0
+    }
   },
-  "completedLayers": ["9.0-9.1-baseline", "9.2-9.3-html-body-css", "9.4-mod00-shell", "9.5-primitives-group", "9.6-01-dashboard-partial"],
-  "remainingLayers": ["9.6-priority-screens-remaining", "9.7-remaining-modules", "9.8-full-matrix-preview"],
-  "ownerAcceptance": "PENDING"
+  "completedLayers": [
+    "9.0-9.1-baseline",
+    "9.2-9.3-html-body-css",
+    "9.4-mod00-shell",
+    "9.5-primitives-group",
+    "9.6-01-dashboard-partial",
+    "9.6-04-calendar-02-profile"
+  ],
+  "remainingLayers": [
+    "9.6-priority-screens-remaining",
+    "9.7-remaining-modules",
+    "9.8-full-matrix-preview"
+  ],
+  "ownerAcceptance": "PENDING",
+  "layer96CalProfResults": {
+    "04-calendar-1440": {
+      "status": "DIFF",
+      "diffPixels": 146439,
+      "diffPct": 11.2993,
+      "domDiffCount": 5,
+      "styleDiffCount": 5,
+      "overflowPx": 0
+    },
+    "04-calendar-768": {
+      "status": "DIFF",
+      "diffPixels": 72920,
+      "diffPct": 9.2723,
+      "domDiffCount": 5,
+      "styleDiffCount": 0,
+      "overflowPx": 0
+    },
+    "04-calendar-390": {
+      "status": "DIFF",
+      "diffPixels": 120043,
+      "diffPct": 36.4695,
+      "domDiffCount": 5,
+      "styleDiffCount": 8,
+      "overflowPx": 0
+    },
+    "02-profile-1440": {
+      "status": "DIFF",
+      "diffPixels": 31232,
+      "diffPct": 2.4099,
+      "domDiffCount": 5,
+      "styleDiffCount": 5,
+      "overflowPx": 0
+    },
+    "02-profile-768": {
+      "status": "DIFF",
+      "diffPixels": 29810,
+      "diffPct": 3.7905,
+      "domDiffCount": 5,
+      "styleDiffCount": 5,
+      "overflowPx": 0
+    },
+    "02-profile-390": {
+      "status": "DIFF",
+      "diffPixels": 174206,
+      "diffPct": 52.9244,
+      "domDiffCount": 5,
+      "styleDiffCount": 8,
+      "overflowPx": 0
+    }
+  }
 }
