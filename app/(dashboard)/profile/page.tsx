@@ -9,7 +9,8 @@ import { useCurrentUser } from '@/lib/hooks/useCurrentUser'
 import { hasPermission, resolveSystemPermission } from '@/lib/permissions'
 import { useTranslation } from '@/lib/i18n'
 import { useToast } from '@/components/ui/toast'
-import { getAuthMode } from '@/lib/auth/authMode'
+import { getAuthMode, isV40DemoPreviewMode } from '@/lib/auth/authMode'
+import { V40ProfileScreen } from '@/components/v40/screens/V40ProfileScreen'
 import { removeProfileAvatar, uploadProfileAvatar } from '@/lib/services/profileAvatarStorageService'
 import { PwaInstallControl } from '@/components/pwa/PwaInstallControl'
 import type { Shift } from '@/lib/types/database.types'
@@ -18,7 +19,7 @@ import { getCurrentBusinessDate } from '@/lib/utils/shiftUtils'
 const acceptedAvatarTypes = new Set(['image/png', 'image/jpeg', 'image/webp'])
 const maxAvatarBytes = 5 * 1024 * 1024
 
-export default function ProfilePage() {
+function LegacyProfilePage() {
   const { currentUser, loading, reload } = useCurrentUser()
   const { t, language } = useTranslation()
   const { toast } = useToast()
@@ -480,4 +481,12 @@ function fileToDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error || new Error('Avatar could not be read.'))
     reader.readAsDataURL(file)
   })
+}
+
+
+export default function ProfilePage() {
+  if (isV40DemoPreviewMode()) {
+    return <V40ProfileScreen />
+  }
+  return <LegacyProfilePage />
 }

@@ -1,0 +1,56 @@
+{
+  "caseId": "01-dashboard-768",
+  "moduleId": "01-dashboard",
+  "contractId": "V40-MOD-01",
+  "route": "/",
+  "viewport": "768",
+  "width": 768,
+  "height": 1024,
+  "baselineStable": true,
+  "stabilityDiffPixels": 0,
+  "validTarget": true,
+  "status": "DIFF",
+  "pixelComparison": {
+    "status": "PIXEL_DIFF",
+    "width": 768,
+    "height": 1024,
+    "totalPixels": 786432,
+    "diffPixels": 343389,
+    "diffPct": 43.6642,
+    "tolerantDiffPixels": 334426,
+    "tolerantDiffPct": 42.5245,
+    "maxChannelDelta": 255,
+    "diffBoundingBox": {
+      "x": 26,
+      "y": 3,
+      "width": 727,
+      "height": 1021
+    }
+  },
+  "domDiffCount": 6,
+  "firstDivergentAncestor": {
+    "path": "body",
+    "type": "CHILD_COUNT_MISMATCH",
+    "expectedCount": 5,
+    "actualCount": 3,
+    "htmlChildTags": [
+      "aside#rail.rail",
+      "div.shell",
+      "dialog#dialog",
+      "div#toast.toast",
+      "iframe"
+    ],
+    "reactChildTags": [
+      "div",
+      "div.ada-navigation-content",
+      "div.fixed"
+    ]
+  },
+  "styleDiffCount": 47,
+  "htmlOverflowPx": 0,
+  "reactOverflowPx": 0,
+  "consoleErrorsCount": 0,
+  "pageErrorsCount": 0,
+  "consoleErrors": [],
+  "pageErrors": []
+}

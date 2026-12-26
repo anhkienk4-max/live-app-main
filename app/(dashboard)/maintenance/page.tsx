@@ -6,6 +6,8 @@ import { useSearchParams } from 'next/navigation'
 import { useAuthIdentity } from '@/lib/auth/AuthIdentityProvider'
 import { MaintenanceAdmin } from '@/components/features/maintenance/MaintenanceAdmin'
 import { MaintenanceInbox } from '@/components/features/maintenance/MaintenanceNotices'
+import { V40MaintenanceScreen } from '@/components/v40/screens/V40GovernanceScreens'
+import { isV40DemoPreviewMode } from '@/lib/auth/authMode'
 
 function MaintenanceWorkspace() {
   const params = useSearchParams()
@@ -71,6 +73,13 @@ function MaintenanceWorkspace() {
 }
 
 export default function MaintenancePage() {
+  if (isV40DemoPreviewMode()) {
+    return (
+      <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Đang tải Bảo trì hệ thống…</p>}>
+        <V40MaintenanceScreen />
+      </Suspense>
+    )
+  }
   return <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Đang tải Bảo trì hệ thống…</p>}>
     <MaintenanceWorkspace />
   </Suspense>

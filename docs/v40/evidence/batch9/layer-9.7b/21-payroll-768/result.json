@@ -1,0 +1,57 @@
+{
+  "caseId": "21-payroll-768",
+  "moduleId": "21-payroll",
+  "contractId": "V40-MOD-21",
+  "route": "/payroll",
+  "viewport": "768",
+  "width": 768,
+  "height": 1024,
+  "baselineStable": true,
+  "stabilityDiffPixels": 0,
+  "validTarget": true,
+  "domTruncated": false,
+  "htmlTotalNodes": 457,
+  "reactTotalNodes": 364,
+  "status": "DIFF",
+  "pixelComparison": {
+    "status": "PIXEL_DIFF",
+    "width": 768,
+    "height": 1024,
+    "totalPixels": 786432,
+    "diffPixels": 470316,
+    "diffPct": 59.8038,
+    "tolerantDiffPixels": 446634,
+    "tolerantDiffPct": 56.7924,
+    "maxChannelDelta": 251,
+    "diffBoundingBox": {
+      "x": 26,
+      "y": 3,
+      "width": 729,
+      "height": 1018
+    }
+  },
+  "imageHashes": {
+    "htmlPngSha256": "1da6fe505b066fc66b2ae84819dc0707ec9df02312c5f4f41c5620d961aa1a2a",
+    "reactPngSha256": "292ea65c1f80c8a4a81ac58d0b12252a8798780aabb824dc55ab66d2eb205e76",
+    "diffPngSha256": "9a761e3ae5815bf28b884cdcdfe15823be63850491030f6322fcf59e367f0310"
+  },
+  "domDiffCount": 5,
+  "semanticSubtreeDiffCount": 125,
+  "firstDivergentAncestor": {
+    "path": "body > aside[0]",
+    "type": "TAG_MISMATCH",
+    "expected": "aside",
+    "actual": "div",
+    "htmlId": "rail",
+    "reactId": null,
+    "htmlClass": "rail",
+    "reactClass": ""
+  },
+  "styleDiffCount": 0,
+  "htmlOverflowPx": 0,
+  "reactOverflowPx": 0,
+  "consoleErrorsCount": 0,
+  "pageErrorsCount": 0,
+  "consoleErrors": [],
+  "pageErrors": []
+}

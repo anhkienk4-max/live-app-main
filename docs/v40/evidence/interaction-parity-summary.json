@@ -1,0 +1,260 @@
+{
+  "generatedAt": "2026-12-25T15:27:15.026Z",
+  "routesVerified": 34,
+  "visited": [
+    {
+      "id": "01-dashboard",
+      "route": "/",
+      "screenAttr": "home",
+      "heading": "Tổng quan vận hành",
+      "textLength": 2798
+    },
+    {
+      "id": "02-profile",
+      "route": "/profile",
+      "screenAttr": "profile",
+      "heading": "Hồ sơ",
+      "textLength": 1141
+    },
+    {
+      "id": "03-notifications",
+      "route": "/notifications",
+      "screenAttr": "notifications",
+      "heading": "Trung tâm thông báo",
+      "textLength": 1632
+    },
+    {
+      "id": "04-calendar",
+      "route": "/calendar",
+      "screenAttr": "calendar",
+      "heading": "Lịch vận hành",
+      "textLength": 1105
+    },
+    {
+      "id": "05-shifts",
+      "route": "/shifts",
+      "screenAttr": "shifts",
+      "heading": "Ca trực",
+      "textLength": 3089
+    },
+    {
+      "id": "06-open",
+      "route": "/calendar?tab=open",
+      "screenAttr": "calendar",
+      "heading": "Lịch vận hành",
+      "textLength": 644
+    },
+    {
+      "id": "07-mine",
+      "route": "/calendar?tab=mine",
+      "screenAttr": "calendar",
+      "heading": "Lịch vận hành",
+      "textLength": 684
+    },
+    {
+      "id": "08-registration",
+      "route": "/staffing?tab=registration",
+      "screenAttr": "staffing",
+      "heading": "Yêu cầu đăng ký đang chờ duyệt",
+      "textLength": 270
+    },
+    {
+      "id": "09-staffing",
+      "route": "/staffing",
+      "screenAttr": "staffing",
+      "heading": "Điều phối nhân sự & phân ca",
+      "textLength": 3245
+    },
+    {
+      "id": "10-resources",
+      "route": "/resources",
+      "screenAttr": "resources",
+      "heading": "Điều phối Studio",
+      "textLength": 1520
+    },
+    {
+      "id": "11-swaps",
+      "route": "/swaps",
+      "screenAttr": "swaps",
+      "heading": "PASS & Đổi ca",
+      "textLength": 919
+    },
+    {
+      "id": "12-live",
+      "route": "/live",
+      "screenAttr": "live",
+      "heading": "Trực tiếp & Giám sát Live",
+      "textLength": 2200
+    },
+    {
+      "id": "13-attendance",
+      "route": "/calendar?tab=attendance",
+      "screenAttr": "calendar",
+      "heading": "Lịch vận hành",
+      "textLength": 714
+    },
+    {
+      "id": "14-reports",
+      "route": "/reports",
+      "screenAttr": "reports",
+      "heading": "Báo cáo cuối phiên",
+      "textLength": 1086
+    },
+    {
+      "id": "15-analytics",
+      "route": "/analytics",
+      "screenAttr": "analytics",
+      "heading": "Phân tích & BI vận hành",
+      "textLength": 2364
+    },
+    {
+      "id": "16-storage",
+      "route": "/storage",
+      "screenAttr": "storage",
+      "heading": "Kho file & tài nguyên",
+      "textLength": 910
+    },
+    {
+      "id": "16b-storage-resources",
+      "route": "/storage/resources",
+      "screenAttr": "storage",
+      "heading": "Kho file & tài nguyên",
+      "textLength": 634
+    },
+    {
+      "id": "16c-storage-setup",
+      "route": "/storage/setup",
+      "screenAttr": "storage",
+      "heading": "Kho file & tài nguyên",
+      "textLength": 711
+    },
+    {
+      "id": "17-brand-catalog",
+      "route": "/brand-catalog",
+      "screenAttr": "brand-catalog",
+      "heading": "Danh mục sản phẩm & SKU",
+      "textLength": 570
+    },
+    {
+      "id": "18-workforce",
+      "route": "/workforce",
+      "screenAttr": "workforce",
+      "heading": "Hiệu suất nhân sự",
+      "textLength": 714
+    },
+    {
+      "id": "19-data-quality",
+      "route": "/data-quality",
+      "screenAttr": "data-quality",
+      "heading": "Chất lượng dữ liệu",
+      "textLength": 524
+    },
+    {
+      "id": "20-staff",
+      "route": "/staff",
+      "screenAttr": "staff",
+      "heading": "Danh bạ nhân sự & tài khoản",
+      "textLength": 1254
+    },
+    {
+      "id": "20b-staff-accounts",
+      "route": "/staff?tab=accounts",
+      "screenAttr": "staff",
+      "heading": "Danh bạ nhân sự & tài khoản",
+      "textLength": 388
+    },
+    {
+      "id": "21-payroll",
+      "route": "/payroll",
+      "screenAttr": "payroll",
+      "heading": "Quản lý bảng lương",
+      "textLength": 709
+    },
+    {
+      "id": "21b-payroll-personal",
+      "route": "/payroll?tab=personal",
+      "screenAttr": "payroll",
+      "heading": "Phiếu lương của tôi",
+      "textLength": 759
+    },
+    {
+      "id": "22-my-payslip",
+      "route": "/my-payslip",
+      "screenAttr": "my-payslip",
+      "heading": "Phiếu lương của tôi",
+      "textLength": 759
+    },
+    {
+      "id": "23-admin",
+      "route": "/admin",
+      "screenAttr": "admin",
+      "heading": "Trung tâm Quản trị hệ thống",
+      "textLength": 739
+    },
+    {
+      "id": "24-brands",
+      "route": "/brands",
+      "screenAttr": "brands",
+      "heading": "Quản lý thương hiệu",
+      "textLength": 386
+    },
+    {
+      "id": "25-platforms",
+      "route": "/platforms",
+      "screenAttr": "platforms",
+      "heading": "Nền tảng Livestream",
+      "textLength": 210
+    },
+    {
+      "id": "26-campaigns",
+      "route": "/campaigns",
+      "screenAttr": "campaigns",
+      "heading": "Chiến dịch Livestream",
+      "textLength": 455
+    },
+    {
+      "id": "27-audit",
+      "route": "/audit",
+      "screenAttr": "audit",
+      "heading": "Nhật ký kiểm toán (Audit Trail)",
+      "textLength": 569
+    },
+    {
+      "id": "28-rules",
+      "route": "/rules",
+      "screenAttr": "rules",
+      "heading": "Trung tâm Quy tắc vận hành",
+      "textLength": 647
+    },
+    {
+      "id": "29-maintenance",
+      "route": "/maintenance",
+      "screenAttr": "maintenance",
+      "heading": "Bảo trì hệ thống",
+      "textLength": 327
+    },
+    {
+      "id": "30-settings",
+      "route": "/settings",
+      "screenAttr": "settings",
+      "heading": "Cài đặt ứng dụng",
+      "textLength": 494
+    }
+  ],
+  "interactionsVerified": [
+    "ctrl_k_global_search",
+    "density_switch",
+    "language_toggle_vi_en",
+    "staff_accounts_deep_link",
+    "studio_multi_tab_navigation",
+    "storage_simulated_demo_notice",
+    "role_switch_member_403_payroll_admin_guard",
+    "my_payslip_member_access",
+    "reset_demo_restores_admin",
+    "mobile_390_drawer_zero_overflow"
+  ],
+  "consoleErrorsCount": 0,
+  "pageErrorsCount": 0,
+  "externalUrlsCount": 0,
+  "failedResponsesCount": 0
+}

@@ -1,0 +1,424 @@
+{
+  "generatedAt": "2026-12-26T08:32:10.904Z",
+  "htmlSha256": "901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838",
+  "screen": "01-dashboard",
+  "viewport": "1440x900",
+  "htmlStaticBodySummary": [
+    "<aside class=\"rail\" id=\"rail\" aria-label=\"Điều hướng ADA OPS\">",
+    "<div class=\"shell\"> -> <header class=\"top\" id=\"top\">, <main id=\"main\"> (.heading + #tabs + #content), <nav class=\"mobile-nav\" id=\"mobileNav\">",
+    "<dialog id=\"dialog\" aria-labelledby=\"dialog-title\">",
+    "<div class=\"toast\" id=\"toast\" role=\"status\" aria-live=\"polite\">",
+    "<script>"
+  ],
+  "htmlDirectBodyChildren": [
+    {
+      "tag": "aside",
+      "id": "rail",
+      "className": "rail",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 220,
+        "height": 900
+      }
+    },
+    {
+      "tag": "div",
+      "id": "",
+      "className": "shell",
+      "rect": {
+        "x": 220,
+        "y": 0,
+        "width": 1220,
+        "height": 2379
+      }
+    },
+    {
+      "tag": "dialog",
+      "id": "dialog",
+      "className": "",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "div",
+      "id": "toast",
+      "className": "toast",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "script",
+      "id": "core18",
+      "className": "",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "script",
+      "id": "wasm18",
+      "className": "",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "script",
+      "id": "eng18",
+      "className": "",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "iframe",
+      "id": "",
+      "className": "",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 1,
+        "height": 1
+      }
+    }
+  ],
+  "reactDirectBodyChildren": [
+    {
+      "tag": "div",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": false,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "div",
+      "id": "",
+      "className": "ada-navigation-content",
+      "isTechnicalNextNode": false,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 1440,
+        "height": 2748
+      }
+    },
+    {
+      "tag": "div",
+      "id": "",
+      "className": "fixed bottom-0 right-0 z-[9999] p-4 space-y-2 pointer-events-none",
+      "isTechnicalNextNode": false,
+      "rect": {
+        "x": 1412,
+        "y": 872,
+        "width": 28,
+        "height": 28
+      }
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "script",
+      "id": "_R_",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "tag": "next-route-announcer",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "rect": {
+        "x": 0,
+        "y": 2748,
+        "width": 0,
+        "height": 0
+      }
+    }
+  ],
+  "firstDivergentAncestor": {
+    "path": "body",
+    "type": "CHILD_COUNT_MISMATCH",
+    "expectedCount": 5,
+    "actualCount": 3,
+    "htmlChildTags": [
+      "aside#rail.rail",
+      "div.shell",
+      "dialog#dialog",
+      "div#toast.toast",
+      "iframe"
+    ],
+    "reactChildTags": [
+      "div",
+      "div.ada-navigation-content",
+      "div.fixed"
+    ]
+  },
+  "structuralDiffs": [
+    {
+      "path": "body",
+      "type": "CHILD_COUNT_MISMATCH",
+      "expectedCount": 5,
+      "actualCount": 3,
+      "htmlChildTags": [
+        "aside#rail.rail",
+        "div.shell",
+        "dialog#dialog",
+        "div#toast.toast",
+        "iframe"
+      ],
+      "reactChildTags": [
+        "div",
+        "div.ada-navigation-content",
+        "div.fixed"
+      ]
+    },
+    {
+      "path": "body > aside[0]",
+      "type": "TAG_MISMATCH",
+      "expected": "aside",
+      "actual": "div",
+      "htmlId": "rail",
+      "reactId": null,
+      "htmlClass": "rail",
+      "reactClass": ""
+    },
+    {
+      "path": "body > div[1]",
+      "type": "MISSING_CLASSES",
+      "missingClasses": [
+        "shell"
+      ],
+      "expectedClasses": [
+        "shell"
+      ],
+      "actualClasses": [
+        "ada-navigation-content"
+      ]
+    },
+    {
+      "path": "body > div[1]",
+      "type": "CHILD_COUNT_MISMATCH",
+      "expectedCount": 3,
+      "actualCount": 1,
+      "htmlChildTags": [
+        "header#top.top",
+        "main#main",
+        "nav#mobileNav.mobile-nav"
+      ],
+      "reactChildTags": [
+        "div.contents"
+      ]
+    },
+    {
+      "path": "body > div[1] > header[0]",
+      "type": "TAG_MISMATCH",
+      "expected": "header",
+      "actual": "div",
+      "htmlId": "top",
+      "reactId": null,
+      "htmlClass": "top",
+      "reactClass": "contents"
+    },
+    {
+      "path": "body > dialog[2]",
+      "type": "TAG_MISMATCH",
+      "expected": "dialog",
+      "actual": "div",
+      "htmlId": "dialog",
+      "reactId": null,
+      "htmlClass": "",
+      "reactClass": "fixed bottom-0 right-0 z-[9999] p-4 space-y-2 pointer-events-none"
+    }
+  ]
+}

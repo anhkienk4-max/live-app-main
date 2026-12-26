@@ -1,0 +1,57 @@
+{
+  "caseId": "22-my-payslip-768",
+  "moduleId": "22-my-payslip",
+  "contractId": "V40-MOD-22",
+  "route": "/payroll?tab=personal",
+  "viewport": "768",
+  "width": 768,
+  "height": 1024,
+  "baselineStable": true,
+  "stabilityDiffPixels": 0,
+  "validTarget": true,
+  "domTruncated": false,
+  "htmlTotalNodes": 287,
+  "reactTotalNodes": 368,
+  "status": "DIFF",
+  "pixelComparison": {
+    "status": "PIXEL_DIFF",
+    "width": 768,
+    "height": 1024,
+    "totalPixels": 786432,
+    "diffPixels": 297264,
+    "diffPct": 37.7991,
+    "tolerantDiffPixels": 271589,
+    "tolerantDiffPct": 34.5343,
+    "maxChannelDelta": 245,
+    "diffBoundingBox": {
+      "x": 26,
+      "y": 3,
+      "width": 729,
+      "height": 870
+    }
+  },
+  "imageHashes": {
+    "htmlPngSha256": "6e81c406b510c656e213766d77edc61ca8bc061bdc508cdcdfd02b4d27760cbe",
+    "reactPngSha256": "d0037a2569526fa2a25ff5c41517a117eee8231ae199d16dda17de437c881767",
+    "diffPngSha256": "e4619b6c902679d1fcae60229f117fc6158ed5e367f4aad94f6a7789a33d746c"
+  },
+  "domDiffCount": 5,
+  "semanticSubtreeDiffCount": 95,
+  "firstDivergentAncestor": {
+    "path": "body > aside[0]",
+    "type": "TAG_MISMATCH",
+    "expected": "aside",
+    "actual": "div",
+    "htmlId": "rail",
+    "reactId": null,
+    "htmlClass": "rail",
+    "reactClass": ""
+  },
+  "styleDiffCount": 0,
+  "htmlOverflowPx": 0,
+  "reactOverflowPx": 0,
+  "consoleErrorsCount": 0,
+  "pageErrorsCount": 0,
+  "consoleErrors": [],
+  "pageErrors": []
+}

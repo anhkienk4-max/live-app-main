@@ -1,0 +1,3099 @@
+{
+  "meta": {
+    "htmlSha256": "901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838",
+    "sidebarItemCount": 30,
+    "crawledScreens": 30
+  },
+  "sidebarItems": [
+    {
+      "text": "Tổng quan",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": "x-home",
+      "dataValue": null,
+      "dataZ": null,
+      "dataV": null
+    },
+    {
+      "text": "Hồ sơ",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": "profile",
+      "dataValue": null,
+      "dataZ": null,
+      "dataV": null
+    },
+    {
+      "text": "Thông báo",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": "notifications",
+      "dataValue": null,
+      "dataZ": null,
+      "dataV": null
+    },
+    {
+      "text": "Lịch",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": "tab",
+      "dataValue": "calendar",
+      "dataZ": null,
+      "dataV": null
+    },
+    {
+      "text": "Ca trực",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": "shifts",
+      "dataValue": null,
+      "dataZ": null,
+      "dataV": null
+    },
+    {
+      "text": "Ca đang mở",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": "tab",
+      "dataValue": "open",
+      "dataZ": null,
+      "dataV": null
+    },
+    {
+      "text": "Lịch trình của tôi",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": "tab",
+      "dataValue": "mine",
+      "dataZ": null,
+      "dataV": null
+    },
+    {
+      "text": "Đăng ký ca",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": "registration36",
+      "dataValue": null,
+      "dataZ": null,
+      "dataV": null
+    },
+    {
+      "text": "Điều phối ca",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": "staffing",
+      "dataValue": null,
+      "dataZ": null,
+      "dataV": null
+    },
+    {
+      "text": "Điều phối Studio",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": null,
+      "dataValue": null,
+      "dataZ": "nav",
+      "dataV": "resources"
+    },
+    {
+      "text": "Đổi ca",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": "swap-center",
+      "dataValue": null,
+      "dataZ": null,
+      "dataV": null
+    },
+    {
+      "text": "Trực tiếp",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": "page17",
+      "dataValue": "live",
+      "dataZ": null,
+      "dataV": null
+    },
+    {
+      "text": "Chấm công",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": "tab",
+      "dataValue": "attendance",
+      "dataZ": null,
+      "dataV": null
+    },
+    {
+      "text": "Báo cáo",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": "page17",
+      "dataValue": "reports",
+      "dataZ": null,
+      "dataV": null
+    },
+    {
+      "text": "Phân tích",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": null,
+      "dataValue": null,
+      "dataZ": "nav",
+      "dataV": "analytics"
+    },
+    {
+      "text": "Kho file",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": null,
+      "dataValue": null,
+      "dataZ": "nav",
+      "dataV": "storage"
+    },
+    {
+      "text": "Danh mục sản phẩm",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": null,
+      "dataValue": null,
+      "dataZ": "nav",
+      "dataV": "brand-catalog"
+    },
+    {
+      "text": "Hiệu suất nhân sự",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": null,
+      "dataValue": null,
+      "dataZ": "nav",
+      "dataV": "workforce"
+    },
+    {
+      "text": "Chất lượng dữ liệu",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": null,
+      "dataValue": null,
+      "dataZ": "nav",
+      "dataV": "data-quality"
+    },
+    {
+      "text": "Danh bạ nhân sự",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": null,
+      "dataValue": null,
+      "dataZ": "nav",
+      "dataV": "staff"
+    },
+    {
+      "text": "Bảng lương",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": null,
+      "dataValue": null,
+      "dataZ": "nav",
+      "dataV": "payroll"
+    },
+    {
+      "text": "Phiếu lương cá nhân",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": null,
+      "dataValue": null,
+      "dataZ": "nav",
+      "dataV": "payroll?tab=personal"
+    },
+    {
+      "text": "Không gian quản trị",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": null,
+      "dataValue": null,
+      "dataZ": "nav",
+      "dataV": "admin"
+    },
+    {
+      "text": "Thương hiệu",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": null,
+      "dataValue": null,
+      "dataZ": "nav",
+      "dataV": "brands"
+    },
+    {
+      "text": "Nền tảng",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": null,
+      "dataValue": null,
+      "dataZ": "nav",
+      "dataV": "platforms"
+    },
+    {
+      "text": "Chiến dịch",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": null,
+      "dataValue": null,
+      "dataZ": "nav",
+      "dataV": "campaigns"
+    },
+    {
+      "text": "Lịch sử kiểm toán",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": null,
+      "dataValue": null,
+      "dataZ": "nav",
+      "dataV": "audit"
+    },
+    {
+      "text": "Quy tắc vận hành",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": null,
+      "dataValue": null,
+      "dataZ": "nav",
+      "dataV": "rules"
+    },
+    {
+      "text": "Bảo trì hệ thống",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": null,
+      "dataValue": null,
+      "dataZ": "nav",
+      "dataV": "maintenance"
+    },
+    {
+      "text": "Cài đặt",
+      "tag": "BUTTON",
+      "href": null,
+      "dataAction": "settings",
+      "dataValue": null,
+      "dataZ": null,
+      "dataV": null
+    }
+  ],
+  "screens": [
+    {
+      "id": "01-dashboard",
+      "screen": "Tổng quan",
+      "component": "Tổng quan vận hành",
+      "htmlLocation": "[data-action=\"x-home\"]",
+      "htmlHandler": "screen:01-dashboard",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-01",
+      "route": "/",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Tổng quan vận hành",
+      "subtitle": "Toàn hệ thống · 19/12/2026Mô phỏng · 15:24 ICT",
+      "tabs": [],
+      "buttonCount": 120,
+      "tableCount": 1,
+      "chartCount": 0
+    },
+    {
+      "id": "02-profile",
+      "screen": "Hồ sơ",
+      "component": "Hồ sơ",
+      "htmlLocation": "[data-action=\"profile\"]",
+      "htmlHandler": "screen:02-profile",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-02",
+      "route": "/profile",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Hồ sơ",
+      "subtitle": "Tài khoản cá nhân và phạm vi hoạt động",
+      "tabs": [],
+      "buttonCount": 30,
+      "tableCount": 0,
+      "chartCount": 0
+    },
+    {
+      "id": "03-notifications",
+      "screen": "Thông báo",
+      "component": "Trung tâm thông báo",
+      "htmlLocation": "[data-action=\"notifications\"]",
+      "htmlHandler": "screen:03-notifications",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-03",
+      "route": "/notifications",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Trung tâm thông báo",
+      "subtitle": "Quản lý cập nhật và yêu cầu vận hành",
+      "tabs": [],
+      "buttonCount": 522,
+      "tableCount": 0,
+      "chartCount": 0
+    },
+    {
+      "id": "04-calendar",
+      "screen": "Lịch",
+      "component": "Lịch vận hành",
+      "htmlLocation": "[data-action=\"tab\"][data-value=\"calendar\"]",
+      "htmlHandler": "screen:04-calendar",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-04",
+      "route": "/calendar",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Lịch vận hành",
+      "subtitle": "Asia/Ho_Chi_Minh (ICT) · Toàn hệ thống",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": true
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": false
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 103,
+      "tableCount": 0,
+      "chartCount": 0
+    },
+    {
+      "id": "05-shifts",
+      "screen": "Ca trực",
+      "component": "Ca trực",
+      "htmlLocation": "[data-action=\"shifts\"]",
+      "htmlHandler": "screen:05-shifts",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-05",
+      "route": "/shifts",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Ca trực",
+      "subtitle": "Giám sát vận hànhMô phỏng · 15:24 ICT19/12/2026 · Toàn hệ thống",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": true
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": false
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 212,
+      "tableCount": 7,
+      "chartCount": 0
+    },
+    {
+      "id": "06-open",
+      "screen": "Ca đang mở",
+      "component": "Lịch vận hành",
+      "htmlLocation": "[data-action=\"tab\"][data-value=\"open\"]",
+      "htmlHandler": "screen:06-open",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-06",
+      "route": "/calendar?tab=open",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Lịch vận hành",
+      "subtitle": "Asia/Ho_Chi_Minh (ICT) · Toàn hệ thống",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": true
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": false
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 92,
+      "tableCount": 1,
+      "chartCount": 0
+    },
+    {
+      "id": "07-mine",
+      "screen": "Lịch trình của tôi",
+      "component": "Lịch vận hành",
+      "htmlLocation": "[data-action=\"tab\"][data-value=\"mine\"]",
+      "htmlHandler": "screen:07-mine",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-07",
+      "route": "/calendar?tab=mine",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Lịch vận hành",
+      "subtitle": "Asia/Ho_Chi_Minh (ICT) · Toàn hệ thống",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": true
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": false
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 70,
+      "tableCount": 1,
+      "chartCount": 0
+    },
+    {
+      "id": "08-registration",
+      "screen": "Đăng ký ca",
+      "component": "Điều phối caTính năng V26",
+      "htmlLocation": "[data-action=\"registration36\"]",
+      "htmlHandler": "screen:08-registration",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-08",
+      "route": "/staffing?tab=registration",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Điều phối caTính năng V26",
+      "subtitle": "Định biên và phân công · Toàn hệ thống · 19/12/2026 · 15:24 ICT",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": true
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": false
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 39,
+      "tableCount": 0,
+      "chartCount": 0
+    },
+    {
+      "id": "09-staffing",
+      "screen": "Điều phối ca",
+      "component": "Điều phối caTính năng V26",
+      "htmlLocation": "[data-action=\"staffing\"]",
+      "htmlHandler": "screen:09-staffing",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-09",
+      "route": "/staffing",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Điều phối caTính năng V26",
+      "subtitle": "Định biên và phân công · Toàn hệ thống · 19/12/2026 · 15:24 ICT",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": true
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": false
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 39,
+      "tableCount": 0,
+      "chartCount": 0
+    },
+    {
+      "id": "10-resources",
+      "screen": "Điều phối Studio",
+      "component": "Điều phối Studio",
+      "htmlLocation": "[data-z=\"nav\"][data-v=\"resources\"], [data-action=\"st40Open\"]",
+      "htmlHandler": "screen:10-resources",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-10",
+      "route": "/resources",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Điều phối Studio",
+      "subtitle": "",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": true
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": false
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 64,
+      "tableCount": 3,
+      "chartCount": 0
+    },
+    {
+      "id": "11-swaps",
+      "screen": "Đổi ca",
+      "component": "Đổi caTính năng V26",
+      "htmlLocation": "[data-action=\"swap-center\"]",
+      "htmlHandler": "screen:11-swaps",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-11",
+      "route": "/swaps",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Đổi caTính năng V26",
+      "subtitle": "PASS và hoán đổi phân công · Toàn hệ thống · 19/12/2026 · 15:24 ICT",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": true
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": false
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 49,
+      "tableCount": 0,
+      "chartCount": 0
+    },
+    {
+      "id": "12-live",
+      "screen": "Trực tiếp",
+      "component": "Trực tiếp",
+      "htmlLocation": "[data-action=\"page17\"][data-value=\"live\"]",
+      "htmlHandler": "screen:12-live",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-12",
+      "route": "/live",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Trực tiếp",
+      "subtitle": "Mô phỏng · 19/12 15:24 ICT · Admin",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": true
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": false
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 80,
+      "tableCount": 0,
+      "chartCount": 0
+    },
+    {
+      "id": "13-attendance",
+      "screen": "Chấm công",
+      "component": "Lịch vận hành",
+      "htmlLocation": "[data-action=\"tab\"][data-value=\"attendance\"]",
+      "htmlHandler": "screen:13-attendance",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-13",
+      "route": "/calendar?tab=attendance",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Lịch vận hành",
+      "subtitle": "Asia/Ho_Chi_Minh (ICT) · Toàn hệ thống",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": true
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 52,
+      "tableCount": 1,
+      "chartCount": 0
+    },
+    {
+      "id": "14-reports",
+      "screen": "Báo cáo",
+      "component": "Báo cáo",
+      "htmlLocation": "[data-action=\"page17\"][data-value=\"reports\"]",
+      "htmlHandler": "screen:14-reports",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-14",
+      "route": "/reports",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Báo cáo",
+      "subtitle": "19/12/2026 · Admin · ICT · Mô phỏng",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": true
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 56,
+      "tableCount": 1,
+      "chartCount": 0
+    },
+    {
+      "id": "15-analytics",
+      "screen": "Phân tích",
+      "component": "Phân tích",
+      "htmlLocation": "[data-z=\"nav\"][data-v=\"analytics\"]",
+      "htmlHandler": "screen:15-analytics",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-15",
+      "route": "/analytics",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Phân tích",
+      "subtitle": "",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": true
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 153,
+      "tableCount": 1,
+      "chartCount": 10
+    },
+    {
+      "id": "16-storage",
+      "screen": "Kho file",
+      "component": "Kho file",
+      "htmlLocation": "[data-z=\"nav\"][data-v=\"storage\"]",
+      "htmlHandler": "screen:16-storage",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-16",
+      "route": "/storage",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Kho file",
+      "subtitle": "",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": true
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 10,
+      "tableCount": 1,
+      "chartCount": 0
+    },
+    {
+      "id": "17-brand-catalog",
+      "screen": "Danh mục sản phẩm",
+      "component": "Danh mục sản phẩm",
+      "htmlLocation": "[data-z=\"nav\"][data-v=\"brand-catalog\"]",
+      "htmlHandler": "screen:17-brand-catalog",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-17",
+      "route": "/brand-catalog",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Danh mục sản phẩm",
+      "subtitle": "",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": true
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 64,
+      "tableCount": 1,
+      "chartCount": 0
+    },
+    {
+      "id": "18-workforce",
+      "screen": "Hiệu suất nhân sự",
+      "component": "Hiệu suất nhân sự",
+      "htmlLocation": "[data-z=\"nav\"][data-v=\"workforce\"]",
+      "htmlHandler": "screen:18-workforce",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-18",
+      "route": "/workforce",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Hiệu suất nhân sự",
+      "subtitle": "",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": true
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 146,
+      "tableCount": 1,
+      "chartCount": 10
+    },
+    {
+      "id": "19-data-quality",
+      "screen": "Chất lượng dữ liệu",
+      "component": "Chất lượng dữ liệu",
+      "htmlLocation": "[data-z=\"nav\"][data-v=\"data-quality\"]",
+      "htmlHandler": "screen:19-data-quality",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-19",
+      "route": "/data-quality",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Chất lượng dữ liệu",
+      "subtitle": "",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": true
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 63,
+      "tableCount": 1,
+      "chartCount": 0
+    },
+    {
+      "id": "20-staff",
+      "screen": "Danh bạ nhân sự",
+      "component": "Danh bạ nhân sự",
+      "htmlLocation": "[data-z=\"nav\"][data-v=\"staff\"]",
+      "htmlHandler": "screen:20-staff",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-20",
+      "route": "/staff",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Danh bạ nhân sự",
+      "subtitle": "",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": true
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 64,
+      "tableCount": 1,
+      "chartCount": 0
+    },
+    {
+      "id": "21-payroll",
+      "screen": "Bảng lương",
+      "component": "Bảng lương",
+      "htmlLocation": "[data-z=\"nav\"][data-v=\"payroll\"]",
+      "htmlHandler": "screen:21-payroll",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-21",
+      "route": "/payroll",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Bảng lương",
+      "subtitle": "",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": true
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 61,
+      "tableCount": 0,
+      "chartCount": 4
+    },
+    {
+      "id": "22-my-payslip",
+      "screen": "Phiếu lương cá nhân",
+      "component": "Phiếu lương cá nhân",
+      "htmlLocation": "[data-z=\"nav\"][data-v=\"payroll?tab=personal\"]",
+      "htmlHandler": "screen:22-my-payslip",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-22",
+      "route": "/my-payslip",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Phiếu lương cá nhân",
+      "subtitle": "",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": true
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 17,
+      "tableCount": 0,
+      "chartCount": 0
+    },
+    {
+      "id": "23-admin",
+      "screen": "Không gian quản trị",
+      "component": "Không gian quản trị",
+      "htmlLocation": "[data-z=\"nav\"][data-v=\"admin\"]",
+      "htmlHandler": "screen:23-admin",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-23",
+      "route": "/admin",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Không gian quản trị",
+      "subtitle": "",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": true
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 30,
+      "tableCount": 0,
+      "chartCount": 0
+    },
+    {
+      "id": "24-brands",
+      "screen": "Thương hiệu",
+      "component": "Thương hiệu",
+      "htmlLocation": "[data-z=\"nav\"][data-v=\"brands\"]",
+      "htmlHandler": "screen:24-brands",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-24",
+      "route": "/brands",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Thương hiệu",
+      "subtitle": "",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": true
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 32,
+      "tableCount": 1,
+      "chartCount": 0
+    },
+    {
+      "id": "25-platforms",
+      "screen": "Nền tảng",
+      "component": "Nền tảng",
+      "htmlLocation": "[data-z=\"nav\"][data-v=\"platforms\"]",
+      "htmlHandler": "screen:25-platforms",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-25",
+      "route": "/platforms",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Nền tảng",
+      "subtitle": "",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": true
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 60,
+      "tableCount": 1,
+      "chartCount": 0
+    },
+    {
+      "id": "26-campaigns",
+      "screen": "Chiến dịch",
+      "component": "Chiến dịch",
+      "htmlLocation": "[data-z=\"nav\"][data-v=\"campaigns\"]",
+      "htmlHandler": "screen:26-campaigns",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-26",
+      "route": "/campaigns",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Chiến dịch",
+      "subtitle": "",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": true
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 79,
+      "tableCount": 1,
+      "chartCount": 0
+    },
+    {
+      "id": "27-audit",
+      "screen": "Lịch sử kiểm toán",
+      "component": "Lịch sử kiểm toán",
+      "htmlLocation": "[data-z=\"nav\"][data-v=\"audit\"]",
+      "htmlHandler": "screen:27-audit",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-27",
+      "route": "/audit",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Lịch sử kiểm toán",
+      "subtitle": "",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": true
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 45,
+      "tableCount": 1,
+      "chartCount": 0
+    },
+    {
+      "id": "28-rules",
+      "screen": "Quy tắc vận hành",
+      "component": "Trung tâm Quy tắc vận hành",
+      "htmlLocation": "[data-z=\"nav\"][data-v=\"rules\"]",
+      "htmlHandler": "screen:28-rules",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-28",
+      "route": "/rules",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Trung tâm Quy tắc vận hành",
+      "subtitle": "",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": true
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 103,
+      "tableCount": 0,
+      "chartCount": 0
+    },
+    {
+      "id": "29-maintenance",
+      "screen": "Bảo trì hệ thống",
+      "component": "Bảo trì hệ thống",
+      "htmlLocation": "[data-z=\"nav\"][data-v=\"maintenance\"]",
+      "htmlHandler": "screen:29-maintenance",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-29",
+      "route": "/maintenance",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Bảo trì hệ thống",
+      "subtitle": "",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": true
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 28,
+      "tableCount": 0,
+      "chartCount": 0
+    },
+    {
+      "id": "30-settings",
+      "screen": "Cài đặt",
+      "component": "Cài đặt",
+      "htmlLocation": "[data-action=\"settings\"]",
+      "htmlHandler": "screen:30-settings",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": [],
+      "contractId": "V40-MOD-30",
+      "route": "/settings",
+      "navFoundInSidebar": true,
+      "clicked": true,
+      "navHref": null,
+      "heading": "Cài đặt",
+      "subtitle": "Quản lý cấu hình cá nhân, vận hành và hệ thống",
+      "tabs": [
+        {
+          "text": "Lịch ca",
+          "action": "tab",
+          "value": "calendar",
+          "active": false
+        },
+        {
+          "text": "Ca đang mở",
+          "action": "tab",
+          "value": "open",
+          "active": false
+        },
+        {
+          "text": "Ca của tôi",
+          "action": "tab",
+          "value": "mine",
+          "active": false
+        },
+        {
+          "text": "Chấm công",
+          "action": "tab",
+          "value": "attendance",
+          "active": true
+        },
+        {
+          "text": "Import lịch",
+          "action": "tab",
+          "value": "import",
+          "active": false
+        },
+        {
+          "text": "Lịch sử import",
+          "action": "tab",
+          "value": "history",
+          "active": false
+        }
+      ],
+      "buttonCount": 32,
+      "tableCount": 0,
+      "chartCount": 0
+    }
+  ],
+  "calendarTabs": [
+    {
+      "tab": "calendar",
+      "buttonCount": 94,
+      "sampleActions": [
+        {
+          "text": "Kỳ trước",
+          "action": "move",
+          "value": "-1"
+        },
+        {
+          "text": "Hôm nay",
+          "action": "today",
+          "value": ""
+        },
+        {
+          "text": "Kỳ sau",
+          "action": "move",
+          "value": "1"
+        },
+        {
+          "text": "Tháng",
+          "action": "view",
+          "value": "month"
+        },
+        {
+          "text": "Tuần",
+          "action": "view",
+          "value": "week"
+        },
+        {
+          "text": "Ngày",
+          "action": "view",
+          "value": "day"
+        },
+        {
+          "text": "Danh sách gọn",
+          "action": "view",
+          "value": "list"
+        },
+        {
+          "text": "Dạng bảng",
+          "action": "view",
+          "value": "table"
+        },
+        {
+          "text": "Dạng thẻ",
+          "action": "view",
+          "value": "cards"
+        },
+        {
+          "text": "Tìm",
+          "action": "calendar-search",
+          "value": ""
+        },
+        {
+          "text": "Bộ lọc",
+          "action": "filters",
+          "value": ""
+        },
+        {
+          "text": "Ca cần bổ sung nhân sựCa thiếu người",
+          "action": "short",
+          "value": ""
+        },
+        {
+          "text": "Điều phối ca thiếu",
+          "action": "gaps13",
+          "value": ""
+        },
+        {
+          "text": "Thao tác lịch",
+          "action": "calendar-actions",
+          "value": ""
+        },
+        {
+          "text": "Duyệt nhân sự (2)",
+          "action": "review",
+          "value": ""
+        },
+        {
+          "text": "Gộp ca",
+          "action": "group",
+          "value": "group"
+        },
+        {
+          "text": "Tách ca",
+          "action": "group",
+          "value": "split"
+        },
+        {
+          "text": "Lịch gọn",
+          "action": "density",
+          "value": "compact"
+        },
+        {
+          "text": "Lịch đầy đủ",
+          "action": "density",
+          "value": "full"
+        },
+        {
+          "text": "Xuất Excel",
+          "action": "export",
+          "value": ""
+        },
+        {
+          "text": "Chọn 64 ca trong bộ lọc",
+          "action": "bulk-select",
+          "value": ""
+        },
+        {
+          "text": "Bỏ chọn",
+          "action": "bulk-clear",
+          "value": ""
+        },
+        {
+          "text": "Phân bổ nhiều ca",
+          "action": "bulk-assign",
+          "value": ""
+        },
+        {
+          "text": "Mở / khóa đăng ký",
+          "action": "bulk-registration",
+          "value": ""
+        },
+        {
+          "text": "Xuất ca đã chọn",
+          "action": "bulk-export",
+          "value": ""
+        },
+        {
+          "text": "Xóa nhiều ca",
+          "action": "bulk-delete",
+          "value": ""
+        },
+        {
+          "text": "13CN8 ca",
+          "action": "day",
+          "value": "2026-12-13"
+        },
+        {
+          "text": "14Thứ 29 ca",
+          "action": "day",
+          "value": "2026-12-14"
+        },
+        {
+          "text": "15Thứ 310 ca",
+          "action": "day",
+          "value": "2026-12-15"
+        },
+        {
+          "text": "16Thứ 48 ca",
+          "action": "day",
+          "value": "2026-12-16"
+        },
+        {
+          "text": "17Thứ 510 ca",
+          "action": "day",
+          "value": "2026-12-17"
+        },
+        {
+          "text": "18Thứ 611 ca",
+          "action": "day",
+          "value": "2026-12-18"
+        },
+        {
+          "text": "19Thứ 7 · Hôm nay13 ca",
+          "action": "day",
+          "value": "2026-12-19"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift-preview",
+          "value": "CA-20261212-11"
+        },
+        {
+          "text": "FAMAAA3 ca07:00 – 13:30Female AI · Male AI · ASM AI",
+          "action": "group-detail",
+          "value": "2026-12-13|1-regular-420-CA-20261213-01"
+        },
+        {
+          "text": "KAAAMA3 ca13:00 – 21:00KAO · ASM AI · Mars",
+          "action": "group-detail",
+          "value": "2026-12-13|2-regular-780-CA-20261213-05"
+        },
+        {
+          "text": "PEPepsico19:00 – 23:00Shopee Live",
+          "action": "shift-preview",
+          "value": "CA-20261213-10"
+        },
+        {
+          "text": "FAAA3 ca07:00 – 13:30Female AI · ADA · ASM AI",
+          "action": "group-detail",
+          "value": "2026-12-14|1-regular-420-CA-20261214-01"
+        },
+        {
+          "text": "KAFAAAMA4 ca13:00 – 21:00KAO · Female AI · ASM AI · Mars",
+          "action": "group-detail",
+          "value": "2026-12-14|2-regular-780-CA-20261214-05"
+        },
+        {
+          "text": "MA2 ca18:30 – 24:00ADA · Male AI",
+          "action": "group-detail",
+          "value": "2026-12-14|3-regular-1110-CA-20261214-09"
+        }
+      ]
+    },
+    {
+      "tab": "open",
+      "buttonCount": 85,
+      "sampleActions": [
+        {
+          "text": "Kỳ trước",
+          "action": "move",
+          "value": "-1"
+        },
+        {
+          "text": "Hôm nay",
+          "action": "today",
+          "value": ""
+        },
+        {
+          "text": "Kỳ sau",
+          "action": "move",
+          "value": "1"
+        },
+        {
+          "text": "Tháng",
+          "action": "view",
+          "value": "month"
+        },
+        {
+          "text": "Tuần",
+          "action": "view",
+          "value": "week"
+        },
+        {
+          "text": "Ngày",
+          "action": "view",
+          "value": "day"
+        },
+        {
+          "text": "Danh sách gọn",
+          "action": "view",
+          "value": "list"
+        },
+        {
+          "text": "Dạng bảng",
+          "action": "view",
+          "value": "table"
+        },
+        {
+          "text": "Dạng thẻ",
+          "action": "view",
+          "value": "cards"
+        },
+        {
+          "text": "Tìm",
+          "action": "calendar-search",
+          "value": ""
+        },
+        {
+          "text": "Bộ lọc",
+          "action": "filters",
+          "value": ""
+        },
+        {
+          "text": "Ca cần bổ sung nhân sựCa thiếu người",
+          "action": "short",
+          "value": ""
+        },
+        {
+          "text": "Thao tác lịch",
+          "action": "calendar-actions",
+          "value": ""
+        },
+        {
+          "text": "Duyệt nhân sự (2)",
+          "action": "review",
+          "value": ""
+        },
+        {
+          "text": "Xuất Excel",
+          "action": "export",
+          "value": ""
+        },
+        {
+          "text": "Tất cả",
+          "action": "scope",
+          "value": ""
+        },
+        {
+          "text": "Có thể đăng ký",
+          "action": "scope",
+          "value": "available"
+        },
+        {
+          "text": "Chờ duyệt",
+          "action": "scope",
+          "value": "pending"
+        },
+        {
+          "text": "Đã duyệt",
+          "action": "scope",
+          "value": "approved"
+        },
+        {
+          "text": "Từ chối",
+          "action": "scope",
+          "value": "rejected"
+        },
+        {
+          "text": "Đã rút",
+          "action": "scope",
+          "value": "cancelled"
+        },
+        {
+          "text": "ADA",
+          "action": "shift",
+          "value": "CA-20261220-12"
+        },
+        {
+          "text": "Đăng ký ca",
+          "action": "register",
+          "value": "CA-20261220-12"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261220-12"
+        },
+        {
+          "text": "FAFemale AI",
+          "action": "shift",
+          "value": "CA-20261220-06"
+        },
+        {
+          "text": "Đăng ký ca",
+          "action": "register",
+          "value": "CA-20261220-06"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261220-06"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261220-11"
+        },
+        {
+          "text": "Đăng ký ca",
+          "action": "register",
+          "value": "CA-20261220-11"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261220-11"
+        },
+        {
+          "text": "ADA",
+          "action": "shift",
+          "value": "CA-20261221-13"
+        },
+        {
+          "text": "Đăng ký ca",
+          "action": "register",
+          "value": "CA-20261221-13"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261221-13"
+        },
+        {
+          "text": "PEPepsico",
+          "action": "shift",
+          "value": "CA-20261221-10"
+        },
+        {
+          "text": "Đăng ký ca",
+          "action": "register",
+          "value": "CA-20261221-10"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261221-10"
+        },
+        {
+          "text": "ADA",
+          "action": "shift",
+          "value": "CA-20261223-03"
+        },
+        {
+          "text": "Chờ duyệt",
+          "action": "register",
+          "value": "CA-20261223-03"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261223-03"
+        },
+        {
+          "text": "MAMars",
+          "action": "shift",
+          "value": "CA-20261223-08"
+        }
+      ]
+    },
+    {
+      "tab": "mine",
+      "buttonCount": 62,
+      "sampleActions": [
+        {
+          "text": "Kỳ trước",
+          "action": "move",
+          "value": "-1"
+        },
+        {
+          "text": "Hôm nay",
+          "action": "today",
+          "value": ""
+        },
+        {
+          "text": "Kỳ sau",
+          "action": "move",
+          "value": "1"
+        },
+        {
+          "text": "Tháng",
+          "action": "view",
+          "value": "month"
+        },
+        {
+          "text": "Tuần",
+          "action": "view",
+          "value": "week"
+        },
+        {
+          "text": "Ngày",
+          "action": "view",
+          "value": "day"
+        },
+        {
+          "text": "Danh sách gọn",
+          "action": "view",
+          "value": "list"
+        },
+        {
+          "text": "Dạng bảng",
+          "action": "view",
+          "value": "table"
+        },
+        {
+          "text": "Dạng thẻ",
+          "action": "view",
+          "value": "cards"
+        },
+        {
+          "text": "Tìm",
+          "action": "calendar-search",
+          "value": ""
+        },
+        {
+          "text": "Bộ lọc",
+          "action": "filters",
+          "value": ""
+        },
+        {
+          "text": "Ca cần bổ sung nhân sựCa thiếu người",
+          "action": "short",
+          "value": ""
+        },
+        {
+          "text": "Thao tác lịch",
+          "action": "calendar-actions",
+          "value": ""
+        },
+        {
+          "text": "Duyệt nhân sự (2)",
+          "action": "review",
+          "value": ""
+        },
+        {
+          "text": "Xuất Excel",
+          "action": "export",
+          "value": ""
+        },
+        {
+          "text": "PASS / Đổi ca",
+          "action": "swap-center",
+          "value": ""
+        },
+        {
+          "text": "Tất cả",
+          "action": "scope",
+          "value": ""
+        },
+        {
+          "text": "Sắp tới",
+          "action": "scope",
+          "value": "upcoming"
+        },
+        {
+          "text": "Đã qua",
+          "action": "scope",
+          "value": "past"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "Chấm công",
+          "action": "clock",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "Ghi chú",
+          "action": "open-detail-notes",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "FAFemale AI",
+          "action": "shift",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "Chấm công",
+          "action": "clock",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "Ghi chú",
+          "action": "open-detail-notes",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "Chấm công",
+          "action": "clock",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "Ghi chú",
+          "action": "open-detail-notes",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "Chấm công",
+          "action": "clock",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "PASS / Đổi ca",
+          "action": "swap-new",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "Ghi chú",
+          "action": "open-detail-notes",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "MAMars",
+          "action": "shift",
+          "value": "CA-20261220-08"
+        },
+        {
+          "text": "Chấm công",
+          "action": "clock",
+          "value": "CA-20261220-08"
+        },
+        {
+          "text": "Ghi chú",
+          "action": "open-detail-notes",
+          "value": "CA-20261220-08"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261220-08"
+        }
+      ]
+    },
+    {
+      "tab": "attendance",
+      "buttonCount": 44,
+      "sampleActions": [
+        {
+          "text": "Mở Ca của tôi",
+          "action": "tab",
+          "value": "mine"
+        },
+        {
+          "text": "Kỳ trước",
+          "action": "move",
+          "value": "-1"
+        },
+        {
+          "text": "Hôm nay",
+          "action": "today",
+          "value": ""
+        },
+        {
+          "text": "Kỳ sau",
+          "action": "move",
+          "value": "1"
+        },
+        {
+          "text": "Tháng",
+          "action": "view",
+          "value": "month"
+        },
+        {
+          "text": "Danh sách gọn",
+          "action": "view",
+          "value": "list"
+        },
+        {
+          "text": "Dạng bảng",
+          "action": "view",
+          "value": "table"
+        },
+        {
+          "text": "Dạng thẻ",
+          "action": "view",
+          "value": "cards"
+        },
+        {
+          "text": "Tìm",
+          "action": "calendar-search",
+          "value": ""
+        },
+        {
+          "text": "Bộ lọc",
+          "action": "filters",
+          "value": ""
+        },
+        {
+          "text": "Ca cần bổ sung nhân sựCa thiếu người",
+          "action": "short",
+          "value": ""
+        },
+        {
+          "text": "Thao tác lịch",
+          "action": "calendar-actions",
+          "value": ""
+        },
+        {
+          "text": "Duyệt nhân sự (2)",
+          "action": "review",
+          "value": ""
+        },
+        {
+          "text": "Xuất Excel",
+          "action": "export",
+          "value": ""
+        },
+        {
+          "text": "Tất cả",
+          "action": "scope",
+          "value": ""
+        },
+        {
+          "text": "Chưa check-in",
+          "action": "scope",
+          "value": "ready"
+        },
+        {
+          "text": "Đã check-in",
+          "action": "scope",
+          "value": "in"
+        },
+        {
+          "text": "Đã check-out",
+          "action": "scope",
+          "value": "out"
+        },
+        {
+          "text": "Cần xử lý",
+          "action": "scope",
+          "value": "exceptions"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "FAFemale AI",
+          "action": "shift",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "MAMars",
+          "action": "shift",
+          "value": "CA-20261220-08"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261220-08"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261220-08"
+        },
+        {
+          "text": "KAKAO",
+          "action": "shift",
+          "value": "CA-20261222-05"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261222-05"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261222-05"
+        },
+        {
+          "text": "KAKAO",
+          "action": "shift",
+          "value": "CA-MAU-4K"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-MAU-4K"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-MAU-4K"
+        }
+      ]
+    },
+    {
+      "tab": "notes",
+      "buttonCount": 44,
+      "sampleActions": [
+        {
+          "text": "Mở Ca của tôi",
+          "action": "tab",
+          "value": "mine"
+        },
+        {
+          "text": "Kỳ trước",
+          "action": "move",
+          "value": "-1"
+        },
+        {
+          "text": "Hôm nay",
+          "action": "today",
+          "value": ""
+        },
+        {
+          "text": "Kỳ sau",
+          "action": "move",
+          "value": "1"
+        },
+        {
+          "text": "Tháng",
+          "action": "view",
+          "value": "month"
+        },
+        {
+          "text": "Danh sách gọn",
+          "action": "view",
+          "value": "list"
+        },
+        {
+          "text": "Dạng bảng",
+          "action": "view",
+          "value": "table"
+        },
+        {
+          "text": "Dạng thẻ",
+          "action": "view",
+          "value": "cards"
+        },
+        {
+          "text": "Tìm",
+          "action": "calendar-search",
+          "value": ""
+        },
+        {
+          "text": "Bộ lọc",
+          "action": "filters",
+          "value": ""
+        },
+        {
+          "text": "Ca cần bổ sung nhân sựCa thiếu người",
+          "action": "short",
+          "value": ""
+        },
+        {
+          "text": "Thao tác lịch",
+          "action": "calendar-actions",
+          "value": ""
+        },
+        {
+          "text": "Duyệt nhân sự (2)",
+          "action": "review",
+          "value": ""
+        },
+        {
+          "text": "Xuất Excel",
+          "action": "export",
+          "value": ""
+        },
+        {
+          "text": "Tất cả",
+          "action": "scope",
+          "value": ""
+        },
+        {
+          "text": "Chưa check-in",
+          "action": "scope",
+          "value": "ready"
+        },
+        {
+          "text": "Đã check-in",
+          "action": "scope",
+          "value": "in"
+        },
+        {
+          "text": "Đã check-out",
+          "action": "scope",
+          "value": "out"
+        },
+        {
+          "text": "Cần xử lý",
+          "action": "scope",
+          "value": "exceptions"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261219-02"
+        },
+        {
+          "text": "FAFemale AI",
+          "action": "shift",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261219-06"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261219-11"
+        },
+        {
+          "text": "MAMale AI",
+          "action": "shift",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261220-02"
+        },
+        {
+          "text": "MAMars",
+          "action": "shift",
+          "value": "CA-20261220-08"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261220-08"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261220-08"
+        },
+        {
+          "text": "KAKAO",
+          "action": "shift",
+          "value": "CA-20261222-05"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-20261222-05"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-20261222-05"
+        },
+        {
+          "text": "KAKAO",
+          "action": "shift",
+          "value": "CA-MAU-4K"
+        },
+        {
+          "text": "Check-in / Check-out",
+          "action": "clock",
+          "value": "CA-MAU-4K"
+        },
+        {
+          "text": "Xem chi tiết",
+          "action": "shift",
+          "value": "CA-MAU-4K"
+        }
+      ]
+    },
+    {
+      "tab": "import",
+      "buttonCount": 4,
+      "sampleActions": [
+        {
+          "text": "Tải mẫu import",
+          "action": "sample-download",
+          "value": ""
+        },
+        {
+          "text": "Import Excel",
+          "action": "import-source",
+          "value": "excel"
+        },
+        {
+          "text": "Google Sheets",
+          "action": "import-source",
+          "value": "sheets"
+        },
+        {
+          "text": "Dùng tệp lịch mẫu",
+          "action": "import-sample",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "tab": "history",
+      "buttonCount": 13,
+      "sampleActions": [
+        {
+          "text": "Lịch sử import",
+          "action": "history",
+          "value": "import"
+        },
+        {
+          "text": "Lịch sử thay đổi lịch",
+          "action": "history",
+          "value": "change"
+        },
+        {
+          "text": "Tìm trong lịch sử",
+          "action": "history-search",
+          "value": ""
+        },
+        {
+          "text": "Lich_livestream_T12.xlsx",
+          "action": "batch",
+          "value": "IMP-019"
+        },
+        {
+          "text": "Lịch vận hành tuần 51",
+          "action": "batch",
+          "value": "IMP-018"
+        },
+        {
+          "text": "Bo_sung_ca_T12.xlsx",
+          "action": "batch",
+          "value": "IMP-017"
+        },
+        {
+          "text": "Lich_livestream_T12.xlsx",
+          "action": "batch",
+          "value": "IMP-019"
+        },
+        {
+          "text": "Lịch vận hành tuần 51",
+          "action": "batch",
+          "value": "IMP-018"
+        },
+        {
+          "text": "Bo_sung_ca_T12.xlsx",
+          "action": "batch",
+          "value": "IMP-017"
+        },
+        {
+          "text": "Trang đầu",
+          "action": "page",
+          "value": "1"
+        },
+        {
+          "text": "Trang trước",
+          "action": "page",
+          "value": "0"
+        },
+        {
+          "text": "Trang sau",
+          "action": "page",
+          "value": "2"
+        },
+        {
+          "text": "Trang cuối",
+          "action": "page",
+          "value": "1"
+        }
+      ]
+    }
+  ]
+}

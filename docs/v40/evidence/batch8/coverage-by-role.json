@@ -1,0 +1,22 @@
+{
+  "testedSourceSha": "7b4a548941c15b7c45f206559f217aea8f2d7ea2",
+  "roles": {
+    "Admin": {
+      "total": 2235,
+      "MANUAL_REVIEW_REQUIRED": 550,
+      "PASS": 1685
+    },
+    "Leader": {
+      "total": 1526,
+      "PASS": 1377,
+      "MANUAL_REVIEW_REQUIRED": 121,
+      "NOT_APPLICABLE_WITH_EVIDENCE": 28
+    },
+    "Member": {
+      "total": 1061,
+      "PASS": 996,
+      "MANUAL_REVIEW_REQUIRED": 55,
+      "NOT_APPLICABLE_WITH_EVIDENCE": 10
+    }
+  }
+}

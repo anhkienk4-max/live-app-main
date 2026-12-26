@@ -1,0 +1,57 @@
+{
+  "caseId": "14-reports-1440",
+  "moduleId": "14-reports",
+  "contractId": "V40-MOD-14",
+  "route": "/reports",
+  "viewport": "1440",
+  "width": 1440,
+  "height": 900,
+  "baselineStable": true,
+  "stabilityDiffPixels": 0,
+  "validTarget": true,
+  "domTruncated": false,
+  "htmlTotalNodes": 689,
+  "reactTotalNodes": 513,
+  "status": "DIFF",
+  "pixelComparison": {
+    "status": "PIXEL_DIFF",
+    "width": 1440,
+    "height": 900,
+    "totalPixels": 1296000,
+    "diffPixels": 402331,
+    "diffPct": 31.0441,
+    "tolerantDiffPixels": 388859,
+    "tolerantDiffPct": 30.0046,
+    "maxChannelDelta": 250,
+    "diffBoundingBox": {
+      "x": 21,
+      "y": 3,
+      "width": 1397,
+      "height": 897
+    }
+  },
+  "imageHashes": {
+    "htmlPngSha256": "de054b0d1492e212644f1dac6efd9036b05381d4346aa3e2205e13aa3ec5d2d0",
+    "reactPngSha256": "5d373f55aea4bf711d7b40a7632779f820901c6ce8f88bc9193adb7e6cd92e9e",
+    "diffPngSha256": "2af5f785e2b4233c32993d5f6e33c318d6acf3763783d2da3b68ad9ea6e71394"
+  },
+  "domDiffCount": 5,
+  "semanticSubtreeDiffCount": 99,
+  "firstDivergentAncestor": {
+    "path": "body > aside[0]",
+    "type": "TAG_MISMATCH",
+    "expected": "aside",
+    "actual": "div",
+    "htmlId": "rail",
+    "reactId": null,
+    "htmlClass": "rail",
+    "reactClass": ""
+  },
+  "styleDiffCount": 6,
+  "htmlOverflowPx": 0,
+  "reactOverflowPx": 0,
+  "consoleErrorsCount": 0,
+  "pageErrorsCount": 0,
+  "consoleErrors": [],
+  "pageErrors": []
+}

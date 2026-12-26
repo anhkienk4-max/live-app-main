@@ -1,0 +1,196 @@
+{
+  "generatedAt": "2026-12-26T15:15:15.452Z",
+  "branch": "feat/v40-full-react-frontend",
+  "buildId": "LPJEfkVo8dOaIQM3ITvCF",
+  "htmlSha256": "901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838",
+  "modulesCount": 30,
+  "viewports": [
+    "1440",
+    "768",
+    "390"
+  ],
+  "totalMatrixCases": 90,
+  "extraInteractionChecks": 10,
+  "modules": [
+    {
+      "id": "01-dashboard",
+      "contractId": "V40-MOD-01",
+      "route": "/",
+      "label": "Tổng quan"
+    },
+    {
+      "id": "02-profile",
+      "contractId": "V40-MOD-02",
+      "route": "/profile",
+      "label": "Hồ sơ"
+    },
+    {
+      "id": "03-notifications",
+      "contractId": "V40-MOD-03",
+      "route": "/notifications",
+      "label": "Thông báo"
+    },
+    {
+      "id": "04-calendar",
+      "contractId": "V40-MOD-04",
+      "route": "/calendar",
+      "label": "Lịch"
+    },
+    {
+      "id": "05-shifts",
+      "contractId": "V40-MOD-05",
+      "route": "/shifts",
+      "label": "Ca trực"
+    },
+    {
+      "id": "06-open",
+      "contractId": "V40-MOD-06",
+      "route": "/calendar?tab=open",
+      "label": "Ca đang mở"
+    },
+    {
+      "id": "07-mine",
+      "contractId": "V40-MOD-07",
+      "route": "/calendar?tab=mine",
+      "label": "Lịch trình của tôi"
+    },
+    {
+      "id": "08-registration",
+      "contractId": "V40-MOD-08",
+      "route": "/staffing?tab=registration",
+      "label": "Đăng ký ca"
+    },
+    {
+      "id": "09-staffing",
+      "contractId": "V40-MOD-09",
+      "route": "/staffing",
+      "label": "Điều phối ca"
+    },
+    {
+      "id": "10-resources",
+      "contractId": "V40-MOD-10",
+      "route": "/resources",
+      "label": "Điều phối Studio"
+    },
+    {
+      "id": "11-swaps",
+      "contractId": "V40-MOD-11",
+      "route": "/swaps",
+      "label": "Đổi ca"
+    },
+    {
+      "id": "12-live",
+      "contractId": "V40-MOD-12",
+      "route": "/live",
+      "label": "Trực tiếp"
+    },
+    {
+      "id": "13-attendance",
+      "contractId": "V40-MOD-13",
+      "route": "/calendar?tab=attendance",
+      "label": "Chấm công"
+    },
+    {
+      "id": "14-reports",
+      "contractId": "V40-MOD-14",
+      "route": "/reports",
+      "label": "Báo cáo"
+    },
+    {
+      "id": "15-analytics",
+      "contractId": "V40-MOD-15",
+      "route": "/analytics",
+      "label": "Phân tích"
+    },
+    {
+      "id": "16-storage",
+      "contractId": "V40-MOD-16",
+      "route": "/storage",
+      "label": "Kho file"
+    },
+    {
+      "id": "17-brand-catalog",
+      "contractId": "V40-MOD-17",
+      "route": "/brand-catalog",
+      "label": "Danh mục sản phẩm"
+    },
+    {
+      "id": "18-workforce",
+      "contractId": "V40-MOD-18",
+      "route": "/workforce",
+      "label": "Hiệu suất nhân sự"
+    },
+    {
+      "id": "19-data-quality",
+      "contractId": "V40-MOD-19",
+      "route": "/data-quality",
+      "label": "Chất lượng dữ liệu"
+    },
+    {
+      "id": "20-staff",
+      "contractId": "V40-MOD-20",
+      "route": "/staff",
+      "label": "Danh bạ nhân sự"
+    },
+    {
+      "id": "21-payroll",
+      "contractId": "V40-MOD-21",
+      "route": "/payroll",
+      "label": "Bảng lương"
+    },
+    {
+      "id": "22-my-payslip",
+      "contractId": "V40-MOD-22",
+      "route": "/payroll?tab=personal",
+      "label": "Phiếu lương cá nhân"
+    },
+    {
+      "id": "23-admin",
+      "contractId": "V40-MOD-23",
+      "route": "/admin",
+      "label": "Không gian quản trị"
+    },
+    {
+      "id": "24-brands",
+      "contractId": "V40-MOD-24",
+      "route": "/brands",
+      "label": "Thương hiệu"
+    },
+    {
+      "id": "25-platforms",
+      "contractId": "V40-MOD-25",
+      "route": "/platforms",
+      "label": "Nền tảng"
+    },
+    {
+      "id": "26-campaigns",
+      "contractId": "V40-MOD-26",
+      "route": "/campaigns",
+      "label": "Chiến dịch"
+    },
+    {
+      "id": "27-audit",
+      "contractId": "V40-MOD-27",
+      "route": "/audit",
+      "label": "Lịch sử kiểm toán"
+    },
+    {
+      "id": "28-rules",
+      "contractId": "V40-MOD-28",
+      "route": "/rules",
+      "label": "Quy tắc vận hành"
+    },
+    {
+      "id": "29-maintenance",
+      "contractId": "V40-MOD-29",
+      "route": "/maintenance",
+      "label": "Bảo trì hệ thống"
+    },
+    {
+      "id": "30-settings",
+      "contractId": "V40-MOD-30",
+      "route": "/settings",
+      "label": "Cài đặt"
+    }
+  ]
+}

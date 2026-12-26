@@ -1,0 +1,93 @@
+{
+  "meta": {
+    "demoDay": "2026-12-19",
+    "asOfMinutes": 924,
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "records": [
+    {
+      "id": "demo-constants",
+      "screen": "demo-data-store",
+      "component": "DEMO_DAY, AS_OF, brands, platforms, statusNames",
+      "htmlLocation": "ADA_OPS_Enterprise_V40.html:3432-3437",
+      "htmlHandler": "demo-constants",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": []
+    },
+    {
+      "id": "demo-shifts-seed",
+      "screen": "demo-data-store",
+      "component": "makeShift(), layouts, shifts[] (~215 shifts)",
+      "htmlLocation": "ADA_OPS_Enterprise_V40.html:3484-3529",
+      "htmlHandler": "demo-shifts-seed",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": []
+    },
+    {
+      "id": "demo-accounts",
+      "screen": "demo-data-store",
+      "component": "accounts (Admin, Leader, Member)",
+      "htmlLocation": "ADA_OPS_Enterprise_V40.html:3471,4390-4420",
+      "htmlHandler": "demo-accounts",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": []
+    },
+    {
+      "id": "demo-reports-seed",
+      "screen": "demo-data-store",
+      "component": "initReports(), seed17()",
+      "htmlLocation": "ADA_OPS_Enterprise_V40.html:3790-3900,26611-28395",
+      "htmlHandler": "demo-reports-seed",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": []
+    },
+    {
+      "id": "demo-work-fixtures",
+      "screen": "demo-data-store",
+      "component": "fixtures9(), seed13(), seed14(), seed15(), init16(), boot18()",
+      "htmlLocation": "ADA_OPS_Enterprise_V40.html:6840-9850",
+      "htmlHandler": "demo-work-fixtures",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": []
+    },
+    {
+      "id": "demo-z22-seed",
+      "screen": "demo-data-store",
+      "component": "z22.adminRefs31() & V20/V26-V39 seeds",
+      "htmlLocation": "ADA_OPS_Enterprise_V40.html:12335-23800",
+      "htmlHandler": "demo-z22-seed",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": []
+    },
+    {
+      "id": "demo-studio-rules",
+      "screen": "demo-data-store",
+      "component": "r37 rules, m39 maintenance, st40 studio planner",
+      "htmlLocation": "ADA_OPS_Enterprise_V40.html:23250-26605",
+      "htmlHandler": "demo-studio-rules",
+      "reactComponent": null,
+      "implementationStatus": "pending",
+      "testStatus": "not_run",
+      "evidence": null,
+      "remainingDiscrepancies": []
+    }
+  ]
+}

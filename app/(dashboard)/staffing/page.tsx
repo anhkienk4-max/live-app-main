@@ -3,6 +3,9 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams, useRouter } from 'next/navigation'
+import { isV40DemoPreviewMode } from '@/lib/auth/authMode'
+import { V40RegistrationScreen } from '@/components/v40/screens/V40RegistrationScreen'
+import { V40StaffingScreen } from '@/components/v40/screens/V40StaffingScreen'
 import { Users, UserCheck, FileSpreadsheet, Layers } from 'lucide-react'
 import { StaffingWorkspace } from '@/components/features/calendar/StaffingWorkspace'
 import { ShiftRegistrationBoard } from '@/components/features/calendar/ShiftRegistrationBoard'
@@ -105,7 +108,23 @@ function StaffingContent() {
   )
 }
 
+function V40StaffingRouteContent() {
+  const searchParams = useSearchParams()
+  const tabParam = searchParams.get('tab')
+  if (tabParam === 'registration') {
+    return <V40RegistrationScreen />
+  }
+  return <V40StaffingScreen />
+}
+
 export default function StaffingPage() {
+  if (isV40DemoPreviewMode()) {
+    return (
+      <React.Suspense fallback={<div className="p-6">Đang tải...</div>}>
+        <V40StaffingRouteContent />
+      </React.Suspense>
+    )
+  }
   return (
     <React.Suspense fallback={<div className="p-6">Đang tải...</div>}>
       <StaffingContent />

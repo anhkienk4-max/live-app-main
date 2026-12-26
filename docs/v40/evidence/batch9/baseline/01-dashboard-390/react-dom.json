@@ -1,0 +1,827 @@
+{
+  "tag": "body",
+  "id": "",
+  "className": "ada-v40-body min-h-full bg-background font-sans antialiased",
+  "isTechnicalNextNode": false,
+  "ownText": "",
+  "dataAttrs": {
+    "data-density": "normal",
+    "data-screen": "home"
+  },
+  "rect": {
+    "x": 0,
+    "y": 0,
+    "width": 390,
+    "height": 4954
+  },
+  "clientWidth": 390,
+  "scrollWidth": 390,
+  "childCount": 15,
+  "children": [
+    {
+      "tag": "div",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": false,
+      "ownText": "",
+      "dataAttrs": {},
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clientWidth": 0,
+      "scrollWidth": 0,
+      "childCount": 0,
+      "children": []
+    },
+    {
+      "tag": "div",
+      "id": "",
+      "className": "ada-navigation-content",
+      "isTechnicalNextNode": false,
+      "ownText": "",
+      "dataAttrs": {
+        "aria-hidden": "false"
+      },
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 4954
+      },
+      "clientWidth": 390,
+      "scrollWidth": 390,
+      "childCount": 1,
+      "children": [
+        {
+          "tag": "div",
+          "id": "",
+          "className": "contents",
+          "isTechnicalNextNode": false,
+          "ownText": "",
+          "dataAttrs": {
+            "data-operational-storage-routing-mode": "database"
+          },
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0
+          },
+          "clientWidth": 0,
+          "scrollWidth": 0,
+          "childCount": 1,
+          "children": [
+            {
+              "tag": "div",
+              "id": "",
+              "className": "",
+              "isTechnicalNextNode": false,
+              "ownText": "",
+              "dataAttrs": {
+                "data-testid": "production-app-shell",
+                "data-v40-shell": "exact",
+                "data-route-readiness": "ready",
+                "data-screen": "home",
+                "data-density": "standard"
+              },
+              "rect": {
+                "x": 0,
+                "y": 0,
+                "width": 390,
+                "height": 4954
+              },
+              "clientWidth": 390,
+              "scrollWidth": 390,
+              "childCount": 2,
+              "children": [
+                {
+                  "tag": "aside",
+                  "id": "rail",
+                  "className": "rail",
+                  "isTechnicalNextNode": false,
+                  "ownText": "",
+                  "dataAttrs": {
+                    "data-testid": "production-sidebar",
+                    "aria-label": "Điều hướng ADA OPS"
+                  },
+                  "rect": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 0,
+                    "height": 0
+                  },
+                  "clientWidth": 0,
+                  "scrollWidth": 0,
+                  "childCount": 3,
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "",
+                      "className": "brand",
+                      "isTechnicalNextNode": false,
+                      "ownText": "",
+                      "dataAttrs": {
+                        "data-testid": "production-sidebar-brand"
+                      },
+                      "rect": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 0,
+                        "height": 0
+                      },
+                      "clientWidth": 0,
+                      "scrollWidth": 0,
+                      "childCount": 3,
+                      "children": [
+                        {
+                          "tag": "svg",
+                          "id": "",
+                          "className": "",
+                          "isTechnicalNextNode": false,
+                          "ownText": "",
+                          "dataAttrs": {
+                            "aria-hidden": "true"
+                          },
+                          "rect": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 0,
+                            "height": 0
+                          },
+                          "clientWidth": 0,
+                          "scrollWidth": 0,
+                          "childCount": 3,
+                          "children": [],
+                          "svgViewBox": "0 0 36 35",
+                          "svgPathCount": 3
+                        },
+                        {
+                          "tag": "span",
+                          "id": "",
+                          "className": "",
+                          "isTechnicalNextNode": false,
+                          "ownText": "ADA OPS",
+                          "dataAttrs": {},
+                          "rect": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 0,
+                            "height": 0
+                          },
+                          "clientWidth": 0,
+                          "scrollWidth": 0,
+                          "childCount": 1,
+                          "children": []
+                        },
+                        {
+                          "tag": "button",
+                          "id": "",
+                          "className": "rail-close",
+                          "isTechnicalNextNode": false,
+                          "ownText": "",
+                          "dataAttrs": {
+                            "type": "button",
+                            "data-testid": "sidebar-collapse-toggle",
+                            "aria-label": "Thu gọn điều hướng"
+                          },
+                          "rect": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 0,
+                            "height": 0
+                          },
+                          "clientWidth": 0,
+                          "scrollWidth": 0,
+                          "childCount": 1,
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "nav",
+                      "id": "",
+                      "className": "",
+                      "isTechnicalNextNode": false,
+                      "ownText": "",
+                      "dataAttrs": {
+                        "aria-label": "Thanh điều hướng chính"
+                      },
+                      "rect": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 0,
+                        "height": 0
+                      },
+                      "clientWidth": 0,
+                      "scrollWidth": 0,
+                      "childCount": 5,
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "",
+                          "className": "overview-link",
+                          "isTechnicalNextNode": false,
+                          "ownText": "",
+                          "dataAttrs": {},
+                          "rect": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 0,
+                            "height": 0
+                          },
+                          "clientWidth": 0,
+                          "scrollWidth": 0,
+                          "childCount": 3,
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "",
+                          "className": "rail-section",
+                          "isTechnicalNextNode": false,
+                          "ownText": "",
+                          "dataAttrs": {},
+                          "rect": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 0,
+                            "height": 0
+                          },
+                          "clientWidth": 0,
+                          "scrollWidth": 0,
+                          "childCount": 11,
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "",
+                          "className": "rail-section",
+                          "isTechnicalNextNode": false,
+                          "ownText": "",
+                          "dataAttrs": {},
+                          "rect": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 0,
+                            "height": 0
+                          },
+                          "clientWidth": 0,
+                          "scrollWidth": 0,
+                          "childCount": 7,
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "",
+                          "className": "rail-section",
+                          "isTechnicalNextNode": false,
+                          "ownText": "",
+                          "dataAttrs": {},
+                          "rect": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 0,
+                            "height": 0
+                          },
+                          "clientWidth": 0,
+                          "scrollWidth": 0,
+                          "childCount": 4,
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "",
+                          "className": "rail-section",
+                          "isTechnicalNextNode": false,
+                          "ownText": "",
+                          "dataAttrs": {},
+                          "rect": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 0,
+                            "height": 0
+                          },
+                          "clientWidth": 0,
+                          "scrollWidth": 0,
+                          "childCount": 9,
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "",
+                      "className": "rail-foot",
+                      "isTechnicalNextNode": false,
+                      "ownText": "",
+                      "dataAttrs": {},
+                      "rect": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 0,
+                        "height": 0
+                      },
+                      "clientWidth": 0,
+                      "scrollWidth": 0,
+                      "childCount": 1,
+                      "children": [
+                        {
+                          "tag": "button",
+                          "id": "",
+                          "className": "av5-rail-account",
+                          "isTechnicalNextNode": false,
+                          "ownText": "",
+                          "dataAttrs": {
+                            "type": "button",
+                            "aria-label": "Menu tài khoản"
+                          },
+                          "rect": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 0,
+                            "height": 0
+                          },
+                          "clientWidth": 0,
+                          "scrollWidth": 0,
+                          "childCount": 3,
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "",
+                  "className": "shell",
+                  "isTechnicalNextNode": false,
+                  "ownText": "",
+                  "dataAttrs": {},
+                  "rect": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 390,
+                    "height": 4954
+                  },
+                  "clientWidth": 390,
+                  "scrollWidth": 390,
+                  "childCount": 3,
+                  "children": [
+                    {
+                      "tag": "header",
+                      "id": "top",
+                      "className": "top",
+                      "isTechnicalNextNode": false,
+                      "ownText": "",
+                      "dataAttrs": {
+                        "data-testid": "production-topbar"
+                      },
+                      "rect": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 390,
+                        "height": 46
+                      },
+                      "clientWidth": 390,
+                      "scrollWidth": 390,
+                      "childCount": 2,
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "",
+                          "className": "top-left",
+                          "isTechnicalNextNode": false,
+                          "ownText": "",
+                          "dataAttrs": {},
+                          "rect": {
+                            "x": 12,
+                            "y": 2,
+                            "width": 129,
+                            "height": 42
+                          },
+                          "clientWidth": 129,
+                          "scrollWidth": 129,
+                          "childCount": 4,
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "",
+                          "className": "top-right",
+                          "isTechnicalNextNode": false,
+                          "ownText": "",
+                          "dataAttrs": {},
+                          "rect": {
+                            "x": 146,
+                            "y": 1,
+                            "width": 232,
+                            "height": 44
+                          },
+                          "clientWidth": 232,
+                          "scrollWidth": 232,
+                          "childCount": 5,
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "main",
+                      "id": "main",
+                      "className": "",
+                      "isTechnicalNextNode": false,
+                      "ownText": "",
+                      "dataAttrs": {
+                        "data-testid": "production-main-content"
+                      },
+                      "rect": {
+                        "x": 0,
+                        "y": 46,
+                        "width": 390,
+                        "height": 4908
+                      },
+                      "clientWidth": 390,
+                      "scrollWidth": 390,
+                      "childCount": 1,
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "content",
+                          "className": "",
+                          "isTechnicalNextNode": false,
+                          "ownText": "",
+                          "dataAttrs": {},
+                          "rect": {
+                            "x": 12,
+                            "y": 46,
+                            "width": 366,
+                            "height": 4828
+                          },
+                          "clientWidth": 366,
+                          "scrollWidth": 366,
+                          "childCount": 1,
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "nav",
+                      "id": "mobileNav",
+                      "className": "mobile-nav",
+                      "isTechnicalNextNode": false,
+                      "ownText": "",
+                      "dataAttrs": {
+                        "aria-label": "Điều hướng trên điện thoại"
+                      },
+                      "rect": {
+                        "x": 0,
+                        "y": 790,
+                        "width": 390,
+                        "height": 54
+                      },
+                      "clientWidth": 390,
+                      "scrollWidth": 390,
+                      "childCount": 5,
+                      "children": [
+                        {
+                          "tag": "a",
+                          "id": "",
+                          "className": "",
+                          "isTechnicalNextNode": false,
+                          "ownText": "Tổng quan",
+                          "dataAttrs": {
+                            "aria-current": "page"
+                          },
+                          "rect": {
+                            "x": 3,
+                            "y": 793,
+                            "width": 77,
+                            "height": 51
+                          },
+                          "clientWidth": 77,
+                          "scrollWidth": 77,
+                          "childCount": 1,
+                          "children": []
+                        },
+                        {
+                          "tag": "a",
+                          "id": "",
+                          "className": "",
+                          "isTechnicalNextNode": false,
+                          "ownText": "Lịch",
+                          "dataAttrs": {},
+                          "rect": {
+                            "x": 80,
+                            "y": 793,
+                            "width": 77,
+                            "height": 51
+                          },
+                          "clientWidth": 77,
+                          "scrollWidth": 77,
+                          "childCount": 1,
+                          "children": []
+                        },
+                        {
+                          "tag": "a",
+                          "id": "",
+                          "className": "",
+                          "isTechnicalNextNode": false,
+                          "ownText": "Trực tiếp",
+                          "dataAttrs": {},
+                          "rect": {
+                            "x": 157,
+                            "y": 793,
+                            "width": 77,
+                            "height": 51
+                          },
+                          "clientWidth": 77,
+                          "scrollWidth": 77,
+                          "childCount": 1,
+                          "children": []
+                        },
+                        {
+                          "tag": "a",
+                          "id": "",
+                          "className": "",
+                          "isTechnicalNextNode": false,
+                          "ownText": "Cần xử lý",
+                          "dataAttrs": {},
+                          "rect": {
+                            "x": 233,
+                            "y": 793,
+                            "width": 77,
+                            "height": 51
+                          },
+                          "clientWidth": 77,
+                          "scrollWidth": 77,
+                          "childCount": 1,
+                          "children": []
+                        },
+                        {
+                          "tag": "button",
+                          "id": "",
+                          "className": "",
+                          "isTechnicalNextNode": false,
+                          "ownText": "Thêm",
+                          "dataAttrs": {
+                            "type": "button"
+                          },
+                          "rect": {
+                            "x": 310,
+                            "y": 793,
+                            "width": 77,
+                            "height": 51
+                          },
+                          "clientWidth": 77,
+                          "scrollWidth": 77,
+                          "childCount": 1,
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "div",
+      "id": "",
+      "className": "fixed bottom-0 right-0 z-[9999] p-4 space-y-2 pointer-events-none",
+      "isTechnicalNextNode": false,
+      "ownText": "",
+      "dataAttrs": {},
+      "rect": {
+        "x": 362,
+        "y": 816,
+        "width": 28,
+        "height": 28
+      },
+      "clientWidth": 28,
+      "scrollWidth": 28,
+      "childCount": 0,
+      "children": []
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "ownText": "requestAnimationFrame(function(){$RT=performance.now()});",
+      "dataAttrs": {},
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clientWidth": 0,
+      "scrollWidth": 0,
+      "childCount": 0,
+      "children": []
+    },
+    {
+      "tag": "script",
+      "id": "_R_",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "ownText": "",
+      "dataAttrs": {},
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clientWidth": 0,
+      "scrollWidth": 0,
+      "childCount": 0,
+      "children": []
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "ownText": "$RB=[];$RV=function(a){$RT=performance.now();for(var b=0;b<a.length;b+=2){var c=a[b],e=a[b+1];null!==e.parentNode&&e.parentNode.removeChild(",
+      "dataAttrs": {},
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clientWidth": 0,
+      "scrollWidth": 0,
+      "childCount": 0,
+      "children": []
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "ownText": "$RC(\"B:1\",\"S:1\")",
+      "dataAttrs": {},
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clientWidth": 0,
+      "scrollWidth": 0,
+      "childCount": 0,
+      "children": []
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "ownText": "(self.__next_f=self.__next_f||[]).push([0])",
+      "dataAttrs": {},
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clientWidth": 0,
+      "scrollWidth": 0,
+      "childCount": 0,
+      "children": []
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "ownText": "self.__next_f.push([1,\"1:I[339756,[\\\"/_next/static/chunks/2yl1jv4w6po1z.js\\\",\\\"/_next/static/chunks/1ntn7efqc-iiw.js\\\"],\\\"LoadingBoundaryPro",
+      "dataAttrs": {},
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clientWidth": 0,
+      "scrollWidth": 0,
+      "childCount": 0,
+      "children": []
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "ownText": "self.__next_f.push([1,\"p_8h.js\\\",\\\"/_next/static/chunks/43c4meivxtezr.js\\\",\\\"/_next/static/chunks/0joqztw-qz6q4.js\\\",\\\"/_next/static/chunks/",
+      "dataAttrs": {},
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clientWidth": 0,
+      "scrollWidth": 0,
+      "childCount": 0,
+      "children": []
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "ownText": "self.__next_f.push([1,\"0:{\\\"P\\\":null,\\\"c\\\":[\\\"\\\",\\\"\\\"],\\\"q\\\":\\\"\\\",\\\"i\\\":false,\\\"f\\\":[[[\\\"\\\",{\\\"children\\\":[\\\"(dashboard)\\\",{\\\"children\\\":[\\\"",
+      "dataAttrs": {},
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clientWidth": 0,
+      "scrollWidth": 0,
+      "childCount": 0,
+      "children": []
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "ownText": "self.__next_f.push([1,\"f:[\\\"$\\\",\\\"$2\\\",\\\"h\\\",{\\\"children\\\":[null,[\\\"$\\\",\\\"$L14\\\",null,{\\\"children\\\":\\\"$L15\\\"}],[\\\"$\\\",\\\"div\\\",null,{\\\"hidden",
+      "dataAttrs": {},
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clientWidth": 0,
+      "scrollWidth": 0,
+      "childCount": 0,
+      "children": []
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "ownText": "self.__next_f.push([1,\"a:[\\\"$\\\",\\\"$L18\\\",null,{\\\"mode\\\":\\\"mock\\\",\\\"identity\\\":null,\\\"businessUser\\\":null,\\\"children\\\":[\\\"$\\\",\\\"div\\\",null,{\\",
+      "dataAttrs": {},
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clientWidth": 0,
+      "scrollWidth": 0,
+      "childCount": 0,
+      "children": []
+    },
+    {
+      "tag": "script",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "ownText": "self.__next_f.push([1,\"15:[[\\\"$\\\",\\\"meta\\\",\\\"0\\\",{\\\"charSet\\\":\\\"utf-8\\\"}],[\\\"$\\\",\\\"meta\\\",\\\"1\\\",{\\\"name\\\":\\\"viewport\\\",\\\"content\\\":\\\"width=d",
+      "dataAttrs": {},
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clientWidth": 0,
+      "scrollWidth": 0,
+      "childCount": 0,
+      "children": []
+    },
+    {
+      "tag": "next-route-announcer",
+      "id": "",
+      "className": "",
+      "isTechnicalNextNode": true,
+      "ownText": "",
+      "dataAttrs": {},
+      "rect": {
+        "x": 0,
+        "y": 4954,
+        "width": 0,
+        "height": 0
+      },
+      "clientWidth": 0,
+      "scrollWidth": 0,
+      "childCount": 0,
+      "children": []
+    }
+  ]
+}

@@ -27,9 +27,22 @@ import { CancellationCompensationPanel } from '@/components/features/workforce/C
 import { WorkforceIncidentSummaryPanel } from '@/components/features/workforce/WorkforceIncidentSummaryPanel'
 import { useShiftChangeRefresh } from '@/lib/hooks/useShiftChangeRefresh'
 import { parseWorkforceYearDraft } from '@/lib/workforce/workforcePeriod'
+import { isV40DemoPreviewMode } from '@/lib/auth/authMode'
+import { V40WorkforceScreen } from '@/components/v40/screens/V40WorkforceScreen'
 import { useListPagination } from '@/lib/hooks/useListPagination'
 
 export default function WorkforcePage() {
+  if (isV40DemoPreviewMode()) {
+    return (
+      <React.Suspense fallback={<div className="p-6">Đang tải...</div>}>
+        <V40WorkforceScreen />
+      </React.Suspense>
+    )
+  }
+  return <LegacyWorkforcePage />
+}
+
+function LegacyWorkforcePage() {
   const { translate } = useTranslation()
   const { currentUser, loading, error, capabilities, identityKey, reload } = useWorkforceCapabilities()
   if (loading) return <div data-route-readiness="pending" className="z wf26 p-4"><p role="status">{translate('Đang xác minh phiên đăng nhập và quyền truy cập…')}</p></div>

@@ -1,17 +1,14 @@
 ﻿import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import "./styles/v40/v40-core.css";
-import "./styles/v40/v40-account-home-shifts.css";
-import "./styles/v40/v40-ops-live-dq.css";
-import "./styles/v40/v40-admin-master.css";
-import "./styles/v40/v40-z-workforce-payroll.css";
-import "./styles/v40/v40-storage-reports.css";
-import "./styles/v40/v40-governance-studio.css";
+import "./styles/v40/v40-batch9-reset-guard.css";
+import "./styles/v40/v40-html-exact.css";
 import "./styles/v40-p01-foundation.css";
 import { ToastProvider } from "@/components/ui/toast";
 import { AdaNavigationTransition } from "@/components/branding/AdaNavigationTransition";
+import { isV40DemoPreviewMode } from "@/lib/auth/authMode";
 import { LanguageProvider } from "@/lib/i18n";
 import { QueryProvider } from "@/components/providers/QueryProvider";
+import { V40DataSourceProvider } from "@/lib/v40-frontend/data-sources/V40DataSourceProvider";
 
 export const metadata: Metadata = {
   title: "ADA OPS Livestream",
@@ -33,16 +30,32 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const demoPreviewEnabled = isV40DemoPreviewMode();
+  const contentTree = (
+    <QueryProvider>
+      <LanguageProvider defaultLanguage="vi">
+        <ToastProvider hideViewport={demoPreviewEnabled}>
+          <V40DataSourceProvider enabled={demoPreviewEnabled}>
+            {demoPreviewEnabled ? children : <AdaNavigationTransition>{children}</AdaNavigationTransition>}
+          </V40DataSourceProvider>
+        </ToastProvider>
+      </LanguageProvider>
+    </QueryProvider>
+  );
   return (
-    <html lang="vi" className="h-full">
-      <body className="ada-v40-body min-h-full bg-background font-sans antialiased">
-        <QueryProvider>
-        <LanguageProvider defaultLanguage="vi">
-          <ToastProvider>
-            <AdaNavigationTransition>{children}</AdaNavigationTransition>
-          </ToastProvider>
-        </LanguageProvider>
-      </QueryProvider>
+    <html
+      lang="vi"
+      className={demoPreviewEnabled ? undefined : "h-full"}
+      data-v40-demo={demoPreviewEnabled ? "1" : undefined}
+    >
+      <body
+        className={
+          demoPreviewEnabled
+            ? undefined
+            : "ada-v40-body min-h-full bg-background font-sans antialiased"
+        }
+      >
+        {contentTree}
       </body>
     </html>
   );

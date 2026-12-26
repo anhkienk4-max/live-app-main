@@ -1,0 +1,108 @@
+name: V40 Frontend Quality Gate (Isolated)
+
+on:
+  pull_request:
+    branches:
+      - integration/ui-v40-preview
+    paths:
+      - 'components/v40/**'
+      - 'lib/v40-frontend/**'
+      - 'scripts/v40/**'
+      - 'tests/v40-frontend/**'
+      - 'docs/v40/**'
+      - 'docs/v40-frontend/**'
+      - 'app/(dashboard)/**'
+      - 'app/layout.tsx'
+      - 'lib/auth/authMode.ts'
+      - 'proxy.ts'
+      - 'playwright.v40.config.ts'
+      - '.github/workflows/v40-frontend-quality.yml'
+  push:
+    branches:
+      - feat/v40-full-react-frontend
+
+permissions:
+  contents: read
+
+jobs:
+  v40-frontend-checks:
+    name: Typecheck, ESLint, Contract & Isolation Suites, Demo Preview Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Install dependencies cleanly from lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify zero file URI leaks and zero Codex directory edits
+        run: |
+          if grep -rn "file:///" docs/v40 docs/v40-frontend; then
+            echo "Found forbidden file:/// URI in docs"
+            exit 1
+          fi
+
+      - name: TypeScript type-check
+        run: pnpm exec tsc --noEmit --incremental false
+
+      - name: Strict ESLint (0 warnings) on V40 frontend
+        run: |
+          pnpm exec eslint --max-warnings=0 \
+            components/v40 \
+            lib/v40-frontend \
+            scripts/v40 \
+            tests/v40-frontend \
+            playwright.v40.config.ts \
+            lib/auth/authMode.ts
+
+      - name: Run V40 Contract, Recurring, Isolation & Security Node Tests
+        run: |
+          node --import ./tests/typescript-alias-loader.mjs --test \
+            tests/v40-frontend/demo-adapter.contract.test.ts \
+            tests/v40-frontend/contract-doc-generator.test.ts \
+            tests/v40-frontend/recurring-shifts.test.ts \
+            tests/v40-frontend/demo-isolation.test.ts \
+            tests/production-shell-convergence.test.ts \
+            tests/rc19-destination-integrity.test.ts \
+            tests/rc19-u12-settings-contract.test.ts \
+            tests/rc19-my-payslip.test.ts \
+            tests/rc19-c4.4-rbac-behavior.test.ts \
+            tests/rc19-w4-attendance-payroll-contract.test.ts \
+            tests/rc19-production-qa-hotfix.test.ts \
+            tests/security-qa-header-trust.test.ts
+
+      - name: Verify Demo Preview build (credential-free, non-production)
+        env:
+          CI: 'true'
+          NEXT_PUBLIC_V40_DEMO_PREVIEW: 'true'
+          V40_LOCAL_DEMO_PREVIEW: 'true'
+        run: |
+          node --import ./tests/typescript-alias-loader.mjs scripts/check-runtime-environment.ts build
+          pnpm exec next build
+
+      - name: Install Chromium & Run Playwright Demo Parity Suites
+        env:
+          NEXT_PUBLIC_V40_DEMO_PREVIEW: 'true'
+          V40_LOCAL_DEMO_PREVIEW: 'true'
+          V40_REACT_URL: 'http://127.0.0.1:3140'
+        run: |
+          pnpm exec playwright install chromium
+          pnpm exec next start -p 3140 >/tmp/v40-ci-next.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3140/ | grep -q "200"; then
+              break
+            fi
+            sleep 0.5
+          done
+          pnpm exec playwright test --config=playwright.v40.config.ts

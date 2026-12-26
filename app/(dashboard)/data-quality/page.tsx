@@ -7,8 +7,10 @@ import { PageLoadError } from '@/components/ui/page-load-error'
 import { ContentSkeleton } from '@/components/ui/content-skeleton'
 import Link from 'next/link'
 import type { DataQualitySeverity, DataQualitySource } from '@/lib/types/dataQuality'
+import { V40DataQualityScreen } from '@/components/v40/screens/V40DataQualityScreen'
+import { isV40DemoPreviewMode } from '@/lib/auth/authMode'
 
-export default function DataQualityPage() {
+function LegacyDataQualityPage() {
   const [filters, setFilters] = React.useState<{ severity: DataQualitySeverity[]; source: DataQualitySource[] }>({ severity: [], source: [] })
   const list = usePagedList(dataQualityPageService, 'quality', { severity: filters.severity, qualitySources: filters.source }, 10)
   const metadata = list.result as QualityPage | undefined
@@ -35,4 +37,15 @@ export default function DataQualityPage() {
       />
     </div>
   )
+}
+
+export default function DataQualityPage() {
+  if (isV40DemoPreviewMode()) {
+    return (
+      <React.Suspense fallback={<div className="p-6">Đang tải...</div>}>
+        <V40DataQualityScreen />
+      </React.Suspense>
+    )
+  }
+  return <LegacyDataQualityPage />
 }

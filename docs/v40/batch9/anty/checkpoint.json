@@ -1,0 +1,49 @@
+{
+  "lane": "anty",
+  "branch": "feat/v40-full-react-frontend",
+  "handoffSha": "aeeac25451098a41c70eb1221531adf61afc8ece",
+  "headSha": "938901e837ff6eec70abac5af69521dcad2d0357",
+  "mod17FixSha": "938901e837ff6eec70abac5af69521dcad2d0357",
+  "buildId": "gkebTOK3F_zThcbjAuewe",
+  "htmlSha256": "901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838",
+  "port": 3142,
+  "lunaPortReserved": 3196,
+  "lunaBaseStatus": "LUNA_BASE_UNCONFIRMED",
+  "lunaDiffStatus": "LUNA_DIFF_UNAVAILABLE",
+  "modules": [
+    "MOD-00",
+    "MOD-01",
+    "MOD-02",
+    "MOD-03",
+    "MOD-04",
+    "MOD-05",
+    "MOD-06",
+    "MOD-07",
+    "MOD-08",
+    "MOD-09",
+    "MOD-10",
+    "MOD-11",
+    "MOD-12",
+    "MOD-13",
+    "MOD-14",
+    "MOD-15"
+  ],
+  "wipPreserved": [
+    "next-env.d.ts",
+    "docs/v40/evidence/batch8/network-summary.json",
+    "docs/v40/evidence/batch8/recurring-shifts/01-recurring-form.png",
+    "docs/v40/evidence/batch8/recurring-shifts/02-recurring-preview-61.png",
+    "docs/v40/evidence/batch8/recurring-shifts/03-recurring-preview-duplicates.png",
+    "docs/v40/evidence/batch8/recurring-shifts/04-recurring-atomic-rollback.png",
+    "docs/v40/evidence/interaction-parity-summary.json",
+    "docs/v40/inventories/interaction-parity-matrix.json"
+  ],
+  "latestCheck": "stage-9.8-baseline-aeeac254-73node-4playwright-90parity",
+  "antyTasksPids": [],
+  "blockers": [
+    "LUNA_BASE_UNCONFIRMED",
+    "MOD-01_THROUGH_MOD-15_PARITY_PARTIAL"
+  ],
+  "ownerAcceptance": "PENDING",
+  "resumeCommand": "pnpm exec tsc --noEmit --incremental false && pnpm run build"
+}

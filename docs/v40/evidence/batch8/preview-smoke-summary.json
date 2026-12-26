@@ -1,0 +1,27 @@
+{
+  "generatedAt": "2026-12-26T06:09:10Z",
+  "project": "livestream2/livestream-ops-demo",
+  "environment": "preview",
+  "deployedSourceSha": "b4d9c25a12ee20647d5892b6f0c3935ac225de55",
+  "appAndUiTestedSha": "7b4a548941c15b7c45f206559f217aea8f2d7ea2",
+  "contractTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+  "deploymentId": "dpl_DQBwCNM67GpPTSFFpvUZfssNeLSQ",
+  "previewUrl": "https://livestream-ops-demo-l3wq74oj5-livestream2.vercel.app",
+  "deploymentCreatedAt": "2026-12-26T06:04:39Z",
+  "deploymentStatus": "Ready",
+  "buildDuration": "3m 55s",
+  "pagesCompiled": 56,
+  "unauthenticatedAccess": {
+    "httpStatus": 302,
+    "redirectTarget": "https://vercel.com/sso-api",
+    "classification": "PREVIEW_RUNTIME_BLOCKED_BY_AUTH"
+  },
+  "authenticatedVercelCurl": [
+    { "route": "/", "bytes": 57811, "v40DemoAttr": true, "v40ShellExact": true, "listReadFailed": false, "status": "PASS" },
+    { "route": "/calendar", "bytes": 58018, "v40DemoAttr": true, "v40ShellExact": true, "listReadFailed": false, "status": "PASS" },
+    { "route": "/shifts", "bytes": 48135, "v40DemoAttr": true, "v40ShellExact": true, "listReadFailed": false, "status": "PASS" },
+    { "route": "/staffing", "bytes": 47286, "v40DemoAttr": true, "v40ShellExact": true, "listReadFailed": false, "status": "PASS" },
+    { "route": "/payroll", "bytes": 41671, "v40DemoAttr": true, "v40ShellExact": true, "listReadFailed": false, "status": "PASS" }
+  ],
+  "ownerAcceptance": "PENDING"
+}

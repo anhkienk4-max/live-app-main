@@ -31,6 +31,42 @@ export function getAuthMode(): AuthMode {
   })
 }
 
+export interface V40DemoPreviewEnvironment {
+  nodeEnv?: string
+  vercelEnv?: string
+  v40DemoPreview?: string
+  localDemoPreview?: string
+  serverVerifiedAttr?: boolean
+}
+
+export function resolveV40DemoPreviewMode(environment: V40DemoPreviewEnvironment): boolean {
+  if (environment.v40DemoPreview !== 'true') return false
+  if (environment.vercelEnv === 'production') return false
+  if (environment.serverVerifiedAttr === false) return false
+  if (environment.vercelEnv === 'preview') return true
+  if (environment.vercelEnv) return false
+  if (environment.serverVerifiedAttr === true) return true
+  return (
+    environment.nodeEnv === 'development' ||
+    environment.nodeEnv === 'test' ||
+    environment.localDemoPreview === 'true'
+  )
+}
+
+export function isV40DemoPreviewMode(): boolean {
+  const browserVerified =
+    typeof document !== 'undefined'
+      ? document.documentElement?.dataset?.v40Demo === '1'
+      : undefined
+  return resolveV40DemoPreviewMode({
+    nodeEnv: process.env.NODE_ENV,
+    vercelEnv: process.env.VERCEL_ENV,
+    v40DemoPreview: process.env.NEXT_PUBLIC_V40_DEMO_PREVIEW,
+    localDemoPreview: process.env.V40_LOCAL_DEMO_PREVIEW,
+    serverVerifiedAttr: browserVerified,
+  })
+}
+
 export function resolveSupabasePublicConfig(
   environment: SupabasePublicEnvironment,
 ): SupabasePublicConfig | null {

@@ -1,0 +1,57 @@
+{
+  "caseId": "26-campaigns-768",
+  "moduleId": "26-campaigns",
+  "contractId": "V40-MOD-26",
+  "route": "/campaigns",
+  "viewport": "768",
+  "width": 768,
+  "height": 1024,
+  "baselineStable": false,
+  "stabilityDiffPixels": 20569,
+  "validTarget": true,
+  "domTruncated": false,
+  "htmlTotalNodes": 674,
+  "reactTotalNodes": 327,
+  "status": "UNSTABLE_BASELINE",
+  "pixelComparison": {
+    "status": "PIXEL_DIFF",
+    "width": 768,
+    "height": 1024,
+    "totalPixels": 786432,
+    "diffPixels": 432087,
+    "diffPct": 54.9427,
+    "tolerantDiffPixels": 402489,
+    "tolerantDiffPct": 51.1791,
+    "maxChannelDelta": 240,
+    "diffBoundingBox": {
+      "x": 26,
+      "y": 3,
+      "width": 728,
+      "height": 870
+    }
+  },
+  "imageHashes": {
+    "htmlPngSha256": "44fbc2a2c89c9b1cb05cb6393361895a25b151aafa3536939a89ca01d315afd2",
+    "reactPngSha256": "91863131d200592ab9543c291e6af9b9662be4648119c0938e7da4f48b7339ba",
+    "diffPngSha256": "26fdaff3a9c5cc3f25b8c53f824c8911742691fcb31c784f1755862f1c80fdbd"
+  },
+  "domDiffCount": 5,
+  "semanticSubtreeDiffCount": 95,
+  "firstDivergentAncestor": {
+    "path": "body > aside[0]",
+    "type": "TAG_MISMATCH",
+    "expected": "aside",
+    "actual": "div",
+    "htmlId": "rail",
+    "reactId": null,
+    "htmlClass": "rail",
+    "reactClass": ""
+  },
+  "styleDiffCount": 0,
+  "htmlOverflowPx": 0,
+  "reactOverflowPx": 0,
+  "consoleErrorsCount": 0,
+  "pageErrorsCount": 0,
+  "consoleErrors": [],
+  "pageErrors": []
+}

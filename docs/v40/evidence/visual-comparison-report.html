@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<title>ADA OPS V40 — Visual Parity Comparison Report</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 24px; background: #f8fafc; color: #0f172a; }
+  h1 { margin: 0 0 8px; }
+  .meta { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; padding: 12px 16px; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; }
+  th, td { border: 1px solid #e2e8f0; padding: 10px; vertical-align: top; text-align: left; }
+  th { background: #f1f5f9; position: sticky; top: 0; }
+  img { max-width: 520px; width: 100%; border: 1px solid #cbd5e1; border-radius: 6px; margin-top: 6px; }
+  .pill { display: inline-block; padding: 2px 8px; background: #e0f2fe; color: #0369a1; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  code { background: #f1f5f9; padding: 1px 4px; border-radius: 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+  <h1>ADA OPS Enterprise V40 — Visual Parity Report (HTML vs React)</h1>
+  <div class="meta">
+    <div><b>Generated:</b> 2026-12-25T10:53:22.926Z</div>
+    <div><b>Pairs captured:</b> 21 (Desktop: 13, Tablet: 4, Mobile: 4)</div>
+    <div><b>Console/Page Errors:</b> 0/0</div>
+    <div><b>External Requests:</b> 0</div>
+    <div><b>Overflow OK:</b> PASS</div>
+    <div><b>BG Token Parity:</b> PASS</div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Screen / Viewport</th>
+        <th>Reference HTML (ADA_OPS_Enterprise_V40.html)</th>
+        <th>Migrated React (Next.js V40)</th>
+        <th>Parity Checks</th>
+      </tr>
+    </thead>
+    <tbody>
+      
+      <tr>
+        <td><code>01-dashboard</code><br/><b>Tổng quan</b><br/><code>/</code><br/><span class="pill">1440px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-01-dashboard-1440.png" alt="HTML 01-dashboard 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Tổng quan vận hành</b></div>
+          <img src="./screenshots/react-01-dashboard-1440.png" alt="React 01-dashboard 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>02-profile</code><br/><b>Hồ sơ</b><br/><code>/profile</code><br/><span class="pill">1440px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-02-profile-1440.png" alt="HTML 02-profile 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Hồ sơ</b></div>
+          <img src="./screenshots/react-02-profile-1440.png" alt="React 02-profile 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>04-calendar</code><br/><b>Lịch</b><br/><code>/calendar</code><br/><span class="pill">1440px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-04-calendar-1440.png" alt="HTML 04-calendar 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Lịch vận hành</b></div>
+          <img src="./screenshots/react-04-calendar-1440.png" alt="React 04-calendar 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>05-shifts</code><br/><b>Ca trực</b><br/><code>/shifts</code><br/><span class="pill">1440px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-05-shifts-1440.png" alt="HTML 05-shifts 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Ca trực</b></div>
+          <img src="./screenshots/react-05-shifts-1440.png" alt="React 05-shifts 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>09-staffing</code><br/><b>Điều phối ca</b><br/><code>/staffing</code><br/><span class="pill">1440px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-09-staffing-1440.png" alt="HTML 09-staffing 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Điều phối nhân sự & phân ca</b></div>
+          <img src="./screenshots/react-09-staffing-1440.png" alt="React 09-staffing 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>10-resources</code><br/><b>Điều phối Studio</b><br/><code>/resources</code><br/><span class="pill">1440px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-10-resources-1440.png" alt="HTML 10-resources 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Điều phối Studio</b></div>
+          <img src="./screenshots/react-10-resources-1440.png" alt="React 10-resources 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>11-swaps</code><br/><b>Đổi ca</b><br/><code>/swaps</code><br/><span class="pill">1440px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-11-swaps-1440.png" alt="HTML 11-swaps 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>PASS & Đổi ca</b></div>
+          <img src="./screenshots/react-11-swaps-1440.png" alt="React 11-swaps 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>12-live</code><br/><b>Trực tiếp</b><br/><code>/live</code><br/><span class="pill">1440px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-12-live-1440.png" alt="HTML 12-live 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Trực tiếp & Giám sát Live</b></div>
+          <img src="./screenshots/react-12-live-1440.png" alt="React 12-live 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>14-reports</code><br/><b>Báo cáo</b><br/><code>/reports</code><br/><span class="pill">1440px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-14-reports-1440.png" alt="HTML 14-reports 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Báo cáo cuối phiên</b></div>
+          <img src="./screenshots/react-14-reports-1440.png" alt="React 14-reports 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>15-analytics</code><br/><b>Phân tích</b><br/><code>/analytics</code><br/><span class="pill">1440px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-15-analytics-1440.png" alt="HTML 15-analytics 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Phân tích & BI vận hành</b></div>
+          <img src="./screenshots/react-15-analytics-1440.png" alt="React 15-analytics 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>16-storage</code><br/><b>Kho file</b><br/><code>/storage</code><br/><span class="pill">1440px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-16-storage-1440.png" alt="HTML 16-storage 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Kho file & tài nguyên</b></div>
+          <img src="./screenshots/react-16-storage-1440.png" alt="React 16-storage 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>21-payroll</code><br/><b>Bảng lương</b><br/><code>/payroll</code><br/><span class="pill">1440px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-21-payroll-1440.png" alt="HTML 21-payroll 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Quản lý bảng lương</b></div>
+          <img src="./screenshots/react-21-payroll-1440.png" alt="React 21-payroll 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>30-settings</code><br/><b>Cài đặt</b><br/><code>/settings</code><br/><span class="pill">1440px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-30-settings-1440.png" alt="HTML 30-settings 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Cài đặt ứng dụng</b></div>
+          <img src="./screenshots/react-30-settings-1440.png" alt="React 30-settings 1440" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>01-dashboard</code><br/><b>Tổng quan</b><br/><code>/</code><br/><span class="pill">768px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-01-dashboard-768.png" alt="HTML 01-dashboard 768" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Tổng quan vận hành</b></div>
+          <img src="./screenshots/react-01-dashboard-768.png" alt="React 01-dashboard 768" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>04-calendar</code><br/><b>Lịch</b><br/><code>/calendar</code><br/><span class="pill">768px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-04-calendar-768.png" alt="HTML 04-calendar 768" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Lịch vận hành</b></div>
+          <img src="./screenshots/react-04-calendar-768.png" alt="React 04-calendar 768" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>10-resources</code><br/><b>Điều phối Studio</b><br/><code>/resources</code><br/><span class="pill">768px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-10-resources-768.png" alt="HTML 10-resources 768" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Điều phối Studio</b></div>
+          <img src="./screenshots/react-10-resources-768.png" alt="React 10-resources 768" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>21-payroll</code><br/><b>Bảng lương</b><br/><code>/payroll</code><br/><span class="pill">768px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-21-payroll-768.png" alt="HTML 21-payroll 768" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Quản lý bảng lương</b></div>
+          <img src="./screenshots/react-21-payroll-768.png" alt="React 21-payroll 768" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>01-dashboard</code><br/><b>Tổng quan</b><br/><code>/</code><br/><span class="pill">390px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-01-dashboard-390.png" alt="HTML 01-dashboard 390" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Tổng quan vận hành</b></div>
+          <img src="./screenshots/react-01-dashboard-390.png" alt="React 01-dashboard 390" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>04-calendar</code><br/><b>Lịch</b><br/><code>/calendar</code><br/><span class="pill">390px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-04-calendar-390.png" alt="HTML 04-calendar 390" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Lịch vận hành</b></div>
+          <img src="./screenshots/react-04-calendar-390.png" alt="React 04-calendar 390" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>10-resources</code><br/><b>Điều phối Studio</b><br/><code>/resources</code><br/><span class="pill">390px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-10-resources-390.png" alt="HTML 10-resources 390" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Điều phối Studio</b></div>
+          <img src="./screenshots/react-10-resources-390.png" alt="React 10-resources 390" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><code>21-payroll</code><br/><b>Bảng lương</b><br/><code>/payroll</code><br/><span class="pill">390px</span></td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code></div>
+          <img src="./screenshots/html-21-payroll-390.png" alt="HTML 21-payroll 390" loading="lazy" />
+        </td>
+        <td>
+          <div>bg: <code>rgb(246, 248, 251)</code> | overflow: <code>0px</code> | heading: <b>Quản lý bảng lương</b></div>
+          <img src="./screenshots/react-21-payroll-390.png" alt="React 21-payroll 390" loading="lazy" />
+        </td>
+        <td>
+          <div>Shell exact: <b>PASS</b></div>
+          <div>Overflow OK: <b>PASS</b></div>
+          <div>BG Token Parity: <b>PASS</b></div>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</body>
+</html>

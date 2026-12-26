@@ -2,11 +2,12 @@ import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { headers } from 'next/headers'
 import { ProductionAppShell } from '@/components/layout/ProductionAppShell'
+import { V40AppShell } from '@/components/v40/shell/V40AppShell'
 import { RoleLensProvider } from '@/components/providers/RoleLensProvider'
 import { MaintenancePopup } from '@/components/features/maintenance/MaintenanceNotices'
 import { LiveTabPublisherProvider } from '@/components/features/live/LiveTabPublisherContext'
 
-import { getAuthMode, getSupabasePublicConfig } from '@/lib/auth/authMode'
+import { getAuthMode, getSupabasePublicConfig, isV40DemoPreviewMode } from '@/lib/auth/authMode'
 import { AuthIdentityProvider } from '@/lib/auth/AuthIdentityProvider'
 import {
   createAuthIdentity,
@@ -40,7 +41,8 @@ export default async function DashboardLayout({
   const isLocalDev = process.env.NODE_ENV === 'development' && !process.env.VERCEL_ENV
   const isVisualQaBypass = isLocalDev && headersList.get('x-visual-qa-bypass') === 'true'
   const qaRole = isVisualQaBypass ? (headersList.get('x-visual-qa-role') || 'admin') : null
-  const mockMode = getAuthMode() === 'mock' || isVisualQaBypass
+  const v40DemoPreview = isV40DemoPreviewMode()
+  const mockMode = getAuthMode() === 'mock' || isVisualQaBypass || v40DemoPreview
   const operationalStorageRoutingMode = resolveOperationalStorageRoutingMode()
   let identity: AuthIdentity | null = null
   let businessUser: User | null = null
@@ -121,17 +123,21 @@ export default async function DashboardLayout({
       identity={identity}
       businessUser={businessUser}
     >
-      <div
-        data-operational-storage-routing-mode={operationalStorageRoutingMode}
-        className="contents"
-      >
-        <ProductionAppShell user={user || undefined}>
-          <RoleLensProvider>
-            <LiveTabPublisherProvider remoteMediaDeferred={isRemoteMediaDeferred()}>{children}</LiveTabPublisherProvider>
-          </RoleLensProvider>
-          {!mockMode && businessUser && <MaintenancePopup key={businessUser.id} />}
-        </ProductionAppShell>
-      </div>
+      {v40DemoPreview ? (
+        <V40AppShell>{children}</V40AppShell>
+      ) : (
+        <div
+          data-operational-storage-routing-mode={operationalStorageRoutingMode}
+          className="contents"
+        >
+          <ProductionAppShell user={user || undefined}>
+            <RoleLensProvider>
+              <LiveTabPublisherProvider remoteMediaDeferred={isRemoteMediaDeferred()}>{children}</LiveTabPublisherProvider>
+            </RoleLensProvider>
+            {!mockMode && businessUser && <MaintenancePopup key={businessUser.id} />}
+          </ProductionAppShell>
+        </div>
+      )}
     </AuthIdentityProvider>
   )
 }
