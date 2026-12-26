@@ -174,15 +174,22 @@ export function V40Sidebar({
           const groupLabel = language === 'en' ? group.labelEn : group.labelVi
           return (
             <div key={group.id} className="rail-section">
-              <button
-                type="button"
+              <div
+                role="button"
+                tabIndex={0}
                 className="rail-caption"
                 aria-expanded={!isCollapsed}
                 onClick={() => toggleSection(group.id)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    toggleSection(group.id)
+                  }
+                }}
               >
                 <span>{groupLabel}</span>
                 <V40HtmlIcon name="down" />
-              </button>
+              </div>
               {!isCollapsed &&
                 visibleItems.map(item => {
                   const active = isHrefActive(item.href, pathname, tabParam)

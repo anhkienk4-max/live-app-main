@@ -434,8 +434,8 @@
   }
 }
 
-/* Responsive hardening for P01 at 768px and 390px */
-@media (max-width: 768px) {
+/* Responsive hardening matching HTML 760px mobile breakpoint (preserves 768px tablet desktop row) */
+@media (max-width: 760px) {
   .heading {
     flex-direction: column;
     align-items: flex-start;

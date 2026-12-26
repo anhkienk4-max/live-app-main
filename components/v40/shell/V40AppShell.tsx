@@ -74,19 +74,20 @@ export function V40AppShell({ children }: { children: React.ReactNode }) {
   }, [])
 
   return (
-    <div
-      data-testid="production-app-shell"
-      data-v40-shell="exact"
-      data-route-readiness="ready"
-      data-screen={screen}
-      data-density={density}
-    >
+    <>
       <V40Sidebar
         onToggleAccountPopover={() => setPopover(p => (p === 'account' ? '' : 'account'))}
         onNavigateCloseMobile={() => setMobileNavOpen(false)}
       />
 
-      <div className="shell">
+      <div
+        className="shell"
+        data-testid="production-app-shell"
+        data-v40-shell="exact"
+        data-route-readiness="ready"
+        data-screen={screen}
+        data-density={density}
+      >
         <V40Topbar
           popover={popover}
           onSetPopover={setPopover}
@@ -125,8 +126,9 @@ export function V40AppShell({ children }: { children: React.ReactNode }) {
 
       <V40CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
 
-      {isDemoMode && demoModalOpen && (
+      {isDemoMode && demoModalOpen ? (
         <dialog
+          id="dialog"
           open
           className="zpop z"
           aria-labelledby="v40-about-demo-title"
@@ -187,13 +189,13 @@ export function V40AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </dialog>
+      ) : (
+        <dialog id="dialog" aria-labelledby="dialog-title" />
       )}
 
-      {toasts.length > 0 && (
-        <div className="toast on" id="toast" role="status" aria-live="polite">
-          {toasts[toasts.length - 1]?.text}
-        </div>
-      )}
-    </div>
+      <div className={toasts.length > 0 ? 'toast on' : 'toast'} id="toast" role="status" aria-live="polite">
+        {toasts.length > 0 ? toasts[toasts.length - 1]?.text : null}
+      </div>
+    </>
   )
 }

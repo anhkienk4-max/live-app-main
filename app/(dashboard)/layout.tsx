@@ -123,21 +123,21 @@ export default async function DashboardLayout({
       identity={identity}
       businessUser={businessUser}
     >
-      <div
-        data-operational-storage-routing-mode={operationalStorageRoutingMode}
-        className="contents"
-      >
-        {v40DemoPreview ? (
-          <V40AppShell>{children}</V40AppShell>
-        ) : (
+      {v40DemoPreview ? (
+        <V40AppShell>{children}</V40AppShell>
+      ) : (
+        <div
+          data-operational-storage-routing-mode={operationalStorageRoutingMode}
+          className="contents"
+        >
           <ProductionAppShell user={user || undefined}>
             <RoleLensProvider>
               <LiveTabPublisherProvider remoteMediaDeferred={isRemoteMediaDeferred()}>{children}</LiveTabPublisherProvider>
             </RoleLensProvider>
             {!mockMode && businessUser && <MaintenancePopup key={businessUser.id} />}
           </ProductionAppShell>
-        )}
-      </div>
+        </div>
+      )}
     </AuthIdentityProvider>
   )
 }
