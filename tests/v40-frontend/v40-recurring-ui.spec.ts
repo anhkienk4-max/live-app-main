@@ -52,7 +52,7 @@ test.describe('V40 Recurring Shifts UI Parity (REC-UI)', () => {
     await form.locator('select').nth(2).selectOption('date')
     await form.locator('input[type="date"]').nth(0).fill('2027-07-01')
     await form.locator('input[type="date"]').nth(1).fill('2027-07-04')
-    await form.locator('select').nth(7).selectOption('atomic')
+    await form.locator('label:has-text("Chế độ giao dịch") select').selectOption('atomic')
 
     await page.locator('[data-testid="v40-repeat-preview-btn"]').click()
     await expect(preview).toBeVisible()
@@ -67,7 +67,7 @@ test.describe('V40 Recurring Shifts UI Parity (REC-UI)', () => {
 
     // Switch back to partial mode -> commits 2 valid and skips 2 duplicates, then verify persistence across reload (REC-027)
     await page.locator('[data-testid="v40-repeat-back-btn"]').click()
-    await form.locator('select').nth(7).selectOption('partial')
+    await form.locator('label:has-text("Chế độ giao dịch") select').selectOption('partial')
     await page.locator('[data-testid="v40-repeat-preview-btn"]').click()
     await expect(page.locator('[data-testid="v40-repeat-confirm-btn"]')).toContainText('Tạo 2 ca')
     await page.locator('[data-testid="v40-repeat-confirm-btn"]').click()
@@ -75,9 +75,13 @@ test.describe('V40 Recurring Shifts UI Parity (REC-UI)', () => {
     await expect(page.locator('#toast')).toContainText('đã tạo 2/4')
 
     await page.goto('/shifts', { waitUntil: 'networkidle' })
-    await expect(page.locator('#main')).toContainText('KAO · TikTok Shop')
+    await page.locator('#main button:has-text("Ngày")').click()
+    await expect(page.locator('#main')).toContainText('04/07/2027')
+    await expect(page.locator('#main')).toContainText('01/07/2027')
     await page.reload({ waitUntil: 'networkidle' })
-    await expect(page.locator('#main')).toContainText('KAO · TikTok Shop')
+    await page.locator('#main button:has-text("Ngày")').click()
+    await expect(page.locator('#main')).toContainText('04/07/2027')
+    await expect(page.locator('#main')).toContainText('01/07/2027')
 
     // REC-020: Cancel preview does not mutate
     await page.locator('#heading-actions button:has-text("Ca lặp")').click()

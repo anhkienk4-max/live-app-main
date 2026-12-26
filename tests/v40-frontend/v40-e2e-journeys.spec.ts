@@ -11,10 +11,11 @@ test.describe('V40 End-to-End Cross-Module Demo Journeys (E2E-01..E2E-12)', () =
     const shiftDialog = page.locator('dialog[open]')
     await expect(shiftDialog).toBeVisible()
     await shiftDialog.locator('input[type="text"]').first().fill('E2E-01 Test Livestream')
-    await shiftDialog.locator('button[type="submit"]').click()
+    await shiftDialog.locator('button[type="submit"][form="v40-shift-form"]').click()
     await expect(page.locator('#toast')).toContainText(/Tạo ca|thành công/i)
 
     await page.goto('/shifts', { waitUntil: 'networkidle' })
+    await page.locator('#main input[type="search"]').fill('E2E-01 Test Livestream')
     await expect(page.locator('#main')).toContainText('E2E-01 Test Livestream')
     await page.locator('#main button:has-text("E2E-01 Test Livestream"), #main tr:has-text("E2E-01 Test Livestream") button').first().click()
     await expect(page.locator('dialog[open]')).toBeVisible()
@@ -98,6 +99,7 @@ test.describe('V40 End-to-End Cross-Module Demo Journeys (E2E-01..E2E-12)', () =
     // E2E-11 & E2E-12: Filter navigation + reload persistence + E2E-10 Role Switch -> Reset Demo
     await page.goto('/shifts', { waitUntil: 'networkidle' })
     await page.reload({ waitUntil: 'networkidle' })
+    await page.locator('#main input[type="search"]').fill('E2E-01 Test Livestream')
     await expect(page.locator('#main')).toContainText('E2E-01 Test Livestream')
 
     await page.locator('[data-testid="v40-demo-badge"]').click()
@@ -108,6 +110,7 @@ test.describe('V40 End-to-End Cross-Module Demo Journeys (E2E-01..E2E-12)', () =
     await page.locator('[data-testid="v40-demo-badge"]').click()
     await page.locator('dialog[open] button:has-text("Đặt lại dữ liệu mẫu")').click()
     await page.goto('/shifts', { waitUntil: 'networkidle' })
+    await page.locator('#main input[type="search"]').fill('E2E-01 Test Livestream')
     await expect(page.locator('#main')).not.toContainText('E2E-01 Test Livestream')
 
     expect(errors).toEqual([])
