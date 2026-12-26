@@ -171,7 +171,7 @@ export function V40BrandsScreen() {
           <option value="inactive">inactive</option>
           <option value="archived">archived</option>
         </select>
-        <div className="segmented" role="group">
+        <div className="group" role="group">
           <button type="button" aria-pressed={viewMode === 'table'} onClick={() => setViewMode('table')}>{t('Bảng', 'Table')}</button>
           <button type="button" aria-pressed={viewMode === 'grid'} onClick={() => setViewMode('grid')}>{t('Lưới', 'Grid')}</button>
         </div>

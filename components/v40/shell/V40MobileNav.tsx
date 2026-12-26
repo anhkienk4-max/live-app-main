@@ -1,7 +1,6 @@
 'use client'
 
-import Link from 'next/link'
-import { usePathname, useSearchParams } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useV40Shell } from '@/lib/v40-frontend/data-sources/V40DataSourceProvider'
 import { V40HtmlIcon, type V40SvgName } from '@/lib/v40-frontend/icons'
 
@@ -14,6 +13,7 @@ interface MobileNavItem {
 }
 
 export function V40MobileNav({ onOpenMenuDrawer }: { onOpenMenuDrawer: () => void }) {
+  const router = useRouter()
   const pathname = usePathname() || '/'
   const searchParams = useSearchParams()
   const tab = searchParams.get('tab')
@@ -36,6 +36,22 @@ export function V40MobileNav({ onOpenMenuDrawer }: { onOpenMenuDrawer: () => voi
       { labelVi: 'Lịch', labelEn: 'Calendar', icon: 'calendar', href: '/calendar' },
       { labelVi: 'Điều phối', labelEn: 'Staffing', icon: 'users', href: '/staffing' },
       { labelVi: 'Đổi ca', labelEn: 'Swaps', icon: 'swap', href: '/swaps' },
+      { labelVi: 'Thêm', labelEn: 'More', icon: 'menu', action: 'more' },
+    ]
+  } else if (pathname.startsWith('/profile') || pathname.startsWith('/notifications') || pathname.startsWith('/settings')) {
+    items = [
+      { labelVi: 'Tổng quan', labelEn: 'Home', icon: 'home', href: '/' },
+      { labelVi: 'Ca trực', labelEn: 'Shifts', icon: 'users', href: '/shifts' },
+      { labelVi: 'Thông báo', labelEn: 'Alerts', icon: 'bell', href: '/notifications' },
+      { labelVi: 'Hồ sơ', labelEn: 'Profile', icon: 'person', href: '/profile' },
+      { labelVi: 'Thêm', labelEn: 'More', icon: 'menu', action: 'more' },
+    ]
+  } else if (pathname === '/') {
+    items = [
+      { labelVi: 'Tổng quan', labelEn: 'Home', icon: 'home', href: '/' },
+      { labelVi: 'Lịch', labelEn: 'Calendar', icon: 'calendar', href: '/calendar' },
+      { labelVi: 'Ca trực', labelEn: 'Shifts', icon: 'users', href: '/shifts' },
+      { labelVi: 'Thông báo', labelEn: 'Alerts', icon: 'bell', href: '/notifications' },
       { labelVi: 'Thêm', labelEn: 'More', icon: 'menu', action: 'more' },
     ]
   } else if (role === 'Member') {
@@ -81,10 +97,10 @@ export function V40MobileNav({ onOpenMenuDrawer }: { onOpenMenuDrawer: () => voi
           ? pathname === '/calendar' && href.endsWith(`tab=${tab}`)
           : pathname === href
         return (
-          <Link key={href + label} href={href} aria-current={active ? 'page' : undefined}>
+          <button key={href + label} type="button" onClick={() => router.push(href)} aria-current={active ? 'page' : undefined}>
             <V40HtmlIcon name={item.icon} />
             {label}
-          </Link>
+          </button>
         )
       })}
     </nav>

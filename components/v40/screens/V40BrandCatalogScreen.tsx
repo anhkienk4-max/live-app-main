@@ -194,7 +194,7 @@ export function V40BrandCatalogScreen() {
             <option key={k} value={k}>{t(v.vi, v.en)}</option>
           ))}
         </select>
-        <div className="segmented" role="group">
+        <div className="group" role="group">
           <button type="button" aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')}>{t('Danh mục', 'Table')}</button>
           <button type="button" aria-pressed={viewMode === 'grid'} onClick={() => setViewMode('grid')}>{t('Lưới', 'Grid')}</button>
         </div>

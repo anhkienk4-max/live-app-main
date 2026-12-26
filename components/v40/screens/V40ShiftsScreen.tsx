@@ -154,7 +154,7 @@ export function V40ShiftsScreen() {
               ))}
             </select>
           </div>
-          <div className="segmented" role="group" aria-label={t('Chế độ xem ca trực', 'Shifts view mode')}>
+          <div className="group" role="group" aria-label={t('Chế độ xem ca trực', 'Shifts view mode')}>
             <button type="button" aria-pressed={viewMode === 'table'} onClick={() => setViewMode('table')}>{t('Bảng', 'Table')}</button>
             <button type="button" aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')}>{t('Danh sách', 'List')}</button>
             <button type="button" aria-pressed={viewMode === 'cards'} onClick={() => setViewMode('cards')}>{t('Thẻ', 'Cards')}</button>

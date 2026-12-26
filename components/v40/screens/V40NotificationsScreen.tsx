@@ -132,7 +132,7 @@ export function V40NotificationsScreen() {
         </div>
       </div>
 
-      <div className="segmented" role="tablist" style={{ marginBottom: 12 }}>
+      <div className="group" role="tablist" style={{ marginBottom: 12 }}>
         <button type="button" role="tab" aria-selected={mode === 'mail'} onClick={() => setMode('mail')}>
           {t('Hộp thư', 'Inbox')} ({notices.length})
         </button>

@@ -187,7 +187,7 @@ export function V40Sidebar({
                   }
                 }}
               >
-                <span>{groupLabel}</span>
+                {groupLabel}
                 <V40HtmlIcon name="down" />
               </div>
               {!isCollapsed &&

@@ -206,7 +206,7 @@ export function V40ReportsScreen() {
 
       {/* Zone Switcher */}
       <div className="r29-top">
-        <div className="segmented" role="tablist">
+        <div className="group" role="tablist">
           {([
             ['main', 'Hồ sơ báo cáo', 'Reports'],
             ['queue', 'Hàng đợi xử lý', 'Action Queue'],
@@ -280,7 +280,7 @@ export function V40ReportsScreen() {
               ))}
             </select>
           </div>
-          <div className="segmented" role="group" aria-label={t('Kiểu hiển thị', 'View mode')}>
+          <div className="group" role="group" aria-label={t('Kiểu hiển thị', 'View mode')}>
             <button type="button" aria-pressed={viewMode === 'table'} onClick={() => setViewMode('table')}>{t('Bảng', 'Table')}</button>
             <button type="button" aria-pressed={viewMode === 'cards'} onClick={() => setViewMode('cards')}>{t('Thẻ', 'Cards')}</button>
             <button type="button" aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')}>{t('Danh sách', 'List')}</button>

@@ -35,7 +35,7 @@ export function V40RegistrationScreen() {
 
   return (
     <div className="stack" data-testid="v40-registration-screen">
-      <div className="segmented" role="tablist">
+      <div className="group" role="tablist">
         {canApprove && (
           <button type="button" role="tab" aria-selected={tab === 'queue'} onClick={() => setTab('queue')}>
             {t('Hàng đợi duyệt', 'Pending Queue')} ({pendingRegs.length})

@@ -422,7 +422,7 @@ export function V40CalendarScreen() {
 
               {importStep === 1 && (
                 <div className="stack">
-                  <div className="segmented" role="group">
+                  <div className="group" role="group">
                     <button type="button" aria-pressed={importSource === 'excel'} onClick={() => setImportSource('excel')}>
                       Import Excel
                     </button>
@@ -541,7 +541,7 @@ export function V40CalendarScreen() {
         <div className="stack section-space">
           <div className="toolbar">
             <div className="toolrow">
-              <div className="segmented" role="group">
+              <div className="group" role="group">
                 <button type="button" aria-pressed={historyMode === 'import'} onClick={() => setHistoryMode('import')}>
                   {t('Lịch sử import', 'Import batches')}
                 </button>
@@ -630,7 +630,7 @@ export function V40CalendarScreen() {
                 <span className="period">{periodTitle}</span>
               </div>
               <div className="row">
-                <div className="segmented" role="group" aria-label={t('Chế độ xem lịch', 'Calendar view')}>
+                <div className="group" role="group" aria-label={t('Chế độ xem lịch', 'Calendar view')}>
                   {(
                     [
                       ['month', t('Tháng', 'Month')],
@@ -693,7 +693,7 @@ export function V40CalendarScreen() {
               <div className="row">
                 {view === 'week' && (
                   <span className="calendar-group">
-                    <div className="segmented" role="group" aria-label={t('Hiển thị khung ca', 'Grouping')}>
+                    <div className="group" role="group" aria-label={t('Hiển thị khung ca', 'Grouping')}>
                       <button type="button" aria-pressed={grouped} onClick={() => setGrouped(true)}>
                         {t('Gộp ca', 'Group')}
                       </button>
@@ -705,7 +705,7 @@ export function V40CalendarScreen() {
                 )}
                 {['week', 'day'].includes(view) && (
                   <span className="density desktop-action">
-                    <div className="segmented" role="group" aria-label={t('Mật độ lịch', 'Calendar density')}>
+                    <div className="group" role="group" aria-label={t('Mật độ lịch', 'Calendar density')}>
                       <button type="button" aria-pressed={weekDensity === 'compact'} onClick={() => setWeekDensity('compact')}>
                         {t('Lịch gọn', 'Compact')}
                       </button>
@@ -748,7 +748,7 @@ export function V40CalendarScreen() {
 
           {activeTab === 'open' && (
             <div className="view-filter row wrap inline">
-              <div className="segmented" role="group">
+              <div className="group" role="group">
                 <button type="button" aria-pressed={openScope === 'all'} onClick={() => setOpenScope('all')}>{t('Tất cả', 'All')}</button>
                 <button type="button" aria-pressed={openScope === 'open'} onClick={() => setOpenScope('open')}>{t('Đang mở đăng ký', 'Registration open')}</button>
               </div>
@@ -757,7 +757,7 @@ export function V40CalendarScreen() {
 
           {activeTab === 'mine' && (
             <div className="view-filter row wrap inline">
-              <div className="segmented" role="group">
+              <div className="group" role="group">
                 <button type="button" aria-pressed={mineScope === 'all'} onClick={() => setMineScope('all')}>{t('Tất cả', 'All')}</button>
                 <button type="button" aria-pressed={mineScope === 'upcoming'} onClick={() => setMineScope('upcoming')}>{t('Sắp tới', 'Upcoming')}</button>
                 <button type="button" aria-pressed={mineScope === 'past'} onClick={() => setMineScope('past')}>{t('Đã qua', 'Past')}</button>

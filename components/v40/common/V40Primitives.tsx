@@ -8,7 +8,60 @@ import type {
   V40StaffMember,
 } from '@/lib/v40-frontend/contracts'
 import { useV40Shell, useV40Toast } from '@/lib/v40-frontend/data-sources/V40DataSourceProvider'
-import { V40HtmlIcon, V40HtmlLogo } from '@/lib/v40-frontend/icons'
+import { V40HtmlIcon, V40HtmlLogo, type V40SvgName } from '@/lib/v40-frontend/icons'
+
+export function V40MainFrame({
+  heading,
+  tabs = null,
+  contentAriaLabel,
+  contentTestId,
+  children,
+}: {
+  heading: React.ReactNode
+  tabs?: React.ReactNode
+  contentAriaLabel: string
+  contentTestId?: string
+  children: React.ReactNode
+}) {
+  return (
+    <>
+      <div className="heading">{heading}</div>
+      <div className="tabs" id="tabs" role="tablist" hidden={!tabs}>
+        {tabs}
+      </div>
+      <div id="content" role="region" aria-label={contentAriaLabel} data-testid={contentTestId}>
+        {children}
+      </div>
+    </>
+  )
+}
+
+export function V40XCard({
+  title,
+  icon,
+  right,
+  className = '',
+  children,
+}: {
+  title: React.ReactNode
+  icon?: V40SvgName
+  right?: React.ReactNode
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <section className={`panel x-card${className ? ` ${className}` : ''}`}>
+      <div className="x-head">
+        <h2>
+          {icon ? <V40HtmlIcon name={icon} /> : null}
+          {title}
+        </h2>
+        {right}
+      </div>
+      <div className="x-body">{children}</div>
+    </section>
+  )
+}
 import {
   formatDateVn,
   formatMinutesHm,

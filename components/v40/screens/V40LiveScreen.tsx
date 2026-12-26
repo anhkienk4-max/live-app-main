@@ -206,7 +206,7 @@ export function V40LiveScreen() {
             />
           </div>
           <div className="pair17">
-            <div className="segmented" role="group" aria-label={t('Kiểu hiển thị', 'View mode')}>
+            <div className="group" role="group" aria-label={t('Kiểu hiển thị', 'View mode')}>
               <button type="button" aria-pressed={viewMode === 'cards'} onClick={() => setViewMode('cards')}>{t('Thẻ', 'Cards')}</button>
               <button type="button" aria-pressed={viewMode === 'table'} onClick={() => setViewMode('table')}>{t('Bảng', 'Table')}</button>
               <button type="button" aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')}>{t('Danh sách', 'List')}</button>
@@ -241,7 +241,7 @@ export function V40LiveScreen() {
 
       <section className="pane17">
         <div className="modes19">
-          <div className="segmented" role="tablist">
+          <div className="group" role="tablist">
             {([
               ['all', 'Tất cả', 'All'],
               ['active', 'Đang vận hành', 'Active'],

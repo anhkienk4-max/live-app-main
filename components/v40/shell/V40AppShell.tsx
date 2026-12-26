@@ -10,6 +10,8 @@ import { V40MobileNav } from './V40MobileNav'
 import { V40Sidebar } from './V40Sidebar'
 import { V40Topbar } from './V40Topbar'
 
+const EXACT_MAIN_FRAME_SCREENS = new Set<string>(['home'])
+
 const ZACTIVE_SCREENS = new Set([
   'resources',
   'analytics',
@@ -69,8 +71,13 @@ export function V40AppShell({ children }: { children: React.ReactNode }) {
         setSearchOpen(true)
       }
     }
+    const handleOpenSearch = () => setSearchOpen(true)
     window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
+    window.addEventListener('v40:open-search', handleOpenSearch)
+    return () => {
+      window.removeEventListener('keydown', handleKey)
+      window.removeEventListener('v40:open-search', handleOpenSearch)
+    }
   }, [])
 
   return (
@@ -116,6 +123,8 @@ export function V40AppShell({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
             </section>
+          ) : EXACT_MAIN_FRAME_SCREENS.has(screen) ? (
+            children
           ) : (
             <div id="content">{children}</div>
           )}

@@ -4,11 +4,7 @@ import { V40HomeScreen } from '@/components/v40/screens/V40HomeScreen'
 
 export default function DashboardPage() {
   if (isV40DemoPreviewMode()) {
-    return (
-      <div data-testid="dashboard-page">
-        <V40HomeScreen />
-      </div>
-    )
+    return <V40HomeScreen />
   }
   return <div data-testid="dashboard-page"><V40DashboardPage /></div>
 }
