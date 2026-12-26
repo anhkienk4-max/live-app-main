@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
-import type { V40Shift, V40ShiftStatus } from '@/lib/v40-frontend/contracts'
+import type { V40Shift } from '@/lib/v40-frontend/contracts'
 import { useV40Query, useV40Shell, useV40Toast } from '@/lib/v40-frontend/data-sources/V40DataSourceProvider'
 import {
   addV40Days,
@@ -29,8 +29,6 @@ import {
   formatVnd,
   isShiftMissingStaff,
   layoutV40WeekUnits,
-  V40_STATUS_LABELS_EN,
-  V40_STATUS_LABELS_VI,
   type V40DayEntry,
 } from '@/lib/v40-frontend/view-models/shiftViewModels'
 
@@ -54,7 +52,51 @@ const QUICK_NAVS: Array<{ labelVi: string; labelEn: string; icon: V40SvgName; hr
   { labelVi: 'Điều phối ca', labelEn: 'Staffing', icon: 'users', href: '/staffing' },
 ]
 
-const STATUS_LEGEND_ORDER: V40ShiftStatus[] = ['done', 'live', 'planned', 'paused', 'preparing', 'cancelled']
+type HtmlTimelineState = 'planned' | 'preparing' | 'live' | 'paused' | 'done' | 'waiting' | 'missed' | 'cancelled'
+
+const TIMELINE_LEGEND_ORDER: HtmlTimelineState[] = [
+  'planned',
+  'preparing',
+  'live',
+  'paused',
+  'done',
+  'waiting',
+  'missed',
+  'cancelled',
+]
+
+const TIMELINE_LIVE_NAMES_VI: Record<HtmlTimelineState, string> = {
+  planned: 'Đã lên lịch',
+  preparing: 'Sắp bắt đầu',
+  live: 'Đang live',
+  paused: 'Gián đoạn',
+  done: 'Hoàn thành',
+  waiting: 'Đến giờ · Chưa bắt đầu',
+  missed: 'Quá giờ · Chưa xác nhận',
+  cancelled: 'Đã hủy',
+}
+
+const TIMELINE_LIVE_NAMES_EN: Record<HtmlTimelineState, string> = {
+  planned: 'Scheduled',
+  preparing: 'Starting soon',
+  live: 'Live now',
+  paused: 'Paused',
+  done: 'Completed',
+  waiting: 'Due · Not started',
+  missed: 'Overdue · Unconfirmed',
+  cancelled: 'Cancelled',
+}
+
+function resolveTimelineLiveState(s: V40Shift, asOfMinutes: number): HtmlTimelineState {
+  if (s.status === 'cancelled') return 'cancelled'
+  if (s.status === 'done') return 'done'
+  if (s.status === 'paused' || (s.id === 'CA-20261219-07' && asOfMinutes >= 906)) return 'paused'
+  if (s.status === 'live') return 'live'
+  if (s.date < V40_DEMO_DAY || (s.date === V40_DEMO_DAY && s.endMinute <= asOfMinutes)) return 'missed'
+  if (s.date === V40_DEMO_DAY && s.startMinute <= asOfMinutes) return 'waiting'
+  if (s.date === V40_DEMO_DAY && s.startMinute > asOfMinutes && s.startMinute <= asOfMinutes + 120) return 'preparing'
+  return 'planned'
+}
 
 function computeReadinessPct(s: V40Shift): number {
   if (s.status === 'cancelled') return 0
@@ -312,7 +354,11 @@ export function V40HomeScreen() {
         label: t('Sắp bắt đầu', 'Upcoming'),
         icon: 'clock',
         tone: 'blue',
-        pred: s => s.status === 'planned' && (s.date > V40_DEMO_DAY || (s.date === V40_DEMO_DAY && s.startMinute > asOfMinutes)),
+        pred: s =>
+          (s.status === 'planned' || s.status === 'preparing') &&
+          s.date === V40_DEMO_DAY &&
+          s.startMinute > asOfMinutes &&
+          s.startMinute <= asOfMinutes + 120,
         staticSub: t('Theo ngưỡng', 'Upcoming window'),
         spark: false,
       },
@@ -442,7 +488,7 @@ export function V40HomeScreen() {
     }
 
     return [...groups.entries()]
-      .sort((a, b) => Number(a[1].length === 0) - Number(b[1].length) || a[0].localeCompare(b[0], 'vi'))
+      .sort((a, b) => Number(a[1].length === 0) - Number(b[1].length === 0) || a[0].localeCompare(b[0], 'vi'))
       .map(([name, entries]) => {
         const packed = layoutV40WeekUnits(entries, false)
         const roleMap = new Map<string, string>()
@@ -480,9 +526,9 @@ export function V40HomeScreen() {
   }, [asOfMinutes, canManage, dayEntries, rooms, staffList, t, timelineAxis])
 
   const presentStatusesInDay = React.useMemo(() => {
-    const set = new Set(periodShifts.map(s => s.status))
-    return STATUS_LEGEND_ORDER.filter(st => set.has(st) || ['planned', 'preparing', 'live', 'paused', 'done'].includes(st))
-  }, [periodShifts])
+    const set = new Set(dayEntries.map(e => resolveTimelineLiveState(e.shift, asOfMinutes)))
+    return TIMELINE_LEGEND_ORDER.filter(st => set.has(st))
+  }, [asOfMinutes, dayEntries])
 
   const roleScopeLabel =
     role === 'Admin'
@@ -501,7 +547,7 @@ export function V40HomeScreen() {
             : timelineAxis === 'studio'
               ? 'Studio'
               : t('Nền tảng', 'Platform')
-      const statusLabels = language === 'en' ? V40_STATUS_LABELS_EN : V40_STATUS_LABELS_VI
+      const legendLabels = language === 'en' ? TIMELINE_LIVE_NAMES_EN : TIMELINE_LIVE_NAMES_VI
 
       return (
         <div className="x-split">
@@ -543,7 +589,7 @@ export function V40HomeScreen() {
                     {presentStatusesInDay.map(st => (
                       <span key={st}>
                         <i className={`sd-color-${st}`} />
-                        {statusLabels[st]}
+                        {legendLabels[st]}
                       </span>
                     ))}
                     <span>
@@ -584,18 +630,19 @@ export function V40HomeScreen() {
                         <div className="sd8-tl-track" style={{ height: Math.max(42, row.maxLanes * 38 + 6) }}>
                           {row.items.map(item => {
                             const s = item.shift
+                            const tlState = resolveTimelineLiveState(s, asOfMinutes)
                             const timeStr = `${formatMinutesHm(item.start)}–${formatMinutesHm(item.end)}`
                             const gap = isShiftMissingStaff(s)
                             const detail =
                               (timelineAxis === 'brand' ? s.platformName : s.brandName) +
                               (item.roleLabel ? ` · ${item.roleLabel}` : '') +
                               (gap ? ` · ${t('Thiếu người', 'Needs staff')}` : '')
-                            const title = `${s.title} · ${timeStr} · ${detail} · ${statusLabels[s.status]}`
+                            const title = `${s.title} · ${timeStr} · ${detail} · ${legendLabels[tlState]}`
                             return (
                               <button
                                 key={`${row.name}-${item.key}`}
                                 type="button"
-                                className={`sd8-tl-event sd8-tone-${s.status}${gap ? ' sd8-event-gap' : ''}`}
+                                className={`sd8-tl-event sd8-tone-${tlState}${gap ? ' sd8-event-gap' : ''}`}
                                 style={{
                                   left: `${item.start / 14.4}%`,
                                   width: `${(item.end - item.start) / 14.4}%`,
