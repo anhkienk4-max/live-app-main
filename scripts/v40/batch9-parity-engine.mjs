@@ -85,7 +85,7 @@ export const STYLE_PROPS = [
   'zIndex',
 ]
 
-export function compareDomTrees(htmlNode, reactNode, maxDiffs = 80) {
+export function compareDomTrees(htmlNode, reactNode, { maxDiffs = 250, rootLabel = 'body' } = {}) {
   const diffs = []
   let firstDivergentAncestor = null
 
@@ -136,7 +136,7 @@ export function compareDomTrees(htmlNode, reactNode, maxDiffs = 80) {
     const hCls = new Set((h.className || '').split(/\s+/).filter(Boolean))
     const rCls = new Set((r.className || '').split(/\s+/).filter(Boolean))
     const missingClasses = [...hCls].filter(c => !rCls.has(c))
-    if (missingClasses.length > 0 && pathStr.split('>').length <= 6) {
+    if (missingClasses.length > 0) {
       const item = {
         path: pathStr,
         type: 'MISSING_CLASSES',
@@ -148,9 +148,8 @@ export function compareDomTrees(htmlNode, reactNode, maxDiffs = 80) {
       diffs.push(item)
     }
 
-    // Check visible text difference on leaf/control nodes (buttons, links, headings, labels, badges)
     if (
-      (h.tag === 'h1' || h.tag === 'h2' || h.tag === 'button' || h.tag === 'a') &&
+      (h.tag === 'h1' || h.tag === 'h2' || h.tag === 'h3' || h.tag === 'button' || h.tag === 'a' || h.tag === 'th' || h.tag === 'label') &&
       h.ownText &&
       h.ownText !== r.ownText
     ) {
@@ -163,16 +162,25 @@ export function compareDomTrees(htmlNode, reactNode, maxDiffs = 80) {
       })
     }
 
+    if (h.tag === 'svg' && h.svgViewBox && h.svgViewBox !== r.svgViewBox) {
+      diffs.push({
+        path: pathStr,
+        type: 'SVG_VIEWBOX_MISMATCH',
+        expected: h.svgViewBox,
+        actual: r.svgViewBox || '',
+      })
+    }
+
     const hKids = stripTechChildren(h)
     const rKids = stripTechChildren(r)
-    if (hKids.length !== rKids.length && pathStr.split('>').length <= 5) {
+    if (hKids.length !== rKids.length) {
       const item = {
         path: pathStr,
         type: 'CHILD_COUNT_MISMATCH',
         expectedCount: hKids.length,
         actualCount: rKids.length,
-        htmlChildTags: hKids.map(k => `${k.tag}${k.id ? '#' + k.id : ''}${k.className ? '.' + k.className.split(/\s+/)[0] : ''}`),
-        reactChildTags: rKids.map(k => `${k.tag}${k.id ? '#' + k.id : ''}${k.className ? '.' + k.className.split(/\s+/)[0] : ''}`),
+        htmlChildTags: hKids.slice(0, 12).map(k => `${k.tag}${k.id ? '#' + k.id : ''}${k.className ? '.' + k.className.split(/\s+/)[0] : ''}`),
+        reactChildTags: rKids.slice(0, 12).map(k => `${k.tag}${k.id ? '#' + k.id : ''}${k.className ? '.' + k.className.split(/\s+/)[0] : ''}`),
       }
       if (!firstDivergentAncestor) firstDivergentAncestor = item
       diffs.push(item)
@@ -186,8 +194,48 @@ export function compareDomTrees(htmlNode, reactNode, maxDiffs = 80) {
     }
   }
 
-  walk(htmlNode, reactNode, 'body')
+  walk(htmlNode, reactNode, rootLabel)
   return { firstDivergentAncestor, diffCount: diffs.length, diffs }
+}
+
+function findDomNode(root, predicate) {
+  if (!root || root.isTechnicalNextNode) return null
+  if (predicate(root)) return root
+  for (const child of root.children || []) {
+    const hit = findDomNode(child, predicate)
+    if (hit) return hit
+  }
+  return null
+}
+
+export function compareSemanticSubtrees(htmlBodyDom, reactBodyDom) {
+  const landmarks = [
+    { key: 'rail', pred: n => n.id === 'rail' || String(n.className || '').split(/\s+/).includes('rail') },
+    { key: 'shell', pred: n => String(n.className || '').split(/\s+/).includes('shell') },
+    { key: 'top', pred: n => n.id === 'top' || String(n.className || '').split(/\s+/).includes('top') },
+    { key: 'main', pred: n => n.id === 'main' || n.tag === 'main' },
+    { key: 'tabs', pred: n => n.id === 'tabs' },
+    { key: 'content', pred: n => n.id === 'content' },
+    { key: 'mobileNav', pred: n => n.id === 'mobileNav' || String(n.className || '').split(/\s+/).includes('mobile-nav') },
+    { key: 'toast', pred: n => n.id === 'toast' || String(n.className || '').split(/\s+/).includes('toast') },
+  ]
+  const regions = {}
+  let totalDiffs = 0
+  for (const lm of landmarks) {
+    const hSub = findDomNode(htmlBodyDom, lm.pred)
+    const rSub = findDomNode(reactBodyDom, lm.pred)
+    if (!hSub && !rSub) continue
+    const cmp = compareDomTrees(hSub, rSub, { maxDiffs: 120, rootLabel: lm.key })
+    regions[lm.key] = {
+      htmlPresent: Boolean(hSub),
+      reactPresent: Boolean(rSub),
+      diffCount: cmp.diffCount,
+      firstDivergentNode: cmp.firstDivergentAncestor,
+      diffs: cmp.diffs.slice(0, 30),
+    }
+    totalDiffs += cmp.diffCount
+  }
+  return { totalDiffs, regions }
 }
 
 export async function comparePngFilesStrict(htmlPngPath, reactPngPath, diffOutPath = null) {
@@ -274,13 +322,22 @@ export async function comparePngFilesStrict(htmlPngPath, reactPngPath, diffOutPa
   }
 }
 
-export function evaluateScenarioVerdict({ pixelComparison, domDiff, styleDiffs, targetValid = true, baselineStable = true }) {
+export function evaluateScenarioVerdict({
+  pixelComparison,
+  domDiff,
+  semanticSubtreeDiffs = null,
+  styleDiffs,
+  targetValid = true,
+  baselineStable = true,
+  domTruncated = false,
+}) {
   if (!baselineStable) return { status: 'UNSTABLE_BASELINE', exitOk: false }
   if (!targetValid) return { status: 'BLOCKED', exitOk: false }
   if (!pixelComparison || pixelComparison.status === 'BLOCKED') return { status: 'BLOCKED', exitOk: false }
   if (pixelComparison.status === 'GEOMETRY_MISMATCH') return { status: 'GEOMETRY_MISMATCH', exitOk: false }
+  if (domTruncated) return { status: 'REVIEW', exitOk: false }
 
-  const hasDomDiff = (domDiff?.diffCount || 0) > 0
+  const hasDomDiff = (domDiff?.diffCount || 0) > 0 || (semanticSubtreeDiffs?.totalDiffs || 0) > 0
   const hasStyleDiff = (styleDiffs?.length || 0) > 0
   if (pixelComparison.diffPixels === 0 && !hasDomDiff && !hasStyleDiff) {
     return { status: 'PASS_1_TO_1', exitOk: true }
@@ -303,7 +360,7 @@ function freezeUiScript() {
   }
 }
 
-async function stabilizeAndCaptureDomAndCss(page, maxDepth = 6) {
+async function stabilizeAndCaptureDomAndCss(page, maxDepth = 40, maxNodes = 25000) {
   await page.evaluate(async () => {
     if (document.fonts && document.fonts.ready) await document.fonts.ready
     const imgs = [...document.images]
@@ -313,8 +370,8 @@ async function stabilizeAndCaptureDomAndCss(page, maxDepth = 6) {
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
   })
 
-  // Capture DOM tree + styleSheets + computed styles
-  const snap = await page.evaluate(({ depthLimit, probeNodes, styleProps }) => {
+  // Capture DOM tree (full depth up to maxDepth / maxNodes) + styleSheets + computed styles
+  const snap = await page.evaluate(({ depthLimit, nodeLimit, probeNodes, styleProps }) => {
     const isTechnical = el => {
       if (!el || el.nodeType !== 1) return false
       const tag = el.tagName.toLowerCase()
@@ -324,7 +381,14 @@ async function stabilizeAndCaptureDomAndCss(page, maxDepth = 6) {
       return false
     }
 
+    let visited = 0
+    let truncated = false
     const walkDom = (el, depth) => {
+      visited++
+      if (visited > nodeLimit) {
+        truncated = true
+        return null
+      }
       const tag = el.tagName.toLowerCase()
       const rect = el.getBoundingClientRect()
       let ownText = ''
@@ -336,6 +400,17 @@ async function stabilizeAndCaptureDomAndCss(page, maxDepth = 6) {
       for (const attr of el.attributes) {
         if (attr.name.startsWith('data-') || attr.name === 'role' || attr.name.startsWith('aria-') || attr.name === 'form' || attr.name === 'type') {
           dataAttrs[attr.name] = attr.value
+        }
+      }
+      let children = []
+      if (el.children.length > 0) {
+        if (depth >= depthLimit) {
+          truncated = true
+        } else {
+          for (const c of el.children) {
+            const childNode = walkDom(c, depth + 1)
+            if (childNode) children.push(childNode)
+          }
         }
       }
       const node = {
@@ -354,7 +429,7 @@ async function stabilizeAndCaptureDomAndCss(page, maxDepth = 6) {
         clientWidth: el.clientWidth,
         scrollWidth: el.scrollWidth,
         childCount: el.children.length,
-        children: depth < depthLimit ? [...el.children].map(c => walkDom(c, depth + 1)) : [],
+        children,
       }
       if (tag === 'svg') {
         node.svgViewBox = el.getAttribute('viewBox') || ''
@@ -415,10 +490,12 @@ async function stabilizeAndCaptureDomAndCss(page, maxDepth = 6) {
       overflowPx,
       headingText: h1 ? h1.textContent.replace(/\s+/g, ' ').trim() : '',
       bodyDom: walkDom(document.body, 0),
+      totalNodesVisited: visited,
+      domTruncated: truncated,
       computedNodes: styles,
       stylesheets,
     }
-  }, { depthLimit: maxDepth, probeNodes: STYLE_PROBE_NODES, styleProps: STYLE_PROPS })
+  }, { depthLimit: maxDepth, nodeLimit: maxNodes, probeNodes: STYLE_PROBE_NODES, styleProps: STYLE_PROPS })
 
   // CDP Cascade & Platform Fonts on html, body, rail, top, h1, primaryBtn
   const cdp = await page.context().newCDPSession(page)
@@ -540,6 +617,11 @@ async function navigateReactModule(page, baseUrl, mod) {
   return { consoleErrors, pageErrors }
 }
 
+function sha256File(filePath) {
+  if (!filePath || !fs.existsSync(filePath)) return null
+  return createHash('sha256').update(fs.readFileSync(filePath)).digest('hex')
+}
+
 export async function runParityComparison({
   screens = ['01-dashboard'],
   viewports = [
@@ -553,6 +635,9 @@ export async function runParityComparison({
   fullPage = false,
 } = {}) {
   const { htmlPath, sha256 } = resolveHtmlPath()
+  if (sha256 !== EXPECTED_HTML_SHA256) {
+    throw new Error(`HTML_SHA256_MISMATCH: expected ${EXPECTED_HTML_SHA256}, got ${sha256}`)
+  }
   const htmlUrl = pathToFileURL(htmlPath).href
   const reactUrl = process.env.V40_REACT_URL || 'http://127.0.0.1:3142'
   const modList = ALL_MODULES.filter(m => screens.includes(m.id))
@@ -563,36 +648,14 @@ export async function runParityComparison({
   let cssCascadeCheckpoint = null
 
   try {
-    // 1) HTML baseline double-capture stability check
-    let baselineStable = true
-    let stabilityDiffPixels = 0
-    if (checkBaselineStability && modList.length > 0) {
-      const stabDir = path.join(outDir, '_stability')
-      fs.mkdirSync(stabDir, { recursive: true })
-      const p1 = path.join(stabDir, 'html-run1.png')
-      const p2 = path.join(stabDir, 'html-run2.png')
-      for (const targetFile of [p1, p2]) {
-        const { context, page } = await openIsolatedPage(browser, viewports[0])
-        try {
-          await navigateHtmlModule(page, htmlUrl, modList[0], viewports[0])
-          await stabilizeAndCaptureDomAndCss(page, 3)
-          await page.screenshot({ path: targetFile, fullPage })
-        } finally {
-          await context.close()
-        }
-      }
-      const stabCmp = await comparePngFilesStrict(p1, p2, path.join(stabDir, 'stability-diff.png'))
-      stabilityDiffPixels = stabCmp.diffPixels ?? -1
-      baselineStable = stabilityDiffPixels === 0
-    }
-
-    // 2) Compare each screen x viewport
+    // Compare each screen x viewport with independent per-scenario HTML self-stability check
     for (const mod of modList) {
       for (const vp of viewports) {
         const caseId = `${mod.id}-${vp.name}`
         const caseDir = path.join(outDir, caseId)
         fs.mkdirSync(caseDir, { recursive: true })
         const htmlPng = path.join(caseDir, 'html.png')
+        const htmlRun2Png = path.join(caseDir, 'html-stability-run2.png')
         const reactPng = path.join(caseDir, 'react.png')
         const diffPng = path.join(caseDir, 'diff.png')
 
@@ -603,16 +666,32 @@ export async function runParityComparison({
         const hCtx = await openIsolatedPage(browser, vp)
         try {
           await navigateHtmlModule(hCtx.page, htmlUrl, mod, vp)
-          htmlSnap = await stabilizeAndCaptureDomAndCss(hCtx.page, 6)
+          htmlSnap = await stabilizeAndCaptureDomAndCss(hCtx.page, 40, 25000)
           await hCtx.page.screenshot({ path: htmlPng, fullPage })
         } finally {
           await hCtx.context.close()
         }
 
+        let baselineStable = true
+        let stabilityDiffPixels = 0
+        if (checkBaselineStability) {
+          const hCtx2 = await openIsolatedPage(browser, vp)
+          try {
+            await navigateHtmlModule(hCtx2.page, htmlUrl, mod, vp)
+            await stabilizeAndCaptureDomAndCss(hCtx2.page, 10, 5000)
+            await hCtx2.page.screenshot({ path: htmlRun2Png, fullPage })
+          } finally {
+            await hCtx2.context.close()
+          }
+          const stabCmp = await comparePngFilesStrict(htmlPng, htmlRun2Png)
+          stabilityDiffPixels = stabCmp.diffPixels ?? -1
+          baselineStable = stabilityDiffPixels === 0
+        }
+
         const rCtx = await openIsolatedPage(browser, vp)
         try {
           runtimeErr = await navigateReactModule(rCtx.page, reactUrl, mod)
-          reactSnap = await stabilizeAndCaptureDomAndCss(rCtx.page, 6)
+          reactSnap = await stabilizeAndCaptureDomAndCss(rCtx.page, 40, 25000)
           await rCtx.page.screenshot({ path: reactPng, fullPage })
         } finally {
           await rCtx.context.close()
@@ -621,13 +700,17 @@ export async function runParityComparison({
         const validTarget = !reactSnap.url.includes('/login') && !reactSnap.headingText.includes('403') && runtimeErr.pageErrors.length === 0
         const pixelCmp = await comparePngFilesStrict(htmlPng, reactPng, diffPng)
         const domDiff = compareDomTrees(htmlSnap.bodyDom, reactSnap.bodyDom)
+        const semanticSubtreeDiffs = compareSemanticSubtrees(htmlSnap.bodyDom, reactSnap.bodyDom)
         const styleDiffs = compareComputedNodes(htmlSnap.computedNodes, reactSnap.computedNodes)
+        const domTruncated = Boolean(htmlSnap.domTruncated || reactSnap.domTruncated)
         const verdict = evaluateScenarioVerdict({
           pixelComparison: pixelCmp,
           domDiff,
+          semanticSubtreeDiffs,
           styleDiffs,
           targetValid: validTarget,
           baselineStable,
+          domTruncated,
         })
 
         fs.writeFileSync(path.join(caseDir, 'html-dom.json'), JSON.stringify(htmlSnap.bodyDom, null, 2))
@@ -641,7 +724,11 @@ export async function runParityComparison({
               reactHeading: reactSnap.headingText,
               htmlOverflowPx: htmlSnap.overflowPx,
               reactOverflowPx: reactSnap.overflowPx,
+              htmlTotalNodes: htmlSnap.totalNodesVisited,
+              reactTotalNodes: reactSnap.totalNodesVisited,
+              domTruncated,
               domDiff,
+              semanticSubtreeDiffs,
               styleDiffs,
               htmlCascade: htmlSnap.cdpCascade,
               reactCascade: reactSnap.cdpCascade,
@@ -663,9 +750,18 @@ export async function runParityComparison({
           baselineStable,
           stabilityDiffPixels,
           validTarget,
+          domTruncated,
+          htmlTotalNodes: htmlSnap.totalNodesVisited,
+          reactTotalNodes: reactSnap.totalNodesVisited,
           status: verdict.status,
           pixelComparison: pixelCmp,
+          imageHashes: {
+            htmlPngSha256: sha256File(htmlPng),
+            reactPngSha256: sha256File(reactPng),
+            diffPngSha256: sha256File(diffPng),
+          },
           domDiffCount: domDiff.diffCount,
+          semanticSubtreeDiffCount: semanticSubtreeDiffs.totalDiffs,
           firstDivergentAncestor: domDiff.firstDivergentAncestor,
           styleDiffCount: styleDiffs.length,
           htmlOverflowPx: htmlSnap.overflowPx,

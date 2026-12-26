@@ -7,6 +7,7 @@ import { createRequire } from 'node:module'
 import {
   compareDomTrees,
   comparePngFilesStrict,
+  compareSemanticSubtrees,
   evaluateScenarioVerdict,
 } from '../../scripts/v40/batch9-parity-engine.mjs'
 
@@ -106,7 +107,48 @@ test('NEG-02 & NEG-03 & NEG-04: parity engine detects 1px shift, dimension misma
     const missing = await comparePngFilesStrict(imgA, missingImg)
     assert.equal(missing.status, 'BLOCKED')
     assert.equal(evaluateScenarioVerdict({ pixelComparison: missing, domDiff: { diffCount: 0 }, styleDiffs: [] }).status, 'BLOCKED')
+    assert.equal(
+      evaluateScenarioVerdict({ pixelComparison: exact, domDiff: { diffCount: 0 }, styleDiffs: [], domTruncated: true }).status,
+      'REVIEW',
+      'truncated DOM cannot pass 1:1',
+    )
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true })
   }
+})
+
+test('NEG-05: compares deep DOM beyond depth 6 and semantic subtrees through outer wrapper mismatches', () => {
+  const deepLeafA = { tag: 'button', id: '', className: 'btn primary', ownText: 'Tạo ca mới', children: [] }
+  const deepLeafB = { tag: 'button', id: '', className: 'btn', ownText: 'Tạo ca cũ', children: [] }
+  const makeNested = (depth, leaf) =>
+    depth === 0 ? leaf : { tag: 'div', id: '', className: `layer-${depth}`, ownText: '', children: [makeNested(depth - 1, leaf)] }
+
+  const htmlBody = {
+    tag: 'body',
+    id: '',
+    className: '',
+    ownText: '',
+    children: [
+      { tag: 'main', id: 'main', className: '', ownText: '', children: [makeNested(8, deepLeafA)] },
+    ],
+  }
+  const wrappedReactBody = {
+    tag: 'body',
+    id: '',
+    className: '',
+    ownText: '',
+    children: [
+      {
+        tag: 'div',
+        id: '',
+        className: 'extra-wrapper',
+        ownText: '',
+        children: [{ tag: 'main', id: 'main', className: '', ownText: '', children: [makeNested(8, deepLeafB)] }],
+      },
+    ],
+  }
+
+  const sem = compareSemanticSubtrees(htmlBody, wrappedReactBody)
+  assert.ok(sem.regions.main, 'must locate #main inside wrapper')
+  assert.ok(sem.totalDiffs >= 2, 'must catch deep MISSING_CLASSES and TEXT_MISMATCH beyond depth 6')
 })
