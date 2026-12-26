@@ -35,9 +35,9 @@ import {
   V40BrandMark,
   V40Dialog,
   V40Empty,
+  V40MainFrame,
   V40Notice,
   V40Pager,
-  V40PlatformBadge,
   V40ShiftDetailModal,
   V40StatusBadge,
 } from '../common/V40Primitives'
@@ -142,6 +142,11 @@ export function V40StaffingScreen() {
   const [onlyGap, setOnlyGap] = React.useState(false)
   const [loadFilter, setLoadFilter] = React.useState<'' | 'high' | 'low'>('')
   const [density, setDensity] = React.useState<DensityMode>('normal')
+  const [viewMode, setViewMode] = React.useState<'table' | 'cards'>('table')
+  const [scopeMode, setScopeMode] = React.useState<'fromToday' | 'history' | 'all'>('fromToday')
+  const [selectedShiftId, setSelectedShiftId] = React.useState<string | null>(null)
+  const [selectedIds, setSelectedIds] = React.useState<string[]>([])
+  const [showFilters, setShowFilters] = React.useState(false)
   const [selectedStaffId, setSelectedStaffId] = React.useState<string>('')
   const [search, setSearch] = React.useState('')
   const [page, setPage] = React.useState(1)
@@ -225,13 +230,45 @@ export function V40StaffingScreen() {
     [selectedStaffId, staffPool],
   )
 
-  const visibleShifts = React.useMemo(() => {
+  const scopedScopeShifts = React.useMemo(() => {
     return allShifts
       .filter(s => !s.archived && s.status !== 'cancelled')
+      .filter(s => {
+        if (scopeMode === 'fromToday') return s.date >= V40_DEMO_DAY
+        if (scopeMode === 'history') return s.date < V40_DEMO_DAY
+        return true
+      })
+  }, [allShifts, scopeMode])
+
+  const visibleShifts = React.useMemo(() => {
+    return scopedScopeShifts
       .filter(s => !onlyGap || isShiftMissingStaff(s))
       .filter(s => !roleFilter || buildShiftSlotUnits(s).some(u => u.roleKey === roleFilter))
       .sort((a, b) => a.date.localeCompare(b.date) || a.startMinute - b.startMinute)
-  }, [allShifts, onlyGap, roleFilter])
+  }, [onlyGap, roleFilter, scopedScopeShifts])
+
+  const staffingMetrics = React.useMemo(() => {
+    let shortShifts = 0
+    let missingSlots = 0
+    let fullShifts = 0
+    for (const s of scopedScopeShifts) {
+      const gap = Math.max(0, s.req.host - s.assigned.host.length) +
+        Math.max(0, s.req.assist - s.assigned.assist.length) +
+        Math.max(0, s.req.tech - s.assigned.tech.length)
+      if (gap > 0) {
+        shortShifts += 1
+        missingSlots += gap
+      } else {
+        fullShifts += 1
+      }
+    }
+    return {
+      total: scopedScopeShifts.length,
+      shortShifts,
+      missingSlots,
+      fullShifts,
+    }
+  }, [scopedScopeShifts])
 
   const daySlotUnits = React.useMemo(() => {
     const units = visibleShifts
@@ -487,6 +524,9 @@ export function V40StaffingScreen() {
   const totalPages = Math.max(1, Math.ceil(visibleShifts.length / pageSize))
   const safePage = Math.min(page, totalPages)
   const pagedShifts = visibleShifts.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const inspectorShift = pagedShifts.find(s => s.id === selectedShiftId) ?? pagedShifts[0] ?? null
+  const inspectorUnits = inspectorShift ? buildShiftSlotUnits(inspectorShift) : []
+  const inspectorFirstGap = inspectorUnits.find(u => u.assignedNames.length < u.required) ?? inspectorUnits[0] ?? null
 
   const navItems: Array<{ key: StaffingTab; vi: string; en: string; icon?: V40SvgName; managerOnly?: boolean }> = [
     { key: 'list', vi: 'Danh sách', en: 'List' },
@@ -516,196 +556,459 @@ export function V40StaffingScreen() {
     showToast(t('Đã xuất bảng điều phối nhân sự.', 'Exported staffing workbook.'), 'success')
   }
 
-  return (
-    <div className="ops12 root16" data-testid="v40-staffing-screen">
-      <div className="heading">
-        <div>
-          <h1>{t('Điều phối ca', 'Shift Staffing')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{formatDateVn(day)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
-          </p>
-        </div>
-        <div className="row wrap inline" id="heading-actions">
-          <button type="button" className="btn" onClick={() => router.push('/staffing?tab=registration')}>
-            <V40HtmlIcon name="check" /> {t('Duyệt đăng ký', 'Registration Queue')}
-          </button>
-          <button type="button" className="btn" onClick={exportRosterXlsx}>
-            <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export XLSX')}
-          </button>
-          <button type="button" className="btn primary" onClick={() => router.push('/calendar')}>
-            <V40HtmlIcon name="calendar" /> {t('Mở lịch ca', 'Open Calendar')}
-          </button>
-        </div>
-      </div>
+  const exportCurrentPageCsv = () => {
+    const header = ['Mã ca', 'Ngày', 'Giờ', 'Thương hiệu', 'Nền tảng', 'Studio', 'Host', 'Hỗ trợ', 'Kỹ thuật']
+    const rows = pagedShifts.map(s => [
+      s.code,
+      s.date,
+      formatTimeRangeVn(s.startMinute, s.endMinute),
+      s.brandName,
+      s.platformName,
+      s.studio || '',
+      `${s.assigned.host.length}/${s.req.host}`,
+      `${s.assigned.assist.length}/${s.req.assist}`,
+      `${s.assigned.tech.length}/${s.req.tech}`,
+    ])
+    const csv = [header, ...rows].map(r => r.map(v => `"${String(v).replaceAll('"', '""')}"`).join(',')).join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `ADA_OPS_DieuPhoi_Trang${safePage}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+    showToast(t('Đã xuất CSV trang hiện tại.', 'Exported current page CSV.'), 'success')
+  }
 
-      {/* Sub-navigation 14 */}
-      <div className="nav14">
-        <div className="flow14" role="tablist" aria-label={t('Chế độ điều phối nhân sự', 'Staffing views')}>
-          {navItems
-            .filter(item => !item.managerOnly || canManage)
-            .map(item => {
-              const active = tab === item.key
-              return (
+  return (
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>
+              {t('Điều phối ca', 'Shift Staffing')}{' '}
+              <button type="button" className="btn small tour15" onClick={() => setTab('list')}>
+                {t('Tính năng V26', 'V26 Features')}
+              </button>
+            </h1>
+            <p id="subtitle" className="subtitle">
+              <span>{t('Định biên và phân công · Toàn hệ thống', 'Staffing & allocation · All scope')}</span> · {formatDateVn(day)} · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions">
+            <button type="button" className="btn go15" onClick={() => router.push('/swaps')}>
+              <V40HtmlIcon name="swap" /> {t('Chuyển ca', 'Transfer')}
+            </button>
+            <button type="button" className="btn" onClick={() => router.push('/swaps')}>
+              <V40HtmlIcon name="swap" /> {t('Đổi ca', 'Swap')}
+            </button>
+            <button type="button" className="btn primary" onClick={() => router.push('/staffing?tab=registration')}>
+              <V40HtmlIcon name="check" /> {t('Duyệt nhanh', 'Quick Approve')}
+            </button>
+            <button type="button" className="zb mini" onClick={() => router.push('/resources')}>
+              <V40HtmlIcon name="calendar" /> {t('Điều phối Studio', 'Studio Coordinator')}
+            </button>
+          </div>
+        </div>
+      }
+      contentAriaLabel={t('Điều phối ca', 'Shift Staffing')}
+      contentTestId="v40-staffing-screen"
+    >
+      <div className={`ops12 v13 ${density}14 root16`}>
+        <nav className="short16" aria-label={t('Lối tắt điều phối V26', 'V26 staffing shortcuts')}>
+          <button type="button" className="btn small primary" onClick={() => setTab('list')}>
+            {t('V26 · Công cụ', 'V26 · Tools')}
+          </button>
+          <button type="button" className="btn small" onClick={() => setTab('list')}>
+            {t('Danh sách', 'List')}
+          </button>
+          <button type="button" className="btn small" onClick={() => setTab(canManage ? 'bulk' : 'list')}>
+            {t('Tối ưu phân công', 'Optimize Assign')}
+          </button>
+          <button type="button" className="btn small" onClick={() => { setOnlyGap(true); setTab('list') }}>
+            {t('Dự báo thiếu người', 'Gap Forecast')}
+          </button>
+          <button type="button" className="btn small" onClick={() => router.push('/live')}>
+            {t('Điều phối live', 'Live Ops')}
+          </button>
+          <button type="button" className="btn small" onClick={() => setTab(canManage ? 'stand' : 'list')}>
+            {t('Gọi dự phòng', 'Standby')}
+          </button>
+          <button type="button" className="btn small" onClick={() => router.push('/resources')}>
+            {t('Liên studio', 'Studio')}
+          </button>
+          <button type="button" className="btn small" onClick={() => router.push('/workforce')}>
+            {t('Độ tin cậy', 'Reliability')}
+          </button>
+          <button type="button" className="btn small" onClick={() => router.push('/notifications')}>
+            {t('Thông báo', 'Alerts')}
+          </button>
+        </nav>
+
+        <div className="nav13 panel">
+          <nav role="tablist" aria-label={t('Phạm vi điều phối', 'Staffing modules')}>
+            <button type="button" role="tab" aria-selected="true" onClick={() => setTab('list')}>
+              {t('Định biên', 'Staffing')}
+            </button>
+            <button type="button" role="tab" aria-selected="false" onClick={() => router.push('/staffing?tab=registration')}>
+              {t('Xét đăng ký', 'Registrations')}
+            </button>
+            <button type="button" role="tab" aria-selected="false" onClick={() => router.push('/calendar?tab=attendance')}>
+              {t('Nhập chấm công', 'Attendance')}
+            </button>
+          </nav>
+          <div className="group" role="group" aria-label={t('Khoảng thời gian ca', 'Shift date scope')}>
+            <button type="button" aria-pressed={scopeMode === 'fromToday'} onClick={() => { setScopeMode('fromToday'); setPage(1) }}>
+              {t('Từ hôm nay', 'From today')}
+            </button>
+            <button type="button" aria-pressed={scopeMode === 'history'} onClick={() => { setScopeMode('history'); setPage(1) }}>
+              {t('Lịch sử', 'History')}
+            </button>
+            <button type="button" aria-pressed={scopeMode === 'all'} onClick={() => { setScopeMode('all'); setPage(1) }}>
+              {t('Tất cả', 'All')}
+            </button>
+          </div>
+        </div>
+
+        {/* Sub-navigation 14 */}
+        <div className="nav14">
+          <div className="flow14" role="tablist" aria-label={t('Chế độ điều phối nhân sự', 'Staffing views')}>
+            {navItems
+              .filter(item => !item.managerOnly || canManage)
+              .map(item => {
+                const active = tab === item.key
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={`btn small ${active ? 'on14' : 'ghost'}`}
+                    onClick={() => {
+                      setTab(item.key)
+                      setPage(1)
+                    }}
+                  >
+                    {item.icon && <V40HtmlIcon name={item.icon} />}
+                    <span>{t(item.vi, item.en)}</span>
+                  </button>
+                )
+              })}
+          </div>
+          <div className="row14">
+            <select
+              aria-label={t('Mật độ', 'Density')}
+              className="control"
+              value={density}
+              onChange={e => setDensity(e.target.value as DensityMode)}
+            >
+              <option value="compact">{t('Gọn', 'Compact')}</option>
+              <option value="normal">{t('Tiêu chuẩn', 'Standard')}</option>
+              <option value="detail">{t('Chi tiết', 'Detailed')}</option>
+            </select>
+            <button type="button" className="btn small" onClick={() => setDay(V40_DEMO_DAY)}>
+              {formatMinutesHm(V40_AS_OF_MINUTES)}
+            </button>
+          </div>
+        </div>
+
+        <div className="metrics12">
+          <button type="button" className="panel metric12 blue" onClick={() => { setOnlyGap(false); setPage(1) }}>
+            <i />
+            <div>
+              <strong>{staffingMetrics.total}</strong>
+              <span>{t('Tổng số ca', 'Total shifts')}</span>
+            </div>
+          </button>
+          <button type="button" className="panel metric12 orange" onClick={() => { setOnlyGap(true); setPage(1) }}>
+            <i />
+            <div>
+              <strong>{staffingMetrics.shortShifts}</strong>
+              <span>{t('Thiếu người', 'Understaffed')}</span>
+            </div>
+          </button>
+          <button type="button" className="panel metric12 purple" onClick={() => router.push('/staffing?tab=registration')}>
+            <i />
+            <div>
+              <strong>{alerts.length}</strong>
+              <span>{t('Cảnh báo / chờ duyệt', 'Alerts / pending')}</span>
+            </div>
+          </button>
+          <button type="button" className="panel metric12 green" onClick={() => { setOnlyGap(false); setPage(1) }}>
+            <i />
+            <div>
+              <strong>{staffingMetrics.fullShifts}</strong>
+              <span>{t('Đủ người', 'Fully staffed')}</span>
+            </div>
+          </button>
+        </div>
+
+        {shiftsQuery.error && (
+          <V40Notice tone="warning">
+            {shiftsQuery.error}
+          </V40Notice>
+        )}
+
+        {/* LIST VIEW */}
+        {tab === 'list' && (
+          <div className="split13 with13">
+            <section className="panel board12">
+              <div className="bar13 mainBar13">
+                <label>
+                  <V40HtmlIcon name="search" />
+                  <input
+                    id="search12"
+                    type="search"
+                    value={search}
+                    onChange={e => { setSearch(e.target.value); setPage(1) }}
+                    placeholder={t('Tìm ca, thương hiệu, nhân sự…', 'Search shift, brand, staff…')}
+                  />
+                </label>
+                <input
+                  type="date"
+                  aria-label={t('Ngày', 'Date')}
+                  value={day}
+                  onChange={e => e.target.value && setDay(e.target.value)}
+                />
+                <select
+                  aria-label={t('Định biên', 'Staffing status')}
+                  value={onlyGap ? 'gap' : ''}
+                  onChange={e => { setOnlyGap(e.target.value === 'gap'); setPage(1) }}
+                >
+                  <option value="">{t('Mọi định biên', 'All staffing')}</option>
+                  <option value="gap">{t('Thiếu người', 'Understaffed')}</option>
+                </select>
+                <button type="button" className="btn small" onClick={() => setShowFilters(v => !v)}>
+                  <V40HtmlIcon name="filter" /> {t('Bộ lọc', 'Filters')}
+                </button>
                 <button
-                  key={item.key}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
-                  className={`btn small ${active ? 'on14' : 'ghost'}`}
+                  className="btn small"
                   onClick={() => {
-                    setTab(item.key)
+                    setSearch('')
+                    setBrandFilter('')
+                    setRoleFilter('')
+                    setOnlyGap(false)
+                    setScopeMode('all')
                     setPage(1)
                   }}
                 >
-                  {item.icon && <V40HtmlIcon name={item.icon} />}
-                  <span>{t(item.vi, item.en)}</span>
+                  {t('Đặt lại', 'Reset')}
                 </button>
-              )
-            })}
-        </div>
-        <div className="row14">
-          <select
-            aria-label={t('Mật độ', 'Density')}
-            className="control"
-            value={density}
-            onChange={e => setDensity(e.target.value as DensityMode)}
-          >
-            <option value="compact">{t('Gọn', 'Compact')}</option>
-            <option value="normal">{t('Tiêu chuẩn', 'Standard')}</option>
-            <option value="detail">{t('Chi tiết', 'Detailed')}</option>
-          </select>
-        </div>
-      </div>
-
-      {shiftsQuery.error && (
-        <V40Notice tone="warning">
-          {shiftsQuery.error}
-        </V40Notice>
-      )}
-
-      {/* LIST VIEW */}
-      {tab === 'list' && (
-        <section className="panel card14">
-          <div className="head14">
-            <div>
-              <h2>{t('Danh sách ca cần điều phối', 'Shifts Staffing Directory')} · {visibleShifts.length}</h2>
-              <p className="subtitle">{t('Bấm vào ca hoặc nút Gán để mở sơ đồ khung giờ & chọn nhân sự.', 'Click a shift or Assign to allocate staff by segment.')}</p>
-            </div>
-            <div className="row14">
-              <div className="search-input-wrap">
-                <input
-                  type="search"
-                  className="control"
-                  value={search}
-                  onChange={e => { setSearch(e.target.value); setPage(1) }}
-                  placeholder={t('Tìm ca, thương hiệu, nhân sự…', 'Search shift, brand, staff…')}
-                />
+                <button type="button" className="btn small icon" aria-label={t('Làm mới', 'Refresh')} onClick={() => void shiftsQuery.retry()}>
+                  <V40HtmlIcon name="refresh" />
+                </button>
+                <div className="group" role="group" aria-label={t('Chế độ hiển thị', 'Display mode')}>
+                  <button type="button" aria-pressed={viewMode === 'table'} onClick={() => setViewMode('table')}>
+                    {t('Bảng', 'Table')}
+                  </button>
+                  <button type="button" aria-pressed={viewMode === 'cards'} onClick={() => setViewMode('cards')}>
+                    {t('Thẻ', 'Cards')}
+                  </button>
+                </div>
+                <div className="mobile13">
+                  <button type="button" className="btn icon small" aria-label={t('Lọc thêm', 'More filters')} onClick={() => setShowFilters(v => !v)}>
+                    <V40HtmlIcon name="filter" />
+                  </button>
+                </div>
               </div>
-            </div>
-          </div>
 
-          <div className="row14 strip14">
-            <select aria-label={t('Thương hiệu', 'Brand')} className="control" value={brandFilter} onChange={e => { setBrandFilter(e.target.value); setPage(1) }}>
-              <option value="">{t('Mọi thương hiệu', 'All brands')}</option>
-              {V40_BRAND_NAMES.map(b => <option key={b} value={b}>{b}</option>)}
-            </select>
-            <select aria-label={t('Vai trò', 'Role')} className="control" value={roleFilter} onChange={e => { setRoleFilter(e.target.value as V40HtmlRoleKey | ''); setPage(1) }}>
-              <option value="">{t('Mọi vai trò', 'All roles')}</option>
-              {ROLE_OPTIONS.map(r => <option key={r.key} value={r.key}>{t(r.vi, r.en)}</option>)}
-            </select>
-            <label className="row wrap inline">
-              <input type="checkbox" checked={onlyGap} onChange={e => { setOnlyGap(e.target.checked); setPage(1) }} />
-              <span>{t('Chỉ ca thiếu người', 'Only understaffed')}</span>
-            </label>
-          </div>
+              {showFilters && (
+                <div className="row14 strip14" style={{ padding: '8px 12px', borderBottom: '1px solid #e2e8f0' }}>
+                  <select aria-label={t('Thương hiệu', 'Brand')} className="control" value={brandFilter} onChange={e => { setBrandFilter(e.target.value); setPage(1) }}>
+                    <option value="">{t('Mọi thương hiệu', 'All brands')}</option>
+                    {V40_BRAND_NAMES.map(b => <option key={b} value={b}>{b}</option>)}
+                  </select>
+                  <select aria-label={t('Vai trò', 'Role')} className="control" value={roleFilter} onChange={e => { setRoleFilter(e.target.value as V40HtmlRoleKey | ''); setPage(1) }}>
+                    <option value="">{t('Mọi vai trò', 'All roles')}</option>
+                    {ROLE_OPTIONS.map(r => <option key={r.key} value={r.key}>{t(r.vi, r.en)}</option>)}
+                  </select>
+                </div>
+              )}
 
-          {pagedShifts.length === 0 ? (
-            <V40Empty title={t('Không có ca phù hợp', 'No matching shifts')} hint={t('Thử xóa bộ lọc tìm kiếm.', 'Try adjusting filters.')} />
-          ) : (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>{t('Ca / Thương hiệu', 'Shift / Brand')}</th>
-                    <th>{t('Ngày · Giờ ICT', 'Date · ICT')}</th>
-                    <th>Studio</th>
-                    <th>Host</th>
-                    <th>{t('Trợ live', 'Assist')}</th>
-                    <th>{t('Kỹ thuật', 'Tech')}</th>
-                    <th>{t('Trạng thái', 'Status')}</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {pagedShifts.map(shift => {
-                    const missing = isShiftMissingStaff(shift)
-                    const units = buildShiftSlotUnits(shift)
-                    const firstGap = units.find(u => u.assignedNames.length < u.required) ?? units[0]
-                    return (
-                      <tr key={shift.id}>
-                        <td>
-                          <button type="button" className="link-btn" onClick={() => setDetailShift(shift)}>
-                            <V40BrandMark brandName={shift.brandName} size="mini" />
-                            <span>
-                              <strong>{shift.brandName}</strong>
-                              <small>{shift.code} · {shift.segments.length} {t('khung', 'seg')}</small>
+              <div className="cap12">
+                <input
+                  type="checkbox"
+                  aria-label={t('Chọn tất cả trang này', 'Select all on page')}
+                  checked={pagedShifts.length > 0 && pagedShifts.every(s => selectedIds.includes(s.id))}
+                  onChange={e => setSelectedIds(e.target.checked ? pagedShifts.map(s => s.id) : [])}
+                />
+                <h2>
+                  {t('Ca trực', 'Shifts')} <span>{visibleShifts.length}</span>
+                </h2>
+                <span>{staffingMetrics.missingSlots} {t('vị trí thiếu', 'missing slots')}</span>
+                <div className="files13 fileBar13">
+                  <button type="button" className="btn small" onClick={exportRosterXlsx}>
+                    <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export XLSX')}
+                  </button>
+                  <button type="button" className="btn small" onClick={exportCurrentPageCsv}>
+                    {t('CSV trang này', 'Page CSV')}
+                  </button>
+                </div>
+              </div>
+
+              {pagedShifts.length === 0 ? (
+                <V40Empty title={t('Không có ca phù hợp', 'No matching shifts')} hint={t('Thử xóa bộ lọc tìm kiếm.', 'Try adjusting filters.')} />
+              ) : (
+                <>
+                  {viewMode === 'table' && (
+                    <div className="columns13 staff13">
+                      <span>{t('Ca trực', 'Shift')}</span>
+                      <span>{t('Thời gian', 'Time')}</span>
+                      <span>{t('Duyệt / Cần', 'Assigned / Req')}</span>
+                      <span>{t('Trạng thái', 'Status')}</span>
+                      <span>{t('Thao tác', 'Actions')}</span>
+                    </div>
+                  )}
+                  <div className={`rows13${viewMode === 'cards' ? ' cards13' : ''}`}>
+                    {pagedShifts.map(shift => {
+                      const missing = isShiftMissingStaff(shift)
+                      const units = buildShiftSlotUnits(shift)
+                      const firstGap = units.find(u => u.assignedNames.length < u.required) ?? units[0]
+                      const chosen = inspectorShift?.id === shift.id
+                      return (
+                        <article
+                          key={shift.id}
+                          className={`staff13${chosen ? ' chosen13' : ''}`}
+                          onClick={() => setSelectedShiftId(shift.id)}
+                        >
+                          <div className="brand12">
+                            <input
+                              type="checkbox"
+                              aria-label={shift.code}
+                              checked={selectedIds.includes(shift.id)}
+                              onClick={e => e.stopPropagation()}
+                              onChange={e =>
+                                setSelectedIds(prev => (e.target.checked ? [...prev, shift.id] : prev.filter(id => id !== shift.id)))
+                              }
+                            />
+                            <V40BrandMark brandName={shift.brandName} />
+                            <div>
+                              <b>{shift.brandName} · {shift.platformName}</b>
+                              <small className="x-muted">{shift.studio || '—'}</small>
+                            </div>
+                          </div>
+                          <div>
+                            <b>{formatDayMonthVn(shift.date)} · {formatTimeRangeVn(shift.startMinute, shift.endMinute)}</b>
+                            <small className="x-muted">{shift.code}</small>
+                          </div>
+                          <div className="counts12">
+                            {(['host', 'assist', 'tech'] as const)
+                              .filter(rk => shift.req[rk] > 0 || shift.assigned[rk].length > 0)
+                              .map(rk => (
+                                <span key={rk} className={shift.assigned[rk].length < shift.req[rk] ? 'lack12' : undefined}>
+                                  {rk === 'host' ? 'Host' : rk === 'assist' ? t('Hỗ trợ', 'Assist') : t('Kỹ thuật', 'Tech')}{' '}
+                                  <b>{shift.assigned[rk].length}/{shift.req[rk]}</b>
+                                </span>
+                              ))}
+                          </div>
+                          <div>
+                            <span className={`badge ${missing ? 'short' : 'done'}`}>
+                              {missing ? t('Thiếu người', 'Gap') : t('Đủ người', 'Full')}
                             </span>
-                          </button>
-                        </td>
-                        <td>
-                          <div>{formatDayMonthVn(shift.date)}</div>
-                          <small>{formatTimeRangeVn(shift.startMinute, shift.endMinute)}</small>
-                        </td>
-                        <td>
-                          <V40PlatformBadge platformName={shift.platformName} />
-                          <div><small>{shift.studio || '—'}</small></div>
-                        </td>
-                        {(['host', 'assist', 'tech'] as const).map(rk => (
-                          <td key={rk}>
-                            <span className={`tag ${shift.assigned[rk].length < shift.req[rk] ? 'amber' : 'green'}`}>
-                              {shift.assigned[rk].length}/{shift.req[rk]}
-                            </span>
-                            {density !== 'compact' && shift.assigned[rk].length > 0 && (
-                              <div className="row wrap inline" style={{ marginTop: 4 }}>
-                                {shift.assigned[rk].map(n => <span key={n} className="tag">{n}</span>)}
-                              </div>
-                            )}
-                          </td>
-                        ))}
-                        <td>
-                          <V40StatusBadge status={shift.status} />
-                          {missing && <span className="tag amber">{t('Thiếu người', 'Gap')}</span>}
-                        </td>
-                        <td>
-                          <div className="row wrap inline">
-                            <button type="button" className="btn small" onClick={() => setDetailShift(shift)}>
-                              {t('Chi tiết', 'Details')}
-                            </button>
-                            {canManage && firstGap && (
+                            <small className="x-muted">{shift.status}</small>
+                          </div>
+                          <div className="rowact13">
+                            {canManage && firstGap ? (
                               <button
                                 type="button"
-                                className="btn small primary"
-                                onClick={() => {
+                                className={`btn small${missing ? ' primary' : ''}`}
+                                onClick={e => {
+                                  e.stopPropagation()
                                   setAssignModalSlot(firstGap)
                                   setAssignPickId('')
                                   setAssignReason('')
                                 }}
                               >
-                                {t('Gán', 'Assign')}
+                                {missing ? t('Bổ sung', 'Fill gap') : t('Điều phối', 'Staff')}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn small"
+                                onClick={e => {
+                                  e.stopPropagation()
+                                  setDetailShift(shift)
+                                }}
+                              >
+                                {t('Xem khung', 'View')}
                               </button>
                             )}
+                            <button
+                              type="button"
+                              className="btn small icon ghost"
+                              aria-label={t('Chi tiết', 'Details')}
+                              onClick={e => {
+                                e.stopPropagation()
+                                setDetailShift(shift)
+                              }}
+                            >
+                              <V40HtmlIcon name="right" />
+                            </button>
                           </div>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <V40Pager page={safePage} total={visibleShifts.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={sz => { setPageSize(sz); setPage(1) }} />
-        </section>
-      )}
+                        </article>
+                      )
+                    })}
+                  </div>
+                </>
+              )}
+              <V40Pager page={safePage} total={visibleShifts.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={sz => { setPageSize(sz); setPage(1) }} />
+            </section>
+
+            {inspectorShift && (
+              <aside className="panel aside13">
+                <div className="title13">
+                  <V40BrandMark brandName={inspectorShift.brandName} size="large" />
+                  <div>
+                    <h2>{inspectorShift.brandName} · {inspectorShift.platformName}</h2>
+                    <small className="x-muted">{inspectorShift.code} · v{inspectorShift.version}</small>
+                  </div>
+                </div>
+                <div className="meta13">
+                  <V40StatusBadge status={inspectorShift.status} />
+                  <span className={`badge ${isShiftMissingStaff(inspectorShift) ? 'short' : 'done'}`}>
+                    {isShiftMissingStaff(inspectorShift) ? t('Thiếu người', 'Gap') : t('Đủ người', 'Full')}
+                  </span>
+                </div>
+                <b>{formatDateVn(inspectorShift.date)} · {formatTimeRangeVn(inspectorShift.startMinute, inspectorShift.endMinute)}</b>
+                <small className="x-muted">{inspectorShift.studio || '—'} · {inspectorShift.campaignName || t('Điều phối mẫu', 'Operations')}</small>
+                <div className="role13">
+                  {(['host', 'assist', 'tech'] as const).map(rk => (
+                    <div key={rk} className="mini13">
+                      <div>
+                        <small>{rk === 'host' ? 'Host' : rk === 'assist' ? t('Hỗ trợ', 'Assist') : t('Kỹ thuật', 'Tech')}</small>
+                      </div>
+                      <div>{inspectorShift.assigned[rk].join(', ') || t('Chưa gán', 'Unassigned')}</div>
+                    </div>
+                  ))}
+                </div>
+                <small className="x-muted">
+                  {t('Đã duyệt', 'Assigned')}{' '}
+                  {inspectorShift.assigned.host.length + inspectorShift.assigned.assist.length + inspectorShift.assigned.tech.length} /{' '}
+                  {inspectorShift.req.host + inspectorShift.req.assist + inspectorShift.req.tech} {t('vị trí', 'positions')}
+                </small>
+                <div className="tools13">
+                  {canManage && inspectorFirstGap && (
+                    <button
+                      type="button"
+                      className="btn small primary"
+                      onClick={() => {
+                        setAssignModalSlot(inspectorFirstGap)
+                        setAssignPickId('')
+                        setAssignReason('')
+                      }}
+                    >
+                      {t('Theo khung', 'By segment')}
+                    </button>
+                  )}
+                  <button type="button" className="btn small" onClick={() => setDetailShift(inspectorShift)}>
+                    {t('Chi tiết', 'Details')}
+                  </button>
+                </div>
+              </aside>
+            )}
+          </div>
+        )}
 
       {/* TIMELINE VIEW */}
       {tab === 'time' && canManage && (
@@ -1303,6 +1606,7 @@ export function V40StaffingScreen() {
           void shiftsQuery.retry()
         }}
       />
-    </div>
+      </div>
+    </V40MainFrame>
   )
 }

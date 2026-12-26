@@ -23,7 +23,7 @@ import {
   formatVnd,
 } from '@/lib/v40-frontend/view-models/shiftViewModels'
 import { V40Chart } from '../common/V40Chart'
-import { V40Empty } from '../common/V40Primitives'
+import { V40Empty, V40MainFrame } from '../common/V40Primitives'
 
 type BiTopic = 'revenue' | 'ops' | 'quality' | 'compare'
 type RangePreset = '7' | '14' | '30' | 'custom'
@@ -164,127 +164,201 @@ export function V40AnalyticsScreen() {
     showToast(t('Đã xuất dữ liệu phân tích ra Excel.', 'Exported BI workbook.'), 'success')
   }
 
+  const [showFilters, setShowFilters] = React.useState(true)
+  const resetFilters = () => {
+    setTopic('revenue')
+    applyRangePreset('14')
+    setBrandFilter('')
+    setPlatformFilter('')
+    setOnlyApproved(false)
+  }
+
   return (
-    <div className="z" data-testid="v40-analytics-screen">
-      <div className="heading">
-        <div>
-          <h1>{t('Phân tích', 'Analytics')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{formatDateVn(fromDate)} – {formatDateVn(toDate)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
-          </p>
-        </div>
-        <div className="row wrap inline" id="heading-actions">
-          <select aria-label={t('Khoảng thời gian', 'Period')} className="control" value={rangePreset} onChange={e => applyRangePreset(e.target.value as RangePreset)}>
-            <option value="7">{t('7 ngày quanh mốc', '7 days')}</option>
-            <option value="14">{t('14 ngày', '14 days')}</option>
-            <option value="30">{t('30 ngày', '30 days')}</option>
-            <option value="custom">{t('Tùy chọn', 'Custom')}</option>
-          </select>
-          <button type="button" className="btn primary" onClick={exportBiWorkbook}>
-            <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export Excel')}
-          </button>
-        </div>
-      </div>
-
-      {/* Topic Tabs */}
-      <div className="tabs" role="tablist">
-        {([
-          ['revenue', 'Doanh thu & GMV', 'Revenue & GMV'],
-          ['ops', 'Vận hành & Định biên', 'Operations'],
-          ['quality', 'Độ phủ báo cáo', 'Report Coverage'],
-          ['compare', 'So sánh thương hiệu', 'Brand Mix'],
-        ] as const).map(([key, vi, en]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={topic === key}
-            className={`tab ${topic === key ? 'on' : ''}`}
-            onClick={() => setTopic(key)}
-          >
-            {t(vi, en)}
-          </button>
-        ))}
-      </div>
-
-      {/* Slicers */}
-      <div className="zslicers">
-        <input type="date" aria-label={t('Từ ngày', 'From')} className="control" value={fromDate} onChange={e => { setFromDate(e.target.value); setRangePreset('custom') }} />
-        <input type="date" aria-label={t('Đến ngày', 'To')} className="control" value={toDate} onChange={e => { setToDate(e.target.value); setRangePreset('custom') }} />
-        <select aria-label={t('Thương hiệu', 'Brand')} className="control" value={brandFilter} onChange={e => setBrandFilter(e.target.value)}>
-          <option value="">{t('Tất cả thương hiệu', 'All brands')}</option>
-          {V40_BRAND_NAMES.map(b => <option key={b} value={b}>{b}</option>)}
-        </select>
-        <select aria-label={t('Nền tảng', 'Platform')} className="control" value={platformFilter} onChange={e => setPlatformFilter(e.target.value)}>
-          <option value="">{t('Tất cả nền tảng', 'All platforms')}</option>
-          {V40_PLATFORM_NAMES.map(p => <option key={p} value={p}>{p}</option>)}
-        </select>
-        <label className="row wrap inline">
-          <input type="checkbox" checked={onlyApproved} onChange={e => setOnlyApproved(e.target.checked)} />
-          <span>{t('Chỉ báo cáo đã duyệt', 'Approved only')}</span>
-        </label>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="zkpis">
-        <div className="zk"><span>{t('Số ca trong kỳ', 'Shifts')}</span><strong>{kpis.shiftsCount}</strong><small>{kpis.doneRate}% {t('hoàn thành', 'done')}</small></div>
-        <div className="zk"><span>GMV</span><strong>{formatVnd(kpis.gmv)}</strong><small>{onlyApproved ? t('Đã duyệt', 'Approved') : t('Tạm tính + duyệt', 'All reports')}</small></div>
-        <div className="zk"><span>{t('Đơn hàng', 'Orders')}</span><strong>{kpis.orders}</strong><small>AOV {formatVnd(kpis.aov)}</small></div>
-        <div className="zk"><span>{t('Lượt xem', 'Views')}</span><strong>{kpis.views.toLocaleString('vi-VN')}</strong><small>{role}</small></div>
-      </div>
-
-      {scopedRows.length === 0 ? (
-        <V40Empty title={t('Chưa có dữ liệu phân tích', 'No analytics data')} hint={t('Thử mở rộng khoảng ngày hoặc xóa bộ lọc.', 'Expand date range or clear filters.')} />
-      ) : (
-        <>
-          <div className="zboards" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14, marginTop: 14 }}>
-            <article className="zcard" style={{ padding: 14 }}>
-              <div className="zct"><b>{t('Diễn biến GMV & số ca theo ngày', 'Daily GMV & Shift Volume')}</b></div>
-              <V40Chart option={dailyOption} height={280} ariaLabel={t('Biểu đồ GMV và số ca theo ngày', 'Daily GMV and shifts chart')} />
-            </article>
-            <article className="zcard" style={{ padding: 14 }}>
-              <div className="zct"><b>{topic === 'ops' ? t('Tỷ trọng ca theo thương hiệu', 'Shift Share by Brand') : t('Tỷ trọng GMV theo thương hiệu', 'GMV Share by Brand')}</b></div>
-              <V40Chart option={brandOption} height={280} ariaLabel={t('Biểu đồ tỷ trọng theo thương hiệu', 'Brand share chart')} />
-            </article>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Phân tích', 'Analytics')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{formatDateVn(fromDate)} – {formatDateVn(toDate)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
+            </p>
           </div>
+          <div className="row wrap inline" id="heading-actions">
+            <a className="zb mini" href="/resources">{t('Điều phối Studio', 'Studio Coordinator')}</a>
+          </div>
+        </div>
+      }
+      contentAriaLabel={t('Phân tích', 'Analytics')}
+      contentTestId="v40-analytics-screen"
+    >
+      <div className="z long-exempt12">
+        <div className="zhead">
+          <h1>{t('Phân tích', 'Analytics')}</h1>
+          <span style={{ flex: 1 }} />
+          <div className="zactions">
+            <select aria-label={t('Khoảng thời gian', 'Period')} className="zdemo" value={rangePreset} onChange={e => applyRangePreset(e.target.value as RangePreset)}>
+              <option value="7">{t('7 ngày quanh mốc', '7 days')}</option>
+              <option value="14">{t('14 ngày', '14 days')}</option>
+              <option value="30">{t('30 ngày', '30 days')}</option>
+              <option value="custom">{t('Tùy chọn', 'Custom')}</option>
+            </select>
+            <button type="button" className="zb" onClick={() => setShowFilters(v => !v)}>
+              {t('Bộ lọc', 'Filters')}
+            </button>
+            <button type="button" className="zb pri" onClick={exportBiWorkbook}>
+              <V40HtmlIcon name="download" /> {t('Excel', 'Excel')}
+            </button>
+          </div>
+        </div>
 
-          <section className="zp zsource" style={{ marginTop: 16 }}>
-            <div className="line17">
-              <h3>{t('Ca đóng góp', 'Contributing Shifts')} · {scopedRows.length}</h3>
+        {/* Topic Tabs (.ztabs matching V40 HTML) */}
+        <div className="ztabs" role="tablist">
+          {([
+            ['revenue', 'Doanh thu & GMV', 'Revenue & GMV'],
+            ['ops', 'Vận hành & Định biên', 'Operations'],
+            ['quality', 'Độ phủ báo cáo', 'Report Coverage'],
+            ['compare', 'So sánh thương hiệu', 'Brand Mix'],
+          ] as const).map(([key, vi, en]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={topic === key}
+              className={`zb${topic === key ? ' on' : ''}`}
+              onClick={() => setTopic(key)}
+            >
+              {t(vi, en)}
+            </button>
+          ))}
+        </div>
+
+        {/* Slicers */}
+        {showFilters && (
+          <div className="zslicers">
+            <input type="date" aria-label={t('Từ ngày', 'From')} className="control" value={fromDate} onChange={e => { setFromDate(e.target.value); setRangePreset('custom') }} />
+            <input type="date" aria-label={t('Đến ngày', 'To')} className="control" value={toDate} onChange={e => { setToDate(e.target.value); setRangePreset('custom') }} />
+            <select aria-label={t('Thương hiệu', 'Brand')} className="control" value={brandFilter} onChange={e => setBrandFilter(e.target.value)}>
+              <option value="">{t('Thương hiệu', 'Brand')}</option>
+              {V40_BRAND_NAMES.map(b => <option key={b} value={b}>{b}</option>)}
+            </select>
+            <select aria-label={t('Nền tảng', 'Platform')} className="control" value={platformFilter} onChange={e => setPlatformFilter(e.target.value)}>
+              <option value="">{t('Sàn', 'Platform')}</option>
+              {V40_PLATFORM_NAMES.map(p => <option key={p} value={p}>{p}</option>)}
+            </select>
+            <label className="row wrap inline">
+              <input type="checkbox" checked={onlyApproved} onChange={e => setOnlyApproved(e.target.checked)} />
+              <span>{t('Chỉ báo cáo đã duyệt', 'Approved only')}</span>
+            </label>
+            <button type="button" className="zb" onClick={resetFilters}>
+              {t('Đặt lại', 'Reset')}
+            </button>
+          </div>
+        )}
+
+        {/* 6 KPI Cards */}
+        <div className="zkpis">
+          <button type="button" className="zb zk" onClick={() => setTopic('revenue')}>
+            <span>GMV</span>
+            <strong>{formatVnd(kpis.gmv)}</strong>
+            <small>{kpis.shiftsCount} {t('ca', 'shifts')}</small>
+          </button>
+          <button type="button" className="zb zk" onClick={() => setTopic('revenue')}>
+            <span>{t('Đơn', 'Orders')}</span>
+            <strong>{kpis.orders.toLocaleString('vi-VN')}</strong>
+            <small>{onlyApproved ? t('Đã duyệt', 'Approved') : t('Tạm tính + duyệt', 'All reports')}</small>
+          </button>
+          <button type="button" className="zb zk" onClick={() => setTopic('revenue')}>
+            <span>AOV</span>
+            <strong>{formatVnd(kpis.aov)}</strong>
+            <small>{t('Bình quân/đơn', 'Per order')}</small>
+          </button>
+          <button type="button" className="zb zk" onClick={() => setTopic('quality')}>
+            <span>{t('Lượt xem', 'Views')}</span>
+            <strong>{kpis.views.toLocaleString('vi-VN')}</strong>
+            <small>{role}</small>
+          </button>
+          <button type="button" className="zb zk" onClick={() => setTopic('ops')}>
+            <span>{t('Số ca', 'Shifts')}</span>
+            <strong>{kpis.shiftsCount}</strong>
+            <small>{kpis.doneRate}% {t('hoàn thành', 'done')}</small>
+          </button>
+          <button type="button" className="zb zk" onClick={() => setTopic('compare')}>
+            <span>{t('Hoàn thành', 'Done Rate')}</span>
+            <strong>{kpis.doneRate}%</strong>
+            <small>{t('Theo phạm vi lọc', 'Scoped')}</small>
+          </button>
+        </div>
+
+        {scopedRows.length === 0 ? (
+          <V40Empty title={t('Chưa có dữ liệu phân tích', 'No analytics data')} hint={t('Thử mở rộng khoảng ngày hoặc xóa bộ lọc.', 'Expand date range or clear filters.')} />
+        ) : (
+          <>
+            <div className="zboards">
+              <article className="zcard" style={{ '--w': 6 } as React.CSSProperties}>
+                <div className="zct">
+                  <b>{t('Diễn biến GMV & số ca theo ngày', 'Daily GMV & Shift Volume')}</b>
+                  <span style={{ flex: 1 }} />
+                </div>
+                <div className="zchart">
+                  <V40Chart option={dailyOption} height={240} ariaLabel={t('Biểu đồ GMV và số ca theo ngày', 'Daily GMV and shifts chart')} />
+                </div>
+              </article>
+              <article className="zcard" style={{ '--w': 6 } as React.CSSProperties}>
+                <div className="zct">
+                  <b>{topic === 'ops' ? t('Tỷ trọng ca theo thương hiệu', 'Shift Share by Brand') : t('Tỷ trọng GMV theo thương hiệu', 'GMV Share by Brand')}</b>
+                  <span style={{ flex: 1 }} />
+                </div>
+                <div className="zchart">
+                  <V40Chart option={brandOption} height={240} ariaLabel={t('Biểu đồ tỷ trọng theo thương hiệu', 'Brand share chart')} />
+                </div>
+              </article>
             </div>
-            <div className="table-wrap" style={{ marginTop: 10 }}>
-              <table>
-                <thead>
-                  <tr>
-                    <th>{t('Mã ca', 'Shift')}</th>
-                    <th>{t('Ngày', 'Date')}</th>
-                    <th>{t('Thương hiệu', 'Brand')}</th>
-                    <th>{t('Nền tảng', 'Platform')}</th>
-                    <th>GMV</th>
-                    <th>{t('Đơn', 'Orders')}</th>
-                    <th>{t('Lượt xem', 'Views')}</th>
-                    <th>{t('Báo cáo', 'Report')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {scopedRows.slice(0, 40).map(({ shift, report }) => (
-                    <tr key={shift.id}>
-                      <td><strong>{shift.code}</strong></td>
-                      <td>{formatDayMonthVn(shift.date)}</td>
-                      <td>{shift.brandName}</td>
-                      <td>{shift.platformName}</td>
-                      <td>{report?.gmvVnd != null ? formatVnd(report.gmvVnd) : '—'}</td>
-                      <td>{report?.ordersCount ?? '—'}</td>
-                      <td>{report?.viewsCount ?? '—'}</td>
-                      <td><span className="tag">{report?.status ?? 'missing'}</span></td>
+
+            <section className="zp zsource">
+              <div className="zl">
+                <h3>{t('Ca đóng góp', 'Contributing Shifts')} · {scopedRows.length}</h3>
+                <span style={{ flex: 1 }} />
+              </div>
+              <div className="ztable">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{t('Mã ca', 'Shift')}</th>
+                      <th>{t('Ngày', 'Date')}</th>
+                      <th>{t('Thương hiệu', 'Brand')}</th>
+                      <th>{t('Nền tảng', 'Platform')}</th>
+                      <th>GMV</th>
+                      <th>{t('Đơn', 'Orders')}</th>
+                      <th>{t('Lượt xem', 'Views')}</th>
+                      <th>{t('Báo cáo', 'Report')}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </>
-      )}
-    </div>
+                  </thead>
+                  <tbody>
+                    {scopedRows.slice(0, 40).map(({ shift, report }) => (
+                      <tr key={shift.id}>
+                        <td><strong>{shift.code}</strong></td>
+                        <td>{formatDayMonthVn(shift.date)}</td>
+                        <td>{shift.brandName}</td>
+                        <td>{shift.platformName}</td>
+                        <td>{report?.gmvVnd != null ? formatVnd(report.gmvVnd) : '—'}</td>
+                        <td>{report?.ordersCount ?? '—'}</td>
+                        <td>{report?.viewsCount ?? '—'}</td>
+                        <td><span className="tag">{report?.status ?? 'missing'}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="zfoot">
+                <span>GMV {formatVnd(kpis.gmv)} · {kpis.orders.toLocaleString('vi-VN')} {t('đơn', 'orders')}</span>
+              </div>
+            </section>
+          </>
+        )}
+        <div className="zn">
+          {t('Dữ liệu phân tích tổng hợp từ ca và báo cáo', 'Analytics aggregated from shifts and reports')} · {formatDateVn(fromDate)} – {formatDateVn(toDate)}
+        </div>
+      </div>
+    </V40MainFrame>
   )
 }

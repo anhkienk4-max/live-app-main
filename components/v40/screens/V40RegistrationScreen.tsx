@@ -5,7 +5,7 @@ import type { V40OperationalRole, V40Shift } from '@/lib/v40-frontend/contracts'
 import { useV40Mutation, useV40Query, useV40Shell, useV40Toast } from '@/lib/v40-frontend/data-sources/V40DataSourceProvider'
 import { V40HtmlIcon } from '@/lib/v40-frontend/icons'
 import { formatDateVn, formatTimeRangeVn } from '@/lib/v40-frontend/view-models/shiftViewModels'
-import { V40BrandInline, V40Empty, V40ShiftDetailModal, V40StaffBadge, V40StatusBadge } from '../common/V40Primitives'
+import { V40BrandInline, V40Empty, V40MainFrame, V40ShiftDetailModal, V40StaffBadge, V40StatusBadge } from '../common/V40Primitives'
 
 export function V40RegistrationScreen() {
   const { dataSource, role, language, t } = useV40Shell()
@@ -34,20 +34,39 @@ export function V40RegistrationScreen() {
   }
 
   return (
-    <div className="stack" data-testid="v40-registration-screen">
-      <div className="group" role="tablist">
-        {canApprove && (
-          <button type="button" role="tab" aria-selected={tab === 'queue'} onClick={() => setTab('queue')}>
-            {t('Hàng đợi duyệt', 'Pending Queue')} ({pendingRegs.length})
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Xét duyệt đăng ký ca', 'Shift Registration Queue')}</h1>
+            <p id="subtitle" className="subtitle">
+              {t('Hàng đợi đăng ký nhận ca và xét duyệt theo định biên', 'Open-shift applications & staffing approval queue')}
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions">
+            <a className="btn" href="/staffing">
+              {t('Điều phối ca', 'Shift Staffing')}
+            </a>
+          </div>
+        </div>
+      }
+      contentAriaLabel={t('Xét duyệt đăng ký ca', 'Shift registration queue')}
+      contentTestId="v40-registration-screen"
+    >
+      <div className="stack">
+        <div className="group" role="tablist">
+          {canApprove && (
+            <button type="button" role="tab" aria-selected={tab === 'queue'} onClick={() => setTab('queue')}>
+              {t('Hàng đợi duyệt', 'Pending Queue')} ({pendingRegs.length})
+            </button>
+          )}
+          <button type="button" role="tab" aria-selected={tab === 'apply'} onClick={() => setTab('apply')}>
+            {t('Ca đang mở đăng ký', 'Open Shifts')} ({openShifts.length})
           </button>
-        )}
-        <button type="button" role="tab" aria-selected={tab === 'apply'} onClick={() => setTab('apply')}>
-          {t('Ca đang mở đăng ký', 'Open Shifts')} ({openShifts.length})
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'history'} onClick={() => setTab('history')}>
-          {t('Lịch sử xét duyệt', 'History')} ({historyRegs.length})
-        </button>
-      </div>
+          <button type="button" role="tab" aria-selected={tab === 'history'} onClick={() => setTab('history')}>
+            {t('Lịch sử xét duyệt', 'History')} ({historyRegs.length})
+          </button>
+        </div>
 
       {tab === 'queue' && canApprove && (
         <section className="panel">
@@ -242,6 +261,7 @@ export function V40RegistrationScreen() {
       )}
 
       {detailShift && <V40ShiftDetailModal shift={detailShift} initialTab="summary" onClose={() => setDetailShift(null)} />}
-    </div>
+      </div>
+    </V40MainFrame>
   )
 }

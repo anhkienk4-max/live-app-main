@@ -214,16 +214,16 @@
 
 /* Keep touch controls usable on legacy non-V40 surfaces without distorting V40 mobile geometry. */
 @media (max-width: 767px) {
-  body:not(.ada-v40-body) button:not([role="switch"]):not([role="checkbox"]),
-  body:not(.ada-v40-body) [role="menuitem"], body:not(.ada-v40-body) [role="menuitemcheckbox"], body:not(.ada-v40-body) [role="option"],
-  body:not(.ada-v40-body) [data-slot="button"], body:not(.ada-v40-body) [data-slot="select-trigger"],
-  body:not(.ada-v40-body) input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([tabindex="-1"]), body:not(.ada-v40-body) select, body:not(.ada-v40-body) textarea {
+  html:not([data-v40-demo="1"]) body:not(.ada-v40-body) button:not([role="switch"]):not([role="checkbox"]),
+  html:not([data-v40-demo="1"]) body:not(.ada-v40-body) [role="menuitem"], html:not([data-v40-demo="1"]) body:not(.ada-v40-body) [role="menuitemcheckbox"], html:not([data-v40-demo="1"]) body:not(.ada-v40-body) [role="option"],
+  html:not([data-v40-demo="1"]) body:not(.ada-v40-body) [data-slot="button"], html:not([data-v40-demo="1"]) body:not(.ada-v40-body) [data-slot="select-trigger"],
+  html:not([data-v40-demo="1"]) body:not(.ada-v40-body) input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([tabindex="-1"]), html:not([data-v40-demo="1"]) body:not(.ada-v40-body) select, html:not([data-v40-demo="1"]) body:not(.ada-v40-body) textarea {
     min-height: 44px;
   }
-  body:not(.ada-v40-body) button:not([role="switch"]):not([role="checkbox"]), body:not(.ada-v40-body) [data-slot="button"] { min-width: 44px; }
-  body:not(.ada-v40-body) [data-slot="tabs-list"] { height: auto; min-height: 44px; max-width: 100%; flex-wrap: wrap; }
-  body:not(.ada-v40-body) [data-slot="tabs-trigger"] { min-height: 44px; }
-  body:not(.ada-v40-body) label:has(input[type="checkbox"]), body:not(.ada-v40-body) label:has(input[type="radio"]) { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+  html:not([data-v40-demo="1"]) body:not(.ada-v40-body) button:not([role="switch"]):not([role="checkbox"]), html:not([data-v40-demo="1"]) body:not(.ada-v40-body) [data-slot="button"] { min-width: 44px; }
+  html:not([data-v40-demo="1"]) body:not(.ada-v40-body) [data-slot="tabs-list"] { height: auto; min-height: 44px; max-width: 100%; flex-wrap: wrap; }
+  html:not([data-v40-demo="1"]) body:not(.ada-v40-body) [data-slot="tabs-trigger"] { min-height: 44px; }
+  html:not([data-v40-demo="1"]) body:not(.ada-v40-body) label:has(input[type="checkbox"]), html:not([data-v40-demo="1"]) body:not(.ada-v40-body) label:has(input[type="radio"]) { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
 }
 
 @media (max-width: 767px) {

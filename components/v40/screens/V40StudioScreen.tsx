@@ -32,6 +32,7 @@ import {
 import {
   V40Dialog,
   V40Empty,
+  V40MainFrame,
   V40Notice,
   V40Pager,
   V40ShiftDetailModal,
@@ -613,40 +614,51 @@ export function V40StudioScreen() {
     )
   }
 
+  const openNewBookingModal = () => {
+    setEditingBooking(null)
+    setBookingForm({
+      roomId: rooms[0]?.id ?? '',
+      brandName: V40_BRAND_NAMES[0],
+      date: fromDate,
+      startHm: '10:00',
+      endHm: '12:00',
+      status: 'confirmed',
+      notes: '',
+    })
+    setBookingModalOpen(true)
+  }
+
   return (
-    <div className="st40" data-testid="v40-studio-screen">
-      <div className="heading">
-        <div>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Điều phối Studio', 'Studio Coordinator')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{formatDateVn(fromDate)}{toDate !== fromDate ? ` – ${formatDateVn(toDate)}` : ''}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions" />
+        </div>
+      }
+      contentAriaLabel={t('Điều phối Studio', 'Studio Coordinator')}
+      contentTestId="v40-studio-screen"
+    >
+      <div className="z long-exempt12">
+        <div className="zhead">
           <h1>{t('Điều phối Studio', 'Studio Coordinator')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{formatDateVn(fromDate)}{toDate !== fromDate ? ` – ${formatDateVn(toDate)}` : ''}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT
-          </p>
+          <span style={{ flex: 1 }} />
+          <div className="zactions">
+            <button type="button" className="zb" onClick={() => router.push('/calendar')}>
+              {t('Lịch ca', 'Calendar')}
+            </button>
+            <button type="button" className="zb pri" onClick={openNewBookingModal}>
+              {t('Đặt phòng', 'Book Room')}
+            </button>
+          </div>
         </div>
-        <div className="row wrap inline" id="heading-actions">
-          <button type="button" className="btn" onClick={() => router.push('/calendar')}>
-            <V40HtmlIcon name="calendar" /> {t('Lịch ca', 'Calendar')}
-          </button>
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => {
-              setEditingBooking(null)
-              setBookingForm({
-                roomId: rooms[0]?.id ?? '',
-                brandName: V40_BRAND_NAMES[0],
-                date: fromDate,
-                startHm: '10:00',
-                endHm: '12:00',
-                status: 'confirmed',
-                notes: '',
-              })
-              setBookingModalOpen(true)
-            }}
-          >
-            <V40HtmlIcon name="plus" /> {t('Đặt phòng', 'Book Room')}
-          </button>
-        </div>
-      </div>
+        <div className="r36-workspace">
+          <div className="st40">
 
       {/* 9 Tabs */}
       <nav className="st40-tabs" aria-label={t('Điều phối Studio', 'Studio tabs')}>
@@ -748,7 +760,7 @@ export function V40StudioScreen() {
                 <h2>{t('Công suất từng phòng', 'Room Utilization')}</h2>
                 <button type="button" className="zb" onClick={() => setTab('analytics')}>{t('Xem phân tích', 'Analytics')}</button>
               </header>
-              <div className="st40-table">
+              <div className="st40-table usage">
                 <table>
                   <thead>
                     <tr>
@@ -793,6 +805,12 @@ export function V40StudioScreen() {
                   <span className="st40-chip blue">{draftCount}</span> {t('Điều chỉnh chưa lưu', 'Draft changes')}
                 </button>
               </div>
+              <p className="st40-help">
+                {t(
+                  'Tất cả lịch lấy từ cùng dữ liệu ca trực và đặt phòng.',
+                  'All schedules share unified live shift and room booking records.',
+                )}
+              </p>
             </section>
           </div>
           {timelineRender(true)}
@@ -1273,6 +1291,9 @@ export function V40StudioScreen() {
           void shiftsQuery.retry()
         }}
       />
-    </div>
+          </div>
+        </div>
+      </div>
+    </V40MainFrame>
   )
 }
