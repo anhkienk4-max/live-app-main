@@ -449,7 +449,7 @@ export function createSeedShifts(): V40Shift[] {
   return shifts
 }
 
-export function createSeedBrands(shifts: V40Shift[]): V40Brand[] {
+export function createSeedBrands(shifts: V40Shift[], skus?: readonly V40ProductSku[]): V40Brand[] {
   return V40_BRAND_NAMES.map((name, i) => {
     const [colorHex, bgHex] = V40_BRAND_COLORS[name] ?? ['#334965', '#ebf1f8']
     const shortCode = name.includes(' ')
@@ -471,7 +471,7 @@ export function createSeedBrands(shifts: V40Shift[]): V40Brand[] {
       logoUrl: null,
       linkedShiftsCount: shifts.filter(s => s.brandName === name).length,
       linkedCampaignsCount: 1,
-      linkedSkusCount: 3,
+      linkedSkusCount: skus ? skus.filter(k => k.brandName === name).length : HTML_SKU_NAMES.length,
     }
   })
 }
@@ -1182,42 +1182,130 @@ export function createSeedStorageHistory(): V40StorageHistoryEntry[] {
   ]
 }
 
-export function createSeedSkus(): V40ProductSku[] {
-  return [
-    {
-      id: 'SKU-001',
-      sku: 'FAI-SERUM-30',
-      name: 'Serum Phục Hồi Cấp Ẩm 30ml',
-      brandName: 'Female AI',
-      priceVnd: 429000,
-      stockCount: 340,
-      status: 'active',
-      publishProfileVersion: 3,
-      variantsCount: 2,
-    },
-    {
-      id: 'SKU-002',
-      sku: 'ADA-MIC-KIT',
-      name: 'Combo Mic Thu Âm Studio Pro',
-      brandName: 'ADA',
-      priceVnd: 1290000,
-      stockCount: 48,
-      status: 'active',
-      publishProfileVersion: 2,
-      variantsCount: 3,
-    },
-    {
-      id: 'SKU-003',
-      sku: 'KAO-SUN-50',
-      name: 'Chống Nắng KAO Biore UV 50g',
-      brandName: 'KAO',
-      priceVnd: 265000,
-      stockCount: 0,
-      status: 'out_of_stock',
-      publishProfileVersion: 1,
+const HTML_SKU_NAMES = [
+  'Sữa rửa mặt dịu nhẹ',
+  'Serum cấp ẩm',
+  'Kem dưỡng phục hồi',
+  'Dầu gội thảo mộc',
+  'Sữa tắm hương trà',
+  'Nước tẩy trang',
+  'Kem chống nắng',
+  'Tinh chất dưỡng tóc',
+  'Gel làm sạch',
+] as const
+
+const HTML_SKU_VARIANT_ML = [100, 30, 50, 250, 300, 120, 50, 80, 150] as const
+const HTML_SKU_CAMPAIGNS = ['Year End Sale', 'Always On', 'Payday', 'Cuối năm', 'Thường kỳ'] as const
+
+export interface V40HtmlProductSeedMeta {
+  id: string
+  code: string
+  brand: string
+  name: string
+  category: 'Chăm sóc da' | 'Chăm sóc tóc'
+  variant: string
+  tone: number
+  hasImage: boolean
+  shopeeCode: string
+  tiktokCode: string
+  status: 'active' | 'draft'
+  approved: boolean
+  priceVnd: number
+  listPriceVnd: number
+  voucher: string
+  claim: string
+  must: string
+  avoid: string
+  script: string
+  source: string
+  ver: number
+  logs: string[]
+  linkedShiftSlots: Array<{ shiftId: string; order: number; minutes: number }>
+  offers: Array<{
+    campaign: string
+    start: string
+    end: string
+    approved: boolean
+    priceVnd: number
+    listPriceVnd: number
+    voucher: string
+  }>
+}
+
+/**
+ * Rich V22/V30 HTML prototype metadata per SKU matching `ADA_OPS_Enterprise_V40.html` `seed()`
+ * (lines 12879-12894), exposed without modifying the frozen `V40ProductSku` contract hash.
+ */
+export function createSeedHtmlSkuMeta(shifts: V40Shift[] = []): V40HtmlProductSeedMeta[] {
+  const initialShifts = shifts.filter(s => s.status === 'live' || s.status === 'done' || s.date === V40_DEMO_DAY)
+  const items: V40HtmlProductSeedMeta[] = []
+  V40_BRAND_NAMES.forEach((brand, b) => {
+    HTML_SKU_NAMES.forEach((name, i) => {
+      const code = `SKU-${i + 1}`
+      const id = `${brand}_${code}`
+      const priceVnd = i === 4 ? 0 : 129000 + i * 15000
+      const listPriceVnd = 189000 + i * 15000
+      const voucher = i % 3 === 2 ? '' : 'LIVE10 · Giảm 10% từ 300.000 ₫'
+      items.push({
+        id,
+        code,
+        brand,
+        name,
+        category: i === 3 || i === 7 ? 'Chăm sóc tóc' : 'Chăm sóc da',
+        variant: `${HTML_SKU_VARIANT_ML[i]} ml`,
+        tone: i,
+        hasImage: i !== 5,
+        shopeeCode: `SP${b + 1}00${i}`,
+        tiktokCode: i === 1 ? '' : `TT${b + 1}00${i}`,
+        status: i === 8 ? 'draft' : 'active',
+        approved: i !== 2,
+        priceVnd,
+        listPriceVnd,
+        voucher,
+        claim: 'Quy cách gọn, dễ sử dụng hằng ngày.',
+        must: 'Đọc kỹ hướng dẫn sử dụng trên nhãn.',
+        avoid: 'Không cam kết hiệu quả điều trị.',
+        script: 'Giới thiệu quy cách, cách dùng và điều kiện áp dụng ưu đãi.',
+        source: 'Nội dung mẫu ADA OPS',
+        ver: 1,
+        logs: ['19/12/2026 · Admin · Khởi tạo mẫu'],
+        linkedShiftSlots: initialShifts
+          .filter(s => s.brandName === brand && i < 3)
+          .map(s => ({ shiftId: s.id, order: i + 1, minutes: 8 })),
+        offers: HTML_SKU_CAMPAIGNS.map(campaign => ({
+          campaign,
+          start: '2026-09-01',
+          end: '2026-12-31',
+          approved: i !== 7,
+          priceVnd,
+          listPriceVnd,
+          voucher,
+        })),
+      })
+    })
+  })
+  return items
+}
+
+/**
+ * Canonical 72-SKU MOD-17 seed derived deterministically from `ADA_OPS_Enterprise_V40.html` `seed()`
+ * (8 brands × 9 product names = 72 SKUs; 64 active, 8 draft).
+ */
+export function createSeedSkus(shifts: V40Shift[] = []): V40ProductSku[] {
+  return createSeedHtmlSkuMeta(shifts).map((meta, idx) => {
+    const templateIdx = idx % HTML_SKU_NAMES.length
+    return {
+      id: meta.id,
+      sku: meta.code,
+      name: meta.name,
+      brandName: meta.brand,
+      priceVnd: meta.priceVnd,
+      stockCount: HTML_SKU_VARIANT_ML[templateIdx],
+      status: meta.status,
+      publishProfileVersion: meta.ver,
       variantsCount: 1,
-    },
-  ]
+    }
+  })
 }
 
 export function createSeedWorkforceIncidents(): V40WorkforceIncident[] {

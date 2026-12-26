@@ -92,7 +92,9 @@ import {
   V40_LEADER_SCOPED_BRANDS,
 } from '../fixtures/v40SeedFixtures'
 
-const STORAGE_KEY = 'ada_v40_demo_v2'
+const STORAGE_KEY = 'ada_v40_demo_v3'
+const LEGACY_STORAGE_KEYS = ['ada_v40_demo_v2'] as const
+const SNAPSHOT_VERSION = 3
 
 interface V40DemoSnapshot {
   version: number
@@ -146,6 +148,7 @@ const DEFAULT_STORAGE_VALIDATION: V40StorageValidationRules = {
 
 function createInitialSnapshot(preset: 'default' | 'empty' | 'high_volume' | 'maintenance_locked' = 'default'): V40DemoSnapshot {
   const shifts = preset === 'empty' ? [] : createSeedShifts()
+  const skus = createSeedSkus(shifts)
   const payroll = createSeedPayroll()
   const maintenance = createSeedMaintenance()
   if (preset === 'maintenance_locked') {
@@ -156,7 +159,7 @@ function createInitialSnapshot(preset: 'default' | 'empty' | 'high_volume' | 'ma
     }
   }
   return {
-    version: 2,
+    version: SNAPSHOT_VERSION,
     revision: 1,
     demoDay: V40_DEMO_DAY,
     asOfMinutes: V40_AS_OF_MINUTES,
@@ -164,7 +167,7 @@ function createInitialSnapshot(preset: 'default' | 'empty' | 'high_volume' | 'ma
     accounts: createSeedAccounts(),
     settings: createSeedSettings(),
     shifts,
-    brands: createSeedBrands(shifts),
+    brands: createSeedBrands(shifts, skus),
     platforms: createSeedPlatforms(shifts),
     campaigns: createSeedCampaigns(),
     staff: createSeedStaff(),
@@ -185,7 +188,7 @@ function createInitialSnapshot(preset: 'default' | 'empty' | 'high_volume' | 'ma
     storageRoutingRules: createSeedStorageRoutingRules(),
     storageResources: createSeedStorageResourceRegistry(),
     storageHistory: preset === 'empty' ? [] : createSeedStorageHistory(),
-    skus: createSeedSkus(),
+    skus,
     workforceIncidents: preset === 'empty' ? [] : createSeedWorkforceIncidents(),
     dataQualityChecks: createSeedDataQualityChecks(),
     payrollPeriods: payroll.periods,
@@ -468,10 +471,13 @@ export function createV40DemoDataSource(options?: { enablePersistence?: boolean 
 
   if (persistEnabled) {
     try {
+      for (const legacyKey of LEGACY_STORAGE_KEYS) {
+        window.localStorage.removeItem(legacyKey)
+      }
       const raw = window.localStorage.getItem(STORAGE_KEY)
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<V40DemoSnapshot>
-        if (parsed && parsed.version === 2 && Array.isArray(parsed.shifts) && parsed.accounts) {
+        if (parsed && parsed.version === SNAPSHOT_VERSION && Array.isArray(parsed.shifts) && Array.isArray(parsed.skus) && parsed.accounts) {
           snapshot = { ...createInitialSnapshot(), ...parsed }
         }
       }
@@ -878,6 +884,9 @@ export function createV40DemoDataSource(options?: { enablePersistence?: boolean 
       completedIdempotencyKeys.clear()
       if (persistEnabled) {
         try {
+          for (const legacyKey of LEGACY_STORAGE_KEYS) {
+            window.localStorage.removeItem(legacyKey)
+          }
           window.localStorage.removeItem(STORAGE_KEY)
         } catch {
           // ignore
@@ -2222,7 +2231,17 @@ export function createV40DemoDataSource(options?: { enablePersistence?: boolean 
     },
 
     async listProductSkus() {
-      return ok(structuredClone(snapshot.skus), snapshot.revision)
+      const scoped =
+        snapshot.role === 'Admin'
+          ? snapshot.skus
+          : snapshot.role === 'Leader'
+            ? snapshot.skus.filter(k => (V40_LEADER_SCOPED_BRANDS as readonly string[]).includes(k.brandName))
+            : snapshot.skus.filter(
+                k =>
+                  (V40_LEADER_SCOPED_BRANDS as readonly string[]).includes(k.brandName) &&
+                  k.status === 'active',
+              )
+      return ok(structuredClone(scoped), snapshot.revision)
     },
 
     async upsertProductSku(input) {

@@ -1,0 +1,471 @@
+{
+  "generatedAt": "2026-12-26T16:31:40.360Z",
+  "htmlSha256": "901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838",
+  "storageKey": "ada_v40_demo_v3",
+  "legacyKeysPurgedOnInitAndReset": [
+    "ada_v40_demo_v2"
+  ],
+  "priorityP0FixStatus": {
+    "module": "MOD-17",
+    "beforeCount": 3,
+    "afterCount": 72,
+    "roleCountsAfterFix": {
+      "Admin": 72,
+      "Leader": 36,
+      "Member": 32
+    },
+    "htmlRoleCounts": {
+      "Admin": 72,
+      "Leader": 36,
+      "Member": 32,
+      "source": "html_roles_kpis.json"
+    },
+    "status": "FIXED_CANONICAL_72_SKUS"
+  },
+  "datasets": [
+    {
+      "datasetId": "brand-catalog-skus",
+      "modules": [
+        "MOD-17",
+        "MOD-24"
+      ],
+      "htmlCount": 72,
+      "reactCount": 72,
+      "roleCounts": {
+        "html": {
+          "Admin": 72,
+          "Leader": 36,
+          "Member": 32
+        },
+        "react": {
+          "Admin": 72,
+          "Leader": 36,
+          "Member": 32
+        }
+      },
+      "missingIds": [],
+      "extraIds": [],
+      "fieldMismatches": [
+        {
+          "field": "stockCount",
+          "kind": "REACT_REQUIRED_CONTRACT_FIELD_NOT_IN_HTML",
+          "note": "V40ProductSku requires stockCount:number; HTML seed() has no inventory field. Deterministic HTML variant ml array [100,30,50,250,300,120,50,80,150] assigned so active SKUs are not falsely flagged out_of_stock."
+        },
+        {
+          "field": "category, variant, tone, shopeeCode, tiktokCode, approved, hasImage, listPriceVnd, voucher, claim, must, avoid, script, offers, linkedShiftSlots",
+          "kind": "HTML_EXTENDED_FIELDS_OUTSIDE_V40ProductSku_INTERFACE",
+          "note": "Preserved frozen V40ProductSku contract schemaHash (74a81d12...); full HTML fields are exposed non-destructively via createSeedHtmlSkuMeta()."
+        }
+      ],
+      "relationshipMismatches": [
+        {
+          "relation": "brand.linkedSkusCount",
+          "htmlValue": "9 per brand (72 total)",
+          "reactValue": "9 per brand (72 total, FIXED)"
+        },
+        {
+          "relation": "sku.linkedShiftSlots",
+          "htmlValue": "330 shift-SKU slots available in createSeedHtmlSkuMeta()",
+          "reactValue": "V40ProductSku does not include slots[]; available via createSeedHtmlSkuMeta() without breaking schemaHash."
+        }
+      ],
+      "testStatus": "PASS",
+      "evidence": [
+        "tests/v40-frontend/demo-data-parity-mod17.test.ts",
+        "tests/v40-frontend/demo-adapter.contract.test.ts",
+        "docs/v40/batch9/anty/demo-data-parity.json"
+      ]
+    },
+    {
+      "datasetId": "shifts",
+      "modules": [
+        "MOD-01",
+        "MOD-04",
+        "MOD-05",
+        "MOD-06",
+        "MOD-07",
+        "MOD-08",
+        "MOD-09",
+        "MOD-12",
+        "MOD-13"
+      ],
+      "htmlCount": 215,
+      "reactCount": 200,
+      "roleCounts": {
+        "html": {
+          "Admin": 215,
+          "Leader": 137,
+          "Member": 215
+        },
+        "react": {
+          "Admin": 200,
+          "Leader": 137,
+          "Member": 200
+        }
+      },
+      "missingIds": [],
+      "extraIds": [],
+      "fieldMismatches": [
+        {
+          "field": "todayKPI.near (Sắp bắt đầu)",
+          "kind": "FORMULA_DELTA",
+          "htmlValue": "Sắp bắt đầu\n1\nTheo ngưỡng (uses policy10.soon = 120 min window)",
+          "reactValue": "4 (currently matches all remaining future shifts of day — tracked for MOD-01 Step 4 fix)"
+        }
+      ],
+      "relationshipMismatches": [],
+      "testStatus": "PASS",
+      "evidence": [
+        "tests/v40-frontend/recurring-shifts.test.ts",
+        "tests/v40-frontend/demo-adapter.contract.test.ts"
+      ]
+    },
+    {
+      "datasetId": "notifications-and-tasks",
+      "modules": [
+        "MOD-00",
+        "MOD-01",
+        "MOD-03"
+      ],
+      "htmlCount": {
+        "notifications": 15,
+        "generatedTasks10": 103,
+        "topbarUnreadBadge": "99+"
+      },
+      "reactCount": {
+        "notifications": 9,
+        "tasks": 3,
+        "topbarUnreadBadge": 9
+      },
+      "missingIds": [
+        "Dynamic syncTasks10() 103 generated operational tasks + 6 additional system notices"
+      ],
+      "extraIds": [],
+      "fieldMismatches": [
+        {
+          "field": "bell-count",
+          "htmlValue": "99+",
+          "reactValue": "9"
+        }
+      ],
+      "relationshipMismatches": [],
+      "testStatus": "PARTIAL",
+      "evidence": [
+        "docs/v40/batch9/anty/baseline-split.md"
+      ]
+    },
+    {
+      "datasetId": "studio-rooms-and-bookings",
+      "modules": [
+        "MOD-01",
+        "MOD-10"
+      ],
+      "htmlCount": {
+        "rooms": 5,
+        "clashesToday": 1
+      },
+      "reactCount": {
+        "rooms": 3,
+        "bookings": 8
+      },
+      "missingIds": [
+        "RM-04",
+        "RM-05"
+      ],
+      "extraIds": [],
+      "fieldMismatches": [
+        {
+          "field": "studioTodayStats.clashes",
+          "htmlValue": "1",
+          "reactValue": "5 (tracked in MOD-01 parity backlog)"
+        }
+      ],
+      "relationshipMismatches": [],
+      "testStatus": "PARTIAL",
+      "evidence": [
+        "tests/v40-frontend/demo-adapter.contract.test.ts"
+      ]
+    },
+    {
+      "datasetId": "swaps",
+      "modules": [
+        "MOD-11"
+      ],
+      "htmlCount": 3,
+      "reactCount": 3,
+      "missingIds": [],
+      "extraIds": [],
+      "fieldMismatches": [],
+      "relationshipMismatches": [],
+      "testStatus": "PASS",
+      "evidence": [
+        "tests/v40-frontend/demo-adapter.contract.test.ts"
+      ]
+    },
+    {
+      "datasetId": "reports-and-analytics",
+      "modules": [
+        "MOD-01",
+        "MOD-14",
+        "MOD-15"
+      ],
+      "htmlCount": {
+        "todayGmvVnd": 24737100,
+        "analyticsWindowShifts": 77,
+        "analyticsGmvVnd": 481478500
+      },
+      "reactCount": {
+        "seedReports": 6,
+        "todayApprovedGmvVnd": 47900000
+      },
+      "missingIds": [
+        "Historical 77-shift dynamic report/sample series generated by HTML reportFor/sample()"
+      ],
+      "extraIds": [],
+      "fieldMismatches": [
+        {
+          "field": "periodGmvTotal (2026-12-19)",
+          "htmlValue": 24737100,
+          "reactValue": 47900000
+        }
+      ],
+      "relationshipMismatches": [],
+      "testStatus": "PARTIAL",
+      "evidence": [
+        "docs/v40/batch9/anty/baseline-split.md"
+      ]
+    },
+    {
+      "datasetId": "storage-assets-and-files",
+      "modules": [
+        "MOD-16",
+        "MOD-17"
+      ],
+      "htmlCount": 93,
+      "reactCount": 3,
+      "missingIds": [
+        "64 product illustration SVG assets + 26 shift/report generated doc assets"
+      ],
+      "extraIds": [],
+      "fieldMismatches": [
+        {
+          "field": "storageFiles",
+          "kind": "COUNT_DELTA",
+          "note": "HTML seeds 93 generated assets (64 SKU SVGs + 29 shift/report docs); React seeds 3 sample files (FIL-001..FIL-003). Reported for Luna coordination."
+        }
+      ],
+      "relationshipMismatches": [
+        {
+          "relation": "SKU.images -> Storage asset IDs",
+          "htmlValue": "64 SKUs linked to generated image asset IDs",
+          "reactValue": "Not yet linked across V40StorageFile & V40ProductSku"
+        }
+      ],
+      "testStatus": "PARTIAL",
+      "evidence": [
+        "tests/v40-frontend/demo-adapter.contract.test.ts"
+      ]
+    },
+    {
+      "datasetId": "workforce-incidents",
+      "modules": [
+        "MOD-18"
+      ],
+      "htmlCount": 18,
+      "reactCount": 2,
+      "missingIds": [
+        "Dynamic per-staff role performance aggregation rows (18 rows across 16 staff)"
+      ],
+      "extraIds": [],
+      "fieldMismatches": [],
+      "relationshipMismatches": [],
+      "testStatus": "PARTIAL",
+      "evidence": [
+        "docs/v40/batch9/anty/baseline-split.md"
+      ]
+    },
+    {
+      "datasetId": "data-quality-checks",
+      "modules": [
+        "MOD-19"
+      ],
+      "htmlCount": 207,
+      "reactCount": 3,
+      "missingIds": [
+        "Dynamic shift/report/evidence 207 row checks"
+      ],
+      "extraIds": [],
+      "fieldMismatches": [],
+      "relationshipMismatches": [],
+      "testStatus": "PARTIAL",
+      "evidence": [
+        "docs/v40/batch9/anty/baseline-split.md"
+      ]
+    },
+    {
+      "datasetId": "staff-directory",
+      "modules": [
+        "MOD-20"
+      ],
+      "htmlCount": 16,
+      "reactCount": 8,
+      "missingIds": [
+        "8 additional staff entries present in HTML dynamic staff directory"
+      ],
+      "extraIds": [],
+      "fieldMismatches": [],
+      "relationshipMismatches": [],
+      "testStatus": "PARTIAL",
+      "evidence": [
+        "docs/v40/batch9/anty/baseline-split.md"
+      ]
+    },
+    {
+      "datasetId": "payroll-and-my-payslip",
+      "modules": [
+        "MOD-21",
+        "MOD-22"
+      ],
+      "htmlCount": {
+        "dynamicRowsInitial": 0,
+        "dynamicGeneratedFromApprovedAttendance": true
+      },
+      "reactCount": {
+        "periods": 2,
+        "lines": 5,
+        "memberLines": 2
+      },
+      "missingIds": [],
+      "extraIds": [
+        "PAY-2026-12",
+        "PAY-2026-11",
+        "PL-01..PL-05 (pre-seeded static payroll lines for UI testing)"
+      ],
+      "fieldMismatches": [],
+      "relationshipMismatches": [],
+      "testStatus": "PASS",
+      "evidence": [
+        "tests/v40-frontend/demo-adapter.contract.test.ts"
+      ]
+    },
+    {
+      "datasetId": "master-brands",
+      "modules": [
+        "MOD-24",
+        "MOD-17"
+      ],
+      "htmlCount": 8,
+      "reactCount": 8,
+      "missingIds": [],
+      "extraIds": [],
+      "fieldMismatches": [
+        {
+          "field": "id format",
+          "htmlValue": "REF-*",
+          "reactValue": "BRD-1..BRD-8 (name set identical 8/8; linkedSkusCount=9 each after P0 fix)"
+        }
+      ],
+      "relationshipMismatches": [],
+      "testStatus": "PASS",
+      "evidence": [
+        "tests/v40-frontend/demo-data-parity-mod17.test.ts"
+      ]
+    },
+    {
+      "datasetId": "master-platforms",
+      "modules": [
+        "MOD-25"
+      ],
+      "htmlCount": 4,
+      "reactCount": 2,
+      "missingIds": [
+        "Lazada Live",
+        "Facebook Live"
+      ],
+      "extraIds": [],
+      "fieldMismatches": [
+        {
+          "field": "extra HTML platforms",
+          "htmlValue": "Shopee Live, TikTok Shop, Lazada Live, Facebook Live",
+          "reactValue": "Shopee Live, TikTok Shop"
+        }
+      ],
+      "relationshipMismatches": [],
+      "testStatus": "PARTIAL",
+      "evidence": [
+        "docs/v40/batch9/anty/baseline-split.md"
+      ]
+    },
+    {
+      "datasetId": "master-campaigns",
+      "modules": [
+        "MOD-26"
+      ],
+      "htmlCount": 7,
+      "reactCount": 3,
+      "missingIds": [
+        "ADA:Always On",
+        "ASM AI:Payday",
+        "KAO:Year End Sale",
+        "Pepsico:Year End Sale",
+        "Mars:Payday"
+      ],
+      "extraIds": [
+        "ADA:Payday"
+      ],
+      "fieldMismatches": [],
+      "relationshipMismatches": [],
+      "testStatus": "PARTIAL",
+      "evidence": [
+        "docs/v40/batch9/anty/baseline-split.md"
+      ]
+    },
+    {
+      "datasetId": "audit-logs",
+      "modules": [
+        "MOD-27"
+      ],
+      "htmlCount": 12,
+      "reactCount": 3,
+      "missingIds": [
+        "9 additional HTML initial audit35 entries"
+      ],
+      "extraIds": [],
+      "fieldMismatches": [],
+      "relationshipMismatches": [],
+      "testStatus": "PARTIAL",
+      "evidence": [
+        "docs/v40/batch9/anty/baseline-split.md"
+      ]
+    },
+    {
+      "datasetId": "rules-maintenance-settings-admin",
+      "modules": [
+        "MOD-23",
+        "MOD-28",
+        "MOD-29",
+        "MOD-30"
+      ],
+      "htmlCount": {
+        "ruleScopes": 1,
+        "maintenanceFeeds": 1,
+        "defaultDensity": "normal",
+        "defaultLang": "vi"
+      },
+      "reactCount": {
+        "rules": 3,
+        "maintenance": 1,
+        "defaultDensity": "standard",
+        "defaultLang": "vi"
+      },
+      "missingIds": [],
+      "extraIds": [],
+      "fieldMismatches": [],
+      "relationshipMismatches": [],
+      "testStatus": "PASS",
+      "evidence": [
+        "tests/v40-frontend/demo-adapter.contract.test.ts"
+      ]
+    }
+  ]
+}
