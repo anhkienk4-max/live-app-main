@@ -25,6 +25,7 @@ import { formatDateVn, formatMinutesHm } from '@/lib/v40-frontend/view-models/sh
 import {
   V40Dialog,
   V40Empty,
+  V40MainFrame,
   V40Notice,
   V40Pager,
 } from '../common/V40Primitives'
@@ -154,47 +155,60 @@ export function V40StaffScreen({ initialTab = 'all' }: { initialTab?: StaffTab }
   const paged = filteredStaff.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   return (
-    <div className="z sd-page" data-testid="v40-staff-screen">
-      <div className="zhead">
-        <div>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Danh bạ nhân sự', 'Staff Directory')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions" />
+        </div>
+      }
+      contentAriaLabel={t('Danh bạ nhân sự', 'Staff Directory')}
+      contentTestId="v40-staff-screen"
+    >
+      <div className="z long-exempt12 hr25 sd-page">
+        <div className="zhead">
           <h1>{t('Danh bạ nhân sự', 'Staff Directory')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
-          </p>
+          <span style={{ flex: 1 }} />
+          <div className="zactions">
+            <button type="button" className="zb" onClick={() => router.push('/workforce')}>
+              {t('Hiệu suất', 'Workforce')}
+            </button>
+            <button type="button" className="zb pri" onClick={exportStaffXlsx}>
+              <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export XLSX')}
+            </button>
+          </div>
         </div>
-        <div className="zactions">
-          <button type="button" className="zb" onClick={() => router.push('/workforce')}>
-            {t('Hiệu suất', 'Workforce')}
-          </button>
-          <button type="button" className="zb pri" onClick={exportStaffXlsx}>
-            <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export XLSX')}
-          </button>
-        </div>
-      </div>
 
-      {/* Tabs */}
-      <div className="tabs" role="tablist">
-        {([
-          ['all', canManage ? 'Danh bạ hoạt động' : 'Hồ sơ của tôi', canManage ? 'Active Directory' : 'My Profile'],
-          ...(canManage
-            ? [
-                ['requests', 'Yêu cầu tài khoản', 'Account Requests'] as const,
-                ['archived', 'Tạm ngưng / Lưu trữ', 'Inactive'] as const,
-              ]
-            : []),
-        ] as const).map(([key, vi, en]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            className={`tab ${tab === key ? 'on' : ''}`}
-            onClick={() => { setSelectedTab(key); setPage(1) }}
-          >
-            {t(vi, en)}
-          </button>
-        ))}
-      </div>
+        {/* Tabs (.tbar25 > .ztabs matching V40 HTML) */}
+        <div className="tbar25">
+          <div className="ztabs" role="tablist">
+            {([
+              ['all', canManage ? 'Danh bạ hoạt động' : 'Hồ sơ của tôi', canManage ? 'Active Directory' : 'My Profile'],
+              ...(canManage
+                ? [
+                    ['requests', 'Yêu cầu tài khoản', 'Account Requests'] as const,
+                    ['archived', 'Tạm ngưng / Lưu trữ', 'Inactive'] as const,
+                  ]
+                : []),
+            ] as const).map(([key, vi, en]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                className={`zb${tab === key ? ' on' : ''}`}
+                onClick={() => { setSelectedTab(key); setPage(1) }}
+              >
+                {t(vi, en)}
+              </button>
+            ))}
+          </div>
+        </div>
 
       {!canManage && tab === 'requests' && (
         <V40Notice tone="warning">
@@ -403,6 +417,7 @@ export function V40StaffScreen({ initialTab = 'all' }: { initialTab?: StaffTab }
           </fieldset>
         </form>
       </V40Dialog>
-    </div>
+      </div>
+    </V40MainFrame>
   )
 }

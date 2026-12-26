@@ -17,6 +17,7 @@ import { V40HtmlIcon } from '@/lib/v40-frontend/icons'
 import {
   V40Dialog,
   V40Empty,
+  V40MainFrame,
   V40Notice,
 } from '../common/V40Primitives'
 
@@ -241,60 +242,76 @@ export function V40StorageScreen({
   }
 
   return (
-    <div className="z s29" data-testid="v40-storage-screen">
-      <div className="heading">
-        <div>
-          <h1>{t('Kho file', 'Storage')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{providerStatus?.provider ?? 'demo_local'}</span> · {role}
-          </p>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Kho file', 'Storage')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{providerStatus?.provider ?? 'demo_local'}</span> · {role}
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions" />
         </div>
-        <div className="row wrap inline" id="heading-actions">
-          <button type="button" className="btn" onClick={() => setGridView(g => !g)}>
-            {gridView ? t('Xem bảng', 'Table view') : t('Xem thẻ', 'Grid view')}
-          </button>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={!providerStatus?.canUpload}
-            onClick={() => {
-              setUploadProgress(null)
-              setUploadOpen(true)
-            }}
-          >
-            <V40HtmlIcon name="upload" /> {t('Tải lên', 'Upload')}
-          </button>
-        </div>
-      </div>
+      }
+      contentAriaLabel={t('Kho file vận hành', 'Operations file storage')}
+      contentTestId="v40-storage-screen"
+    >
+      <div className="z long-exempt12">
+        <div id="s29-root" className="s29">
+          <header className="s29header">
+            <div>
+              <h1>{t('Kho file', 'Storage')}</h1>
+              <p className="subtitle">
+                <span>{providerStatus?.provider ?? 'demo_local'}</span> · {role}
+              </p>
+            </div>
+            <div className="zactions">
+              <button type="button" className="zb" onClick={() => setGridView(g => !g)}>
+                {gridView ? t('Xem bảng', 'Table view') : t('Xem thẻ', 'Grid view')}
+              </button>
+              <button
+                type="button"
+                className="zb pri"
+                disabled={!providerStatus?.canUpload}
+                onClick={() => {
+                  setUploadProgress(null)
+                  setUploadOpen(true)
+                }}
+              >
+                <V40HtmlIcon name="upload" /> {t('Tải lên', 'Upload')}
+              </button>
+            </div>
+          </header>
 
-      {providerStatus?.isSimulatedDemo && (
-        <V40Notice tone="info">
-          {t(
-            `Chế độ Demo mô phỏng (${providerStatus.provider}): Không kết nối Google Drive, OneDrive hoặc Supabase Storage thật. ${providerStatus.notice}`,
-            `Simulated Demo Storage (${providerStatus.provider}): No real Google Drive, OneDrive, or Supabase Storage calls.`,
+          {providerStatus?.isSimulatedDemo && (
+            <V40Notice tone="info">
+              {t(
+                `Chế độ Demo mô phỏng (${providerStatus.provider}): Không kết nối Google Drive, OneDrive hoặc Supabase Storage thật. ${providerStatus.notice}`,
+                `Simulated Demo Storage (${providerStatus.provider}): No real Google Drive, OneDrive, or Supabase Storage calls.`,
+              )}
+            </V40Notice>
           )}
-        </V40Notice>
-      )}
 
-      {/* Tabs matching V40 storage */}
-      <div className="tabs" role="tablist">
-        {([
-          ['explorer', 'Tệp vận hành', 'Files Explorer'],
-          ['resources', 'Tài nguyên', 'Resource Registry'],
-          ...(isAdmin ? [['setup', 'Thiết lập', 'Provider Setup']] as const : []),
-        ] as const).map(([key, vi, en]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={section === key}
-            className={`tab ${section === key ? 'on' : ''}`}
-            onClick={() => setSection(key)}
-          >
-            {t(vi, en)}
-          </button>
-        ))}
-      </div>
+          {/* Tabs matching V40 HTML .s29tabs */}
+          <nav className="s29tabs" role="tablist">
+            {([
+              ['explorer', 'Tệp vận hành', 'Files Explorer'],
+              ['resources', 'Tài nguyên', 'Resource Registry'],
+              ...(isAdmin ? [['setup', 'Thiết lập', 'Provider Setup']] as const : []),
+            ] as const).map(([key, vi, en]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={section === key}
+                className={`zb${section === key ? ' on' : ''}`}
+                onClick={() => setSection(key)}
+              >
+                {t(vi, en)}
+              </button>
+            ))}
+          </nav>
 
       {/* SECTION: RESOURCES REGISTRY */}
       {section === 'resources' && (
@@ -638,6 +655,8 @@ export function V40StorageScreen({
           </div>
         )}
       </V40Dialog>
-    </div>
+        </div>
+      </div>
+    </V40MainFrame>
   )
 }

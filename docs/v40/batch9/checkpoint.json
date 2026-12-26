@@ -1,11 +1,11 @@
 {
   "batch": "batch9",
-  "phase": "9.7a-checkpoint",
-  "layer": "9.7a",
+  "phase": "9.7b-checkpoint",
+  "layer": "9.7b",
   "branch": "feat/v40-full-react-frontend",
   "baseShaBeforeBatch9": "9a7b8884eae949da41855db47d285a74e508823d",
   "htmlSha256": "901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838",
-  "buildId": "nk4NdNUyGirBpzbq-t_vr",
+  "buildId": "NzdzLYbtOeJHG08T4QTOG",
   "completedLayers": [
     "9.0-9.1-baseline",
     "9.2-9.3-html-body-css",
@@ -14,10 +14,10 @@
     "9.6-01-dashboard-partial",
     "9.6-04-calendar-02-profile",
     "9.6-09-staffing-10-resources-15-analytics",
-    "9.7a-notifications-shifts-open-mine-reg-swaps-live-att-reports"
+    "9.7a-notifications-shifts-open-mine-reg-swaps-live-att-reports",
+    "9.7b-storage-catalog-workforce-dq-staff-payroll-payslip"
   ],
   "remainingLayers": [
-    "9.7b-storage-catalog-workforce-dq-staff-payroll-payslip",
     "9.7c-admin-masterdata-audit-rules-maintenance-settings",
     "9.8-full-matrix-preview"
   ],

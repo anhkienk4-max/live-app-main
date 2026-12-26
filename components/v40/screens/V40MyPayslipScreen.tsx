@@ -15,7 +15,7 @@ import {
   formatMinutesHm,
   formatVnd,
 } from '@/lib/v40-frontend/view-models/shiftViewModels'
-import { V40Empty, V40Notice } from '../common/V40Primitives'
+import { V40Empty, V40MainFrame, V40Notice } from '../common/V40Primitives'
 
 export function V40MyPayslipScreen() {
   const router = useRouter()
@@ -75,28 +75,40 @@ export function V40MyPayslipScreen() {
   }
 
   return (
-    <div className="p27 p27slip p28" data-testid="v40-my-payslip-screen">
-      <div className="heading">
-        <div>
-          <h1>{t('Phiếu lương cá nhân', 'My Payslip')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{session.fullName}</span> · {formatDateVn(V40_DEMO_DAY)} · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT
-          </p>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Phiếu lương cá nhân', 'My Payslip')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{session.fullName}</span> · {formatDateVn(V40_DEMO_DAY)} · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions" />
         </div>
-        <div className="row wrap inline" id="heading-actions">
-          {role === 'Admin' && (
-            <button type="button" className="btn" onClick={() => router.push('/payroll')}>
-              {t('Quản lý bảng lương', 'Payroll Admin')}
-            </button>
-          )}
-          <button type="button" className="btn" onClick={() => setPrivacyMask(m => !m)}>
-            <V40HtmlIcon name="eye" /> {privacyMask ? t('Hiện số tiền', 'Show Amounts') : t('Ẩn số tiền', 'Mask Amounts')}
-          </button>
-          <button type="button" className="btn primary" onClick={exportPayslip}>
-            <V40HtmlIcon name="download" /> {t('Xuất phiếu Excel', 'Export XLSX')}
-          </button>
-        </div>
-      </div>
+      }
+      contentAriaLabel={t('Phiếu lương cá nhân', 'My Payslip')}
+      contentTestId="v40-my-payslip-screen"
+    >
+      <div className="z long-exempt12 hr25">
+        <div className="p28space p27 p27slip p28">
+          <div className="zhead">
+            <h1>{t('Phiếu lương cá nhân', 'My Payslip')}</h1>
+            <span style={{ flex: 1 }} />
+            <div className="zactions">
+              {role === 'Admin' && (
+                <button type="button" className="zb" onClick={() => router.push('/payroll')}>
+                  {t('Quản lý bảng lương', 'Payroll Admin')}
+                </button>
+              )}
+              <button type="button" className="zb" onClick={() => setPrivacyMask(m => !m)}>
+                <V40HtmlIcon name="eye" /> {privacyMask ? t('Hiện số tiền', 'Show Amounts') : t('Ẩn số tiền', 'Mask Amounts')}
+              </button>
+              <button type="button" className="zb pri" onClick={exportPayslip}>
+                <V40HtmlIcon name="download" /> {t('Xuất phiếu Excel', 'Export XLSX')}
+              </button>
+            </div>
+          </div>
 
       <div className="row wrap inline" style={{ marginBottom: 12 }}>
         <select
@@ -168,6 +180,8 @@ export function V40MyPayslipScreen() {
           </div>
         )}
       </section>
-    </div>
+        </div>
+      </div>
+    </V40MainFrame>
   )
 }

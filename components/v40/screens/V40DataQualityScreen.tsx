@@ -16,7 +16,7 @@ import {
   formatDateVn,
   formatMinutesHm,
 } from '@/lib/v40-frontend/view-models/shiftViewModels'
-import { V40Empty, V40Notice } from '../common/V40Primitives'
+import { V40Empty, V40MainFrame, V40Notice } from '../common/V40Primitives'
 
 const SEVERITY_META: Record<V40DataQualityCheck['severity'], { vi: string; en: string; tone: string }> = {
   critical: { vi: 'Nghiêm trọng', en: 'Critical', tone: 'red' },
@@ -76,26 +76,37 @@ export function V40DataQualityScreen() {
   }
 
   return (
-    <div className="z hr25" data-testid="v40-data-quality-screen">
-      <div className="zhead">
-        <div>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Chất lượng dữ liệu', 'Data Quality')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions" />
+        </div>
+      }
+      contentAriaLabel={t('Chất lượng dữ liệu', 'Data Quality')}
+      contentTestId="v40-data-quality-screen"
+    >
+      <div className="z long-exempt12 hr25">
+        <div className="zhead">
           <h1>{t('Chất lượng dữ liệu', 'Data Quality Checks')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
-          </p>
+          <span style={{ flex: 1 }} />
+          <div className="zactions">
+            <button type="button" className="zb" onClick={() => router.push('/workforce')}>
+              {t('Hiệu suất', 'Workforce')}
+            </button>
+            <button type="button" className="zb" onClick={exportQualityXlsx}>
+              <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export')}
+            </button>
+            <button type="button" className="zb pri" onClick={() => void checksQuery.retry()}>
+              <V40HtmlIcon name="refresh" /> {t('Kiểm tra lại', 'Re-scan')}
+            </button>
+          </div>
         </div>
-        <div className="zactions">
-          <button type="button" className="zb" onClick={() => router.push('/workforce')}>
-            {t('Hiệu suất', 'Workforce')}
-          </button>
-          <button type="button" className="zb" onClick={exportQualityXlsx}>
-            <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export')}
-          </button>
-          <button type="button" className="zb pri" onClick={() => void checksQuery.retry()}>
-            <V40HtmlIcon name="refresh" /> {t('Kiểm tra lại', 'Re-scan')}
-          </button>
-        </div>
-      </div>
 
       {/* Summary KPIs */}
       <div className="cards24">
@@ -203,6 +214,7 @@ export function V40DataQualityScreen() {
           </table>
         </div>
       )}
-    </div>
+      </div>
+    </V40MainFrame>
   )
 }

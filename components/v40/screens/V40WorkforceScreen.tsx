@@ -16,7 +16,7 @@ import {
   formatMinutesHm,
 } from '@/lib/v40-frontend/view-models/shiftViewModels'
 import { V40Chart } from '../common/V40Chart'
-import { V40Empty, V40Notice } from '../common/V40Primitives'
+import { V40Empty, V40MainFrame, V40Notice } from '../common/V40Primitives'
 
 type WorkforceTab = 'overview' | 'individual' | 'incidents' | 'photos' | 'ranking'
 
@@ -126,26 +126,38 @@ export function V40WorkforceScreen() {
     null
 
   return (
-    <div className="z wf26" data-testid="v40-workforce-screen">
-      <div className="zhead">
-        <div>
-          <h1>{t('Hiệu suất nhân sự', 'Workforce Performance')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
-          </p>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Hiệu suất nhân sự', 'Workforce Performance')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions" />
         </div>
-        <div className="zactions">
-          <button type="button" className="zb" onClick={() => router.push('/my-payslip')}>
-            {t('Phiếu lương của tôi', 'My Payslip')}
-          </button>
-          <button type="button" className="zb" onClick={() => router.push('/data-quality')}>
-            {t('Chất lượng dữ liệu', 'Data Quality')}
-          </button>
-          <button type="button" className="zb" onClick={() => router.push('/calendar?tab=attendance')}>
-            {t('Chấm công', 'Attendance')}
-          </button>
-        </div>
-      </div>
+      }
+      contentAriaLabel={t('Hiệu suất nhân sự', 'Workforce Performance')}
+      contentTestId="v40-workforce-screen"
+    >
+      <div className="z long-exempt12 hr25">
+        <div className="wf26">
+          <div className="zhead">
+            <h1>{t('Hiệu suất nhân sự', 'Workforce Performance')}</h1>
+            <span style={{ flex: 1 }} />
+            <div className="zactions">
+              <button type="button" className="zb" onClick={() => router.push('/my-payslip')}>
+                {t('Phiếu lương của tôi', 'My Payslip')}
+              </button>
+              <button type="button" className="zb" onClick={() => router.push('/data-quality')}>
+                {t('Chất lượng dữ liệu', 'Data Quality')}
+              </button>
+              <button type="button" className="zb" onClick={() => router.push('/calendar?tab=attendance')}>
+                {t('Chấm công', 'Attendance')}
+              </button>
+            </div>
+          </div>
 
       <div className="tbar25">
         <div className="ztabs" role="tablist">
@@ -388,6 +400,8 @@ export function V40WorkforceScreen() {
           </div>
         </section>
       )}
-    </div>
+        </div>
+      </div>
+    </V40MainFrame>
   )
 }

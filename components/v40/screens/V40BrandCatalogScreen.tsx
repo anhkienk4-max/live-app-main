@@ -24,6 +24,7 @@ import {
   V40BrandMark,
   V40Dialog,
   V40Empty,
+  V40MainFrame,
   V40Pager,
 } from '../common/V40Primitives'
 
@@ -155,28 +156,40 @@ export function V40BrandCatalogScreen() {
   const paged = filteredSkus.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   return (
-    <div className="z" data-testid="v40-brand-catalog-screen">
-      <div className="heading">
-        <div>
-          <h1>{t('Danh mục sản phẩm', 'Product Catalog')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
-          </p>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Danh mục sản phẩm', 'Product Catalog')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions" />
         </div>
-        <div className="row wrap inline" id="heading-actions">
-          <button type="button" className="btn" onClick={exportCatalogXlsx}>
-            <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export XLSX')}
-          </button>
-          {canEdit && (
-            <button type="button" className="btn primary" onClick={() => openSkuModal(null)}>
-              <V40HtmlIcon name="plus" /> {t('Thêm sản phẩm', 'Add SKU')}
-            </button>
-          )}
-        </div>
-      </div>
+      }
+      contentAriaLabel={t('Danh mục sản phẩm', 'Product Catalog')}
+      contentTestId="v40-brand-catalog-screen"
+    >
+      <div className="z long-exempt12">
+        <div className="cat30">
+          <div className="zhead">
+            <h1>{t('Danh mục sản phẩm', 'Product Catalog')}</h1>
+            <span style={{ flex: 1 }} />
+            <div className="zactions">
+              <button type="button" className="zb" onClick={exportCatalogXlsx}>
+                <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export XLSX')}
+              </button>
+              {canEdit && (
+                <button type="button" className="zb pri" onClick={() => openSkuModal(null)}>
+                  <V40HtmlIcon name="plus" /> {t('Thêm sản phẩm', 'Add SKU')}
+                </button>
+              )}
+            </div>
+          </div>
 
-      {/* Filters */}
-      <div className="zslicers">
+          {/* Filters */}
+          <div className="catFilters30 zslicers">
         <input
           type="search"
           className="control"
@@ -360,6 +373,8 @@ export function V40BrandCatalogScreen() {
           </label>
         </form>
       </V40Dialog>
-    </div>
+        </div>
+      </div>
+    </V40MainFrame>
   )
 }

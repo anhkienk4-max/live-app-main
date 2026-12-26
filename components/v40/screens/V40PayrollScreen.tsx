@@ -16,7 +16,7 @@ import {
   formatMinutesHm,
   formatVnd,
 } from '@/lib/v40-frontend/view-models/shiftViewModels'
-import { V40Empty, V40Notice } from '../common/V40Primitives'
+import { V40Empty, V40MainFrame, V40Notice } from '../common/V40Primitives'
 
 type PayrollTab = 'workspace' | 'periods' | 'rates'
 
@@ -51,25 +51,39 @@ export function V40PayrollScreen() {
 
   if (!isAdmin) {
     return (
-      <div className="p27" data-testid="v40-payroll-screen">
-        <div className="heading">
-          <div>
-            <h1>{t('Bảng lương', 'Payroll')}</h1>
-            <p id="subtitle" className="subtitle">{role}</p>
+      <V40MainFrame
+        heading={
+          <div className="heading">
+            <div>
+              <h1>{t('Bảng lương', 'Payroll')}</h1>
+              <p id="subtitle" className="subtitle">{role}</p>
+            </div>
+            <div className="row wrap inline" id="heading-actions" />
           </div>
-          <div className="row wrap inline">
-            <button type="button" className="btn primary" onClick={() => router.push('/my-payslip')}>
-              {t('Phiếu lương của tôi', 'My Payslip')}
-            </button>
+        }
+        contentAriaLabel={t('Bảng lương', 'Payroll')}
+        contentTestId="v40-payroll-screen"
+      >
+        <div className="z long-exempt12 hr25">
+          <div className="p27">
+            <div className="zhead">
+              <h1>{t('Bảng lương', 'Payroll')}</h1>
+              <span style={{ flex: 1 }} />
+              <div className="zactions">
+                <button type="button" className="zb pri" onClick={() => router.push('/my-payslip')}>
+                  {t('Phiếu lương của tôi', 'My Payslip')}
+                </button>
+              </div>
+            </div>
+            <V40Notice tone="warning">
+              {t(
+                'Bạn không có quyền truy cập bảng lương (403). Bảng lương doanh nghiệp chỉ dành cho Admin.',
+                'Access restricted (403). Company payroll is Admin-only; view your personal payslip instead.',
+              )}
+            </V40Notice>
           </div>
         </div>
-        <V40Notice tone="warning">
-          {t(
-            'Bạn không có quyền truy cập bảng lương (403). Bảng lương doanh nghiệp chỉ dành cho Admin.',
-            'Access restricted (403). Company payroll is Admin-only; view your personal payslip instead.',
-          )}
-        </V40Notice>
-      </div>
+      </V40MainFrame>
     )
   }
 
@@ -125,48 +139,62 @@ export function V40PayrollScreen() {
   const totalHours = lines.reduce((acc, l) => acc + l.workedHours, 0)
 
   return (
-    <div className="p27" data-testid="v40-payroll-screen">
-      <div className="heading">
-        <div>
-          <h1>{t('Bảng lương', 'Payroll')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · Admin
-          </p>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Bảng lương', 'Payroll')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · Admin
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions" />
         </div>
-        <div className="row wrap inline" id="heading-actions">
-          <button type="button" className="btn" onClick={() => router.push('/my-payslip')}>
-            {t('Phiếu lương cá nhân', 'My Payslip')}
-          </button>
-          <button type="button" className="btn" onClick={exportPayrollXlsx}>
-            <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export XLSX')}
-          </button>
-          {activePeriod && (
-            <button type="button" className="btn primary" disabled={lockMut.pending} onClick={() => void handleToggleLock()}>
-              <V40HtmlIcon name="shield" />{' '}
-              {activePeriod.status === 'locked' ? t('Mở khóa kỳ', 'Unlock Period') : t('Khóa sổ kỳ lương', 'Lock Period')}
-            </button>
-          )}
-        </div>
-      </div>
+      }
+      contentAriaLabel={t('Bảng lương', 'Payroll')}
+      contentTestId="v40-payroll-screen"
+    >
+      <div className="z long-exempt12 hr25">
+        <div className="p27">
+          <div className="zhead">
+            <h1>{t('Bảng lương', 'Payroll')}</h1>
+            <span style={{ flex: 1 }} />
+            <div className="zactions">
+              <button type="button" className="zb" onClick={() => router.push('/my-payslip')}>
+                {t('Phiếu lương cá nhân', 'My Payslip')}
+              </button>
+              <button type="button" className="zb" onClick={exportPayrollXlsx}>
+                <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export XLSX')}
+              </button>
+              {activePeriod && (
+                <button type="button" className="zb pri" disabled={lockMut.pending} onClick={() => void handleToggleLock()}>
+                  <V40HtmlIcon name="shield" />{' '}
+                  {activePeriod.status === 'locked' ? t('Mở khóa kỳ', 'Unlock Period') : t('Khóa sổ kỳ lương', 'Lock Period')}
+                </button>
+              )}
+            </div>
+          </div>
 
-      <div className="tabs" role="tablist">
-        {([
-          ['workspace', 'Bảng tính lương', 'Payroll Workspace'],
-          ['periods', 'Danh sách kỳ lương', 'Periods'],
-          ['rates', 'Đơn giá tham chiếu', 'Rate Cards'],
-        ] as const).map(([key, vi, en]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            className={`tab ${tab === key ? 'on' : ''}`}
-            onClick={() => setTab(key)}
-          >
-            {t(vi, en)}
-          </button>
-        ))}
-      </div>
+          <div className="p27tabs">
+            <div className="ztabs" role="tablist">
+              {([
+                ['workspace', 'Bảng tính lương', 'Payroll Workspace'],
+                ['periods', 'Danh sách kỳ lương', 'Periods'],
+                ['rates', 'Đơn giá tham chiếu', 'Rate Cards'],
+              ] as const).map(([key, vi, en]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === key}
+                  className={`zb${tab === key ? ' on' : ''}`}
+                  onClick={() => setTab(key)}
+                >
+                  {t(vi, en)}
+                </button>
+              ))}
+            </div>
+          </div>
 
       {activePeriod && (
         <div className="row wrap inline" style={{ marginTop: 12, justifyContent: 'space-between' }}>
@@ -287,6 +315,8 @@ export function V40PayrollScreen() {
           </V40Notice>
         </section>
       )}
-    </div>
+        </div>
+      </div>
+    </V40MainFrame>
   )
 }
