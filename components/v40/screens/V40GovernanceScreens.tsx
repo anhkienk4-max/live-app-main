@@ -23,6 +23,7 @@ import { formatDateVn, formatMinutesHm } from '@/lib/v40-frontend/view-models/sh
 import {
   V40Dialog,
   V40Empty,
+  V40MainFrame,
   V40Notice,
   V40Pager,
 } from '../common/V40Primitives'
@@ -80,23 +81,35 @@ export function V40AuditScreen() {
   const paged = logs.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   return (
-    <div className="z audit35" data-testid="v40-audit-screen">
-      <div className="heading">
-        <div>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Lịch sử kiểm toán', 'Audit Log')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions" />
+        </div>
+      }
+      contentAriaLabel={t('Lịch sử kiểm toán', 'Audit Log')}
+      contentTestId="v40-audit-screen"
+    >
+      <div className="z long-exempt12">
+        <div className="zhead">
           <h1>{t('Lịch sử kiểm toán', 'Audit Log')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
-          </p>
+          <span style={{ flex: 1 }} />
+          <div className="zactions">
+            <button type="button" className="zb" onClick={() => void logsQuery.retry()}>
+              <V40HtmlIcon name="refresh" /> {t('Làm mới', 'Refresh')}
+            </button>
+            <button type="button" className="zb pri" onClick={exportAuditXlsx}>
+              <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export XLSX')}
+            </button>
+          </div>
         </div>
-        <div className="row wrap inline" id="heading-actions">
-          <button type="button" className="btn" onClick={() => void logsQuery.retry()}>
-            <V40HtmlIcon name="refresh" /> {t('Làm mới', 'Refresh')}
-          </button>
-          <button type="button" className="btn primary" onClick={exportAuditXlsx}>
-            <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export XLSX')}
-          </button>
-        </div>
-      </div>
+        <div className="audit35">
 
       <div className="zslicers">
         <input
@@ -149,7 +162,9 @@ export function V40AuditScreen() {
         </div>
       )}
       <V40Pager page={safePage} total={logs.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={sz => { setPageSize(sz); setPage(1) }} />
-    </div>
+        </div>
+      </div>
+    </V40MainFrame>
   )
 }
 
@@ -208,16 +223,27 @@ export function V40RulesScreen() {
   }
 
   return (
-    <div className="z" data-testid="v40-rules-screen">
-      <div className="heading">
-        <div>
-          <h1>{t('Trung tâm Quy tắc vận hành', 'Operational Rules Center')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
-          </p>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Trung tâm Quy tắc vận hành', 'Operational Rules Center')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions" />
         </div>
-        <div className="row wrap inline" id="heading-actions">
-          <select aria-label={t('Nhóm quy tắc', 'Category')} className="control" value={catFilter} onChange={e => setCatFilter(e.target.value as '' | V40OperationalRule['category'])}>
+      }
+      contentAriaLabel={t('Quy tắc vận hành', 'Operational Rules')}
+      contentTestId="v40-rules-screen"
+    >
+      <div className="z long-exempt12">
+        <div className="zhead">
+          <h1>{t('Trung tâm Quy tắc vận hành', 'Operational Rules Center')}</h1>
+          <span style={{ flex: 1 }} />
+          <div className="zactions">
+            <select aria-label={t('Nhóm quy tắc', 'Category')} className="control" value={catFilter} onChange={e => setCatFilter(e.target.value as '' | V40OperationalRule['category'])}>
             <option value="">{t('Tất cả nhóm', 'All categories')}</option>
             <option value="staffing">staffing</option>
             <option value="attendance">attendance</option>
@@ -312,7 +338,8 @@ export function V40RulesScreen() {
           </label>
         </form>
       </V40Dialog>
-    </div>
+      </div>
+    </V40MainFrame>
   )
 }
 
@@ -349,20 +376,33 @@ export function V40MaintenanceScreen() {
   }
 
   return (
-    <div className="z m39" data-testid="v40-maintenance-screen">
-      <div className="zhead">
-        <div>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Bảo trì hệ thống', 'System Maintenance')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{t('Cửa sổ bảo trì, thông báo và khóa ghi cấp server (ICT)', 'Maintenance windows, notices and write locks')}</span>
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions" />
+        </div>
+      }
+      contentAriaLabel={t('Bảo trì hệ thống', 'System Maintenance')}
+      contentTestId="v40-maintenance-screen"
+    >
+      <div className="z long-exempt12">
+        <div className="zhead">
           <h1>{t('Bảo trì hệ thống', 'System Maintenance')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{t('Cửa sổ bảo trì, thông báo và khóa ghi cấp server (ICT)', 'Maintenance windows, notices and write locks')}</span>
-          </p>
+          <span style={{ flex: 1 }} />
+          <div className="zactions">
+            <button type="button" className="zb" onClick={() => router.push('/notifications')}>{t('Thông báo', 'Notifications')}</button>
+            <button type="button" className="zb" onClick={() => router.push('/rules')}>{t('Quy tắc', 'Rules')}</button>
+            <button type="button" className="zb pri" onClick={() => router.push('/resources')}>{t('Điều phối Studio', 'Studio')}</button>
+          </div>
         </div>
-        <div className="zactions">
-          <button type="button" className="zb" onClick={() => router.push('/notifications')}>{t('Thông báo', 'Notifications')}</button>
-          <button type="button" className="zb" onClick={() => router.push('/rules')}>{t('Quy tắc', 'Rules')}</button>
-          <button type="button" className="zb pri" onClick={() => router.push('/resources')}>{t('Điều phối Studio', 'Studio')}</button>
-        </div>
-      </div>
+        <div className="r36-workspace">
+          <div className="m39-shell density-normal m39">
 
       {!isAdmin && (
         <V40Notice tone="info">
@@ -411,7 +451,10 @@ export function V40MaintenanceScreen() {
           </table>
         </div>
       )}
-    </div>
+          </div>
+        </div>
+      </div>
+    </V40MainFrame>
   )
 }
 
@@ -419,6 +462,7 @@ export function V40MaintenanceScreen() {
 // 30. SETTINGS (/settings)
 // ============================================================================
 export function V40SettingsScreen() {
+  const router = useRouter()
   const { isDemoMode, role, setLanguage, setDensity, switchRole, resetDemo, t } = useV40Shell()
   const { showToast } = useV40Toast()
   const isAdmin = role === 'Admin'
@@ -444,15 +488,52 @@ export function V40SettingsScreen() {
   }
 
   return (
-    <div className="z" data-testid="v40-settings-screen">
-      <div className="heading">
-        <div>
-          <h1>{t('Cài đặt', 'Settings')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{role}</span> · {formatDateVn(V40_DEMO_DAY)} · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT
-          </p>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Cài đặt', 'Settings')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{t('Quản lý cấu hình cá nhân, vận hành và hệ thống', 'Manage personal, operational & system configuration')}</span> · {role} · {formatDateVn(V40_DEMO_DAY)} · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions">
+            <button type="button" className="btn" onClick={() => router.push('/calendar')}>
+              <V40HtmlIcon name="calendar" /> {t('Về Lịch', 'Calendar')}
+            </button>
+            <button type="button" className="zb mini" onClick={() => router.push('/resources')}>
+              <V40HtmlIcon name="settings" /> {t('Cấu hình studio', 'Studio Config')}
+            </button>
+          </div>
+        </div>
+      }
+      contentAriaLabel={t('Cài đặt', 'Settings')}
+      contentTestId="v40-settings-screen"
+    >
+      <div id="p-bar">
+        <div className="p-nav">
+          <span className="p-new">V26</span>
+          <button type="button" className="btn small ghost" onClick={() => router.push('/rules')}>
+            {t('Tự động hóa', 'Automation')}
+          </button>
+          <button type="button" className="btn small ghost" onClick={() => router.push('/staff')}>
+            {t('Quyền & phê duyệt', 'Permissions')}
+          </button>
+          <button type="button" className="btn small ghost" onClick={() => router.push('/storage')}>
+            {t('Dữ liệu & kết nối', 'Storage & Connections')}
+          </button>
+        </div>
+        <div className="p-right">
+          <button type="button" className="btn small ghost" onClick={() => window.dispatchEvent(new Event('v40:open-search'))}>
+            Ctrl K
+          </button>
+          <button type="button" className="btn small" onClick={() => router.push('/profile')}>
+            {t('Tiện ích', 'Utilities')}
+          </button>
         </div>
       </div>
+
+      <div className="cfg-page">
 
       {s && (
         <div className="stack">
@@ -581,6 +662,7 @@ export function V40SettingsScreen() {
           )}
         </div>
       )}
-    </div>
+      </div>
+    </V40MainFrame>
   )
 }

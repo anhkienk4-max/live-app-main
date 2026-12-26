@@ -28,6 +28,7 @@ import {
   V40BrandMark,
   V40Dialog,
   V40Empty,
+  V40MainFrame,
   V40PlatformBadge,
 } from '../common/V40Primitives'
 
@@ -136,25 +137,37 @@ export function V40BrandsScreen() {
   }
 
   return (
-    <div className="z p32 brandPage32" data-testid="v40-brands-screen">
-      <div className="heading">
-        <div>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Thương hiệu', 'Brands')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions" />
+        </div>
+      }
+      contentAriaLabel={t('Thương hiệu', 'Brands')}
+      contentTestId="v40-brands-screen"
+    >
+      <div className="z long-exempt12">
+        <div className="zhead">
           <h1>{t('Thương hiệu', 'Brands')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
-          </p>
-        </div>
-        <div className="row wrap inline" id="heading-actions">
-          <button type="button" className="btn" onClick={exportBrands}>
-            <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export')}
-          </button>
-          {canManage && (
-            <button type="button" className="btn primary" onClick={() => openModal(null)}>
-              <V40HtmlIcon name="plus" /> {t('Thêm thương hiệu', 'Add Brand')}
+          <span style={{ flex: 1 }} />
+          <div className="zactions">
+            <button type="button" className="zb" onClick={exportBrands}>
+              <V40HtmlIcon name="download" /> {t('Xuất Excel', 'Export')}
             </button>
-          )}
+            {canManage && (
+              <button type="button" className="zb pri" onClick={() => openModal(null)}>
+                <V40HtmlIcon name="plus" /> {t('Thêm thương hiệu', 'Add Brand')}
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+        <div className="brandPage32 p32">
 
       <div className="controls32">
         <input
@@ -290,7 +303,9 @@ export function V40BrandsScreen() {
           </label>
         </form>
       </V40Dialog>
-    </div>
+        </div>
+      </div>
+    </V40MainFrame>
   )
 }
 
@@ -357,22 +372,34 @@ export function V40PlatformsScreen() {
   }
 
   return (
-    <div className="z p33" data-testid="v40-platforms-screen">
-      <div className="heading">
-        <div>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Nền tảng', 'Platforms')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions" />
+        </div>
+      }
+      contentAriaLabel={t('Nền tảng', 'Platforms')}
+      contentTestId="v40-platforms-screen"
+    >
+      <div className="z long-exempt12">
+        <div className="zhead">
           <h1>{t('Nền tảng', 'Platforms')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
-          </p>
+          <span style={{ flex: 1 }} />
+          <div className="zactions">
+            {isAdmin && (
+              <button type="button" className="zb pri" onClick={() => openModal(null)}>
+                <V40HtmlIcon name="plus" /> {t('Thêm nền tảng', 'Add Platform')}
+              </button>
+            )}
+          </div>
         </div>
-        <div className="row wrap inline" id="heading-actions">
-          {isAdmin && (
-            <button type="button" className="btn primary" onClick={() => openModal(null)}>
-              <V40HtmlIcon name="plus" /> {t('Thêm nền tảng', 'Add Platform')}
-            </button>
-          )}
-        </div>
-      </div>
+        <section className="p33">
 
       <div className="p33-filters">
         <input
@@ -455,7 +482,9 @@ export function V40PlatformsScreen() {
           </label>
         </form>
       </V40Dialog>
-    </div>
+        </section>
+      </div>
+    </V40MainFrame>
   )
 }
 
@@ -559,22 +588,34 @@ export function V40CampaignsScreen() {
   }
 
   return (
-    <div className="z c34" data-testid="v40-campaigns-screen">
-      <div className="heading">
-        <div>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Chiến dịch', 'Campaigns')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions" />
+        </div>
+      }
+      contentAriaLabel={t('Chiến dịch', 'Campaigns')}
+      contentTestId="v40-campaigns-screen"
+    >
+      <div className="z long-exempt12">
+        <div className="zhead">
           <h1>{t('Chiến dịch', 'Campaigns')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · {role}
-          </p>
+          <span style={{ flex: 1 }} />
+          <div className="zactions">
+            {canManage && (
+              <button type="button" className="zb pri" onClick={() => openModal(null)}>
+                <V40HtmlIcon name="plus" /> {t('Thêm chiến dịch', 'Add Campaign')}
+              </button>
+            )}
+          </div>
         </div>
-        <div className="row wrap inline" id="heading-actions">
-          {canManage && (
-            <button type="button" className="btn primary" onClick={() => openModal(null)}>
-              <V40HtmlIcon name="plus" /> {t('Thêm chiến dịch', 'Add Campaign')}
-            </button>
-          )}
-        </div>
-      </div>
+        <section className="p33 c34">
 
       <div className="zslicers">
         <input
@@ -689,6 +730,8 @@ export function V40CampaignsScreen() {
           </label>
         </form>
       </V40Dialog>
-    </div>
+        </section>
+      </div>
+    </V40MainFrame>
   )
 }

@@ -9,7 +9,7 @@ import {
 import { V40_AS_OF_MINUTES, V40_DEMO_DAY } from '@/lib/v40-frontend/fixtures/v40SeedFixtures'
 import { V40HtmlIcon, type V40SvgName } from '@/lib/v40-frontend/icons'
 import { formatDateVn, formatMinutesHm } from '@/lib/v40-frontend/view-models/shiftViewModels'
-import { V40Notice } from '../common/V40Primitives'
+import { V40MainFrame, V40Notice } from '../common/V40Primitives'
 
 const ADMIN_LINKS: Array<{
   href: string
@@ -42,22 +42,36 @@ export function V40AdminScreen() {
 
   if (role !== 'Admin') {
     return (
-      <div className="z" data-testid="v40-admin-screen">
-        <div className="heading">
-          <div>
-            <h1>{t('Không gian quản trị', 'Admin Workspace')}</h1>
-            <p id="subtitle" className="subtitle">{role}</p>
+      <V40MainFrame
+        heading={
+          <div className="heading">
+            <div>
+              <h1>{t('Không gian quản trị', 'Admin Workspace')}</h1>
+              <p id="subtitle" className="subtitle">{role}</p>
+            </div>
+            <div className="row wrap inline" id="heading-actions" />
           </div>
-          <div className="row wrap inline">
-            <button type="button" className="btn primary" onClick={() => router.push('/')}>
-              {t('Về trang chủ', 'Back to Overview')}
-            </button>
+        }
+        contentAriaLabel={t('Không gian quản trị', 'Admin Workspace')}
+        contentTestId="v40-admin-screen"
+      >
+        <div className="z long-exempt12">
+          <div className="zhead">
+            <h1>{t('Không gian quản trị', 'Admin Workspace')}</h1>
+            <span style={{ flex: 1 }} />
+            <div className="zactions">
+              <button type="button" className="zb pri" onClick={() => router.push('/')}>
+                {t('Về trang chủ', 'Back to Overview')}
+              </button>
+            </div>
+          </div>
+          <div className="admin-page31">
+            <V40Notice tone="warning">
+              {t('Chỉ tài khoản Admin mới được phép truy cập Không gian Quản trị hệ thống (403).', 'Restricted to Admin role (403).')}
+            </V40Notice>
           </div>
         </div>
-        <V40Notice tone="warning">
-          {t('Chỉ tài khoản Admin mới được phép truy cập Không gian Quản trị hệ thống (403).', 'Restricted to Admin role (403).')}
-        </V40Notice>
-      </div>
+      </V40MainFrame>
     )
   }
 
@@ -69,49 +83,63 @@ export function V40AdminScreen() {
   const maintenance = maintQuery.data ?? []
 
   return (
-    <div className="z" data-testid="v40-admin-screen">
-      <div className="heading">
-        <div>
+    <V40MainFrame
+      heading={
+        <div className="heading">
+          <div>
+            <h1>{t('Không gian quản trị', 'Admin Workspace')}</h1>
+            <p id="subtitle" className="subtitle">
+              <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · Admin
+            </p>
+          </div>
+          <div className="row wrap inline" id="heading-actions" />
+        </div>
+      }
+      contentAriaLabel={t('Không gian quản trị', 'Admin Workspace')}
+      contentTestId="v40-admin-screen"
+    >
+      <div className="z long-exempt12">
+        <div className="zhead">
           <h1>{t('Không gian quản trị', 'Admin Workspace')}</h1>
-          <p id="subtitle" className="subtitle">
-            <span>{formatDateVn(V40_DEMO_DAY)}</span> · {formatMinutesHm(V40_AS_OF_MINUTES)} ICT · Admin
-          </p>
+          <span style={{ flex: 1 }} />
+          <div className="zactions">
+            <button type="button" className="zb" onClick={() => router.push('/audit')}>
+              <V40HtmlIcon name="file" /> {t('Nhật ký kiểm toán', 'Audit Log')}
+            </button>
+            <button type="button" className="zb pri" onClick={() => router.push('/rules')}>
+              <V40HtmlIcon name="shield" /> {t('Quy tắc vận hành', 'Rules Center')}
+            </button>
+          </div>
         </div>
-        <div className="row wrap inline" id="heading-actions">
-          <button type="button" className="btn" onClick={() => router.push('/audit')}>
-            <V40HtmlIcon name="file" /> {t('Nhật ký kiểm toán', 'Audit Log')}
-          </button>
-          <button type="button" className="btn primary" onClick={() => router.push('/rules')}>
-            <V40HtmlIcon name="shield" /> {t('Quy tắc vận hành', 'Rules Center')}
-          </button>
+
+        <div className="admin-page31">
+          {/* KPIs */}
+          <div className="zkpis">
+            <div className="zk"><span>{t('Nhân sự', 'Staff')}</span><strong>{staff.length}</strong><small>{staff.filter(s => s.status === 'active').length} {t('hoạt động', 'active')}</small></div>
+            <div className="zk"><span>{t('Thương hiệu / Nền tảng', 'Brands / Platforms')}</span><strong>{brands.length} / {platforms.length}</strong><small>{campaigns.length} {t('chiến dịch', 'campaigns')}</small></div>
+            <div className="zk"><span>{t('Quy tắc đang bật', 'Active Rules')}</span><strong>{rules.filter(r => r.enabled).length}/{rules.length}</strong><small>{t('Kiểm soát vận hành', 'Policy enforcement')}</small></div>
+            <div className="zk"><span>{t('Khóa bảo trì', 'Maintenance Locks')}</span><strong>{maintenance.filter(m => m.active).length}</strong><small>{t('Trạng thái server', 'Server guard')}</small></div>
+          </div>
+
+          {/* Navigation Cards */}
+          <div className="grid17" style={{ marginTop: 14 }}>
+            {ADMIN_LINKS.map(item => (
+              <article key={item.href} className="card17">
+                <div className="line17">
+                  <div className="pair17">
+                    <V40HtmlIcon name={item.icon} />
+                    <h3>{t(item.vi, item.en)}</h3>
+                  </div>
+                  <button type="button" className="btn small primary" onClick={() => router.push(item.href)}>
+                    {t('Mở', 'Open')}
+                  </button>
+                </div>
+                <p className="subtitle" style={{ marginTop: 6 }}>{t(item.descVi, item.descEn)}</p>
+              </article>
+            ))}
+          </div>
         </div>
       </div>
-
-      {/* KPIs */}
-      <div className="zkpis">
-        <div className="zk"><span>{t('Nhân sự', 'Staff')}</span><strong>{staff.length}</strong><small>{staff.filter(s => s.status === 'active').length} {t('hoạt động', 'active')}</small></div>
-        <div className="zk"><span>{t('Thương hiệu / Nền tảng', 'Brands / Platforms')}</span><strong>{brands.length} / {platforms.length}</strong><small>{campaigns.length} {t('chiến dịch', 'campaigns')}</small></div>
-        <div className="zk"><span>{t('Quy tắc đang bật', 'Active Rules')}</span><strong>{rules.filter(r => r.enabled).length}/{rules.length}</strong><small>{t('Kiểm soát vận hành', 'Policy enforcement')}</small></div>
-        <div className="zk"><span>{t('Khóa bảo trì', 'Maintenance Locks')}</span><strong>{maintenance.filter(m => m.active).length}</strong><small>{t('Trạng thái server', 'Server guard')}</small></div>
-      </div>
-
-      {/* Navigation Cards */}
-      <div className="grid17" style={{ marginTop: 14 }}>
-        {ADMIN_LINKS.map(item => (
-          <article key={item.href} className="card17">
-            <div className="line17">
-              <div className="pair17">
-                <V40HtmlIcon name={item.icon} />
-                <h3>{t(item.vi, item.en)}</h3>
-              </div>
-              <button type="button" className="btn small primary" onClick={() => router.push(item.href)}>
-                {t('Mở', 'Open')}
-              </button>
-            </div>
-            <p className="subtitle" style={{ marginTop: 6 }}>{t(item.descVi, item.descEn)}</p>
-          </article>
-        ))}
-      </div>
-    </div>
+    </V40MainFrame>
   )
 }

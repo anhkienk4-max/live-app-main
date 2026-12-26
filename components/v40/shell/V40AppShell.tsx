@@ -29,6 +29,14 @@ const EXACT_MAIN_FRAME_SCREENS = new Set<string>([
   'staff',
   'payroll',
   'my-payslip',
+  'admin',
+  'brands',
+  'platforms',
+  'campaigns',
+  'audit',
+  'rules',
+  'maintenance',
+  'settings',
 ])
 
 const ZACTIVE_SCREENS = new Set([
