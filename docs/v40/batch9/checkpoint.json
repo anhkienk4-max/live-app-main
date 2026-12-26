@@ -1,0 +1,26 @@
+{
+  "batch": "batch9",
+  "phase": "9.0-checkpoint1-baseline",
+  "layer": "baseline",
+  "branch": "feat/v40-full-react-frontend",
+  "baseShaBeforeBatch9": "9a7b8884eae949da41855db47d285a74e508823d",
+  "htmlSha256": "901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838",
+  "buildId": "hnnQthLs9Q8SP3BSIteL6",
+  "cssAudit": {
+    "styleBlockCount": 13,
+    "ruleCount": 4665,
+    "declarationCount": 12893,
+    "uniqueSelectorCount": 4391,
+    "totalSelectorOccurrences": 5735,
+    "uniqueCssVariableCount": 135,
+    "uniqueMediaQueryCount": 56,
+    "matchesAll13BlocksVerbatim": true
+  },
+  "baselineResults": {
+    "01-dashboard-1440": { "status": "DIFF", "diffPixels": 507713, "diffPct": 39.1754, "domDiffCount": 6, "styleDiffCount": 47, "overflowPx": 0 },
+    "01-dashboard-768": { "status": "DIFF", "diffPixels": 343389, "diffPct": 43.6642, "domDiffCount": 6, "styleDiffCount": 47, "overflowPx": 0 },
+    "01-dashboard-390": { "status": "DIFF", "diffPixels": 168790, "diffPct": 51.279, "domDiffCount": 6, "styleDiffCount": 46, "overflowPx": 0 }
+  },
+  "remainingLayers": ["9.2-9.3", "9.4", "9.5", "9.6", "9.7", "9.8"],
+  "ownerAcceptance": "PENDING"
+}
