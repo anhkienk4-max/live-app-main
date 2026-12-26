@@ -1,8 +1,9 @@
 {
   "schemaVersion": "1.1.0",
   "contractVersion": "1.1.0-provisional",
-  "updatedAt": "2026-12-25T15:22:04.614Z",
-  "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+  "updatedAt": "2026-12-26T06:01:40.529Z",
+  "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+  "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
   "totalContracts": 31,
   "contracts": [
     {
@@ -11,9 +12,10 @@
       "route": "/ (App Shell)",
       "group": "Core",
       "version": "1.1.0-provisional",
-      "schemaHash": "e6cdff176d9c91b84c4b733837965a41d1efb1eb7bf3b538a61c4a68ac23856f",
+      "schemaHash": "0468efda8f4b0674bc887b4240761599687a66c355a8b1c030202778df770bf5",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "getSession",
@@ -155,22 +157,46 @@
         "DEMO_CONTROLS.RESET"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "177/282 (62.77%) PASS (105 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/contract-doc-generator.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-00",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "0468efda8f4b0674bc887b4240761599687a66c355a8b1c030202778df770bf5",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-00-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [
         "GAP-00: Demo-only switchRole/resetDemo isolated in V40DemoControls; RealAdapter reads auth session"
       ],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "e6cdff176d9c91b84c4b733837965a41d1efb1eb7bf3b538a61c4a68ac23856f",
+          "nextSchemaHash": "0468efda8f4b0674bc887b4240761599687a66c355a8b1c030202778df770bf5",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-01",
@@ -178,9 +204,10 @@
       "route": "/",
       "group": "Nhóm A",
       "version": "1.1.0-provisional",
-      "schemaHash": "ce64c5709887ee918fba31ca38fb77c8aac1f1103f907c808526c46d0bc2624e",
+      "schemaHash": "d3b8b624ebdadaf5e39fce20c8302bc9d3d560209721634d1fd26d919900edb0",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "getDashboardSummary",
@@ -319,19 +346,44 @@
         "DASHBOARD.TOGGLE_TASK"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "173/265 (65.28%) PASS (92 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-01",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "d3b8b624ebdadaf5e39fce20c8302bc9d3d560209721634d1fd26d919900edb0",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-01-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "ce64c5709887ee918fba31ca38fb77c8aac1f1103f907c808526c46d0bc2624e",
+          "nextSchemaHash": "d3b8b624ebdadaf5e39fce20c8302bc9d3d560209721634d1fd26d919900edb0",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-02",
@@ -339,9 +391,10 @@
       "route": "/profile",
       "group": "Nhóm A",
       "version": "1.1.0-provisional",
-      "schemaHash": "3a8a1d74391ee9a1e0fe6a53246c246acd28a6193436c3cf23976c9a83d5a974",
+      "schemaHash": "cd0e5499a72f04860188fd574818359a3748a7aabad6c017e477dea5187ac363",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "getSession",
@@ -411,21 +464,46 @@
         "PROFILE.PREFS"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "101/101 (100.00%) PASS (0 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-02",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "cd0e5499a72f04860188fd574818359a3748a7aabad6c017e477dea5187ac363",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-02-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [
         "GAP-06: Verify backend parity for avatar & personal preferences"
       ],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "3a8a1d74391ee9a1e0fe6a53246c246acd28a6193436c3cf23976c9a83d5a974",
+          "nextSchemaHash": "cd0e5499a72f04860188fd574818359a3748a7aabad6c017e477dea5187ac363",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-03",
@@ -433,9 +511,10 @@
       "route": "/notifications",
       "group": "Nhóm A",
       "version": "1.1.0-provisional",
-      "schemaHash": "a078da970afb075f724b9d7aa3bf1a5969850c04f6c63da1e7e6d6ce9d8a22c2",
+      "schemaHash": "80459f5a05b7140f19b0d22431bcb85d3b597cd721aae511959865fce5d2871b",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listNotifications",
@@ -577,19 +656,44 @@
         "NOTIFICATIONS.MARK_ALL_READ"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "227/232 (97.84%) PASS (5 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-03",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "80459f5a05b7140f19b0d22431bcb85d3b597cd721aae511959865fce5d2871b",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-03-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "a078da970afb075f724b9d7aa3bf1a5969850c04f6c63da1e7e6d6ce9d8a22c2",
+          "nextSchemaHash": "80459f5a05b7140f19b0d22431bcb85d3b597cd721aae511959865fce5d2871b",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-04",
@@ -597,15 +701,17 @@
       "route": "/calendar",
       "group": "Nhóm B1",
       "version": "1.1.0-provisional",
-      "schemaHash": "5fdc70240f62677992b9dfc99e1195fbb5c5e00f6b5154a5d10a71a47bbaabab",
+      "schemaHash": "7a15baaafd3e9ec4dcbb571f5e59768096a5d41a19876c7898f6363d45cd0154",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listShifts",
         "listAllScopedShifts",
         "getShiftById",
         "createShift",
+        "previewRecurringShifts",
         "createRecurringShifts",
         "updateShift",
         "bulkDeleteShifts",
@@ -791,23 +897,48 @@
         "CALENDAR.IMPORT"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "377/406 (92.86%) PASS (29 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-04",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "7a15baaafd3e9ec4dcbb571f5e59768096a5d41a19876c7898f6363d45cd0154",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-04-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [
         "GAP-01: createRecurringShifts batch RPC",
         "GAP-02: bulkRegistrationLock batch RPC",
         "GAP-03: Server-side shortage/multi filter"
       ],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "5fdc70240f62677992b9dfc99e1195fbb5c5e00f6b5154a5d10a71a47bbaabab",
+          "nextSchemaHash": "7a15baaafd3e9ec4dcbb571f5e59768096a5d41a19876c7898f6363d45cd0154",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-05",
@@ -815,9 +946,10 @@
       "route": "/shifts",
       "group": "Nhóm B1",
       "version": "1.1.0-provisional",
-      "schemaHash": "61a42074341d690bafb3bc6caf23ca434769ad28d468611843fa69ed768573c6",
+      "schemaHash": "493848aed5d12511d0ba187c5a4633aa5cfc18eb7bb745ba6513e56a05709bcb",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listShifts",
@@ -1051,19 +1183,44 @@
         "SHIFTS.DELETE"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "255/457 (55.80%) PASS (202 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-05",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "493848aed5d12511d0ba187c5a4633aa5cfc18eb7bb745ba6513e56a05709bcb",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-05-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "61a42074341d690bafb3bc6caf23ca434769ad28d468611843fa69ed768573c6",
+          "nextSchemaHash": "493848aed5d12511d0ba187c5a4633aa5cfc18eb7bb745ba6513e56a05709bcb",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-06",
@@ -1071,9 +1228,10 @@
       "route": "/calendar?tab=open",
       "group": "Nhóm B1",
       "version": "1.1.0-provisional",
-      "schemaHash": "2e0f348721522a238a43ae38fe6634d7f0fd5295e448178275d0183dac0a6fe1",
+      "schemaHash": "802682030140c67d63aa830436a1682185551608d50d486cd01ce187cf29f69b",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listShifts",
@@ -1173,19 +1331,44 @@
         "OPEN_SHIFTS.REGISTER"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "278/293 (94.88%) PASS (15 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-06",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "802682030140c67d63aa830436a1682185551608d50d486cd01ce187cf29f69b",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-06-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "2e0f348721522a238a43ae38fe6634d7f0fd5295e448178275d0183dac0a6fe1",
+          "nextSchemaHash": "802682030140c67d63aa830436a1682185551608d50d486cd01ce187cf29f69b",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-07",
@@ -1193,9 +1376,10 @@
       "route": "/calendar?tab=mine",
       "group": "Nhóm B1",
       "version": "1.1.0-provisional",
-      "schemaHash": "46352e7ac59cf1abdebbd3ac3d1145830e9c3f3462656951e5e1677e7c8cde83",
+      "schemaHash": "6c4f0520a8d4146f46499207a739410bc1ee4b6bbe73683623b89c670be9700f",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listShifts",
@@ -1283,19 +1467,44 @@
         "MY_SCHEDULE.REGISTRATIONS"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "221/227 (97.36%) PASS (6 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-07",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "6c4f0520a8d4146f46499207a739410bc1ee4b6bbe73683623b89c670be9700f",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-07-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "46352e7ac59cf1abdebbd3ac3d1145830e9c3f3462656951e5e1677e7c8cde83",
+          "nextSchemaHash": "6c4f0520a8d4146f46499207a739410bc1ee4b6bbe73683623b89c670be9700f",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-08",
@@ -1303,9 +1512,10 @@
       "route": "/staffing?tab=registration",
       "group": "Nhóm B1",
       "version": "1.1.0-provisional",
-      "schemaHash": "0a30fdf0a1237443fd09a3f924c555995bde0516dee9ab39bcd94133a7d0c2fc",
+      "schemaHash": "22f18bf452ebb5489165edbf31bbffda14a897f965e550791b4844f6c270437a",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listRegistrations",
@@ -1383,19 +1593,44 @@
         "REGISTRATION.BULK_REVIEW"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "76/78 (97.44%) PASS (2 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-08",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "22f18bf452ebb5489165edbf31bbffda14a897f965e550791b4844f6c270437a",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-08-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "0a30fdf0a1237443fd09a3f924c555995bde0516dee9ab39bcd94133a7d0c2fc",
+          "nextSchemaHash": "22f18bf452ebb5489165edbf31bbffda14a897f965e550791b4844f6c270437a",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-09",
@@ -1403,9 +1638,10 @@
       "route": "/staffing",
       "group": "Nhóm B2",
       "version": "1.1.0-provisional",
-      "schemaHash": "0693c7155f2d48d50d0cf8b6dbfe5254222fd892e4e0f217b19aec7cd0dbe311",
+      "schemaHash": "9223f4a4306ce05857c5714957ff8b25a5b2df748c9f83aa6422a737917971f0",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listAllScopedShifts",
@@ -1542,19 +1778,44 @@
         "STAFFING.REVIEW"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "153/168 (91.07%) PASS (15 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-09",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "9223f4a4306ce05857c5714957ff8b25a5b2df748c9f83aa6422a737917971f0",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-09-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "0693c7155f2d48d50d0cf8b6dbfe5254222fd892e4e0f217b19aec7cd0dbe311",
+          "nextSchemaHash": "9223f4a4306ce05857c5714957ff8b25a5b2df748c9f83aa6422a737917971f0",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-10",
@@ -1562,9 +1823,10 @@
       "route": "/resources",
       "group": "Nhóm B2",
       "version": "1.1.0-provisional",
-      "schemaHash": "03242e780a27bd8d5a088ad408a3df5a96865b767bb93fe5cf783faf704955ff",
+      "schemaHash": "83ca89b0807996964be4a82eaa7939b33e67b9975fadb89673ac7a41c3ec0e52",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listStudioRooms",
@@ -1652,19 +1914,44 @@
         "STUDIO.CANCEL_BOOKING"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "111/118 (94.07%) PASS (7 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-10",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "83ca89b0807996964be4a82eaa7939b33e67b9975fadb89673ac7a41c3ec0e52",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-10-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "03242e780a27bd8d5a088ad408a3df5a96865b767bb93fe5cf783faf704955ff",
+          "nextSchemaHash": "83ca89b0807996964be4a82eaa7939b33e67b9975fadb89673ac7a41c3ec0e52",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-11",
@@ -1672,9 +1959,10 @@
       "route": "/swaps",
       "group": "Nhóm B2",
       "version": "1.1.0-provisional",
-      "schemaHash": "52865b226972676a237be2d8fd9570075de193c35fe7fcf6eadd9b1ba1579737",
+      "schemaHash": "afb771d9528fd8283c15207a2453eb177a68e90191c9700d172cb03b3349cae3",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listSwapRequests",
@@ -1767,19 +2055,44 @@
         "SWAPS.TRANSITION"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "122/134 (91.04%) PASS (12 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-11",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "afb771d9528fd8283c15207a2453eb177a68e90191c9700d172cb03b3349cae3",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-11-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "52865b226972676a237be2d8fd9570075de193c35fe7fcf6eadd9b1ba1579737",
+          "nextSchemaHash": "afb771d9528fd8283c15207a2453eb177a68e90191c9700d172cb03b3349cae3",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-12",
@@ -1787,9 +2100,10 @@
       "route": "/live",
       "group": "Nhóm B2",
       "version": "1.1.0-provisional",
-      "schemaHash": "b0d84bee1f1e1efc86e331407551504d463f241e25d2a453ab9e6ddb44845adc",
+      "schemaHash": "d3618c3e1ccdeca728b092de17b2e13b597b8b8b930cce1d355328947bd8203f",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listAllScopedShifts",
@@ -1916,21 +2230,46 @@
         "LIVE.APPEND_NOTE"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "185/224 (82.59%) PASS (39 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-12",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "d3618c3e1ccdeca728b092de17b2e13b597b8b8b930cce1d355328947bd8203f",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-12-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [
         "GAP-05: Real-time live incident/rotator event stream endpoint"
       ],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "b0d84bee1f1e1efc86e331407551504d463f241e25d2a453ab9e6ddb44845adc",
+          "nextSchemaHash": "d3618c3e1ccdeca728b092de17b2e13b597b8b8b930cce1d355328947bd8203f",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-13",
@@ -1938,9 +2277,10 @@
       "route": "/calendar?tab=attendance",
       "group": "Nhóm B2",
       "version": "1.1.0-provisional",
-      "schemaHash": "572ebf24d74fdb30fabe3ec6ae301688db3cf13a66646ac11f70af40b725e465",
+      "schemaHash": "11e627bee473d87ab368ebf5e4cdd40b968f5583b04d7c715b50b38408c53059",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listAttendance",
@@ -2022,19 +2362,44 @@
         "ATTENDANCE.UPDATE_STATUS"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "161/178 (90.45%) PASS (17 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-13",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "11e627bee473d87ab368ebf5e4cdd40b968f5583b04d7c715b50b38408c53059",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-13-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "572ebf24d74fdb30fabe3ec6ae301688db3cf13a66646ac11f70af40b725e465",
+          "nextSchemaHash": "11e627bee473d87ab368ebf5e4cdd40b968f5583b04d7c715b50b38408c53059",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-14",
@@ -2042,9 +2407,10 @@
       "route": "/reports",
       "group": "Nhóm C",
       "version": "1.1.0-provisional",
-      "schemaHash": "05978ef81e3cb63e851f6d7b962194860e0ba3dae37b4a65edc0a3850baa87fe",
+      "schemaHash": "8d1f1c73030989b74dc267f1e502aebaee44cc8f30748091b4368e5947fb2d4b",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listReports",
@@ -2128,21 +2494,46 @@
         "REPORTS.EXPORT"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "118/129 (91.47%) PASS (11 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-14",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "8d1f1c73030989b74dc267f1e502aebaee44cc8f30748091b4368e5947fb2d4b",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-14-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [
         "GAP-04: User/group filter preset & report export preset persistence"
       ],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "05978ef81e3cb63e851f6d7b962194860e0ba3dae37b4a65edc0a3850baa87fe",
+          "nextSchemaHash": "8d1f1c73030989b74dc267f1e502aebaee44cc8f30748091b4368e5947fb2d4b",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-15",
@@ -2150,9 +2541,10 @@
       "route": "/analytics",
       "group": "Nhóm C",
       "version": "1.1.0-provisional",
-      "schemaHash": "e53dbbf5ff941916c38612983db8ca4462a6aee21481afe50a07778d802c4275",
+      "schemaHash": "9abc21683ca7cb9c65063c27a2f2ad033c84114d80885fe1e05ab16f6555f3f0",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listReports",
@@ -2260,19 +2652,44 @@
         "ANALYTICS.AGGREGATE"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "135/181 (74.59%) PASS (46 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-15",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "9abc21683ca7cb9c65063c27a2f2ad033c84114d80885fe1e05ab16f6555f3f0",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-15-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "e53dbbf5ff941916c38612983db8ca4462a6aee21481afe50a07778d802c4275",
+          "nextSchemaHash": "9abc21683ca7cb9c65063c27a2f2ad033c84114d80885fe1e05ab16f6555f3f0",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-16",
@@ -2280,9 +2697,10 @@
       "route": "/storage",
       "group": "Nhóm C",
       "version": "1.1.0-provisional",
-      "schemaHash": "0ab07096099f642e0d9b182bd9c8d827c4b3b48a2e3bbad7c800c6c89100f352",
+      "schemaHash": "1f2d975c01360dedc8953c98e4a2ba8f0e7a3e390a27a6b32a45de148a6e6c5b",
       "sourcePath": "lib/v40-frontend/contracts/storage.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "storage.getProviderStatus",
@@ -2358,19 +2776,86 @@
         "STORAGE.DELETE"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "16/20 (80.00%) PASS (4 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-16",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "1f2d975c01360dedc8953c98e4a2ba8f0e7a3e390a27a6b32a45de148a6e6c5b",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-16-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "0ab07096099f642e0d9b182bd9c8d827c4b3b48a2e3bbad7c800c6c89100f352",
+          "nextSchemaHash": "246e8d03663f80eacb152ae6adb77e9381950ca5f2dd294afa5625bed3a40254",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        },
+        {
+          "at": "2026-12-26T05:56:10.737Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "246e8d03663f80eacb152ae6adb77e9381950ca5f2dd294afa5625bed3a40254",
+          "nextSchemaHash": "d5c7550747af3c28810175dc2df0a20254449fb82b60d653928d37a70914c27f",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PENDING_REVALIDATION",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        },
+        {
+          "at": "2026-12-26T05:56:15.356Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "d5c7550747af3c28810175dc2df0a20254449fb82b60d653928d37a70914c27f",
+          "nextSchemaHash": "246e8d03663f80eacb152ae6adb77e9381950ca5f2dd294afa5625bed3a40254",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PENDING_REVALIDATION",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        },
+        {
+          "at": "2026-12-26T06:01:36.287Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "246e8d03663f80eacb152ae6adb77e9381950ca5f2dd294afa5625bed3a40254",
+          "nextSchemaHash": "1f2d975c01360dedc8953c98e4a2ba8f0e7a3e390a27a6b32a45de148a6e6c5b",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PENDING_REVALIDATION",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-17",
@@ -2378,9 +2863,10 @@
       "route": "/brand-catalog",
       "group": "Nhóm C",
       "version": "1.1.0-provisional",
-      "schemaHash": "c266bf366ae790bd6bc6f9599d90ac77e701a48bdca4f724b8ce201b0ec0bac6",
+      "schemaHash": "74a81d125352460c4eae3727bd86634cbf74bff2df68ab35c4bec425ef0bffc2",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listProductSkus",
@@ -2480,19 +2966,44 @@
         "CATALOG.UPSERT_SKU"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "176/182 (96.70%) PASS (6 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-17",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "74a81d125352460c4eae3727bd86634cbf74bff2df68ab35c4bec425ef0bffc2",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-17-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "c266bf366ae790bd6bc6f9599d90ac77e701a48bdca4f724b8ce201b0ec0bac6",
+          "nextSchemaHash": "74a81d125352460c4eae3727bd86634cbf74bff2df68ab35c4bec425ef0bffc2",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-18",
@@ -2500,9 +3011,10 @@
       "route": "/workforce",
       "group": "Nhóm C",
       "version": "1.1.0-provisional",
-      "schemaHash": "ca1f5d3912580efbdc0fa2ae8f3a798f3f899da0e79fdf6b3b0124bc9e4fe728",
+      "schemaHash": "28e3f9ce89b7459837e791fe3aa2cf1b1f5ccad3fa57966f91018d864984fb3a",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listWorkforceIncidents",
@@ -2616,19 +3128,44 @@
         "WORKFORCE.REVIEW_INCIDENT"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "151/205 (73.66%) PASS (54 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-18",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "28e3f9ce89b7459837e791fe3aa2cf1b1f5ccad3fa57966f91018d864984fb3a",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-18-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "ca1f5d3912580efbdc0fa2ae8f3a798f3f899da0e79fdf6b3b0124bc9e4fe728",
+          "nextSchemaHash": "28e3f9ce89b7459837e791fe3aa2cf1b1f5ccad3fa57966f91018d864984fb3a",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-19",
@@ -2636,9 +3173,10 @@
       "route": "/data-quality",
       "group": "Nhóm C",
       "version": "1.1.0-provisional",
-      "schemaHash": "7d79fc5c33894d37de322a397985473a33030115c8f5c66585b7c952565efbb5",
+      "schemaHash": "74b96e5af25dd1c77c2377d57e699c74387d7e28d283619a72b8a3cabd55e45b",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listDataQualityChecks",
@@ -2716,19 +3254,44 @@
         "DQ.RESOLVE_CHECK"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "77/91 (84.62%) PASS (14 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-19",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "74b96e5af25dd1c77c2377d57e699c74387d7e28d283619a72b8a3cabd55e45b",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-19-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "7d79fc5c33894d37de322a397985473a33030115c8f5c66585b7c952565efbb5",
+          "nextSchemaHash": "74b96e5af25dd1c77c2377d57e699c74387d7e28d283619a72b8a3cabd55e45b",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-20",
@@ -2736,9 +3299,10 @@
       "route": "/staff",
       "group": "Nhóm D",
       "version": "1.1.0-provisional",
-      "schemaHash": "1b8ccefc6c609fa1ef2f4e399a3e1be3fefa53d6726005a8a96d0b61ba22a15e",
+      "schemaHash": "89c229758a1cff20700bf47cfb754490662d93fa13e25cf6ed3796ccb0061785",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listStaff",
@@ -2813,19 +3377,44 @@
         "STAFF.UPDATE_ROLE"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "94/115 (81.74%) PASS (21 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-20",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "89c229758a1cff20700bf47cfb754490662d93fa13e25cf6ed3796ccb0061785",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-20-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "1b8ccefc6c609fa1ef2f4e399a3e1be3fefa53d6726005a8a96d0b61ba22a15e",
+          "nextSchemaHash": "89c229758a1cff20700bf47cfb754490662d93fa13e25cf6ed3796ccb0061785",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-21",
@@ -2833,9 +3422,10 @@
       "route": "/payroll",
       "group": "Nhóm D",
       "version": "1.1.0-provisional",
-      "schemaHash": "c74cac083e95d584604234257a5349d405c5630e0f60652d6909e17ad3d7cc3e",
+      "schemaHash": "bfcee45c20e696fd1720b5e5f4a74172ac2f377245b93cdb2dec01c756153a01",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listPayrollPeriods",
@@ -2924,19 +3514,44 @@
         "PAYROLL.TOGGLE_LOCK"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "50/60 (83.33%) PASS (26 NA_RBAC, 10 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-21",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "bfcee45c20e696fd1720b5e5f4a74172ac2f377245b93cdb2dec01c756153a01",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-21-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "c74cac083e95d584604234257a5349d405c5630e0f60652d6909e17ad3d7cc3e",
+          "nextSchemaHash": "bfcee45c20e696fd1720b5e5f4a74172ac2f377245b93cdb2dec01c756153a01",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-22",
@@ -2944,9 +3559,10 @@
       "route": "/my-payslip",
       "group": "Nhóm D",
       "version": "1.1.0-provisional",
-      "schemaHash": "26010ad51dc3497c3030b216ac354d87f292c37d37e974aa1447634f59fe9c37",
+      "schemaHash": "f9abdf0820f97828ac7cb9e0b496c3a5f6f0bf8bff672fda6f78b29df153fbd0",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listPayrollPeriods",
@@ -2990,19 +3606,44 @@
         "MY_PAYSLIP.LIST"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "40/43 (93.02%) PASS (3 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-22",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "f9abdf0820f97828ac7cb9e0b496c3a5f6f0bf8bff672fda6f78b29df153fbd0",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-22-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "26010ad51dc3497c3030b216ac354d87f292c37d37e974aa1447634f59fe9c37",
+          "nextSchemaHash": "f9abdf0820f97828ac7cb9e0b496c3a5f6f0bf8bff672fda6f78b29df153fbd0",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-23",
@@ -3010,9 +3651,10 @@
       "route": "/admin",
       "group": "Nhóm E",
       "version": "1.1.0-provisional",
-      "schemaHash": "c3d5281d1ba2c46c9beb6fd76ffa422a8c268abb972bb2dc75cacbf5a02ff7f4",
+      "schemaHash": "f35f448eb1ff6a0475de791e99c9de6c830d1f8accf5a87b3bf33a04180e7b07",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "getDashboardSummary",
@@ -3072,19 +3714,44 @@
         "ADMIN.WORKSPACE"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "29/30 (96.67%) PASS (12 NA_RBAC, 1 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-23",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "f35f448eb1ff6a0475de791e99c9de6c830d1f8accf5a87b3bf33a04180e7b07",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-23-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "c3d5281d1ba2c46c9beb6fd76ffa422a8c268abb972bb2dc75cacbf5a02ff7f4",
+          "nextSchemaHash": "f35f448eb1ff6a0475de791e99c9de6c830d1f8accf5a87b3bf33a04180e7b07",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-24",
@@ -3092,9 +3759,10 @@
       "route": "/brands",
       "group": "Nhóm E",
       "version": "1.1.0-provisional",
-      "schemaHash": "e160ba4167230ea947be0a482fcc67b057e0553140e6b0915cd951fc65857f04",
+      "schemaHash": "eb0372acd59a8293362d8d20e4b702b1267cb116b7d0d864b92fe3e9750a9f1a",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listBrands",
@@ -3157,19 +3825,44 @@
         "BRANDS.UPSERT"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "66/66 (100.00%) PASS (0 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-24",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "eb0372acd59a8293362d8d20e4b702b1267cb116b7d0d864b92fe3e9750a9f1a",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-24-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "e160ba4167230ea947be0a482fcc67b057e0553140e6b0915cd951fc65857f04",
+          "nextSchemaHash": "eb0372acd59a8293362d8d20e4b702b1267cb116b7d0d864b92fe3e9750a9f1a",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-25",
@@ -3177,9 +3870,10 @@
       "route": "/platforms",
       "group": "Nhóm E",
       "version": "1.1.0-provisional",
-      "schemaHash": "c88d8fb652dc853f6bc7bb9ae99111d54a835c9b599f2add05d772bad5f4be20",
+      "schemaHash": "2b2b3f08a70b5037e152ccb907cf11b5c732dd4fb2826c5cf295adea632af986",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listPlatforms",
@@ -3247,19 +3941,44 @@
         "PLATFORMS.UPSERT"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "51/52 (98.08%) PASS (1 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-25",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "2b2b3f08a70b5037e152ccb907cf11b5c732dd4fb2826c5cf295adea632af986",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-25-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "c88d8fb652dc853f6bc7bb9ae99111d54a835c9b599f2add05d772bad5f4be20",
+          "nextSchemaHash": "2b2b3f08a70b5037e152ccb907cf11b5c732dd4fb2826c5cf295adea632af986",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-26",
@@ -3267,9 +3986,10 @@
       "route": "/campaigns",
       "group": "Nhóm E",
       "version": "1.1.0-provisional",
-      "schemaHash": "9777ea96433741c34a237fd7e09af99d9b50ec6d759fa8c8efcc91f063214fec",
+      "schemaHash": "b3a72e9e93d713d4da2bd78365b55c745a13573425ae9ee77d8a032941e8fd91",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listCampaigns",
@@ -3350,19 +4070,44 @@
         "CAMPAIGNS.UPSERT"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "84/86 (97.67%) PASS (2 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-26",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "b3a72e9e93d713d4da2bd78365b55c745a13573425ae9ee77d8a032941e8fd91",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-26-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "9777ea96433741c34a237fd7e09af99d9b50ec6d759fa8c8efcc91f063214fec",
+          "nextSchemaHash": "b3a72e9e93d713d4da2bd78365b55c745a13573425ae9ee77d8a032941e8fd91",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-27",
@@ -3370,9 +4115,10 @@
       "route": "/audit",
       "group": "Nhóm E",
       "version": "1.1.0-provisional",
-      "schemaHash": "5c9705ce39313477c0714bef35abfa00c780955f3b624e0f1826f2152089d709",
+      "schemaHash": "c346e0c0bc322d9a5f0a4041f0f5c8dba16c22f3490290681c5fda4da1583fd7",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listAuditLogs"
@@ -3434,19 +4180,44 @@
         "AUDIT.LIST"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "76/77 (98.70%) PASS (1 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-27",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "c346e0c0bc322d9a5f0a4041f0f5c8dba16c22f3490290681c5fda4da1583fd7",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-27-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "5c9705ce39313477c0714bef35abfa00c780955f3b624e0f1826f2152089d709",
+          "nextSchemaHash": "c346e0c0bc322d9a5f0a4041f0f5c8dba16c22f3490290681c5fda4da1583fd7",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-28",
@@ -3454,9 +4225,10 @@
       "route": "/rules",
       "group": "Nhóm E",
       "version": "1.1.0-provisional",
-      "schemaHash": "9d892e5d86729d153ec1e5982480321fdc8cef9edb4a82edac1b2b5222bebd7e",
+      "schemaHash": "40322182d279d1f1dc9a89ca43ec6d97deb33e36fdc4e4e1a952d440c9ebf6b7",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listRules",
@@ -3580,19 +4352,44 @@
         "RULES.TOGGLE"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "178/180 (98.89%) PASS (2 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-28",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "40322182d279d1f1dc9a89ca43ec6d97deb33e36fdc4e4e1a952d440c9ebf6b7",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-28-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "9d892e5d86729d153ec1e5982480321fdc8cef9edb4a82edac1b2b5222bebd7e",
+          "nextSchemaHash": "40322182d279d1f1dc9a89ca43ec6d97deb33e36fdc4e4e1a952d440c9ebf6b7",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-29",
@@ -3600,9 +4397,10 @@
       "route": "/maintenance",
       "group": "Nhóm E",
       "version": "1.1.0-provisional",
-      "schemaHash": "b5d82b046d58df44d8f4078b80b3f80333fa94c94f1e94f156f8922841a3f833",
+      "schemaHash": "30ebdcc7adaa9fd578ab7a12a40d6f394dd04edba7b4e13ac7f39b4aa7213b76",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "listMaintenanceItems",
@@ -3654,19 +4452,44 @@
         "MAINTENANCE.TOGGLE_LOCK"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "27/28 (96.43%) PASS (1 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-29",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "30ebdcc7adaa9fd578ab7a12a40d6f394dd04edba7b4e13ac7f39b4aa7213b76",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-29-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "b5d82b046d58df44d8f4078b80b3f80333fa94c94f1e94f156f8922841a3f833",
+          "nextSchemaHash": "30ebdcc7adaa9fd578ab7a12a40d6f394dd04edba7b4e13ac7f39b4aa7213b76",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     },
     {
       "contractId": "V40-MOD-30",
@@ -3674,9 +4497,10 @@
       "route": "/settings",
       "group": "Nhóm E",
       "version": "1.1.0-provisional",
-      "schemaHash": "4d8114981fcde502bbab47af0e8bdd02bb2b3c262f35e24966ef56ad4055414b",
+      "schemaHash": "08b9790272c2f20153c03eca0415121bd4ced4177c78f937f637c40d39febbcd",
       "sourcePath": "lib/v40-frontend/contracts/dataSource.ts",
-      "frontendSourceSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+      "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
       "backendReviewedSha": null,
       "dataSourceMethods": [
         "getSettings",
@@ -3741,19 +4565,44 @@
         "SETTINGS.UI_PREFS"
       ],
       "compatibilityStatus": "FRONTEND_READY",
-      "uiStatus": "DONE",
-      "actionCoverage": "100%",
-      "demoDataStatus": "COMPLETE",
+      "uiStatus": "BUILT_DEMO_VERIFIED",
+      "actionCoverage": "73/76 (96.05%) PASS (3 MANUAL_REVIEW_REQUIRED)",
+      "demoDataStatus": "HTML_V40_SEED_ALIGNED",
       "testStatus": "PASS",
       "ownerAcceptance": "PENDING",
       "needsRevalidation": false,
       "testEvidence": [
-        "tests/v40-frontend/demo-adapter.contract.test.ts",
-        "tests/v40-frontend/v40-full-interaction-parity.spec.ts",
-        "docs/v40/evidence/visual-parity-summary.json"
+        {
+          "contractId": "V40-MOD-30",
+          "contractVersion": "1.1.0-provisional",
+          "schemaHash": "08b9790272c2f20153c03eca0415121bd4ced4177c78f937f637c40d39febbcd",
+          "frontendSourceSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+          "backendSourceSha": null,
+          "scope": "frontend_only",
+          "testSuite": "demo-adapter.contract + playwright.v40 + run-interaction-coverage",
+          "testCase": "TC-V40-MOD-30-PARITY",
+          "result": "PASS",
+          "timestamp": "2026-12-26T06:01:36.295Z",
+          "evidencePath": "docs/v40/evidence/batch8/test-summary.json"
+        }
       ],
       "remainingGaps": [],
-      "history": []
+      "history": [
+        {
+          "at": "2026-12-26T05:56:06.500Z",
+          "reason": "SCHEMA_OR_VERSION_CHANGED",
+          "previousVersion": "1.1.0-provisional",
+          "nextVersion": "1.1.0-provisional",
+          "previousSchemaHash": "4d8114981fcde502bbab47af0e8bdd02bb2b3c262f35e24966ef56ad4055414b",
+          "nextSchemaHash": "08b9790272c2f20153c03eca0415121bd4ced4177c78f937f637c40d39febbcd",
+          "previousBackendSha": null,
+          "nextBackendSha": null,
+          "previousStatus": "FRONTEND_READY",
+          "nextStatus": "FRONTEND_READY",
+          "previousTestStatus": "PASS",
+          "nextTestStatus": "PENDING_REVALIDATION"
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,1077 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<title>ADA OPS V40 Batch 8 — Visual Parity & Pixel Diff Report</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 20px; background: #f8fafc; color: #0f172a; }
+  .meta, .filters { display: flex; gap: 12px; flex-wrap: wrap; padding: 12px 16px; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 14px; }
+  select { padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; }
+  th, td { border: 1px solid #e2e8f0; padding: 8px; vertical-align: top; text-align: left; font-size: 13px; }
+  th { background: #f1f5f9; position: sticky; top: 0; }
+  img { max-width: 340px; width: 100%; border: 1px solid #cbd5e1; border-radius: 6px; }
+  .pill { display: inline-block; padding: 2px 7px; border-radius: 999px; background: #e0f2fe; color: #0369a1; font-size: 11px; font-weight: 600; }
+  .status { display: inline-block; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 12px; }
+  .status.ok { background: #dcfce7; color: #166534; }
+  .status.warn { background: #fef3c7; color: #92400e; }
+</style>
+</head>
+<body>
+  <h1>ADA OPS Enterprise V40 Batch 8 — 31-Module Visual Parity & Pixel Diff</h1>
+  <div class="meta">
+    <div><b>Tested SHA:</b> <code>7b4a548941c15b7c45f206559f217aea8f2d7ea2</code></div>
+    <div><b>Modules Covered:</b> 31 / 31</div>
+    <div><b>Scenarios:</b> 54 (46 pixel-diff pairs)</div>
+    <div><b>Heading Exact Mismatches:</b> 7</div>
+    <div><b>Avg Pixel Diff:</b> 17.05%</div>
+    <div><b>Errors / External:</b> 0 / 0</div>
+  </div>
+  <div class="filters">
+    <label>Status: <select id="fStatus"><option value="">All</option><option value="PASS">PASS</option><option value="DIFF_REVIEW">DIFF_REVIEW</option></select></label>
+    <label>Viewport: <select id="fVp"><option value="">All</option><option value="1440">1440px</option><option value="768">768px</option><option value="390">390px</option></select></label>
+    <label>Role: <select id="fRole"><option value="">All</option><option value="Admin">Admin</option><option value="Leader">Leader</option><option value="Member">Member</option></select></label>
+  </div>
+  <table>
+    <thead><tr><th>Screen</th><th>HTML Baseline</th><th>React V40</th><th>Sharp Pixel Diff</th><th>Parity Result</th></tr></thead>
+    <tbody>
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-01</code><br/>
+        <b>Tổng quan</b><br/>
+        <code>/</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-01-dashboard-1440.png" target="_blank"><img src="./visual/html-01-dashboard-1440.png" loading="lazy" alt="HTML 01-dashboard"/></a></td>
+      <td><a href="./visual/react-01-dashboard-1440.png" target="_blank"><img src="./visual/react-01-dashboard-1440.png" loading="lazy" alt="React 01-dashboard"/></a></td>
+      <td><a href="./visual/diff-01-dashboard-1440.png" target="_blank"><img src="./visual/diff-01-dashboard-1440.png" loading="lazy" alt="Diff 01-dashboard"/></a><br/><small>Pixel diff: <b>20.45%</b> (265095 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.84</b></div>
+        <small>Pixel diff 20.45% (textRatio=0.84, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="768" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-01</code><br/>
+        <b>Tổng quan</b><br/>
+        <code>/</code><br/>
+        <span class="pill">768px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-01-dashboard-768.png" target="_blank"><img src="./visual/html-01-dashboard-768.png" loading="lazy" alt="HTML 01-dashboard"/></a></td>
+      <td><a href="./visual/react-01-dashboard-768.png" target="_blank"><img src="./visual/react-01-dashboard-768.png" loading="lazy" alt="React 01-dashboard"/></a></td>
+      <td><a href="./visual/diff-01-dashboard-768.png" target="_blank"><img src="./visual/diff-01-dashboard-768.png" loading="lazy" alt="Diff 01-dashboard"/></a><br/><small>Pixel diff: <b>21.16%</b> (166448 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.84</b></div>
+        <small>Pixel diff 21.16% (textRatio=0.84, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="390" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-01</code><br/>
+        <b>Tổng quan</b><br/>
+        <code>/</code><br/>
+        <span class="pill">390px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-01-dashboard-390.png" target="_blank"><img src="./visual/html-01-dashboard-390.png" loading="lazy" alt="HTML 01-dashboard"/></a></td>
+      <td><a href="./visual/react-01-dashboard-390.png" target="_blank"><img src="./visual/react-01-dashboard-390.png" loading="lazy" alt="React 01-dashboard"/></a></td>
+      <td><a href="./visual/diff-01-dashboard-390.png" target="_blank"><img src="./visual/diff-01-dashboard-390.png" loading="lazy" alt="Diff 01-dashboard"/></a><br/><small>Pixel diff: <b>22.71%</b> (74752 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.84</b></div>
+        <small>Pixel diff 22.71% (textRatio=0.84, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-02</code><br/>
+        <b>Hồ sơ</b><br/>
+        <code>/profile</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-02-profile-1440.png" target="_blank"><img src="./visual/html-02-profile-1440.png" loading="lazy" alt="HTML 02-profile"/></a></td>
+      <td><a href="./visual/react-02-profile-1440.png" target="_blank"><img src="./visual/react-02-profile-1440.png" loading="lazy" alt="React 02-profile"/></a></td>
+      <td><a href="./visual/diff-02-profile-1440.png" target="_blank"><img src="./visual/diff-02-profile-1440.png" loading="lazy" alt="Diff 02-profile"/></a><br/><small>Pixel diff: <b>25.55%</b> (331109 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.84</b></div>
+        <small>Pixel diff 25.55% (textRatio=0.84, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-03</code><br/>
+        <b>Thông báo</b><br/>
+        <code>/notifications</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-03-notifications-1440.png" target="_blank"><img src="./visual/html-03-notifications-1440.png" loading="lazy" alt="HTML 03-notifications"/></a></td>
+      <td><a href="./visual/react-03-notifications-1440.png" target="_blank"><img src="./visual/react-03-notifications-1440.png" loading="lazy" alt="React 03-notifications"/></a></td>
+      <td><a href="./visual/diff-03-notifications-1440.png" target="_blank"><img src="./visual/diff-03-notifications-1440.png" loading="lazy" alt="Diff 03-notifications"/></a><br/><small>Pixel diff: <b>16.8%</b> (217704 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.13</b></div>
+        <small>Pixel diff 16.8% (textRatio=0.13, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-04</code><br/>
+        <b>Lịch</b><br/>
+        <code>/calendar</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-04-calendar-1440.png" target="_blank"><img src="./visual/html-04-calendar-1440.png" loading="lazy" alt="HTML 04-calendar"/></a></td>
+      <td><a href="./visual/react-04-calendar-1440.png" target="_blank"><img src="./visual/react-04-calendar-1440.png" loading="lazy" alt="React 04-calendar"/></a></td>
+      <td><a href="./visual/diff-04-calendar-1440.png" target="_blank"><img src="./visual/diff-04-calendar-1440.png" loading="lazy" alt="Diff 04-calendar"/></a><br/><small>Pixel diff: <b>23.15%</b> (300026 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.39</b></div>
+        <small>Pixel diff 23.15% (textRatio=0.39, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="768" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-04</code><br/>
+        <b>Lịch</b><br/>
+        <code>/calendar</code><br/>
+        <span class="pill">768px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-04-calendar-768.png" target="_blank"><img src="./visual/html-04-calendar-768.png" loading="lazy" alt="HTML 04-calendar"/></a></td>
+      <td><a href="./visual/react-04-calendar-768.png" target="_blank"><img src="./visual/react-04-calendar-768.png" loading="lazy" alt="React 04-calendar"/></a></td>
+      <td><a href="./visual/diff-04-calendar-768.png" target="_blank"><img src="./visual/diff-04-calendar-768.png" loading="lazy" alt="Diff 04-calendar"/></a><br/><small>Pixel diff: <b>27.69%</b> (217724 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.39</b></div>
+        <small>Pixel diff 27.69% (textRatio=0.39, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="390" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-04</code><br/>
+        <b>Lịch</b><br/>
+        <code>/calendar</code><br/>
+        <span class="pill">390px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-04-calendar-390.png" target="_blank"><img src="./visual/html-04-calendar-390.png" loading="lazy" alt="HTML 04-calendar"/></a></td>
+      <td><a href="./visual/react-04-calendar-390.png" target="_blank"><img src="./visual/react-04-calendar-390.png" loading="lazy" alt="React 04-calendar"/></a></td>
+      <td><a href="./visual/diff-04-calendar-390.png" target="_blank"><img src="./visual/diff-04-calendar-390.png" loading="lazy" alt="Diff 04-calendar"/></a><br/><small>Pixel diff: <b>17.02%</b> (56010 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.3</b></div>
+        <small>Pixel diff 17.02% (textRatio=0.3, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-05</code><br/>
+        <b>Ca trực</b><br/>
+        <code>/shifts</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-05-shifts-1440.png" target="_blank"><img src="./visual/html-05-shifts-1440.png" loading="lazy" alt="HTML 05-shifts"/></a></td>
+      <td><a href="./visual/react-05-shifts-1440.png" target="_blank"><img src="./visual/react-05-shifts-1440.png" loading="lazy" alt="React 05-shifts"/></a></td>
+      <td><a href="./visual/diff-05-shifts-1440.png" target="_blank"><img src="./visual/diff-05-shifts-1440.png" loading="lazy" alt="Diff 05-shifts"/></a><br/><small>Pixel diff: <b>17.71%</b> (229517 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.46</b></div>
+        <small>Pixel diff 17.71% (textRatio=0.46, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-06</code><br/>
+        <b>Ca đang mở</b><br/>
+        <code>/calendar?tab=open</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-06-open-1440.png" target="_blank"><img src="./visual/html-06-open-1440.png" loading="lazy" alt="HTML 06-open"/></a></td>
+      <td><a href="./visual/react-06-open-1440.png" target="_blank"><img src="./visual/react-06-open-1440.png" loading="lazy" alt="React 06-open"/></a></td>
+      <td><a href="./visual/diff-06-open-1440.png" target="_blank"><img src="./visual/diff-06-open-1440.png" loading="lazy" alt="Diff 06-open"/></a><br/><small>Pixel diff: <b>17.38%</b> (225222 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.21</b></div>
+        <small>Pixel diff 17.38% (textRatio=0.21, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-07</code><br/>
+        <b>Lịch trình của tôi</b><br/>
+        <code>/calendar?tab=mine</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-07-mine-1440.png" target="_blank"><img src="./visual/html-07-mine-1440.png" loading="lazy" alt="HTML 07-mine"/></a></td>
+      <td><a href="./visual/react-07-mine-1440.png" target="_blank"><img src="./visual/react-07-mine-1440.png" loading="lazy" alt="React 07-mine"/></a></td>
+      <td><a href="./visual/diff-07-mine-1440.png" target="_blank"><img src="./visual/diff-07-mine-1440.png" loading="lazy" alt="Diff 07-mine"/></a><br/><small>Pixel diff: <b>16.43%</b> (212878 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.38</b></div>
+        <small>Pixel diff 16.43% (textRatio=0.38, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-08</code><br/>
+        <b>Đăng ký ca</b><br/>
+        <code>/staffing?tab=registration</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-08-registration-1440.png" target="_blank"><img src="./visual/html-08-registration-1440.png" loading="lazy" alt="HTML 08-registration"/></a></td>
+      <td><a href="./visual/react-08-registration-1440.png" target="_blank"><img src="./visual/react-08-registration-1440.png" loading="lazy" alt="React 08-registration"/></a></td>
+      <td><a href="./visual/diff-08-registration-1440.png" target="_blank"><img src="./visual/diff-08-registration-1440.png" loading="lazy" alt="Diff 08-registration"/></a><br/><small>Pixel diff: <b>8.9%</b> (115335 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>NO</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.33</b></div>
+        <small>Heading diff: HTML("Điều phối caTính năng V26") vs React("Yêu cầu đăng ký đang chờ duyệt")</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-09</code><br/>
+        <b>Điều phối ca</b><br/>
+        <code>/staffing</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-09-staffing-1440.png" target="_blank"><img src="./visual/html-09-staffing-1440.png" loading="lazy" alt="HTML 09-staffing"/></a></td>
+      <td><a href="./visual/react-09-staffing-1440.png" target="_blank"><img src="./visual/react-09-staffing-1440.png" loading="lazy" alt="React 09-staffing"/></a></td>
+      <td><a href="./visual/diff-09-staffing-1440.png" target="_blank"><img src="./visual/diff-09-staffing-1440.png" loading="lazy" alt="Diff 09-staffing"/></a><br/><small>Pixel diff: <b>17.48%</b> (226529 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>NO</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>3.93</b></div>
+        <small>Heading diff: HTML("Điều phối caTính năng V26") vs React("Điều phối ca")</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="768" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-09</code><br/>
+        <b>Điều phối ca</b><br/>
+        <code>/staffing</code><br/>
+        <span class="pill">768px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-09-staffing-768.png" target="_blank"><img src="./visual/html-09-staffing-768.png" loading="lazy" alt="HTML 09-staffing"/></a></td>
+      <td><a href="./visual/react-09-staffing-768.png" target="_blank"><img src="./visual/react-09-staffing-768.png" loading="lazy" alt="React 09-staffing"/></a></td>
+      <td><a href="./visual/diff-09-staffing-768.png" target="_blank"><img src="./visual/diff-09-staffing-768.png" loading="lazy" alt="Diff 09-staffing"/></a><br/><small>Pixel diff: <b>18.41%</b> (144787 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>NO</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>3.93</b></div>
+        <small>Heading diff: HTML("Điều phối caTính năng V26") vs React("Điều phối ca")</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="390" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-09</code><br/>
+        <b>Điều phối ca</b><br/>
+        <code>/staffing</code><br/>
+        <span class="pill">390px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-09-staffing-390.png" target="_blank"><img src="./visual/html-09-staffing-390.png" loading="lazy" alt="HTML 09-staffing"/></a></td>
+      <td><a href="./visual/react-09-staffing-390.png" target="_blank"><img src="./visual/react-09-staffing-390.png" loading="lazy" alt="React 09-staffing"/></a></td>
+      <td><a href="./visual/diff-09-staffing-390.png" target="_blank"><img src="./visual/diff-09-staffing-390.png" loading="lazy" alt="Diff 09-staffing"/></a><br/><small>Pixel diff: <b>24.91%</b> (82009 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>NO</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>3.93</b></div>
+        <small>Heading diff: HTML("Điều phối caTính năng V26") vs React("Điều phối ca")</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-10</code><br/>
+        <b>Điều phối Studio</b><br/>
+        <code>/resources</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-10-resources-1440.png" target="_blank"><img src="./visual/html-10-resources-1440.png" loading="lazy" alt="HTML 10-resources"/></a></td>
+      <td><a href="./visual/react-10-resources-1440.png" target="_blank"><img src="./visual/react-10-resources-1440.png" loading="lazy" alt="React 10-resources"/></a></td>
+      <td><a href="./visual/diff-10-resources-1440.png" target="_blank"><img src="./visual/diff-10-resources-1440.png" loading="lazy" alt="Diff 10-resources"/></a><br/><small>Pixel diff: <b>18.51%</b> (239840 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.79</b></div>
+        <small>Pixel diff 18.51% (textRatio=0.79, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="768" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-10</code><br/>
+        <b>Điều phối Studio</b><br/>
+        <code>/resources</code><br/>
+        <span class="pill">768px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-10-resources-768.png" target="_blank"><img src="./visual/html-10-resources-768.png" loading="lazy" alt="HTML 10-resources"/></a></td>
+      <td><a href="./visual/react-10-resources-768.png" target="_blank"><img src="./visual/react-10-resources-768.png" loading="lazy" alt="React 10-resources"/></a></td>
+      <td><a href="./visual/diff-10-resources-768.png" target="_blank"><img src="./visual/diff-10-resources-768.png" loading="lazy" alt="Diff 10-resources"/></a><br/><small>Pixel diff: <b>15.93%</b> (125292 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.79</b></div>
+        <small>Pixel diff 15.93% (textRatio=0.79, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="390" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-10</code><br/>
+        <b>Điều phối Studio</b><br/>
+        <code>/resources</code><br/>
+        <span class="pill">390px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-10-resources-390.png" target="_blank"><img src="./visual/html-10-resources-390.png" loading="lazy" alt="HTML 10-resources"/></a></td>
+      <td><a href="./visual/react-10-resources-390.png" target="_blank"><img src="./visual/react-10-resources-390.png" loading="lazy" alt="React 10-resources"/></a></td>
+      <td><a href="./visual/diff-10-resources-390.png" target="_blank"><img src="./visual/diff-10-resources-390.png" loading="lazy" alt="Diff 10-resources"/></a><br/><small>Pixel diff: <b>18.61%</b> (61265 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.79</b></div>
+        <small>Pixel diff 18.61% (textRatio=0.79, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-11</code><br/>
+        <b>Đổi ca</b><br/>
+        <code>/swaps</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-11-swaps-1440.png" target="_blank"><img src="./visual/html-11-swaps-1440.png" loading="lazy" alt="HTML 11-swaps"/></a></td>
+      <td><a href="./visual/react-11-swaps-1440.png" target="_blank"><img src="./visual/react-11-swaps-1440.png" loading="lazy" alt="React 11-swaps"/></a></td>
+      <td><a href="./visual/diff-11-swaps-1440.png" target="_blank"><img src="./visual/diff-11-swaps-1440.png" loading="lazy" alt="Diff 11-swaps"/></a><br/><small>Pixel diff: <b>12.67%</b> (164261 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>NO</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.64</b></div>
+        <small>Heading diff: HTML("Đổi caTính năng V26") vs React("Đổi ca")</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="768" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-11</code><br/>
+        <b>Đổi ca</b><br/>
+        <code>/swaps</code><br/>
+        <span class="pill">768px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-11-swaps-768.png" target="_blank"><img src="./visual/html-11-swaps-768.png" loading="lazy" alt="HTML 11-swaps"/></a></td>
+      <td><a href="./visual/react-11-swaps-768.png" target="_blank"><img src="./visual/react-11-swaps-768.png" loading="lazy" alt="React 11-swaps"/></a></td>
+      <td><a href="./visual/diff-11-swaps-768.png" target="_blank"><img src="./visual/diff-11-swaps-768.png" loading="lazy" alt="Diff 11-swaps"/></a><br/><small>Pixel diff: <b>14.55%</b> (114423 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>NO</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.64</b></div>
+        <small>Heading diff: HTML("Đổi caTính năng V26") vs React("Đổi ca")</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="390" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-11</code><br/>
+        <b>Đổi ca</b><br/>
+        <code>/swaps</code><br/>
+        <span class="pill">390px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-11-swaps-390.png" target="_blank"><img src="./visual/html-11-swaps-390.png" loading="lazy" alt="HTML 11-swaps"/></a></td>
+      <td><a href="./visual/react-11-swaps-390.png" target="_blank"><img src="./visual/react-11-swaps-390.png" loading="lazy" alt="React 11-swaps"/></a></td>
+      <td><a href="./visual/diff-11-swaps-390.png" target="_blank"><img src="./visual/diff-11-swaps-390.png" loading="lazy" alt="Diff 11-swaps"/></a><br/><small>Pixel diff: <b>22.11%</b> (72779 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>NO</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.64</b></div>
+        <small>Heading diff: HTML("Đổi caTính năng V26") vs React("Đổi ca")</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-12</code><br/>
+        <b>Trực tiếp</b><br/>
+        <code>/live</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-12-live-1440.png" target="_blank"><img src="./visual/html-12-live-1440.png" loading="lazy" alt="HTML 12-live"/></a></td>
+      <td><a href="./visual/react-12-live-1440.png" target="_blank"><img src="./visual/react-12-live-1440.png" loading="lazy" alt="React 12-live"/></a></td>
+      <td><a href="./visual/diff-12-live-1440.png" target="_blank"><img src="./visual/diff-12-live-1440.png" loading="lazy" alt="Diff 12-live"/></a><br/><small>Pixel diff: <b>22.09%</b> (286304 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.7</b></div>
+        <small>Pixel diff 22.09% (textRatio=0.7, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-13</code><br/>
+        <b>Chấm công</b><br/>
+        <code>/calendar?tab=attendance</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-13-attendance-1440.png" target="_blank"><img src="./visual/html-13-attendance-1440.png" loading="lazy" alt="HTML 13-attendance"/></a></td>
+      <td><a href="./visual/react-13-attendance-1440.png" target="_blank"><img src="./visual/react-13-attendance-1440.png" loading="lazy" alt="React 13-attendance"/></a></td>
+      <td><a href="./visual/diff-13-attendance-1440.png" target="_blank"><img src="./visual/diff-13-attendance-1440.png" loading="lazy" alt="Diff 13-attendance"/></a><br/><small>Pixel diff: <b>16.54%</b> (214388 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.44</b></div>
+        <small>Pixel diff 16.54% (textRatio=0.44, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-14</code><br/>
+        <b>Báo cáo</b><br/>
+        <code>/reports</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-14-reports-1440.png" target="_blank"><img src="./visual/html-14-reports-1440.png" loading="lazy" alt="HTML 14-reports"/></a></td>
+      <td><a href="./visual/react-14-reports-1440.png" target="_blank"><img src="./visual/react-14-reports-1440.png" loading="lazy" alt="React 14-reports"/></a></td>
+      <td><a href="./visual/diff-14-reports-1440.png" target="_blank"><img src="./visual/diff-14-reports-1440.png" loading="lazy" alt="Diff 14-reports"/></a><br/><small>Pixel diff: <b>16.86%</b> (218528 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.43</b></div>
+        <small>Pixel diff 16.86% (textRatio=0.43, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="768" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-14</code><br/>
+        <b>Báo cáo</b><br/>
+        <code>/reports</code><br/>
+        <span class="pill">768px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-14-reports-768.png" target="_blank"><img src="./visual/html-14-reports-768.png" loading="lazy" alt="HTML 14-reports"/></a></td>
+      <td><a href="./visual/react-14-reports-768.png" target="_blank"><img src="./visual/react-14-reports-768.png" loading="lazy" alt="React 14-reports"/></a></td>
+      <td><a href="./visual/diff-14-reports-768.png" target="_blank"><img src="./visual/diff-14-reports-768.png" loading="lazy" alt="Diff 14-reports"/></a><br/><small>Pixel diff: <b>19.99%</b> (157203 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.43</b></div>
+        <small>Pixel diff 19.99% (textRatio=0.43, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="390" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-14</code><br/>
+        <b>Báo cáo</b><br/>
+        <code>/reports</code><br/>
+        <span class="pill">390px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-14-reports-390.png" target="_blank"><img src="./visual/html-14-reports-390.png" loading="lazy" alt="HTML 14-reports"/></a></td>
+      <td><a href="./visual/react-14-reports-390.png" target="_blank"><img src="./visual/react-14-reports-390.png" loading="lazy" alt="React 14-reports"/></a></td>
+      <td><a href="./visual/diff-14-reports-390.png" target="_blank"><img src="./visual/diff-14-reports-390.png" loading="lazy" alt="Diff 14-reports"/></a><br/><small>Pixel diff: <b>23.69%</b> (77994 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.43</b></div>
+        <small>Pixel diff 23.69% (textRatio=0.43, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-15</code><br/>
+        <b>Phân tích</b><br/>
+        <code>/analytics</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-15-analytics-1440.png" target="_blank"><img src="./visual/html-15-analytics-1440.png" loading="lazy" alt="HTML 15-analytics"/></a></td>
+      <td><a href="./visual/react-15-analytics-1440.png" target="_blank"><img src="./visual/react-15-analytics-1440.png" loading="lazy" alt="React 15-analytics"/></a></td>
+      <td><a href="./visual/diff-15-analytics-1440.png" target="_blank"><img src="./visual/diff-15-analytics-1440.png" loading="lazy" alt="Diff 15-analytics"/></a><br/><small>Pixel diff: <b>24.06%</b> (311755 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.4</b></div>
+        <small>Pixel diff 24.06% (textRatio=0.4, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-16</code><br/>
+        <b>Kho file</b><br/>
+        <code>/storage</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-16-storage-1440.png" target="_blank"><img src="./visual/html-16-storage-1440.png" loading="lazy" alt="HTML 16-storage"/></a></td>
+      <td><a href="./visual/react-16-storage-1440.png" target="_blank"><img src="./visual/react-16-storage-1440.png" loading="lazy" alt="React 16-storage"/></a></td>
+      <td><a href="./visual/diff-16-storage-1440.png" target="_blank"><img src="./visual/diff-16-storage-1440.png" loading="lazy" alt="Diff 16-storage"/></a><br/><small>Pixel diff: <b>11.07%</b> (143461 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.35</b></div>
+        <small>Pixel diff 11.07% (textRatio=0.35, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="768" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-16</code><br/>
+        <b>Kho file</b><br/>
+        <code>/storage</code><br/>
+        <span class="pill">768px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-16-storage-768.png" target="_blank"><img src="./visual/html-16-storage-768.png" loading="lazy" alt="HTML 16-storage"/></a></td>
+      <td><a href="./visual/react-16-storage-768.png" target="_blank"><img src="./visual/react-16-storage-768.png" loading="lazy" alt="React 16-storage"/></a></td>
+      <td><a href="./visual/diff-16-storage-768.png" target="_blank"><img src="./visual/diff-16-storage-768.png" loading="lazy" alt="Diff 16-storage"/></a><br/><small>Pixel diff: <b>13.15%</b> (103389 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.38</b></div>
+        <small>Pixel diff 13.15% (textRatio=0.38, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="390" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-16</code><br/>
+        <b>Kho file</b><br/>
+        <code>/storage</code><br/>
+        <span class="pill">390px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-16-storage-390.png" target="_blank"><img src="./visual/html-16-storage-390.png" loading="lazy" alt="HTML 16-storage"/></a></td>
+      <td><a href="./visual/react-16-storage-390.png" target="_blank"><img src="./visual/react-16-storage-390.png" loading="lazy" alt="React 16-storage"/></a></td>
+      <td><a href="./visual/diff-16-storage-390.png" target="_blank"><img src="./visual/diff-16-storage-390.png" loading="lazy" alt="Diff 16-storage"/></a><br/><small>Pixel diff: <b>23.97%</b> (78900 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.38</b></div>
+        <small>Pixel diff 23.97% (textRatio=0.38, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-17</code><br/>
+        <b>Danh mục sản phẩm</b><br/>
+        <code>/brand-catalog</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-17-brand-catalog-1440.png" target="_blank"><img src="./visual/html-17-brand-catalog-1440.png" loading="lazy" alt="HTML 17-brand-catalog"/></a></td>
+      <td><a href="./visual/react-17-brand-catalog-1440.png" target="_blank"><img src="./visual/react-17-brand-catalog-1440.png" loading="lazy" alt="React 17-brand-catalog"/></a></td>
+      <td><a href="./visual/diff-17-brand-catalog-1440.png" target="_blank"><img src="./visual/diff-17-brand-catalog-1440.png" loading="lazy" alt="Diff 17-brand-catalog"/></a><br/><small>Pixel diff: <b>12.63%</b> (163715 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.34</b></div>
+        <small>Pixel diff 12.63% (textRatio=0.34, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-18</code><br/>
+        <b>Hiệu suất nhân sự</b><br/>
+        <code>/workforce</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-18-workforce-1440.png" target="_blank"><img src="./visual/html-18-workforce-1440.png" loading="lazy" alt="HTML 18-workforce"/></a></td>
+      <td><a href="./visual/react-18-workforce-1440.png" target="_blank"><img src="./visual/react-18-workforce-1440.png" loading="lazy" alt="React 18-workforce"/></a></td>
+      <td><a href="./visual/diff-18-workforce-1440.png" target="_blank"><img src="./visual/diff-18-workforce-1440.png" loading="lazy" alt="Diff 18-workforce"/></a><br/><small>Pixel diff: <b>21.65%</b> (280539 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.16</b></div>
+        <small>Pixel diff 21.65% (textRatio=0.16, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-19</code><br/>
+        <b>Chất lượng dữ liệu</b><br/>
+        <code>/data-quality</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-19-data-quality-1440.png" target="_blank"><img src="./visual/html-19-data-quality-1440.png" loading="lazy" alt="HTML 19-data-quality"/></a></td>
+      <td><a href="./visual/react-19-data-quality-1440.png" target="_blank"><img src="./visual/react-19-data-quality-1440.png" loading="lazy" alt="React 19-data-quality"/></a></td>
+      <td><a href="./visual/diff-19-data-quality-1440.png" target="_blank"><img src="./visual/diff-19-data-quality-1440.png" loading="lazy" alt="Diff 19-data-quality"/></a><br/><small>Pixel diff: <b>12.93%</b> (167565 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.15</b></div>
+        <small>Pixel diff 12.93% (textRatio=0.15, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-20</code><br/>
+        <b>Danh bạ nhân sự</b><br/>
+        <code>/staff</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-20-staff-1440.png" target="_blank"><img src="./visual/html-20-staff-1440.png" loading="lazy" alt="HTML 20-staff"/></a></td>
+      <td><a href="./visual/react-20-staff-1440.png" target="_blank"><img src="./visual/react-20-staff-1440.png" loading="lazy" alt="React 20-staff"/></a></td>
+      <td><a href="./visual/diff-20-staff-1440.png" target="_blank"><img src="./visual/diff-20-staff-1440.png" loading="lazy" alt="Diff 20-staff"/></a><br/><small>Pixel diff: <b>18.84%</b> (244191 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.44</b></div>
+        <small>Pixel diff 18.84% (textRatio=0.44, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-21</code><br/>
+        <b>Bảng lương</b><br/>
+        <code>/payroll</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-21-payroll-1440.png" target="_blank"><img src="./visual/html-21-payroll-1440.png" loading="lazy" alt="HTML 21-payroll"/></a></td>
+      <td><a href="./visual/react-21-payroll-1440.png" target="_blank"><img src="./visual/react-21-payroll-1440.png" loading="lazy" alt="React 21-payroll"/></a></td>
+      <td><a href="./visual/diff-21-payroll-1440.png" target="_blank"><img src="./visual/diff-21-payroll-1440.png" loading="lazy" alt="Diff 21-payroll"/></a><br/><small>Pixel diff: <b>11.48%</b> (148733 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.44</b></div>
+        <small>Pixel diff 11.48% (textRatio=0.44, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="768" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-21</code><br/>
+        <b>Bảng lương</b><br/>
+        <code>/payroll</code><br/>
+        <span class="pill">768px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-21-payroll-768.png" target="_blank"><img src="./visual/html-21-payroll-768.png" loading="lazy" alt="HTML 21-payroll"/></a></td>
+      <td><a href="./visual/react-21-payroll-768.png" target="_blank"><img src="./visual/react-21-payroll-768.png" loading="lazy" alt="React 21-payroll"/></a></td>
+      <td><a href="./visual/diff-21-payroll-768.png" target="_blank"><img src="./visual/diff-21-payroll-768.png" loading="lazy" alt="Diff 21-payroll"/></a><br/><small>Pixel diff: <b>13.33%</b> (104834 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.44</b></div>
+        <small>Pixel diff 13.33% (textRatio=0.44, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="390" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-21</code><br/>
+        <b>Bảng lương</b><br/>
+        <code>/payroll</code><br/>
+        <span class="pill">390px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-21-payroll-390.png" target="_blank"><img src="./visual/html-21-payroll-390.png" loading="lazy" alt="HTML 21-payroll"/></a></td>
+      <td><a href="./visual/react-21-payroll-390.png" target="_blank"><img src="./visual/react-21-payroll-390.png" loading="lazy" alt="React 21-payroll"/></a></td>
+      <td><a href="./visual/diff-21-payroll-390.png" target="_blank"><img src="./visual/diff-21-payroll-390.png" loading="lazy" alt="Diff 21-payroll"/></a><br/><small>Pixel diff: <b>22.55%</b> (74232 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.44</b></div>
+        <small>Pixel diff 22.55% (textRatio=0.44, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-22</code><br/>
+        <b>Phiếu lương cá nhân</b><br/>
+        <code>/my-payslip</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-22-my-payslip-1440.png" target="_blank"><img src="./visual/html-22-my-payslip-1440.png" loading="lazy" alt="HTML 22-my-payslip"/></a></td>
+      <td><a href="./visual/react-22-my-payslip-1440.png" target="_blank"><img src="./visual/react-22-my-payslip-1440.png" loading="lazy" alt="React 22-my-payslip"/></a></td>
+      <td><a href="./visual/diff-22-my-payslip-1440.png" target="_blank"><img src="./visual/diff-22-my-payslip-1440.png" loading="lazy" alt="Diff 22-my-payslip"/></a><br/><small>Pixel diff: <b>10.63%</b> (137724 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>1.67</b></div>
+        <small>Pixel diff 10.63% (textRatio=1.67, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-23</code><br/>
+        <b>Không gian quản trị</b><br/>
+        <code>/admin</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-23-admin-1440.png" target="_blank"><img src="./visual/html-23-admin-1440.png" loading="lazy" alt="HTML 23-admin"/></a></td>
+      <td><a href="./visual/react-23-admin-1440.png" target="_blank"><img src="./visual/react-23-admin-1440.png" loading="lazy" alt="React 23-admin"/></a></td>
+      <td><a href="./visual/diff-23-admin-1440.png" target="_blank"><img src="./visual/diff-23-admin-1440.png" loading="lazy" alt="Diff 23-admin"/></a><br/><small>Pixel diff: <b>14.4%</b> (186611 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.59</b></div>
+        <small>Pixel diff 14.4% (textRatio=0.59, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-24</code><br/>
+        <b>Thương hiệu</b><br/>
+        <code>/brands</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-24-brands-1440.png" target="_blank"><img src="./visual/html-24-brands-1440.png" loading="lazy" alt="HTML 24-brands"/></a></td>
+      <td><a href="./visual/react-24-brands-1440.png" target="_blank"><img src="./visual/react-24-brands-1440.png" loading="lazy" alt="React 24-brands"/></a></td>
+      <td><a href="./visual/diff-24-brands-1440.png" target="_blank"><img src="./visual/diff-24-brands-1440.png" loading="lazy" alt="Diff 24-brands"/></a><br/><small>Pixel diff: <b>11.65%</b> (150997 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.38</b></div>
+        <small>Pixel diff 11.65% (textRatio=0.38, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-25</code><br/>
+        <b>Nền tảng</b><br/>
+        <code>/platforms</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-25-platforms-1440.png" target="_blank"><img src="./visual/html-25-platforms-1440.png" loading="lazy" alt="HTML 25-platforms"/></a></td>
+      <td><a href="./visual/react-25-platforms-1440.png" target="_blank"><img src="./visual/react-25-platforms-1440.png" loading="lazy" alt="React 25-platforms"/></a></td>
+      <td><a href="./visual/diff-25-platforms-1440.png" target="_blank"><img src="./visual/diff-25-platforms-1440.png" loading="lazy" alt="Diff 25-platforms"/></a><br/><small>Pixel diff: <b>9.36%</b> (121337 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.17</b></div>
+        <small>Pixel diff 9.36% (textRatio=0.17, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-26</code><br/>
+        <b>Chiến dịch</b><br/>
+        <code>/campaigns</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-26-campaigns-1440.png" target="_blank"><img src="./visual/html-26-campaigns-1440.png" loading="lazy" alt="HTML 26-campaigns"/></a></td>
+      <td><a href="./visual/react-26-campaigns-1440.png" target="_blank"><img src="./visual/react-26-campaigns-1440.png" loading="lazy" alt="React 26-campaigns"/></a></td>
+      <td><a href="./visual/diff-26-campaigns-1440.png" target="_blank"><img src="./visual/diff-26-campaigns-1440.png" loading="lazy" alt="Diff 26-campaigns"/></a><br/><small>Pixel diff: <b>11.78%</b> (152672 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.2</b></div>
+        <small>Pixel diff 11.78% (textRatio=0.2, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-27</code><br/>
+        <b>Lịch sử kiểm toán</b><br/>
+        <code>/audit</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-27-audit-1440.png" target="_blank"><img src="./visual/html-27-audit-1440.png" loading="lazy" alt="HTML 27-audit"/></a></td>
+      <td><a href="./visual/react-27-audit-1440.png" target="_blank"><img src="./visual/react-27-audit-1440.png" loading="lazy" alt="React 27-audit"/></a></td>
+      <td><a href="./visual/diff-27-audit-1440.png" target="_blank"><img src="./visual/diff-27-audit-1440.png" loading="lazy" alt="Diff 27-audit"/></a><br/><small>Pixel diff: <b>11.97%</b> (155188 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.21</b></div>
+        <small>Pixel diff 11.97% (textRatio=0.21, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-28</code><br/>
+        <b>Quy tắc vận hành</b><br/>
+        <code>/rules</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-28-rules-1440.png" target="_blank"><img src="./visual/html-28-rules-1440.png" loading="lazy" alt="HTML 28-rules"/></a></td>
+      <td><a href="./visual/react-28-rules-1440.png" target="_blank"><img src="./visual/react-28-rules-1440.png" loading="lazy" alt="React 28-rules"/></a></td>
+      <td><a href="./visual/diff-28-rules-1440.png" target="_blank"><img src="./visual/diff-28-rules-1440.png" loading="lazy" alt="Diff 28-rules"/></a><br/><small>Pixel diff: <b>11.25%</b> (145793 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.11</b></div>
+        <small>Pixel diff 11.25% (textRatio=0.11, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-29</code><br/>
+        <b>Bảo trì hệ thống</b><br/>
+        <code>/maintenance</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-29-maintenance-1440.png" target="_blank"><img src="./visual/html-29-maintenance-1440.png" loading="lazy" alt="HTML 29-maintenance"/></a></td>
+      <td><a href="./visual/react-29-maintenance-1440.png" target="_blank"><img src="./visual/react-29-maintenance-1440.png" loading="lazy" alt="React 29-maintenance"/></a></td>
+      <td><a href="./visual/diff-29-maintenance-1440.png" target="_blank"><img src="./visual/diff-29-maintenance-1440.png" loading="lazy" alt="Diff 29-maintenance"/></a><br/><small>Pixel diff: <b>8.83%</b> (114426 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.44</b></div>
+        <small>Pixel diff 8.83% (textRatio=0.44, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="DIFF_REVIEW" data-vp="1440" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-30</code><br/>
+        <b>Cài đặt</b><br/>
+        <code>/settings</code><br/>
+        <span class="pill">1440px · Admin · VI · standard</span>
+      </td>
+      <td><a href="./visual/html-30-settings-1440.png" target="_blank"><img src="./visual/html-30-settings-1440.png" loading="lazy" alt="HTML 30-settings"/></a></td>
+      <td><a href="./visual/react-30-settings-1440.png" target="_blank"><img src="./visual/react-30-settings-1440.png" loading="lazy" alt="React 30-settings"/></a></td>
+      <td><a href="./visual/diff-30-settings-1440.png" target="_blank"><img src="./visual/diff-30-settings-1440.png" loading="lazy" alt="Diff 30-settings"/></a><br/><small>Pixel diff: <b>11.65%</b> (151000 px)</small></td>
+      <td>
+        <span class="status warn">DIFF_REVIEW</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>0.31</b></div>
+        <small>Pixel diff 11.65% (textRatio=0.31, live DOM density/data differences)</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="PASS" data-vp="1440" data-role="Admin" data-locale="vi" data-density="compact">
+      <td>
+        <code>V40-MOD-00</code><br/>
+        <b>App Shell (compact)</b><br/>
+        <code>/</code><br/>
+        <span class="pill">1440px · Admin · VI · compact</span>
+      </td>
+      <td><em>Variant check</em></td>
+      <td><a href="./visual/react-00-shell-compact-1440.png" target="_blank"><img src="./visual/react-00-shell-compact-1440.png" loading="lazy" alt="React 00-shell"/></a></td>
+      <td>-</td>
+      <td>
+        <span class="status ok">PASS</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>1</b></div>
+        <small>Verified density=compact body dataset & layout</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="PASS" data-vp="1440" data-role="Admin" data-locale="vi" data-density="comfortable">
+      <td>
+        <code>V40-MOD-00</code><br/>
+        <b>App Shell (comfortable)</b><br/>
+        <code>/</code><br/>
+        <span class="pill">1440px · Admin · VI · comfortable</span>
+      </td>
+      <td><em>Variant check</em></td>
+      <td><a href="./visual/react-00-shell-comfortable-1440.png" target="_blank"><img src="./visual/react-00-shell-comfortable-1440.png" loading="lazy" alt="React 00-shell"/></a></td>
+      <td>-</td>
+      <td>
+        <span class="status ok">PASS</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>1</b></div>
+        <small>Verified density=comfortable body dataset & layout</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="PASS" data-vp="1440" data-role="Admin" data-locale="en" data-density="standard">
+      <td>
+        <code>V40-MOD-00</code><br/>
+        <b>App Shell (EN)</b><br/>
+        <code>/</code><br/>
+        <span class="pill">1440px · Admin · EN · standard</span>
+      </td>
+      <td><em>Variant check</em></td>
+      <td><a href="./visual/react-00-shell-en-1440.png" target="_blank"><img src="./visual/react-00-shell-en-1440.png" loading="lazy" alt="React 00-shell"/></a></td>
+      <td>-</td>
+      <td>
+        <span class="status ok">PASS</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>1</b></div>
+        <small>Verified EN locale toggle</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="PASS" data-vp="1440" data-role="Leader" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-09</code><br/>
+        <b>09-staffing (Leader)</b><br/>
+        <code>/staffing</code><br/>
+        <span class="pill">1440px · Leader · VI · standard</span>
+      </td>
+      <td><em>Variant check</em></td>
+      <td><a href="./visual/react-09-staffing-leader-1440.png" target="_blank"><img src="./visual/react-09-staffing-leader-1440.png" loading="lazy" alt="React 09-staffing"/></a></td>
+      <td>-</td>
+      <td>
+        <span class="status ok">PASS</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>1</b></div>
+        <small>Verified role=Leader RBAC presentation</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="PASS" data-vp="1440" data-role="Leader" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-21</code><br/>
+        <b>21-payroll (Leader)</b><br/>
+        <code>/payroll</code><br/>
+        <span class="pill">1440px · Leader · VI · standard</span>
+      </td>
+      <td><em>Variant check</em></td>
+      <td><a href="./visual/react-21-payroll-leader-1440.png" target="_blank"><img src="./visual/react-21-payroll-leader-1440.png" loading="lazy" alt="React 21-payroll"/></a></td>
+      <td>-</td>
+      <td>
+        <span class="status ok">PASS</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>1</b></div>
+        <small>Verified role=Leader RBAC presentation</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="PASS" data-vp="1440" data-role="Member" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-09</code><br/>
+        <b>09-staffing (Member)</b><br/>
+        <code>/staffing</code><br/>
+        <span class="pill">1440px · Member · VI · standard</span>
+      </td>
+      <td><em>Variant check</em></td>
+      <td><a href="./visual/react-09-staffing-member-1440.png" target="_blank"><img src="./visual/react-09-staffing-member-1440.png" loading="lazy" alt="React 09-staffing"/></a></td>
+      <td>-</td>
+      <td>
+        <span class="status ok">PASS</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>1</b></div>
+        <small>Verified role=Member RBAC presentation</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="PASS" data-vp="1440" data-role="Member" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-21</code><br/>
+        <b>21-payroll (Member)</b><br/>
+        <code>/payroll</code><br/>
+        <span class="pill">1440px · Member · VI · standard</span>
+      </td>
+      <td><em>Variant check</em></td>
+      <td><a href="./visual/react-21-payroll-member-1440.png" target="_blank"><img src="./visual/react-21-payroll-member-1440.png" loading="lazy" alt="React 21-payroll"/></a></td>
+      <td>-</td>
+      <td>
+        <span class="status ok">PASS</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>1</b></div>
+        <small>Verified role=Member RBAC presentation</small>
+      </td>
+    </tr>
+
+    <tr class="vr-row" data-status="PASS" data-vp="390" data-role="Admin" data-locale="vi" data-density="standard">
+      <td>
+        <code>V40-MOD-00</code><br/>
+        <b>Mobile Drawer</b><br/>
+        <code>/</code><br/>
+        <span class="pill">390px · Admin · VI · standard</span>
+      </td>
+      <td><em>Variant check</em></td>
+      <td><a href="./visual/react-00-shell-drawer-390.png" target="_blank"><img src="./visual/react-00-shell-drawer-390.png" loading="lazy" alt="React 00-shell"/></a></td>
+      <td>-</td>
+      <td>
+        <span class="status ok">PASS</span>
+        <div>Heading match: <b>YES</b></div>
+        <div>Overflow OK: <b>YES</b></div>
+        <div>Text ratio: <b>1</b></div>
+        <small>Verified 390px mobile drawer & zero overflow</small>
+      </td>
+    </tr></tbody>
+  </table>
+<script>
+const applyFilters = () => {
+  const s = document.getElementById('fStatus').value;
+  const v = document.getElementById('fVp').value;
+  const r = document.getElementById('fRole').value;
+  for (const tr of document.querySelectorAll('.vr-row')) {
+    const ok = (!s || tr.dataset.status === s) && (!v || tr.dataset.vp === v) && (!r || tr.dataset.role === r);
+    tr.style.display = ok ? '' : 'none';
+  }
+};
+['fStatus','fVp','fRole'].forEach(id => document.getElementById(id).addEventListener('change', applyFilters));
+</script>
+</body>
+</html>

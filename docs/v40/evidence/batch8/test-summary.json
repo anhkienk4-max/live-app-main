@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-26T06:01:36.295Z",
+  "branch": "feat/v40-full-react-frontend",
+  "baselineSha": "90d9093c1210e1f3e25feb688c1cf313621695c3",
+  "appAndUiTestedSha": "7b4a548941c15b7c45f206559f217aea8f2d7ea2",
+  "contractAndNodeTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+  "note": "Between 7b4a548941c15b7c45f206559f217aea8f2d7ea2 and 01bfbd7c4309004048d01b6e45b77b87facdf91c only scripts/v40/ts-contract-hasher.mjs and tests/v40-frontend/contract-doc-generator.test.ts changed (0 app/components/lib changes).",
+  "gates": [
+    {
+      "name": "TypeScript Typecheck (tsc --noEmit --incremental false)",
+      "sha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "name": "ESLint (eslint --max-warnings=0, no --quiet)",
+      "sha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "name": "Node Unit, Contract, Recurring, Isolation & Security Suites (12 files)",
+      "sha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+      "command": "node --import ./tests/typescript-alias-loader.mjs --test tests/v40-frontend/{demo-adapter.contract,contract-doc-generator,recurring-shifts,demo-isolation}.test.ts tests/{production-shell-convergence,rc19-destination-integrity,rc19-u12-settings-contract,rc19-my-payslip,rc19-c4.4-rbac-behavior,rc19-w4-attendance-payroll-contract,rc19-production-qa-hotfix,security-qa-header-trust}.test.ts",
+      "tests": 70,
+      "pass": 70,
+      "fail": 0,
+      "skip": 0,
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "name": "Playwright V40 Demo Parity Suites (4 specs)",
+      "sha": "7b4a548941c15b7c45f206559f217aea8f2d7ea2",
+      "command": "playwright test --config=playwright.v40.config.ts",
+      "specs": 4,
+      "pass": 4,
+      "fail": 0,
+      "skip": 0,
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "name": "Demo Preview Next.js Production Build (credential-free)",
+      "sha": "7b4a548941c15b7c45f206559f217aea8f2d7ea2",
+      "command": "CI=true NEXT_PUBLIC_V40_DEMO_PREVIEW=true V40_LOCAL_DEMO_PREVIEW=true next build",
+      "pagesCompiled": 56,
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "name": "Runtime Environment Check (credential-free local)",
+      "sha": "7b4a548941c15b7c45f206559f217aea8f2d7ea2",
+      "command": "node --import ./tests/typescript-alias-loader.mjs scripts/check-runtime-environment.ts build",
+      "exitCode": 1,
+      "status": "FAILED_ENV_SUPABASE_CONFIG_REQUIRED",
+      "note": "Expected locally without Supabase URL/anon key; GitHub Actions V40 Frontend Quality Gate #51904618477 passed with configured repo env."
+    },
+    {
+      "name": "Visual Parity & Sharp Pixel Diff (31 modules / 54 scenarios)",
+      "sha": "7b4a548941c15b7c45f206559f217aea8f2d7ea2",
+      "uniqueModulesCovered": 31,
+      "totalScenariosCaptured": 54,
+      "totalPixelComparedPairs": 46,
+      "averagePixelDiffPct": 17.05,
+      "headingMismatchCount": 7,
+      "allOverflowOk": true,
+      "consoleErrorsCount": 0,
+      "pageErrorsCount": 0,
+      "externalRequestsCount": 0,
+      "exitCode": 0,
+      "status": "PASS_WITH_REVIEW_DIFFS"
+    },
+    {
+      "name": "Interaction Coverage Matrix (Admin / Leader / Member)",
+      "sha": "7b4a548941c15b7c45f206559f217aea8f2d7ea2",
+      "uniqueActions": 1890,
+      "totalOccurrences": 4822,
+      "statusCounts": {
+        "MANUAL_REVIEW_REQUIRED": 726,
+        "PASS": 4058,
+        "NOT_APPLICABLE_WITH_EVIDENCE": 38
+      },
+      "coverageMetrics": {
+        "inventoryCoverage": {
+          "numerator": 4822,
+          "denominator": 4822,
+          "pct": 100
+        },
+        "handlerMappingCoverage": {
+          "numerator": 4822,
+          "denominator": 4822
+        },
+        "handlerImplementationCoverage": {
+          "numerator": 4822,
+          "denominator": 4822
+        },
+        "automatedExecutionCoverage": {
+          "numerator": 4096,
+          "denominator": 4822,
+          "pct": 84.94
+        },
+        "manualVerifiedCoverage": {
+          "numerator": 0,
+          "denominator": 4822,
+          "pct": 0
+        },
+        "behavioralParityCoverage": {
+          "numerator": 4058,
+          "denominator": 4784,
+          "pct": 84.82
+        },
+        "visualEvidenceCoverage": {
+          "numerator": 31,
+          "denominator": 31,
+          "pct": 100
+        },
+        "contractTestCoverage": {
+          "numerator": 31,
+          "denominator": 31,
+          "pct": 100
+        },
+        "ownerAcceptance": {
+          "numerator": 0,
+          "denominator": 31,
+          "status": "PENDING_OWNER_ACCEPTANCE"
+        }
+      },
+      "exitCode": 0,
+      "status": "PARTIAL_HONEST_COVERAGE"
+    },
+    {
+      "name": "Memory Validation (scripts/memory-validate.mjs)",
+      "sha": "7b4a548941c15b7c45f206559f217aea8f2d7ea2",
+      "exitCode": 1,
+      "status": "STALE_SNAPSHOT_UNTOUCHED",
+      "note": "Skipped modifying shared .agents/memory/ to avoid conflicts with Codex lanes."
+    }
+  ]
+}

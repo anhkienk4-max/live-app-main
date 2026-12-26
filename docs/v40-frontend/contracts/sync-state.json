@@ -1,8 +1,9 @@
 {
   "schemaVersion": "1.1.0",
-  "lastSyncedAt": "2026-12-25T15:22:04.615Z",
+  "lastSyncedAt": "2026-12-26T06:01:40.530Z",
   "frontendBranch": "feat/v40-full-react-frontend",
-  "frontendSha": "d27d89bbc762d4279d56ef191fe6c3caea2b043d",
+  "frontendSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+  "frontendTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
   "backendBranch": "codex/v40-backend-preparation",
   "backendBranchExists": false,
   "backendSha": null,

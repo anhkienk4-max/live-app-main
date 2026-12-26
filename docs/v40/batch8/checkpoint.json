@@ -1,55 +1,77 @@
 {
   "batch": "batch8",
-  "currentPhase": "stage-8.6-demo-isolation-node-verified",
+  "currentPhase": "stage-8.9-docs-and-evidence-ready-before-preview",
   "branch": "feat/v40-full-react-frontend",
   "baseBranch": "integration/ui-v40-preview",
   "prNumber": 214,
   "htmlSha256": "901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838",
   "baselineSha": "90d9093c1210e1f3e25feb688c1cf313621695c3",
-  "sourceSha": "pending-commit-8.6",
-  "testedSha": null,
+  "appAndUiTestedSha": "7b4a548941c15b7c45f206559f217aea8f2d7ea2",
+  "contractAndNodeTestedSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
   "backendBranchStatus": "NOT_PUBLISHED_YET",
+  "ownerAcceptance": "PENDING",
   "completedTasks": [
     "batch8.0-preflight",
-    "batch8.1-recurring-shifts-logic-and-node-tests",
-    "batch8.2-contract-engine",
-    "batch8.6-demo-isolation-node-and-provider-guard"
+    "batch8.1-recurring-shifts-logic-node-and-playwright-ui",
+    "batch8.2-contract-engine-and-deterministic-ast-hasher",
+    "batch8.3-interaction-coverage-admin-leader-member",
+    "batch8.4-visual-parity-31-modules-pixel-diff",
+    "batch8.5-e2e-data-parity-4-playwright-specs",
+    "batch8.6-demo-isolation-and-nondemo-307-check",
+    "batch8.7-contract-sync-31-of-31-zero-revalidation",
+    "batch8.8-source-ownership-and-merge-tree-conflicts",
+    "batch8.9-quality-gates-and-audit-docs"
   ],
   "pendingTasks": [
-    "batch8.1-recurring-ui-playwright-screenshots",
-    "batch8.6-network-isolation-playwright",
-    "batch8.4-visual-parity",
-    "batch8.5-e2e-data-parity",
-    "batch8.3-interaction-coverage",
-    "batch8.8-source-conflicts",
-    "batch8.7-contract-sync",
-    "batch8.9-quality-gates",
-    "batch8.10-preview-verify"
+    "batch8.10-preview-deploy-and-verify"
   ],
-  "failedTasks": [],
+  "failedTasks": [
+    "local-check-runtime-environment-without-supabase-creds (expected locally; CI #51904618477 passed)",
+    "memory-validate-stale-head (untouched to respect shared .agents/memory ownership)"
+  ],
   "blockedTasks": [],
   "coverageCounts": {
     "uniqueActions": 1890,
     "totalOccurrences": 4822,
-    "executedOccurrences": 0,
-    "passedOccurrences": 0,
+    "passedOccurrences": 4058,
+    "naRbacOccurrences": 38,
+    "manualReviewOccurrences": 726,
     "failedOccurrences": 0,
-    "notRunOccurrences": 4822
+    "notRunOccurrences": 0
+  },
+  "visualCounts": {
+    "uniqueModulesCovered": 31,
+    "totalScenariosCaptured": 54,
+    "totalPixelComparedPairs": 46,
+    "averagePixelDiffPct": 17.05,
+    "headingMismatchCount": 7,
+    "allOverflowOk": true
+  },
+  "contractCounts": {
+    "totalContracts": 31,
+    "frontendReady": 31,
+    "aligned": 0,
+    "needsRevalidation": 0
   },
   "evidencePaths": [
     "docs/v40/batch8/00-PREFLIGHT.md",
     "docs/v40/batch8/01-RECURRING-SHIFT-AUDIT.md",
     "docs/v40/batch8/02-CONTRACT-ENGINE-AUDIT.md",
+    "docs/v40/batch8/03-INTERACTION-COVERAGE.md",
+    "docs/v40/batch8/04-VISUAL-PARITY.md",
     "docs/v40/batch8/05-DEMO-ISOLATION-AUDIT.md",
-    "tests/v40-frontend/recurring-shifts.test.ts",
-    "tests/v40-frontend/contract-doc-generator.test.ts",
-    "tests/v40-frontend/demo-isolation.test.ts"
-  ],
-  "nextRecommendedCommand": "Implement Stage 8.4/8.5 visual/heading parity, E2E-01..12, and Stage 8.3 interaction coverage suite",
-  "knownIssues": [
-    "P0-01 interaction occurrences baseline 4822 NOT_RUN",
-    "P0-02 Playwright UI screenshots scheduled for consolidated build run",
-    "P0-06 Playwright network-isolation spec scheduled for consolidated build run",
-    "P0-07 visual parity only covered 13 routes / 21 pairs with heading/textLength diffs"
+    "docs/v40/batch8/06-CONTRACT-SYNC-AUDIT.md",
+    "docs/v40/batch8/07-SOURCE-OWNERSHIP-AND-CONFLICTS.md",
+    "docs/v40/batch8/08-QUALITY-GATES.md",
+    "docs/v40/evidence/batch8/test-summary.json",
+    "docs/v40/evidence/batch8/visual-summary.json",
+    "docs/v40/evidence/batch8/visual-comparison-report.html",
+    "docs/v40/evidence/batch8/isolation-results.json",
+    "docs/v40/evidence/batch8/network-summary.json",
+    "docs/v40/evidence/batch8/interaction-results.json",
+    "docs/v40/evidence/batch8/action-results.json",
+    "docs/v40/evidence/batch8/coverage-by-module.json",
+    "docs/v40/evidence/batch8/coverage-by-role.json",
+    "docs/v40/evidence/batch8/interaction-failures.json"
   ]
 }

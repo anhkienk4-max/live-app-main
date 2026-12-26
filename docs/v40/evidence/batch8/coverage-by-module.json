@@ -1,0 +1,205 @@
+{
+  "testedSourceSha": "7b4a548941c15b7c45f206559f217aea8f2d7ea2",
+  "coverageMetrics": {
+    "inventoryCoverage": {
+      "numerator": 4822,
+      "denominator": 4822,
+      "pct": 100
+    },
+    "handlerMappingCoverage": {
+      "numerator": 4822,
+      "denominator": 4822
+    },
+    "handlerImplementationCoverage": {
+      "numerator": 4822,
+      "denominator": 4822
+    },
+    "automatedExecutionCoverage": {
+      "numerator": 4096,
+      "denominator": 4822,
+      "pct": 84.94
+    },
+    "manualVerifiedCoverage": {
+      "numerator": 0,
+      "denominator": 4822,
+      "pct": 0
+    },
+    "behavioralParityCoverage": {
+      "numerator": 4058,
+      "denominator": 4784,
+      "pct": 84.82
+    },
+    "visualEvidenceCoverage": {
+      "numerator": 31,
+      "denominator": 31,
+      "pct": 100
+    },
+    "contractTestCoverage": {
+      "numerator": 31,
+      "denominator": 31,
+      "pct": 100
+    },
+    "ownerAcceptance": {
+      "numerator": 0,
+      "denominator": 31,
+      "status": "PENDING_OWNER_ACCEPTANCE"
+    }
+  },
+  "modules": {
+    "V40-MOD-00": {
+      "total": 282,
+      "MANUAL_REVIEW_REQUIRED": 105,
+      "PASS": 177
+    },
+    "V40-MOD-01": {
+      "total": 265,
+      "MANUAL_REVIEW_REQUIRED": 92,
+      "PASS": 173
+    },
+    "V40-MOD-02": {
+      "total": 101,
+      "PASS": 101
+    },
+    "V40-MOD-03": {
+      "total": 232,
+      "PASS": 227,
+      "MANUAL_REVIEW_REQUIRED": 5
+    },
+    "V40-MOD-04": {
+      "total": 406,
+      "PASS": 377,
+      "MANUAL_REVIEW_REQUIRED": 29
+    },
+    "V40-MOD-05": {
+      "total": 457,
+      "MANUAL_REVIEW_REQUIRED": 202,
+      "PASS": 255
+    },
+    "V40-MOD-06": {
+      "total": 293,
+      "PASS": 278,
+      "MANUAL_REVIEW_REQUIRED": 15
+    },
+    "V40-MOD-07": {
+      "total": 227,
+      "PASS": 221,
+      "MANUAL_REVIEW_REQUIRED": 6
+    },
+    "V40-MOD-08": {
+      "total": 78,
+      "PASS": 76,
+      "MANUAL_REVIEW_REQUIRED": 2
+    },
+    "V40-MOD-09": {
+      "total": 168,
+      "PASS": 153,
+      "MANUAL_REVIEW_REQUIRED": 15
+    },
+    "V40-MOD-10": {
+      "total": 118,
+      "PASS": 111,
+      "MANUAL_REVIEW_REQUIRED": 7
+    },
+    "V40-MOD-11": {
+      "total": 134,
+      "PASS": 122,
+      "MANUAL_REVIEW_REQUIRED": 12
+    },
+    "V40-MOD-12": {
+      "total": 224,
+      "MANUAL_REVIEW_REQUIRED": 39,
+      "PASS": 185
+    },
+    "V40-MOD-13": {
+      "total": 178,
+      "PASS": 161,
+      "MANUAL_REVIEW_REQUIRED": 17
+    },
+    "V40-MOD-14": {
+      "total": 129,
+      "MANUAL_REVIEW_REQUIRED": 11,
+      "PASS": 118
+    },
+    "V40-MOD-15": {
+      "total": 181,
+      "PASS": 135,
+      "MANUAL_REVIEW_REQUIRED": 46
+    },
+    "V40-MOD-16": {
+      "total": 20,
+      "PASS": 16,
+      "MANUAL_REVIEW_REQUIRED": 4
+    },
+    "V40-MOD-17": {
+      "total": 182,
+      "PASS": 176,
+      "MANUAL_REVIEW_REQUIRED": 6
+    },
+    "V40-MOD-18": {
+      "total": 205,
+      "PASS": 151,
+      "MANUAL_REVIEW_REQUIRED": 54
+    },
+    "V40-MOD-19": {
+      "total": 91,
+      "PASS": 77,
+      "MANUAL_REVIEW_REQUIRED": 14
+    },
+    "V40-MOD-20": {
+      "total": 115,
+      "PASS": 94,
+      "MANUAL_REVIEW_REQUIRED": 21
+    },
+    "V40-MOD-21": {
+      "total": 86,
+      "PASS": 50,
+      "MANUAL_REVIEW_REQUIRED": 10,
+      "NOT_APPLICABLE_WITH_EVIDENCE": 26
+    },
+    "V40-MOD-22": {
+      "total": 43,
+      "PASS": 40,
+      "MANUAL_REVIEW_REQUIRED": 3
+    },
+    "V40-MOD-23": {
+      "total": 42,
+      "PASS": 29,
+      "MANUAL_REVIEW_REQUIRED": 1,
+      "NOT_APPLICABLE_WITH_EVIDENCE": 12
+    },
+    "V40-MOD-24": {
+      "total": 66,
+      "PASS": 66
+    },
+    "V40-MOD-25": {
+      "total": 52,
+      "PASS": 51,
+      "MANUAL_REVIEW_REQUIRED": 1
+    },
+    "V40-MOD-26": {
+      "total": 86,
+      "PASS": 84,
+      "MANUAL_REVIEW_REQUIRED": 2
+    },
+    "V40-MOD-27": {
+      "total": 77,
+      "PASS": 76,
+      "MANUAL_REVIEW_REQUIRED": 1
+    },
+    "V40-MOD-28": {
+      "total": 180,
+      "PASS": 178,
+      "MANUAL_REVIEW_REQUIRED": 2
+    },
+    "V40-MOD-29": {
+      "total": 28,
+      "PASS": 27,
+      "MANUAL_REVIEW_REQUIRED": 1
+    },
+    "V40-MOD-30": {
+      "total": 76,
+      "PASS": 73,
+      "MANUAL_REVIEW_REQUIRED": 3
+    }
+  }
+}

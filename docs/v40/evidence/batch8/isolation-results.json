@@ -1,0 +1,62 @@
+{
+  "generatedAt": "2026-12-26T06:01:36.295Z",
+  "testedUiSha": "7b4a548941c15b7c45f206559f217aea8f2d7ea2",
+  "testedContractSha": "01bfbd7c4309004048d01b6e45b77b87facdf91c",
+  "nodeUnitTests": {
+    "suite": "tests/v40-frontend/demo-isolation.test.ts",
+    "casesCovered": [
+      "ISO-001",
+      "ISO-002",
+      "ISO-003",
+      "ISO-004",
+      "ISO-005",
+      "ISO-006",
+      "ISO-007",
+      "ISO-008",
+      "ISO-015",
+      "ISO-016"
+    ],
+    "result": "PASS"
+  },
+  "playwrightNetworkIsolation": {
+    "suite": "tests/v40-frontend/v40-network-isolation.spec.ts",
+    "casesCovered": [
+      "ISO-009",
+      "ISO-010",
+      "ISO-011",
+      "ISO-012",
+      "ISO-013",
+      "ISO-014",
+      "ISO-017",
+      "ISO-018"
+    ],
+    "generatedAt": "2026-12-26T05:41:40.989Z",
+    "routesTested": 11,
+    "localNextAsset": 722,
+    "sameOriginApi": [],
+    "supabaseOrProd": [],
+    "cloudStorage": [],
+    "otherExternal": [],
+    "hydrationWarnings": [],
+    "consoleErrors": [],
+    "pageErrors": [],
+    "wsAttempts": 0,
+    "esAttempts": 0,
+    "beaconAttempts": 0,
+    "status": "PASS"
+  },
+  "nonDemoFailClosedServerCheck": {
+    "testedSha": "7b4a548941c15b7c45f206559f217aea8f2d7ea2",
+    "env": {
+      "NEXT_PUBLIC_V40_DEMO_PREVIEW": false,
+      "V40_LOCAL_DEMO_PREVIEW": null
+    },
+    "dashboardHttpStatus": 307,
+    "dashboardRedirectLocation": "/login?reason=auth_unavailable&next=%2Fdashboard",
+    "shiftsHttpStatus": 307,
+    "shiftsRedirectLocation": "/login?reason=auth_unavailable&next=%2Fshifts",
+    "loginHttpStatus": 200,
+    "note": "authProxy enforces fail-closed redirect to /login?reason=auth_unavailable when local demo runtime env is disabled",
+    "result": "PASS"
+  }
+}

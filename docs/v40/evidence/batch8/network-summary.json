@@ -1,0 +1,16 @@
+{
+  "generatedAt": "2026-12-26T05:41:40.989Z",
+  "routesTested": 11,
+  "localNextAsset": 722,
+  "sameOriginApi": [],
+  "supabaseOrProd": [],
+  "cloudStorage": [],
+  "otherExternal": [],
+  "hydrationWarnings": [],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "wsAttempts": 0,
+  "esAttempts": 0,
+  "beaconAttempts": 0,
+  "status": "PASS"
+}
