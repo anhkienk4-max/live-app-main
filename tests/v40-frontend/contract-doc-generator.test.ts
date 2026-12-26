@@ -438,3 +438,14 @@ test('Duplicate contractId throws and rendered docs have zero file:/// links', (
     fs.rmSync(tmpDir, { recursive: true, force: true })
   }
 })
+
+test('GEN-025: extractTypeScriptContractSchemas is deterministic across repeated calls for DOM builtin types', () => {
+  const s1 = extractTypeScriptContractSchemas({ repoRoot: process.cwd() })
+  const s2 = extractTypeScriptContractSchemas({ repoRoot: process.cwd() })
+  const s3 = extractTypeScriptContractSchemas({ repoRoot: process.cwd() })
+  assert.deepEqual(s2.methodHashes, s1.methodHashes, 'GEN-025 call 2 methodHashes must equal call 1')
+  assert.deepEqual(s3.methodHashes, s1.methodHashes, 'GEN-025 call 3 methodHashes must equal call 1')
+  assert.ok(s1.methodHashes['storage.uploadFile'], 'storage.uploadFile hash present')
+  assert.equal(s2.methodHashes['storage.uploadFile'], s1.methodHashes['storage.uploadFile'])
+  assert.equal(s2.methodHashes['storage.retryUpload'], s1.methodHashes['storage.retryUpload'])
+})

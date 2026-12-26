@@ -14,6 +14,22 @@ const DEFAULT_CONTRACT_FILES = [
   'lib/v40-frontend/contracts/dataSource.ts',
 ]
 
+const BUILTIN_TYPE_NAMES = new Set([
+  'File',
+  'Blob',
+  'FormData',
+  'Date',
+  'URL',
+  'Uint8Array',
+  'ArrayBuffer',
+  'ReadableStream',
+  'AbortSignal',
+  'RegExp',
+  'Error',
+  'Map',
+  'Set',
+])
+
 export function stableCanonicalJson(value) {
   if (Array.isArray(value)) {
     return `[${value.map(v => stableCanonicalJson(v)).join(',')}]`
@@ -65,6 +81,10 @@ function canonicalizeTsType(checker, type, seen = new Set(), depth = 0) {
 
   const symbol = type.getSymbol() || type.aliasSymbol
   const symbolName = symbol ? symbol.getName() : ''
+
+  if (BUILTIN_TYPE_NAMES.has(symbolName)) {
+    return { kind: 'builtin', name: symbolName }
+  }
 
   if (symbolName === 'Promise' || symbolName === 'Array' || symbolName === 'ReadonlyArray') {
     const typeArgs = checker.getTypeArguments(type)
