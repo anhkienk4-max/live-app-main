@@ -1,0 +1,42 @@
+/* Batch 9 Stage 9.2-9.3: Neutralize Tailwind v4 @layer base leaks strictly inside V40 Demo.
+ * Uses :where(html[data-v40-demo="1"]) so selector specificity stays (0,0,0),
+ * overriding @layer base cleanly while letting every v40-html-exact.css rule win in exact order.
+ * Preserves the exact HTML font stack without hardcoding OS fallback fonts. */
+
+:where(html[data-v40-demo="1"]) {
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  font-size: 14px;
+  line-height: normal;
+  color: #0f172a;
+  background: #f6f8fb;
+  border-color: currentColor;
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+}
+
+:where(html[data-v40-demo="1"]) *,
+:where(html[data-v40-demo="1"]) ::before,
+:where(html[data-v40-demo="1"]) ::after {
+  border-color: currentColor;
+}
+
+:where(html[data-v40-demo="1"]) body {
+  margin: 0;
+  background: transparent;
+  color: #0f172a;
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  font-size: 14px;
+  line-height: normal;
+  font-feature-settings: normal;
+}
+
+:where(html[data-v40-demo="1"]) svg {
+  display: inline;
+  vertical-align: middle;
+}
+
+:where(html[data-v40-demo="1"]) img,
+:where(html[data-v40-demo="1"]) video,
+:where(html[data-v40-demo="1"]) canvas {
+  display: inline;
+}

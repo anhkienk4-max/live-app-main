@@ -1,11 +1,11 @@
 {
   "batch": "batch9",
-  "phase": "9.0-checkpoint1-baseline",
-  "layer": "baseline",
+  "phase": "9.3-html-body-css-cascade-done",
+  "layer": "9.3",
   "branch": "feat/v40-full-react-frontend",
   "baseShaBeforeBatch9": "9a7b8884eae949da41855db47d285a74e508823d",
   "htmlSha256": "901013e1a6abd1911afab14c7c65c06d6bdf14fd944651bbf46e20c16afee838",
-  "buildId": "hnnQthLs9Q8SP3BSIteL6",
+  "buildId": "zHjK0vqDxjOVCCqHQg9dA",
   "cssAudit": {
     "styleBlockCount": 13,
     "ruleCount": 4665,
@@ -16,11 +16,12 @@
     "uniqueMediaQueryCount": 56,
     "matchesAll13BlocksVerbatim": true
   },
-  "baselineResults": {
-    "01-dashboard-1440": { "status": "DIFF", "diffPixels": 507713, "diffPct": 39.1754, "domDiffCount": 6, "styleDiffCount": 47, "overflowPx": 0 },
-    "01-dashboard-768": { "status": "DIFF", "diffPixels": 343389, "diffPct": 43.6642, "domDiffCount": 6, "styleDiffCount": 47, "overflowPx": 0 },
-    "01-dashboard-390": { "status": "DIFF", "diffPixels": 168790, "diffPct": 51.279, "domDiffCount": 6, "styleDiffCount": 46, "overflowPx": 0 }
+  "layer93Results": {
+    "01-dashboard-1440": { "status": "DIFF", "diffPixels": 510138, "diffPct": 39.3625, "domDiffCount": 5, "styleDiffCount": 10, "overflowPx": 0 },
+    "01-dashboard-768": { "status": "DIFF", "diffPixels": 343764, "diffPct": 43.7119, "domDiffCount": 5, "styleDiffCount": 10, "overflowPx": 0 },
+    "01-dashboard-390": { "status": "DIFF", "diffPixels": 173001, "diffPct": 52.5583, "domDiffCount": 5, "styleDiffCount": 13, "overflowPx": 0 }
   },
-  "remainingLayers": ["9.2-9.3", "9.4", "9.5", "9.6", "9.7", "9.8"],
+  "completedLayers": ["9.0-9.1-baseline", "9.2-9.3-html-body-css"],
+  "remainingLayers": ["9.4-mod00-shell", "9.5-common-primitives", "9.6-priority-screens", "9.7-remaining-modules", "9.8-full-matrix-preview"],
   "ownerAcceptance": "PENDING"
 }

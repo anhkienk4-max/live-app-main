@@ -1,5 +1,6 @@
 ﻿import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./styles/v40/v40-batch9-reset-guard.css";
 import "./styles/v40/v40-html-exact.css";
 import "./styles/v40-p01-foundation.css";
 import { ToastProvider } from "@/components/ui/toast";
@@ -30,22 +31,31 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const demoPreviewEnabled = isV40DemoPreviewMode();
+  const contentTree = (
+    <QueryProvider>
+      <LanguageProvider defaultLanguage="vi">
+        <ToastProvider hideViewport={demoPreviewEnabled}>
+          <V40DataSourceProvider enabled={demoPreviewEnabled}>
+            {demoPreviewEnabled ? children : <AdaNavigationTransition>{children}</AdaNavigationTransition>}
+          </V40DataSourceProvider>
+        </ToastProvider>
+      </LanguageProvider>
+    </QueryProvider>
+  );
   return (
     <html
       lang="vi"
-      className="h-full"
+      className={demoPreviewEnabled ? undefined : "h-full"}
       data-v40-demo={demoPreviewEnabled ? "1" : undefined}
     >
-      <body className="ada-v40-body min-h-full bg-background font-sans antialiased">
-        <QueryProvider>
-        <LanguageProvider defaultLanguage="vi">
-          <ToastProvider>
-            <V40DataSourceProvider enabled={demoPreviewEnabled}>
-              <AdaNavigationTransition>{children}</AdaNavigationTransition>
-            </V40DataSourceProvider>
-          </ToastProvider>
-        </LanguageProvider>
-      </QueryProvider>
+      <body
+        className={
+          demoPreviewEnabled
+            ? undefined
+            : "ada-v40-body min-h-full bg-background font-sans antialiased"
+        }
+      >
+        {contentTree}
       </body>
     </html>
   );

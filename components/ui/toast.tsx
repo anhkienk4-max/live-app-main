@@ -82,7 +82,13 @@ const ToastContext = React.createContext<{
   toast: (props: Omit<ToastProps, 'id' | 'onClose'>) => void
 } | null>(null)
 
-export function ToastProvider({ children }: { children: React.ReactNode }) {
+export function ToastProvider({
+  children,
+  hideViewport = false,
+}: {
+  children: React.ReactNode
+  hideViewport?: boolean
+}) {
   const [toasts, setToasts] = React.useState<ToastProps[]>([])
 
   const removeToast = React.useCallback((id: string) => {
@@ -97,11 +103,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ toast }}>
       {children}
-      <div className="fixed bottom-0 right-0 z-[9999] p-4 space-y-2 pointer-events-none">
-        {toasts.map(t => (
-          <Toast key={t.id} {...t} />
-        ))}
-      </div>
+      {!hideViewport && (
+        <div className="fixed bottom-0 right-0 z-[9999] p-4 space-y-2 pointer-events-none">
+          {toasts.map(t => (
+            <Toast key={t.id} {...t} />
+          ))}
+        </div>
+      )}
     </ToastContext.Provider>
   )
 }
